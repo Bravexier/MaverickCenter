@@ -1,0 +1,42 @@
+---
+import css from '../../styles/accueil/galerie.css?raw';
+import { url } from '../../lib/wiki';
+
+// La galerie sur l'accueil (R455) : une image tirée au hasard, avec son tag, qui défile. La partie est vide au build : src/scripts/galerie-accueil.mjs la
+// remplit par le service et la cache s'il n'a rien. Sans script, ou dans la version portable (sans service, le script y est un module vide :
+// astro.config.mjs), elle n'existe pas. Hauteurs fixes dans la feuille : rien ne bouge quand l'image change.
+const portable = process.env.INLINE_CSS === '1';
+---
+
+{!portable && (
+  <Fragment>
+    <style is:inline set:html={css}></style>
+    <noscript><style is:inline set:html=".accueil-galerie { display: none; }"></style></noscript>
+    <section class="accueil-galerie" aria-roledescription="carrousel" aria-labelledby="titre-galerie" data-api={url('api/')} data-base={url()}>
+      <h2 id="titre-galerie">Galerie</h2>
+      <div class="accueil-galerie__cadre">
+        <div class="accueil-galerie__scene"></div>
+        <div class="accueil-galerie__legende" aria-live="off"></div>
+        <div class="accueil-galerie__pied">
+          <a class="accueil__bouton" href={url('galeries/')}>Voir la galerie</a>
+          <div class="accueil-galerie__commandes" hidden>
+            <button type="button" data-geste="precedente" aria-label="Image précédente">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+            </button>
+            <button type="button" data-geste="pause" aria-label="Pause">
+              <svg class="accueil-galerie__pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14" /></svg>
+              <svg class="accueil-galerie__reprise" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" /></svg>
+            </button>
+            <button type="button" data-geste="suivante" aria-label="Image suivante">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </Fragment>
+)}
+
+<script>
+  import '../../scripts/galerie-accueil.mjs';
+</script>

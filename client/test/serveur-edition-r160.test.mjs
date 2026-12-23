@@ -20,12 +20,15 @@ import {
 } from '../src/lib/edition-modele.mjs';
 import { POTENTIEL_ILLIMITE } from '../src/lib/potentiel-illimite.mjs';
 import { RESSOURCES, tablesDe } from '../src/lib/ressources.mjs';
+import { poserUneArmeElementaire } from './aide-armes-elementaires.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { operationsDe } from './aide-openapi.mjs';
 
 const PI = POTENTIEL_ILLIMITE;
 const racine = dossierTemporaire('edition-r160');
 const db = ouvrirBaseVivante(preparerBaseVivante({ regles: cheminBase({ sansExemples: false }), dossier: join(racine, 'db') }).chemin);
+// les 42 armes élémentaires (R401) sont déposées par un lot du site de dev : la base d'essai en a une, posée ici
+poserUneArmeElementaire(db, { arme_id: db.prepare('SELECT id FROM arme ORDER BY famille_id, ordre LIMIT 1').get().id, magie_id: 'magies/magie-du-sang' });
 after(() => db.close());
 const service = { base: () => db, etat: () => ({}), edition: true };
 const appel = (methode, chemin, corps) =>
@@ -104,13 +107,14 @@ test('R160 : /api/v1/ aussi — POST gemmes et bois du Potentiel Illimité en 42
     assert.equal(r.statut, 422, `${adresse} : ${JSON.stringify(r.corps)}`);
     assert.equal(r.corps.erreur, REFUS_R160, adresse);
   }
-  // les ressources des trois autres tables : ni création ni modification (le service d'édition ne les écrit pas)
+  // les ressources des trois autres tables : ni création ni modification de leur magie ; le service d'édition n'écrit que la remarque d'un bâton (R367 : sa magie,
+  // figée, se refuse en 400), jamais les pièces élémentaires
   const autres = RESSOURCES.filter((r) => tablesDe(r).some((t) => ['baton_magique', 'arme_elementaire', 'armure_elementaire'].includes(t)));
   assert.deepEqual(autres.map((r) => r.cle).sort(), ['armes-elementaires', 'armures-elementaires', 'batons-magiques']);
   for (const r of autres) {
     assert.equal(appel('POST', `/api/v1/${r.cle}/`, { magie_id: PI }).statut, 405, `POST ${r.cle}`);
     const element = appel('GET', `/api/v1/${r.cle}/?limite=1`).corps.elements[0];
-    assert.equal(appel('PATCH', element.adresse, { magie_id: PI }).statut, 405, `PATCH ${r.cle}`);
+    assert.equal(appel('PATCH', element.adresse, { magie_id: PI }).statut, r.cle === 'batons-magiques' ? 400 : 405, `PATCH ${r.cle}`);
   }
   for (const table of OBJETS_PAR_MAGIE) assert.equal(db.prepare(`SELECT count(*) AS n FROM "${table}" WHERE magie_id = ?`).get(PI).n, 0, table);
 });

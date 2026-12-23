@@ -1,7 +1,7 @@
 > **Conception du prototype.** Ce document décrit la conception validée en séance (schéma, pipeline, lots de livraison). Quand il diverge du schéma,
 > **`data/schema.sql` fait foi** ; la structure à jour est dans [`structure.md`](structure.md) (générée). La « révision 2 » (identifiants fondés sur
 > le contenu, maîtrises de départ, provenance) est dans le schéma mais pas encore réécrite ici. Les noms de fichiers cités (`tools_db.py`,
-> `unified.load.py`…) sont ceux du prototype, qui n'est pas dans le dépôt.
+> `unified.load.py`…) sont ceux du prototype, qui n'est pas dans le dépôt. **Depuis le lot 12 (R296), `data/rows/`, `db:build`, `db:sync-pages`, `db:appliquer-edition`, `db:migrate`, `tools/db/exporter.py`, `tools/db/migrer.py` et la session d'importeur, l'export et la reconstruction de `tools/db/maverick.py` n'existent plus** : les mentions qui suivent (§4 à §6, §10.1, §11, §14) décrivent le prototype ; le contenu vit sur le site de dev (`remplissage.md`).
 
 # Refonte du stockage : une base SQLite, une API de lecture, un site qui lit la base
 
@@ -63,8 +63,8 @@ Le propriétaire n'aime pas que la donnée des magies « soit un script » : la 
 Limite assumée : un identifiant contient un nom (slug). Renommer dans la source change l'identifiant. Cas réel : la correction « Chasseur prime » → « Chasseur de primes »
 (PR n° 9) a renommé `capacites/mercenaire-chasseur-prime` en `capacites/mercenaire-chasseur-de-primes`. D'où la garde `db:ids` (§10.2).
 
-**Types.** `TEXT`, `INTEGER`, `REAL` (STRICT). Booléen = `INTEGER` 0/1 avec CHECK. Énumération = `CHECK ... IN (...)` (164 listes sur environ 560 contraintes CHECK ; vocabulaires partagés ci-dessous).
-JSON seulement pour une structure irrégulière : `page.donnees`, `source.onglets` (`json_valid` en CHECK). Le Markdown de la page est conservé tel quel dans `page.corps_md`.
+**Types.** `TEXT`, `INTEGER`, `REAL` (STRICT) ; `BLOB` pour `galerie_fichier` seulement (l'image et sa vignette, migration 0194). Booléen = `INTEGER` 0/1 avec CHECK. Énumération = `CHECK ... IN (...)` (164 listes sur environ 560 contraintes CHECK ; vocabulaires partagés ci-dessous).
+JSON seulement pour une structure irrégulière : `creature_capacite.donnees`, `source.onglets` (`page.donnees` retirée par la migration 0160 : le frontmatter se recalcule des tables) (`json_valid` en CHECK). Le Markdown de la page est conservé tel quel dans `page.corps_md`.
 
 **Vocabulaires unifiés entre domaines** (un seul mot pour une même idée) :
 
@@ -75,7 +75,7 @@ JSON seulement pour une structure irrégulière : `page.donnees`, `source.onglet
 | `capacite.nature` | `classe`, `specialite`, `choix` |
 | `sens` d'une résistance | `resistance`, `vulnerabilite` (+ `immunite`, `sensibilite` côté bestiaire ; référentiel `resistance_palier`) |
 | `mode_hyper_effet.version` | `classeur_modes`, `magie_masque`, `onglet_magie`, `fiche`, `onglet_race` (cinq lectures, aucune préférée) |
-| `note_cellule.nature` | `note`, `commentaire`, `commentaire_resolu`, `reponse`, `evenement` (+ `repond_a` : une réponse ou un événement pointe son commentaire) |
+| `note_cellule.nature` (table retirée en 0185, R370) | `note`, `commentaire`, `commentaire_resolu`, `reponse`, `evenement` (+ `repond_a` : une réponse ou un événement pointe son commentaire) |
 | `correction.nature` | `orthographe`, `accent`, `grammaire`, `ponctuation`, `casse`, `espace`, `frappe` (liste fermée du registre `tools/sheets/corrections.json`) |
 | `ecart_source.nature` | 12 valeurs (`valeur_differente`, `texte_different`, `nom_different`, `valeur_absente`, `calcul_different`, `coquille_rapprochee`, `prix_incoherent`, `doublon_de_nom`, `ecart_entre_onglets`, `ecart_avec_fiche`, `forme_non_reconnue`, `conflit_entre_sources`) |
 
@@ -85,16 +85,18 @@ Exceptions : `famille`, `type_page`, `source`, le vocabulaire des mots-clés (`m
 **Absent = NULL.** Une valeur typée n'est écrite que si la forme est sans ambiguïté ; sinon `NULL` et la colonne `*_brut` fait foi. Les faits « constatés mais non tranchés »
 (deux sources qui se contredisent, une coquille, un prix incohérent) vont dans `ecart_source`, **sans rien corriger**. Les corrections voulues par le propriétaire passent par le registre (§4.4).
 
-**Index, clés étrangères.** `PRAGMA foreign_keys = ON` à **chaque** connexion (SQLite ne le mémorise pas). Index sur toute colonne servant de filtre ; index partiel `WHERE col IS NOT NULL`
-pour les clés étrangères clairsemées (l'API les reconnaît). `ON DELETE CASCADE` seulement pour les enfants d'une page (10 cas) et les porteurs d'un mot-clé ou d'une catégorie (`page_tag`, `evenement_categorie` : en supprimer un le retire de partout, migration 0043). Pas de cascade pour les étiquettes des sorts (`sort_mot_cle`, migration 0067) : une étiquette est une règle posée par décision (R114), un mot-clé qui étiquette un sort ne se supprime pas. Plus de 300 index.
+**Index, clés étrangères.** `PRAGMA foreign_keys = ON` à **chaque** connexion (SQLite ne le mémorise pas). Un index par clé étrangère (hors `origine` et les tables des fiches : `index-releve-0145.md`), partiel `WHERE col IS NOT NULL` quand la clé est clairsemée ; tout autre
+index se justifie par une requête nommée (fichier du code) et son `EXPLAIN QUERY PLAN`, sinon il se retire (migration 0145 : le relevé, la méthode et les mesures sont dans `index-releve-0145.md`). `ON DELETE CASCADE` seulement pour les enfants d'une page (10 cas) et les porteurs d'un mot-clé ou d'une catégorie (`page_tag`, `evenement_categorie` : en supprimer un le retire de partout, migration 0043). Pas de cascade pour les étiquettes des sorts (`sort_mot_cle`, migration 0067) : une étiquette est une règle posée par décision (R114), un mot-clé qui étiquette un sort ne se supprime pas. Environ 420 index.
+
+**Garde-fous (migrations 0146 à 0149, chantier 3 de la correction de la base).** Une contrainte nouvelle ne se pose que si la base du jour la respecte (0 écart) ; la migration le vérifie elle-même (table `garde_NNNN`, elle s'arrête sans rien écrire sinon). Une liste fermée n'est écrite qu'une fois : `sort_type.type` renvoie à `type_sort(id)` (dont le CHECK a exactement les dix valeurs de l'ancien CHECK de `sort_type`, vérifié : rien n'est relâché). `creature_attaque_type.type` et les `cible_degat` des résistances renvoient à `type_degats(id)` **en plus** de leur ancien CHECK (7 et 5 valeurs), qui reste : `type_degats` en compte 19, l'élargissement revient au chantier 10 et une contrainte ne relâche rien. Une clé qui double une autre est composée : `sort(specialisation_id, magie_id)` vers `magie_specialisation(id, magie_id)`, et `(ressource_id, genre)` vers `ressource(id, genre)` dans chacune des neuf extensions de ressource, dont le `genre` constant est une colonne `NOT NULL DEFAULT '<genre>' CHECK (genre = '<genre>')` (clé parente : l'index UNIQUE `ressource_id_genre`) ; la clé primaire `ressource_id` sert la clé composée. Une clé vise l'extension et non `ressource` quand seule l'extension convient (`bouclier.materiau_id` vers `materiau_bouclier`, `armure.materiau_ligne_id` et `materiau_colonne_id` vers `materiau_armure`, `accessoire_monture.materiau_id` vers `materiau`, `accessoire_effet_gemme.gemme_id` vers `gemme`). Un lot de livraison n'a qu'une note réelle (0149, F9) : l'index UNIQUE partiel `note_version_lot (lot) WHERE lot IS NOT NULL AND exemple = 0` ; il sert aussi les lectures `WHERE lot = ? AND exemple = 0` de `serveur/paquet.mjs` (recherche au lieu d'un parcours de `note_version`). Laissé sans contrainte, faute d'égalité : `monstre_defense.cible_cle` (253 lignes ni type de dégâts ni état, relevé du 2026-12-14).
 
 **Tables dérivées et vues.** Une table dérivée est précédée d'une ligne `-- @derivee <commande>` : l'export l'ignore, `db:build` la remplit (§4.3). Plus aucune table dérivée depuis la migration 0139 (R326 : `page_fts`, `entite_fts`, `lien`, `lien_candidat` retirées) ; les vues sont toujours à jour.
 
 **Plein texte (retiré par la migration 0139, R326 ; la recherche du site se calcule hors de la base).** FTS5, `tokenize = 'unicode61 remove_diacritics 2'` (accents et casse ignorés). `page_fts` (titre 6, alias 5, mots-clés 4, résumé 2, corps 1) et `entite_fts`
 (nom 6, contexte 2, texte 1) : **une seule table pour toutes les entités typées** (elle remplace les six index que les analystes avaient chacun posés).
 
-**Transversal.** `page_entite(entite_table, entite_id, page_id, principale, origine)` : quelle page porte quelle entité (adresse générique, sans clé étrangère ; contrôlée par `db:check`).
-`note_cellule` : notes et fils de commentaires des classeurs, par entité. `ecart_source` : écarts entre sources. `correction` : trace du registre de corrections.
+**Transversal.** `v_page_entite(entite_table, entite_id, page_id, principale)` : quelle page porte quelle entité (adresse générique, sans clé étrangère ; contrôlée par `db:check`). La table `page_entite` est retirée (migration 0159, chantier 6) : la vue est l'unique forme. Depuis la migration 0157 (chantier 6, « Page ↔ élément »), la page d'un élément se dit une fois, par la structure de l'élément, et la vue `v_page_entite(entite_table, entite_id, page_id, principale)` la lit par quatre voies : id partagé (l'élément a l'id de sa page), clé étrangère vers l'élément parent qui a sa page, page constante d'une table (`page_table`), colonne `page_id` de la table. Une table reconstruite par migration retire `v_page_entite` avant et la recrée après (elle lit 55 tables).
+`note_cellule` (retirée par la migration 0185, R370) : notes et fils de commentaires des classeurs, par entité. `ecart_source` : écarts entre sources. `correction` : trace du registre de corrections.
 
 ---
 
@@ -106,7 +108,7 @@ vierge (Python et Node). Les 131 tables de base sont **toutes non vides** une fo
 | § | Domaine (famille) | Tables | Lignes | Pièces principales |
 | --- | --- | ---: | ---: | --- |
 | 0 | Registre des importeurs | 1 | 10 | `famille` |
-| 1 | Pages, liens, mots-clés, sources | 8 | 9 684 | `type_page`, `page` (991), `alias`, `mot_cle`, `page_tag`, `source`, `page_source`, `page_entite` |
+| 1 | Pages, liens, mots-clés, sources | 7 | 9 684 | `type_page`, `page` (991), `alias`, `mot_cle`, `page_tag`, `source`, `page_source` |
 | 2 | Règles de la fiche (`fiche`) | 11 | 202 | `caracteristique`, `competence` (30), `niveau_global`, `seuil_niveau`, `regle_constante`, `posture`, `posture_effet` |
 | 3 | Magies et sorts (`magies`) | 14 | 1 276 | `magie` (15), `magie_specialisation` (28, migration 0117), `sort` (420 depuis la migration 0117, 322 avant), `sort_type`, `sort_etat`, `magie_resistance`, `magie_incompatibilite`, `regle_magie` (`amelioration_cadaverique` retirée par la migration 0117, R237 (7)) |
 | 4 | Annexes des magies (`annexes`) | 14 | 1 257 | `etat` (21 depuis la migration 0117), `etat_stade`, `resistance_magie`, `resistance_duo`, `meteo`, `mode_super_objet`, `mode_hyper_effet` (246, cinq lectures fusionnées) |
@@ -115,7 +117,7 @@ vierge (Python et Node). Les 131 tables de base sont **toutes non vides** une fo
 | 7 | Races (`races`) | 9 | 6 684 | `race` (29 depuis la migration 0120, 27 avant), `ethnie` (98, 96 avant), `race_classe` (1 189 depuis les migrations 0119 et 0120, 1 053 avant), `race_magie` (435, 405 avant), `peuple` (69), `relation_peuple` (4 761), `echelle_relation` |
 | 8 | Bestiaire (`bestiaire`) | 15 | 1 124 | `invocation`, `creature` (63), `creature_attaque`, `creature_capacite`, `creature_capacite_sort` (liens vers `sort`) |
 | 9 | Équipement, ressources, craft, métiers (`equipement`, `craft`, `docs`) | 49 | 4 460 | `ressource` (553), `recette`, `potion`, `arme` (161), `armure` (242), `bouclier`, `accessoire_*`, `familier`, `metier` (72), `maladie` |
-| 10 | Transversal | 3 | 283 | `note_cellule` (171), `ecart_source` (111), `correction` (1) |
+| 10 | Transversal | 2 | 112 | `ecart_source` (111), `correction` (1) ; `note_cellule` retirée en 0185 (R370) |
 | 11 | Dérivées | 4 | 4 322 | `lien` (39), `lien_candidat`, `page_fts` (991), `entite_fts` (3 292) |
 
 ### Ce que l'architecte a fusionné, unifié ou retiré
@@ -124,7 +126,7 @@ vierge (Python et Node). Les 131 tables de base sont **toutes non vides** une fo
 | --- | --- |
 | **Une seule `page_entite`**, avec `origine` et la clé primaire `(entite_table, entite_id)` (les analystes l'avaient chacun redéfinie ; l'index sur `entite_id` seul, qu'aucun plan ne choisissait, est retiré par la migration 0072) | La page d'une entité se lit par la clé primaire (entite_table, entite_id) ; GET /entites/{id} (§7, jamais réalisé) parcourrait la table, et le filtre `entite_id=` seul de `GET /donnees/page_entite` y serait refusé (colonne sans index) |
 | **Une seule `entite_fts`** remplace `sort_fts`, `capacite_fts`, `ethnie_fts`, `creature_fts`, `equipement_fts`, `regle_fts` | Un seul `MATCH` pour toute la base ; plus de six index à tenir à jour |
-| **Une seule `note_cellule`** (+ `repond_a` pour les fils) remplace `sort_commentaire`, `creature_note`, `equipement.note_cellule` et la colonne `capacite.note_cellule` | Notes d'une entité en une requête ; l'importeur des commentaires `.xlsx` n'écrit qu'un endroit |
+| *(historique, table retirée en 0185, R370)* **Une seule `note_cellule`** (+ `repond_a` pour les fils) remplace `sort_commentaire`, `creature_note`, `equipement.note_cellule` et la colonne `capacite.note_cellule` | Notes d'une entité en une requête ; l'importeur des commentaires `.xlsx` n'écrit qu'un endroit |
 | **Une seule `ecart_source`** remplace `ecart_source` (fiche) et `anomalie_source` (équipement) ; `id` = clé naturelle en clair (CHECK) | Les écarts entre sources s'interrogent partout pareil |
 | **`mode_hyper_effet`** fusionne `magie_mode_hyper`, `race.capacite_hyper` et la table des règles ; 5 versions ; aucune n'est préférée | Les lectures du mode hyper divergent (12 textes sur 29) ; le choix appartient au propriétaire (§12) |
 | **`capacite` : une ligne par page `capacites/*`** (fusion de `capacite` et `classe_capacite`) ; `v_capacite_exclusive` calcule les choix exclusifs d'une même ligne | Décision du propriétaire : une page par emplacement ; les choix exclusifs redonnent exactement les 660 pages (`choix_exclusif_avec`) |
@@ -136,6 +138,8 @@ vierge (Python et Node). Les 131 tables de base sont **toutes non vides** une fo
 ---
 
 ## 4. Pipeline, familles et réimport
+
+> **Retiré au lot 12 (R296).** Le pipeline ci-dessous (importeur → `data/rows` → `db:build`) n'existe plus : le site de dev est la source (R274), et une famille ne se réimporte plus.
 
 ### 4.1 Le flux
 
@@ -164,7 +168,7 @@ Reconstruction complète d'une base depuis `data/rows` : **0,44 s** en Python, *
 Toute ligne importée porte `origine` = l'id d'une famille. Remplacer une famille = `DELETE FROM <chaque table qui a une colonne origine> WHERE origine = :famille`, **dans une transaction** :
 
 1. `BEGIN` ; `PRAGMA defer_foreign_keys = ON` : les clés étrangères ne sont contrôlées qu'au `COMMIT`.
-2. Suppression, tables rangées enfants d'abord (graphe des clés étrangères). Les enfants d'une page (`alias`, `page_tag`, `page_source`, `page_entite`, `lien`) partent en cascade ; l'importeur les réécrit avec `f.page()` / `f.entite()`.
+2. Suppression, tables rangées enfants d'abord (graphe des clés étrangères). Les enfants d'une page (`alias`, `page_tag`, `page_source`, `lien`) partent en cascade ; l'importeur les réécrit avec `f.page()` / `f.entite()`.
 3. L'importeur réinsère. À la sortie du bloc : suppression des `source` que plus aucune page ne cite, `PRAGMA foreign_key_check` ; s'il reste une violation (par exemple une magie disparue que des races citent), **`ROLLBACK`** : rien n'est modifié, `data/rows` n'est pas touché.
 4. `COMMIT`, puis export.
 
@@ -194,6 +198,8 @@ Exemple chargé : `classes-v7` › Mercenaire › AC22, « Chasseur prime » →
 
 ## 5. Contrat des importeurs Python (`tools/db/`)
 
+> **Retiré au lot 12 (R296).** `session`, `Famille`, `ouvrir`, `exporter`, `reconstruire` et `migrer` ne sont plus dans `tools/db/maverick.py` : les importeurs de `tools/sheets/` n'écrivent plus la base. Ne restent que `normalize`, la règle de la clé des mots-clés, `mot_cle` / `mots_cles_poses` / `trouver_mot_cle` / `libelle_protege` et `decouper_source`.
+
 Module commun, **bibliothèque standard uniquement** (prototype : `tools_db.py`, 430 lignes, + `tools_pages.py`, 208 lignes). Un importeur s'écrit ainsi :
 
 ```python
@@ -221,7 +227,7 @@ Pièces détachées : `ouvrir(chemin)` (crée la base d'après `schema.sql`, ref
 2. Lit les lignes des familles précédentes dans la base reconstruite (par exemple `magie.caracteristique_id` → `caracteristique` de la famille `fiche`), jamais dans une autre base.
 3. Déterministe : pas de date, pas d'aléa, itérations triées ; deux exécutions donnent les mêmes octets.
 4. Texte de la source gardé tel quel (après le registre de corrections) ; typé seulement si sans ambiguïté, sinon `NULL` + `*_brut` ; chaque ligne a sa `source_ref`.
-5. Enregistre ses entités dans `page_entite` : explicitement (`f.entite`), ou par la **convention d'identifiant** (l'entité qui a sa page porte l'id de la page ; une sous-entité `<page>#…` se rattache à `<page>` ; `db:check` vérifie la complétude).
+5. Dit la page de ses entités par leur structure (vue `v_page_entite`, depuis la 0159) : la **convention d'identifiant** (l'entité qui a sa page porte l'id de la page ; une sous-entité `<page>#…` se rattache à `<page>` ; `db:check` vérifie la complétude).
 6. Les fils de commentaires `.xlsx` (champs `note` et `threads` des dumps) : notes d'abord, puis fils ; une réponse suit son commentaire (`repond_a`) ; « Marquée comme fermée » / « Rouverte » = `evenement`. Noms d'auteurs et dates ne sont pas lus.
 7. Échoue bruyamment (`ValueError` avec la cellule fautive) plutôt que de deviner : famille inconnue, YAML hors sous-ensemble, provenance inconnue, plage illisible.
 
@@ -230,6 +236,8 @@ Les chargeurs des analystes (`*.load.py`) sont les points de départ des ports :
 ---
 
 ## 6. Format d'export `data/rows/`
+
+> **Retiré au lot 12 (R296).** `data/rows/` n'existe plus et plus aucun outil n'exporte ce format ; le contenu se lit dans l'extrait du site de dev (`remplissage.md`).
 
 - **Un fichier par table de base** (131, y compris les tables vides : `data/rows` ne change jamais de forme au fil des lots). Aucun fichier pour une table dérivée ; l'ensemble des fichiers doit égaler l'ensemble des tables de base (`db:build` refuse sinon).
 - **Ligne d'en-tête** : `-- data/rows/<table>.sql : export déterministe, une instruction par ligne, triée par (<clé primaire>). NE PAS ÉDITER À LA MAIN. schema_version=<N>` ; `db:build` refuse une version différente du schéma.
@@ -287,7 +295,7 @@ Un fichier inutilisable (corrompu, autre version, absent) laisse **l'ancienne ba
   `content.config.ts` : `loader: wikiDb()` à la place de `glob(...)` ; le schéma `zod` ne change pas.
 - `astro.config.mjs` : l'index des `[[liens]]` vient de `pagesForIndex(openDb())` au lieu de `scanContent`. **Le piège « Astro 7 + plugin remark `unified()` » (skill `site-wiki-liens`) reste valable** (rien ne change côté rendu).
 - `client/src/lib/wiki.ts` (graphe : liens sortants, rétroliens, mots-clés) lit toujours la collection : inchangé, donc le site est identique. Lire `lien_page` (dérivée) est une optimisation ultérieure.
-- `npm run build` = `npm run db:build && astro build`. Le dev (`npm run dev`) relit la base au démarrage : relancer `db:build` puis `dev` après un import.
+- Prototype : `npm run build` = `npm run db:build && astro build`. Depuis le lot 12, `db:build` n'existe plus : le build et le dev lisent le contenu fourni (`MAVERICK_CONTENU`, `remplissage.md`).
 
 **Vérifié** : `dist/` construit depuis la base est **identique octet pour octet** à celui construit depuis les fichiers `.md` (`diff -r`) : 1 375 fichiers, 1 367 avec `HIDE_EXAMPLES=1`, et 1 375 depuis la base du **lot 1** (pages seulement, tables typées vides).
 
@@ -325,7 +333,7 @@ Le fichier est généré **et commité** ; la CI relance l'export et échoue s'i
 
 - Lecture du frontmatter par un **sous-ensemble strict de YAML** (exactement ce que les importeurs écrivent) ; toute autre forme arrête le chargement avec le message de la ligne fautive.
 - `corps_md` est le corps **octet pour octet** (la ligne vide qui suit `---` est un séparateur, pas du contenu).
-- Les champs structurés (`magies_innees`, `nom_court`, `resiste_a`, `classe`, `niveau`, `choix_exclusif_avec`…) vont dans `page.donnees` (JSON ; entiers et listes de chaînes admis) **jusqu'à ce que le lot du domaine les remplace par des tables typées** ; le chargeur Astro les restitue dans `data`.
+- Les champs structurés (`magies_innees`, `nom_court`, `resiste_a`, `classe`, `niveau`, `choix_exclusif_avec`…) allaient dans `page.donnees` (JSON) en attendant les tables typées ; la colonne est retirée (migration 0160) : le frontmatter se recalcule des tables à l'export.
 - **La famille d'une page est déduite de sa provenance déclarée** (`sources:`), jamais de son contenu ; une provenance inconnue arrête le chargement (la famille n'est jamais devinée). `source_ref` = premier libellé non URL des `sources`.
 - Mise en forme du frontmatter (ordre des clés, guillemets) : normalisée, sans effet pour le site (égalité vérifiée avec le parseur `yaml` du site). Aucun fichier `.md` n'est réécrit.
 
@@ -345,17 +353,10 @@ Vérifié : (a) l'état du lot 1 contient 991 pages dont les 7 fichiers de la co
 
 ### 10.1 Versions et migrations
 
-- `PRAGMA user_version` = version du schéma (1 aujourd'hui) ; chaque `data/rows/<table>.sql` porte `schema_version=N` ; `db:build`, `ouvrir()` et l'API (`SCHEMA_VERSION`) refusent une version inattendue.
-- Un changement de schéma = modifier `schema.sql`, écrire la migration, `version++`, commiter schéma, migration et `data/rows` ensemble. Le chemin ordinaire est **`npm run db:migrate`** (prototype : `tools_db.migrer`, **testé**) : il transforme les lignes **déjà commitées**, sans accéder aux sources
-  (qui peuvent être inaccessibles : le réseau bloque Discord et Google depuis une session cloud). La **réimportation** reste possible pour les familles portées et sert de contre-vérification (lignes migrées = lignes réimportées) ; elle est **impossible** pour les familles `docs` (157 pages) et `exemple` (5) tant que leur importeur n'est pas porté (lot 10) et, **après la bascule vers l'édition, pour toute la base**.
-  `db:migrate` applique un fichier `data/migrations/NNNN-<nom>.sql`
-  (**additif** : nouvelle table, nouvel index, `ADD COLUMN` nullable ; **cassant** : renommage, suppression, réécriture de table, avec le SQL explicite) :
-  1. reconstruit la base de la version N-1 depuis ses lignes et son schéma (`git archive` du commit précédent) ;
-  2. exécute la migration dans **une** transaction (clés étrangères suspendues pendant la réécriture de tables, `foreign_key_check` avant le `COMMIT`) ; le fichier ne gère ni ses transactions ni ses PRAGMA ;
-  3. **compare le schéma obtenu à `schema.sql`** (tables, colonnes **dans l'ordre**, index, vues, texte normalisé) : tout écart arrête avant d'écrire. Conséquence : une colonne ajoutée se place **en dernier** dans `schema.sql`, sinon l'export d'une base migrée différerait de celui d'une base neuve ;
-  4. exporte avec `schema_version=N` : `data/rows` n'est jamais écrit à moitié.
-  Vérifié : ajout d'une table, ajout d'une colonne, renommage de colonne (valeurs conservées) ; refus pour un schéma qui n'est pas celui attendu, une colonne placée au milieu, une clé étrangère rompue, des versions qui ne se suivent pas, une migration qui échoue à mi-chemin, une migration qui gère ses transactions ;
-  les 131 fichiers existants ne changent que par leur numéro de version (**chaque montée de version touche l'en-tête des 131 fichiers**, volontairement : un jeu de fichiers de versions mélangées est refusé) ; des lignes d'une version chargées avec le schéma suivant sont refusées avec le message `db:migrate`.
+- `PRAGMA user_version` = version du schéma ; `data/schema.sql` la porte, et le service du site de dev refuse une base d'une structure inattendue (`serveur/structure-sur-place.mjs`).
+- Un changement de schéma = modifier `schema.sql`, écrire la migration (structure seule, depuis le lot 12), `version++`. Le service l'applique sur place au démarrage, après un essai sur une copie ; la production refait sa base depuis les règles (skill `ecrire-une-migration`, `remplissage.md`, « Changer le schéma »).
+  Un fichier `data/migrations/NNNN-<nom>.sql` est **additif** (nouvelle table, nouvel index, `ADD COLUMN` nullable) ou **cassant** (renommage, suppression, réécriture de table, avec le SQL explicite) ; il ne gère ni ses transactions ni ses `PRAGMA` : le service l'exécute dans **une** transaction (clés étrangères suspendues pendant la réécriture de tables, `foreign_key_check` avant le `COMMIT`) et **compare la structure obtenue à `schema.sql`** (tables, colonnes **dans l'ordre**, index, vues, texte normalisé : `structure-sur-place.mjs#comparerLesSchemas`). Une colonne ajoutée se place donc **en dernier** dans `schema.sql`.
+  *Historique du prototype : `npm run db:migrate` (`tools/db/migrer.py`) faisait la même chose sur les lignes de `data/rows` ; il est retiré avec elles.*
 
 ### 10.2 Identifiants stables
 
@@ -372,14 +373,14 @@ Section 14 de `data/schema.sql` (migration `0017-edition`) : `modification_lot` 
 NULL avant la connexion Discord) et `modification` (une ligne touchée : table, clé, opération, colonnes **avant / après**, état `en_attente` /
 `integree` / `conflit`, aperçu HTML d'une page du guide). Le service d'écriture (`client/serveur/edition.mjs`) les écrit **dans la même transaction
 que la modification**, sans déclencheur SQL caché ; elles restent **vides dans `data/rows`** et ne vivent que dans la base vivante du site de dev.
-Quand de nouvelles règles arrivent, le journal est rejoué sur elles (une modification déjà présente est « intégrée », un lot contredit passe
+Une ligne **livrée** (sa clé `(lot_id, rang)` est dans `historique_modification`) quitte le journal (migration `0182`, constat F2 : `integrerLivrees` la retire) et ne vit plus que
+dans l'historique ; l'en-tête du lot reste dans `modification_lot`. Quand de nouvelles règles arrivent, le journal est rejoué sur elles (une modification déjà présente est « intégrée », un lot contredit passe
 « conflit » en entier ; il se résout sur `/mise-a-jour/`, migration `0072-resolution-des-conflits` : `resolu_le`, `resolu_par` — le nouveau lot normal
 qui reprend ce qui est gardé — et `resolution` — les choix 1, 2 ou 3 —, ses lignes restant « conflit » comme trace). Chaque lot porte sa
 **nature** (migration `0127-nature-des-traces`, R275) : `saisie` (faite sur le site de dev, valeur par défaut), `source` (réimport d'une source),
 `decision` (application d'une décision du propriétaire, dont le numéro `R…` va dans `decision`, obligatoire pour elle seule), `migration`
-(changement de données du dépôt) ou `code` (recalcul après un changement de code) ; `historique_modification` reprend `nature` et `decision` de
-son lot. `npm run db:appliquer-edition` le rejoue de même sur `data/rows`, que l'export déterministe réécrit (relecture et
-comparaison par git). Voir `docs/serveur.md`, « Édition ». Restent à décider avec le propriétaire : l'état `brouillon / validé` (relecture avant
+(changement de données du dépôt) ou `code` (recalcul après un changement de code) ; `historique_lot` (migration 0180 ; l'en-tête du lot livré, avec `version`) reprend `nature` et `decision` de
+son lot ; `historique_modification` n'en porte plus que les lignes. Le rejeu du journal sur `data/rows` (`npm run db:appliquer-edition`) est retiré au lot 12 : le site de dev est la source. Voir `docs/serveur.md`, « Édition ». Restent à décider avec le propriétaire : l'état `brouillon / validé` (relecture avant
 publication), l'auteur (connexion Discord) et le moment où la base devient canonique (les classeurs, une archive).
 
 Toujours en section 14, trois tables propres à chaque base, vides dans `data/rows` et classées « propres au site »
@@ -397,6 +398,7 @@ place) et `version_du_site` (X.Y.Z, facultative). La base du dépôt ne « reço
 | --- | ---: | --- |
 | `STRICT`, `WITHOUT ROWID` | 133 / 49 | retirer les mots-clés (PostgreSQL type déjà strictement) |
 | `GLOB` dans des `CHECK` | 20 | `~` (expression rationnelle) |
+| `BLOB` (`galerie_fichier`) | 2 | `bytea` |
 | `json_valid(...)`, `json_type(...)` | 3 / 2 | colonne `jsonb`, `jsonb_typeof` |
 | `json_extract(col, '$.cle')` | hors schéma : requêtes du service et du site (`json_extract(cle, '$.rang')`, `'$.id'` sur `modification` et `historique_modification`) | `(cle::jsonb->>'rang')::int` (`->>` rend du texte : convertir quand la valeur est un nombre) |
 | `instr(...)` | 3 | `position(... in ...)` |

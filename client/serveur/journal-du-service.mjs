@@ -44,12 +44,13 @@ const REQUETE = /^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) \S+/;
 /** Catégorie d'un message d'après son début (le préfixe de niveau retiré), dans cet ordre ; sinon « service ». */
 const REGLES_DE_CATEGORIE = [
   [REQUETE, 'http'],
+  [/^limite de demandes\b/i, 'http'], // un visiteur a atteint sa limite par minute (serveur/limites.mjs, R359)
   [/^(édition|lots)\b/i, 'edition'], // « édition : lot … (N ligne(s)) depuis <page> » ; « lots : proposition … déposée, appliquée, refusée, annulée ; recalcul déposé » (api.mjs, lots de changements)
   [/^(simulation de )?mise à jour\b/i, 'mise-a-jour'], // lot figé, workflow déclenché ou annulé (api.mjs, notes-de-version.mjs)
   [/^maintenance\b/i, 'maintenance'], // annonce publiée ou retirée, levée depuis la page, suivi du lancement (service.mjs, api.mjs)
   [/^gel\b/i, 'gel'], // écritures gelées : posé, échu, levé (serveur/gel.mjs, service.mjs)
   [/^métriques\b/i, 'metriques'], // base des métriques en panne ou de nouveau disponible (serveur/metriques.mjs, service.mjs)
-  [/prétiré|^fiches\b/i, 'fiches'], // création, modification, suppression d'un prétiré (api.mjs) ; fiches adaptées aux nouvelles règles (R42)
+  [/prétiré|^fiches\b|^galerie\b/i, 'fiches'], // création, modification, suppression d'un prétiré (api.mjs) ; fiches adaptées aux nouvelles règles (R42) ; images de la galerie
   [/base vivante|base source|base des règles|^journal des modifications rejoué|^extrait du contenu|^attestation\b|^(ATTENTION |ERREUR )?structure :/i, 'base'], // reconstruction, réouverture, rejeu du journal (service.mjs) ; extrait du contenu (extrait.mjs), attestation de la production (service.mjs), essai d'une livraison (« structure : », essai-de-structure.mjs) et base source (« base source », serveur/base-source.mjs)
   [/^service des personnages|^nouvelle version du service/i, 'service'], // démarrage, relance après livraison (service.mjs)
 ];
@@ -82,14 +83,16 @@ export function niveauDuMessage(message, categorie = categorieDuMessage(message)
  * Vrai pour la ligne d'une relève réussie (2xx ou 304) du journal (GET /api/debug/journal/), de la version de la base (GET /api/debug/base/), des
  * métriques et de l'état du système (GET /api/debug/metriques/, …/requetes/, /api/debug/systeme/ ; pas l'export, demandé à la main ; pas le contenu
  * d'une table, qui ne se relit que quand la version change) ou de l'état de maintenance (GET /api/maintenance/), et pour la balise d'une page vue
- * reçue (POST /api/metriques/page/ 204) : elle n'est notée ni en mémoire ni sur la sortie. Seul le chemin compte (préfixe de déploiement compris),
+ * reçue (POST /api/metriques/page/ 204), et pour une image de la galerie servie : elle n'est notée ni en mémoire ni sur la sortie. Seul le chemin compte (préfixe de déploiement compris),
  * jamais la chaîne de requête.
  */
 export function estUneReleve(message) {
   const texte = String(message ?? '');
   // le chemin s'arrête au « ? » : une chaîne de requête qui finirait par « /api/maintenance/ » ne fait pas d'une autre adresse une relève
   return /^GET [^\s?]*\/api\/(?:debug\/(?:journal|base|metriques(?:\/requetes)?|systeme)|maintenance)\/?(?:\?\S*)? (?:2\d\d|304)\b/.test(texte)
-    || /^POST [^\s?]*\/api\/metriques\/page\/?(?:\?\S*)? 204\b/.test(texte);
+    || /^POST [^\s?]*\/api\/metriques\/page\/?(?:\?\S*)? 204\b/.test(texte)
+    // une image de la galerie servie : une page en demande une centaine, huit visites videraient le journal
+    || /^GET [^\s?]*\/api\/galerie\/[^\s?/]+\/(?:image|vignette)\/?(?:\?\S*)? (?:200|304)\b/.test(texte);
 }
 
 /** Les champs isolés valables de `champs` (CHAMPS_ISOLES), ou un objet vide. */

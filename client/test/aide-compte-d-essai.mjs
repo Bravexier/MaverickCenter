@@ -8,7 +8,7 @@
 const INSTANT = '2026-10-10T00:00:00Z';
 /** Les colonnes de `utilisateur`, dans l'ordre de data/schema.sql. */
 export const COLONNES_DU_COMPTE = Object.freeze(['id', 'discord_id', 'nom_affichage', 'cree_le', 'niveau', 'avatar_url', 'banniere_url',
-  'serveur_rejoint_le', 'derniere_connexion_le']);
+  'serveur_rejoint_le', 'derniere_connexion_le', 'version_session']);
 
 let suivant = 0;
 /** Un « snowflake » d'essai : 18 chiffres, jamais deux fois le même dans le processus. */
@@ -17,7 +17,7 @@ const discordDEssai = () => String(100000000000000000n + BigInt((suivant += 1)))
 /** La ligne d'un compte d'essai. */
 export const compteDEssai = (id, nom, instant = INSTANT, plus = {}) => ({
   id, discord_id: discordDEssai(), nom_affichage: nom, cree_le: instant, niveau: 'joueur',
-  avatar_url: 'https://cdn.discordapp.com/embed/avatars/0.png', banniere_url: null, serveur_rejoint_le: instant, derniere_connexion_le: instant, ...plus,
+  avatar_url: 'https://cdn.discordapp.com/embed/avatars/0.png', banniere_url: null, serveur_rejoint_le: instant, derniere_connexion_le: instant, version_session: 0, ...plus,
 });
 
 /** Écrit un compte d'essai dans `db` ; rend la ligne écrite. */

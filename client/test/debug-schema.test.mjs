@@ -22,6 +22,7 @@ import {
 } from '../src/lib/debug-schema.mjs';
 import { TABLES_DERIVEES } from '../serveur/debug-tables.mjs';
 import { descriptionOpenApi } from '../serveur/openapi.mjs';
+import { scriptPublic } from './aide-scripts-publics.mjs';
 
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), 'utf8');
 const racine = trouverRacine();
@@ -32,7 +33,7 @@ const plan = mettreEnPage(structure);
 const tablesSeules = structure.tables.filter((t) => t.genre !== 'vue');
 const proche = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
 
-test('structure (au build) : 17 sections (la 11, des tables dérivées, est vide depuis la 0139 : R326), 222 tables, 31 vues, sans FTS5 ; colonnes, types, clés et descriptions de la base', () => {
+test('structure (au build) : 17 sections (la 11, des tables dérivées, est vide depuis la 0139 : R326), 229 tables, 30 vues, sans FTS5 ; colonnes, types, clés et descriptions de la base', () => {
   assert.equal(structure.sections.length, 17);
   assert.deepEqual(structure.sections.map((s) => s.numero), ['0', '1', '2', '3', '4', '5', '5 bis', '6', '7', '8', '8 bis', '9', '10', '12', '13', '14', '15']);
   assert.equal(structure.sections.find((s) => s.numero === '3').titre, 'MAGIES ET SORTS (famille « magies »)');
@@ -50,15 +51,15 @@ test('structure (au build) : 17 sections (la 11, des tables dérivées, est vide
     8: 'BESTIAIRE : invocations et créatures (famille « bestiaire »)',
     '8 bis': 'BESTIAIRE 2.0 : monstres, butin, échelles de puissance (famille « monstres »)',
     9: 'ÉQUIPEMENT, RESSOURCES, CRAFT, MÉTIERS (familles « equipement », « craft », « docs_typees »)',
-    10: 'TRANSVERSAL : notes de cellule et écarts entre sources',
+    10: 'TRANSVERSAL : écarts entre sources',
     12: 'VUES (toujours à jour : rien à recalculer)',
     13: 'PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)',
     14: 'ÉDITION : le journal des modifications faites depuis le site de dev (saisie, jamais importée ; migration 0017)',
     15: 'NOTES DE VERSION : ce que chaque version a changé dans les règles, et l\'historique des modifications faites sur le site de dev',
   });
   for (const s of structure.sections) assert.doesNotMatch(s.titre, /\s(le|la|les|de|des|du|sur|et|à|au|aux)$/, `${s.numero} : un titre coupé au milieu d’une phrase`);
-  assert.equal(tablesSeules.length, 222);
-  assert.equal(structure.tables.filter((t) => t.genre === 'vue').length, 31);
+  assert.equal(tablesSeules.length, 229);
+  assert.equal(structure.tables.filter((t) => t.genre === 'vue').length, 30);
   assert.deepEqual(structure.tables.filter((t) => t.genre === 'derivee').map((t) => t.nom).sort(), [...TABLES_DERIVEES].sort(), 'les mêmes dérivées que le service');
   assert.ok(!structure.tables.some((t) => /_fts(_|$)/.test(t.nom)), 'ni tables FTS5 ni leurs tables de shadow');
   assert.equal(new Set(structure.tables.map((t) => t.nom)).size, structure.tables.length);
@@ -99,7 +100,7 @@ test('structure : chaque clé étrangère de la base (PRAGMA foreign_key_list), 
       }
     }
   }
-  assert.equal(total, 463);
+  assert.equal(total, 468);
   assert.equal(structure.tables.filter((t) => t.genre === 'vue').reduce((n, t) => n + t.cles_etrangeres.length, 0), 0, 'une vue n’a pas de clé étrangère');
   const cellule = structure.tables.find((t) => t.nom === 'race_don_tableau_cellule');
   const multiples = cellule.cles_etrangeres.filter((c) => c.colonnes.length > 1).map((c) => [c.colonnes, c.table, c.vers]);
@@ -108,8 +109,6 @@ test('structure : chaque clé étrangère de la base (PRAGMA foreign_key_list), 
     [['race_id', 'colonne'], 'race_don_tableau_colonne', ['race_id', 'rang']],
   ], 'une clé à plusieurs colonnes reste UNE clé, dans l’ordre du schéma');
   assert.deepEqual(cellule.colonnes.find((c) => c.nom === 'ligne').fk, { table: 'race_don_tableau_ligne', colonne: 'rang' });
-  const note = structure.tables.find((t) => t.nom === 'note_cellule');
-  assert.ok(note.cles_etrangeres.some((c) => c.table === 'note_cellule'), 'auto-référence');
   // migration 0072 : un lot en conflit résolu cite le lot normal qui le reprend (modification_lot.resolu_par → modification_lot.id)
   assert.deepEqual(structure.tables.find((t) => t.nom === 'modification_lot').cles_etrangeres.filter((c) => c.table === 'modification_lot').map((c) => [c.colonnes, c.vers]),
     [[['resolu_par'], ['id']]], 'auto-référence de modification_lot');
@@ -123,9 +122,8 @@ test('structure : chaque clé étrangère de la base (PRAGMA foreign_key_list), 
     }
   }
   const colonneDe = (table, nom) => structure.tables.find((t) => t.nom === table).colonnes.find((c) => c.nom === nom);
-  assert.deepEqual(colonneDe('race_don_tableau_cellule', 'race_id').fks.map((f) => f.table), ['race_don_tableau_ligne', 'race_don_tableau_colonne'], 'deux clés');
+  assert.deepEqual(colonneDe('race_don_tableau_cellule', 'race_id').fks.map((f) => f.table), ['race', 'race_don_tableau_ligne', 'race_don_tableau_colonne'], 'sa race (0152), puis deux clés composées');
   assert.deepEqual(colonneDe('capacite', 'classe_id').fks.map((f) => [f.table, f.colonnes]), [['classe', ['classe_id']], ['specialite', ['specialite_id', 'classe_id']]]);
-  assert.deepEqual(colonneDe('note_cellule', 'entite_table').fks, [{ table: 'note_cellule', colonne: 'entite_table', colonnes: ['entite_table', 'entite_id', 'repond_a'], vers: ['entite_table', 'entite_id', 'rang'] }]);
   assert.equal(structure.tables.filter((t) => t.genre === 'vue').flatMap((t) => t.colonnes).filter((c) => c.fks.length).length, 0);
   // `vers` absent du schéma (REFERENCES t) : la clé primaire de la cible
   const memoire = new DatabaseSync(':memory:');
@@ -225,7 +223,7 @@ test('empiler (ligne d’horizon) : dans l’ordre, au plus haut puis au plus à
 
 test('liens : un et un seul par clé étrangère du schéma, du bord de la table source (ligne de la colonne) au bord de la table visée, flèche à l’arrivée', () => {
   const attendus = tablesSeules.flatMap((t) => t.cles_etrangeres.map((c, i) => `${t.nom}#${i}`));
-  assert.equal(plan.liens.length, 463);
+  assert.equal(plan.liens.length, 468);
   assert.deepEqual(plan.liens.map((l) => l.id), attendus);
   assert.equal(new Set(plan.liens.map((l) => l.id)).size, plan.liens.length);
   const boiteDe = new Map(plan.boites.map((b) => [b.nom, b]));
@@ -252,14 +250,13 @@ test('liens : un et un seul par clé étrangère du schéma, du bord de la table
     else assert.ok(cx > b.x + b.largeur - 0.1, `${l.id} : arrive par la droite`);
   }
   const soi = plan.liens.filter((l) => l.soi);
-  assert.deepEqual(soi.map((l) => l.de), ['note_cellule', 'modification_lot'], 'les auto-références du schéma (modification_lot.resolu_par : migration 0072)');
-  assert.deepEqual(soi.map((l) => l.cote), ['boucle', 'boucle'], 'chacune dessinée en boucle');
+  assert.deepEqual(soi.map((l) => l.de), ['modification_lot'], 'les auto-références du schéma (modification_lot.resolu_par : migration 0072)');
+  assert.deepEqual(soi.map((l) => l.cote), ['boucle'], 'dessinée en boucle');
   // une clé à plusieurs colonnes part de la colonne qui la distingue, et arrive à la colonne visée au même rang
   const ligneDe = (table, y) => (y - boiteDe.get(table).y - GEOMETRIE.entete - GEOMETRIE.ligne / 2) / GEOMETRIE.ligne;
   const colonnesDe = (table) => tableDe.get(table).colonnes.map((c) => c.nom);
   const parcours = (l) => [colonnesDe(l.de)[ligneDe(l.de, l.depart.y)], colonnesDe(l.vers)[ligneDe(l.vers, l.arrivee.y)]];
-  assert.deepEqual(parcours(soi[0]), ['repond_a', 'rang'], 'note_cellule : repond_a → rang (pas entite_table → entite_table)');
-  assert.deepEqual(parcours(soi[1]), ['resolu_par', 'id'], 'modification_lot : resolu_par → id');
+  assert.deepEqual(parcours(soi[0]), ['resolu_par', 'id'], 'modification_lot : resolu_par → id');
   const cellule = plan.liens.filter((l) => l.de === 'race_don_tableau_cellule' && l.colonnes.length > 1);
   assert.deepEqual(cellule.map(parcours), [['ligne', 'rang'], ['colonne', 'rang']], 'ses deux clés partent de ligne et de colonne, pas toutes deux de race_id');
   assert.deepEqual(parcours(plan.liens.find((l) => l.de === 'capacite' && l.colonnes.length > 1)), ['specialite_id', 'id']);
@@ -273,8 +270,8 @@ test('liens : un et un seul par clé étrangère du schéma, du bord de la table
     }
   }
   assert.deepEqual(indiceDuLien({ nom: 'x', cles_etrangeres: [] }, { colonnes: ['a'], table: 'y', vers: ['b'] }), 0);
-  assert.deepEqual(tablesCommunes(structure), [{ nom: 'famille', liens: 155 }]);
-  assert.equal(plan.liens.filter((l) => l.commun).length, 155, 'les liens vers famille : allégés');
+  assert.deepEqual(tablesCommunes(structure), [{ nom: 'famille', liens: 145 }]);
+  assert.equal(plan.liens.filter((l) => l.commun).length, 145, 'les liens vers famille : allégés');
   // les quatre cas de géométrie
   const t = { nom: 'a', colonnes: [{ nom: 'id' }, { nom: 'b_id' }], cles_etrangeres: [] };
   const u = { nom: 'b', colonnes: [{ nom: 'id' }] };
@@ -443,7 +440,7 @@ test('clavier et recherche : table voisine dans chaque direction ; recherche exa
 test('rendu : une boîte HTML focalisable et étiquetée par table, une ligne par colonne, un chemin SVG par lien ; tout échappé ; jamais d’infobulle native', () => {
   const html = htmlDuSchema(structure, plan);
   assert.equal((html.match(/<div class="schema-table /g) ?? []).length, structure.tables.length);
-  assert.equal((html.match(/ data-lien="/g) ?? []).length, 463);
+  assert.equal((html.match(/ data-lien="/g) ?? []).length, 468);
   assert.equal((html.match(/<div class="schema-col[ "]/g) ?? []).length, structure.tables.reduce((n, t) => n + t.colonnes.length, 0));
   assert.equal((html.match(/ tabindex="-1" role="button" aria-haspopup="dialog"/g) ?? []).length, structure.tables.length);
   assert.ok(html.includes('aria-label="table sort, '), 'étiquette');
@@ -454,15 +451,12 @@ test('rendu : une boîte HTML focalisable et étiquetée par table, une ligne pa
   assert.doesNotMatch(html, /\stitle=|<title/, 'jamais d’infobulle native');
   assert.equal((html.match(/<div\b/g) ?? []).length, (html.match(/<\/div>/g) ?? []).length, 'éléments fermés');
   assert.match(html, /<div class="schema-col schema-col--fk" data-colonne="magie_id" data-vers="magie" data-infobulle="magie_id : TEXT, non nul\n→ magie\.id\n\(clic sur la pastille : aller à la table visée\)/);
-  // une colonne qui sert deux clés : les deux tables visées, chaque clé écrite en entier
+  // une colonne qui sert trois clés (la race, 0152, puis les deux clés composées) : les tables visées, chaque clé écrite en entier
   const caseDe = (table, colonne) => new RegExp(`data-table="${table}"[\\s\\S]*?(<div class="schema-col[^"]*" data-colonne="${colonne}"[^>]*>)`).exec(html)[1];
   const raceId = caseDe('race_don_tableau_cellule', 'race_id');
-  assert.match(raceId, /data-vers="race_don_tableau_ligne race_don_tableau_colonne"/);
-  assert.match(raceId, /\(race_id, ligne\) → race_don_tableau_ligne\(race_id, rang\)\n\(race_id, colonne\) → race_don_tableau_colonne\(race_id, rang\)\n\(clic sur la pastille : choisir la table visée\)/);
+  assert.match(raceId, /data-vers="race race_don_tableau_ligne race_don_tableau_colonne"/);
+  assert.match(raceId, /→ race\.id\n\(race_id, ligne\) → race_don_tableau_ligne\(race_id, rang\)\n\(race_id, colonne\) → race_don_tableau_colonne\(race_id, rang\)\n\(clic sur la pastille : choisir la table visée\)/);
   assert.match(caseDe('capacite', 'classe_id'), /→ classe\.id\n\(specialite_id, classe_id\) → specialite\(id, classe_id\)/);
-  const entite = caseDe('note_cellule', 'entite_table');
-  assert.match(entite, /\(entite_table, entite_id, repond_a\) → note_cellule\(entite_table, entite_id, rang\) \(auto-référence\)/);
-  assert.doesNotMatch(entite, /→ note_cellule\.entite_table/, 'une colonne qui semblerait se viser elle-même');
   assert.match(caseDe('modification_lot', 'resolu_par'), /data-vers="modification_lot" data-infobulle="resolu_par : TEXT\n→ modification_lot\.id \(auto-référence\)/);
   // de loin, le titre court du bloc ; son titre entier en infobulle
   assert.match(html, /<span class="schema-section__titre-loin" aria-hidden="true" data-infobulle="15\. NOTES DE VERSION : ce que chaque version[^"]*site de dev">15\. NOTES DE VERSION<\/span>/);
@@ -514,18 +508,19 @@ test('textes : nombres, lignes, étiquettes, infobulles (section et description 
   assert.equal(infobulleDeColonne({ nom: 'x', type: '', pk: 2, nonNul: true, defaut: "'a'", description: 'Le x.', fk: { table: 't', colonne: 'id' } }),
     "x : sans type déclaré, clé primaire (2e colonne), non nul, défaut 'a'\n→ t.id\n(clic sur la pastille : aller à la table visée)\nLe x.");
   assert.equal(libelleDeCle({ table: 'magie', colonnes: ['magie_id'], vers: ['id'] }, { depuis: 'magie_id' }), 'magie_id → magie.id');
-  assert.equal(libelleDeCle({ table: 'note_cellule', colonnes: ['a', 'b'], vers: ['a', 'c'] }, { table: 'note_cellule' }), '(a, b) → note_cellule(a, c) (auto-référence)');
+  assert.equal(libelleDeCle({ table: 'essai', colonnes: ['a', 'b'], vers: ['a', 'c'] }, { table: 'essai' }), '(a, b) → essai(a, c) (auto-référence)');
   // la liste des clés à suivre (L au clavier, pastille d'une colonne qui vise plusieurs tables)
   const cellule = structure.tables.find((t) => t.nom === 'race_don_tableau_cellule');
   assert.deepEqual(clesASuivre(cellule).map((c) => [c.table, c.libelle]), [
+    ['race', 'race_id → race.id'],
     ['famille', 'origine → famille.id'],
     ['race_don_tableau_ligne', '(race_id, ligne) → race_don_tableau_ligne(race_id, rang)'],
     ['race_don_tableau_colonne', '(race_id, colonne) → race_don_tableau_colonne(race_id, rang)'],
   ]);
-  assert.deepEqual(clesASuivre(cellule, 'race_id').map((c) => c.table), ['race_don_tableau_ligne', 'race_don_tableau_colonne']);
+  assert.deepEqual(clesASuivre(cellule, 'race_id').map((c) => c.table), ['race', 'race_don_tableau_ligne', 'race_don_tableau_colonne']);
   assert.equal(htmlDesCles([{ table: 'a"<', libelle: 'x <b>' }]),
     '<li role="none"><button type="button" role="menuitem" tabindex="-1" class="schema-cles__cle" data-cle-vers="a&quot;&lt;">x &lt;b&gt;</button></li>');
-  assert.equal(resumeDuSchema(structure), '222 tables, 31 vues, 463 clés étrangères');
+  assert.equal(resumeDuSchema(structure), '229 tables, 30 vues, 468 clés étrangères');
 });
 
 test('fenêtre du contenu : adresse (nom encodé, pages de 100, tri), en-têtes triables, valeurs telles que le service les rend, messages d’erreur', () => {
@@ -762,7 +757,7 @@ test('le script : n’importe que lib/debug-schema.mjs (sans dépendance), qu’
   assert.match(script, /if \(Math\.hypot\(dx, dy\) < 6\) return;\n        arreter\(\);\n        geste\.vue = vue;/, 'et au début d’un glisser');
   // l'infobulle ouverte suit le zoom : chaque rendu émet un « scroll », que components/Infobulles.astro écoute en capture
   assert.match(/function rendre\(\) \{([\s\S]*?)\n  \}/.exec(script)[1], /carte\.dispatchEvent\(new Event\('scroll'\)\);/);
-  assert.match(lire('../src/components/Infobulles.astro'), /addEventListener\('scroll', replacer, \{ passive: true, capture: true \}\);/);
+  assert.match(scriptPublic('infobulles'), /addEventListener\('scroll', replacer, \{ passive: true, capture: true \}\);/);
   // plein cadre : le reste de la page inerte, Échap écouté sur tout le document
   assert.match(script, /frere\.inert = true;/);
   assert.match(script, /document\.addEventListener\('keydown', quitterAEchap\);/);

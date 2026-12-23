@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
+import { COLONNES_CALCULEES } from '../src/lib/ressources.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
@@ -18,6 +19,8 @@ const enregistrer = (operations) =>
   traiter({ methode: 'POST', chemin: '/api/edition/', entetes: { 'content-type': 'application/json' }, corps: JSON.stringify({ page: 'magies/x', operations }) }, service);
 const ligne = (sql, ...p) => db.prepare(sql).get(...p);
 const lignes = (sql, ...p) => db.prepare(sql).all(...p);
+// les colonnes que la base ne stocke plus (migration 0177), lues comme l'API les rend
+const calculee = (colonne, id) => db.prepare(`SELECT ${COLONNES_CALCULEES.sort[colonne].sql} AS v FROM sort t WHERE t.id = ?`).get(id).v;
 const modifier = (table, cle, valeurs) => enregistrer([{ op: 'modifier', table, cle, valeurs }]);
 
 // un sort dont seul le coût a un bonus de NM, un autre dont seuls les effets en ont
@@ -27,20 +30,19 @@ const AVEC_ETAT = ligne("SELECT e.sort_id AS id, e.extrait FROM sort_etat e WHER
 test('coût modifié : consommation de chakra, bonus de NM et colonne « Bonus Maîtrise » suivent', () => {
   const r = modifier('sort', { id: SEUL_COUT }, { cout_brut: '40 (-4/NM)' });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
-  const s = ligne('SELECT cout_chakra, bonus_maitrise FROM sort WHERE id = ?', SEUL_COUT);
-  assert.equal(s.cout_chakra, 40);
-  assert.equal(s.bonus_maitrise, 'Coût : -4/NM');
+  assert.equal(ligne('SELECT cout_chakra FROM sort WHERE id = ?', SEUL_COUT).cout_chakra, 40);
+  assert.equal(calculee('bonus_maitrise', SEUL_COUT), 'Coût : -4/NM');
   assert.deepEqual(lignes("SELECT texte_brut, increment_entier FROM sort_bonus_maitrise WHERE sort_id = ? AND champ = 'cout'", SEUL_COUT).map((b) => ({ ...b })), [{ texte_brut: '-4/NM', increment_entier: -4 }]);
 });
 
 test('plusieurs colonnes avec un effet dû aux NM sur une même ligne : permis (demande du propriétaire), chaque bonus est noté', () => {
   const r = modifier('sort', { id: SEUL_COUT }, { dsb_brut: '3d6 dégâts (+1d6/NM)' });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
-  assert.equal(ligne('SELECT bonus_maitrise FROM sort WHERE id = ?', SEUL_COUT).bonus_maitrise, 'Coût : -4/NM\nD/S/B : +1d6/NM');
+  assert.equal(calculee('bonus_maitrise', SEUL_COUT), 'Coût : -4/NM\nD/S : +1d6/NM');
   assert.deepEqual(lignes('SELECT champ FROM sort_bonus_maitrise WHERE sort_id = ? ORDER BY champ', SEUL_COUT).map((b) => b.champ), ['cout', 'dsb']);
   const ok = modifier('sort', { id: SEUL_COUT }, { cout_brut: '40' });
   assert.equal(ok.statut, 200, JSON.stringify(ok.corps));
-  assert.equal(ligne('SELECT bonus_maitrise FROM sort WHERE id = ?', SEUL_COUT).bonus_maitrise, 'D/S/B : +1d6/NM');
+  assert.equal(calculee('bonus_maitrise', SEUL_COUT), 'D/S : +1d6/NM');
   assert.equal(modifier('sort', { id: SEUL_COUT }, { dsb_brut: '/' }).statut, 200);
   assert.equal(ligne('SELECT dsb_brut FROM sort WHERE id = ?', SEUL_COUT).dsb_brut, null, '« / » : case vide');
 });
@@ -48,10 +50,9 @@ test('plusieurs colonnes avec un effet dû aux NM sur une même ligne : permis (
 test('type modifié : sort_type, sort_mode et colonnes IC / imparable suivent ; type inconnu refusé', () => {
   const r = modifier('sort', { id: SEUL_COUT }, { type_brut: 'Attaque/ Entrave (Imparable)' });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
-  assert.deepEqual(lignes('SELECT type, libelle FROM sort_type WHERE sort_id = ? ORDER BY rang', SEUL_COUT).map((t) => t.type), ['attaque', 'entrave']);
+  assert.deepEqual(lignes('SELECT type FROM sort_type WHERE sort_id = ? ORDER BY rang', SEUL_COUT).map((t) => t.type), ['attaque', 'entrave']);
   assert.deepEqual(lignes('SELECT mode FROM sort_mode WHERE sort_id = ?', SEUL_COUT).map((m) => m.mode), ['imparable']);
-  const s = ligne('SELECT imparable, ic_direct, mode_brut FROM sort WHERE id = ?', SEUL_COUT);
-  assert.deepEqual([s.imparable, s.ic_direct, s.mode_brut], [1, 0, 'Imparable']);
+  assert.deepEqual([calculee('imparable', SEUL_COUT), calculee('ic_direct', SEUL_COUT), ligne('SELECT mode_brut FROM sort WHERE id = ?', SEUL_COUT).mode_brut], [1, 0, 'Imparable']);
   const refus = modifier('sort', { id: SEUL_COUT }, { type_brut: 'Destruction' });
   assert.equal(refus.statut, 400);
   assert.match(refus.corps.erreur, /Type « Destruction » inconnu/);
@@ -99,11 +100,9 @@ test('magie : présentation, caractéristique bonus (reconnue ou non), rôles re
   assert.match(modifier('magie', feu, { barre4_texte: 'Une 4ème barre' }).corps.erreur, /n’en a pas/);
   assert.equal(modifier('magie', { id: 'magies/magie-du-sang' }, { barre4_texte: 'Elle possède un maximum de 12 Sang et la régénère de 2 par tour.' }).statut, 200);
   assert.deepEqual({ ...ligne("SELECT barre4_max, barre4_regen FROM magie WHERE id = 'magies/magie-du-sang'") }, { barre4_max: 12, barre4_regen: 2 });
-  // les rôles des magies sont supprimés (R237 (7), migration 0117) : la table reste, vide, et ne se crée pas depuis le site ; la modification d'un rôle
-  // (journal d'avant la mise à jour) est refusée sans rien écrire
-  assert.equal(ligne('SELECT count(*) AS n FROM magie_role').n, 0);
-  assert.equal(modifier('magie_role', { magie_id: feu.id, rang: 1 }, { role_brut: 'SOIN' }).statut, 404);
-  assert.equal(ligne('SELECT count(*) AS n FROM magie_role').n, 0);
+  // les rôles des magies sont supprimés (R237 (7), migration 0117) et leur table retirée (migration 0144) : le service ne la connaît plus
+  assert.equal(ligne("SELECT count(*) AS n FROM sqlite_master WHERE name = 'magie_role'").n, 0);
+  assert.equal(modifier('magie_role', { magie_id: feu.id, rang: 1 }, { role_brut: 'SOIN' }).statut, 400);
   assert.equal(modifier('magie_resistance', { magie_id: feu.id }, { cible_brut: 'x' }).statut, 400, 'relations entre magies : pas modifiables');
 });
 

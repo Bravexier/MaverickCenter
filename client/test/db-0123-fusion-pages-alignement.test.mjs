@@ -21,10 +21,6 @@ import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
 import { rendreCommeLeGuide } from './aide-rendu-du-site.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
-
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 // Le registre sort avec les migrations mixtes : les tests d'invariants n'en lisent que des ids, une ancre, des adresses et des libellés, gardés dans
 // test/fixtures/registres-sortis.json (aide-registres-sortis.mjs) ; le texte fondu (du texte de règle) ne l'est pas, ses tests sortent avec la 0123.
@@ -42,7 +38,8 @@ const courante = ouvrirBase();
 const corpsDImport = () => historiqueSite(courante).valeurDImport('page', { id: ACCUEIL }, 'corps_md');
 /** Le dernier texte que le site de dev a écrit pour la page retirée (lot rapatrié avant la migration). */
 function dernierTexteDuSite(db, id) {
-  const lignes = db.prepare("SELECT apres FROM historique_modification WHERE table_nom = 'page' AND cle = ? AND operation = 'modifier' ORDER BY fait_le, lot_id, rang")
+  const lignes = db.prepare(`SELECT h.apres FROM historique_modification h JOIN historique_lot l ON l.lot_id = h.lot_id
+    WHERE h.table_nom = 'page' AND h.cle = ? AND h.operation = 'modifier' ORDER BY l.fait_le, h.lot_id, h.rang`)
     .all(JSON.stringify({ id })).map((l) => JSON.parse(l.apres ?? '{}').corps_md).filter((v) => typeof v === 'string');
   return lignes.at(-1);
 }
@@ -57,25 +54,13 @@ async function intertitresRendus(corps) {
 
 test('0123 : la page retirée n’a plus aucune ligne, à l’import comme aujourd’hui (page, alias, sources, étiquettes, entrée du menu)', () => {
   for (const db of [dImport, courante]) {
-    for (const [table, col] of [['page', 'id'], ['alias', 'page_id'], ['page_source', 'page_id'], ['page_tag', 'page_id'], ['page_entite', 'page_id'], ['regles_onglet_entree', 'page_id']]) {
+    for (const [table, col] of [['page', 'id'], ['alias', 'page_id'], ['page_source', 'page_id'], ['page_tag', 'page_id'], ['v_page_entite', 'page_id'], ['regles_onglet_entree', 'page_id']]) {
       assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${col} = ?`).get(retiree.id).n, 0, `${table} : ${retiree.id}`);
     }
     assert.equal(db.prepare('SELECT count(*) AS n FROM regles_onglet_entree WHERE id = ?').get(retiree.entree_du_menu).n, 0, retiree.entree_du_menu);
   }
   // la page qui l'accueille garde sa place dans le menu (état d'import ; les autres entrées gardent leur rang, ni UNIQUE ni continu, comme à la 0122)
   assert.equal(dImport.prepare('SELECT count(*) AS n FROM regles_onglet_entree WHERE page_id = ?').get(ACCUEIL).n, 1, `${ACCUEIL} : une entrée du menu`);
-});
-
-testDeLaMixte('0123 : le texte fondu est en place, et le texte d’avant la section est celui de la page d’avant (registre)', () => {
-  const corps = corpsDImport();
-  assert.ok(corps, ACCUEIL);
-  const [texte] = registre.textes;
-  assert.equal(texte.cle.id, ACCUEIL);
-  assert.ok(corps.includes(texte.apres), 'le fragment du registre est en place');
-  // le texte d'avant la section est celui de la page d'avant, intact : la ligne `avant` du registre la termine, une fois
-  const avant = corps.slice(0, corps.indexOf(`{#${ANCRE}}`)).replace(/\n## [^\n]*$/, '');
-  assert.ok(avant.trimEnd().endsWith(texte.avant.trimEnd()), 'la fin de la page d’avant');
-  assert.equal(avant.split(texte.avant.trimEnd()).length, 2);
 });
 
 test('0123 : la section fondue est, mot pour mot, le dernier texte du site de la page retirée, intertitres descendus à ancre figée, en fin de page', () => {

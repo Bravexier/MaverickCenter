@@ -51,7 +51,7 @@ de colonnes fabriquées ou de cellules recopiées ailleurs.
      (pas de limite de 4 magies par palier) : décisions **R85** et **R86**. Calculées depuis les listes de chaque magie (onglets de Magie V8), les 73
      combinaisons du tableau étaient exactes, sauf Nécromancie + Feu, à qui manquait « Terre » (Statistiques!AN265). Appliqué par la migration
      `0049-resistances-des-combinaisons` : les tables `resistance_duo` et `resistance_combinaison` (tirées de cet onglet) et la page
-     `guide/statistiques-resistance-faiblesse` qui les recopiait (aucune page n'y renvoyait) laissent la place à la vue `v_resistance_combinaison`,
+     `guide/statistiques-resistance-faiblesse` qui les recopiait (aucune page n'y renvoyait) laissent la place à la vue `v_resistance_combinaison` (retirée à la 0186),
      calculée par cette règle pour tous les couples (105, dont Lumière + Ombre et Espace/Temps + Vide qui s'annulent entièrement).
 4. **« Fiche auto V15.2.2 »** : « Ignore les règles de la fiche auto. Elle s'écarte beaucoup car plus maintenue depuis longtemps. » (décision **R87**,
    inscrite au registre du classeur). Ses règles absentes
@@ -80,13 +80,13 @@ par sa valeur avant d'être proposée au propriétaire.
 | Fiche auto V15.2.2 | `mode_hyper_effet` (fiche, 27 races) | `source_ref` tronqué : « Race › W7 » pour W27 (le chiffre des dizaines perdu), « Race › W » sans ligne |
 | Fiche auto V15.2.2 | `mode_hyper_effet` (fiche : magies, effets de base), `seuil_niveau`, `caracteristique`, `arme_type` (pugilat) | l'étiquette ou l'en-tête d'où vient le libellé (Magie!A, Personnage!BA32, BDD!K35, K27, AK1…) |
 | Magie Maverick V8 | `sort` (17 sorts de niveau 5), `mode_hyper_effet` (3) | le bloc du texte de niveau 5 (T79:BR88) ; le titre du panneau « Avantages de base » (AZ2) |
-| Ressources et Craft | `ressource`, `recette`, `baton_magique`, `arme_famille`, `accessoire_effet(_gemme)`, `arme_elementaire`, `armure_elementaire` | l'en-tête de section, de magie, de colonne ou du bloc d'où vient la valeur (406 écarts, 296 valeurs vérifiées égales) |
+| Ressources et Craft | `ressource`, `recette`, `baton_magique`, `arme_famille`, `accessoire_effet(_gemme)`, `armure_elementaire` (`arme_elementaire` : retirée de l'import par R401 / migration 0165, les 42 armes viennent d'un lot de contenu) | l'en-tête de section, de magie, de colonne ou du bloc d'où vient la valeur (406 écarts, 296 valeurs vérifiées égales) |
 
 **Colonnes fabriquées par l'import sans test** (des valeurs, pas de la provenance : à décider avec `expert-sql` : vocabulaire fermé par un `CHECK`, ou test qui les rejoue) :
-`regle_constante.unite` (« points », « diviseur », « niveaux »…), `constante_equipement.unite`, `caracteristique.lettre`, `resistance_palier` (bornes et
+`regle_constante.unite` (« points », « diviseur », « niveaux »…, celles d’équipement comprises depuis la 0175), `caracteristique.lettre`, `resistance_palier` (bornes et
 multiplicateurs tirés de « V>2 », « ÷4 »), `regle_constante.valeur` des croix (−20, −1000). **Autres** : les constantes `inventaire.lignes_par_colonne` et `inventaire.colonnes_max`, ajoutées
 par la migration 0050 (R88), comptent la grille `Personnage!AA40:AY51` (12 lignes, 4 colonnes) et ne se lisent dans aucune cellule (7 écarts) ; une note de « Ressources et Craft » (fil de
-Fiche de tour!L12) n'a pas de ligne dans `note_cellule` ; 58 cellules de règles de « Ressources et Craft » ne sont que dans le corps d'une page
+Fiche de tour!L12) n’a pas de ligne dans une remarque (la table `note_cellule` est retirée, R370) ; 58 cellules de règles de « Ressources et Craft » ne sont que dans le corps d'une page
 (`page.corps_md`), sans ligne typée ; la graphie de l'onyx diffère dans la base (« Onyx » / « Onix »).
 
 ## Écarts voulus déclarés (d3)

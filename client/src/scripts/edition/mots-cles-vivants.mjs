@@ -205,6 +205,9 @@ function rafraichir() {
   for (const cle of cles) assurerLaBulle(cle);
 }
 
+/** Un HTML construit posé après le chargement (une carte du bestiaire chargée à la demande) : ses mots-clés suivent le vocabulaire vivant. */
+export const suivreLeVocabulaire = () => rafraichir();
+
 /**
  * Change le vocabulaire vivant (le glossaire relu après un enregistrement, sur /regles/glossaire/) : la page le suit aussitôt ; `css` : la feuille des
  * mots-clés colorés du service, qui remplace celle de la page.

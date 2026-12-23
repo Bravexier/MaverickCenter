@@ -10,7 +10,10 @@ import { rendreMarkdown } from '../../lib/guide-rendu';
 import { CHEMIN_INSTANTANE, instantaneValide, URL_PAGE } from '../../lib/tipeee.mjs';
 import { url } from '../../lib/wiki';
 
-// Sur l'accueil, sous la bienvenue et le carrousel, avant « Par où commencer ? » (pages/index.astro ; lib/livres.mjs#LIENS_ET_RENCONTRE ; demandes du
+// Identité F (2026-12-14) : la maquette retenue par le propriétaire met ces trois encarts en rangée de trois (`.trio`), sous « Par où commencer ? »
+// (« Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la maquette. ») ; le cercle des quinze écus remplace le
+// carrousel (réponse « Le cercle le remplace (Recommandé) »). Les trois encarts sont dans le même `.accueil-liens`, que le CSS met en grille de trois.
+// Avant : sous la bienvenue et le carrousel, avant « Par où commencer ? » (pages/index.astro ; lib/livres.mjs#LIENS_ET_RENCONTRE ; demandes du
 // propriétaire du 2026-10-23 : « Ces 3 blocs auraient plus leur place dans l'onglet d'acceuil. », « Sous la bienvenue et le carrousel » ; avant, sous
 // le texte de Bienvenue, et d'abord sur la page Liens, supprimée le 2026-10-22) : le serveur Discord et la page Tipeee du jeu, chacun sous un titre (h2, au niveau de l'encart : la navigation par titres les trouve) avec
 // sa présentation, puis l'encart « Notre prochaine rencontre IRL » (titre fixe ; l'annonce de la base, table annonce, migration 0068, lib/annonces.mjs,
@@ -56,17 +59,17 @@ const contenu = contenuDeLAnnonce(texte, texte ? await rendreMarkdown(texte, CON
       </section>
     ))
   }
+  <section class="annonce" id={rencontre.id} aria-labelledby={`${rencontre.id}-titre`}>
+    <h2 class="annonce__titre" id={`${rencontre.id}-titre`}>{rencontre.titre}</h2>
+    {/* data-annonce, data-annonce-texte : l'annonce modifiable sur le site de dev (src/scripts/edition/annonces.mjs) ; data-annonce-vide : le texte d'attente */}
+    <div
+      class="prose annonce__texte"
+      data-annonce={annonce ? annonce.id : undefined}
+      data-annonce-texte
+      data-annonce-vide={rencontre.vide}
+      data-annonce-empreinte={empreinteDeLAnnonce(texte)}
+      set:html={contenu}
+    />
+  </section>
 </div>
-<section class="annonce" id={rencontre.id} aria-labelledby={`${rencontre.id}-titre`}>
-  <h2 class="annonce__titre" id={`${rencontre.id}-titre`}>{rencontre.titre}</h2>
-  {/* data-annonce, data-annonce-texte : l'annonce modifiable sur le site de dev (src/scripts/edition/annonces.mjs) ; data-annonce-vide : le texte d'attente */}
-  <div
-    class="prose annonce__texte"
-    data-annonce={annonce ? annonce.id : undefined}
-    data-annonce-texte
-    data-annonce-vide={rencontre.vide}
-    data-annonce-empreinte={empreinteDeLAnnonce(texte)}
-    set:html={contenu}
-  />
-</section>
 {!portable && <script>import '../../scripts/tipeee.mjs';</script>}

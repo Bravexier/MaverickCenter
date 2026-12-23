@@ -3,7 +3,7 @@
 // maintenance et évolutions. Si une question de volume se pose par contre, préviens-moi » ; puis « deux jeux de données séparés entre la prod et le
 // dev » et « Active-le aussi en prod dans un premier temps » ; docs/serveur.md, « Métriques et volume »).
 //
-// UNE BASE SQLITE PAR INSTANCE, distincte de la base vivante (jamais dans data/rows ni dans le journal de l'édition) : <dossier>/<instance>.db, le
+// UNE BASE SQLITE PAR INSTANCE, distincte de la base vivante (jamais dans le journal de l'édition) : <dossier>/<instance>.db, le
 // dossier étant MAVERICK_DOSSIER_METRIQUES (le même pour les deux instances sur le VPS, comme celui de la maintenance), sinon <db>/metriques/ ; instance
 // = « dev » quand l'édition est ouverte, « prod » sinon (MAVERICK_INSTANCE la nomme autrement). Chaque instance n'écrit QUE son fichier ; le site de dev
 // lit aussi celui de la production, en lecture seule, pour l'afficher (page Debug : l'un OU l'autre, jamais mélangés).
@@ -263,8 +263,8 @@ export const ROUTE_INCONNUE = '/api/{inconnue}';
 /** Méthodes gardées telles quelles ; toute autre devient « AUTRE ». */
 export const METHODES = Object.freeze(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
 
-const ACTIONS_EDITION = new Set(['en-attente', 'lignes', 'listes', 'pages', 'mots-cles', 'chronologie', 'plan', 'page-de-l-adresse', 'journal', 'extrait', 'race', 'classe', 'bestiaire', 'portrait', 'evenement']);
-const ACTIONS_MISE_A_JOUR = new Set(['brouillon', 'majeure', 'lancer', 'liberer', 'lancement', 'conflits', 'copier']);
+const ACTIONS_EDITION = new Set(['en-attente', 'lignes', 'listes', 'pages', 'mots-cles', 'chronologie', 'plan', 'page-de-l-adresse', 'extrait', 'race', 'classe', 'bestiaire', 'portrait', 'evenement']);
+const ACTIONS_MISE_A_JOUR = new Set(['brouillon', 'majeure', 'lancer', 'liberer', 'lancement']);
 const V1 = new Map(RESSOURCES.map((r) => [r.cle, { enfants: new Set((r.enfants ?? []).map((e) => e.cle)), actions: new Set((r.actions ?? []).map((a) => a.cle)) }]));
 
 /** La méthode HTTP gardée : l'une de METHODES, sinon « AUTRE ». */
@@ -304,9 +304,15 @@ export function routeNormalisee(adresse) {
     case 'personnages':
       if (seul(1)) return r('personnages');
       if (seul(2)) return r('personnages', '{id}');
-      return seul(3) && (c === 'portrait' || c === 'proprietaire' || c === 'visibilite' || c === 'copie') ? r('personnages', '{id}', c) : ROUTE_INCONNUE;
+      return seul(3) && (c === 'portrait' || c === 'proprietaire' || c === 'visibilite' || c === 'partage' || c === 'copie') ? r('personnages', '{id}', c) : ROUTE_INCONNUE;
+    case 'galerie':
+      if (seul(1)) return r('galerie');
+      if (seul(2)) return r('galerie', b === 'monstres' ? b : '{id}');
+      return seul(3) && (c === 'image' || c === 'vignette' || c === 'bestiaire') ? r('galerie', '{id}', c) : ROUTE_INCONNUE;
     case 'utilisateurs':
       return seul(1) ? r('utilisateurs') : ROUTE_INCONNUE;
+    case 'fiche':
+      return seul(2) && b === 'regles' ? r('fiche', 'regles') : ROUTE_INCONNUE;
     case 'edition':
       if (seul(1)) return r('edition');
       if (b === 'extrait' && seul(3)) return c === 'meta' ? r('edition', 'extrait', 'meta') : ROUTE_INCONNUE;
@@ -404,14 +410,16 @@ export function routeGardee(route, statut) {
 }
 
 /**
- * L'adresse d'une requête telle que la garde la mémoire des requêtes (site de dev) : son chemin, sans chaîne de requête ; sous /api/personnages/,
+ * L’adresse d’une requête telle que la garde la mémoire des requêtes (site de dev) : son chemin, sans chaîne de requête ; sous /api/personnages/ et /api/galerie/,
  * jamais l'identifiant d'une fiche — le gabarit de la route si elle est connue (« /api/personnages/{id}/portrait/ »), sinon
- * « /api/personnages/… » (une adresse inconnue sous les fiches).
+ * « /api/personnages/… » ou « /api/galerie/… » (une adresse inconnue).
  */
 export function adresseGardee(chemin, route) {
   const c = cheminSeul(chemin);
-  if (!/^\/api\/personnages\/[^/]/.test(c)) return c;
-  return route.startsWith('/api/personnages/') ? route : '/api/personnages/…';
+  // l'identifiant d'une image de la galerie porte celui de sa fiche (fiche:<id>:<empreinte>)
+  const sous = /^\/api\/(personnages|galerie)\/[^/]/.exec(c)?.[1];
+  if (!sous) return c;
+  return route.startsWith(`/api/${sous}/`) ? route : `/api/${sous}/…`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -1282,12 +1290,14 @@ export function alertesDesSauvegardes(s, { instantMs = null, maintenant = Date.n
 
 /**
  * Les colonnes d'image de la base vivante : celles de lib/edition-modele.mjs#colonnesImage (portraits des cartes et des espèces du bestiaire) et le
- * « portrait » des tables de la section 13 (fiches de personnages) — seulement celles que la base a. [{ table, colonne }].
+ * « portrait » des tables de la section 13 (fiches de personnages : personnage_portrait.image depuis la migration 0183) — seulement celles que la base a. [{ table, colonne }].
  */
 export function colonnesImagesDe(db) {
   const candidates = [
     ...Object.keys(TABLES).flatMap((table) => colonnesImage(table).map((colonne) => ({ table, colonne }))),
-    ...TABLES_FICHES.map((table) => ({ table, colonne: 'portrait' })),
+    ...TABLES_FICHES.map((table) => ({ table, colonne: 'portrait' })), // (une base d'avant la migration 0183 : colonne de personnage)
+    { table: 'personnage_portrait', colonne: 'image' },
+    { table: 'galerie_fichier', colonne: 'contenu' }, { table: 'galerie_fichier', colonne: 'vignette' },
   ];
   const vues = new Set();
   return candidates.filter(({ table, colonne }) => {

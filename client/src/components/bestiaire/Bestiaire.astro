@@ -18,7 +18,7 @@ interface Props {
 const { bestiaire } = Astro.props;
 const { monstres, invocations } = bestiaire;
 const ONGLETS = [
-  { id: 'monstres', libelle: 'Monstres', detail: `${monstres.cartes} cartes · ${monstres.especes} espèces` },
+  { id: 'monstres', libelle: 'Monstres', detail: `${monstres.especes} espèces · ${monstres.cartes} cartes` },
   { id: 'invoquees', libelle: 'Créatures invoquées', detail: `${invocations.lignes.length} créatures · appelées par un sort` },
 ];
 const CATEGORIES_XP = [
@@ -51,8 +51,8 @@ const avecNombres = (p: string) => p.split(/([+-]?\d+(?:d\d+)?)/).map((m, k) => 
   <section class="bpanneau is-active" id="monstres" aria-labelledby="titre-monstres">
     <h2 id="titre-monstres" class="bpanneau__titre">Monstres</h2>
     <p class="bpanneau__intro">
-      D’après le Google Doc « Bestiaire 2.0 ». Chaque espèce a jusqu’à trois cartes (ennemi simple, mini-boss, boss), une échelle de puissance (EP) et, souvent, un
-      tableau de butin.
+      D’après le Google Doc « Bestiaire 2.0 ». Chaque espèce a une fiche, réglée par catégorie (ennemi simple, mini-boss, boss), une échelle de puissance (EP) et,
+      souvent, un tableau de butin.
     </p>
     <div class="breperes">
       <details class="brepere" id="echelles">

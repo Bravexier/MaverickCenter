@@ -23,14 +23,13 @@ const db = ouvrirBase({ sansExemples: false });
 const tout = (sql, ...p) => db.prepare(sql).all(...p).map((l) => ({ ...l }));
 const magies = tout('SELECT * FROM magie ORDER BY ordre');
 const pages = new Map(tout('SELECT p.id, p.corps_md, p.resume FROM page p JOIN magie m ON m.id = p.id').map((p) => [p.id, p]));
-const roles = tout('SELECT * FROM magie_role ORDER BY magie_id, rang');
 const hypers = tout("SELECT * FROM mode_hyper_effet WHERE version = 'onglet_magie' ORDER BY rang, variante");
 const sorts = tout('SELECT * FROM sort ORDER BY magie_id, ordre');
 const corpsDe = (id) => pages.get(id).corps_md;
 const magie = (id) => magies.find((m) => m.id === id);
 const sort = (id) => sorts.find((s) => s.id === id);
 const lignesDeTable = () => [
-  ...magies.map((l) => ['magie', l]), ...roles.map((l) => ['magie_role', l]), ...hypers.map((l) => ['mode_hyper_effet', l]), ...sorts.map((l) => ['sort', l]),
+  ...magies.map((l) => ['magie', l]), ...hypers.map((l) => ['mode_hyper_effet', l]), ...sorts.map((l) => ['sort', l]),
 ];
 /** Applique une modification : la ligne après = la ligne avant + `valeurs`. */
 const modifier = (corps, table, avant, valeurs) => corpsDeMagieApres(corps, table, avant, { ...avant, ...valeurs });
@@ -45,12 +44,10 @@ const lignesChangees = (a, b) => {
 const FEU = 'magies/magie-du-feu';
 const PI = 'magies/potentiel-illimite';
 
-test('15 magies, aucun rôle (R237 (7)), 29 variantes Mode Hyper (onglet de magie), les sorts : chaque ligne a sa page', () => {
-  // effectifs que le site ne change pas : il ne crée ni ne supprime de magie, de rôle, de variante ni de sort (edition-modele#ENTITES)
+test('15 magies, 29 variantes Mode Hyper (onglet de magie), les sorts : chaque ligne a sa page', () => {
+  // effectifs que le site ne change pas : il ne crée ni ne supprime de magie, de variante ni de sort (edition-modele#ENTITES)
   for (const t of Object.keys(PAGE_DE_LA_LIGNE)) assert.ok(!Object.values(ENTITES).some((e) => e.table === t), `${t} : créé par le site`);
   assert.equal(magies.length, 15);
-  // les rôles des magies sont supprimés (R237 (7), migration 0117) : la table reste, vide, et son traitement du corps reste inerte (test « rôles » ci-dessous)
-  assert.equal(roles.length, 0);
   assert.equal(hypers.length, 29);
   assert.ok(sorts.length > 0);
   for (const [table, l] of lignesDeTable()) assert.ok(pages.has(PAGE_DE_LA_LIGNE[table](l)), `${table} ${JSON.stringify(l.id ?? l.rang)}`);
@@ -63,7 +60,7 @@ test('les colonnes suivies sont celles que le site modifie (lib/edition-modele.m
   const DE_L_ELEMENT = ['couleur', 'definition', 'icone'];
   assert.ok(DE_L_ELEMENT.every((c) => !COLONNES_DE_SORT.includes(c)), 'le corps ne suit pas l’élément du mot-clé');
   assert.deepEqual([...COLONNES_DE_SORT, ...DE_L_ELEMENT].sort(), Object.keys(TABLES.sort.colonnes).sort());
-  assert.deepEqual(Object.keys(TABLES.magie_role.colonnes), ['role_brut']);
+  assert.ok(!('magie_role' in TABLES) && !('magie_role' in PAGE_DE_LA_LIGNE), 'la table magie_role est retirée (migration 0144)');
   // mode_hyper_effet.nom n'est écrit dans aucune page de magie (NULL pour les 29 variantes, et la page ne l'affiche pas) : seul `effet` y a sa place
   assert.ok(hypers.every((h) => h.nom === null));
 });
@@ -86,7 +83,7 @@ test('invariant (toute la base) : remplacer avec les mêmes valeurs redonne le c
     assert.equal(corpsDeMagieApres(corpsDe(id), table, null, l), corpsDe(id), `${table} ${l.id ?? l.rang} (sans avant)`);
     n++;
   }
-  assert.equal(n, magies.length + roles.length + hypers.length + sorts.length);
+  assert.equal(n, magies.length + hypers.length + sorts.length);
 });
 
 test('lecture (toute la base) : chaque morceau du corps redit sa ligne', () => {
@@ -117,8 +114,7 @@ test('lecture (toute la base) : chaque morceau du corps redit sa ligne', () => {
     for (const s of siens.filter((x) => x.texte_niveau5)) assert.ok(lu.niveau5.some((b) => nomPlie(b.titre) === nomPlie(s.nom)), s.id);
     textes += lu.niveau5.filter((b) => b.citation.length).length;
     notesDesSorts += new Set(lu.notes.map((e) => e.sort)).size;
-    // rôles et variantes Mode Hyper
-    assert.deepEqual(lu.roles, roles.filter((r) => r.magie_id === m.id).map((r) => r.role_brut), m.id);
+    // variantes Mode Hyper
     assert.deepEqual(lu.hyper.map((h) => h.variante).sort(), hypers.filter((h) => h.magie_id === m.id).map((h) => h.variante_brut).sort(), m.id);
     // Données : santé, chakra, caractéristique une fois chacune quand la magie en a une ; 4ème barre pour le Sang et la Nécromancie seulement
     const donnees = lu.donnees.map((d) => d.libelle);
@@ -290,26 +286,11 @@ test('magie : santé, chakra, caractéristique et 4ème barre dans « Données �
   assert.ok(!barre.includes(sang.barre4_texte));
 });
 
-/**
- * Le corps de Feu avec une section « ## Rôles » à deux puces (la forme de l'importeur avant la 0117) et ses deux lignes de rôle : les rôles n'ont plus de
- * données (R237 (7)), le traitement du corps reste inerte et se prouve sur ce corps de fabrication.
- */
-function corpsAvecRoles() {
-  const corps = corpsDe(FEU);
-  assert.ok(!corps.includes(SECTIONS.roles), 'la page réelle n’a plus de section des rôles');
-  const avecRoles = corps.replace(SECTIONS.sorts, `${SECTIONS.roles}\n\n- DÉGÂTS\n- ENTRAVE\n\n${SECTIONS.sorts}`);
-  assert.notEqual(avecRoles, corps);
-  return { corps: avecRoles, roles: [1, 2].map((rang) => ({ magie_id: FEU, rang, role_brut: ['DÉGÂTS', 'ENTRAVE'][rang - 1], role: ['degats', 'entrave'][rang - 1] })) };
-}
-
-test('rôles (table vide depuis R237 (7), traitement inerte gardé) : le rang écrit sa puce ; sans section « Rôles », refus', () => {
-  const { corps, roles: lignes } = corpsAvecRoles();
-  const role = lignes[0];
-  assert.equal(corpsDeMagieApres(corps, 'magie_role', role, role), corps);
-  const apres = corpsDeMagieApres(corps, 'magie_role', role, { ...role, role_brut: 'SOIN TÉMOIN' });
-  assert.deepEqual(lignesChangees(corps, apres), [[`- ${echapperLigne(role.role_brut)}`, '- SOIN TÉMOIN']]);
-  assert.equal(corpsDeMagieApres(apres, 'magie_role', { ...role, role_brut: 'SOIN TÉMOIN' }, role), corps, 'aller-retour');
-  assert.throws(() => corpsDeMagieApres(corpsDe(FEU), 'magie_role', role, { ...role, role_brut: 'SOIN' }), ErreurCorpsMagie);
+test('rôles : la table magie_role est retirée (migration 0144), le corps d’une magie n’a plus de morceau « Rôles »', () => {
+  assert.ok(!Object.hasOwn(SECTIONS, 'roles'));
+  for (const m of magies) assert.ok(!('roles' in morceauxDuCorpsDeMagie(corpsDe(m.id))), m.id);
+  const role = { magie_id: FEU, rang: 1, role_brut: 'SOIN' };
+  assert.throws(() => corpsDeMagieApres(corpsDe(FEU), 'magie_role', role, role), ErreurCorpsMagie, 'table sans morceau');
 });
 
 test('capacité Mode Hyper (tableau et liste)', () => {
@@ -492,9 +473,6 @@ test('erreurs : morceau introuvable, version Mode Hyper d’une race, table sans
   const course = { ...hypers[0], version: 'onglet_race' };
   assert.throws(() => corpsDeMagieApres(corpsDe(FEU), 'mode_hyper_effet', course, course), /onglet_race/);
   assert.throws(() => corpsDeMagieApres(corpsDe(FEU), 'race', {}, {}), ErreurCorpsMagie);
-  assert.throws(() => corpsDeMagieApres(corpsDe(FEU), 'magie_role', null, { magie_id: FEU, rang: 5, role_brut: 'SOIN' }), ErreurCorpsMagie);
-  const { corps, roles: lignes } = corpsAvecRoles();
-  assert.throws(() => corpsDeMagieApres(corps, 'magie_role', null, { ...lignes[0], rang: 5 }), ErreurCorpsMagie, 'un rang au-delà des puces + 1');
 });
 
 test('pages qui citent un sort : le titre « ## Effet "Nom" » du bestiaire suit le renommage', () => {

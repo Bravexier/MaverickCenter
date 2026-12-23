@@ -10,7 +10,8 @@ import { ouvrirBase } from '../src/lib/donnees.mjs';
 const db = ouvrirBase({ sansExemples: false });
 const { lignes, liens } = chargerInvocations(db);
 const attaquesDeLaBase = Map.groupBy(db.prepare('SELECT id, creature_id FROM creature_attaque ORDER BY creature_id, rang').all(), (a) => a.creature_id);
-const typesDeLaBase = db.prepare('SELECT type, libelle, magie_id FROM creature_attaque_type WHERE attaque_id = ? ORDER BY rang');
+// 0170 : le libellé d'un type est le type, sa magie celle de type_degats (R298, R366) : plus de colonne sur creature_attaque_type
+const typesDeLaBase = db.prepare('SELECT a.type, a.type AS libelle, d.magie_id FROM creature_attaque_type a JOIN type_degats d ON d.id = a.type WHERE a.attaque_id = ? ORDER BY a.rang');
 
 test('créatures invoquées : les types de chaque attaque sont ceux de creature_attaque_type, dans l\'ordre de rang ; sans ligne, []', () => {
   let vues = 0;
@@ -45,7 +46,7 @@ test('créatures invoquées : chaque type exposé se résout par `liens.degats` 
 // `[]` sans ligne. Même forme que les créatures invoquées : le rendu de valeurs-fermees-rendu.mjs lit les deux.
 const monstres = chargerMonstres(db);
 const attaquesDesCartes = Map.groupBy(db.prepare('SELECT monstre_id, rang FROM monstre_attaque ORDER BY monstre_id, rang').all(), (a) => a.monstre_id);
-const typesDeLaCarte = db.prepare('SELECT t.type, t.libelle, d.magie_id FROM monstre_attaque_type t JOIN type_degats d ON d.id = t.type WHERE t.monstre_id = ? AND t.attaque_rang = ? ORDER BY t.rang');
+const typesDeLaCarte = db.prepare('SELECT t.type, coalesce(t.libelle_ecriture, t.type) AS libelle, d.magie_id FROM monstre_attaque_type t JOIN type_degats d ON d.id = t.type WHERE t.attaque_id = ? ORDER BY t.rang');
 
 test('cartes de monstre : les types de chaque attaque sont ceux de monstre_attaque_type, dans l\'ordre de rang, avec la magie de type_degats ; sans ligne, []', () => {
   let vues = 0;
@@ -53,7 +54,7 @@ test('cartes de monstre : les types de chaque attaque sont ceux de monstre_attaq
     const siennes = attaquesDesCartes.get(l.id) ?? [];
     assert.equal(l.carte.attaques.length, siennes.length, l.id);
     l.carte.attaques.forEach((a, k) => {
-      assert.deepEqual(a.types, typesDeLaCarte.all(l.id, siennes[k].rang).map((t) => ({ type: t.type, libelle: t.libelle, magie_id: t.magie_id })), `${l.id} attaque ${siennes[k].rang}`);
+      assert.deepEqual(a.types, typesDeLaCarte.all(`${l.id}#attaque:${siennes[k].rang}`).map((t) => ({ type: t.type, libelle: t.libelle, magie_id: t.magie_id })), `${l.id} attaque ${siennes[k].rang}`);
       vues += 1;
     });
   }

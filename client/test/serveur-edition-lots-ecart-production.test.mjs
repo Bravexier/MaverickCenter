@@ -4,6 +4,7 @@
 // Aucune valeur de règle figée : les lignes se prennent par ordre d'id, les textes écrits sont ceux du test.
 //   node --test test/serveur-edition-lots-ecart-production.test.mjs
 import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
@@ -33,11 +34,18 @@ function nouvelle() {
 const m = nouvelle();
 after(() => m.db.close());
 
-/** Une copie de la base telle qu'elle est maintenant : la production qui vient de recevoir tout ce qu'elle contient. */
+/**
+ * Une copie de la base telle qu'elle est maintenant : la production qui vient de recevoir tout ce qu'elle contient, publiée comme le fait le site de production
+ * (donnees/maverick.db et _serveur/version.json : la référence est le dossier monté de la production, lot 12). Rend le chemin de sa base.
+ */
 function livrer() {
-  const chemin = join(racine, `production-${(n += 1)}.db`);
+  const dossier = join(racine, `production-${(n += 1)}`);
+  mkdirSync(join(dossier, 'donnees'), { recursive: true });
+  mkdirSync(join(dossier, '_serveur'), { recursive: true });
+  const chemin = join(dossier, 'donnees', 'maverick.db');
   m.db.exec(`VACUUM INTO '${chemin.replaceAll("'", "''")}'`);
-  m.service.reference = chemin;
+  writeFileSync(join(dossier, '_serveur', 'version.json'), `${JSON.stringify({ version: '0.1.0' })}\n`);
+  m.service.reference = { production: dossier };
   return chemin;
 }
 
@@ -95,7 +103,7 @@ test('sans référence, rien n’est dit : aucun champ, donc rien n’est retir�
   const lot = await appliquer([modifier(lesMetiers[3], `Sans référence ${process.pid}`)]);
   assert.equal('ecart_production' in (await resume(lot.id)), false);
   assert.ok((await lignes(lot.id)).every((l) => !('ecart_production' in l)));
-  m.service.reference = join(racine, 'absente.db');
+  m.service.reference = { production: join(racine, 'absente') };
   assert.equal('ecart_production' in (await resume(lot.id)), false);
 });
 
@@ -114,7 +122,7 @@ test('R309 : la liste dit le nombre des lignes nettes de chaque lot appliqué, a
   livrer();
   assert.equal((await resume(lot.id)).lignes_nettes, attendu);
   assert.equal(typeof (await resume(lot.id)).ecart_production, 'boolean');
-  m.service.reference = join(racine, 'absente.db');
+  m.service.reference = { production: join(racine, 'absente') };
   assert.equal((await resume(lot.id)).lignes_nettes, attendu);
   // une proposition (clé de dépôt non posée : déposée, pas appliquée) n'a pas de lignes nettes
   const propose = await m.appel('POST', '/api/edition/lots/', { format: 'maverick-lot/1', titre: `Proposition ${(n += 1)}`, nature: 'code', operations: [modifier(courant(lesMetiers[2]), `En attente ${process.pid}`)] });

@@ -3,9 +3,13 @@
 # « PR 5a »). Livré à la RACINE de la production par l'installateur (avec activation-conteneur.sh, gel.sh), lancé en root : par l'installateur de production quand le fichier
 # `activation-par-paquet` existe, ou à la main. ÉTEINT par défaut : sans ce fichier (posé par le propriétaire, root), il refuse tout de suite et rien ne change en production.
 #
-# Usage : sudo bash /srv/maverick-center/activer.sh [--prod <dossier>] [--dev <dossier>] [--kit <dossier>] [--reprendre] [--correctif]
+# Usage : sudo bash /srv/maverick-center/activer.sh [--prod <dossier>] [--dev <dossier>] [--kit <dossier>] [--reprendre] [--correctif] [--synchro-fiches [--a-blanc]] [--synchro-galerie [--a-blanc]]
 #   --reprendre  rejouer après une correction (mémoire, disque, paquet remis…). Si une activation précédente a été interrompue PENDANT sa bascule (le marqueur activation/en-cours reste), le
 #                site précédent (site.precedent/) est d'abord remis, puis l'activation recommence.
+#   --synchro-fiches  n'active RIEN : relance seule la synchronisation des fiches de personnages de la production vers le site de dev (décision R405), celle qu'une activation réussie
+#                lance à sa toute fin ; --a-blanc joue sans rien écrire et dit ce qui serait fait. Mêmes préalables (kit, root, verrou) ; le gel n'est pas posé.
+#   --synchro-galerie  n'active RIEN : relance seule la copie de la galerie des images dans les deux sens (décision R450 : vers la production, puis vers le site de dev), celle qu'une
+#                activation réussie lance autour de la synchronisation des fiches ; --a-blanc et préalables comme ci-dessus.
 #   --correctif  correctif urgent : pas de paquet neuf. Le dernier paquet activé (activation/dernier-paquet.json, empreinte comprise), qui est dans paquets/, est RECONTRÔLÉ avec le nouveau
 #                kit et les pages sont refaites avec lui. Refus s'il manque, ou si sa structure diffère de celle du kit.
 # Ce qui est fait (chaque refus dit les chiffres et le geste exact ; seulement des comptes, jamais un nom de fiche) :
@@ -17,7 +21,9 @@
 #   c. la bascule courte : gel des écritures (gel.sh poser --duree 45), service arrêté, base mise de côté, site/ copié dans site.precedent/ puis le nouveau site posé en place (pages sous
 #      l'utilisateur maverick-site, service `_serveur/` sous root, chacun par un conteneur sans capacité), service relancé ;
 #   d. contrôle de santé (5 min au plus) : /api/etat répond, la base est prête, la version est celle du kit ;
-#   e. succès : gel levé, rapport. Échec : RETOUR AUTOMATIQUE (site.precedent/ reposé, base remise si elle a changé, gel levé, rapport) : la production garde sa base.
+#   e. succès : gel levé, rapport, puis (si le site de dev a db/vivante.db) la synchronisation des fiches de la production vers le dev (client/scripts/synchro-fiches.mjs du kit, dans un
+#      conteneur sans réseau, sur une copie `sqlite3 .backup` de la base de la production), entre les deux sens de la copie de la galerie des images (synchro-galerie.mjs) : leurs échecs ne
+#      défont ni ne bloquent jamais l'activation, ils s'affichent avec la commande de relance. Échec : RETOUR AUTOMATIQUE (site.precedent/ reposé, base remise si elle a changé, gel levé, rapport) : la production garde sa base.
 # Le kit (activation/kit/) est posé par l'installateur « kit seul » de production (lot 11, PR 5b), qui lance ce script à la fin de son installation (kit-seul.sh, activation-pose.sh).
 # Le rapport (activation/rapport.json) est aussi laissé dans paquets/activation.json, où le site de dev le lit (page Mise à jour : `activation_production`, docs/api.md).
 # Codes : 0 passée ; 1 refusée (rien n'a changé) ou retour automatique (le site précédent est remis) ; 2 impossible (usage, préalable : rien n'a changé).
@@ -35,12 +41,15 @@
 set -euo pipefail
 umask 077
 
-usage() { echo "Usage : sudo bash $0 [--prod <dossier>] [--dev <dossier>] [--kit <dossier>] [--reprendre] [--correctif]" >&2; exit 2; }
+usage() { echo "Usage : sudo bash $0 [--prod <dossier>] [--dev <dossier>] [--kit <dossier>] [--reprendre] [--correctif] [--synchro-fiches [--a-blanc]] [--synchro-galerie [--a-blanc]]" >&2; exit 2; }
 PROD=${MAVERICK_DIR_NORMAL:-/srv/maverick-center}
 DEV=${MAVERICK_DIR_TEST:-/srv/maverick-center-test}
 KIT_DOSSIER=''
 REPRENDRE=0
 CORRECTIF=0
+SYNCHRO_SEULE=0
+GALERIE_SEULE=0
+A_BLANC=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --prod) [ $# -ge 2 ] || usage; PROD=$2; shift 2 ;;
@@ -48,9 +57,15 @@ while [ $# -gt 0 ]; do
     --kit) [ $# -ge 2 ] || usage; KIT_DOSSIER=$2; shift 2 ;;
     --reprendre) REPRENDRE=1; shift ;;
     --correctif) CORRECTIF=1; shift ;;
+    --synchro-fiches) SYNCHRO_SEULE=1; shift ;;
+    --synchro-galerie) GALERIE_SEULE=1; shift ;;
+    --a-blanc) A_BLANC=1; shift ;;
     *) usage ;;
   esac
 done
+[ "$A_BLANC" -eq 0 ] || [ "$SYNCHRO_SEULE" -eq 1 ] || [ "$GALERIE_SEULE" -eq 1 ] || usage
+if [ $((SYNCHRO_SEULE + GALERIE_SEULE)) -gt 1 ]; then usage; fi
+if [ $((SYNCHRO_SEULE + GALERIE_SEULE)) -eq 1 ] && { [ "$REPRENDRE" -eq 1 ] || [ "$CORRECTIF" -eq 1 ]; }; then usage; fi
 PROD=${PROD%/}
 DEV=${DEV%/}
 ACT=$PROD/activation
@@ -82,6 +97,7 @@ DELAI_POSE_S=600
 dire() { echo "activation : $*"; }
 DEBUT=$SECONDS
 TRAVAIL=''
+SYNCHRO_TRAVAIL=''
 CID=''
 BASCULE_EN_COURS=0
 GEL_POSE=0
@@ -144,6 +160,7 @@ deposer_un_fichier() { # chemin contenu
 nettoyer() {
   if [ -n "$CID" ]; then "$DOCKER" rm -f "$CID" >/dev/null 2>&1 || true; fi
   if [ -n "$TRAVAIL" ] && [ -d "$TRAVAIL" ]; then rm -rf "$TRAVAIL"; fi
+  if [ -n "$SYNCHRO_TRAVAIL" ] && [ -d "$SYNCHRO_TRAVAIL" ]; then rm -rf "$SYNCHRO_TRAVAIL"; fi
 }
 impossible() { echo "activation : == IMPOSSIBLE : $*" >&2; exit 2; }
 refuser() { # raisons phrase geste -> exit 1 ; rien n'a été changé
@@ -274,6 +291,119 @@ ANNONCE_VERSION=$(paquet_du_kit version)
 ANNONCE_EMPREINTE=$(paquet_du_kit empreinte)
 ANNONCE_STRUCTURE=$(sed -n 's/^    "structure": \([0-9][0-9]*\),\{0,1\}$/\1/p' <(awk '/^  "paquet": \{/ { d = 1; next } d && /^  \}/ { exit } d { print }' "$KIT/kit.json") | head -n 1)
 dire "préalable : kit V$VERSION_KIT (structure $STRUCTURE_KIT, image $IMAGE) ; production $(sed -n 's/^tag=//p' "$PROD/VERSION" | head -n 1)."
+
+# Le dossier de travail des deux synchronisations : un seul à la fois. Une synchronisation sortie en erreur laisse le sien ; il est effacé avant d'en poser un autre, sinon
+# `nettoyer` l'oublierait et une copie de la base de la production resterait sous activation/.
+dossier_de_synchro() {
+  [ -z "$SYNCHRO_TRAVAIL" ] || rm -rf "$SYNCHRO_TRAVAIL"
+  SYNCHRO_TRAVAIL=$(mktemp -d "$ACT/synchro.XXXXXX") || return 1
+  chmod 755 "$SYNCHRO_TRAVAIL"
+}
+
+# La synchronisation des fiches de personnages de la production vers le site de dev (décision R405 ; docs/serveur.md, « Synchronisation des fiches de la production »).
+# Le code est celui du KIT (client/scripts/synchro-fiches.mjs), lancé dans un conteneur sans réseau, sans capacité, kit en lecture seule, sous l'utilisateur qui possède la base du dev ;
+# SQLite y a besoin d'un /tmp (journal d'un SAVEPOINT au-delà de 64 Ko), d'où le tmpfs ; il ne lit qu'une copie `sqlite3 -readonly .backup` de la base de la production (jamais la vivante en direct) et écrit dans $DEV/db/ : la base vivante du dev (une transaction, une
+# sauvegarde datée avant), la trace des fiches reçues (synchro-fiches-prod.json) et les sauvegardes (sauvegardes-synchro/). Rend 0 si faite ou sans objet (pas de base de dev), 1 sinon :
+# l'appelant dit alors la commande de relance, et ne défait jamais l'activation.
+synchroniser_les_fiches() {
+  DEV_BASE=$DEV/db/vivante.db
+  if [ ! -f "$DEV_BASE" ] || [ -L "$DEV_BASE" ]; then dire "synchronisation des fiches : sans objet ($DEV_BASE n'existe pas : le site de dev n'a pas de base)."; return 0; fi
+  if [ ! -f "$KIT/client/scripts/synchro-fiches.mjs" ] || [ ! -f "$KIT/client/scripts/synchro-fiches-lib.mjs" ]; then dire "synchronisation des fiches : le kit V$VERSION_KIT n'a pas client/scripts/synchro-fiches.mjs."; return 1; fi
+  dossier_de_synchro || { dire "synchronisation des fiches : pas de dossier de travail sous $ACT."; return 1; }
+  mkdir "$SYNCHRO_TRAVAIL/prod" "$SYNCHRO_TRAVAIL/rapport" || return 1
+  if ! sqlite3 -readonly -cmd '.timeout 10000' "$PROD/db/vivante.db" ".backup '$SYNCHRO_TRAVAIL/prod/vivante.db'" >/dev/null 2>&1; then
+    dire "synchronisation des fiches : la copie de la base de la production n'a pas pu être prise (sqlite3 .backup)."; return 1
+  fi
+  proprietaire_dev=$(stat -c '%u:%g' "$DEV_BASE" 2>/dev/null || true)
+  case "$proprietaire_dev" in [0-9]*:[0-9]*) ;; *) dire "synchronisation des fiches : le propriétaire de $DEV_BASE est illisible."; return 1 ;; esac
+  if [ "$ESSAI" != 1 ]; then chown -R "$proprietaire_dev" "$SYNCHRO_TRAVAIL/prod" "$SYNCHRO_TRAVAIL/rapport"; fi
+  if [ "$A_BLANC" -eq 1 ]; then option_a_blanc=--a-blanc; else option_a_blanc=''; fi
+  if ! "$DOCKER" image inspect "$IMAGE" >/dev/null 2>&1; then
+    "$DOCKER" pull "$IMAGE" >/dev/null 2>&1 || { dire "synchronisation des fiches : l'image $IMAGE est absente et ne se télécharge pas."; return 1; }
+  fi
+  dire "synchronisation des fiches de la production vers le site de dev$([ "$A_BLANC" -eq 0 ] || printf ' (à blanc : rien n est écrit)')…"
+  code_synchro=0
+  timeout 900 "$DOCKER" run --rm --name "maverick-synchro-fiches-$$" --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user "$proprietaire_dev" --tmpfs /tmp:rw,size=256m \
+    --pids-limit 128 --cpus 1 --memory 512m --memory-swap 512m \
+    -v "$KIT:/kit:ro" -v "$SYNCHRO_TRAVAIL/prod:/prod" -v "$SYNCHRO_TRAVAIL/rapport:/rapport" -v "$DEV/db:/dev-db" "$IMAGE" \
+    node --no-warnings /kit/client/scripts/synchro-fiches.mjs --prod /prod/vivante.db --dev /dev-db/vivante.db --trace /dev-db/synchro-fiches-prod.json \
+      --sauvegardes /dev-db/sauvegardes-synchro --rapport /rapport/rapport.json $option_a_blanc 9>&- 8>&- > "$SYNCHRO_TRAVAIL/journal.txt" 2>&1 || code_synchro=$?
+  tail -n 40 "$SYNCHRO_TRAVAIL/journal.txt" 2>/dev/null | LC_ALL=C tr -d '\000-\010\013-\037\177' | cut -c1-300 | while IFS= read -r ligne; do dire "synchronisation des fiches : $ligne"; done
+  rm -rf "$SYNCHRO_TRAVAIL"; SYNCHRO_TRAVAIL=''
+  [ "$code_synchro" -eq 0 ] || { dire "synchronisation des fiches : échec (code $code_synchro) ; le site de dev n'a pas été modifié, ou la transaction est annulée."; return 1; }
+  return 0
+}
+
+# La copie de la galerie des images d'un site vers l'autre (décision R450 ; client/scripts/synchro-galerie.mjs du KIT ; docs/serveur.md). Comme pour les fiches : conteneur sans réseau
+# ni capacité, kit en lecture seule, copie `sqlite3 -readonly .backup` de la base de DÉPART, et seul le db/ d'ARRIVÉE monté, sous le propriétaire de sa base. Vers la production, une
+# copie datée de sa base est d'abord gardée (activation/sauvegardes-galerie/, les trois dernières) : sans elle, rien ne s'écrit.
+synchroniser_la_galerie() { # instance_source instance_arrivee sens (production|dev)
+  if faire_la_synchro_de_la_galerie "$@"; then code_galerie=0; else code_galerie=1; fi
+  # à toute sortie, erreur comprise : la copie de la base de départ ne reste pas
+  [ -z "$SYNCHRO_TRAVAIL" ] || rm -rf "$SYNCHRO_TRAVAIL"
+  SYNCHRO_TRAVAIL=''
+  return "$code_galerie"
+}
+faire_la_synchro_de_la_galerie() {
+  if [ "$3" = production ]; then quoi="synchronisation de la galerie (vers la production)"; else quoi="synchronisation de la galerie (vers le site de dev)"; fi
+  base_source=$1/db/vivante.db
+  base_arrivee=$2/db/vivante.db
+  for base in "$base_source" "$base_arrivee"; do
+    if [ ! -f "$base" ] || [ -L "$base" ]; then dire "$quoi : sans objet ($base n'existe pas)."; return 0; fi
+  done
+  if [ ! -f "$KIT/client/scripts/synchro-galerie.mjs" ] || [ ! -f "$KIT/client/scripts/synchro-galerie-lib.mjs" ]; then dire "$quoi : le kit V$VERSION_KIT n'a pas client/scripts/synchro-galerie.mjs."; return 1; fi
+  dossier_de_synchro || { dire "$quoi : pas de dossier de travail sous $ACT."; return 1; }
+  mkdir "$SYNCHRO_TRAVAIL/source" || { dire "$quoi : le dossier $SYNCHRO_TRAVAIL/source ne se crée pas."; return 1; }
+  if ! sqlite3 -readonly -cmd '.timeout 10000' "$base_source" ".backup '$SYNCHRO_TRAVAIL/source/vivante.db'" >/dev/null 2>&1; then
+    dire "$quoi : la copie de $base_source n'a pas pu être prise (sqlite3 .backup)."; return 1
+  fi
+  proprietaire_arrivee=$(stat -c '%u:%g' "$base_arrivee" 2>/dev/null || true)
+  case "$proprietaire_arrivee" in [0-9]*:[0-9]*) ;; *) dire "$quoi : le propriétaire de $base_arrivee est illisible."; return 1 ;; esac
+  if [ "$ESSAI" != 1 ]; then chown -R "$proprietaire_arrivee" "$SYNCHRO_TRAVAIL/source" || { dire "$quoi : la copie de la base de départ ne peut pas être donnée à $proprietaire_arrivee."; return 1; }; fi
+  if [ "$A_BLANC" -eq 1 ]; then option_a_blanc=--a-blanc; else option_a_blanc=''; fi
+  if ! "$DOCKER" image inspect "$IMAGE" >/dev/null 2>&1; then
+    "$DOCKER" pull "$IMAGE" >/dev/null 2>&1 || { dire "$quoi : l'image $IMAGE est absente et ne se télécharge pas."; return 1; }
+  fi
+  if [ "$3" = production ] && [ "$A_BLANC" -eq 0 ]; then
+    sauvegarder_avant_la_galerie "$base_arrivee" || { dire "$quoi : la base de la production n'a pas pu être sauvegardée ; rien n'a été écrit."; return 1; }
+  fi
+  dire "$quoi$([ "$A_BLANC" -eq 0 ] || printf ' (à blanc : rien n est écrit)')…"
+  code_synchro=0
+  # node, premier processus du conteneur, ignore SIGTERM : le signal dur suit, puis le conteneur est retiré
+  CID="maverick-synchro-galerie-$$"
+  timeout -k 10 300 "$DOCKER" run --rm --name "$CID" --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user "$proprietaire_arrivee" --tmpfs /tmp:rw,size=256m \
+    --pids-limit 128 --cpus 1 --memory 512m --memory-swap 512m \
+    -v "$KIT:/kit:ro" -v "$SYNCHRO_TRAVAIL/source:/source" -v "$2/db:/arrivee" "$IMAGE" \
+    node --no-warnings /kit/client/scripts/synchro-galerie.mjs --source /source/vivante.db --arrivee /arrivee/vivante.db $option_a_blanc 9>&- 8>&- > "$SYNCHRO_TRAVAIL/journal.txt" 2>&1 || code_synchro=$?
+  "$DOCKER" rm -f "$CID" >/dev/null 2>&1 || true
+  CID=''
+  tail -n 40 "$SYNCHRO_TRAVAIL/journal.txt" 2>/dev/null | LC_ALL=C tr -d '\000-\010\013-\037\177' | cut -c1-300 | while IFS= read -r ligne; do dire "$quoi : $ligne"; done
+  [ "$code_synchro" -eq 0 ] || { dire "$quoi : échec (code $code_synchro) ; la base d'arrivée n'a pas été modifiée, ou la transaction est annulée."; return 1; }
+  return 0
+}
+sauvegarder_avant_la_galerie() { # base de la production
+  dossier_sauvegardes=$ACT/sauvegardes-galerie
+  mkdir -p "$dossier_sauvegardes" && chmod 700 "$dossier_sauvegardes" || return 1
+  nouvelle=$dossier_sauvegardes/vivante-$(date -u '+%Y%m%dT%H%M%SZ')-$$.db
+  if ! sqlite3 -readonly -cmd '.timeout 10000' "$1" ".backup '$nouvelle'" >/dev/null 2>&1; then rm -f "$nouvelle"; return 1; fi
+  # trois gardées : la neuve et les deux plus récentes des autres (elle n'est jamais candidate, même à seconde égale)
+  find "$dossier_sauvegardes" -maxdepth 1 -type f -name 'vivante-*.db' ! -path "$nouvelle" | sort | head -n -2 | while IFS= read -r ancienne; do
+    rm -f "$ancienne" || dire "ATTENTION l'ancienne sauvegarde $ancienne ne s'efface pas."
+  done || true
+  return 0 # la neuve est écrite : une rotation ratée ne la fait pas déclarer manquée
+}
+
+# relance seule : rien n'est activé, le gel n'est pas posé, aucun rapport d'activation n'est écrit
+if [ "$GALERIE_SEULE" -eq 1 ]; then
+  code=0
+  synchroniser_la_galerie "$DEV" "$PROD" production || code=1
+  synchroniser_la_galerie "$PROD" "$DEV" dev || code=1
+  exit "$code"
+fi
+if [ "$SYNCHRO_SEULE" -eq 1 ]; then
+  if synchroniser_les_fiches; then exit 0; fi
+  exit 1
+fi
 
 # les réglages de l'activation (root) : les mêmes plafonds que l'atelier, relus champ par champ
 REGLAGES=$ACT/reglages.env
@@ -636,6 +766,8 @@ retour_automatique() { # raison phrase
       dire "ATTENTION la base de la production a changé et la copie d'avant ($ACT/base-avant/) n'est pas celle d'avant la bascule : rien n'a été remis."
     fi
   fi
+  # la base remise par root (cp, mv) : au service, qui ne tourne plus en root (docker-compose.yml, MAVERICK_SERVICE_UID)
+  [ ! -f "$PROD/service-droits.sh" ] || sh "$PROD/service-droits.sh" rendre "$PROD/db" >/dev/null 2>&1 || true
   compose up -d serveur >/dev/null 2>&1 || compose start serveur >/dev/null 2>&1 || { RETOUR_COMPLET=0; dire "ATTENTION le service n'a pas pu être relancé (docker compose up -d serveur, dans $PROD)."; }
   ANCIENNE_VERSION=$(sed -n 's/^.*"version": *"\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*$/\1/p' "$PROD/site/_serveur/version.json" 2>/dev/null | head -n 1 || true)
   if [ -n "$ANCIENNE_VERSION" ] && attendre_la_sante "$ANCIENNE_VERSION" 120; then dire "service : de retour (V$ANCIENNE_VERSION, base prête)."
@@ -757,5 +889,18 @@ RAISONS=''
 PHRASE="La production est passée à la V${VERSION_PAQUET:-$VERSION_KIT} (kit V$VERSION_KIT) : $PAGES pages, service en bonne santé, gel levé. Le site précédent est gardé dans site.precedent/."
 GESTE=''
 ecrire_le_rapport passee
-dire "== PASSEE : la production est à la V${VERSION_PAQUET:-$VERSION_KIT} (kit V$VERSION_KIT) : $PAGES pages, $((SECONDS - DEBUT)) s, gel levé. Le site précédent est gardé dans $PROD/site.precedent/ jusqu'à la prochaine activation."
+DUREE_DE_L_ACTIVATION=$((SECONDS - DEBUT))
+# les synchronisations (R405, R450) : la toute dernière étape, après la bascule réussie, le gel levé et le rapport ; un échec n'y change rien et ne bloque rien. La galerie
+# encadre les fiches : d'abord vers la production (une suppression faite sur le dev y vide les fiches avant leur copie), puis de la production vers le dev.
+set +e
+if ! synchroniser_la_galerie "$DEV" "$PROD" production; then
+  dire "ATTENTION la galerie du site de dev n'est pas arrivée en production ; l'activation, elle, est passée. Pour relancer la copie de la galerie seule (sans rien activer) : sudo bash $PROD/activer.sh --synchro-galerie"
+fi
+if ! synchroniser_les_fiches; then
+  dire "ATTENTION la synchronisation des fiches de la production vers le site de dev n'a pas abouti ; l'activation, elle, est passée. Pour la relancer seule (sans rien activer) : sudo bash $PROD/activer.sh --synchro-fiches"
+fi
+if ! synchroniser_la_galerie "$PROD" "$DEV" dev; then
+  dire "ATTENTION la galerie de la production n'est pas arrivée sur le site de dev ; l'activation, elle, est passée. Pour relancer la copie de la galerie seule (sans rien activer) : sudo bash $PROD/activer.sh --synchro-galerie"
+fi
+dire "== PASSEE : la production est à la V${VERSION_PAQUET:-$VERSION_KIT} (kit V$VERSION_KIT) : $PAGES pages, $DUREE_DE_L_ACTIVATION s, gel levé. Le site précédent est gardé dans $PROD/site.precedent/ jusqu'à la prochaine activation."
 exit 0

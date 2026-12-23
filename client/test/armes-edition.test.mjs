@@ -18,11 +18,20 @@ import { contexteDesArmes, chargerArmes } from '../src/lib/armes-db.mjs';
 import { htmlDeLigneDArme, htmlDeLigneDArmeElementaire, MODELE_DE_FAMILLE } from '../src/lib/armes-rendu.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { cleDeLigne } from '../src/lib/edition-modele.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { after } from 'node:test';
+import { poserDesArmesElementaires } from './aide-armes-elementaires.mjs';
+import { copieDEssai } from './aide-contenu-fourni.mjs';
+import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { cliquer, el, Element, fauxDocument } from './aide-faux-dom.mjs';
 
 const db = ouvrirBase();
 const contexte = contexteDesArmes(db);
 const { familles, solidite_elementaire: solidite } = chargerArmes(db);
+// les armes élémentaires (R401) sont déposées par un lot du site de dev : l'état d'import n'en a pas, une copie d'essai pose les siennes
+const copieElementaire = new DatabaseSync(copieDEssai(dossierTemporaire('armes-edition'), (copie) => { poserDesArmesElementaires(copie); }), { readOnly: true });
+after(() => copieElementaire.close());
+const deuxElementaires = chargerArmes(copieElementaire).familles.flatMap((f) => f.armes_elementaires).slice(0, 2);
 // une famille de deux armes au moins : la première est sur la page, la seconde est « créée » ; une famille de l'autre catégorie, sur la page aussi
 const famille = familles.find((f) => f.armes.length >= 2);
 const autre = familles.find((f) => f.categorie !== famille.categorie);
@@ -43,14 +52,14 @@ const MODELES_REDUITS = {
 
 /**
  * La page : le menu, une seule liste (l'entrée de la famille, puis ou avant celle de l'autre catégorie : mêlée puis distance), les tableaux dans le même
- * ordre (celui de la famille avec une arme, puis, avec `elementaires`, ses deux premières armes élémentaires : R167 ; celui de l'autre famille, vide),
+ * ordre (celui de la famille avec une arme, puis, avec `elementaires`, deux armes élémentaires d'essai : R401 ; celui de l'autre famille, vide),
  * les modèles d'une famille créée (`modeles`) ; rend la famille, son entrée, la liste, le menu, les tableaux et l'extension.
  */
 async function charger({ modeles = MODELES_REDUITS, elementaires = false } = {}) {
   const tbody = el('tbody', {});
   tbody.insertAdjacentHTML('beforeend', htmlDeLigneDArme(presente, contexte));
   if (elementaires) {
-    for (const ae of famille.armes_elementaires.slice(0, 2)) tbody.insertAdjacentHTML('beforeend', htmlDeLigneDArmeElementaire(ae, { type: famille.type_elementaire, solidite }, contexte));
+    for (const ae of deuxElementaires) tbody.insertAdjacentHTML('beforeend', htmlDeLigneDArmeElementaire(ae, { solidite }, contexte));
   }
   const panneau = el('section', { class: 'tableau armes-famille is-active', id: `famille-${famille.id}` },
     el('h3', { class: 'armes-famille__titre' }, el('span', { class: 'armes-famille__compte' }, '1 arme')), el('table', {}, tbody));
@@ -292,7 +301,7 @@ test('fin() retire « + Nouvelle famille » (son <li> du menu du site) et « + A
   assert.equal(p.racine.querySelectorAll('.ed-outils-armes').length, 0);
 });
 
-test('R167 : les armes élémentaires en lecture — ni bouton Supprimer ni champ ; une arme créée prend place avant elles, à la fin des armes du catalogue', async () => {
+test('R401 : les armes élémentaires en lecture — ni bouton Supprimer ni champ ; une arme créée prend place avant elles, à la fin des armes du catalogue', async () => {
   const p = await charger({ elementaires: true });
   const ed = fauxEditeur(nouvelle);
   p.extension.debut(ed);
@@ -304,11 +313,11 @@ test('R167 : les armes élémentaires en lecture — ni bouton Supprimer ni cham
   cliquer(p.racine.querySelectorAll('.ed-outils-armes button').find((b) => b.textContent === '+ Ajouter une arme'));
   await ed.dernierFormulaire.valider({});
   assert.deepEqual(p.panneau.querySelectorAll('tbody tr.arme').map((tr) => tr.dataset.arme),
-    [presente.id, nouvelle.id, ...famille.armes_elementaires.slice(0, 2).map((ae) => ae.id)], 'avant les armes élémentaires');
+    [presente.id, nouvelle.id, ...deuxElementaires.map((ae) => ae.id)], 'avant les armes élémentaires');
   // la ligne des effets de l'arme créée la suit, avant la première arme élémentaire
   const nouvelleLigne = p.panneau.querySelector(`tr.arme[data-arme="${nouvelle.id}"]`);
   assert.ok(nouvelleLigne.nextElementSibling.classList.contains('arme-suite'));
   assert.ok(nouvelleLigne.nextElementSibling.nextElementSibling.classList.contains('arme--elementaire'));
-  assert.deepEqual(p.comptes(), ['4 armes', '4 armes'], 'toutes les lignes du tableau, élémentaires comprises');
+  assert.deepEqual(p.comptes(), ['2 armes', '2 armes'], 'les armes du catalogue seules : une arme élémentaire se lit sous son arme de base (R401)');
   p.extension.fin(ed);
 });

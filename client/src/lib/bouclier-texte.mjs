@@ -19,6 +19,14 @@ const PAR_POIDS = /^inflige un bonus de (\d+) degats aux attaques de pugilat ave
 const EGIDE = /^la division pour « ?bouclier d'attaque ?» est de (\d+) au lieu de (\d+)\.?$/;
 const MUR = /^les boucliers donnent \+(\d+) ?ap et am\.?$/;
 
+const DONNE = /\bmaitrise\b[^.]*\bboucliers (?:classe )?\d a \d\b/;
+
+/**
+ * Vrai quand le texte d'un don donne la maîtrise d'un bouclier (décision R469 (2)) : « Maîtrise les boucliers classe 1 à 3 » (Grand arbalétrier),
+ * « Maîtrise les 3 armures, les Boucliers 1 à 4 » (Templier). Lu dans le texte, jamais par le nom du don ; une autre écriture ne se lit pas.
+ */
+export const donneUnBouclier = (texte) => DONNE.test(normaliser(texte));
+
 /**
  * L'effet sur le bouclier que le texte d'un don écrit : { cle: 'extension_de_degats', diviseur, minimum } | { cle: 'extension_diviseur', diviseur, au_lieu_de } | { cle: 'degats_par_poids', valeur } |
  * { cle: 'defense', ap, am } ; null pour tout autre texte.

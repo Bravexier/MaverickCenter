@@ -50,7 +50,7 @@ const liens = loadMagies().liens;
 const titreDon = (d: RaceDb['dons'][number]) => (d.forme === 'ethnie' ? d.etiquette! : d.nom!);
 // Champs modifiables sur le site de dev (lib/edition-modele.mjs) ; un champ vide est rendu caché (`data-ed-cadre`) pour pouvoir être rempli.
 const edRace = (colonne: string) => attributEd('race', { id: race.id }, colonne);
-const edOnglet = (colonne: string) => attributEd('race_onglet', { race_id: race.id }, colonne);
+const edOnglet = edRace; // l'onglet de la race est fondu dans race (0163)
 const edDon = (id: string, colonne: string) => attributEd('race_don', { id }, colonne);
 const nav = [
   { href: '#presentation', label: 'Présentation', show: race.descriptionGenerale.length > 0 },
@@ -199,7 +199,8 @@ const navVisibles = nav.filter((n) => n.show).length;
                     <tr>
                       {l.map((cellule, i) => {
                         const k = race.tableau!.cases[j][i];
-                        const edCase = attributEd('race_don_tableau_cellule', { race_id: race.id, ligne: k.ligne, colonne: k.colonne }, 'valeur');
+                        // une case calculée depuis l'ethnie (v_race_don_tableau_cellule, derivee = 1, 0166) n'a pas de ligne stockée : elle se modifie sur l'ethnie, pas ici
+                        const edCase = k.derivee ? undefined : attributEd('race_don_tableau_cellule', { race_id: race.id, ligne: k.ligne, colonne: k.colonne }, 'valeur');
                         return i === 0 ? (
                           <th scope="row" data-ed={edCase} data-ed-rendu="blocs"><Texte blocs={cellule} /></th>
                         ) : (

@@ -60,7 +60,7 @@ const SANS_EQUIVALENT = /noté avant la migration 0044 .*capacités communes \(d
 test('une carte supprimée avant 0044 (ses capacités notées avec nom et texte) : conflit explicite, la carte et ses capacités restent', () => {
   const source = vivante();
   // une carte qui a des valeurs propres (R69) : ce que la v43 ne notait pas
-  const { monstre_id: id } = source.prepare('SELECT monstre_id FROM monstre_capacite_valeur ORDER BY monstre_id LIMIT 1').get();
+  const { monstre_id: id } = source.prepare('SELECT c.monstre_id FROM monstre_capacite_valeur v JOIN monstre_capacite c ON c.id = v.capacite_id ORDER BY c.monstre_id LIMIT 1').get();
   const places = source.prepare('SELECT count(*) AS n FROM monstre_capacite WHERE monstre_id = ?').get(id).n;
   enregistrer(source, [{ op: 'supprimer', entite: 'monstre', cle: { id } }]);
   // le même lot, comme la v43 l'écrivait : pas de valeurs propres, des capacités avec nom et texte, la rubrique « Capacité(s) » avec son texte
@@ -82,7 +82,7 @@ test('une carte supprimée avant 0044 (ses capacités notées avec nom et texte)
   // rien n'est rejoué : la carte, ses capacités et ses valeurs restent (et rien n'irait à l'historique d'une mise à jour, qui saute les lots en conflit)
   assert.equal(base.prepare('SELECT count(*) AS n FROM monstre WHERE id = ?').get(id).n, 1);
   assert.equal(base.prepare('SELECT count(*) AS n FROM monstre_capacite WHERE monstre_id = ?').get(id).n, places);
-  assert.ok(base.prepare('SELECT count(*) AS n FROM monstre_capacite_valeur WHERE monstre_id = ?').get(id).n > 0);
+  assert.ok(base.prepare('SELECT count(*) AS n FROM monstre_capacite_valeur v JOIN monstre_capacite c ON c.id = v.capacite_id WHERE c.monstre_id = ?').get(id).n > 0);
   assert.deepEqual(base.prepare('PRAGMA foreign_key_check').all(), []);
 });
 
@@ -117,7 +117,7 @@ test('une carte créée par le journal, puis ses capacités écrites avant 0044 
   const { id: espece } = source.prepare('SELECT id FROM monstre_espece ORDER BY ordre LIMIT 1').get();
   let nom = 'Carte du rejeu d’avant 0044';
   for (let i = 2; source.prepare('SELECT 1 FROM monstre WHERE nom = ?').get(nom); i += 1) nom = `Carte du rejeu d’avant 0044 ${i}`;
-  const id = enregistrer(source, [{ op: 'creer', entite: 'monstre', valeurs: { espece_id: espece, nom, echelle_brut: 'EP1', categorie: 'ennemi_simple' } }]).crees[0].id;
+  const id = enregistrer(source, [{ op: 'creer', entite: 'monstre', valeurs: { espece_id: espece, nom, categorie: 'ennemi_simple' } }]).crees[0].id;
   const { rang } = source.prepare("SELECT rang FROM monstre_rubrique WHERE monstre_id = ? AND rubrique = 'capacites'").get(id);
   // la v43 notait la rubrique (texte seulement : la ligne n'est pas dans les règles quand l'adaptateur la lit), puis la capacité tirée de son texte
   const lot = noterUnLot(source, '2026-10-14T23:00:00.000Z-capacites-de-la-carte-creee');
@@ -140,4 +140,24 @@ test('une autre rubrique d’une carte notée avant 0044 (la tactique de l’Os 
   const { base, bilan } = rebatir(source);
   assert.equal(bilan.conflits, 0, JSON.stringify(conflits(base)));
   assert.equal(base.prepare('SELECT texte FROM monstre_rubrique WHERE monstre_id = ? AND rang = ?').get(r.monstre_id, r.rang).texte, `${r.texte} (essai)`);
+});
+
+test('un journal noté avant les migrations 0153 et 0154 (clés { monstre_id, rang, numero } et { monstre_id, attaque_rang, rang }) se rejoue : les clés sont traduites (lib/lignes-d-avant-0154.mjs)', () => {
+  const source = vivante();
+  // une capacité à emplacement sans valeur propre, et une attaque sans type (états d'import : le site de dev peut les avoir changées, on prend ce qui reste)
+  const place = source.prepare(`SELECT c.id, c.monstre_id, c.rang FROM monstre_capacite c JOIN monstre_capacite_commune k ON k.id = c.capacite_commune_id
+    WHERE k.description GLOB '*{[0-9]*}*' AND NOT EXISTS (SELECT 1 FROM monstre_capacite_valeur v WHERE v.capacite_id = c.id) ORDER BY c.id LIMIT 1`).get();
+  const attaque = source.prepare('SELECT id, monstre_id, rang FROM monstre_attaque a WHERE NOT EXISTS (SELECT 1 FROM monstre_attaque_type t WHERE t.attaque_id = a.id) ORDER BY id LIMIT 1').get();
+  assert.ok(place && attaque, 'une capacité à emplacement sans valeur propre et une attaque sans type');
+  const lot = noterUnLot(source, '2026-12-01T08:00:00.000Z-cles-d-avant-0154');
+  lot(1, 'monstre_capacite_valeur', { monstre_id: place.monstre_id, rang: place.rang, numero: 1 }, 'inserer', null,
+    { monstre_id: place.monstre_id, rang: place.rang, numero: 1, valeur: 4242, origine: 'monstres', source_ref: 'Site de dev' });
+  lot(2, 'monstre_attaque_type', { monstre_id: attaque.monstre_id, attaque_rang: attaque.rang, rang: 1 }, 'inserer', null,
+    { monstre_id: attaque.monstre_id, attaque_rang: attaque.rang, rang: 1, type: 'estoc', libelle: 'estoc' });
+  const { base, bilan } = rebatir(source);
+  assert.deepEqual(conflits(base), [], 'aucun conflit : la clé d’avant est celle d’aujourd’hui une fois traduite');
+  assert.ok(bilan.appliquees > 0);
+  assert.equal(base.prepare('SELECT valeur FROM monstre_capacite_valeur WHERE capacite_id = ? AND numero = 1').get(place.id).valeur, 4242);
+  assert.deepEqual(base.prepare('SELECT type, coalesce(libelle_ecriture, type) AS libelle FROM monstre_attaque_type WHERE attaque_id = ? AND rang = 1').all(attaque.id).map((l) => ({ ...l })), [{ type: 'estoc', libelle: 'estoc' }]);
+  assert.deepEqual(base.prepare('PRAGMA foreign_key_check').all(), []);
 });

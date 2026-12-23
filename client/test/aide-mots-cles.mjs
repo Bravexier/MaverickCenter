@@ -1,16 +1,16 @@
-// Mots-clés d'essai posés sur des pages, pour les tests du vocabulaire (fusion, suppression, rejeu, rapatriement) : depuis la migration 0056 (les mots-clés
+// Mots-clés d'essai posés sur des pages, pour les tests du vocabulaire (fusion, suppression, rejeu) : depuis la migration 0056 (les mots-clés
 // deviennent un glossaire), le vocabulaire importé ne garde presque plus de mot-clé sur les pages, et le site de dev ne pose sur une page créée que les
-// mots-clés dont il se sert. Ces tests ont donc leurs propres mots-clés, ajoutés à une copie de data/rows (lignes de mot_cle et de page_tag écrites comme
-// l'exporteur, triées par clé), dont on construit les règles (db-build, db-derive) : la base vivante, les reconstructions et le rapatriement partent des
-// mêmes lignes. Chaque mot-clé d'essai a une définition (valable que la colonne soit NOT NULL DEFAULT '' ou nullable, CHECK length > 0).
+// mots-clés dont il se sert. Ces tests ont donc leurs propres mots-clés, ajoutés par requêtes à une copie du contenu fourni (test/aide-base-de-depart.mjs#baseDeDepart),
+// dont on dérive les règles (db-derive) : la base vivante et les reconstructions partent de la même base. Chaque mot-clé d'essai a une définition (CHECK length > 0).
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { REFERENCES } from '../src/lib/references-des-migrations.mjs';
 import { normalize } from '../src/lib/text.mjs';
-import { copieDesRowsDeDepart } from './aide-base-de-depart.mjs';
+import { baseDeDepart } from './aide-base-de-depart.mjs';
 
 export { lireUnMotCle };
 
@@ -51,96 +51,41 @@ const TOUS_LES_MOTS_CLES_D_ESSAI = { ...MOTS_CLES_D_ESSAI, [ETIQUETTE_D_ESSAI.cl
 /** L'id entier du mot-clé d'essai de clé `cle` (MOTS_CLES_D_ESSAI, ETIQUETTE_D_ESSAI). */
 export const idDEssai = (cle) => TOUS_LES_MOTS_CLES_D_ESSAI[cle]?.id;
 
-const sql = (v) => `'${String(v).replace(/'/g, "''")}'`;
-
 /**
- * Ajoute les mots-clés d'essai aux fichiers mot_cle.sql et page_tag.sql de `rows` (une copie de data/rows), et les étiquettes de l'étiquette d'essai à
- * sort_mot_cle.sql, triés comme l'exporteur.
+ * Pose les mots-clés d'essai dans `db` (une copie de la base de départ) : leur ligne de mot_cle et leur repère (nom, définition), leurs étiquettes de page
+ * (page_tag, à la suite des rangs de chaque page) et les étiquettes de sort de l'étiquette d'essai (sort_mot_cle). Les pages et les sorts cités sont ceux du contenu fourni.
+ * @param {import('node:sqlite').DatabaseSync} db
  */
-export function ajouterLesMotsClesDEssai(rows) {
-  // une instruction par élément : une valeur peut tenir sur plusieurs lignes (une définition écrite sur le site de dev avec un retour à la ligne,
-  // que l'export garde telle quelle) ; une ligne continue l'instruction tant que ses apostrophes ne sont pas appariées
-  const lire = (table) => {
-    const instructions = [];
-    let enCours = null;
-    for (const ligne of readFileSync(join(rows, `${table}.sql`), 'utf8').split('\n')) {
-      enCours = enCours === null ? ligne : `${enCours}\n${ligne}`;
-      if ((enCours.match(/'/g) ?? []).length % 2 === 0) {
-        instructions.push(enCours);
-        enCours = null;
-      }
-    }
-    if (enCours !== null) instructions.push(enCours);
-    return instructions;
-  };
-  const ecrire = (table, lignes, cle) => {
-    const [tete, ...corps] = lignes.filter(Boolean);
-    corps.sort((a, b) => {
-      const x = cle(a);
-      const y = cle(b);
-      for (let i = 0; i < x.length; i += 1) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
-      return 0;
-    });
-    writeFileSync(join(rows, `${table}.sql`), `${[tete, ...corps].join('\n')}\n`);
-  };
-  const motsCles = lire('mot_cle');
-  // depuis la migration 0136, le nom et la définition d'un mot-clé sans page ni sort sont dans son repère ; avant, dans sa ligne
-  const ancienne = !existsSync(join(rows, 'repere.sql')) || motsCles.some((l) => /^INSERT INTO mot_cle \([^)]*\blibelle\b/.test(l));
-  const reperes = ancienne ? null : lire('repere');
-  // depuis la migration 0137, le type est la colonne obligatoire `categorie_id` : la première catégorie du fichier des catégories
-  const typee = motsCles.some((l) => /^INSERT INTO mot_cle \([^)]*\bcategorie_id\b/.test(l));
-  const categorie = typee ? Number(/VALUES \((\d+),/.exec(lire('categorie_mot_cle').find((l) => /^INSERT INTO categorie_mot_cle/.test(l)))[1]) : null;
-  for (const { id, cle, libelle } of Object.values(TOUS_LES_MOTS_CLES_D_ESSAI)) {
-    if (ancienne) {
-      motsCles.push(`INSERT INTO mot_cle (id, libelle, cle, description) VALUES (${id}, ${sql(libelle)}, ${sql(cle)}, ${sql(DEFINITION_D_ESSAI)});`);
-    } else {
-      motsCles.push(typee ? `INSERT INTO mot_cle (id, cle, categorie_id) VALUES (${id}, ${sql(cle)}, ${categorie});` : `INSERT INTO mot_cle (id, cle) VALUES (${id}, ${sql(cle)});`);
-      reperes.push(`INSERT INTO repere (mot_cle_id, nom, definition) VALUES (${id}, ${sql(libelle)}, ${sql(DEFINITION_D_ESSAI)});`);
-    }
-  }
-  ecrire('mot_cle', motsCles, (l) => [Number(/VALUES \((\d+),/.exec(l)[1])]);
-  if (reperes) ecrire('repere', reperes, (l) => [Number(/VALUES \((\d+),/.exec(l)[1])]);
-  const tags = lire('page_tag');
-  const ordres = new Map();
-  for (const l of tags) {
-    const m = /VALUES \('((?:[^']|'')*)', (\d+),/.exec(l);
-    if (m) ordres.set(m[1], Math.max(ordres.get(m[1]) ?? -1, Number(m[2])));
-  }
+export function ajouterLesMotsClesDEssai(db) {
+  for (const { id, cle, libelle } of Object.values(TOUS_LES_MOTS_CLES_D_ESSAI)) poserUnMotCle(db, { id, libelle, cle, description: DEFINITION_D_ESSAI });
+  const ordres = new Map(db.prepare('SELECT page_id, max(ordre) AS n FROM page_tag GROUP BY page_id').all().map((l) => [l.page_id, l.n]));
+  const poser = db.prepare('INSERT INTO page_tag (page_id, ordre, tag_id) VALUES (?, ?, ?)');
   for (const { id, pages } of Object.values(TOUS_LES_MOTS_CLES_D_ESSAI)) {
     for (const page of pages) {
       const ordre = (ordres.get(page) ?? -1) + 1;
       ordres.set(page, ordre);
-      tags.push(`INSERT INTO page_tag (page_id, ordre, tag_id) VALUES (${sql(page)}, ${ordre}, ${id});`);
+      poser.run(page, ordre, id);
     }
   }
-  ecrire('page_tag', tags, (l) => {
-    const m = /VALUES \('((?:[^']|'')*)', (\d+),/.exec(l);
-    return [m[1], Number(m[2])];
-  });
-  const etiquettes = lire('sort_mot_cle');
-  for (const sort of ETIQUETTE_D_ESSAI.sorts) etiquettes.push(`INSERT INTO sort_mot_cle (sort_id, mot_cle_id) VALUES (${sql(sort)}, ${ETIQUETTE_D_ESSAI.id});`);
-  ecrire('sort_mot_cle', etiquettes, (l) => {
-    const m = /VALUES \('((?:[^']|'')*)', (\d+)\)/.exec(l);
-    return m ? [m[1], Number(m[2])] : [];
-  });
+  for (const sort of ETIQUETTE_D_ESSAI.sorts) db.prepare('INSERT INTO sort_mot_cle (sort_id, mot_cle_id) VALUES (?, ?)').run(sort, ETIQUETTE_D_ESSAI.id);
 }
 
 /**
- * Des règles (base construite, comme cheminBase de lib/donnees.mjs) tirées d'une copie de data/rows qui a les mots-clés d'essai : { rows, base }.
- * Avec MAVERICK_CONTENU, la copie est l'export du contenu fourni (test/aide-base-de-depart.mjs#rowsDeDepart). `sansExemples` : sans les pages
- * d'exemple (le site de dev).
+ * Des règles (une base construite, comme cheminBase de lib/donnees.mjs : le contenu fourni, préparé, dérivé) qui ont les mots-clés d'essai : { base }.
+ * `sansExemples` : sans les pages d'exemple (le site de dev).
  */
 export function reglesAvecDesMotsClesDEssai(dossier, { sansExemples = false } = {}) {
   mkdirSync(dossier, { recursive: true });
-  const rows = join(dossier, 'rows');
-  copieDesRowsDeDepart(rows);
-  ajouterLesMotsClesDEssai(rows);
-  const base = join(dossier, 'regles.db');
-  for (const [script, args] of [['db-build.mjs', ['--out', base, '--rows', rows]], ['db-derive.mjs', [base, ...(sansExemples ? ['--sans-exemples'] : [])]]]) {
-    const r = spawnSync(process.execPath, ['--no-warnings', join(RACINE, 'client', 'scripts', script), ...args], { encoding: 'utf8', cwd: RACINE });
-    if (r.status !== 0) throw new Error(`${script} a échoué : ${r.stderr || r.stdout}`);
+  const base = baseDeDepart(join(dossier, 'regles.db'));
+  const db = new DatabaseSync(base);
+  try {
+    ajouterLesMotsClesDEssai(db);
+  } finally {
+    db.close();
   }
-  return { rows, base };
+  const r = spawnSync(process.execPath, ['--no-warnings', join(RACINE, 'client', 'scripts', 'db-derive.mjs'), base, ...(sansExemples ? ['--sans-exemples'] : [])], { encoding: 'utf8', cwd: RACINE });
+  if (r.status !== 0) throw new Error(`db-derive.mjs a échoué : ${r.stderr || r.stdout}`);
+  return { base };
 }
 
 /** La correspondance figée de la migration 0113 (ancien id texte → id entier), lue une fois dans sa référence (data/references/, lib/references-des-migrations.mjs). */

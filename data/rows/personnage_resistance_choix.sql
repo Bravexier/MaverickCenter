@@ -1,1 +1,0 @@
--- data/rows/personnage_resistance_choix.sql : export déterministe, une instruction par ligne, triée par (personnage_id, source, rang). NE PAS ÉDITER À LA MAIN.

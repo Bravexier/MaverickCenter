@@ -14,6 +14,7 @@ import { demarrerService } from '../serveur/service.mjs';
 import { effacerLeCompte, enregistrerLaConnexion, lireLeProfil } from '../serveur/utilisateurs.mjs';
 import { ROLE_CREATEUR, ROLE_JOUEUR, ROLE_MJ, SERVEUR_D_ESSAI, poserLAcces } from './aide-acces-d-essai.mjs';
 import { poserUnCompte } from './aide-compte-d-essai.mjs';
+import { reglerLeNiveauParDiscordId, revoquerLesSessions } from '../serveur/utilisateurs.mjs';
 import { IDENTIFIANT_D_ESSAI, JETON_DU_BOT_D_ESSAI, MEMBRE_D_ESSAI, UTILISATEUR_D_ESSAI, discordSimule } from './aide-discord-simule.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
@@ -47,7 +48,7 @@ test('R310 (5) : la première connexion écrit la ligne (identifiant du site tir
   const ligne = () => ({ ...db.prepare('SELECT * FROM utilisateur').get() });
   assert.deepEqual(ligne(), {
     id, discord_id: IDENTIFIANT_D_ESSAI, nom_affichage: 'Nom', cree_le: '2026-11-27T12:00:00Z', niveau: 'joueur', avatar_url: 'https://cdn.discordapp.com/embed/avatars/1.png', banniere_url: null,
-    serveur_rejoint_le: '2024-03-05T10:20:30Z', derniere_connexion_le: '2026-11-27T12:00:00Z',
+    serveur_rejoint_le: '2024-03-05T10:20:30Z', derniere_connexion_le: '2026-11-27T12:00:00Z', version_session: 0,
   });
   // une seconde connexion, plus tard, d'un niveau et d'un nom changés : même ligne
   const id2 = enregistrerLaConnexion(db, profilEcrit({ nom_affichage: 'Autre nom', niveau: 'createur', banniere_url: 'https://cdn.discordapp.com/banners/1/x.png', serveur_rejoint_le: null, instant: '2026-12-01T08:00:00Z' }));
@@ -55,7 +56,7 @@ test('R310 (5) : la première connexion écrit la ligne (identifiant du site tir
   assert.equal(db.prepare('SELECT count(*) AS n FROM utilisateur').get().n, 1);
   assert.deepEqual(ligne(), {
     id, discord_id: IDENTIFIANT_D_ESSAI, nom_affichage: 'Autre nom', cree_le: '2026-11-27T12:00:00Z', niveau: 'createur', avatar_url: 'https://cdn.discordapp.com/embed/avatars/1.png',
-    banniere_url: 'https://cdn.discordapp.com/banners/1/x.png', serveur_rejoint_le: null, derniere_connexion_le: '2026-12-01T08:00:00Z',
+    banniere_url: 'https://cdn.discordapp.com/banners/1/x.png', serveur_rejoint_le: null, derniere_connexion_le: '2026-12-01T08:00:00Z', version_session: 0,
   });
   // un autre compte : une autre ligne, un autre identifiant
   const autre = enregistrerLaConnexion(db, profilEcrit({ discord_id: '800000000000000002' }));
@@ -133,7 +134,7 @@ test('R310 : de bout en bout sur le service HTTP — 302 vers Discord, retour, l
     const [compte] = m.comptes();
     assert.deepEqual({ ...compte, id: undefined, cree_le: undefined, derniere_connexion_le: undefined }, {
       id: undefined, discord_id: IDENTIFIANT_D_ESSAI, nom_affichage: 'Le Surnom', cree_le: undefined, niveau: 'joueur',
-      avatar_url: `https://cdn.discordapp.com/avatars/${IDENTIFIANT_D_ESSAI}/${HASH}.png`, banniere_url: null, serveur_rejoint_le: '2024-03-05T10:20:30Z', derniere_connexion_le: undefined,
+      avatar_url: `https://cdn.discordapp.com/avatars/${IDENTIFIANT_D_ESSAI}/${HASH}.png`, banniere_url: null, serveur_rejoint_le: '2024-03-05T10:20:30Z', derniere_connexion_le: undefined, version_session: 0,
     });
     assert.match(compte.cree_le, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/);
     assert.equal(compte.cree_le, compte.derniere_connexion_le);
@@ -154,8 +155,8 @@ test('R310 : de bout en bout sur le service HTTP — 302 vers Discord, retour, l
     const comptes = m.comptes();
     assert.equal(comptes.length, 1);
     assert.deepEqual([comptes[0].id, comptes[0].cree_le, comptes[0].niveau, comptes[0].nom_affichage], [compte.id, compte.cree_le, 'mj', 'Nouveau surnom']);
-    // chaque cookie porte le niveau de sa connexion : l'ancien reste joueur jusqu'à son expiration, le nouveau est MJ
-    assert.equal((await (await m.appel('GET', '/api/moi/', { entetes: c.session })).json()).utilisateur.niveau, 'joueur');
+    // R357 : le niveau est celui du COMPTE, lu en base à chaque requête : l'ancien cookie, ouvert quand la personne était Joueur, vaut MJ comme le nouveau
+    assert.equal((await (await m.appel('GET', '/api/moi/', { entetes: c.session })).json()).utilisateur.niveau, 'mj');
     assert.equal((await (await m.appel('GET', '/api/moi/', { entetes: c2.session })).json()).utilisateur.niveau, 'mj');
     // le journal : ni jeton, ni code, ni secret
     const journal = m.lignes.join('\n');
@@ -291,6 +292,21 @@ test('R313 (1) : `non_membre: true` n’est dans /api/moi/ que pour la session d
   }
 });
 
+test('R357 : une session ouverte ne porte pas `o` quand la seconde change pendant la connexion (`exp` le donne déjà), membre ou non', async () => {
+  for (const simule of [{}, { membre: null }]) {
+    let ms = Date.now();
+    const m = await service({ simule, horloge: () => (ms += 1000) }); // chaque lecture de l'heure change de seconde
+    try {
+      const { session } = await seConnecter(m);
+      const charge = JSON.parse(Buffer.from(session.cookie.split('=')[1].split('.')[1], 'base64url').toString('utf8'));
+      assert.equal(charge.o, undefined);
+      assert.equal(charge.exp - charge.v, 72 * 3600, 'expiration et vérification partent du même instant');
+    } finally {
+      await m.fin();
+    }
+  }
+});
+
 test('R312 : un non-membre sans compte n’en voit jamais un créé ; la base reste telle quelle', async () => {
   const m = await service({ simule: { membre: null } });
   try {
@@ -341,23 +357,21 @@ test('R312 : une panne de Discord (5xx, limite d’appels, profil illisible) ne 
   }
 });
 
-test('R312 : une référence sans cascade (fiche possédée, auteur d’un lot du journal) empêche l’effacement : rien n’est effacé, une ligne au journal du service sans donnée personnelle, la connexion continue en Observateur', async () => {
-  for (const [options, motif] of [[{ proprietaire: true }, 'personnage.proprietaire_id \\(1\\)'], [{ auteur: true }, 'modification_lot.auteur_id \\(1\\)'], [{ proprietaire: true, auteur: true }, 'modification_lot.auteur_id \\(1\\)']]) {
+test('R312, R416 : l’auteur d’un lot du journal n’est plus retenu : son compte s’efface, le lot garde son nom (auteur_id NULL), rien du nom ni de l’identifiant Discord au journal du service', async () => {
+  for (const options of [{ auteur: true }, { proprietaire: true, auteur: true }]) {
     const m = await service({ simule: { membre: null } });
     try {
       const id = poserUnCompteAEffacer(m, options);
       const { fin, session } = await seConnecter(m);
-      assert.equal(fin.status, 302, motif);
+      assert.equal(fin.status, 302, JSON.stringify(options));
       assert.equal(fin.headers.get('location'), '/regles/');
-      assert.equal(lignesDe(m, 'utilisateur', 'id', id), 1, 'le compte reste');
-      assert.equal(lignesDe(m, 'utilisateur_role', 'utilisateur_id', id), 1, 'rien n’est effacé, cascades comprises');
-      assert.equal(lignesDe(m, 'groupe_membre', 'utilisateur_id', id), 1);
-      assert.equal(lignesDe(m, 'personnage_partage', 'utilisateur_id', id), 1);
-      if (options.proprietaire) assert.equal(lignesDe(m, 'personnage', 'proprietaire_id', id), 1, 'la fiche reste à son propriétaire');
+      assert.equal(lignesDe(m, 'utilisateur', 'id', id), 0, 'le compte est effacé malgré le lot');
+      assert.equal(lignesDe(m, 'utilisateur_role', 'utilisateur_id', id), 0, 'cascades comprises');
+      assert.deepEqual({ ...m.ecrire.prepare("SELECT auteur_id, auteur_nom FROM modification_lot WHERE id = 'lot-essai'").get() }, { auteur_id: null, auteur_nom: 'Compte à effacer' }, 'R416 : le nom reste');
+      if (options.proprietaire) assert.equal(lignesDe(m, 'personnage', 'id', 'f-du-compte'), 1, 'la fiche reste, détachée');
       const journal = m.lignes.join('\n');
-      assert.match(journal, new RegExp(`compte u-a-effacer NON effacé : référencé par .*${motif}`));
+      assert.ok(!/NON effacé/.test(journal), 'plus de compte retenu par un lot');
       for (const secret of [IDENTIFIANT_D_ESSAI, 'Compte à effacer', 'Fiche d’essai']) assert.ok(!journal.includes(secret), `« ${secret} » au journal`);
-      // la session est Observateur, et /api/moi/ ne montre rien du compte gardé
       assert.deepEqual(await (await m.appel('GET', '/api/moi/', { entetes: session })).json(), { connexion_disponible: true, connecte: false, utilisateur: null, non_membre: true });
     } finally {
       await m.fin();
@@ -365,7 +379,7 @@ test('R312 : une référence sans cascade (fiche possédée, auteur d’un lot d
   }
 });
 
-test('R312 : une session ouverte dont le compte a été effacé depuis : /api/moi/ répond « non connecté » sans planter, la porte garde le niveau du cookie jusqu’à son expiration', async () => {
+test('R312, R357 : une session ouverte dont le compte a été effacé depuis : /api/moi/ répond « non connecté » (non-membre) sans planter, la porte se ferme aussitôt (le niveau est celui du compte)', async () => {
   const m = await service({ simule: { membre: { ...MEMBRE_D_ESSAI, roles: [ROLE_MJ] } } });
   try {
     const { session } = await seConnecter(m);
@@ -373,8 +387,8 @@ test('R312 : une session ouverte dont le compte a été effacé depuis : /api/mo
     m.ecrire.prepare('DELETE FROM utilisateur').run();
     const moi = await m.appel('GET', '/api/moi/', { entetes: session });
     assert.equal(moi.status, 200);
-    assert.deepEqual(await moi.json(), { connexion_disponible: true, connecte: false, utilisateur: null }, 'R313 : pas de `non_membre` : ce n’est pas la session d’un non-membre');
-    assert.equal((await m.appel('GET', '/api/v1/', { entetes: session })).status, 200, 'le niveau est celui du cookie (R310)');
+    assert.deepEqual(await moi.json(), { connexion_disponible: true, connecte: false, utilisateur: null, non_membre: true }, 'le compte a disparu : la session n’est plus que celle d’un Observateur sans compte');
+    assert.equal((await m.appel('GET', '/api/v1/', { entetes: session })).status, 403, 'le niveau n’est plus celui du cookie : un Observateur n’entre pas');
   } finally {
     await m.fin();
   }
@@ -387,9 +401,9 @@ test('R312 : l’effacement refuse de tourner sans clés étrangères actives (j
   assert.throws(() => effacerLeCompte(db, '800000000000000009'), /clés étrangères inactives/);
   assert.equal(db.prepare('SELECT count(*) AS n FROM utilisateur').get().n, 1);
   db.exec('PRAGMA foreign_keys = ON');
-  assert.deepEqual(effacerLeCompte(db, '800000000000000009'), { id: 'u-x', efface: true, bloque: [] });
-  assert.deepEqual(effacerLeCompte(db, '800000000000000009'), { id: null, efface: false, bloque: [] }, 'déjà effacé : rien');
-  assert.deepEqual(effacerLeCompte(db, '800000000000000010'), { id: null, efface: false, bloque: [] }, 'jamais de compte créé');
+  assert.deepEqual(effacerLeCompte(db, '800000000000000009'), { id: 'u-x', efface: true, bloque: [], fiches_detachees: 0 });
+  assert.deepEqual(effacerLeCompte(db, '800000000000000009'), { id: null, efface: false, bloque: [], fiches_detachees: 0 }, 'déjà effacé : rien');
+  assert.deepEqual(effacerLeCompte(db, '800000000000000010'), { id: null, efface: false, bloque: [], fiches_detachees: 0 }, 'jamais de compte créé');
   assert.equal(db.prepare('SELECT count(*) AS n FROM utilisateur').get().n, 0);
 });
 
@@ -447,6 +461,7 @@ test('R310 (2) : un compte bot ou système reçoit 403 et rien n’est écrit ; 
 test('le retour de Discord : état faux ou absent, refus de l’utilisateur, retour hors du site : toujours une redirection du site, jamais vers une autre origine, Discord n’est jamais appelé pour un état faux', async () => {
   const m = await service();
   try {
+    poserUnCompte(m.ecrire, 'utilisateur-createur', 'Compte créateur', '2026-01-01T00:00:00Z', { niveau: 'createur' }); // R357 : le niveau d'une session est celui de son compte
     const debut = await m.appel('GET', '/api/connexion/discord/?retour=https://exemple.test/vol');
     const etat = new URL(debut.headers.get('location')).searchParams.get('state');
     const cookie = valeur(cookiesPoses(debut)[COOKIE_ETAT]);
@@ -550,7 +565,8 @@ async function serviceDuBot({ simule, edition = true } = {}) {
   const h = { t: Date.now() };
   const m = await service({ bot: true, edition, horloge: () => h.t, simule });
   const c = await seConnecter(m);
-  const lire = (cookie) => lireJetonDeSession(m.a.reglage.secret_de_session, cookie.split(';')[0].split('=')[1], h.t / 1000);
+  // (R357 : `o` et `sv` accompagnent la session ; ils ont leurs propres tests, serveur-rangs-a-la-seconde.test.mjs)
+  const lire = (cookie) => { const { o, sv, ...reste } = lireJetonDeSession(m.a.reglage.secret_de_session, cookie.split(';')[0].split('=')[1], h.t / 1000); return reste; };
   return { ...m, h, c, lire, depuis: (secondes) => { h.t += secondes * 1000; } };
 }
 
@@ -805,5 +821,32 @@ test('R315 : de bout en bout — connecté en production, le site de dev le reco
   } finally {
     await prod.fin();
     await dev.fin();
+  }
+});
+
+test('R357 : sur le service HTTP, le rang écrit en base (passerelle Discord) vaut à la requête suivante, sans nouvelle connexion ; la version des sessions retire une personne seule', async () => {
+  const m = await service({ simule: { membre: { ...MEMBRE_D_ESSAI, roles: [ROLE_CREATEUR] } } });
+  try {
+    const { session } = await seConnecter(m);
+    const moi = async () => (await (await m.appel('GET', '/api/moi/', { entetes: session })).json());
+    const [compte] = m.comptes();
+    assert.equal((await moi()).utilisateur.niveau, 'createur');
+    assert.equal((await m.appel('GET', '/api/v1/', { entetes: session })).status, 200);
+    // le rôle Créateur est retiré sur Discord : la passerelle écrit le niveau du compte ; le même cookie n'ouvre plus l'écriture, ni la lecture sous MJ
+    reglerLeNiveauParDiscordId(m.ecrire, IDENTIFIANT_D_ESSAI, 'mj');
+    assert.equal((await moi()).utilisateur.niveau, 'mj');
+    assert.equal((await m.appel('GET', '/api/v1/', { entetes: session })).status, 200, 'MJ : la lecture reste');
+    reglerLeNiveauParDiscordId(m.ecrire, IDENTIFIANT_D_ESSAI, 'joueur');
+    assert.equal((await m.appel('GET', '/api/v1/', { entetes: session })).status, 403, 'Joueur : la porte du site de dev se ferme à la seconde');
+    reglerLeNiveauParDiscordId(m.ecrire, IDENTIFIANT_D_ESSAI, 'createur');
+    assert.equal((await m.appel('GET', '/api/v1/', { entetes: session })).status, 200, 'le rang redonné rouvre la porte avec le même cookie');
+    // la version des sessions monte : le cookie émis jusque-là est refusé, une nouvelle connexion en reçoit un valable
+    assert.equal(revoquerLesSessions(m.ecrire, compte.id), true);
+    assert.equal((await m.appel('GET', '/api/v1/', { entetes: session })).status, 401, 'session révoquée : comme sans session');
+    assert.equal((await moi()).connecte, false);
+    const neuve = await seConnecter(m);
+    assert.equal((await m.appel('GET', '/api/v1/', { entetes: neuve.session })).status, 200, 'se reconnecter rend une session à la nouvelle version');
+  } finally {
+    await m.fin();
   }
 });

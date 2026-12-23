@@ -11,7 +11,10 @@ import { test } from 'node:test';
 import { rejouerLaMigration } from './aide-migration-rejouee.mjs';
 
 const SCHEMA = readFileSync(new URL('../../data/schema.sql', import.meta.url), 'utf8');
-const TABLES = ['modification_lot', 'historique_modification'];
+// depuis la migration 0180 l'en-tête d'un lot de l'historique est historique_lot (nature et decision n'ont plus quitté la ligne de historique_modification que pour elle)
+const TABLES = ['modification_lot', 'historique_lot'];
+/** Les deux colonnes `nature`, `decision` d'une table, dans l'ordre où la 0127 les a ajoutées : en dernier, sauf `version` qui clôt historique_lot (0180). */
+const colonnesDeNature = (colonnes) => ['nature', 'decision'].map((nom) => colonnes.find((c) => c.name === nom)); // par nom : modification_lot porte `auteur_nom` après elles (0192)
 const NATURES = ['saisie', 'source', 'decision', 'migration', 'code'];
 const FAIT_LE = '2026-11-14T10:00:00Z';
 
@@ -29,17 +32,16 @@ function poser(db, table, { nature, decision = null } = {}) {
   if (table === 'modification_lot') {
     db.prepare(`INSERT INTO modification_lot (id, fait_le, resume, decision${avecNature}) VALUES ('lot-essai', '${FAIT_LE}', 'essai', ?${valeurNature})`).run(...params);
   } else {
-    db.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, table_nom, cle, operation, avant, apres, decision${avecNature})
-      VALUES ('lot-essai', 1, '${FAIT_LE}', 'essai', 'page', '{"id":"x"}', 'modifier', '{}', '{}', ?${valeurNature})`).run(...params);
+    db.prepare(`INSERT INTO historique_lot (lot_id, fait_le, resume, decision${avecNature}) VALUES ('lot-essai', '${FAIT_LE}', 'essai', ?${valeurNature})`).run(...params);
   }
 }
 
-test('structure (data/schema.sql) : nature puis decision, en dernier, dans les deux tables', () => {
+test('structure (data/schema.sql) : nature puis decision, en dernier (avant version pour historique_lot), dans les deux tables', () => {
   const db = baseNeuve();
   try {
     for (const table of TABLES) {
       const colonnes = db.prepare(`PRAGMA table_info(${table})`).all();
-      const [nature, decision] = colonnes.slice(-2);
+      const [nature, decision] = colonnesDeNature(colonnes);
       assert.deepEqual([nature.name, nature.type, nature.notnull, nature.dflt_value], ['nature', 'TEXT', 1, "'saisie'"], table);
       assert.deepEqual([decision.name, decision.type, decision.notnull, decision.dflt_value], ['decision', 'TEXT', 0, null], table);
     }
@@ -78,22 +80,27 @@ test('contrainte (base neuve) : une des cinq natures, saisie par défaut ; le nu
   }
 });
 
-test('migration rejouée : les traces d’avant valent « saisie », sans numéro ; les tables reprennent la forme de data/schema.sql', () => {
+test('migration rejouée : les traces d’avant valent « saisie », sans numéro ; modification_lot reprend la forme de data/schema.sql', () => {
   const db = baseNeuve();
   try {
-    const attendu = Object.fromEntries(TABLES.map((t) => [t, db.prepare(`PRAGMA table_xinfo(${t})`).all().map((c) => ({ ...c }))]));
-    for (const table of TABLES) {
-      // forme d'avant la 0127 : decision d'abord (sa contrainte lit nature)
-      db.exec(`ALTER TABLE ${table} DROP COLUMN decision; ALTER TABLE ${table} DROP COLUMN nature`);
-    }
+    const attendu = db.prepare('PRAGMA table_xinfo(modification_lot)').all().map((c) => ({ ...c }));
+    // forme d'avant la 0127 : decision d'abord (sa contrainte lit nature)
+    // `auteur_nom` (0192, postérieure) et ses déclencheurs sont retirés avec elles, puis remis après le rejeu : la forme comparée est celle du schéma
+    db.exec('DROP TRIGGER modification_lot_auteur_nom_ajout; DROP TRIGGER utilisateur_garde_le_nom_des_lots; ALTER TABLE modification_lot DROP COLUMN auteur_nom');
+    db.exec('ALTER TABLE modification_lot DROP COLUMN decision; ALTER TABLE modification_lot DROP COLUMN nature');
+    // l'historique d'alors : un lot par ligne, sans nature (la 0180 en a fait historique_lot + historique_modification)
+    db.exec(`DROP TABLE historique_modification; DROP TABLE historique_lot;
+      CREATE TABLE historique_modification (lot_id TEXT NOT NULL, rang INTEGER NOT NULL, fait_le TEXT NOT NULL, resume TEXT NOT NULL, version TEXT, table_nom TEXT NOT NULL,
+        cle TEXT NOT NULL, operation TEXT NOT NULL, avant TEXT, apres TEXT, PRIMARY KEY (lot_id, rang)) STRICT`);
     db.prepare(`INSERT INTO modification_lot (id, fait_le, resume) VALUES ('lot-avant', '${FAIT_LE}', 'avant')`).run();
     db.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, table_nom, cle, operation, avant, apres)
       VALUES ('lot-avant', 1, '${FAIT_LE}', 'avant', 'page', '{"id":"x"}', 'modifier', '{}', '{}')`).run();
     db.exec('BEGIN');
     rejouerLaMigration(db, '0127-nature-des-traces.sql');
     db.exec('COMMIT');
-    for (const table of TABLES) {
-      assert.deepEqual(db.prepare(`PRAGMA table_xinfo(${table})`).all().map((c) => ({ ...c })), attendu[table], table);
+    db.exec('ALTER TABLE modification_lot ADD COLUMN auteur_nom TEXT CHECK (auteur_nom IS NULL OR length(auteur_nom) > 0)');
+    assert.deepEqual(db.prepare('PRAGMA table_xinfo(modification_lot)').all().map((c) => ({ ...c })), attendu, 'modification_lot');
+    for (const table of ['modification_lot', 'historique_modification']) {
       assert.deepEqual(db.prepare(`SELECT nature, decision FROM ${table}`).all().map((r) => ({ ...r })), [{ nature: 'saisie', decision: null }], table);
       assert.throws(() => db.prepare(`UPDATE ${table} SET nature = 'decision'`).run(), /CHECK/, `${table} : decision sans numéro`);
     }

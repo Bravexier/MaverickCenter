@@ -1,21 +1,19 @@
 // Le paquet de la base source (lot 8 du chantier « la base du site de dev devient la source de vérité », docs/chantier-base-de-dev.md, garde-fous 4, 8, 9, 10 ;
 // R274, R275 ; docs/serveur.md, « Mise à jour depuis la base source (lot 8) »). Seulement avec le marqueur db/source (serveur/base-source.mjs) : sans lui,
-// « Effectuer la mise à jour » fige toujours un lot du journal (serveur/notes-de-version.mjs#figerLot), rejoué par GitHub.
+// la mise à jour ne se lance pas.
 //
-// Avec lui, « Effectuer la mise à jour », « Simulation de mise à jour » et « Copier vers le dépôt » figent un PAQUET : un fichier SQLite neuf tiré de la
+// « Effectuer la mise à jour » et « Simulation de mise à jour » figent un PAQUET : un fichier SQLite neuf tiré de la
 // base source comme l'extrait (serveur/extrait.mjs : sans fiche, compte, groupe ni journal ; les modifications en attente versées dans
 // historique_modification, avec leur nature), où le service écrit
-//   - pour une mise à jour (ou sa simulation) : la note de version de la prochaine version X.Y (X+1.0 case « Version majeure » cochée ; la même règle que
-//     l'ancien circuit : la production comparée au contenu du paquet, lib/notes-de-version.mjs#comparerBases), son champ libre, et la version de cette note
-//     sur les lignes d'historique qu'il verse ; les notes d'exemple retirées ;
-//   - pour une copie vers le dépôt : rien de plus (les modifications versées gardent une version vide, comme `npm run db:appliquer-edition` ; elles restent
-//     en attente dans la base source, pour la prochaine note).
+//   - la note de version de la prochaine version X.Y (X+1.0 case « Version majeure » cochée : la production comparée au contenu du paquet,
+//     lib/notes-de-version.mjs#comparerBases), son champ libre, et la version de cette note sur les lignes d'historique qu'il verse ; les notes d'exemple
+//     retirées.
 // Une vue `paquet_meta` dit ce qu'il est (format, lot, mode, version, tables de contenu…). La base source N'EST PAS modifiée (garde-fou 8 : « préparée, pas
 // livrée »). Avant l'envoi, une attestation absente, ou qui ne décrit pas le contenu publié par la production, fait refuser le paquet. Un élément retiré
-// qu'une fiche de la production utilise ne le fait PAS refuser (décision R280) : la production adapte la fiche et le note, comme dans l'ancien circuit.
+// qu'une fiche de la production utilise ne le fait PAS refuser (décision R280) : la production adapte la fiche et le note.
 //
 // Le paquet est servi tel quel à /api/mise-a-jour/lots/<lot>/ (serveur/notes-de-version.mjs#lireLot), son empreinte part avec le workflow
-// mise-a-jour.yml, qui le recontrôle et en tire data/rows (scripts/mise-a-jour-paquet.mjs). Quand la production publie la note de ce lot, le service la
+// mise-a-jour.yml, qui le recontrôle (scripts/mise-a-jour-paquet.mjs) et commite l'identité du lot (data/paquet.json). Quand la production publie la note de ce lot, le service la
 // reporte dans sa base avec l'historique du paquet, d'une transaction, une seule fois (reporterPaquet), et sort du journal en attente ce qui a été livré.
 // Node seulement (node:…), sans dépendance.
 import { createHash, randomUUID } from 'node:crypto';
@@ -25,7 +23,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { installerLePlan } from '../src/lib/livres.mjs';
-import { comparerBases, versionCourte } from '../src/lib/notes-de-version.mjs';
+import { comparerBases, ecrireUneLigneDeNote, lignesDeNotes, versionCourte } from '../src/lib/notes-de-version.mjs';
 import { chargerPlanDesRegles } from '../src/lib/plan-des-regles-db.mjs';
 import { CLASSES_DE_TABLES } from '../src/lib/tables-de-la-base.mjs';
 import { etatDeLaProduction, lireAttestation } from './attestation.mjs';
@@ -41,13 +39,25 @@ import {
 } from './notes-de-version.mjs';
 
 export const FORMAT_PAQUET = 'maverick-paquet/1';
+
+/**
+ * Retire la note de la `version` : ses morceaux (note_version_ligne_partie, que la cascade viderait si les clés étrangères sont actives), ses lignes, ses lots d'historique
+ * (historique_lot.version : les lignes d'abord, puis l'en-tête), elle-même.
+ */
+function retirerLaNote(db, version) {
+  const existe = (t) => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
+  if (existe('historique_lot')) {
+    db.prepare('DELETE FROM historique_modification WHERE lot_id IN (SELECT lot_id FROM historique_lot WHERE version = ?)').run(version);
+    db.prepare('DELETE FROM historique_lot WHERE version = ?').run(version);
+  }
+  for (const t of ['note_version_ligne_partie', 'note_version_ligne', 'note_version'].filter(existe)) db.prepare(`DELETE FROM ${t} WHERE version = ?`).run(version);
+}
+
 /** La vue qui décrit le paquet (une ligne). */
 export const VUE_DU_PAQUET = 'paquet_meta';
-/** Les trois usages d'un paquet : la mise à jour (livrée en production), sa simulation (rien n'est poussé), la copie vers le dépôt (dev seulement). */
-export const MODES_DU_PAQUET = Object.freeze(['mise-a-jour', 'simulation', 'copie']);
-/** Le mot à taper pour « Copier vers le dépôt » (celui de la mise à jour reste CONFIRMATION). */
-export const CONFIRMATION_COPIE = 'COPIER VERS LE DEPOT';
-/** Les débuts de fichier d'un paquet (SQLite) : le workflow s'en sert pour distinguer un paquet d'un lot figé (JSON). */
+/** Les deux usages d'un paquet : la mise à jour (livrée en production) et sa simulation (rien n'est poussé). */
+export const MODES_DU_PAQUET = Object.freeze(['mise-a-jour', 'simulation']);
+/** Les débuts de fichier d'un paquet (SQLite) : le workflow s'en sert pour vérifier que le lot téléchargé est bien un paquet. */
 export const ENTETE_SQLITE = 'SQLite format 3\0';
 
 const sha256 = (donnees) => createHash('sha256').update(donnees).digest('hex');
@@ -60,16 +70,15 @@ const SUFFIXE_NEUF = '.neuf';
  * @param {{ source: string, destination: string, production?: string | null, id: string, mode: string, version?: string | null, depuis?: string | null,
  *   date?: string, texte?: string | null, majeure?: boolean, versionDuSite?: string | null, instant?: Date, commitDuCode?: string | null,
  *   empreinteDuCode?: string | null, controleDuContenu?: boolean }} o `production` : la base publiée par la production
- *   (référence de la note ; inutile à une copie) ; `date` : AAAA-MM-JJ de la note ; `commitDuCode`, `empreinteDuCode` : le code du service qui fabrique le paquet
+ *   (référence de la note) ; `date` : AAAA-MM-JJ de la note ; `commitDuCode`, `empreinteDuCode` : le code du service qui fabrique le paquet
  *   (fiche d'identité, `null` en développement) ; `controleDuContenu` : lance controlerLeContenu sur le paquet fini (garde-fou 18, bascule 2 seulement) et rend
  *   `controle: { total, problemes: [{ table, id, regle, message }] }` (les 20 premiers).
  */
 export function fabriquerPaquet(o) {
   const t0 = performance.now();
   if (!MODES_DU_PAQUET.includes(o.mode)) throw new Error(`mode de paquet inconnu : ${o.mode}`);
-  const avecNote = o.mode !== 'copie';
-  if (avecNote && !/^\d+\.\d+$/.test(String(o.version))) throw new Error('version X.Y attendue pour la note du paquet');
-  if (avecNote && (!o.production || !existsSync(o.production))) throw new Error('la base de la production (référence de la note) est introuvable');
+  if (!/^\d+\.\d+$/.test(String(o.version))) throw new Error('version X.Y attendue pour la note du paquet');
+  if (!o.production || !existsSync(o.production)) throw new Error('la base de la production (référence de la note) est introuvable');
   const instant = o.instant ?? new Date();
   // le fichier neuf, les tables propres au site vides, les modifications en attente versées (version NULL, sans auteur, avec leur nature)
   const extrait = fabriquerExtrait({ source: o.source, destination: o.destination, version: o.versionDuSite ?? null, instant });
@@ -83,23 +92,23 @@ export function fabriquerPaquet(o) {
     db.exec(`ATTACH DATABASE '${pathToFileURL(o.source).href.replace(/'/g, "''")}?mode=ro' AS src`);
     let lots;
     try {
-      lots = db.prepare(`SELECT DISTINCT h.lot_id AS lot FROM main.historique_modification h
-        WHERE NOT EXISTS (SELECT 1 FROM src.historique_modification s WHERE s.lot_id = h.lot_id) ORDER BY h.lot_id`).all().map((l) => l.lot);
+      lots = db.prepare(`SELECT h.lot_id AS lot FROM main.historique_lot h
+        WHERE NOT EXISTS (SELECT 1 FROM src.historique_lot s WHERE s.lot_id = h.lot_id) ORDER BY h.lot_id`).all().map((l) => l.lot);
     } finally {
       db.exec('DETACH DATABASE src');
     }
     const modifications = db.prepare('SELECT count(*) AS n FROM historique_modification WHERE lot_id IN (SELECT value FROM json_each(?))').get(JSON.stringify(lots)).n;
     let lignes = 0;
-    if (avecNote) {
+    {
       db.exec('BEGIN');
       try {
-        const deja = db.prepare('SELECT lot FROM note_version WHERE version = ? AND exemple = 0').get(o.version);
-        if (deja) throw new ErreurNotes(409, `La V${o.version} a déjà une note de version (lot ${deja.lot ?? 'inconnu'}) dans la base : rien n’est préparé.`);
+        const deja = db.prepare('SELECT livraison_id FROM note_version WHERE version = ? AND exemple = 0').get(o.version);
+        if (deja) throw new ErreurNotes(409, `La V${o.version} a déjà une note de version (lot ${deja.livraison_id ?? 'inconnu'}) dans la base : rien n’est préparé.`);
         // les notes d'exemple (lorem ipsum) : retirées par la première vraie mise à jour (ou sa simulation, qui fait tout pareil)
         for (const { version } of db.prepare('SELECT version FROM note_version WHERE exemple = 1').all()) {
-          for (const t of ['note_version_ligne', 'historique_modification', 'note_version']) db.prepare(`DELETE FROM ${t} WHERE version = ?`).run(version);
+          retirerLaNote(db, version);
         }
-        db.prepare('INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, ?, ?, ?, ?, 0)')
+        db.prepare('INSERT INTO note_version (version, publiee_le, depuis, texte, livraison_id, exemple) VALUES (?, ?, ?, ?, ?, 0)')
           .run(o.version, o.date ?? ecrireInstant(instant).slice(0, 10), o.depuis ?? null, o.texte?.trim() || null, o.id);
         // la note : la production comparée au contenu du paquet, les pages du guide rangées par le plan des Règles du paquet (R184, R185)
         const production = new DatabaseSync(o.production, { readOnly: true });
@@ -110,15 +119,10 @@ export function fabriquerPaquet(o) {
         } finally {
           production.close();
         }
-        const inserer = db.prepare(`INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties,
-          table_nom, cle, colonne) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-        for (const l of calculees) {
-          inserer.run(o.version, l.rang, l.domaine, l.groupe, l.entite, l.champ, l.nature, l.avant, l.apres, l.sens, l.parties ? JSON.stringify(l.parties) : null,
-            l.table_nom, l.cle ? JSON.stringify(l.cle) : null, l.colonne);
-        }
+        for (const l of calculees) ecrireUneLigneDeNote(db, { ...l, version: o.version, cle: l.cle ? JSON.stringify(l.cle) : null });
         lignes = calculees.length;
         // l'historique que ce paquet verse est livré par cette note
-        db.prepare('UPDATE historique_modification SET version = ? WHERE version IS NULL AND lot_id IN (SELECT value FROM json_each(?))').run(o.version, JSON.stringify(lots));
+        db.prepare('UPDATE historique_lot SET version = ? WHERE version IS NULL AND lot_id IN (SELECT value FROM json_each(?))').run(o.version, JSON.stringify(lots));
         const rompues = db.prepare('PRAGMA foreign_key_check').all();
         if (rompues.length) throw new Error(`clés étrangères rompues dans le paquet : ${rompues.slice(0, 5).map((r) => `${r.table} → ${r.parent}`).join(', ')}`);
         db.exec('COMMIT');
@@ -131,8 +135,8 @@ export function fabriquerPaquet(o) {
     const empreintes = empreintesDuContenu(db);
     const fabriqueLe = ecrireInstant(instant);
     meta = {
-      format: FORMAT_PAQUET, id: o.id, mode: o.mode, version: avecNote ? o.version : null, depuis: avecNote ? (o.depuis ?? null) : null,
-      majeure: avecNote && o.majeure === true, fabrique_le: fabriqueLe, version_du_site: o.versionDuSite ?? null, schema: extrait.schema,
+      format: FORMAT_PAQUET, id: o.id, mode: o.mode, version: o.version, depuis: o.depuis ?? null,
+      majeure: o.majeure === true, fabrique_le: fabriqueLe, version_du_site: o.versionDuSite ?? null, schema: extrait.schema,
       empreinte: empreintes.global, lots, modifications, lignes, tables_de_contenu: tablesDeContenu,
       // la fiche d'identité (champs ajoutés au format `maverick-paquet/1`, que ses lecteurs actuels ignorent) : le code qui a fabriqué le paquet, et l'empreinte de chaque table de contenu
       commit_du_code: o.commitDuCode ?? null, empreinte_du_code: o.empreinteDuCode ?? null,
@@ -311,7 +315,7 @@ export function refusDuContenu(controle) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
-// Figer un paquet (« Effectuer la mise à jour », sa simulation, « Copier vers le dépôt »)
+// Figer un paquet (« Effectuer la mise à jour » et sa simulation)
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
 const enFabrication = new Set(); // dossiers dont un paquet est en cours : un seul à la fois
@@ -323,9 +327,8 @@ function purgerLesPaquetsNeufs(dossierLots) {
 }
 
 /**
- * Fige un paquet et note le lancement (états et verrous de figerLot : `envoi` ou `manuel`, brouillon tenu pour une mise à jour et sa simulation, jamais pour une
- * copie). Une promesse de l'état du lancement ; lève une ErreurNotes (400, 409, 429, 500), `details.refus` pour un refus avant l'envoi (attestation).
- * La base source n'est jamais écrite, sauf `note_version_brouillon.lot` (le verrou du texte), posé quand le paquet est prêt.
+ * Fige un paquet et note le lancement (états `envoi` ou `manuel`, brouillon tenu pour une mise à jour et sa simulation). Une promesse de l'état du lancement ; lève une ErreurNotes (400, 409, 429, 500), `details.refus` pour un refus avant l'envoi (attestation).
+ * La base source n'est jamais écrite, sauf `note_version_brouillon.livraison_id` (le verrou du texte), posé quand le paquet est prêt.
  * @param {import('node:sqlite').DatabaseSync} db la base source
  * @param {string} dossier le dossier de la base source (le paquet est rangé dans <dossier>/mise-a-jour/<lot>.db)
  * @param {{ mode: string, versionDev?: string | null, versionCible?: string | null, instant: string, confirmation?: string, adresse?: string, etat?: string,
@@ -346,20 +349,17 @@ export async function figerPaquet(db, dossier, options) {
 
 async function figerLePaquet(db, dossier, { mode, versionDev = null, versionCible = null, instant, confirmation, adresse, etat = 'envoi', aLivrer = null,
   limites = LIMITES_DES_LANCEMENTS, reference = null, production = {}, enArrierePlan = true, bascule2 = false, livraisons = null, codeDuService = null, paquets = null, journal = () => {} }) {
-  const copie = mode === 'copie';
   const simulation = mode === 'simulation';
-  const { recents } = controlerLeLancement(db, dossier, {
-    instant, confirmation, adresse, simulation, aLivrer, limites, attendue: copie ? CONFIRMATION_COPIE : CONFIRMATION, rienARefuser: !copie,
-  });
-  if (!copie && !(reference?.disponible && reference.chemin)) {
+  const { recents } = controlerLeLancement(db, dossier, { instant, confirmation, adresse, simulation, aLivrer, limites });
+  if (!(reference?.disponible && reference.chemin)) {
     throw new ErreurNotes(409, `La note de version se calcule contre la production, qui n’est pas lisible${reference?.raison ? ` (${reference.raison})` : ''} : rien n’est préparé.`);
   }
-  if (!copie && !/^\d+\.\d+$/.test(String(versionCible))) throw new ErreurNotes(409, 'Version en préparation inconnue : rechargez la page.');
+  if (!/^\d+\.\d+$/.test(String(versionCible))) throw new ErreurNotes(409, 'Version en préparation inconnue : rechargez la page.');
   // l'attestation d'abord (rien n'est fabriqué si elle ne décrit pas le contenu publié par la production)
   const lue = attestationUtilisable({ ...production, instant: new Date(instant) });
   if (lue.refus) throw new ErreurNotes(409, lue.refus.message, { refus: lue.refus });
-  // bascule 2 (marqueur db/bascule-2, garde-fou 4) : le site de dev doit tourner avec la dernière livraison de test ; « Copier vers le dépôt » n'envoie rien en production
-  if (bascule2 && !copie) {
+  // bascule 2 (marqueur db/bascule-2, garde-fou 4) : le site de dev doit tourner avec la dernière livraison de test
+  if (bascule2) {
     const code = await controlerLeCodeInstalle({ version: versionDev, lireLesEtiquettes: livraisons });
     if (code.refus) throw new ErreurNotes(409, code.refus.message, { refus: code.refus });
   }
@@ -371,10 +371,10 @@ async function figerLePaquet(db, dossier, { mode, versionDev = null, versionCibl
     mkdirSync(lots, { recursive: true });
     purgerLesPaquetsNeufs(lots);
     const options = {
-      source: join(dossier, FICHIER_BASE), destination: neuf, production: copie ? null : reference.chemin, id, mode, version: copie ? null : versionCible,
-      depuis: !copie && reference.version ? versionCourte(reference.version) : null, date: String(instant).slice(0, 10), texte: copie ? null : brouillon.texte,
-      majeure: !copie && brouillon.majeure, versionDuSite: versionDev, instant: new Date(instant),
-      commitDuCode: codeDuService?.commit ?? null, empreinteDuCode: codeDuService?.empreinte ?? null, controleDuContenu: bascule2 && !copie,
+      source: join(dossier, FICHIER_BASE), destination: neuf, production: reference.chemin, id, mode, version: versionCible,
+      depuis: reference.version ? versionCourte(reference.version) : null, date: String(instant).slice(0, 10), texte: brouillon.texte,
+      majeure: brouillon.majeure, versionDuSite: versionDev, instant: new Date(instant),
+      commitDuCode: codeDuService?.commit ?? null, empreinteDuCode: codeDuService?.empreinte ?? null, controleDuContenu: bascule2,
     };
     const meta = enArrierePlan ? await fabriquerPaquetEnArrierePlan(options) : fabriquerPaquet(options);
     // garde-fou 18 (bascule 2) : un contenu rouge ne part pas, la raison dit la table, la ligne et la règle ; rien n'est rangé ni noté (le paquet neuf est effacé plus bas)
@@ -382,24 +382,22 @@ async function figerLePaquet(db, dossier, { mode, versionDev = null, versionCibl
     if (refusContenu) throw new ErreurNotes(409, refusContenu.message, { refus: refusContenu });
     // le texte et la case « Version majeure » sont ceux qui sont partis dans la note (changés pendant la fabrication : on recommence)
     const maintenant = lireBrouillon(db);
-    if (!copie && (maintenant.lot || maintenant.texte !== brouillon.texte || maintenant.majeure !== brouillon.majeure)) {
+    if ((maintenant.lot || maintenant.texte !== brouillon.texte || maintenant.majeure !== brouillon.majeure)) {
       throw new ErreurNotes(409, 'Le texte de la note ou la case « Version majeure » a changé pendant la préparation du paquet : rechargez la page et relancez.');
     }
     renameSync(neuf, fichierPaquet(dossier, id));
-    // bascule 2 (db/bascule-2 : `paquets` n'est donné qu'avec lui) : la mise à jour part aussi dans le dossier partagé de la production, que son activation lit (PR 5a) ; ni une simulation ni une copie
+    // bascule 2 (db/bascule-2 : `paquets` n'est donné qu'avec lui) : la mise à jour part aussi dans le dossier partagé de la production, que son activation lit (PR 5a) ; pas une simulation
     if (paquets && mode === 'mise-a-jour') deposerLePaquet({ dossier: paquets, source: fichierPaquet(dossier, id), version: versionCible, lot: id, journal });
     try {
       purgerLesPaquets(db, dossier);
     } catch {
       // le ménage n'empêche jamais un lancement
     }
-    if (!copie) {
-      db.prepare(`INSERT INTO note_version_brouillon (id, texte, modifie_le, lot) VALUES (1, NULL, NULL, ?)
-                  ON CONFLICT (id) DO UPDATE SET lot = excluded.lot`).run(id);
-    }
+    db.prepare(`INSERT INTO note_version_brouillon (id, texte, modifie_le, livraison_id) VALUES (1, NULL, NULL, ?)
+                ON CONFLICT (id) DO UPDATE SET livraison_id = excluded.livraison_id`).run(id);
     return ecrireLancement(dossier, {
-      lot: id, empreinte: meta.fichier.sha256, lance_le: instant, version_cible: copie ? null : versionCible, majeure: !copie && brouillon.majeure,
-      modifications: meta.modifications, adresse: `${adresse}/api/mise-a-jour/lots/${id}/`, etat, simulation, copie, paquet: true, mode,
+      lot: id, empreinte: meta.fichier.sha256, lance_le: instant, version_cible: versionCible, majeure: brouillon.majeure,
+      modifications: meta.modifications, adresse: `${adresse}/api/mise-a-jour/lots/${id}/`, etat, simulation, paquet: true, mode,
       octets: meta.fichier.octets, lignes: meta.lignes, run: null, erreur: null, suivi_le: null, lancements_recents: recents,
     });
   } finally {
@@ -412,17 +410,24 @@ async function figerLePaquet(db, dossier, { mode, versionDev = null, versionCibl
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
 /**
- * La production publie-t-elle la note du lot `lot` ? `reference` : lireReference(…). La base publiée par la production fait foi ; la copie de master
- * (repli) seulement quand la production n'est pas configurée sur ce site (sans `raison`) : une production configurée mais illisible fait attendre.
+ * La colonne qui nomme la livraison d'une note (`note_version`) dans la base `db` : `livraison_id` depuis la migration 0182, `lot` avant elle. Une production
+ * pas encore mise à jour, et un paquet bâti avant la 0182, portent encore `lot` (ils se lisent comme avant ; le nom ne vient jamais d'une saisie).
+ */
+export function colonneDeLaLivraison(db) {
+  return db.prepare("SELECT 1 FROM pragma_table_info('note_version') WHERE name = 'livraison_id'").get() ? 'livraison_id' : 'lot';
+}
+
+/**
+ * La production publie-t-elle la note du lot `lot` ? `reference` : lireReference(…). La base publiée par la production fait foi ; une production configurée mais illisible fait attendre.
  */
 export function noteLivree(reference, lot) {
   if (!reference?.disponible || !reference.chemin) return null;
-  if (reference.source !== 'production' && reference.raison) return null;
+  if (reference.source !== 'production') return null;
   try {
     const db = new DatabaseSync(reference.chemin, { readOnly: true });
     try {
       if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'note_version'").get()) return null;
-      return db.prepare('SELECT version FROM note_version WHERE lot = ? AND exemple = 0').get(lot)?.version ?? null;
+      return db.prepare(`SELECT version FROM note_version WHERE ${colonneDeLaLivraison(db)} = ? AND exemple = 0`).get(lot)?.version ?? null;
     } finally {
       db.close();
     }
@@ -433,7 +438,7 @@ export function noteLivree(reference, lot) {
 
 /**
  * Reporte dans la base source `db` la note de version du paquet `chemin` (lot `lot`), ses lignes et l'historique qu'il a livré, d'une transaction : les
- * notes d'exemple retirées, les modifications livrées sorties du journal en attente (integrerLivrees : `integree`), le brouillon de ce lot vidé
+ * notes d'exemple retirées, les modifications livrées retirées du journal (integrerLivrees), le brouillon de ce lot vidé
  * (viderBrouillonLivre). Idempotent : une note déjà là (un redémarrage entre le report et l'état) n'est pas réécrite. Refusé (Error, rien d'écrit) quand la base n'a pas
  * un lot que le paquet a versé dans l'historique, ni dans son journal ni dans sa trace : une base restaurée plus ancienne que le paquet. Rend { version, deja, historique, integrees }.
  */
@@ -443,42 +448,54 @@ export function reporterPaquet(db, chemin, { lot }) {
   let lignes;
   let historique;
   try {
-    note = paquet.prepare('SELECT version, publiee_le, depuis, texte, lot FROM note_version WHERE lot = ? AND exemple = 0').get(lot);
+    const colonneLivraison = colonneDeLaLivraison(paquet); // un paquet bâti avant la 0182 la nomme `lot`
+    note = paquet.prepare(`SELECT version, publiee_le, depuis, texte, ${colonneLivraison} AS livraison_id FROM note_version WHERE ${colonneLivraison} = ? AND exemple = 0`).get(lot);
     if (!note) throw new Error(`le paquet ${lot} n’a pas de note de version`);
-    lignes = paquet.prepare(`SELECT version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle, colonne
-      FROM note_version_ligne WHERE version = ? ORDER BY rang`).all(note.version);
-    historique = paquet.prepare(`SELECT lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision
-      FROM historique_modification WHERE version = ? ORDER BY lot_id, rang`).all(note.version);
+    // un paquet bâti avant la migration 0156 porte le détail en JSON (note_version_ligne.parties), un autre dans note_version_ligne_partie : convertis à la lecture
+    lignes = lignesDeNotes(paquet, note.version);
+    // l'en-tête d'un lot est dans historique_lot (0180) ; un paquet bâti avant elle le porte sur chaque ligne de historique_modification (un lot en cours de livraison
+    // pendant le déploiement du service peut arriver ainsi) : lu à l'identique, le lot est déduit des lignes
+    const avecLot = paquet.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'historique_lot'").get();
+    historique = avecLot
+      ? paquet.prepare(`SELECT h.lot_id, h.rang, l.fait_le, l.resume, l.version, h.table_nom, h.cle, h.operation, h.avant, h.apres, l.nature, l.decision
+        FROM historique_lot l JOIN historique_modification h ON h.lot_id = l.lot_id WHERE l.version = ? ORDER BY h.lot_id, h.rang`).all(note.version)
+      : paquet.prepare(`SELECT lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision
+        FROM historique_modification WHERE version = ? ORDER BY lot_id, rang`).all(note.version);
   } finally {
     paquet.close();
   }
   db.exec('BEGIN');
   try {
-    const deja = Boolean(db.prepare('SELECT 1 FROM note_version WHERE lot = ? AND exemple = 0').get(lot));
+    const deja = Boolean(db.prepare('SELECT 1 FROM note_version WHERE livraison_id = ? AND exemple = 0').get(lot));
     if (!deja) {
       // la base porte-t-elle le contenu du paquet ? Chaque lot qu'il a versé dans l'historique venait du journal de cette base (fabriquerPaquet) : une base
       // qui n'a ni ce lot dans son journal ni sa trace est plus ancienne que le paquet (une restauration). Reporter la note y dirait livré un contenu absent.
-      const connu = db.prepare('SELECT EXISTS (SELECT 1 FROM modification_lot WHERE id = ?) OR EXISTS (SELECT 1 FROM historique_modification WHERE lot_id = ?) AS ok');
+      const connu = db.prepare('SELECT EXISTS (SELECT 1 FROM modification_lot WHERE id = ?) OR EXISTS (SELECT 1 FROM historique_lot WHERE lot_id = ?) AS ok');
       const manquants = [...new Set(historique.map((h) => h.lot_id))].filter((id) => !connu.get(id, id).ok);
       if (manquants.length) {
         throw new Error(`la base n’a pas ${manquants.length} lot(s) de modifications que le paquet a livrés : elle est plus ancienne que lui (une restauration ?) ; rien n’est reporté. `
           + 'Son contenu est à refaire sur le site de dev, sa note dit quoi (docs/serveur.md, « Restauration de la base du site de dev »)');
       }
-      const autre = db.prepare('SELECT lot FROM note_version WHERE version = ? AND exemple = 0').get(note.version);
-      if (autre) throw new Error(`la V${note.version} a déjà une note de version d’un autre lot (${autre.lot ?? 'inconnu'}) dans la base`);
+      const autre = db.prepare('SELECT livraison_id FROM note_version WHERE version = ? AND exemple = 0').get(note.version);
+      if (autre) throw new Error(`la V${note.version} a déjà une note de version d’un autre lot (${autre.livraison_id ?? 'inconnu'}) dans la base`);
       for (const { version } of db.prepare('SELECT version FROM note_version WHERE exemple = 1').all()) {
-        for (const t of ['note_version_ligne', 'historique_modification', 'note_version']) db.prepare(`DELETE FROM ${t} WHERE version = ?`).run(version);
+        retirerLaNote(db, version);
       }
-      db.prepare('INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, ?, ?, ?, ?, 0)')
-        .run(note.version, note.publiee_le, note.depuis, note.texte, note.lot);
-      const ligne = db.prepare(`INSERT INTO note_version_ligne (version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties, table_nom, cle,
-        colonne) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-      for (const l of lignes) ligne.run(l.version, l.rang, l.domaine, l.groupe, l.entite, l.champ, l.nature, l.avant, l.apres, l.sens, l.parties, l.table_nom, l.cle, l.colonne);
-      // une ligne déjà là sans version (versée à la main avant la bascule) prend celle de la note qui l'a livrée
-      const trace = db.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT (lot_id, rang) DO UPDATE SET version = excluded.version WHERE historique_modification.version IS NULL`);
-      for (const h of historique) trace.run(h.lot_id, h.rang, h.fait_le, h.resume, h.version, h.table_nom, h.cle, h.operation, h.avant, h.apres, h.nature, h.decision);
+      db.prepare('INSERT INTO note_version (version, publiee_le, depuis, texte, livraison_id, exemple) VALUES (?, ?, ?, ?, ?, 0)')
+        .run(note.version, note.publiee_le, note.depuis, note.texte, note.livraison_id);
+      for (const l of lignes) ecrireUneLigneDeNote(db, l);
+      // un lot déjà là sans version (versé à la main avant la bascule) prend celle de la note qui l'a livré ; ses lignes déjà là ne sont pas réécrites
+      const enTete = db.prepare(`INSERT INTO historique_lot (lot_id, fait_le, resume, nature, decision, version) VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT (lot_id) DO UPDATE SET version = excluded.version WHERE historique_lot.version IS NULL`);
+      const trace = db.prepare(`INSERT OR IGNORE INTO historique_modification (lot_id, rang, table_nom, cle, operation, avant, apres) VALUES (?, ?, ?, ?, ?, ?, ?)`);
+      const poses = new Set();
+      for (const h of historique) {
+        if (!poses.has(h.lot_id)) {
+          enTete.run(h.lot_id, h.fait_le, h.resume, h.nature ?? 'saisie', h.decision ?? null, h.version);
+          poses.add(h.lot_id);
+        }
+        trace.run(h.lot_id, h.rang, h.table_nom, h.cle, h.operation, h.avant, h.apres);
+      }
     }
     const integrees = integrerLivrees(db);
     viderBrouillonLivre(db);
@@ -496,15 +513,14 @@ const PAQUET_EN_JEU = /^[0-9a-f-]{36}\.db$/;
 function paquetsNonReportes(db, dossier) {
   const lots = dossierDesLots(dossier);
   if (!existsSync(lots)) return [];
-  const dejaLa = db.prepare('SELECT 1 FROM note_version WHERE lot = ? AND exemple = 0');
+  const dejaLa = db.prepare('SELECT 1 FROM note_version WHERE livraison_id = ? AND exemple = 0');
   return readdirSync(lots).filter((f) => PAQUET_EN_JEU.test(f)).map((f) => f.slice(0, -3)).filter((id) => !dejaLa.get(id));
 }
 
 /**
  * Le suivi d'un lancement, paquet compris (à appeler à la place de notes-de-version.mjs#actualiserLancement) : tout paquet rangé dont la production publie la
  * note (noteLivree) est d'abord reporté dans la base source (reporterPaquet) — celui du lancement, ou un plus ancien que la production n'avait pas encore installé
- * quand un autre lancement a pris la place ; le lancement d'un paquet reporté passe « terminé ». Un lot figé, une simulation ou une copie suivent les règles
- * d'avant (une copie se termine avec son run et n'écrit rien dans la base source). Un report qui échoue garde l'état et dit l'erreur (`erreur_report`) ; il est
+ * quand un autre lancement a pris la place ; le lancement d'un paquet reporté passe « terminé ». Une simulation suit les règles de notes-de-version.mjs#actualiserLancement. Un report qui échoue garde l'état et dit l'erreur (`erreur_report`) ; il est
  * retenté au prochain suivi. Rend l'état du lancement.
  */
 export function actualiser(db, dossier, { reference = null, journal = () => {}, paquets = null } = {}) {
@@ -528,10 +544,10 @@ export function actualiser(db, dossier, { reference = null, journal = () => {}, 
   // bascule 2 (`paquets` : le dossier partagé de la production, donné seulement avec db/bascule-2) : le dernier paquet livré est en place chez elle, de quoi recontrôler un correctif urgent (activer.sh --correctif)
   if (paquets) deposerLeDernierPaquetLivre({ dossier: paquets, livres: dossierDesPaquetsLivres(dossier), journal });
   const actuel = lireLancement(dossier);
-  if (!actuel?.paquet || actuel.simulation || actuel.copie) return actualiserLancement(db, dossier, { reference });
+  if (!actuel?.paquet || actuel.simulation) return actualiserLancement(db, dossier);
   if (actuel.reporte_le) return actuel;
   // reporté, mais l'état ne le dit pas (un redémarrage entre le report et l'état) : rien n'est réécrit, le lancement est terminé
-  const note = db.prepare('SELECT version FROM note_version WHERE lot = ? AND exemple = 0').get(actuel.lot);
+  const note = db.prepare('SELECT version FROM note_version WHERE livraison_id = ? AND exemple = 0').get(actuel.lot);
   if (!note) return actuel;
   return modifierLancement(dossier, actuel.lot, null, (a) => ({
     etat: 'termine', version_livree: note.version, reporte_le: ecrireInstant(), erreur_report: null, report: { ...(a.report ?? {}), deja: true },
@@ -548,7 +564,7 @@ export const PAQUETS_GARDES = 3;
  * base à contrôler, lien dur d'une copie à l'autre ; envoi.sh : toute la copie), et le service n'y efface que ses archives `vivante-*.db` et `structure-*.db`.
  * Les plus anciens ne restent que dans l'historique de la sauvegarde hors du serveur (les copies étiquetées par version, `keep-tag version`, gardées sans limite).
  * Un lien dur (le fichier du paquet n'est jamais modifié, seulement effacé) : aucune place de plus tant que le paquet est dans db/mise-a-jour/, ~31 Mo ensuite
- * (taille d'un extrait), donc ~310 Mo au plus. Une simulation ou une copie vers le dépôt n'a pas de note : jamais gardée.
+ * (taille d'un extrait), donc ~310 Mo au plus. Une simulation n'a pas de note : jamais gardée.
  */
 export const DOSSIER_DES_PAQUETS_LIVRES = 'paquets-livres';
 export const PAQUETS_LIVRES_GARDES = 10;
@@ -571,7 +587,7 @@ export function garderLesPaquetsLivres(db, dossier, { journal = () => {}, gardes
   try {
     const lots = dossierDesLots(dossier);
     const dest = dossierDesPaquetsLivres(dossier);
-    const note = db.prepare('SELECT version FROM note_version WHERE lot = ? AND exemple = 0');
+    const note = db.prepare('SELECT version FROM note_version WHERE livraison_id = ? AND exemple = 0');
     // ce qui est déjà gardé, et ce que db/mise-a-jour/ livre en plus : les `limite` plus récents des deux
     const candidats = new Map();
     if (existsSync(dest)) {

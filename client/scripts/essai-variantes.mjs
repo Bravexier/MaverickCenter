@@ -11,12 +11,12 @@
 //       corps de la page qui la montre ; puis les magies innées d'une race lue par test/races-html.test.mjs changées d'une magie (opération
 //       `magies_innees`). Chaque lot est versé dans l'historique, journal vidé, comme le fait l'extrait ;
 //   V4  une ligne retirée dans quelques tables que le site sait vider (ENTITES « suppression ») : la première sans dépendant (aucune clé étrangère
-//       vers elle hors ON DELETE CASCADE, aucune page qui lui appartienne (page_entite principale), et pour un mot-clé : non protégé, sans homonyme,
-//       cité par aucun texte) ; son rattachement non principal à une page est retiré avec elle, comme le fait le service ;
+//       vers elle hors ON DELETE CASCADE, aucune page qui lui appartienne (v_page_entite principale), et pour un mot-clé : non protégé, sans homonyme,
+//       cité par aucun texte) ; son rattachement à une page se déduit de sa structure (v_page_entite) : il part avec elle ;
 //   V5  une magie renommée (`nom`, `nom_cle`), en écriture directe avec sa trace : HORS des voies du site aujourd'hui (le service refuse magie.nom, le titre
 //       de sa page et un alias : test/serveur-edition-nom-de-magie.test.mjs) ; informative, elle ne bloque rien.
 // Chaque fonction reçoit la base ouverte en écriture (une copie de l'extrait) et rend un rapport { variante, faites: [...], refusees: [...] }.
-// Comme une saisie du site de dev, chaque ligne écrite laisse sa trace dans historique_modification (nature « saisie », version NULL : ce que l'extrait
+// Comme une saisie du site de dev, chaque ligne écrite laisse sa trace dans historique_lot et historique_modification (nature « saisie », version NULL : ce que l'extrait
 // verse pour une modification du journal, serveur/historique.mjs#historiser), avant et après comme les note le journal (serveur/edition-journal.mjs :
 // la ligne entière pour une insertion ou une suppression, les seules colonnes changées pour une modification) : l'état d'import
 // (lib/historique-site.mjs, test/aide-base-d-import.mjs) défait la variante, comme il défait une vraie saisie.
@@ -36,22 +36,26 @@ const tableExiste = (db, table) => Boolean(db.prepare("SELECT 1 AS x FROM sqlite
 
 /**
  * Le journal d'une variante : un lot de saisies (`essai-mecanique-<variante>`, suffixé s'il existe déjà) dont chaque écriture est versée dans
- * historique_modification. `inserer(table, ligne)`, `supprimer(table, ligne)` (la ligne entière), `modifier(table, ligne, apres)` (la ligne avant,
+ * historique_lot et historique_modification. `inserer(table, ligne)`, `supprimer(table, ligne)` (la ligne entière), `modifier(table, ligne, apres)` (la ligne avant,
  * les colonnes changées). Une écriture défaite (ROLLBACK TO) défait sa trace avec elle. Sans table d'historique (base très ancienne) : rien n'est noté.
  */
 export function journalDeLaVariante(db, variante) {
   if (!tableExiste(db, 'historique_modification')) return { inserer() {}, supprimer() {}, modifier() {} };
   let lot = `essai-mecanique-${variante}`;
-  for (let n = 2; db.prepare('SELECT 1 AS x FROM historique_modification WHERE lot_id = ?').get(lot); n += 1) lot = `essai-mecanique-${variante}-${n}`;
-  const dernier = db.prepare('SELECT max(fait_le) AS f FROM historique_modification').get().f;
+  for (let n = 2; db.prepare('SELECT 1 AS x FROM historique_lot WHERE lot_id = ?').get(lot); n += 1) lot = `essai-mecanique-${variante}-${n}`;
+  const dernier = db.prepare('SELECT max(fait_le) AS f FROM historique_lot').get().f;
   const maintenant = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
   const faitLe = dernier && dernier > maintenant ? dernier : maintenant; // jamais avant une saisie déjà là : l'ordre de lecture est (fait_le, lot_id, rang)
   const resume = `Essai mécanique des tests : variante ${variante}`;
-  const noter = db.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision)
-    VALUES (?, (SELECT coalesce(max(rang), 0) + 1 FROM historique_modification WHERE lot_id = ?), ?, ?, NULL, ?, ?, ?, ?, ?, 'saisie', NULL)`);
+  // l'en-tête se pose avec chaque ligne (OR IGNORE) : une écriture défaite (ROLLBACK TO) emporte l'en-tête qu'elle avait posé
+  const enTete = db.prepare(`INSERT OR IGNORE INTO historique_lot (lot_id, fait_le, resume, nature, decision, version) VALUES (?, ?, ?, 'saisie', NULL, NULL)`);
+  const noter = db.prepare(`INSERT INTO historique_modification (lot_id, rang, table_nom, cle, operation, avant, apres)
+    VALUES (?, (SELECT coalesce(max(rang), 0) + 1 FROM historique_modification WHERE lot_id = ?), ?, ?, ?, ?, ?)`);
   const json = (table, o) => (o === null ? null : journalSansImage(table, JSON.stringify(o)));
-  const note = (table, ligne, operation, avant, apres) => noter.run(lot, lot, faitLe, resume, table, JSON.stringify(cleDeLigne(db, table, ligne)), operation,
-    json(table, avant), json(table, apres));
+  const note = (table, ligne, operation, avant, apres) => {
+    enTete.run(lot, faitLe, resume);
+    noter.run(lot, lot, table, JSON.stringify(cleDeLigne(db, table, ligne)), operation, json(table, avant), json(table, apres));
+  };
   return {
     inserer: (table, ligne) => note(table, ligne, 'inserer', null, ligne),
     supprimer: (table, ligne) => note(table, ligne, 'supprimer', ligne, null),
@@ -95,7 +99,7 @@ export function v1IconesVariees(db) {
   for (const { type } of db.prepare('SELECT DISTINCT type FROM page ORDER BY type').all()) {
     ajouter(db.prepare('SELECT DISTINCT m.id FROM mot_cle m JOIN page_tag t ON t.tag_id = m.id JOIN page p ON p.id = t.page_id WHERE p.type = ? ORDER BY m.id').all(type), `page:${type}`, PAR_GROUPE);
   }
-  ajouter(db.prepare('SELECT m.id FROM mot_cle m JOIN magie g ON g.mot_cle_id = m.id ORDER BY m.id').all(), 'magie');
+  ajouter(db.prepare('SELECT m.id FROM mot_cle m JOIN page p ON p.mot_cle_id = m.id JOIN magie g ON g.id = p.id ORDER BY m.id').all(), 'magie');
   if (tableExiste(db, 'type_degats')) ajouter(db.prepare('SELECT m.id FROM mot_cle m JOIN type_degats d ON d.mot_cle_id = m.id ORDER BY m.id').all(), 'type_degats');
   const journal = journalDeLaVariante(db, 'V1');
   let i = 0;
@@ -118,7 +122,7 @@ export function v1IconesVariees(db) {
 /** Le lot d'une variante : `essai-mecanique-<variante>`, suffixé s'il est déjà dans l'historique (un contenu qui porte déjà la variante). */
 function idDuLot(db, variante) {
   let lot = `essai-mecanique-${variante}`;
-  for (let n = 2; db.prepare('SELECT 1 AS x FROM historique_modification WHERE lot_id = ? UNION SELECT 1 FROM modification_lot WHERE id = ?').get(lot, lot); n += 1) {
+  for (let n = 2; db.prepare('SELECT 1 AS x FROM historique_lot WHERE lot_id = ? UNION SELECT 1 FROM modification_lot WHERE id = ?').get(lot, lot); n += 1) {
     lot = `essai-mecanique-${variante}-${n}`;
   }
   return lot;
@@ -139,8 +143,7 @@ function parLeService(db, variante, page, operations) {
 
 /** Les magies innées d'une race comme le service les lit : la liste de son onglet (R11) si elle en a une, sinon la matrice de la fiche (R8). */
 function magiesInneesDe(db, raceId) {
-  const onglet = db.prepare('SELECT magie_id FROM race_magie_onglet WHERE race_id = ? ORDER BY rang').all(raceId).map((l) => l.magie_id);
-  return onglet.length ? onglet : db.prepare('SELECT magie_id FROM race_magie WHERE race_id = ? AND accessible = 1').all(raceId).map((l) => l.magie_id);
+  return db.prepare('SELECT magie_id FROM v_race_magie_innee WHERE race_id = ? ORDER BY rang').all(raceId).map((l) => l.magie_id);
 }
 
 /** Les races dont V3 change les magies innées : la première présente (une race que test/races-html.test.mjs lit en particulier). */
@@ -275,7 +278,7 @@ export function v4LignesRetirees(db, tables = TABLES_VIDEES) {
     const refs = referencesVers(db, table);
     const enfant = (r) => r.on_delete === 'CASCADE' || r.table.startsWith(`${table}_`);
     const conditions = refs.filter((r) => !enfant(r)).map((r) => `NOT EXISTS (SELECT 1 FROM ${q(r.table)} x WHERE x.${q(r.from)} = t.${q(r.to ?? k)})`);
-    conditions.push(`NOT EXISTS (SELECT 1 FROM page_entite p WHERE p.entite_table = ? AND p.entite_id = CAST(t.${q(k)} AS TEXT) AND p.principale = 1)`);
+    conditions.push(`NOT EXISTS (SELECT 1 FROM v_page_entite p WHERE p.entite_table = ? AND p.entite_id = CAST(t.${q(k)} AS TEXT) AND p.principale = 1)`);
     const candidats = db.prepare(`SELECT t.${q(k)} AS id${table === 'mot_cle' ? ', t.cle' : ''} FROM ${q(table)} t WHERE ${conditions.join(' AND ')} ORDER BY t.${q(k)}`).all(table);
     let fait = null;
     let derniere = 'aucune ligne sans dépendant';
@@ -298,8 +301,6 @@ export function v4LignesRetirees(db, tables = TABLES_VIDEES) {
           for (const l of db.prepare(`SELECT * FROM ${q(r.table)} WHERE ${q(r.from)} = ?`).all(c.id)) journal.supprimer(r.table, l);
           enfants += Number(db.prepare(`DELETE FROM ${q(r.table)} WHERE ${q(r.from)} = ?`).run(c.id).changes);
         }
-        for (const l of db.prepare('SELECT * FROM page_entite WHERE entite_table = ? AND entite_id = ? AND principale = 0').all(table, String(c.id))) journal.supprimer('page_entite', l);
-        db.prepare('DELETE FROM page_entite WHERE entite_table = ? AND entite_id = ? AND principale = 0').run(table, String(c.id));
         journal.supprimer(table, db.prepare(`SELECT * FROM ${q(table)} WHERE ${q(k)} = ?`).get(c.id));
         db.prepare(`DELETE FROM ${q(table)} WHERE ${q(k)} = ?`).run(c.id);
         db.exec('RELEASE retrait');

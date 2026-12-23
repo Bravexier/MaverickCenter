@@ -59,7 +59,7 @@ const sortie = [
   `> **Document généré** depuis [\`data/schema.sql\`](../../data/schema.sql) par \`npm run db:doc\` (dans \`client/\`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (\`npm run db:doc -- --check\`).`,
   `> Schéma version ${version} : ${nbTables} tables, ${nbFts} tables de recherche plein texte (FTS5) et ${nbVues} vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [\`conception.md\`](conception.md) (les commentaires du schéma l'appellent \`design.md\`).`,
   '',
-  '« Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n\'a pas pu être déduite sans ambiguïté. Une table **dérivée** est recalculée par `npm run db:build` : elle n\'est jamais exportée ni éditée.',
+  '« Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n\'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n\'est jamais éditée (aucune aujourd\'hui, R326).',
   '',
   '## Sommaire',
   '',

@@ -1,5 +1,5 @@
-// Les sources de maîtrise d'arme quand le site de dev modifie les règles (décisions R148 à R151, R154 ; migration 0076) : maitrise_arme_part,
-// maitrise_arme_part_famille et capacite_nm_gagne restent celles que le lecteur de lib/maitrise-arme.mjs tire de la base (comme
+// Les sources de maîtrise d'arme quand le site de dev modifie les règles (décisions R148 à R151, R154 ; migrations 0076 et 0167) : maitrise_arme_part,
+// maitrise_arme_part_liste (la liste écrite) et capacite_nm_gagne restent celles que le lecteur de lib/maitrise-arme.mjs tire de la base (comme
 // test/maitrise-arme-sources.test.mjs sur data/rows) après chaque écriture qui change ce qu'il lit — maîtrises d'une classe, effet d'un don, don créé ou
 // supprimé (serveur/edition-maitrises.mjs, notées au journal) — et après le rejeu d'un lot noté avant 0076, qui ne les écrivait pas
 // (sourcesRefaitesParLeLot, hors journal). La base vivante part des règles de data/rows, où le site de dev a pu modifier ou supprimer : les dons d'essai
@@ -37,8 +37,13 @@ const enregistrer = (base, operations) => {
 const q = (base, sql, ...p) => base.prepare(sql).all(...p).map((l) => ({ ...l }));
 
 const sources = sourcesEtLecteur;
-const partsDe = (base, sourceId) => q(base, 'SELECT rang, genre, points, arme_famille_id, limite_famille FROM maitrise_arme_part WHERE source_id = ? ORDER BY rang', sourceId);
-const optionsDe = (base, sourceId) => q(base, 'SELECT arme_famille_id FROM maitrise_arme_part_famille WHERE source_id = ? ORDER BY arme_famille_id', sourceId).map((o) => o.arme_famille_id);
+// 0167 : une part n'a plus de `source_id` ; sa source se calcule de ses parents
+const SOURCE = "coalesce(m.capacite_id, m.classe_id || '#maitrise-arme:' || m.classe_rang)";
+const partsDe = (base, sourceId) => q(base, `SELECT m.rang, m.genre, m.points, m.arme_famille_id, m.limite_famille FROM maitrise_arme_part m WHERE ${SOURCE} = ? ORDER BY m.rang`, sourceId);
+/** Les familles proposées par la part à choisir de la source (la vue v_maitrise_arme_part_famille). */
+const optionsDe = (base, sourceId) => q(base, `SELECT o.arme_famille_id FROM v_maitrise_arme_part_famille o JOIN maitrise_arme_part m ON m.id = o.part_id WHERE ${SOURCE} = ? ORDER BY o.arme_famille_id`, sourceId).map((o) => o.arme_famille_id);
+/** La liste écrite (maitrise_arme_part_liste) de la source. */
+const listeDe = (base, sourceId) => q(base, `SELECT l.arme_famille_id FROM maitrise_arme_part_liste l JOIN maitrise_arme_part m ON m.id = l.part_id WHERE ${SOURCE} = ? ORDER BY l.arme_famille_id`, sourceId).map((o) => o.arme_famille_id);
 const maitrisables = (base) => q(base, 'SELECT id FROM arme_famille WHERE maitrisable = 1 ORDER BY id').map((f) => f.id);
 /** Le journal du dernier lot : [table, opération] dans l'ordre. */
 const dernierLot = (base) => q(base, `SELECT table_nom, operation, cle FROM modification WHERE lot_id = (SELECT id FROM modification_lot ORDER BY fait_le DESC, id DESC LIMIT 1)
@@ -92,9 +97,9 @@ test('un don dont l’effet passe de « +2 points de maîtrise à répartir » �
   modifierDon(base, id, '+7% Arc, +2 points de maîtrise Arcs.');
   assert.deepEqual(partsDe(base, id), [{ rang: 1, genre: 'imposee', points: 2, arme_famille_id: 'arc', limite_famille: null }]);
   assert.deepEqual(optionsDe(base, id), []);
-  // les options parties avant que la part ne change, au journal (rejouées sur data/rows par db:appliquer-edition et la mise à jour)
+  // « à répartir » est la base `toutes` : aucune liste à retirer, la part change seule, notée au journal (sa règle d'options est ses deux colonnes : 0167)
   const lot = dernierLot(base).filter((m) => TABLES_DES_SOURCES.includes(m.table_nom));
-  assert.deepEqual([...new Set(lot.map((m) => `${m.table_nom} ${m.operation}`))], ['maitrise_arme_part_famille supprimer', 'maitrise_arme_part modifier']);
+  assert.deepEqual([...new Set(lot.map((m) => `${m.table_nom} ${m.operation}`))], ['maitrise_arme_part modifier']);
   sourcesJustes(base);
 });
 
@@ -120,7 +125,7 @@ test('un don créé, modifié puis supprimé : ses parts et ses NM gagnés (R154
 test('une ligne de maîtrise d’une classe modifiée refait ses parts ; une ligne retirée, les siennes avant elle (R148, R150)', () => {
   const base = vivante();
   const classe = 'classes/guerrier';
-  const avant = q(base, 'SELECT maitrise_arme FROM classe WHERE id = ?', classe)[0].maitrise_arme;
+  const avant = q(base, 'SELECT maitrise_arme FROM v_classe_depart WHERE classe_id = ?', classe)[0].maitrise_arme;
   enregistrer(base, [{ op: 'modifier', table: 'classe', cle: { id: classe }, valeurs: {
     maitrise_arme: '- 1 maîtrise Hache\n- 1 maîtrise arme contact au choix (sauf Hache)\n- 2 maîtrises à répartir (1 maximum dans une seule)',
   } }]);
@@ -139,11 +144,49 @@ test('une ligne de maîtrise d’une classe modifiée refait ses parts ; une lig
   sourcesJustes(base);
 });
 
+test('0167 : une part à choisir qui nomme ses familles (« entre … ») écrit sa liste, retirée avant la part quand la ligne change ; l’id d’une part n’est jamais redonné', () => {
+  const base = vivante();
+  const classe = 'classes/guerrier';
+  const avant = q(base, 'SELECT maitrise_arme FROM v_classe_depart WHERE classe_id = ?', classe)[0].maitrise_arme;
+  const ecrire = (texte) => enregistrer(base, [{ op: 'modifier', table: 'classe', cle: { id: classe }, valeurs: { maitrise_arme: texte } }]);
+  const partsId = (don) => q(base, 'SELECT id FROM maitrise_arme_part WHERE capacite_id = ?', don).map((p) => p.id);
+  const parts = () => q(base, 'SELECT id, rang, choix_base, choix_sauf_arme_famille_id FROM maitrise_arme_part WHERE classe_id = ? AND classe_rang = 2', classe);
+  ecrire('- 1 maîtrise arme contact au choix (sauf Hache)\n- 2 maîtrises à répartir entre Masse, Pugilat, Bâton combat (1 maximum dans une seule)');
+  const src = idDeSourceDeClasse(classe, 2);
+  assert.equal(parts()[0].choix_base, 'liste');
+  assert.equal(parts()[0].choix_sauf_arme_famille_id, null, 'jamais de « sauf » avec une liste');
+  assert.equal(listeDe(base, src).length, 3, 'trois familles écrites');
+  assert.deepEqual(listeDe(base, src), optionsDe(base, src), 'la vue propose exactement la liste');
+  const lot = dernierLot(base).filter((m) => TABLES_DES_SOURCES.includes(m.table_nom)).map((m) => `${m.table_nom} ${m.operation}`);
+  assert.ok(lot.lastIndexOf('maitrise_arme_part inserer') < lot.indexOf('maitrise_arme_part_liste inserer'), 'la part avant sa liste (clé étrangère)');
+  assert.equal(JSON.stringify(JSON.parse(dernierLot(base).find((m) => m.table_nom === 'maitrise_arme_part_liste').cle).part_id !== undefined), 'true', 'la liste est citée par l’id de sa part');
+  sourcesJustes(base);
+  const idsAvant = q(base, 'SELECT id FROM maitrise_arme_part WHERE classe_id = ?', classe).map((p) => p.id);
+  // la ligne devient « à répartir » sans liste : la liste part avant que la part ne change
+  ecrire('- 1 maîtrise arme contact au choix (sauf Hache)\n- 2 maîtrises à répartir sans dépasser 1 dans le même');
+  assert.equal(parts()[0].choix_base, 'toutes');
+  assert.deepEqual(listeDe(base, src), []);
+  const lot2 = dernierLot(base).filter((m) => TABLES_DES_SOURCES.includes(m.table_nom)).map((m) => `${m.table_nom} ${m.operation}`);
+  assert.ok(lot2.indexOf('maitrise_arme_part_liste supprimer') >= 0 && lot2.indexOf('maitrise_arme_part_liste supprimer') < lot2.indexOf('maitrise_arme_part modifier'), 'liste retirée avant la part');
+  assert.deepEqual(q(base, 'SELECT id FROM maitrise_arme_part WHERE classe_id = ?', classe).map((p) => p.id), idsAvant, 'une part qui change garde son id (modifiée, pas refaite)');
+  sourcesJustes(base);
+  // un don retiré puis un autre créé : la part neuve reçoit un id que la part retirée n'a jamais eu (numero_donne, comme les ids des mots-clés)
+  const don = creerDon(base, 'classes/archer', 'Essai d’id', '+1 maîtrise Dague.');
+  const retiree = partsId(don);
+  enregistrer(base, [{ op: 'supprimer', entite: 'capacite', cle: { id: don } }]);
+  assert.deepEqual(partsId(don), []);
+  const autre = creerDon(base, 'classes/archer', 'Essai d’id bis', '+1 maîtrise Dague.');
+  assert.ok(partsId(autre)[0] > retiree[0], 'un id n’est jamais redonné');
+  sourcesJustes(base);
+  ecrire(avant);
+  sourcesJustes(base);
+});
+
 test('R346 (6) : « (sauf si c’est dague) » d’un don qui suit — sauf_arme_famille_id écrit, modifié seul, retiré, noté au journal, lu par les règles de la fiche', () => {
   const base = vivante();
   const classe = q(base, "SELECT k.classe_id FROM maitrise_arme_part m JOIN capacite k ON k.id = m.capacite_id WHERE m.genre = 'suit' ORDER BY k.classe_id LIMIT 1")[0].classe_id;
   const effet = (sauf) => `2 points de maîtrise Épée, -1 point de maîtrise de l'autre arme${sauf ? ` (sauf si c'est ${sauf})` : ''}`;
-  const sauf = (id) => q(base, 'SELECT rang, genre, sauf_arme_famille_id FROM maitrise_arme_part WHERE source_id = ? ORDER BY rang', id).map((p) => [p.rang, p.genre, p.sauf_arme_famille_id]);
+  const sauf = (id) => q(base, `SELECT m.rang, m.genre, m.sauf_arme_famille_id FROM maitrise_arme_part m WHERE ${SOURCE} = ? ORDER BY m.rang`, id).map((p) => [p.rang, p.genre, p.sauf_arme_famille_id]);
   const id = creerDon(base, classe, 'Essai de sauf', effet('dague'));
   assert.deepEqual(sauf(id), [[1, 'imposee', null], [2, 'suit', 'dagues']]);
   sourcesJustes(base);
@@ -161,7 +204,7 @@ test('R346 (6) : « (sauf si c’est dague) » d’un don qui suit — sauf_arme
   // R45 : une famille non maîtrisable n'est jamais une exception (le build s'arrête)
   const monstres = q(base, 'SELECT id FROM arme_famille WHERE maitrisable = 0 LIMIT 1')[0];
   if (monstres) {
-    base.prepare('UPDATE maitrise_arme_part SET sauf_arme_famille_id = ? WHERE source_id = ? AND rang = 2').run(monstres.id, id);
+    base.prepare('UPDATE maitrise_arme_part SET sauf_arme_famille_id = ? WHERE capacite_id = ? AND rang = 2').run(monstres.id, id);
     assert.throws(() => chargerReglesDeFiche(base), /n'est pas maîtrisable \(R45\)/);
   }
 });
@@ -191,8 +234,8 @@ test('rejeu : un lot noté depuis 0076 se rejoue sans conflit ; un lot noté ava
   const classe = 'classes/guerrier';
   const id = creerDon(source, 'classes/archer', 'Essai de rejeu', '+2 points de maîtrise à répartir.');
   modifierDon(source, id, '+2 points de maîtrise Arcs, Gagne 2 niveaux de maîtrise (NM).');
-  enregistrer(source, [{ op: 'modifier', table: 'classe', cle: { id: classe }, valeurs: { maitrise_arme: '- 1 maîtrise Hache\n- 1 maîtrise arme contact au choix (sauf Hache)\n- 1 maîtrise Arc' } }]);
-  enregistrer(source, [{ op: 'modifier', table: 'classe', cle: { id: classe }, valeurs: { maitrise_arme: '- 1 maîtrise Dague\n- 1 maîtrise arme contact au choix (sauf Dague)' } }]);
+  enregistrer(source, [{ op: 'modifier', table: 'classe', cle: { id: classe }, valeurs: { maitrise_arme: '- 1 maîtrise Hache\n- 1 maîtrise arme contact au choix (sauf Hache)\n- 1 maîtrise Arc\n- 2 maîtrises à répartir entre Masse, Pugilat, Bâton combat (1 maximum dans une seule)' } }]);
+  enregistrer(source, [{ op: 'modifier', table: 'classe', cle: { id: classe }, valeurs: { maitrise_arme: '- 1 maîtrise Dague\n- 1 maîtrise arme contact au choix (sauf Dague)\n- 2 maîtrises à répartir entre Masse, Pugilat' } }]);
   const supprime = creerDon(source, 'classes/archer', 'Essai supprimé', '+1 maîtrise Dague.');
   enregistrer(source, [{ op: 'supprimer', entite: 'capacite', cle: { id: supprime } }]);
   sourcesJustes(source);
@@ -217,7 +260,7 @@ test('rejeu : un lot noté depuis 0076 se rejoue sans conflit ; un lot noté ava
 
 /** Ce qu'un refus doit laisser tel quel : les maîtrises de la classe, ses lignes, les dons, toutes les sources et le journal. */
 const etatDesMaitrises = (base) => ({
-  classes: q(base, 'SELECT id, maitrise_arme FROM classe ORDER BY id'),
+  classes: q(base, 'SELECT classe_id AS id, maitrise_arme FROM v_classe_depart ORDER BY classe_id'),
   lignes: q(base, 'SELECT * FROM classe_maitrise_arme ORDER BY classe_id, rang'),
   dons: q(base, 'SELECT id, effet FROM capacite ORDER BY id'),
   sources: sources(base).tables,
@@ -339,8 +382,9 @@ test('R159 : une famille renommée ne change aucune source ; une famille créée
   const { crees } = enregistrer(source, [{ op: 'creer', entite: 'arme_famille', valeurs: { nom: `Arbalètes de poing ${process.pid}`, de_brut: 'D8', categorie: 'distance', cout_libelle: 'Coût' } }]);
   const id = crees[0].id;
   sourcesJustes(source, 'après la création');
-  const ajoutees = dernierLot(source).filter((m) => m.table_nom === 'maitrise_arme_part_famille');
-  assert.ok(ajoutees.length > 0 && ajoutees.every((m) => m.operation === 'inserer' && JSON.parse(m.cle).arme_famille_id === id), 'les options de la famille créée, notées');
+  // 0167 : la famille entre d'elle-même dans les parts de sa catégorie (la vue lit la catégorie) : aucune ligne de part ni de liste n'est écrite
+  assert.deepEqual(dernierLot(source).filter((m) => TABLES_DES_SOURCES.includes(m.table_nom)), [], 'rien à noter : les bases `contact`, `distance` et `toutes` la reprennent');
+  assert.ok(q(source, 'SELECT 1 FROM v_maitrise_arme_part_famille WHERE arme_famille_id = ?', id).length > 0, 'la vue la propose aux parts de sa catégorie');
   assert.deepEqual(sources(source).tables.parts, avant.parts, 'aucune part ne change');
   for (const l of q(source, "SELECT * FROM classe_maitrise_arme WHERE forme = 'au_choix'")) {
     assert.equal(optionsDe(source, idDeSourceDeClasse(l.classe_id, l.rang)).includes(id), !l.categorie || l.categorie === 'distance', `${l.classe_id} : ${l.brut}`);
@@ -351,9 +395,8 @@ test('R159 : une famille renommée ne change aucune source ; une famille créée
   assert.equal(nouveau.bilan.conflits, 0, JSON.stringify(q(nouveau.base, "SELECT detail FROM modification WHERE etat = 'conflit'")));
   assert.deepEqual(sources(nouveau.base).tables, attendu);
   for (const t of TABLES_DES_SOURCES) assert.ok(!nouveau.sortie.tablesCompletees.includes(t), `${t} : déjà dans le journal`);
-  // le lot de la création noté sans ses options : le rejeu refait toutes les sources (la famille touchée), hors journal
+  // le lot de la création noté sans ses sources : le rejeu refait toutes les sources (la famille touchée), hors journal ; elles sont les mêmes, rien n'est à écrire
   const sansOptions = rebatir(source, avant0076);
   assert.equal(sansOptions.bilan.conflits, 0, JSON.stringify(q(sansOptions.base, "SELECT detail FROM modification WHERE etat = 'conflit'")));
   assert.deepEqual(sources(sansOptions.base).tables, attendu);
-  assert.ok(sansOptions.sortie.tablesCompletees.includes('maitrise_arme_part_famille'), 'écrites au-delà du journal');
 });

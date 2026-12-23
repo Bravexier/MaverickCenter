@@ -3,28 +3,43 @@
 // rejoués sur toute la base : ils tiennent après une modification depuis le site, que le service et le rejeu du journal suivent avec ces fonctions).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { totalDesAmeliorations } from '../src/lib/arme-champs.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { etatDuCorpsDesArmes } from '../serveur/edition-armes.mjs';
 import {
-  corpsAvecArmesDeDepart, corpsDesArmesApres, corpsDesArmesEntier, enteteDeFamille, ErreurCorpsArmes, libelleDeFamille, ligneDArme, ligneDeMateriau, ligneDeRemarque, ligneDuTotal, PAGE_DES_ARMES,
+  corpsAvecArmesDeDepart, corpsAvecLesArmesDeLaFamille, corpsDesArmesApres, corpsDesArmesEntier, enteteDeFamille, ErreurCorpsArmes, libelleDeFamille, ligneDArme, ligneDeMateriau, ligneDeRemarque, ligneDuTotal, PAGE_DES_ARMES,
   titreDeSectionDeFamille,
 } from '../src/lib/corps-armes.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
-const corps = db.prepare('SELECT corps_md FROM page WHERE id = ?').get(PAGE_DES_ARMES).corps_md;
+const corpsDeLaBase = db.prepare('SELECT corps_md FROM page WHERE id = ?').get(PAGE_DES_ARMES).corps_md;
 const familles = db.prepare('SELECT id, nom, libelle_brut FROM arme_famille ORDER BY ordre').all();
 const armes = db.prepare('SELECT * FROM arme ORDER BY famille_id, ordre').all();
 const nomDuMateriau = (id) => db.prepare('SELECT nom FROM ressource WHERE id = ?').get(id).nom;
-const contexte = { familles, armes: () => armes, nomDuMateriau };
+const ameliorationsDArme = () => db.prepare("SELECT * FROM amelioration_equipement WHERE cible = 'arme' ORDER BY niveau").all();
+// la ligne TOTAL est composée par le code (R380, R397) : la page d'un extrait d'avant le changement d'écriture la porte telle que l'ancien code la composait, jusqu'au
+// recalcul d'après installation (R348) ; on la prend comme ce recalcul la refait
+// de même l'ordre des lignes d'un tableau (arme.ordre) : un extrait d'avant le correctif qui refait le corps au changement d'ordre porte l'ordre d'avant
+// de même le prix d'un matériau (migration 0172 : celui de sa ressource ; R379) : un extrait d'avant en porte l'ancienne copie jusqu'au même recalcul
+let dansLesMateriaux = false;
+const prixDesMateriaux = new Map(db.prepare('SELECT r.nom, r.prix_brut FROM materiau_arme m JOIN ressource r ON r.id = m.ressource_id').all().map((m) => [m.nom, m.prix_brut]));
+const sansAncienPrix = (l) => {
+  if (l.startsWith('## ')) dansLesMateriaux = l === '## MATÉRIAUX';
+  const cellules = dansLesMateriaux ? /^\| ([^|]+) \| [^|]+( \| .* \|)$/.exec(l) : null;
+  return cellules && prixDesMateriaux.has(cellules[1]) ? `| ${cellules[1]} | ${prixDesMateriaux.get(cellules[1])}${cellules[2]}` : l;
+};
+const corpsTotalRefait = corpsDeLaBase.split('\n').map((l) => sansAncienPrix(l.startsWith('**TOTAL** : ') ? ligneDuTotal(totalDesAmeliorations(ameliorationsDArme())) : l)).join('\n');
+const corps = familles.reduce((c, f) => corpsAvecLesArmesDeLaFamille(c, f, armes), corpsTotalRefait);
+const prixDuMateriau = (id) => db.prepare('SELECT prix_brut FROM ressource WHERE id = ?').get(id).prix_brut;
+const contexte = { familles, armes: () => armes, nomDuMateriau, prixDuMateriau, ameliorations: ameliorationsDArme };
 
 test('chaque ligne des tables de la page se retrouve dans le corps : la remplacer par elle-même ne change rien', () => {
   for (const a of armes) assert.equal(corpsDesArmesApres(corps, 'arme', a, a, contexte), corps, a.id);
   for (const m of db.prepare('SELECT * FROM materiau_arme').all()) assert.equal(corpsDesArmesApres(corps, 'materiau_arme', m, m, contexte), corps, m.ressource_id);
   for (const a of db.prepare("SELECT * FROM amelioration_equipement WHERE cible = 'arme'").all()) assert.equal(corpsDesArmesApres(corps, 'amelioration_equipement', a, a, contexte), corps, a.id);
-  const total = db.prepare("SELECT * FROM amelioration_total WHERE cible = 'arme'").get();
-  assert.ok(corps.includes(ligneDuTotal(total.total_brut)));
-  assert.equal(corpsDesArmesApres(corps, 'amelioration_total', total, total, contexte), corps);
+  // la ligne TOTAL se calcule des niveaux (R380) : le corps la porte telle que le code la compose
+  assert.ok(corps.includes(ligneDuTotal(totalDesAmeliorations(ameliorationsDArme()))));
 });
 
 test('la liste des armes de départ (nom sur fond bleu dans la source) se refait à l’identique depuis arme.depart_possible', () => {
@@ -236,11 +251,11 @@ test('corps entier : une ligne d’arme changée dans sa table (nom compris) se 
   // un corps dont la ligne n'est plus celle de la table (l'ancien rendu) : le corps entier la refait, là où le rendu ligne à ligne ne la retrouvait plus
   const perime = corps.replace(ligneDArme(a), `| ${a.nom} | ancien rendu |`);
   assert.notEqual(perime, corps);
-  assert.throws(() => corpsDesArmesApres(perime, 'arme', a, a, { familles: e.familles, armes: () => e.armes, nomDuMateriau: () => '' }), ErreurCorpsArmes);
+  assert.throws(() => corpsDesArmesApres(perime, 'arme', a, a, { familles: e.familles, armes: () => e.armes, nomDuMateriau: () => '', ameliorations: () => e.ameliorations }), ErreurCorpsArmes);
   assert.equal(corpsDesArmesEntier(perime, e), corps);
 });
 
-test('corps entier : une arme créée et une arme retirée dans les tables, un matériau, une amélioration et le TOTAL changés ; l’en-tête de coût d’une famille', () => {
+test('corps entier : une arme créée et une arme retirée dans les tables, un matériau, une amélioration changés (le TOTAL suit les niveaux) ; l’en-tête de coût d’une famille', () => {
   const e = etat();
   const famille = e.familles.find((f) => e.armes.some((a) => a.famille_id === f.id));
   const modele = e.armes.find((a) => a.famille_id === famille.id);
@@ -255,7 +270,6 @@ test('corps entier : une arme créée et une arme retirée dans les tables, un m
     armes: [...sans, cree],
     materiaux: [materiau, ...e.materiaux.slice(1)],
     ameliorations: [amelioration, ...e.ameliorations.slice(1)],
-    total: { ...e.total, total_brut: 'Total du test' },
   });
   const section = sectionDe(refait, famille);
   assert.equal(section[2], enteteDeFamille(familleChangee));
@@ -263,7 +277,7 @@ test('corps entier : une arme créée et une arme retirée dans les tables, un m
   assert.equal(section.filter((l) => l.startsWith('| ')).length - 2, e.armes.filter((a) => a.famille_id === famille.id).length, 'autant de lignes que d’armes de la famille');
   const lignes = lignesDe(refait);
   assert.ok(lignes.includes(ligneDeMateriau(materiau.nom, materiau)));
-  assert.ok(lignes.includes(ligneDuTotal('Total du test')));
+  assert.ok(lignes.includes(ligneDuTotal(totalDesAmeliorations([amelioration, ...e.ameliorations.slice(1)]))), 'la ligne TOTAL se calcule des niveaux (R380)');
   assert.ok(lignes.some((l) => l.startsWith(`| +${amelioration.niveau} | 1 Matériel + 7 RO | Effet d’amélioration du test`)));
 });
 
@@ -319,4 +333,18 @@ test('corps entier : une section ou un tableau introuvable, un en-tête qui n’
   const sansEntete = lignesDe(corps);
   sansEntete[sansEntete.indexOf(enteteDeFamille(famille))] = '| Autre | Colonne |';
   assert.throws(() => corpsDesArmesEntier(sansEntete.join('\n'), e), ErreurCorpsArmes);
+});
+
+test('une arme dont arme.ordre change : sa ligne change de place dans le tableau de sa famille, les autres lignes ne bougent pas', () => {
+  const famille = familles.find((f) => armes.filter((a) => a.famille_id === f.id).length >= 3 && f.id !== 'arme-de-monstres');
+  const siennes = armes.filter((a) => a.famille_id === famille.id);
+  const derniere = siennes[siennes.length - 1];
+  const premiere = siennes[0];
+  const apres = { ...derniere, ordre: premiere.ordre - 1 };
+  const nouveau = corpsDesArmesApres(corps, 'arme', derniere, apres, { ...contexte, armes: () => armes.map((x) => (x.id === apres.id ? apres : x)) });
+  const lignes = nouveau.split('\n');
+  assert.ok(lignes.indexOf(ligneDArme(apres)) < lignes.indexOf(ligneDArme(premiere)), 'la ligne passe avant celle qui était première');
+  assert.deepEqual(lignes.slice().sort(), corps.split('\n').sort(), 'mêmes lignes, autre ordre');
+  // remise à sa place : le corps d'avant, à l'octet près
+  assert.equal(corpsDesArmesApres(nouveau, 'arme', apres, derniere, contexte), corps);
 });

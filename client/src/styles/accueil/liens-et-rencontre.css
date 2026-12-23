@@ -1,28 +1,26 @@
-/* Sur l'accueil, sous la bienvenue et le carrousel, avant « Par où commencer ? » (components/accueil/LiensEtRencontre.astro, en ?raw ;
-   lib/livres.mjs#LIENS_ET_RENCONTRE ; demandes du propriétaire du 2026-10-23, « Ces 3 blocs auraient plus leur place dans l'onglet d'acceuil. »,
-   « Sous la bienvenue et le carrousel ») : les liens externes, chacun avec sa présentation
-   (celle de Tipeee : le texte repris de la page Tipeee, en citation, ses retours à la ligne gardés), puis l'encart « Notre prochaine rencontre IRL »,
-   un cadre à filet de l'accent comme les cartes du site ; son texte d'attente en gris. Les styles de l'ancienne page Liens (supprimée le 2026-10-22),
-   puis de Bienvenue, inchangés. */
-.accueil-liens { display: grid; gap: 0.9rem; margin: 1.75rem 0; }
-.accueil-liens__element { padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-.accueil-liens__titre { margin: 0; font-size: 1.1rem; }
-.accueil-liens__lien { font-weight: 700; }
-.accueil-liens__presentation { margin: 0.4rem 0 0; }
+/* Sur l'accueil, sous « Par où commencer ? » (components/accueil/LiensEtRencontre.astro, en ?raw ; lib/livres.mjs#LIENS_ET_RENCONTRE ; demandes du propriétaire
+   du 2026-10-23, « Ces 3 blocs auraient plus leur place dans l'onglet d'acceuil. » ; la place d'avant, « Sous la bienvenue et le carrousel », cède à la
+   maquette F) : les liens externes, chacun avec sa présentation (celle de Tipeee : le texte repris de la page Tipeee, en citation, ses retours à la ligne
+   gardés), puis l'encart « Notre prochaine rencontre IRL », son texte d'attente en gris. Les styles de l'ancienne page Liens (supprimée le 2026-10-22), puis
+   de Bienvenue.
+   Identité F (2026-12-14) : la maquette retenue par le propriétaire met les trois encarts en rangée de trois (`.trio` : des colonnes qui se replient dès que
+   260 px ne tiennent plus) ; « Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la maquette. » Chaque encart : un cadre de
+   bronze aux coins coupés (`.encart` de kits/braise.css), dessiné par un fond de bronze (::before) et un panneau posé à un pixel du bord (::after), jamais
+   un clip-path sur l'encart lui-même ; son titre en bronze clair, en police de titre. Aucune couleur écrite. */
+.accueil-liens { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 18px; margin: 2rem 0 1.75rem; align-items: stretch; }
+.accueil-liens__element, .annonce { position: relative; isolation: isolate; align-content: start; padding: 1rem 1.15rem 1.1rem; }
+.accueil-liens__element::before, .annonce::before, .accueil-liens__element::after, .annonce::after { content: ''; position: absolute; clip-path: var(--coupe); }
+.accueil-liens__element::before, .annonce::before { inset: 0; z-index: -2; background: linear-gradient(135deg, var(--bronze), var(--bronze-ombre) 45%, var(--bronze)); }
+.accueil-liens__element::after, .annonce::after { inset: 1px; z-index: -1; background: var(--surface); }
+.accueil-liens__titre, .annonce__titre { margin: 0; font-family: var(--police-titre); font-size: 1.3rem; font-weight: 400; line-height: 1.2; color: var(--bronze-clair); }
+.accueil-liens__lien { font-weight: 400; }
+.accueil-liens__presentation { margin: 0.5rem 0 0; font-size: 0.94em; line-height: 1.5; }
 .accueil-liens__presentation > :first-child { margin-top: 0; }
 .accueil-liens__presentation > :last-child { margin-bottom: 0; }
 .accueil-tipeee { padding: 0 0 0 0.9rem; border-left: 3px solid var(--border); }
 .accueil-tipeee p { white-space: pre-line; }
 
-.annonce {
-  margin-bottom: 1.75rem;
-  padding: 0.9rem 1.1rem 1rem;
-  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
-  border-left: 4px solid var(--accent);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
-}
-.annonce__titre { margin: 0 0 0.5rem; }
+.annonce__titre { margin-bottom: 0.5rem; }
 .annonce__texte > :first-child { margin-top: 0; }
 .annonce__texte > :last-child { margin-bottom: 0; }
 .annonce__vide { color: var(--muted); font-style: italic; }

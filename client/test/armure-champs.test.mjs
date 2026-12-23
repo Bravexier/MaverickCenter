@@ -7,11 +7,14 @@
 // bien qu'aucune valeur n'a eu à être réécrite.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+const milliers = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 import {
   ameliorationDeBouclierExacte, analyserAmeliorationDeProtection, CASES_D_AMELIORATION_DE_BOUCLIER, colonnesDeLArmure, colonnesDuBouclier, coutDeLaPiece,
   defenseEcrite, defenseExacte, degatsDeLArmure, forceDuPoids, nombreEcrit, prixDeLaForme, statsDeProtection, textesDeBouclierEcrits,
   textesDeLAmeliorationDeBouclier, texteDeLaDefense, totalDesAmeliorationsDeProtection, TYPES_D_ARMURE,
 } from '../src/lib/armure-champs.mjs';
+import { totalDeLArmureElementaire } from '../src/lib/armure-forge.mjs';
+import { totalDeCoutMateriel } from '../src/lib/composants-champs.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 
 const db = ouvrirBase();
@@ -37,7 +40,14 @@ test('écritures : nombres, stats, résistances et faiblesses, coût d’une pi�
   assert.equal(analyserAmeliorationDeProtection('bouclier', '1000', '+4 AP + 2 matériaux').cout_materiaux, 2, 'un nombre écrit dans l’effet compte');
   assert.equal(analyserAmeliorationDeProtection('bouclier', '1000 + 1 Matériau', '+4 AP + matériaux').cout_materiaux, 2, 'le coût et l’effet s’ajoutent');
   assert.equal(analyserAmeliorationDeProtection('armure', '100 + 0 Matériau', '+2 AP/AM').cout_materiaux, null, '0 matériau : aucun (la colonne n’admet que 1 et plus)');
-  assert.equal(totalDesAmeliorationsDeProtection('armure', [{ cout_ro: 100, cout_materiaux: null }, { cout_ro: 1200, cout_materiaux: null }]), '1 300 Ro', 'sans matériau, pas de « + 0 Matériau »');
+  assert.equal(totalDesAmeliorationsDeProtection('armure', [{ cout_ro: 100, cout_materiaux: null }, { cout_ro: 1200, cout_materiaux: null }]), '1 300 RO', 'sans matériau, pas de « + 0 matériau » (R397)');
+  // R397 : une écriture unique, prix d'abord, la même pour l'arme, l'armure et le bouclier
+  assert.equal(totalDeCoutMateriel(1550, 2), '1 550 RO + 2 matériaux');
+  assert.equal(totalDeCoutMateriel(100, 1), '100 RO + 1 matériau', 'singulier');
+  assert.equal(totalDeCoutMateriel(1520, 5), '1 520 RO + 5 matériaux');
+  assert.equal(totalDeCoutMateriel(null, null), '0 RO');
+  assert.equal(totalDesAmeliorationsDeProtection('bouclier', [{ cout_ro: 1000, cout_materiaux: 1 }, { cout_ro: 550, cout_materiaux: 1 }]), '1 550 RO + 2 matériaux', 'même écriture pour un bouclier');
+  assert.equal(totalDesAmeliorationsDeProtection('armure', [{ cout_ro: 1000, cout_materiaux: 1 }, { cout_ro: 550, cout_materiaux: 1 }]), '1 550 RO + 2 matériaux', 'et pour une armure');
   assert.equal(forceDuPoids('3 de Force minimum'), 3);
   assert.equal(prixDeLaForme('12,5'), 12.5);
 });
@@ -134,7 +144,7 @@ test('boucliers, matières, formes, poids, pièces : colonnes tirées refaites s
   for (const e of lignes('SELECT * FROM armure_emplacement')) assert.ok(egal(coutDeLaPiece(e.cout_brut), e.cout_rf), e.id);
 });
 
-test('améliorations d’armure et de bouclier : coût et effet refaits sur toute la base, et la ligne TOTAL de chaque tableau', () => {
+test('améliorations d’armure et de bouclier : coût et effet refaits sur toute la base, et le total de chaque tableau (calculé : R380)', () => {
   for (const cible of ['armure', 'bouclier']) {
     const niveaux = lignes('SELECT * FROM amelioration_equipement WHERE cible = ? ORDER BY niveau', cible);
     assert.ok(niveaux.length, cible);
@@ -147,6 +157,23 @@ test('améliorations d’armure et de bouclier : coût et effet refaits sur tout
         assert.deepEqual(textesDeBouclierEcrits(a, a), { cout_brut: a.cout_brut, effet_brut: a.effet_brut }, `${a.id} : gardés tels qu’écrits`);
       }
     }
-    assert.equal(totalDesAmeliorationsDeProtection(cible, niveaux), db.prepare('SELECT total_brut FROM amelioration_total WHERE cible = ?').get(cible).total_brut, cible);
+    // R380 : le total se calcule des niveaux ; la vue v_amelioration_total en donne la somme, le code la compose
+    const somme = db.prepare('SELECT cout_ro AS ro, cout_materiaux AS mat FROM v_amelioration_total WHERE cible = ?').get(cible);
+    const attendu = [`${milliers(somme.ro)} RO`, somme.mat && `${somme.mat} matériau${somme.mat > 1 ? 'x' : ''}`];
+    assert.equal(totalDesAmeliorationsDeProtection(cible, niveaux), attendu.filter(Boolean).join(' + '), cible);
   }
+});
+
+test('armure élémentaire : le total se calcule des niveaux (R398), comme la somme de v_amelioration_total', () => {
+  const niv = (niveau, cout_gemmes, cout_gemmes_qualite, cout_pieces_elementaires = null) => ({ niveau, cout_gemmes, cout_gemmes_qualite, cout_pieces_elementaires });
+  // niveaux d'essai : qualités sans valeur omises, singulier et pluriel accordés
+  assert.equal(totalDeLArmureElementaire([niv(1, 2, 'commune'), niv(2, 1, 'parfaite'), niv(3, 2, 'parfaite'), niv(4, null, null, 2)]), '2 communes + 3 parfaites + 2 pièces élémentaires');
+  assert.equal(totalDeLArmureElementaire([niv(1, 1, 'raffinee'), niv(2, null, null, 1)]), '1 raffinée + 1 pièce élémentaire');
+  assert.equal(totalDeLArmureElementaire([niv(1, null, null)]), null, 'sans coût : aucun total');
+  const niveaux = lignes("SELECT * FROM amelioration_equipement WHERE cible = 'armure_elementaire' ORDER BY niveau");
+  const somme = db.prepare("SELECT * FROM v_amelioration_total WHERE cible = 'armure_elementaire'").get();
+  const attendu = [[somme.gemmes_communes, 'commune', 'communes'], [somme.gemmes_raffinees, 'raffinée', 'raffinées'], [somme.gemmes_parfaites, 'parfaite', 'parfaites']]
+    .filter(([n]) => n > 0).map(([n, un, plusieurs]) => `${n} ${n > 1 ? plusieurs : un}`);
+  if (somme.pieces_elementaires > 0) attendu.push(`${somme.pieces_elementaires} pièce${somme.pieces_elementaires > 1 ? 's' : ''} élémentaire${somme.pieces_elementaires > 1 ? 's' : ''}`);
+  assert.equal(totalDeLArmureElementaire(niveaux), attendu.join(' + '));
 });

@@ -5,24 +5,15 @@
 // copie, jamais par nom. Les écritures de R251 se lisent dans le registre de la migration et dans docs/decisions-regles.md, jamais en dur.
 //   node --test test/db-0118-specialisation-de-la-fiche.test.mjs
 import assert from 'node:assert/strict';
-import { copyFileSync, readFileSync } from 'node:fs';
+import { copyFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
 import { POTENTIEL_ILLIMITE } from '../src/lib/potentiel-illimite.mjs';
-import { analyserCout } from '../src/lib/sort-analyse.mjs';
-import { mixtesSorties } from '../src/lib/sortie-du-contenu.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { lignesDuContenu } from './aide-base-de-depart.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
 import { compteDEssai } from './aide-compte-d-essai.mjs';
 
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
-
-const PROJECTILE_ARCANIQUE = 'magies/magie-de-larcane#sort:projectile-arcanique';
-// Le registre (coûts de règle) sort avec la migration mixte, et le seul test qui le lit avec lui (RETIRES_AVEC_LES_MIXTES).
-const REGISTRE = mixtesSorties() ? null : JSON.parse(readFileSync(new URL('../../data/migrations/0118-r236-specialisation-de-la-fiche.json', import.meta.url), 'utf8'));
 const INSTANT = '2026-11-12T12:00:00Z';
 const REGLES = ['sort_hors_specialisation', 'specialisation_hors_magie'];
 
@@ -37,26 +28,6 @@ function inserer(table, ligne) {
   const cols = Object.keys(ligne);
   db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...Object.values(ligne));
 }
-
-testDeLaMixte('R251 : Projectile arcanique porte le coût, sa valeur et le coût secondaire de la décision (état d’import, écritures lues dans le registre et la décision)', () => {
-  assert.deepEqual(REGISTRE.decisions, ['R236', 'R251']);
-  const valeurs = Object.fromEntries(REGISTRE.valeurs.map((v) => [v.col, v]));
-  assert.deepEqual(Object.keys(valeurs).sort(), ['cout_brut', 'cout_chakra', 'cout_secondaire']);
-  for (const v of REGISTRE.valeurs) assert.deepEqual([v.table, v.cle.id, v.decision], ['sort', PROJECTILE_ARCANIQUE, 'R251'], v.col);
-  const decision = readFileSync(new URL('../../docs/decisions-regles.md', import.meta.url), 'utf8').split('\n').find((l) => l.startsWith('| R251 |'));
-  // « Coût : « 4/projectile » (valeur 4) ; coût secondaire : « … » » : les écritures et la valeur du registre sont celles de la décision
-  assert.ok(decision?.split('**').join('').includes(`« ${valeurs.cout_brut.apres} » (valeur ${valeurs.cout_chakra.apres})`), 'le coût et sa valeur sont ceux de R251');
-  assert.ok(decision.includes(`« ${valeurs.cout_secondaire.apres} »`), 'le coût secondaire est celui de R251');
-  const sort = un('SELECT cout_secondaire, cout_brut, cout_chakra, cout_ressource, cout_ressource_valeur FROM sort WHERE id = ?', PROJECTILE_ARCANIQUE);
-  assert.ok(sort, 'le sort existe (id figé)');
-  assert.deepEqual([sort.cout_brut, sort.cout_chakra, sort.cout_secondaire], [valeurs.cout_brut.apres, valeurs.cout_chakra.apres, valeurs.cout_secondaire.apres]);
-  // la valeur typée est celle que lit le service (le calcul par projectile est celui de la fiche, R248)
-  assert.deepEqual({ cout_chakra: sort.cout_chakra, cout_ressource: sort.cout_ressource, cout_ressource_valeur: sort.cout_ressource_valeur },
-    analyserCout(sort.cout_brut, sort.cout_secondaire));
-  // la case « Coût » du corps de la page de l'Arcane suit (registre `textes`)
-  const corps = un("SELECT corps_md FROM page WHERE id = 'magies/magie-de-larcane'").corps_md;
-  for (const t of REGISTRE.textes) assert.ok(corps.includes(t.apres) && !corps.includes(t.avant), `${t.cle.id} : case « Coût »`);
-});
 
 // --- fiches d'essai -------------------------------------------------------------------------------------------------------------------------------------
 inserer('utilisateur', compteDEssai('r236', 'r236', INSTANT));
@@ -119,7 +90,7 @@ test('personnage_specialisation_magie : une spécialisation de CETTE magie (clé
   assert.equal(un('SELECT count(*) AS n FROM personnage_specialisation_magie WHERE personnage_id = ?', id).n, 0);
 });
 
-test('le contenu qui fait foi (contenu fourni, sinon data/rows) garde la table vide (section 13 : les fiches vivent dans la base du serveur)', () => {
+test('le contenu qui fait foi (le contenu fourni) garde la table vide (section 13 : les fiches vivent dans la base du serveur)', () => {
   const { source, lignes } = lignesDuContenu('personnage_specialisation_magie');
   assert.equal(lignes, 0, `aucune ligne dans ${source}`);
 });

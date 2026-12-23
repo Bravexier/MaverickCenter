@@ -10,6 +10,22 @@ services:
     image: nginx:1.27-alpine
     container_name: ${MAVERICK_CONTENEUR:-maverick-center}
     restart: unless-stopped
+    # Durcissement (chantier sécurité, étapes 1 et 2) : nginx tourne sous son utilisateur (101, nginx de l'image), sans aucune capacité ni nouveau
+    # privilège, sur un système de fichiers en lecture seule. Le port 80 lui est ouvert par le sysctl ip_unprivileged_port_start (propre au conteneur) ;
+    # son cache, son pid et /tmp sont en mémoire. nginx.conf et .htpasswd de l'instance doivent être lisibles par tous (644).
+    # L'avertissement « the "user" directive makes sense only if the master process runs with super-user privileges » est attendu.
+    user: "101:101"
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: "0"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx:uid=101,gid=101,mode=0700
+      - /var/run:uid=101,gid=101,mode=0755
+      - /tmp:uid=101,gid=101,mode=1777
     ports:
       - "${MAVERICK_PORT:-8080}:80"
     volumes:
@@ -28,6 +44,21 @@ services:
     image: node:22-alpine
     container_name: ${MAVERICK_CONTENEUR:-maverick-center}-serveur
     restart: unless-stopped
+    # Durcissement (chantier sécurité, étapes 1 et 4) : aucun nouveau privilège, aucune capacité. Le service tourne sous l'utilisateur système
+    # maverick-service (MAVERICK_SERVICE_UID et MAVERICK_SERVICE_GID du .env, posés par « sudo sh service-droits.sh poser » : il lui donne db/, metriques/,
+    # maintenance/, paquets/ et parametres/, et la lecture de secrets/). Sans ces variables (une instance pas encore migrée), il tourne en root
+    # comme avant : root sans capacité reste propriétaire des dossiers de root, qui sont les siens. Les « docker compose run » des scripts d'une
+    # instance migrée écrivent donc dans leur dossier de travail sous cet utilisateur (service-droits.sh rendre, appelé par les scripts de root).
+    user: "${MAVERICK_SERVICE_UID:-0}:${MAVERICK_SERVICE_GID:-0}"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    # Étape 3 : système de fichiers du conteneur en lecture seule ; le service n'écrit que dans ses volumes et dans /tmp (en mémoire, fichiers
+    # temporaires de SQLite et de Node). Les « docker compose run » des scripts de bascule et de répétition l'héritent : ils écrivent dans leurs montages.
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
     command: ["sh", "-c", "until [ -f /site/_serveur/serveur/index.mjs ]; do echo 'Service des personnages : en attente du site (site/_serveur/)'; sleep 30; done; exec node --disable-warning=ExperimentalWarning /site/_serveur/serveur/index.mjs"]
     environment:
       HOST: 0.0.0.0
@@ -50,6 +81,10 @@ services:
       # (aucun dossier créé, aucune écriture possible : la production est celle d'avant). `bascule.sh poser-bascule-2` pose dans le .env du site de dev MAVERICK_DOSSIER_PAQUETS=<le paquets/ de la
       # production> et MAVERICK_PAQUETS_OPTION= (vide : lecture-écriture) ; `retirer-bascule-2` les retire.
       MAVERICK_PAQUETS: /paquets
+      # Paramètres communs aux deux sites (docs/serveur.md, « Paramètres communs ») : le dossier parametres/ de la production (parametres.json dedans), monté
+      # en LECTURE-ÉCRITURE dans le site de dev (page Paramètres) et en LECTURE SEULE dans la production. Sans réglage (/dev/null), le service garde ses
+      # valeurs par défaut. Posé par deploy/vps/instances.sh : MAVERICK_DOSSIER_PARAMETRES dans les deux .env, MAVERICK_PARAMETRES_OPTION= (vide) dans celui du dev.
+      MAVERICK_PARAMETRES: /parametres
       # Métriques (docs/serveur.md, « Métriques et volume ») : chaque service écrit SA base <instance>.db (prod.db ou dev.db) dans ce dossier, jamais
       # dans db/ (l'installateur de test, qui peut y copier la base de la production sur demande, ne les copie ni ne les efface), et le site de dev y lit aussi celle
       # de la production, sans y écrire. Dossier de l'hôte : metriques/ de l'instance par défaut ; sur le VPS, celui du serveur normal pour les deux
@@ -72,6 +107,7 @@ services:
       - ./secrets:/secrets:ro
       - ${MAVERICK_DOSSIER_MAINTENANCE:-./maintenance}:/maintenance
       - ${MAVERICK_DOSSIER_PAQUETS:-/dev/null}:/paquets${MAVERICK_PAQUETS_OPTION-:ro}
+      - ${MAVERICK_DOSSIER_PARAMETRES:-/dev/null}:/parametres${MAVERICK_PARAMETRES_OPTION-:ro}
       - ${MAVERICK_DOSSIER_METRIQUES:-./metriques}:/metriques
       # site/ de la production, en lecture seule : par défaut le dossier voisin maverick-center/ (le VPS : /srv/maverick-center-test lit /srv/maverick-center) ;
       # MAVERICK_DOSSIER_PRODUCTION dans .env (posé par deploy/vps/instances.sh) en dit un autre. Le dossier, pas le fichier : maverick.db est remplacé à

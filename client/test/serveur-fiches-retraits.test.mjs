@@ -68,7 +68,7 @@ test('journal : les tables des fiches sont interdites à l’édition ; une écr
   for (const ecrire of [
     (w) => w.supprimer('personnage_capacite', { personnage_id: 'p-garde', capacite_id: 'capacites/x' }),
     (w) => w.modifier('personnage', { id: 'p-garde' }, { notes: 'par le journal' }),
-    (w) => w.inserer('personnage_inventaire', { personnage_id: 'p-garde', rang: 1, nom: 'Corde', quantite: 1 }),
+    (w) => w.inserer('personnage_objet', { personnage_id: 'p-garde', lieu: 'sac', rang: 1, nom: 'Corde', quantite: 1 }),
   ]) {
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -269,10 +269,11 @@ test('R238 (4), MAJ-C10, R148 : le point de maîtrise imposé de l’Archimage d
   // la base « d'avant » : la ligne 2 de l'Archimage imposait le Bâton (part `imposee`, sans options)
   const avant = new DatabaseSync(vivante);
   avant.exec('PRAGMA foreign_keys = ON');
-  const part = { ...avant.prepare('SELECT * FROM maitrise_arme_part WHERE source_id = ?').get(SOURCE) };
+  const [CLASSE, RANG] = ['classes/archimage', 2]; // SOURCE : la ligne 2 de la classe (migration 0167 : classe_id et classe_rang, plus de source_id)
+  const part = { ...avant.prepare('SELECT * FROM maitrise_arme_part WHERE classe_id = ? AND classe_rang = ?').get(CLASSE, RANG) };
   assert.equal(part.genre, 'choix', 'à l’import, la ligne 2 de l’Archimage est à choisir (migration 0119)');
-  avant.prepare('DELETE FROM maitrise_arme_part_famille WHERE source_id = ? AND rang = ?').run(SOURCE, part.rang);
-  avant.prepare("UPDATE maitrise_arme_part SET genre = 'imposee', arme_famille_id = 'baton-de-combat' WHERE source_id = ? AND rang = ?").run(SOURCE, part.rang);
+  avant.prepare('DELETE FROM maitrise_arme_part_liste WHERE part_id = ?').run(part.id);
+  avant.prepare("UPDATE maitrise_arme_part SET genre = 'imposee', arme_famille_id = 'baton-de-combat', choix_base = NULL, choix_sauf_arme_famille_id = NULL WHERE id = ?").run(part.id);
   const ins = (t, l) => avant.prepare(`INSERT INTO ${t} (${Object.keys(l).join(', ')}) VALUES (${Object.keys(l).map(() => '?').join(', ')})`).run(...Object.values(l));
   const COMMUNE = { visibilite: 'tous', mode_classe: 'mono', xp: 0, alignement_loyal: 0, alignement_chaotique: 0, alignement_bon: 0, alignement_mauvais: 0,
     bourse_pp: 0, bourse_ro: 0, bourse_rf: 0, ambidextrie: 0, cree_le: '2026-10-10T12:00:00Z', modifie_le: '2026-10-10T12:00:00Z', nature: 'pretire' };
@@ -280,7 +281,7 @@ test('R238 (4), MAJ-C10, R148 : le point de maîtrise imposé de l’Archimage d
     ins('personnage', { ...COMMUNE, id, nom: `Prétiré ${id}`, notes: 'Note du joueur.' });
     ins('personnage_classe', { personnage_id: id, rang: 1, classe_id: classe });
   }
-  ins('personnage_maitrise_choix', { personnage_id: 'm-archimage', source: 'classes/archimage#maitrise-arme:1', rang: 1, arme_famille_id: 'arc' });
+  ins('personnage_maitrise_choix', { personnage_id: 'm-archimage', classe_id: 'classes/archimage', classe_rang: 1, rang: 1, arme_famille_id: 'arc' });
   avant.close();
 
   const livraison = join(dossier, 'livraison.db');
@@ -302,9 +303,9 @@ test('R238 (4), MAJ-C10, R148 : le point de maîtrise imposé de l’Archimage d
     assert.match(ligne, /^\[12\/11\/2026\] Retrait \(règles modifiées\) : le point de maîtrise d’arme imposé « .+ » \(classe .+, maîtrise 2\) n’est plus imposé/);
     assert.equal(notes('m-guerrier'), 'Note du joueur.', 'une autre classe : aucune note');
     // rien d'autre ne change : le choix de la ligne 1 est gardé, aucun choix n'est inventé pour la ligne 2 (elle reste « à choisir », R148)
-    assert.deepEqual(apres.prepare("SELECT source, rang, arme_famille_id FROM personnage_maitrise_choix WHERE personnage_id = 'm-archimage'").all().map((x) => ({ ...x })),
+    assert.deepEqual(apres.prepare("SELECT source, rang, arme_famille_id FROM v_personnage_maitrise_choix WHERE personnage_id = 'm-archimage'").all().map((x) => ({ ...x })),
       [{ source: 'classes/archimage#maitrise-arme:1', rang: 1, arme_famille_id: 'arc' }]);
-    assert.deepEqual(apres.prepare("SELECT genre FROM maitrise_arme_part WHERE source_id = ?").all(SOURCE).map((x) => x.genre), ['choix']);
+    assert.deepEqual(apres.prepare("SELECT genre FROM maitrise_arme_part WHERE classe_id = ? AND classe_rang = ?").all(CLASSE, RANG).map((x) => x.genre), ['choix']);
     assert.deepEqual(r.fiches.map((f) => f.fiche), ['Prétiré m-archimage']);
   } finally {
     apres.close();

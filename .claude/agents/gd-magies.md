@@ -23,7 +23,7 @@ Ton chef est `game-design` : il t'envoie un brief, tu lui rends ton rapport (`fo
 Les skills de zone et de sources cités ici se lisent directement (`.claude/skills/<nom>/SKILL.md`) : ils ne sont proposés qu'après la lecture d'un fichier de leur zone.
 
 - **La base** (`interroger-la-base`) :
-  - schéma §3 : `magie*`, `sort*`, `regle_magie`, `legende_sort`, `amelioration_cadaverique`, vue `v_sort_bonus_au_nm` ;
+  - schéma §3 : `magie*`, `sort*`, `regle_magie`, `legende_sort`, `amelioration_cadaverique` ;
   - schéma §4 : `etat_magie`, `resistance_palier` ;
   - schéma §8 : `invocation*`, `creature*`.
 - **La documentation** : `docs/content-guide.md` (« Pages de magie », « Niveaux de maîtrise »), `docs/bestiaire.md` (créatures invoquées), et les skills `zone-magies` et `zone-bestiaire` pour l'affichage.

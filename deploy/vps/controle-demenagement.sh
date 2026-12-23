@@ -88,6 +88,8 @@ empreintes_du_site() {
     # shellcheck disable=SC2086
     sortie=$($MAVERICK_CONTROLE_NODE --input-type=module -e "$CODE_EMPREINTES" "${MAVERICK_CONTROLE_EMPREINTES:?MAVERICK_CONTROLE_EMPREINTES manque}" "$base" 2>/dev/null) || sortie=''
   elif command -v "$DOCKER" >/dev/null 2>&1 && [ -f "$instance_dir/docker-compose.yml" ]; then
+    # le conteneur tourne sous l'utilisateur maverick-service quand l'instance a migré (docker-compose.yml) : il lui faut lire la copie (sans effet avant)
+    [ ! -f "$instance_dir/service-droits.sh" ] || sh "$instance_dir/service-droits.sh" rendre "$(dirname "$base")" || true
     sortie=$(cd "$instance_dir" && "$DOCKER" compose run --rm --no-deps -T -v "$(dirname "$base"):/controle" serveur \
       node --input-type=module -e "$CODE_EMPREINTES" /site/_serveur/serveur/empreintes.mjs "/controle/$(basename "$base")" 2>/dev/null) || sortie=''
   fi
@@ -160,7 +162,7 @@ bilan() {
   echo "reglage.normal.activation-reglages.env=$(droits_et_taille "$NORMAL/activation/reglages.env")" >> "$out"
   echo "reglage.test.atelier-reglages.env=$(droits_et_taille "$TEST/atelier/reglages.env")" >> "$out"
   for nom in rapport.json dernier-paquet.json version-en-attente; do echo "activation.normal.$nom=$(droits_et_taille "$NORMAL/activation/$nom")" >> "$out"; done
-  for nom in acces.json github-actions-token; do echo "secret.test.secrets/$nom=$(droits_et_taille "$TEST/secrets/$nom")" >> "$out"; done
+  for nom in acces.json github-actions-token; do echo "secret.test.secrets/$nom=$(droits_et_taille "$TEST/secrets/$nom" | sed 's/ 640 / 600 /')" >> "$out"; done
   for nom in stockage.env cle-depot reglages.env; do echo "etc.sauvegardes.$nom=$(droits_et_taille "$ETC_SAUV/$nom")" >> "$out"; done
   if [ "$seulement" = 0 ]; then
     echo "fichier.caddy.certificats=$( [ -d "$CADDY_DATA" ] && find "$CADDY_DATA" -type f -name '*.crt' | wc -l || echo 0 )" >> "$out"

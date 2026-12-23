@@ -10,16 +10,18 @@ import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
+import { estUneLigneDAvant0167 } from '../src/lib/lignes-d-avant-0167.mjs';
 import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { baseDImport, cheminDImport, defaireLeSite, lotsAvant, reglesDImport, remettreDepuisLImport, texteDImport } from './aide-base-d-import.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
+import { ecrireUneTrace } from './aide-historique.mjs';
 
 /** Les natures de trace que defaireLeSite défait ; les autres (source, migration, code) font partie de l'import (R275). */
 const DEFAITES = ['saisie', 'decision'];
 /** Les lots de l'historique de `db` (identifiant → nature). */
-const lotsDe = (db) => new Map(db.prepare('SELECT DISTINCT lot_id, nature FROM historique_modification').all().map((r) => [r.lot_id, r.nature]));
+const lotsDe = (db) => new Map(db.prepare('SELECT lot_id, nature FROM historique_lot').all().map((r) => [r.lot_id, r.nature]));
 
 /**
  * Une copie de la base construite, ramenée à son état d'import, ouverte en écriture. Son historique ne garde que des traces qui font partie de l'import
@@ -40,8 +42,7 @@ const lotsDuTest = (db) => [...lotsDe(db)].filter(([lot]) => !db.lotsDeLaBase.ha
 
 /** Une trace seule dans historique_modification (lot, rang, instant), sans rien appliquer : l'entrée d'un lot ancien, que la base n'a plus la forme d'écrire. */
 function tracer(db, { lot, rang, faitLe, table, cle, operation, avant = null, apres = null, nature = 'saisie', decision = null }) {
-  db.prepare('INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, nature, decision) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)')
-    .run(lot, rang, faitLe, 'Essai', table, JSON.stringify(cle), operation, avant && JSON.stringify(avant), apres && JSON.stringify(apres), nature, decision);
+  ecrireUneTrace(db, { lot, rang, faitLe, table, cle, operation, avant, apres, nature, decision });
 }
 
 /** Une opération du site : appliquée à la table, puis notée dans historique_modification (tracer). */
@@ -360,7 +361,12 @@ test('base d’import de la base construite : historique vide, rien d’écarté
     for (const e of h.entrees.filter((x) => x.operation === 'modifier')) {
       const ops = h.operations(e.table, e.cle);
       if (ops.some((o) => o.operation !== 'modifier')) continue;
-      const actuelle = ligne(courante, `SELECT * FROM "${e.table}" WHERE ${Object.keys(e.cle).map((k) => `"${k}" = ?`).join(' AND ')}`, ...Object.values(e.cle));
+      const ou = `WHERE ${Object.keys(e.cle).map((k) => `"${k}" = ?`).join(' AND ')}`;
+      if (estUneLigneDAvant0167(e.table, e.cle)) continue; // une part de maîtrise citée par sa clé d'avant la 0167 : ne se relit plus par cette clé (lib/lignes-d-avant-0167.mjs)
+      // une ligne de référence retirée de la base d'import par la cascade (elle cite une ligne créée par le site, ex. le Pugilat de grenat et sa
+      // Moufle du titan) n'y a plus de cellule à comparer
+      if (!ligne(imp, `SELECT 1 FROM "${e.table}" ${ou}`, ...Object.values(e.cle))) continue;
+      const actuelle = ligne(courante, `SELECT * FROM "${e.table}" ${ou}`, ...Object.values(e.cle));
       for (const c of Object.keys(e.apres)) {
         const chaine = ops.filter((o) => c in o.apres);
         // une colonne logique d'un lot ancien de mot_cle (libelle, description…) n'est plus une colonne depuis la migration 0136 : elle se défait sur
@@ -427,4 +433,29 @@ test('remettreDepuisLImport : une ligne supprimée revient telle qu’à l’imp
   assert.equal(remettreDepuisLImport(db, 'metier', { id }), 0, 'déjà là : rien');
   assert.throws(() => remettreDepuisLImport(db, 'metier', { id: 'metiers/absent-de-l-import' }), /absente de la base d'import/);
   assert.throws(() => remettreDepuisLImport(db, 'metier', { colonne_inconnue: 'x' }), /clé inconnue/);
+});
+
+test('defaireLeSite : une ligne de référence (trace source) qui cite une ligne créée par le site est retirée avec elle ; sans cette dépendance elle reste', (t) => {
+  const db = copieDImport(t);
+  const modele = ligne(db, 'SELECT * FROM arme ORDER BY id LIMIT 1');
+  const [magieA, magieB] = db.prepare('SELECT id FROM magie ORDER BY id LIMIT 2').all().map((m) => m.id);
+  const armeDuSite = 'ressources/armes#arme:essai:cascade-site';
+  const elementaire = (id, arme, magie) => ({ id, arme_id: arme, magie_id: magie, nom: 'Essai', deux_mains: 0, bonus_degats: 1, portee_min: null, portee_max: null,
+    effet_brut: 'Essai', capacite_nom: null, capacite_mode: null, capacite_texte: null, ordre: 1, remarque: null });
+  const liee = elementaire('essai#cascade-liee', armeDuSite, magieA);
+  const libre = elementaire('essai#cascade-libre', modele.id, magieB);
+  const LOT_SITE = '2026-11-01T10:00:00.000Z-cascade-site';
+  const LOT_SOURCE = '2026-11-02T10:00:00.000Z-cascade-source';
+  noter(db, { lot: LOT_SITE, rang: 1, faitLe: '2026-11-01T10:00:00Z', table: 'arme', cle: { id: armeDuSite }, operation: 'inserer', apres: { ...modele, id: armeDuSite, nom: 'Essai cascade', nom_cle: 'essai-cascade' } });
+  noter(db, { lot: LOT_SOURCE, rang: 1, faitLe: '2026-11-02T10:00:00Z', nature: 'source', table: 'arme_elementaire', cle: { id: liee.id }, operation: 'inserer', apres: liee });
+  noter(db, { lot: LOT_SOURCE, rang: 2, faitLe: '2026-11-02T10:00:00Z', nature: 'source', table: 'arme_elementaire_degats', cle: { arme_elementaire_id: liee.id, type_degats: 'frappe' }, operation: 'inserer',
+    apres: { arme_elementaire_id: liee.id, type_degats: 'frappe' } });
+  noter(db, { lot: LOT_SOURCE, rang: 3, faitLe: '2026-11-02T10:00:00Z', nature: 'source', table: 'arme_elementaire', cle: { id: libre.id }, operation: 'inserer', apres: libre });
+  assert.deepEqual(defaireLeSite(db), []);
+  const nombre = (table, ou, ...p) => db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${ou}`).get(...p).n;
+  assert.equal(nombre('arme', 'id = ?', armeDuSite), 0, 'l’arme créée par le site est défaite');
+  assert.equal(nombre('arme_elementaire', 'id = ?', liee.id), 0, 'la ligne de référence qui la cite part avec elle');
+  assert.equal(nombre('arme_elementaire_degats', 'arme_elementaire_id = ?', liee.id), 0, 'de proche en proche, jusqu’à ses propres dépendantes (table sans rowid)');
+  assert.equal(nombre('arme_elementaire', 'id = ?', libre.id), 1, 'une ligne de référence sans dépendance du site reste');
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });

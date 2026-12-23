@@ -52,6 +52,7 @@ test('niveau et catégorie déduits des lignes que le service écrit déjà (ser
     ['ERREUR maintenance : suivi du lancement : réseau', 'maintenance', 'erreur'],
     ['maintenance levée depuis la page (lot abc)', 'maintenance', 'info'],
     ['ERREUR GET /api/personnages/x/ : Error: boum\n    at traiter (api.mjs:1:1)', 'http', 'erreur'],
+    ['galerie : image ajoutée', 'fiches', 'info'],
     ['suppression du prétiré elfe-1', 'fiches', 'info'],
     ['création du prétiré elfe-1', 'fiches', 'info'],
     ['modification du prétiré elfe-1', 'fiches', 'info'],
@@ -166,6 +167,12 @@ test('les relèves réussies du journal, de la version de la base et de la maint
   // la version de la base (menu « DB » de la page Debug, toutes les 2 s) ; pas le contenu d'une table (relu quand elle change)
   assert.equal(estUneReleve('GET /api/debug/base/ 200 0 ms'), true);
   assert.equal(estUneReleve('GET /api/debug/base/ 503 1 ms'), false);
+  // une image de la galerie servie est une relève ; sa liste, un refus ou une écriture, non
+  assert.equal(estUneReleve('GET /api/galerie/portrait%3Aab/image/?v=ab 200 1 ms'), true);
+  assert.equal(estUneReleve('GET /api/galerie/x/vignette/ 304 1 ms'), true);
+  assert.equal(estUneReleve('GET /api/galerie/x/image/ 404 1 ms'), false);
+  assert.equal(estUneReleve('GET /api/galerie/ 200 1 ms'), false);
+  assert.equal(estUneReleve('PUT /api/galerie/x/ 200 1 ms'), false);
   assert.equal(estUneReleve('GET /api/debug/tables/metier/?limite=100 200 3 ms'), false);
   assert.equal(estUneReleve('GET /api/debug/tables/metier/ 304 1 ms'), false);
   assert.equal(estUneReleve('POST /api/maintenance/lever/ 200 4 ms'), false);

@@ -18,7 +18,7 @@
 #   --nouvelle-session     change le secret des sessions : toutes les sessions ouvertes (de cette instance) tombent
 #   --bot                  pose le jeton du BOT de l'application (R314) : saisi SANS écho (jamais en argument), il permet au service de revérifier le niveau de chaque
 #                          personne connectée, au plus toutes les 5 minutes, pendant sa session (rôle retiré ou donné, départ du serveur). Le bot se crée dans le portail développeur
-#                          Discord (la même application, onglet « Bot », « Reset Token » ; « Public Bot » décoché ; aucun intent privilégié requis) et se fait inviter sur le serveur
+#                          Discord (la même application, onglet « Bot », « Reset Token » ; « Public Bot » décoché ; « Server Members Intent » activé (R357 : rangs appliqués à la seconde)) et se fait inviter sur le serveur
 #                          par son administrateur (https://discord.com/oauth2/authorize?client_id=<identifiant de l'application>&scope=bot&permissions=0). Sans bot posé, le niveau
 #                          est fixé à la connexion et les sessions gardent leur niveau jusqu'à leur fin
 #   --sans-bot             retire le jeton du bot : plus de revérification (le réglage de la connexion reste)
@@ -133,11 +133,14 @@ appeler() { # arguments de la commande : le secret de l'application arrive sur l
 }
 ecrire_le_reglage() { # le contenu du fichier : posé atomiquement, root seul
   mkdir -p "$SECRETS"
-  chmod 700 "$SECRETS"
+  # déjà ouvert au groupe du service (service-droits.sh poser : 750) : ne pas le refermer
+  [ "$(stat -c %a "$SECRETS" 2>/dev/null)" = 750 ] || chmod 700 "$SECRETS"
   tmp=$SECRETS/.discord.json.$$
   printf '%s\n' "$1" > "$tmp"
   chmod 600 "$tmp"
   mv -f "$tmp" "$FICHIER"
+  # le service (utilisateur maverick-service, quand l'instance a migré : service-droits.sh) lit ce fichier par le groupe : 640 au lieu de 600
+  [ ! -f "$INSTANCE/service-droits.sh" ] || sh "$INSTANCE/service-droits.sh" secret "$FICHIER" || true
 }
 lire_la_sortie() { # sortie_de_la_commande → REGLAGE (variable globale)
   REGLAGE=$(printf '%s\n' "$1" | sed -n 's/^REGLAGE //p' | head -n 1)

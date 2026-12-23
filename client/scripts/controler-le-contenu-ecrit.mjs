@@ -41,19 +41,20 @@ export function controlerLaPR({ racine = RACINE_DU_DEPOT, cible, source, sha = '
   if ((!actif && !bascule2) || !['dev', 'master'].includes(cible)) return { actif, refus: [], fichiers: [], commits: [], migrations: [] };
   const base = git(racine, ['merge-base', `origin/${cible}`, sha]).trim();
   const fichiers = lignes(git(racine, ['diff', '--name-only', '--no-renames', base, sha]));
+  const supprimes = lignes(git(racine, ['diff', '--name-only', '--no-renames', '--diff-filter=D', base, sha]));
   const commits = [];
-  if (fichiers.some((f) => f.startsWith('data/rows/')) || (bascule2 && fichiers.includes(FICHIER_D_IDENTITE))) {
-    const brut = git(racine, ['log', `--format=%H${SEP}%an${SEP}%ae${SEP}%cn${SEP}%ce${SEP}%B${FIN}`, `${base}..${sha}`, '--', 'data/rows/', ...(bascule2 ? [FICHIER_D_IDENTITE] : [])]);
+  if (bascule2 && fichiers.includes(FICHIER_D_IDENTITE)) {
+    const brut = git(racine, ['log', `--format=%H${SEP}%an${SEP}%ae${SEP}%cn${SEP}%ce${SEP}%B${FIN}`, `${base}..${sha}`, '--', FICHIER_D_IDENTITE]);
     for (const bloc of brut.split(FIN).map((b) => b.replace(/^\n/, '')).filter(Boolean)) {
       const [h, auteur, courriel, commiteur, courrielCommiteur, message] = bloc.split(SEP);
-      // les fichiers du commit, comparés à son premier parent (une fusion porte alors tout ce qu'elle apporte : refusée si elle apporte data/rows/)
+      // les fichiers du commit, comparés à son premier parent (une fusion porte alors tout ce qu'elle apporte : refusée si elle apporte autre chose que l'identité du lot)
       const fichiersDuCommit = lignes(git(racine, ['diff', '--name-only', '--no-renames', `${h}^1`, h]));
       commits.push({ sha: h, auteur, courriel, commiteur, courrielCommiteur, message, fichiers: fichiersDuCommit });
     }
   }
   const ajoutees = lignes(git(racine, ['diff', '--name-only', '--no-renames', '--diff-filter=A', base, sha, '--', 'data/migrations/'])).filter((f) => f.endsWith('.sql'));
   const migrations = new Map(ajoutees.map((f) => [f.slice('data/migrations/'.length), git(racine, ['show', `${sha}:${f}`])]));
-  const r = controlerLeContenu({ actif, bascule2, cible, source, fichiers, commits, migrations });
+  const r = controlerLeContenu({ actif, bascule2, cible, source, fichiers, supprimes, commits, migrations });
   return { ...r, fichiers, commits: commits.map((c) => c.sha), migrations: [...migrations.keys()] };
 }
 

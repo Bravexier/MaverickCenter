@@ -1,25 +1,20 @@
 // L'annonce de l'encart « Notre prochaine rencontre IRL » sur l'accueil (table annonce, migration 0068 ; demande du propriétaire du 2026-10-18 : titre
 // fixe, « annonce modifiable sur le site de dev (mode modification), partie en production avec la mise à jour », « Aucune rencontre annoncée pour le
 // moment. » quand elle est vide) : le modèle de l'édition, le service (serveur/edition.mjs#ANNONCE : Markdown sûr, balises du glossaire en forme canonique,
-// vidée = NULL, 409 si elle a changé), le rejeu du journal, puis le rapatriement et la mise à jour sur data/rows (la note de version la range sous
-// « Guide › Découvrir », « Accueil › Notre prochaine rencontre IRL » ; un lot qui y ajoute du HTML brut est refusé). Chaque essai écrit dans sa propre copie de la base vivante et lit l'état avant
-// d'écrire (le site de dev a pu écrire une annonce).
+// vidée = NULL, 409 si elle a changé), le rejeu du journal, la note de version (rangée sous « Guide › Découvrir »). Chaque essai écrit dans sa propre copie de la base
+// vivante et lit l'état avant d'écrire (le site de dev a pu écrire une annonce).
 //   node --test test/serveur-edition-annonces.test.mjs
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { appliquerJournal } from '../scripts/db-appliquer-edition.mjs';
-import { appliquerMiseAJour, TEXTES_EN_MARKDOWN, verifierLot } from '../scripts/mise-a-jour-regles.mjs';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { rejouerLeJournal } from '../serveur/edition.mjs';
 import { lireTables } from '../serveur/notes-de-version.mjs';
 import { comparerBases } from '../src/lib/notes-de-version.mjs';
-import { chargerJournal, journalExporte } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { chargerAnnonce, contenuDeLAnnonce, empreinteDeLAnnonce } from '../src/lib/annonces.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { ENTITES, TABLES, typeDeTexte } from '../src/lib/edition-modele.mjs';
@@ -27,13 +22,10 @@ import { RESSOURCES } from '../src/lib/ressources.mjs';
 import { installerLePlan, LIENS_ET_RENCONTRE } from '../src/lib/livres.mjs';
 import { chargerPlanDesRegles } from '../src/lib/plan-des-regles-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
-import { copieDesRowsDeDepart, rowsDeDepart } from './aide-base-de-depart.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
-import { copieSansNoteEnAttente, versionALaRevision } from './aide-mise-a-jour.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
-const sansPython = spawnSync('python3', ['--version']).error ? 'python3 absent' : false;
 const ID = LIENS_ET_RENCONTRE.rencontre.annonce;
 
 const racine = dossierTemporaire('edition-annonces');
@@ -149,41 +141,6 @@ test('rejeu du journal (livraison) : l’annonce revient à l’identique, sans 
   assert.equal(bilan.conflits, 0);
   assert.deepEqual(chargerAnnonce(neuve, ID), chargerAnnonce(db, ID));
   neuve.close();
-});
-
-test('rapatriement et mise à jour sur data/rows : l’annonce part telle que sur le site de dev ; la note de version la range sous « Guide › Découvrir »', { skip: sansPython }, () => {
-  const { db, modifier } = nouvelle();
-  ok(modifier({ texte: 'Annonce **livrée** par la mise à jour.' }));
-  const journal = journalExporte(db);
-  const construire = (rows, nom) => {
-    const sortie = join(racine, `${nom}.db`);
-    const r = spawnSync(process.execPath, ['--no-warnings', join(RACINE, 'client', 'scripts', 'db-build.mjs'), '--out', sortie, '--rows', rows], { encoding: 'utf8' });
-    assert.equal(r.status, 0, r.stderr);
-    return new DatabaseSync(sortie, { readOnly: true });
-  };
-  // db:appliquer-edition
-  const rows = join(racine, 'rapatriement', 'rows');
-  copieDesRowsDeDepart(rows);
-  assert.deepEqual(appliquerJournal(journal, { rows }).conflits, []);
-  const appliquee = construire(rows, 'rapatriement');
-  assert.deepEqual(chargerAnnonce(appliquee, ID), chargerAnnonce(db, ID));
-  appliquee.close();
-  // « Effectuer la mise à jour »
-  const rowsMaj = copieSansNoteEnAttente(join(racine, 'mise-a-jour', 'rows'), { rows: rowsDeDepart(), versionProduction: versionALaRevision('HEAD') }).rows;
-  const lot = { format: 'maverick-mise-a-jour/1', id: '44444444-5555-6666-7777-888888888888', cree_le: '2026-10-18T08:00:00Z', version_dev: '0.3.59', version_cible: '0.4', texte: null, journal };
-  const maj = appliquerMiseAJour(lot, { rows: rowsMaj, reference: 'HEAD', date: '2026-10-18', versionDev: '0.3.59' });
-  assert.ok(maj.fichiers.includes('annonce.sql'), maj.fichiers.join(', '));
-  const majee = construire(rowsMaj, 'mise-a-jour');
-  assert.equal(chargerAnnonce(majee, ID).texte, 'Annonce **livrée** par la mise à jour.');
-  const note = majee.prepare("SELECT groupe, entite, champ FROM note_version_ligne WHERE domaine = 'guide' AND entite LIKE '%rencontre%'").all().map((l) => ({ ...l }));
-  assert.deepEqual(note, [{ groupe: 'Découvrir', entite: 'Accueil › Notre prochaine rencontre IRL', champ: 'Annonce' }], 'l’encart nommé à sa place, l’accueil');
-  majee.close();
-  // un lot figé qui ajoute du HTML brut à l'annonce : refusé avant tout rejeu
-  assert.deepEqual(TEXTES_EN_MARKDOWN.annonce.colonne, 'texte');
-  const sale = structuredClone(lot);
-  const m = sale.journal.lots.flatMap((l) => l.modifications).find((x) => x.table === 'annonce');
-  m.apres = { ...m.apres, texte: 'Du <script>alert(1)</script>' };
-  assert.throws(() => verifierLot(sale), /annonce prochaine-rencontre-irl/);
 });
 
 // La page Liens est supprimée le 2026-10-22 (« Supprimer la page ») ; l'encart, passé sous le texte de Bienvenue, est sur l'accueil depuis le

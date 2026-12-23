@@ -232,7 +232,7 @@ test('boucliers : la forme et, sous elle, les améliorations, la matière à cô
   // les améliorations : quatre cases chacune modifiable, coût en RO, coût en matériaux, AP supplémentaire, +1 cran de solidité (demande du propriétaire,
   // 2026-10-17) ; ni coût ni effet écrits
   const ameliorations = p.slice(p.indexOf('id="ameliorations-bouclier"'), p.indexOf('</table>', p.indexOf('id="ameliorations-bouclier"')));
-  assert.deepEqual([...ameliorations.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map((m) => m[1]), ['Niveau', 'Coût', 'Matériaux', 'AP', 'Solidité']);
+  assert.deepEqual([...ameliorations.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map((m) => m[1]), ['Niveau', 'Coût', 'Matériaux', 'Coût cumulé', 'AP', 'Solidité']);
   for (const x of armures.ameliorations.bouclier) {
     const l = ameliorations.slice(ameliorations.indexOf(`data-cible="bouclier" data-niveau="${x.niveau}"`), ameliorations.indexOf('</tr>', ameliorations.indexOf(`data-cible="bouclier" data-niveau="${x.niveau}"`)));
     for (const [colonne, rendu, attribut, valeur] of [
@@ -327,7 +327,7 @@ test('R165 (4) : sous les deux tableaux de matériaux, le double choix « Élém
   // les 56 armures, cachées (le script les lit), chacune son AP, son AM et ses effets écrits ; aucun prix
   const cachees = bloc.slice(bloc.indexOf('<div hidden data-armures-elementaires'));
   assert.match(cachees, new RegExp(`^<div hidden data-armures-elementaires data-solidite-base="${armures.elementaires.solidite_base}">`));
-  // valeurs figées admises : constante_equipement et armure_elementaire ne se modifient pas sur le site de dev (ni lib/edition-modele.mjs, ni le service)
+  // valeurs figées admises : regle_constante et armure_elementaire ne se modifient pas sur le site de dev (ni lib/edition-modele.mjs, ni le service)
   assert.equal(armures.elementaires.solidite_base, 4);
   const lues = [...cachees.matchAll(/<div class="pelem-armure" data-magie="([^"]+)" data-categorie="([^"]+)" data-ap="(\d+)" data-am="(\d+)">/g)];
   assert.equal(lues.length, 56);

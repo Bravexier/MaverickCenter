@@ -23,7 +23,7 @@ Les skills de zone et de sources cités ici se lisent directement (`.claude/skil
 
 - **Le Codex** :
   - ses parties « Les Civilisations » et « Temples/Cultes/Guildes » (pour les guildes et ordres), dans les pages `lore/…` de la base (`interroger-la-base` : `page` où `type` = `lore`) ;
-  - l'export brut `sources/raw/1tH-T9k-a3sADBtKWHxcuMcN94_VA8-Zo2BTzee9O7Tg.md` ;
+  - l'export brut, hors du dépôt : `git show 938c65b:sources/raw/1tH-T9k-a3sADBtKWHxcuMcN94_VA8-Zo2BTzee9O7Tg.md` ;
   - `docs/codex.md`, qui décrit le découpage et les parties ;
   - le skill `sources-codex`.
 - **Les races.** Leur histoire et leur présentation (`race_onglet`), `peuple` et `relation_peuple` : la case (ligne A, colonne B) dit comment A voit B (R12, vue `v_regard_peuple`).

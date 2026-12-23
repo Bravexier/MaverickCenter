@@ -105,11 +105,10 @@ function sansRepere(db, id) {
   db.prepare('DELETE FROM repere WHERE mot_cle_id = ?').run(id);
 }
 
-/** Une entité typée et sa page (même id) : `table` (metier, race, classe, capacite), ses colonnes en plus du nom ; `titre`, celui de la page. */
+/** Une entité typée et sa page (même id : la vue v_page_entite la rattache) : `table` (metier, race, classe, capacite), ses colonnes en plus du nom ; `titre`, celui de la page. */
 function poserElement(db, table, id, nom, { titre = nom, ...colonnes } = {}) {
   poserPageLisible(db, id, titre);
   inserer(db, table, { id, nom, ...colonnes });
-  inserer(db, 'page_entite', { entite_table: table, entite_id: id, page_id: id, principale: 1 });
   return id;
 }
 
@@ -138,15 +137,21 @@ export function poserOnglet(db, id, titre) {
 
 /** Une magie (sans page : le calcul lit son nom). */
 export function poserMagie(db, id, nom, { mot_cle_id = null } = {}) {
-  inserer(db, 'magie', { id, nom, mot_cle_id });
+  inserer(db, 'magie', { id, nom });
+  // le mot-clé d'une magie est celui de sa page (migration 0150) : la page de même id le porte, quand la base d'essai en a une
+  if (mot_cle_id !== null) {
+    if (!db.prepare('SELECT 1 FROM page WHERE id = ?').get(id)) poserPage(db, id, nom);
+    db.prepare('UPDATE page SET mot_cle_id = ? WHERE id = ?').run(mot_cle_id, id);
+  }
   return id;
 }
 
 /** Un sort de la magie `magieId`, de types `types` (codes de `type_sort`, écrits en libellé avec une majuscule). Rend son id. */
 export function poserSort(db, magieId, nom, { effets = null, types = ['attaque'] } = {}) {
   const id = `${magieId}#sort:${normalize(nom)}`;
-  inserer(db, 'sort', { id, magie_id: magieId, nom, nom_cle: normalize(nom), effets });
-  types.forEach((type, i) => inserer(db, 'sort_type', { sort_id: id, rang: i + 1, type, libelle: type[0].toUpperCase() + type.slice(1), origine: 'magies', source_ref: 'essai' }));
+  // la colonne « Type » du sort porte l'écriture de ses types (sort_type.libelle n'existe plus : migration 0178, lib/mots-cles-ancrage.mjs#libellesDesTypes la lit ici)
+  inserer(db, 'sort', { id, magie_id: magieId, nom, nom_cle: normalize(nom), effets, type_brut: types.map((t) => t[0].toUpperCase() + t.slice(1)).join(' / ') });
+  types.forEach((type, i) => inserer(db, 'sort_type', { sort_id: id, rang: i + 1, type, origine: 'magies', source_ref: 'essai' }));
   return id;
 }
 

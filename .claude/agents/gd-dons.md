@@ -21,7 +21,7 @@ Ton chef est `game-design` : il t'envoie un brief, tu lui rends ton rapport (`fo
 Les skills de zone et de sources cités ici se lisent directement (`.claude/skills/<nom>/SKILL.md`) : ils ne sont proposés qu'après la lecture d'un fichier de leur zone.
 
 - **La base** (`interroger-la-base`) :
-  - schéma §6 : `classe`, `specialite`, `capacite`, `classe_maitrise_arme`, `classe_maitrise_armure`, `classe_objet_depart`, vues `v_capacite_exclusive`, `v_classe_capacite`, `v_capacite_partagee` ;
+  - schéma §6 : `classe`, `specialite`, `capacite`, `classe_maitrise_arme`, `classe_maitrise_armure`, `classe_objet_depart`, vue `v_capacite_exclusive` ;
   - schéma §8 bis : `monstre*`, `monstre_capacite_commune`, `monstre_capacite_valeur`.
 - **La documentation** : `docs/content-guide.md` (« Pages de classe », « Dons de classe »), `docs/bestiaire.md`, et les skills `zone-classes` et `zone-bestiaire` pour ce que le site affiche.
 - **Les décisions** de ton domaine, entre autres :

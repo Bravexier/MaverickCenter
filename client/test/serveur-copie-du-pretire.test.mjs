@@ -48,10 +48,9 @@ function unPretire(db, nom = 'Prétiré d’essai') {
     actions_usage: [{ action_id: 'essai', restants: 1 }],
     entrainements: [{ rang: 1, texte: 'Une ligne d’entraînement' }],
     notes: 'Des notes du prétiré',
+    portrait: IMAGES.webp, portrait_x: 0.25, portrait_y: 0.75, portrait_zoom: 1.5,
   };
-  const id = enregistrerFiche(db, fiche).personnage.id;
-  db.prepare('UPDATE personnage SET portrait = ?, portrait_x = 0.25, portrait_y = 0.75, portrait_zoom = 1.5 WHERE id = ?').run(IMAGES.webp, id);
-  return id;
+  return enregistrerFiche(db, fiche).personnage.id;
 }
 
 function monde(t, { edition = false } = {}) {
@@ -150,11 +149,13 @@ test('R320 : la copie est privée — visible de son propriétaire et d’un Cr�
     assert.equal(m.appel('GET', `${ADRESSE}${id}/`, { de }).statut, 200, de);
     assert.ok(m.appel('GET', ADRESSE, { de }).corps.personnages.some((p) => p.id === id), `${de} : la liste la montre`);
   }
-  // le prétiré : même fiche (version comprise), même nature, toujours visible de tous (visiteur compris) et modifiable
+  // le prétiré : même fiche (version comprise), même nature, toujours visible de tous (visiteur compris) et modifiable du Créateur
   assert.deepEqual(m.lire(pretire), avant);
   assert.deepEqual([m.ligne(pretire).nature, m.ligne(pretire).proprietaire_id, m.ligne(pretire).visibilite], ['pretire', null, 'tous']);
   assert.equal(m.appel('GET', `${ADRESSE}${pretire}/`, { de: 'rien' }).statut, 200);
-  assert.equal(m.appel('PUT', `${ADRESSE}${pretire}/`, { de: 'rien', corps: { version: avant.version, surnom: 'Toujours modifiable' } }).statut, 200);
+  // R355 : la copie ne change pas les droits sur le prétiré, que seul un Créateur écrit
+  assert.equal(m.appel('PUT', `${ADRESSE}${pretire}/`, { de: 'a', corps: { version: avant.version, surnom: 'Pris' } }).statut, 403);
+  assert.equal(m.appel('PUT', `${ADRESSE}${pretire}/`, { de: 'createur', corps: { version: avant.version, surnom: 'Modifiable du Créateur' } }).statut, 200);
 });
 
 test('R320 : refus — fiche inconnue 404 ; fiche de joueur 400 (vue) ou 404 (non vue, sans dire qu’elle existe) ; sans niveau suffisant 403 avant tout ; rien n’est écrit', (t) => {
@@ -192,7 +193,7 @@ test('R320 : la copie est une seule transaction — une partie qui échoue n’�
   const lignesDeParties = () => Object.values(PARTIES_DE_FICHE).map((table) => m.db.prepare(`SELECT count(*) AS n FROM "${table}"`).get().n);
   const comptes = lignesDeParties();
   // la dernière partie lue échoue : les précédentes ont déjà été copiées
-  m.db.exec("CREATE TEMP TRIGGER essai_copie BEFORE INSERT ON personnage_inventaire WHEN NEW.nom = 'Corde' AND NEW.personnage_id <> (SELECT id FROM personnage WHERE nature = 'pretire') BEGIN SELECT RAISE(ABORT, 'refus d’essai'); END");
+  m.db.exec("CREATE TEMP TRIGGER essai_copie BEFORE INSERT ON personnage_objet WHEN NEW.nom = 'Corde' AND NEW.personnage_id <> (SELECT id FROM personnage WHERE nature = 'pretire') BEGIN SELECT RAISE(ABORT, 'refus d’essai'); END");
   assert.throws(() => copierUnPretire(m.db, pretire, appelantDe({ u: 'u-a', n: 'joueur' })), /refus d’essai/);
   m.db.exec('DROP TRIGGER essai_copie');
   assert.equal(m.total(), avant);
@@ -212,20 +213,21 @@ test('R320 : le journal dit la copie par identifiants, jamais un nom ; la copie 
   assert.deepEqual(evenements.map(([nom, c]) => [nom, c.detail]), [['fiche', { action: 'copie' }]]);
 });
 
-test('R320 et R310 (3) : sur le site de dev, seul le Créateur copie (201) ; le MJ, le Joueur, l’Observateur et le visiteur sont arrêtés par la porte (classe écriture) ; la clé de lecture est refusée', (t) => {
+test('R320 et R360 : sur le site de dev, le MJ et le Créateur copient (201) ; le Joueur, l’Observateur et le visiteur sont arrêtés par la porte (classe copie) ; la clé de lecture est refusée', (t) => {
   const m = monde(t, { edition: true });
   const pretire = unPretire(m.db);
   const avant = m.total();
   assert.equal(m.copier('createur', pretire).statut, 201);
+  assert.equal(m.copier('mj', pretire).statut, 201);
   // la porte du site de dev : un niveau trop bas est refusé avec le niveau requis, et rien n'est écrit
-  for (const de of ['mj', 'a', 'obs']) {
+  for (const de of ['a', 'obs']) {
     const r = m.copier(de, pretire);
-    assert.deepEqual([r.statut, r.corps.acces, r.corps.niveau_requis], [403, 'niveau', 'createur'], de);
+    assert.deepEqual([r.statut, r.corps.acces, r.corps.niveau_requis], [403, 'niveau', 'mj'], de);
   }
   assert.equal(m.copier('rien', pretire).corps.acces, 'connexion');
   assert.equal(m.copier('rien', pretire).statut, 401);
   // une clé de lecture n'écrit pas : refusée par la porte
   const cle = m.copier('cle', pretire);
   assert.equal(cle.statut, 403);
-  assert.equal(m.total(), avant + 1);
+  assert.equal(m.total(), avant + 2);
 });

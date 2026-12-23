@@ -1,5 +1,5 @@
 // `npm run db:extrait` (scripts/db-extrait.mjs ; lot 5 du chantier de la base de dev) : le téléchargement de l'extrait du contenu du site de dev, sa
-// vérification (empreinte du fichier, puis de chaque table), son écriture atomique dans un dossier ignoré par git, la clé de lecture facultative.
+// vérification (empreinte du fichier, puis de chaque table), son écriture atomique dans un dossier ignoré par git, la clé de lecture envoyée seulement si elle est donnée.
 // Sans réseau : le service de dev tourne en local, dans le test.
 //   node --test test/db-extrait.test.mjs
 import assert from 'node:assert/strict';
@@ -16,6 +16,7 @@ import {
 } from '../scripts/db-extrait.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { poserUnPretire } from './aide-pretire-d-essai.mjs';
 import { SENTINELLES, marquesDesFiches } from './aide-fiches-sentinelles.mjs';
 
 const REGLES = cheminBase({ sansExemples: false });
@@ -28,8 +29,7 @@ async function serviceDeDev(t, options = {}) {
   copyFileSync(REGLES, regles);
   const s = await demarrerService({ regles, dossier: join(racine, 'dev'), port: 0, intervalle: 0, edition: true, journal: () => {}, tipeee: false, metriques: false, ...options });
   t.after(() => s.arreter());
-  const creee = await fetch(`${s.url}/api/personnages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom: SENTINELLES.pretire }) });
-  assert.equal(creee.status, 201);
+  poserUnPretire(join(racine, 'dev'), { nom: SENTINELLES.pretire });
   return { s, racine };
 }
 
@@ -83,7 +83,7 @@ test('télécharge l’extrait du site de dev, le vérifie et l’écrit avec so
   assert.ok(troisieme.meta.modifications_versees >= 1);
   const apres = new DatabaseSync(join(dossier, FICHIER), { readOnly: true });
   try {
-    assert.ok(apres.prepare("SELECT 1 FROM historique_modification WHERE table_nom = 'metier' AND version IS NULL").get(), 'la saisie récente est dans l’historique');
+    assert.ok(apres.prepare("SELECT 1 FROM historique_modification h JOIN historique_lot l ON l.lot_id = h.lot_id WHERE h.table_nom = 'metier' AND l.version IS NULL").get(), 'la saisie récente est dans l’historique');
   } finally {
     apres.close();
   }

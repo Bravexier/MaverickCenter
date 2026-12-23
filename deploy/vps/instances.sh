@@ -79,14 +79,23 @@ poser "$TEST/.env" MAVERICK_DOSSIER_MAINTENANCE "$NORMAL/maintenance"
 # Métriques (docs/serveur.md, « Métriques et volume ») : un dossier PARTAGÉ, sur le modèle de celui de la maintenance, monté dans le conteneur
 # « serveur » des deux instances (docker-compose.yml) ; chacune n'y écrit QUE sa base (prod.db, dev.db : deux jeux de données séparés, décision du
 # propriétaire du 2026-10-15), et le site de dev y lit aussi celle de la production pour la page Debug. Hors de db/ : l'installateur de test, qui
-# peut y copier la base de la production sur demande, ne les copie ni ne les efface. Le service tourne en root dans son conteneur (node:22-alpine, pas de « user: ») :
-# root:root 755 lui suffit, comme pour db/.
+# peut y copier la base de la production sur demande, ne les copie ni ne les efface. Ces dossiers sont à root à leur création : le service y écrit en root tant que l'instance n'a pas migré, et sous
+# l'utilisateur maverick-service ensuite (« sudo sh <instance>/service-droits.sh poser », qui les lui donne : installateur/README.md).
 mkdir -p "$NORMAL/metriques"
 chmod 755 "$NORMAL/metriques"
 poser "$NORMAL/.env" MAVERICK_INSTANCE prod
 poser "$TEST/.env" MAVERICK_INSTANCE dev
 poser "$NORMAL/.env" MAVERICK_DOSSIER_METRIQUES "$NORMAL/metriques"
 poser "$TEST/.env" MAVERICK_DOSSIER_METRIQUES "$NORMAL/metriques"
+# Paramètres communs aux deux sites (docs/serveur.md, « Paramètres communs ») : le dossier parametres/ du serveur normal est monté dans les deux services, en
+# lecture-écriture pour le site de dev (MAVERICK_PARAMETRES_OPTION vide) et en lecture seule pour la production (option par défaut). Le service écrit dedans un
+# fichier temporaire puis le renomme : le dossier doit appartenir à l'utilisateur du service du site de dev (root aujourd'hui, 755).
+if [ -L "$NORMAL/parametres" ] || { [ -e "$NORMAL/parametres" ] && [ ! -d "$NORMAL/parametres" ]; }; then echo "$NORMAL/parametres n'est pas un dossier ordinaire : refus" >&2; exit 1; fi
+mkdir -p "$NORMAL/parametres"
+chmod 755 "$NORMAL/parametres"
+poser "$NORMAL/.env" MAVERICK_DOSSIER_PARAMETRES "$NORMAL/parametres"
+poser "$TEST/.env" MAVERICK_DOSSIER_PARAMETRES "$NORMAL/parametres"
+poser "$TEST/.env" MAVERICK_PARAMETRES_OPTION ""
 # Contenu de la production (docs/serveur.md, « Mise à jour (site de dev) ») : le serveur de test monte le site du serveur normal en lecture seule
 # (docker-compose.yml) pour comparer ses règles à ce que la production publie.
 poser "$TEST/.env" MAVERICK_DOSSIER_PRODUCTION "$NORMAL/site"

@@ -11,8 +11,8 @@ import { PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS } from './corps-composants.mjs';
 import { liensDesValeursFermees } from './mots-cles-des-valeurs.mjs';
 import { cleDeMateriau } from './materiaux-couleurs.mjs';
 import { prixEnRo } from './arme-champs.mjs';
-import { coutDeLaPiece, coutParClasseDuBouclier } from './armure-champs.mjs';
-import { defenseDeLaCombinaison, defenseDuBouclier, prixDeLArmure, prixDuBouclier, typeDeLaCombinaison } from './armure-forge.mjs';
+import { coutDeLaPiece, coutParClasseDuBouclier, totalDesAmeliorationsDeProtection } from './armure-champs.mjs';
+import { defenseDeLaCombinaison, defenseDuBouclier, prixDeLArmure, prixDuBouclier, totalDeLArmureElementaire, typeDeLaCombinaison } from './armure-forge.mjs';
 import { POIDS_DES_ARMURES, valeurDuPoids } from './fiche-format.mjs';
 
 export { PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS };
@@ -37,7 +37,7 @@ const lignes = (db, sql, ...p) => db.prepare(sql).all(...p).map((l) => ({ ...l }
 /**
  * Les entrées des calculs de la décision R207 (1), E6 (« D'après les matériaux (+ cout de fabrication pour le prix) »), lues dans la base :
  *   ro          : la valeur du RO en RF (monnaie 'ro', non modifiable : R61) ;
- *   unites      : constante_equipement 'armure.unites_par_materiau' (6 : R93, migration 0105) ;
+ *   unites      : regle_constante 'armure.unites_par_materiau' (6 : R93, migration 0105) ;
  *   fabrication : le coût de « Armure Complète » (armure_emplacement 'armure-complete', cout_rf), en RO ; null s'il n'a pas de montant ;
  *   materiauxArmure : Map ressource_id → { type, ap, am, prix } (materiau_armure ; prix : celui de la ressource, page Composants, R62, en RO) ;
  *   materiauxBouclier : Map ressource_id → { ap, am, prix } (materiau_bouclier ; prix de la ressource, en RO) ;
@@ -46,15 +46,15 @@ const lignes = (db, sql, ...p) => db.prepare(sql).all(...p).map((l) => ({ ...l }
 export function entreesDesCalculs(db) {
   const ro = db.prepare("SELECT valeur_rf FROM monnaie WHERE id = 'ro'").get()?.valeur_rf;
   if (!ro) throw new Error('monnaie « ro » absente de la base');
-  const unites = db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'armure.unites_par_materiau'").get();
-  if (!unites) throw new Error('constante_equipement « armure.unites_par_materiau » absente de la base');
+  const unites = db.prepare("SELECT valeur FROM regle_constante WHERE id = 'armure.unites_par_materiau'").get();
+  if (!unites) throw new Error('regle_constante « armure.unites_par_materiau » absente de la base');
   const enRo = (rf) => (rf === null || rf === undefined ? null : rf / ro);
   const fabrication = db.prepare('SELECT cout_rf FROM armure_emplacement WHERE id = ?').get(FABRICATION_DE_L_ARMURE);
   return {
     ro,
     unites: unites.valeur,
     fabrication: enRo(fabrication?.cout_rf),
-    materiauxArmure: new Map(db.prepare('SELECT m.ressource_id, m.type, m.ap, m.am, r.prix_rf FROM materiau_armure m JOIN ressource r ON r.id = m.ressource_id').all()
+    materiauxArmure: new Map(db.prepare('SELECT m.ressource_id, t.type, m.ap, m.am, r.prix_rf FROM materiau_armure m JOIN ressource r ON r.id = m.ressource_id JOIN materiau t ON t.ressource_id = m.ressource_id').all()
       .map((m) => [m.ressource_id, { type: m.type, ap: m.ap, am: m.am, prix: enRo(m.prix_rf) }])),
     materiauxBouclier: new Map(db.prepare('SELECT m.ressource_id, m.ap, m.am, r.prix_rf FROM materiau_bouclier m JOIN ressource r ON r.id = m.ressource_id').all()
       .map((m) => [m.ressource_id, { ap: m.ap, am: m.am, prix: enRo(m.prix_rf) }])),
@@ -153,11 +153,11 @@ export const poidsDeBouclier = (db) => lignes(db, 'SELECT * FROM bouclier_poids 
  *                     R207 (1), E6 : valeursCalculees, égal à `prix`, que le service recalcule quand un matériau ou la fabrication change) ;
  *   particulieres   : les armures particulières (vêtements, cottes de mailles, armure montagne, armures de familiers) ;
  *   fabricationDeLArmure, fabricationDuBouclier : les lignes « Armure Complète » et « Bouclier » du tableau FABRICATION (armure_emplacement) ;
- *   unitesParMateriau : constante_equipement 'armure.unites_par_materiau' (6 : R93), les unités de chaque matériau d'une armure ;
+ *   unitesParMateriau : regle_constante 'armure.unites_par_materiau' (6 : R93), les unités de chaque matériau d'une armure ;
  *   ameliorations   : { armure: [...], bouclier: [...], armure_elementaire: [...] } (amelioration_equipement, par niveau, toutes ses colonnes : pour une
  *                     armure élémentaire, +1 à +5, cout_brut tel qu'écrit, cout_gemmes et cout_gemmes_qualite — « commune », « raffinee », « parfaite » —
  *                     ou cout_pieces_elementaires, effet_brut, bonus_ap, bonus_am, bonus_cran ; décision R165 (2) : coût cumulé, effet de la ligne) ;
- *                     totaux : { armure, bouclier, armure_elementaire } (amelioration_total ; vide dans la source pour l'armure élémentaire) ;
+ *                     totaux : { armure, bouclier, armure_elementaire } (calculés des niveaux, R380 ; celui de l'armure élémentaire aussi, R398) ;
  *   elementaires    : les armures élémentaires (décision R165 : une armure transformée par une pièce élémentaire devient celle de sa magie et de son poids,
  *                     sans prix) : { poids (POIDS_DES_ARMURES : « Vêtement », « Léger », « Intermédiaire », « Lourd »), magies (les 14 magies des
  *                     colonnes de l'onglet, dans leur ordre — Sang, Arcane… Ombre —, jamais le Potentiel Illimité : [{ id, nom, ordre, gemme ({ id, nom },
@@ -177,13 +177,14 @@ export const poidsDeBouclier = (db) => lignes(db, 'SELECT * FROM bouclier_poids 
  */
 export function chargerArmures(db) {
   const materiau = ({ nom, prix_ressource, description, type_materiau, ...ligne }) => ({
-    ligne, cle: cleDeMateriau(ligne.ressource_id), nom, type: type_materiau ?? ligne.type ?? 'Autres', prix: prix_ressource ?? ligne.prix_brut ?? null,
+    ligne, cle: cleDeMateriau(ligne.ressource_id), nom, type: type_materiau ?? ligne.type ?? 'Autres', prix: prix_ressource ?? null,
     description: description ?? null,
   });
-  // les unités de chaque matériau d'une armure (constante_equipement 'armure.unites_par_materiau' : R93, R207 (1))
+  // les unités de chaque matériau d'une armure (regle_constante 'armure.unites_par_materiau' : R93, R207 (1))
   const { unites } = entreesDesCalculs(db);
-  const materiaux = lignes(db, `SELECT m.*, r.nom, r.prix_brut AS prix_ressource, r.description, t.type AS type_materiau FROM materiau_armure m
-    JOIN ressource r ON r.id = m.ressource_id LEFT JOIN materiau t ON t.ressource_id = m.ressource_id ORDER BY m.ordre`).map(materiau)
+  // le type et l'ordre d'un matériau d'armure sont ceux de son matériau et de sa ressource (migration 0151 : materiau_armure.type et .ordre retirées)
+  const materiaux = lignes(db, `SELECT m.*, t.type, r.ordre, r.nom, r.prix_brut AS prix_ressource, r.description, t.type AS type_materiau FROM materiau_armure m
+    JOIN ressource r ON r.id = m.ressource_id LEFT JOIN materiau t ON t.ressource_id = m.ressource_id ORDER BY r.ordre`).map(materiau)
     .map((m) => {
       const ro = prixEnRo(m.prix);
       return { ...m, prix_armure: ro === null ? null : Math.round(unites * ro * 100) / 100 };
@@ -197,7 +198,8 @@ export function chargerArmures(db) {
     .map((a) => ({ ...a, m1: cleDeMateriau(a.materiau_ligne_id), m2: cleDeMateriau(a.materiau_colonne_id), prix_calcule: calculees.get(a.id)?.prix ?? null }));
   const particulieres = armures.filter((a) => a.sorte === 'particuliere');
   const ameliorations = (cible) => lignes(db, 'SELECT * FROM amelioration_equipement WHERE cible = ? ORDER BY niveau', cible);
-  const total = (cible) => db.prepare('SELECT total_brut FROM amelioration_total WHERE cible = ?').get(cible)?.total_brut ?? null;
+  // le total se calcule des niveaux (R380 ; la vue v_amelioration_total en donne la somme) ; celui de l'armure élémentaire s'affiche aussi (R398)
+  const total = (cible) => (cible === 'armure_elementaire' ? totalDeLArmureElementaire(ameliorations(cible)) : totalDesAmeliorationsDeProtection(cible, ameliorations(cible)));
   // les armures élémentaires (décision R165), par magie (armure_elementaire.ordre : l'ordre des colonnes de l'onglet) puis par poids
   const effetsElementaires = new Map();
   for (const e of lignes(db, 'SELECT armure_elementaire_id, texte FROM armure_elementaire_effet ORDER BY armure_elementaire_id, rang')) {
@@ -211,8 +213,8 @@ export function chargerArmures(db) {
     FROM armure_elementaire e JOIN magie m ON m.id = e.magie_id LEFT JOIN gemme g ON g.magie_id = m.id LEFT JOIN ressource r ON r.id = g.ressource_id
     GROUP BY m.id ORDER BY min(e.ordre), m.ordre`)
     .map(({ gemme_id, gemme_nom, ...m }) => ({ ...m, gemme: gemme_id ? { id: gemme_id, nom: gemme_nom } : null }));
-  const solidite = db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'piece_elementaire.solidite_base'").get();
-  if (!solidite) throw new Error('constante_equipement « piece_elementaire.solidite_base » absente de la base');
+  const solidite = db.prepare("SELECT valeur FROM regle_constante WHERE id = 'piece_elementaire.solidite_base'").get();
+  if (!solidite) throw new Error('regle_constante « piece_elementaire.solidite_base » absente de la base');
   const matieres = lignes(db, `SELECT m.*, r.nom, r.prix_brut AS prix_ressource, r.description, t.type AS type_materiau FROM materiau_bouclier m
     JOIN ressource r ON r.id = m.ressource_id LEFT JOIN materiau t ON t.ressource_id = m.ressource_id ORDER BY m.ordre`).map(materiau);
   const ordreDesMatieres = new Map(matieres.map((m, i) => [m.ligne.ressource_id, i]));

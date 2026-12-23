@@ -25,10 +25,10 @@ a.mot-cle[data-bulle] { cursor: pointer; }
 
 /* la couleur d'un mot-clé coloré */
 :is(.mot-cle, .mot-cle-definition)[class*='couleur-'] { --mot-cle-texte: color-mix(in srgb, var(--couleur) 40%, #000); }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) :is(.mot-cle, .mot-cle-definition)[class*='couleur-'] { --mot-cle-texte: color-mix(in srgb, var(--couleur) 55%, #fff); }
 }
-:root[data-theme="dark"] :is(.mot-cle, .mot-cle-definition)[class*='couleur-'] { --mot-cle-texte: color-mix(in srgb, var(--couleur) 55%, #fff); }
+@media screen { :root[data-theme="dark"] :is(.mot-cle, .mot-cle-definition)[class*='couleur-'] { --mot-cle-texte: color-mix(in srgb, var(--couleur) 55%, #fff); } }
 .mot-cle[class*='couleur-'], .mot-cle-definition[class*='couleur-'] > .mot-cle-definition__nom { color: var(--mot-cle-texte); }
 .mot-cle[class*='couleur-']:focus-visible { outline-color: var(--couleur); }
 /* la tuile du mode complet : un fond pâle et un filet de la couleur, dans le fil du texte (sur plusieurs lignes, chaque morceau garde son habillage) */

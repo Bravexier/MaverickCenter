@@ -190,6 +190,27 @@ sudo sh /srv/maverick-center/gel.sh lever                                       
   l'échéance. Un fichier illisible tient le gel 2 h au plus. Sans fichier, rien ne change. Détail : `docs/serveur.md`, « Bascule 2 : préparation ».
 - Il ne touche ni la base, ni le service, ni le fichier `GELER` (celui-ci suspend les mises à jour automatiques).
 
+## Le service sous un utilisateur du système (`service-droits.sh`, les deux instances)
+
+Le conteneur `serveur` ne tourne plus en root : sous l'utilisateur système `maverick-service` (créé par le geste, le même pour les deux instances car
+`metriques/`, `maintenance/` et `paquets/` sont partagés), sans aucune capacité (`cap_drop: ALL`, plus de `cap_add`). Son identifiant vient du `.env` de l'instance
+(`MAVERICK_SERVICE_UID`, `MAVERICK_SERVICE_GID`) : tant qu'il n'y est pas, le service tourne en root comme avant, et rien ne casse à la livraison du nouveau
+`docker-compose.yml`. Le geste, après une installation qui a livré ce fichier **aux deux instances** (il refuse, sans rien changer, si l'autre instance n'a pas
+encore `service-droits.sh`) : une seule commande suffit, car les dossiers partagés ne peuvent pas être au service d'une instance et à root pour l'autre ; `poser` et `retour`
+arrêtent, changent et relancent donc les deux instances ensemble (`etat` signale deux instances qui ne sont pas dans le même état) :
+
+```
+sudo sh /srv/maverick-center/service-droits.sh poser          # arrête le service, lui donne ses dossiers, lit secrets/ par le groupe, pose le .env, relance
+sudo sh /srv/maverick-center/service-droits.sh etat           # « Service : utilisateur N, groupe N »
+sudo sh /srv/maverick-center/service-droits.sh retour         # le contraire : dossiers rendus à root, variables retirées, service relancé en root
+```
+
+`poser` se relance sans danger (il ne change aucun mode de `db/`). `--sans-relance` pose tout sauf l'arrêt et la relance. Les scripts de root qui écrivent ensuite
+dans un dossier du service (l'installateur : copie de la base de la production et essai de structure ; `activer.sh` : retour automatique de la base ; `bascule.sh` :
+restauration, dossier des paquets ; l'atelier : `atelier/depot/` ; `acces.sh` et `discord.sh` : le secret en 640) appellent `service-droits.sh rendre` ou `secret`,
+sans effet tant que l'instance n'a pas migré ; de même les dossiers de travail des répétitions (`repetition-prod.sh`, `repetition-bascule-2.sh`) et `controle-demenagement.sh`. Un fichier de secrets déposé à la main (jeton GitHub) se rend lisible par `sudo sh <instance>/service-droits.sh secret <fichier>`.
+Les dossiers `paquets/` et `parametres/` ne sont donnés au service que là où le `.env` les monte en lecture-écriture (`MAVERICK_PAQUETS_OPTION=` vide).
+
 ## Activer un kit avec son paquet (`activer.sh`, production)
 
 `activer.sh` et `activation-conteneur.sh` sont livrés à la racine de la **production** (remplacés à chaque installation ; jamais dans l'instance de test). **Éteint par défaut** : sans
@@ -219,8 +240,37 @@ sudo bash /srv/maverick-center/activer.sh --correctif      # correctif urgent : 
   `== IMPOSSIBLE : …`. Le rapport est dans `activation/rapport.json` et laissé dans `paquets/activation.json`, où la page Mise à jour du site de dev le lit.
 - **Reprise après un refus** (« GitHub a livré, la production a refusé ») : un refus ou un retour automatique de `activer.sh` écrit son rapport (`activation/rapport.json`, laissé dans `paquets/activation.json`), que la page Mise à jour du site de dev lit (`activation_production` : l'état, les raisons, le geste) ; la production garde son site et sa base. Un refus de l'installateur, ou `activer.sh` « impossible » (code 2), n'écrit aucun rapport : la raison est dans la sortie de l'installateur (`installation.log`, `mise-a-jour.log`). On corrige la cause (paquet absent : refaire « Effectuer la mise à jour » sur le site de dev ; place ou mémoire : les libérer ; `maverick-site` ou droits : `sudo sh /srv/maverick-center/mise-a-jour.sh --force`), puis : `sudo bash /srv/maverick-center/activer.sh --reprendre` (avec `--correctif` après un correctif urgent) ; ou on attend la livraison suivante, que l'installateur active à son tour.
 - **Réglages** : `activation/reglages.env` (à root : `MEMOIRE_MAX_KO`, `BESOIN_KO`, `DISQUE_MIN_KO`, `DELAI_S`, `CPUS`, `GOOGLE_CLIENT_ID`), relus champ par champ.
+- **Le dossier partagé `parametres/`** (R358) : celui du serveur normal, monté sur `/parametres` dans les deux services (`MAVERICK_DOSSIER_PARAMETRES` dans les deux `.env`, posé par `deploy/vps/instances.sh`), en lecture-écriture pour le site de dev (`MAVERICK_PARAMETRES_OPTION=` vide dans son `.env`), en lecture seule pour la production. Il porte `parametres.json`, écrit par la page Paramètres du site de dev ; le service du site de dev doit pouvoir y créer un fichier (propriétaire et droits : `docs/serveur.md`, « Paramètres communs »). Absent, la production garde ses valeurs par défaut.
 - **Le dossier partagé `paquets/`** : celui de la production, monté dans les deux services (`MAVERICK_DOSSIER_PAQUETS` dans le `.env` du site de dev). `bascule.sh poser-bascule-2` le crée
   et pose `db/bascule-2` (« La base source du site de dev »).
+
+### Synchronisation des fiches de la production vers le site de dev (R405)
+
+À la **toute fin** d'une activation réussie (après la bascule, le gel levé et le rapport ; entre les deux sens de la copie de la galerie, ci-dessous), `activer.sh` recopie les fiches de personnages de la production (prétirés compris) sur le site
+de dev (`client/scripts/synchro-fiches.mjs` du kit, dans un conteneur sans réseau, sur une copie `sqlite3 -readonly .backup` de la base de la production). Règles : la production écrase
+toujours une fiche qu'elle a ; une fiche qu'elle a supprimée est effacée du dev si le dev l'avait reçue d'elle ; une fiche créée sur le dev, jamais passée par la production, n'est jamais
+touchée. Détail, collisions et trace : `docs/serveur.md`, « Synchronisation des fiches de la production ».
+- **Sans objet** si `<dev>/db/vivante.db` n'existe pas. **Un échec ne défait ni ne bloque jamais l'activation** : un avertissement `ATTENTION …` est affiché juste avant `== PASSEE`, avec la commande
+  de relance.
+- **Relancer seule** (n'active rien, ne pose pas le gel, n'écrit aucun rapport d'activation ; mêmes préalables que l'activation : root, kit posé, verrou) :
+  `sudo bash /srv/maverick-center/activer.sh --synchro-fiches`. Pour voir sans rien écrire : `--synchro-fiches --a-blanc` (même rapport, transaction annulée).
+- **Ce que la synchronisation des fiches écrit, et seulement dans `<dev>/db/`** : la base vivante du dev (une transaction, `BEGIN IMMEDIATE` avec 10 s d'attente : le service du dev peut tourner), la trace
+  `synchro-fiches-prod.json` (les identifiants des fiches reçues de la production), et `sauvegardes-synchro/` (copie `VACUUM INTO` de la base du dev avant chaque synchro, les 3 dernières).
+- **Retour à l'état d'avant** : arrêter le service du dev, remettre `sauvegardes-synchro/vivante-<date>.db` en place de `vivante.db`, et supprimer ou remettre `synchro-fiches-prod.json`.
+
+### Copie de la galerie des images entre les deux sites (R450)
+
+À la même fin d'activation, `activer.sh` copie la galerie des images dans les deux sens (`client/scripts/synchro-galerie.mjs` du kit) : **du site de dev vers la production**, puis les fiches
+(ci-dessus), puis **de la production vers le site de dev**. Pour chaque image, le tag le plus récent l'emporte, et de même la décision de modération (flou, retrait, suppression) ; une
+image déposée sur un site après sa suppression totale sur l'autre reste. Une suppression totale retire aussi le portrait des fiches de l'arrivée (jamais d'une fiche détachée) ; le bestiaire n'est jamais écrit (contenu : il passe par le paquet).
+- Chaque sens : un conteneur sans réseau, kit en lecture seule, une copie `sqlite3 -readonly .backup` de la base de départ, et **seul le `db/` d'arrivée monté**, sous le propriétaire de sa base.
+- **Ce qui est écrit** : la base vivante d'arrivée (une transaction, `BEGIN IMMEDIATE` avec 10 s d'attente : le service peut tourner) ; et, avant d'écrire en production, une copie datée de sa base
+  dans `activation/sauvegardes-galerie/` (root, dossier 700, les 3 dernières ; sans elle, rien n'est écrit).
+- **Sans objet** (code 0) si une des deux instances n'a pas de base, ou pas encore les tables de la galerie. **Un échec ne défait ni ne bloque jamais l'activation** ni les copies suivantes : un
+  avertissement `ATTENTION …` donne la commande de relance.
+- **Relancer seule** (les deux sens, sans les fiches ; mêmes préalables) : `sudo bash /srv/maverick-center/activer.sh --synchro-galerie`, `--synchro-galerie --a-blanc` pour voir sans rien écrire.
+- **Retour à l'état d'avant, en production** : arrêter le service, remettre `activation/sauvegardes-galerie/vivante-<date>-<pid>.db` en place de `db/vivante.db` (avec le propriétaire d'origine).
+  Elle précède la copie, pas ce qui a été saisi depuis : à ne faire qu'aussitôt.
 
 ## Le marqueur de la bascule 2 (`db/bascule-2`, `bascule.sh`)
 

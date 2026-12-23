@@ -115,8 +115,11 @@ test('garde-fou 10 : les modifications en attente sont versées dans l’histori
   db.prepare(`INSERT INTO modification (lot_id, rang, table_nom, cle, operation, avant, apres, etat, detail)
     VALUES ('lot-en-conflit', 1, 'metier', '{"id":"metiers/ailleurs"}', 'modifier', '{"bonus_brut":"a"}', '{"bonus_brut":"b"}', 'conflit', 'les règles ont changé')`).run();
   const avant = db.prepare('SELECT count(*) AS n FROM historique_modification').get().n;
+  const lotsAvant = db.prepare('SELECT count(*) AS n FROM historique_lot').get().n;
   const enAttente = db.prepare("SELECT count(*) AS n FROM modification WHERE lot_id = ?").get(lot).n;
   assert.ok(enAttente >= 1);
+  const journalDeLaSource = () => db.prepare('SELECT count(*) AS n, sum(length(avant) + length(apres)) AS t FROM modification').get();
+  const journalAvant = { ...journalDeLaSource() };
 
   const sortie = join(base, 'sortie.db');
   const meta = fabriquerExtrait({ source: join(base, 'vivante.db'), destination: sortie });
@@ -124,11 +127,18 @@ test('garde-fou 10 : les modifications en attente sont versées dans l’histori
   try {
     const versees = extrait.prepare('SELECT * FROM historique_modification WHERE lot_id = ? ORDER BY rang').all(lot);
     assert.equal(versees.length, enAttente);
-    assert.ok(versees.every((h) => h.version === null), 'rapatriées à la main : aucune version ne les a livrées');
+    assert.equal(extrait.prepare('SELECT version FROM historique_lot WHERE lot_id = ?').get(lot).version, null, 'versé dans l’extrait : aucune version ne l’a livré');
+    assert.equal(extrait.prepare('SELECT count(*) AS n FROM historique_lot WHERE lot_id = ?').get(lot).n, 1, 'un en-tête par lot, pas par ligne');
     assert.ok(versees.some((h) => h.table_nom === 'metier' && JSON.parse(h.cle).id === metier && h.operation === 'inserer'));
     assert.equal(extrait.prepare('SELECT count(*) AS n FROM historique_modification').get().n, avant + enAttente);
     assert.equal(extrait.prepare("SELECT count(*) AS n FROM historique_modification WHERE lot_id = 'lot-en-conflit'").get().n, 0);
+    assert.equal(extrait.prepare("SELECT count(*) AS n FROM historique_lot WHERE lot_id = 'lot-en-conflit'").get().n, 0, 'un lot en conflit n’est pas versé, en-tête compris');
     assert.equal(meta.modifications_versees, enAttente);
+    // la source n'est pas écrite : son journal est intact (même nombre et mêmes textes) et son historique n'a pas bougé
+    assert.deepEqual({ ...journalDeLaSource() }, journalAvant, 'la table modification de la source est intacte');
+    assert.equal(db.prepare('SELECT count(*) AS n FROM historique_lot').get().n, lotsAvant);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM historique_modification').get().n, avant);
+    assert.equal(extrait.prepare('SELECT count(*) AS n FROM historique_lot').get().n, lotsAvant + 1, 'un en-tête de plus : celui du lot versé');
     // sans auteur : historique_modification n'en a pas, le journal est vide, et l'identifiant du compte n'est nulle part
     assert.ok(!extrait.prepare('PRAGMA table_info(historique_modification)').all().some((c) => /auteur/.test(c.name)));
     for (const table of ['modification_lot', 'modification', 'note_version_brouillon']) assert.equal(extrait.prepare(`SELECT count(*) AS n FROM "${table}"`).get().n, 0, table);
@@ -150,7 +160,7 @@ test('nature des traces (0127) : l’historique de l’extrait reprend la nature
   fabriquerExtrait({ source: join(base, 'vivante.db'), destination: sortie });
   const extrait = new DatabaseSync(sortie, { readOnly: true });
   try {
-    const natures = (lot) => extrait.prepare('SELECT DISTINCT nature, decision FROM historique_modification WHERE lot_id = ?').all(lot).map((n) => ({ ...n }));
+    const natures = (lot) => extrait.prepare('SELECT nature, decision FROM historique_lot WHERE lot_id = ?').all(lot).map((n) => ({ ...n }));
     assert.deepEqual(natures(saisie), [{ nature: 'saisie', decision: null }]);
     assert.deepEqual(natures(decision), [{ nature: 'decision', decision: 'R275' }]);
   } finally {

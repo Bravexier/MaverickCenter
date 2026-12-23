@@ -1,6 +1,6 @@
 // Sens d'une modification sur la page « Mise à jour » : amélioration (vert), affaiblissement (rouge) ou neutre (gris), d'après les critères du
 // propriétaire (docs/decisions-regles.md, R29) et rien d'autre :
-//   amélioration : coût réduit (le chakra, ou le coût secondaire d'une même ressource : décision R105), portée augmentée, zone augmentée, D/S/B
+//   amélioration : coût réduit (le chakra, ou le coût secondaire d'une même ressource : décision R105), portée augmentée, zone augmentée, D/S
 //   augmentés (comparés par leur moyenne), nombre de tours augmenté, effet secondaire ajouté, plus d'utilisations (dons), plus de santé ou de chakra ;
 //   affaiblissement : l'inverse.
 // Tout le reste est neutre : barrière, vitesses, type, mode (IC, imparable…), forme de zone ou nature de portée changée (et les expressions de NM
@@ -24,7 +24,7 @@ const CASES_DE_SORT = { cout_brut: 'cout', portee_brut: 'portee', zone_brut: 'zo
 /** Colonnes entières où « plus » est une amélioration (« Plus de santé ou de chakra = vert ») ; la barrière et les vitesses n'y sont pas. */
 const ENTIERS_PLUS_EST_MIEUX = new Set([
   'classe.sante_depart', 'classe.chakra_depart',
-  'race_onglet.sante_depart', 'race_onglet.chakra_depart',
+  'race.sante_depart', 'race.chakra_depart',
   'magie.sante_offerte', 'magie.chakra_offert',
 ]);
 
@@ -89,7 +89,7 @@ function sensDeLaZone(avant, apres) {
   return a.zone_forme === b.zone_forme && a.zone_taille !== null && b.zone_taille !== null ? comparer(a.zone_taille, b.zone_taille) : NEUTRE;
 }
 
-/** D/S/B : deux cases lues, même effet (queue), même signe, même unité (% ou non), moyenne plus grande en valeur absolue = amélioration. */
+/** D/S : deux cases lues, même effet (queue), même signe, même unité (% ou non), moyenne plus grande en valeur absolue = amélioration. */
 function sensDesDegats(avant, apres) {
   const a = analyserDegats(avant);
   const b = analyserDegats(apres);
@@ -115,7 +115,7 @@ function sensDuCoutSecondaire(avant, apres) {
 }
 
 /**
- * Les deux valeurs de base sont-elles de même nature (même ressource, portée chiffrée, même forme de zone, même effet de D/S/B) ? Sinon, leurs
+ * Les deux valeurs de base sont-elles de même nature (même ressource, portée chiffrée, même forme de zone, même effet de D/S) ? Sinon, leurs
  * expressions de NM ne se comparent pas : un NM accroché à une autre forme de zone ou à un autre effet fait partie du changement de nature (neutre).
  */
 const MEME_NATURE = {
@@ -150,7 +150,7 @@ function incrementEntier(e) {
 /**
  * Ce qu'une expression de NM ajoute à chaque niveau, dans une unité comparable (null : pas de comparaison), orienté pour que « plus » soit
  * toujours une amélioration : coût, incrément entier changé de signe (coût qui baisse par NM = amélioration) ; portée, zone, durée : incrément
- * entier ; D/S/B : dés de même face ou nombre (même suffixe, AP, AM…), multiplié par le signe de la valeur de base (« -6 dégâts magiques (-2/NM) » :
+ * entier ; D/S : dés de même face ou nombre (même suffixe, AP, AM…), multiplié par le signe de la valeur de base (« -6 dégâts magiques (-2/NM) » :
  * une réduction qui grandit). Le pas (« /NM » ou « /3NM ») fait partie de l'unité : rien n'est calculé d'un pas à l'autre.
  */
 function valeurParNm(champ, e, signeDeBase) {
@@ -296,7 +296,7 @@ function partiesDesEffets(avant, apres) {
 
 // --- Entrée -------------------------------------------------------------------------------------------------------------------------------------
 
-/** Une case courte de sort (coût, portée, zone, D/S/B) : la valeur de base, puis chaque expression de NM qui change. */
+/** Une case courte de sort (coût, portée, zone, D/S) : la valeur de base, puis chaque expression de NM qui change. */
 function partiesDUneCaseCourte(champ, avant, apres) {
   const parties = [];
   const baseAvant = sansExpressionsNM(avant);
@@ -326,7 +326,7 @@ function sensDuTypeDeDon(avant, apres) {
  * ([{ partie: 'valeur' | 'nm', avant, apres, sens }], seulement les morceaux qui changent) et vaut null ailleurs, ou quand aucun morceau ne change.
  * Le sens d'une case de sort est celui de ses morceaux non neutres s'ils sont d'accord, sinon neutre (Flash, coût « 6 » → « 8 (-1/NM) » : valeur
  * affaiblie, NM ajouté qui baisse le coût, donc neutre).
- * @param {string} table nom de la table (sort, capacite, classe, race_onglet, magie…)
+ * @param {string} table nom de la table (sort, capacite, classe, race, magie…)
  * @param {string} colonne nom de la colonne
  * @param {string | number | null} avant valeur brute avant la modification
  * @param {string | number | null} apres valeur brute après

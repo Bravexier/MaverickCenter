@@ -3,7 +3,7 @@
 // et écouteurs (EventTarget de Node), et les sélecteurs dont ces scripts se servent — « li », « #id », « .classe », « [attr] », « [attr="valeur"] »,
 // leurs combinaisons sans espace, le descendant « a b », la liste « a, b » (une valeur d'attribut peut porter espaces et virgules :
 // test/aide-faux-dom.test.mjs) et « :scope > … » (les enfants directs, dans querySelectorAll) ; un attribut se compare entier (« = ») ou par son
-// contenu (« *= », « ^= », « $= »). `innerHTML`, `outerHTML` et `insertAdjacentHTML` lisent le HTML avec parse5 (le lecteur HTML de
+// contenu (« *= », « ^= », « $= ») ; « :not(…) » en fin de sélecteur. `innerHTML`, `outerHTML` et `insertAdjacentHTML` lisent le HTML avec parse5 (le lecteur HTML de
 // hast-util-from-html, dépendance de @astrojs/markdown-remark, le processeur Markdown du site), comme un navigateur le ferait ; `innerHTML` relu écrit
 // un HTML simple (attributs entre guillemets doubles, texte échappé). `domVivant(document)` y ajoute ce qu'un script qui suit la page emploie
 // (src/scripts/edition/mots-cles-vivants.mjs, test/mots-cles-vivants.test.mjs) : createTreeWalker (les nœuds de texte), NodeFilter et MutationObserver
@@ -278,6 +278,10 @@ export class Element extends EventTarget {
       for (let e = this.parentElement; e && reste.length; e = e.parentElement) if (e.correspond(reste.at(-1))) reste = reste.slice(0, -1);
       return reste.length === 0;
     }
+    // « x:not(y) » : x, sans être y ; une valeur d'attribut sans guillemets (« [type=range] ») vaut la même entre guillemets
+    const nie = selecteur.trim().match(/^(.+):not\(([^()]+)\)$/);
+    if (nie) return this.correspond(nie[1]) && !this.correspond(nie[2]);
+    selecteur = selecteur.replace(/\[([\w-]+)([*^$]?)=([\w-]+)\]/g, '[$1$2="$3"]');
     const m = selecteur.trim().match(/^([a-z][a-z0-9]*)?((?:#[\w-]+|\.[\w-]+|\[[\w-]+(?:[*^$]?="[^"]*")?\])*)$/);
     if (!m) throw new Error(`sélecteur non pris en charge : ${selecteur}`);
     if (m[1] && this.tagName !== m[1].toUpperCase()) return false;

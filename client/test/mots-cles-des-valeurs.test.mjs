@@ -15,7 +15,7 @@ import { cheminBase, ouvrirBase } from '../src/lib/donnees.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
 import { chargerMagies } from '../src/lib/magies-db.mjs';
 import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
-import { lienDeLaMagie, lienDuTypeDeDegats, liensDesValeursFermees } from '../src/lib/mots-cles-des-valeurs.mjs';
+import { lienDeLaCaracteristique, lienDeLaCompetence, lienDeLaMagie, lienDuTypeDeDegats, liensDesValeursFermees } from '../src/lib/mots-cles-des-valeurs.mjs';
 import { htmlDeLaCible, htmlDeLaDefenseDeCreature } from '../src/lib/valeurs-fermees-rendu.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
@@ -33,7 +33,7 @@ function verifierLeLien(lien, id, quoi) {
 }
 
 test('une magie : son mot-clé (id, clé, libellé, définition, couleur) et son nom court en texte ; null sans mot-clé', () => {
-  const magies = db.prepare('SELECT id, nom, mot_cle_id FROM magie ORDER BY id').all();
+  const magies = db.prepare('SELECT m.id, m.nom, p.mot_cle_id FROM magie m LEFT JOIN page p ON p.id = m.id ORDER BY m.id').all();
   assert.deepEqual(Object.keys(liens.magies).sort(), magies.map((m) => m.id), 'chaque magie a sa clé');
   assert.ok(magies.some((m) => m.mot_cle_id !== null), 'des magies liées');
   for (const g of magies) {
@@ -115,7 +115,7 @@ test('chaque module de lecture rend les liens de la base (une seule résolution)
 });
 
 test('chaque valeur fermée des colonnes de type de dégâts de la base a un type_degats (donc un lien, ou null)', () => {
-  for (const [table, colonne] of [['arme_degats', 'type_degats'], ['arme_elementaire_type_degats', 'type_degats'], ['armure_degats', 'type_degats'],
+  for (const [table, colonne] of [['arme_degats', 'type_degats'], ['arme_elementaire_degats', 'type_degats'], ['armure_degats', 'type_degats'],
     ['personnage_arme', 'type_degats_choisi'], ['magie_resistance', 'cible_physique'], ['invocation_resistance', 'cible_degat'],
     ['creature_capacite_resistance', 'cible_degat'], ['creature_attaque_type', 'type']]) {
     const valeurs = db.prepare(`SELECT DISTINCT "${colonne}" AS v FROM "${table}" WHERE "${colonne}" IS NOT NULL`).all().map((r) => r.v);
@@ -126,12 +126,15 @@ test('chaque valeur fermée des colonnes de type de dégâts de la base a un typ
 test('la résolution suit la base courante : mot-clé renommé ou recoloré, magie sans mot-clé ; une base d’avant la migration 0125 : aucun lien', () => {
   const b = new DatabaseSync(':memory:');
   b.exec(`CREATE TABLE mot_cle (id INTEGER PRIMARY KEY, cle TEXT, libelle TEXT, description TEXT, couleur TEXT, url TEXT, icone TEXT);
-    CREATE TABLE magie (id TEXT PRIMARY KEY, nom TEXT, ordre INTEGER);`);
-  assert.deepEqual(liensDesValeursFermees(b), { degats: {}, magies: {} }, 'sans la colonne ni la table');
-  b.exec(`ALTER TABLE magie ADD COLUMN mot_cle_id INTEGER;
+    CREATE TABLE magie (id TEXT PRIMARY KEY, nom TEXT, ordre INTEGER);
+    CREATE TABLE page (id TEXT PRIMARY KEY, titre TEXT);`);
+  assert.deepEqual(liensDesValeursFermees(b), { degats: {}, magies: {}, caracteristiques: {}, competences: {} }, 'sans la colonne ni la table');
+  // le mot-clé d'une magie est celui de sa page (migration 0150)
+  b.exec(`ALTER TABLE page ADD COLUMN mot_cle_id INTEGER;
     CREATE TABLE type_degats (id TEXT PRIMARY KEY, mot_cle_id INTEGER, magie_id TEXT);
     INSERT INTO mot_cle VALUES (7, 'magie-du-feu', 'Magie du Feu', 'Définition.', 'rouge', '/magies/feu/', NULL), (8, 'taille', 'Taille', NULL, NULL, NULL, NULL);
-    INSERT INTO magie VALUES ('m/feu', 'Feu', 1, 7), ('m/vide', 'Vide', 2, NULL);
+    INSERT INTO magie VALUES ('m/feu', 'Feu', 1), ('m/vide', 'Vide', 2);
+    INSERT INTO page VALUES ('m/feu', 'Feu', 7), ('m/vide', 'Vide', NULL);
     INSERT INTO type_degats VALUES ('taille', 8, NULL), ('feu', NULL, 'm/feu'), ('physique', NULL, NULL), ('eau', NULL, 'm/vide');`);
   let l = liensDesValeursFermees(b);
   assert.equal(l.magies['m/feu'].libelle, 'Magie du Feu');
@@ -161,13 +164,9 @@ test('bestiaire : les cibles et les magies d’une créature se lient par identi
       assert.equal(noms.get(x.cible_magie_id), x.cible, `${l.id} : cible_magie_id est la magie citée`);
       cibles += 1;
     }
-    for (const d of l.defensesParMagie) {
-      assert.deepEqual(d.resisteCibles.map((c) => c.nom), d.resiste, `${l.id} : mêmes cibles, même ordre`);
-      assert.deepEqual(d.vulnerableCibles.map((c) => c.nom), d.vulnerable);
-      for (const c of [...d.resisteCibles, ...d.vulnerableCibles].filter((x) => x.cible_type === 'magie')) {
-        assert.equal(noms.get(c.cible_magie_id), c.nom, `${l.id} : l'id de la cible est celui de sa magie`);
-        cibles += 1;
-      }
+    for (const c of (l.defensesElementaires?.paliers ?? []).flatMap((x) => x.cibles).filter((x) => x.cible_type === 'magie')) {
+      assert.equal(noms.get(c.cible_magie_id), c.nom, `${l.id} : l'id de la cible est celui de sa magie`);
+      cibles += 1;
     }
   }
   assert.ok(cibles > 0, 'des cibles de magie dans les créatures invoquées');
@@ -194,4 +193,45 @@ test('une cible de créature se lie par son identifiant, pas par son nom ; un no
   assert.equal(htmlDeLaCible({ nom: lien.texte, cible_type: 'magie', cible_magie_id: id, cible_degat: null }, null), lien.texte, 'sans liens : nu');
   const defense = { sens: 'resistance', cible_type: 'magie', cible_magie_id: id, cible: lien.texte, libelle: `Résistance : ${lien.texte}` };
   assert.equal(htmlDeLaDefenseDeCreature(defense, liens), `Résistance : ${attendu}`);
+});
+
+test('une caractéristique et une compétence : leur mot-clé (texte null : la page garde son libellé) ; null sans mot-clé (migration 0142)', () => {
+  for (const [table, cle, lienDe] of [['caracteristique', 'caracteristiques', lienDeLaCaracteristique], ['competence', 'competences', lienDeLaCompetence]]) {
+    const lignes = db.prepare(`SELECT id, mot_cle_id FROM ${table} ORDER BY id`).all();
+    assert.ok(lignes.length > 0, `des ${cle}`);
+    assert.deepEqual(Object.keys(liens[cle]).sort(), lignes.map((l) => l.id).sort(), `chaque ${table} a sa clé`);
+    for (const l of lignes) {
+      const lien = lienDe(liens, l.id);
+      if (l.mot_cle_id === null) { assert.equal(lien, null, `${l.id} : sans mot-clé, sans lien`); continue; }
+      verifierLeLien(lien, l.mot_cle_id, l.id);
+      assert.equal(lien.texte, null, `${l.id} : la page garde son libellé`);
+      assert.equal(lien.magie_id, null);
+    }
+    assert.equal(lienDe(liens, 'inconnu'), null);
+    assert.equal(lienDe(null, 'x'), null);
+  }
+});
+
+test('caractéristiques et compétences : lien sans définition, lien retiré, base sans la colonne (avant 0142) : objets vides', () => {
+  const b = new DatabaseSync(':memory:');
+  b.exec(`CREATE TABLE mot_cle (id INTEGER PRIMARY KEY, cle TEXT, libelle TEXT, description TEXT, couleur TEXT, url TEXT, icone TEXT);
+    CREATE TABLE caracteristique (id TEXT PRIMARY KEY);
+    CREATE TABLE competence (id TEXT PRIMARY KEY);
+    INSERT INTO caracteristique VALUES ('c1'); INSERT INTO competence VALUES ('k1'), ('k2');`);
+  assert.deepEqual(liensDesValeursFermees(b), { degats: {}, magies: {}, caracteristiques: {}, competences: {} }, 'sans la colonne : objets vides');
+  b.exec(`ALTER TABLE caracteristique ADD COLUMN mot_cle_id INTEGER; ALTER TABLE competence ADD COLUMN mot_cle_id INTEGER;
+    INSERT INTO mot_cle VALUES (5, 'force', 'Force', NULL, NULL, NULL, NULL), (6, 'arc', 'Arc', 'Définition.', 'rouge', NULL, NULL);
+    UPDATE caracteristique SET mot_cle_id = 5; UPDATE competence SET mot_cle_id = 6 WHERE id = 'k1';`);
+  const l = liensDesValeursFermees(b);
+  assert.equal(l.caracteristiques.c1.cle, 'force');
+  assert.equal(l.caracteristiques.c1.description, '', 'sans définition : vide, le lien existe');
+  assert.equal(l.caracteristiques.c1.texte, null);
+  assert.equal(l.competences.k1.libelle, 'Arc');
+  assert.equal(l.competences.k1.description, 'Définition.');
+  assert.equal(l.competences.k2, null, 'sans mot-clé : null');
+  assert.deepEqual(l.magies, {});
+  assert.deepEqual(l.degats, {});
+  b.exec('UPDATE competence SET mot_cle_id = 99 WHERE id = \'k2\'');
+  assert.equal(liensDesValeursFermees(b).competences.k2, null, 'un mot-clé disparu : null');
+  b.close();
 });

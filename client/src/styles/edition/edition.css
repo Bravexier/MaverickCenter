@@ -34,8 +34,7 @@
 .ed-crayon svg { width: 1.45rem; height: 1.45rem; }
 .ed-crayon[aria-pressed='true'] { color: var(--surface); background: var(--accent); }
 .ed-crayon:focus-visible,
-.ed-confirmer:focus-visible,
-.ed-journal:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.ed-confirmer:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 .ed-confirmer {
   display: inline-flex;
   align-items: center;
@@ -49,16 +48,6 @@
 .ed-confirmer[hidden] { display: none; }
 .ed-confirmer:disabled { opacity: 0.6; cursor: progress; }
 .ed-confirmer svg { width: 1.1rem; height: 1.1rem; }
-.ed-journal {
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  padding: 0.15rem 0.6rem;
-  text-decoration: none;
-}
-.ed-journal[hidden] { display: none; }
 
 /* Champs : en mode modification, chaque champ modifiable est encadré et remplacé par sa saisie */
 body.ed-mode [data-ed] { outline: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; border-radius: var(--radius-xxs); }
@@ -261,6 +250,12 @@ body.ed-glisse-en-cours, body.ed-glisse-en-cours * { cursor: grabbing !important
 .ed-page-nouvelle dt { font-weight: 600; color: var(--muted); }
 .ed-page-nouvelle dd { margin: 0; }
 
+/* téléphone : le crayon n'est plus au milieu du bord droit, où il couvrait le coin de l'en-tête d'une page (magie, race) et le texte ; il se pose en bas à droite, plus petit, au-dessus
+   de la zone du pouce ; le bloc ne couvre que sa propre hauteur (la barre de texte, fixe, ne dépend pas de lui) */
+@media screen and (max-width: 47.9375rem) {
+  .ed-cote { top: auto; right: 0.75rem; bottom: calc(0.75rem + env(safe-area-inset-bottom)); }
+  .ed-crayon { width: 2.75rem; height: 2.75rem; }
+}
 @media print {
   .ed-cote, .ed-annonce { display: none !important; }
 }
@@ -331,7 +326,7 @@ body.ed-glisse-en-cours, body.ed-glisse-en-cours * { cursor: grabbing !important
 }
 .ed-barre-guide button:hover, .ed-barre-guide button:focus-visible { border-color: var(--accent); }
 .ed-barre-guide .ed-gras { font-weight: 800; }
-.ed-barre-guide .ed-italique { font-style: italic; font-family: Georgia, serif; }
+.ed-barre-guide .ed-italique { font-style: italic; font-family: var(--police-texte); }
 .ed-barre-guide .ed-barre { text-decoration: line-through; }
 /* le choix d'une couleur d'une case ou d'un onglet : celui des mots-clés du glossaire (liste des couleurs du site et cercle : editeur.mjs#controleDeCouleur), en plus petit */
 .ed-barre-guide .ed-couleur-choix { flex-wrap: nowrap; gap: 0.25rem; }

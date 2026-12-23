@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { enregistrer as enregistrerSansRoute, rejouerLeJournal } from '../serveur/edition.mjs';
-import { chargerJournal, journalExporte } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { prixEnRf } from '../src/lib/composants-champs.mjs';
 import {
   PAGE_DE_L_INVENTAIRE, PAGE_DES_ACCESSOIRES, PAGE_DES_ARMURES, PAGE_DES_BATONS, PAGE_DES_BOUCLIERS, PAGE_DES_INGREDIENTS,
@@ -27,10 +27,10 @@ let compteur = 0;
 // peut supprimer
 const vivante = () => ouvrirBaseVivante(preparerBaseVivante({ regles: cheminDImport({ garder: lotsAvant('0105') }), dossier: join(racine, `b${(compteur += 1)}`) }).chemin);
 const db = vivante();
-const service = { base: () => db, etat: () => ({}), edition: true };
+const service = { base: () => db, etat: () => ({}), edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } };
 const enregistrer = (operations, base = db) =>
   traiter({ methode: 'POST', chemin: '/api/edition/', entetes: { 'content-type': 'application/json' }, corps: JSON.stringify({ page: 'ressources/composants/', operations }) },
-    base === db ? service : { base: () => base, etat: () => ({}), edition: true });
+    base === db ? service : { base: () => base, etat: () => ({}), edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } });
 const ligne = (sql, ...p) => db.prepare(sql).get(...p);
 const corps = (id, base = db) => base.prepare('SELECT corps_md FROM page WHERE id = ?').get(id).corps_md;
 const lignesDe = (id, base = db) => corps(id, base).split('\n');
@@ -98,13 +98,13 @@ test('matériau : prix et description dans les tableaux des armures et des boucl
 
 test('ingrédient : type et affinité refont type, majeur et affinité (créée si nouvelle) ; sa ligne de la liste d’ingrédients suit', () => {
   // un amplificateur (majeur à l'import ; le site de dev peut changer son type)
-  const i = ligne("SELECT r.nom, i.* FROM ingredient_alchimie i JOIN ressource r ON r.id = i.ressource_id WHERE i.categorie = 'amplificateur' ORDER BY i.majeur DESC, i.ressource_id LIMIT 1");
+  const i = ligne("SELECT r.nom, i.* FROM ingredient_alchimie i JOIN ressource r ON r.id = i.ressource_id WHERE lower(r.section) = 'amplificateur' ORDER BY i.majeur DESC, i.ressource_id LIMIT 1");
   ok(enregistrer([{ op: 'modifier', table: 'ingredient_alchimie', cle: { ressource_id: i.ressource_id }, valeurs: { type_brut: 'Baie (majeur)', affinite_brut: 'Vitesse + Santé + Coma' } }]));
   const apres = ligne('SELECT * FROM ingredient_alchimie WHERE ressource_id = ?', i.ressource_id);
   assert.deepEqual([apres.type, apres.majeur, apres.affinite_id], ['Baie', 1, 'coma+sante+vitesse']);
   assert.equal(ligne("SELECT libelle FROM affinite WHERE id = 'coma+sante+vitesse'").libelle, 'Vitesse + Santé + Coma');
   assert.ok(lignesDe(PAGE_DES_INGREDIENTS).includes(`| ${i.nom} | Baie (majeur) | Vitesse + Santé + Coma |`));
-  const catalyseur = ligne("SELECT ressource_id FROM ingredient_alchimie WHERE categorie = 'catalyseur' LIMIT 1");
+  const catalyseur = ligne("SELECT i.ressource_id FROM ingredient_alchimie i JOIN ressource r ON r.id = i.ressource_id WHERE lower(r.section) = 'catalyseur' LIMIT 1");
   assert.equal(enregistrer([{ op: 'modifier', table: 'ingredient_alchimie', cle: catalyseur, valeurs: { type_brut: 'Fruit (majeur)' } }]).statut, 400, 'seul un amplificateur est majeur');
 });
 
@@ -158,10 +158,12 @@ test('composant créé à la fin de son tableau (ligne de l’onglet), puis supp
   const cree2 = appel('POST', '/api/personnages/', { ...ficheVide(`Témoin ${process.pid}`), inventaire: [{ rang: 1, nom, quantite: 2, ressource_id: id }] });
   assert.equal(cree2.statut, 201, JSON.stringify(cree2.corps));
   const fiche = cree2.corps.personnage.id;
+  // (0183, R89 : le nom reste écrit sur la fiche, même quand c'est celui du catalogue)
+  assert.equal(ligne("SELECT nom FROM personnage_objet WHERE personnage_id = ? AND lieu = 'sac'", fiche).nom, nom);
   ok(enregistrer([{ op: 'supprimer', entite: 'composant', cle: { id } }]));
   assert.equal(ligne('SELECT 1 FROM ressource WHERE id = ?', id), undefined);
   assert.ok(!lignesDe(PAGE_DE_L_INVENTAIRE).includes(`| ${nom} | 3 RO | Une corde. |`));
-  assert.deepEqual({ ...ligne('SELECT nom, quantite, ressource_id FROM personnage_inventaire WHERE personnage_id = ?', fiche) }, { nom, quantite: 2, ressource_id: null });
+  assert.deepEqual({ ...ligne('SELECT nom, quantite, ressource_id FROM personnage_objet WHERE personnage_id = ? AND lieu = \'sac\'', fiche) }, { nom, quantite: 2, ressource_id: null });
   // décision R60 : une note datée le dit (« objet supprimé de la base, veuillez la mettre à jour »)
   assert.match(ligne('SELECT notes FROM personnage WHERE id = ?', fiche).notes, new RegExp(`l’objet « ${nom} » \\(inventaire\\) a été supprimé de la base ; il reste dans la fiche sous son nom : veuillez la mettre à jour\\.`));
 });
@@ -188,10 +190,11 @@ function magieDEssai(base) {
   const slug = `essai-r160-${process.pid}`;
   const id = `magies/${slug}`;
   const nom = `Magie d’essai ${process.pid}`;
-  copier('page', { ...base.prepare('SELECT * FROM page WHERE id = ?').get(POTENTIEL_ILLIMITE), id, slug, titre: nom, titre_cle: `magie-d-essai-${process.pid}` });
+  copier('page', { ...base.prepare('SELECT * FROM page WHERE id = ?').get(POTENTIEL_ILLIMITE), id, slug, titre: nom, titre_cle: `magie-d-essai-${process.pid}`,
+    mot_cle_id: null, // un mot-clé par page (index unique de page.mot_cle_id ; celui d'une magie est celui de sa page, migration 0150) : la copie n'a pas celui du Potentiel Illimité
+  });
   copier('magie', {
     ...base.prepare('SELECT * FROM magie WHERE id = ?').get(POTENTIEL_ILLIMITE), id, nom, nom_cle: `magie-d-essai-${process.pid}`,
-    mot_cle_id: null, // un mot-clé par magie (index unique magie_mot_cle, migration 0125) : la copie n'a pas celui du Potentiel Illimité
     ordre: base.prepare('SELECT max(ordre) AS m FROM magie').get().m + 1,
   });
   return id;
@@ -240,7 +243,7 @@ test('gemme et bois créés pour une magie qui n’en a pas (jamais le Potentiel
     ok(enr([{ op: 'modifier', table: 'gemme', cle: { ressource_id: idG }, valeurs: { prix_parfaite_brut: '90 RO' } }]));
     assert.equal(lire('SELECT prix_parfaite_rf FROM gemme WHERE ressource_id = ?', idG).prix_parfaite_rf, 9000);
     // le rejeu refait la gemme et le bois créés (et le prix modifié)
-    const tables = ['ressource', 'gemme', 'bois', 'page_entite'];
+    const tables = ['ressource', 'gemme', 'bois', 'v_page_entite'];
     rejouerSurUneBaseNeuve(base, tables);
     ok(enr([
       { op: 'supprimer', entite: 'gemme', cle: { ressource_id: idG } },
@@ -252,6 +255,24 @@ test('gemme et bois créés pour une magie qui n’en a pas (jamais le Potentiel
   } finally {
     base.close();
   }
+});
+
+test('ingrédient (0176, R366) : la saisie écrit la clé de l’affinité ; le type et l’affinité se rendent des colonnes typées (une affinité de magie : le nom de sa magie)', () => {
+  // le type et l'affinité écrits ne sont plus stockés : sur une base d'avant la 0176, rien à éprouver ici
+  if (db.prepare("SELECT 1 FROM pragma_table_info('ingredient_alchimie') WHERE name = 'type_brut'").get()) return;
+  const rendu = (id) => ligne('SELECT type_brut, affinite_brut FROM v_ingredient_alchimie WHERE ressource_id = ?', id);
+  const i = ligne("SELECT i.ressource_id FROM ingredient_alchimie i JOIN ressource r ON r.id = i.ressource_id WHERE lower(r.section) = 'essence' ORDER BY i.ressource_id LIMIT 1");
+  const composee = ligne("SELECT id, libelle FROM affinite WHERE magie_id IS NULL AND nb_composantes = 2 ORDER BY id LIMIT 1");
+  const inverse = composee.libelle.split(' + ').reverse().join(' + ');
+  ok(enregistrer([{ op: 'modifier', table: 'ingredient_alchimie', cle: i, valeurs: { affinite_brut: inverse } }]));
+  assert.equal(ligne('SELECT affinite_id FROM ingredient_alchimie WHERE ressource_id = ?', i.ressource_id).affinite_id, composee.id, 'les composantes, dans n’importe quel ordre');
+  assert.equal(rendu(i.ressource_id).affinite_brut, composee.libelle, 'le libellé de l’affinité, pas la saisie');
+  const magie = ligne('SELECT a.id, m.nom FROM affinite a JOIN magie m ON m.id = a.magie_id ORDER BY a.id LIMIT 1');
+  ok(enregistrer([{ op: 'modifier', table: 'ingredient_alchimie', cle: i, valeurs: { affinite_brut: magie.nom } }]));
+  assert.equal(ligne('SELECT affinite_id FROM ingredient_alchimie WHERE ressource_id = ?', i.ressource_id).affinite_id, magie.id);
+  assert.equal(ligne('SELECT libelle FROM affinite WHERE id = ?', magie.id).libelle, null, 'une affinité de magie n’écrit pas son nom');
+  assert.equal(rendu(i.ressource_id).affinite_brut, magie.nom);
+  assert.equal(rendu(i.ressource_id).type_brut, ligne('SELECT type FROM ingredient_alchimie WHERE ressource_id = ?', i.ressource_id).type, 'une essence n’est pas majeure');
 });
 
 test('ingrédient créé à la fin de sa catégorie (sa ligne de la liste d’ingrédients), puis supprimé', () => {
@@ -283,7 +304,7 @@ test('OBJETS_AU_CATALOGUE : exactement les tables des fiches qui citent une ress
   const base = vivante();
   const r = base.prepare("SELECT id, nom FROM ressource WHERE page_id = ? AND section = 'AUTRES' ORDER BY id LIMIT 1").get(PAGE_DE_L_INVENTAIRE);
   const cree = traiter({ methode: 'POST', chemin: '/api/personnages/', entetes: { 'content-type': 'application/json' },
-    corps: JSON.stringify({ ...ficheVide(`Témoin ${process.pid}`), inventaire: [{ rang: 1, nom: r.nom, quantite: 1, ressource_id: r.id }] }) }, { base: () => base, etat: () => ({}), edition: true });
+    corps: JSON.stringify({ ...ficheVide(`Témoin ${process.pid}`), inventaire: [{ rang: 1, nom: r.nom, quantite: 1, ressource_id: r.id }] }) }, { base: () => base, etat: () => ({}), edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } });
   assert.equal(cree.statut, 201, JSON.stringify(cree.corps));
   const fiche = cree.corps.personnage.id;
   base.exec('PRAGMA foreign_keys = OFF');
@@ -292,7 +313,7 @@ test('OBJETS_AU_CATALOGUE : exactement les tables des fiches qui citent une ress
   const acc = retirerLesManquants(base);
   base.exec('DETACH DATABASE ancienne');
   assert.deepEqual(acc.get(fiche)?.retraits, [{ nature: 'objet', id: r.id, nom: r.nom, emplacement: 'inventaire' }], 'la note de la fiche (R60)');
-  assert.deepEqual({ ...base.prepare('SELECT nom, ressource_id FROM personnage_inventaire WHERE personnage_id = ?').get(fiche) }, { nom: r.nom, ressource_id: null });
+  assert.deepEqual({ ...base.prepare('SELECT nom, ressource_id FROM personnage_objet WHERE personnage_id = ? AND lieu = \'sac\'').get(fiche) }, { nom: r.nom, ressource_id: null });
   base.close();
 });
 
@@ -300,7 +321,7 @@ test('matériau (décision R62) : type d’après l’armure (sa fiche d’armur
   const titane = ligne("SELECT r.id, r.nom, m.type FROM ressource r JOIN materiau m ON m.ressource_id = r.id WHERE r.id = 'ressources/armures#materiau:titane'");
   const autre = titane.type === 'Lourd' ? 'Intermédiaire' : 'Lourd';
   ok(enregistrer([{ op: 'modifier', table: 'materiau', cle: { ressource_id: titane.id }, valeurs: { type: autre } }]));
-  assert.equal(ligne('SELECT type FROM materiau_armure WHERE ressource_id = ?', titane.id).type, autre, 'la fiche d’armure suit');
+  assert.equal(ligne('SELECT type FROM materiau WHERE ressource_id = ?', titane.id).type, autre, 'le type de la fiche d’armure est celui du matériau (migration 0151)');
   assert.ok(lignesDe(PAGE_DES_ARMURES).some((l) => l.startsWith(`| ${titane.nom} |`) && l.includes(`| ${autre} |`)), 'la fiche des matières de la page des armures suit');
   assert.equal(enregistrer([{ op: 'modifier', table: 'materiau', cle: { ressource_id: titane.id }, valeurs: { type: 'Autres' } }]).statut, 400);
   ok(enregistrer([{ op: 'modifier', table: 'materiau', cle: { ressource_id: titane.id }, valeurs: { type: titane.type } }]));
@@ -346,11 +367,32 @@ test('rejeu du journal (livraison) : les mêmes lignes et les mêmes corps de pa
   rejouerLeJournal(neuve, sortie);
   neuve.exec('COMMIT');
   assert.deepEqual(sortie.illisibles, []);
-  for (const id of [PAGE_DE_L_INVENTAIRE, PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS, PAGE_DES_BATONS, PAGE_DES_ACCESSOIRES, PAGE_DES_INGREDIENTS, 'ressources/armes']) {
+  for (const id of [PAGE_DE_L_INVENTAIRE, PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS, PAGE_DES_BATONS, PAGE_DES_ACCESSOIRES, PAGE_DES_INGREDIENTS]) {
     assert.equal(corps(id, neuve), corps(id), id);
   }
-  for (const t of ['ressource', 'materiau', 'materiau_arme', 'materiau_armure', 'gemme', 'bois', 'ingredient_alchimie', 'affinite', 'monnaie', 'page_entite', 'composant_onglet']) {
+  // le prix d'un matériau d'arme est celui de sa ressource (0172, R379) : un extrait d'avant porte l'ancienne copie dans le tableau jusqu'au recalcul d'après installation
+  const sansPrix = (c) => { let dans = false; return c.split('\n').map((l) => { if (l.startsWith('## ')) dans = l === '## MATÉRIAUX'; return dans ? l.replace(/^(\| [^|]+ \| )[^|]+( \| )/, '$1$2') : l; }).join('\n'); };
+  assert.equal(sansPrix(corps('ressources/armes', neuve)), sansPrix(corps('ressources/armes')), 'ressources/armes');
+  for (const t of ['ressource', 'materiau', 'materiau_arme', 'materiau_armure', 'gemme', 'bois', 'ingredient_alchimie', 'affinite', 'monnaie', 'v_page_entite', 'composant_onglet']) {
     assert.deepEqual(neuve.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all(), db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all(), t);
   }
   neuve.close();
+});
+
+test('l’écart prix_incoherent d’un composant suit son prix écrit : RF et RO qui se contredisent le posent, un prix qui s’accorde (ou un seul montant) le retire', () => {
+  const avant = ligne("SELECT * FROM ressource WHERE page_id = ? AND section = 'MATOS AVENTURES' ORDER BY id LIMIT 1", PAGE_DE_L_INVENTAIRE);
+  const ecarts = () => db.prepare("SELECT * FROM ecart_source WHERE entite_table = 'ressource' AND entite_id = ? AND nature = 'prix_incoherent'").all(avant.id);
+  const ecrire = (prix) => ok(enregistrer([{ op: 'modifier', table: 'ressource', cle: { id: avant.id }, valeurs: { prix_brut: prix } }]));
+  ecrire('800 RF / 80 RO');
+  const [e] = ecarts();
+  assert.equal(ecarts().length, 1);
+  assert.deepEqual([e.champ, e.source_a, e.id], ['prix_brut', 'ressources_craft', `ressource:${avant.id}:prix_brut:prix_incoherent:ressources_craft`]);
+  assert.equal(ligne('SELECT prix_rf FROM ressource WHERE id = ?', avant.id).prix_rf, null);
+  ecrire('800 RF / 8 RO');                // les deux écritures s'accordent : l'écart disparaît, prix_rf se lit
+  assert.equal(ecarts().length, 0);
+  assert.equal(ligne('SELECT prix_rf FROM ressource WHERE id = ?', avant.id).prix_rf, 800);
+  ecrire('800 RF / 80 RO');
+  assert.equal(ecarts().length, 1);
+  ecrire('12 RO');                        // un seul montant : rien ne se contredit
+  assert.equal(ecarts().length, 0);
 });

@@ -5,8 +5,8 @@
 //     titre, figée ; titre déjà pris : 409 ; identifiant déjà employé ou réservé : suffixé ; entrée en fin de menu, ou à la place d'une entrée « bientôt » ;
 //   - le résumé d'une page du guide se modifie (pas celui du Codex) ;
 //   - suppression : 404, 400, 409 protégée (raisons), 409 citée (citations ; une page d'exemple ne bloque pas) ; l'entrée de menu, puis la page ;
-//   - rapatriement : le journal rejoué sur data/rows (npm run db:appliquer-edition), puis db:pages-check (tools/db/pages_md.py) et le plan strict du build
-//     (lib/livres.mjs#verifierLePlan).
+//   - l'extrait de la base modifiée (le journal versé dans l'historique), préparé comme la base du build : le menu, db:pages-check (tools/db/pages_md.py) et le plan
+//     strict du build (lib/livres.mjs#verifierLePlan).
 // Chaque test a sa copie de la base vivante et lit l'état avant d'écrire.
 //   node --test test/serveur-edition-pages-regles.test.mjs
 import assert from 'node:assert/strict';
@@ -16,13 +16,13 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { appliquerJournal } from '../scripts/db-appliquer-edition.mjs';
 import { traiter } from '../serveur/api.mjs';
-import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
+import { FICHIER_BASE, ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { controlerLeContenu } from '../serveur/controles-du-contenu.mjs';
 import { A_COMPLETER, ErreurEdition, FAMILLE_DES_PAGES_DU_SITE, supprimerPage } from '../serveur/edition.mjs';
-import { journalExporte, nouveauLot, ouvrirLot } from '../serveur/edition-journal.mjs';
+import { nouveauLot, ouvrirLot } from '../serveur/edition-journal.mjs';
 import { estUnePageDeNotion } from '../serveur/edition-notions.mjs';
+import { fabriquerExtrait } from '../serveur/extrait.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { ENTITES } from '../src/lib/edition-modele.mjs';
 import { ADRESSES_RENOMMEES_DU_GUIDE, installerLePlan, NOMS_RESERVES, PAGES_SUPPRIMEES, verifierLePlan } from '../src/lib/livres.mjs';
@@ -31,7 +31,7 @@ import { cheminDePage } from '../src/lib/metiers.mjs';
 import { chargerPlanDesRegles } from '../src/lib/plan-des-regles-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { retirerLeMotCleDeLaPage } from './aide-ancrage.mjs';
-import { copieDesRowsDeDepart } from './aide-base-de-depart.mjs';
+import { baseDeDepart } from './aide-base-de-depart.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
 
@@ -269,7 +269,7 @@ test('supprimerPage ne contourne pas la protection : une page `guide/…` proté
   assert.ok(db.prepare('SELECT 1 FROM page WHERE id = ?').get(protegee));
 });
 
-test('rapatriement : le journal rejoué sur data/rows (db:appliquer-edition), puis db:pages-check et le plan strict du build (verifierLePlan)', { skip: sansPython }, () => {
+test('base modifiée : le menu tel que le site de dev l’a laissé, puis db:pages-check et le plan strict du build (verifierLePlan)', { skip: sansPython }, () => {
   const { db, lot } = nouvelle();
   const gardee = ok(creer(lot, { titre: titreLibre(db, 'Page rapatriée d’essai'), onglet_id: 'combats', resume: 'Rapatriée.' })).crees[0].id;
   const retiree = ok(creer(lot, { titre: titreLibre(db, 'Page retirée d’essai'), onglet_id: 'exploration', resume: 'Retirée.' })).crees[0].id;
@@ -277,17 +277,11 @@ test('rapatriement : le journal rejoué sur data/rows (db:appliquer-edition), pu
   const ordre = db.prepare("SELECT id FROM regles_onglet_entree WHERE onglet_id = 'exploration' ORDER BY rang, id").all().map((e) => e.id).reverse();
   ok(lot([{ op: 'ordonner', onglet: 'exploration', ids: ordre }]));
   ok(lot([{ op: 'supprimer', entite: 'page_des_regles', cle: { id: retiree } }]));
-  const journal = journalExporte(db);
   db.close();
 
-  const rows = join(racine, 'rapatriement', 'rows');
-  copieDesRowsDeDepart(rows);
-  const r = appliquerJournal(journal, { rows });
-  assert.deepEqual(r.conflits, []);
-  assert.equal(r.ecrit, true);
-  const sortie = join(racine, 'rapatriement', 'maverick.db');
-  const b = spawnSync(process.execPath, ['--no-warnings', join(RACINE, 'client', 'scripts', 'db-build.mjs'), '--out', sortie, '--rows', rows], { encoding: 'utf8' });
-  assert.equal(b.status, 0, b.stderr);
+  const extrait = join(racine, 'modifiee-extrait.db');
+  fabriquerExtrait({ source: join(racine, `b${compteur}`, FICHIER_BASE), destination: extrait, version: '0.0.0-essai' });
+  const sortie = baseDeDepart(join(racine, 'modifiee.db'), { contenu: extrait, deriver: true });
   const base = new DatabaseSync(sortie, { readOnly: true });
   try {
     assert.equal(base.prepare('SELECT origine FROM page WHERE id = ?').get(gardee).origine, 'docs');
@@ -299,12 +293,12 @@ test('rapatriement : le journal rejoué sur data/rows (db:appliquer-edition), pu
     const entries = base.prepare('SELECT id, statut FROM page').all().map((p) => ({ id: p.id, data: { status: p.statut } }));
     assert.doesNotThrow(() => verifierLePlan(entries));
     // db:pages-check : les .md tels que db:export-pages les fabrique, relus par tools/db/pages_md.py (une page du guide créée sur le site : famille docs)
-    const wiki = join(racine, 'rapatriement', 'wiki');
+    const wiki = join(racine, 'modifiee-wiki');
     for (const p of lirePages(base)) {
       mkdirSync(join(wiki, p.type), { recursive: true });
       writeFileSync(join(wiki, p.type, `${p.slug}.md`), emettrePage(p));
     }
-    const check = spawnSync('python3', ['-I', join(RACINE, 'tools', 'db', 'pages_md.py'), 'check', '--rows', rows, '--wiki', wiki], { encoding: 'utf8' });
+    const check = spawnSync('python3', ['-I', join(RACINE, 'tools', 'db', 'pages_md.py'), 'check', '--base', sortie, '--wiki', wiki], { encoding: 'utf8' });
     assert.equal(check.status, 0, check.stdout + check.stderr);
     assert.match(check.stdout, /est à jour/);
   } finally {

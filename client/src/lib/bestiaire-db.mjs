@@ -2,16 +2,21 @@
 // champs » ; « Les créatures invoquées doivent être dans une catégorie à part car ils ne fonctionnent pas tout à fait pareillement ») : deux catégories,
 // chacune son tableau, ses filtres et sa recherche (components/bestiaire/).
 //   * Monstres : les tables du « Bestiaire 2.0 » (data/schema.sql, section 8 bis) ; une ligne par carte (ennemi simple, mini-boss, boss), et une ligne
-//     par espèce qui n'a pas encore de carte (description seule : la plupart des Ottar). Une espèce d'un groupe (`monstre_groupe`, décision R64 : les
-//     Ottar) prend son nom dans la colonne Espèce, son filtre et « Même espèce ».
+//     par espèce qui n'a pas encore de carte (description seule : la plupart des Ottar), regroupées en fiches (`fiches`, lib/bestiaire-fiches.mjs : une
+//     par espèce, une par groupe — demande du propriétaire du 2026-12-19) ; le tableau a une ligne par fiche. Une espèce d'un groupe (`monstre_groupe`,
+//     décision R64 : les Ottar) prend son nom dans la colonne Nom et son filtre.
 //   * Créatures invoquées : les tables des invocations (section 8) ; une ligne par créature.
 // Chaque ligne porte ce que le tableau affiche, le texte de sa carte (à côté du tableau), son portrait (migration 0033) et ses valeurs de filtre
 // (`facettes` : clé -> valeurs) et de tri (`tri`), pour les colonnes affichées seulement (« Inutile de filtrer par les colonnes non affichées »).
 // Rien n'est calculé ni déduit : une valeur que la base n'a pas typée reste son texte (`*_brut`, rubriques) ; les libellés des filtres sont l'écriture
 // la plus fréquente de chaque valeur dans la base (« Non-mort » réunit « Non-mort » et « Non-Mort »).
 // `chargerBestiaire` reçoit la base ouverte par lib/donnees.mjs (build) ; module sans dépendance navigateur ni Astro.
-import { echellesEcrites, magiesDesCibles as tableDesCibles, RENVOI_AUX_DEGATS_MOYENS } from './monstre-champs.mjs';
+import { palierDesCrans } from './fiche-moteur.mjs';
+import { fichesDeMonstres } from './bestiaire-fiches.mjs';
+import { echelleSansEP, echellesEcrites, magiesDesCibles as tableDesCibles, RENVOI_AUX_DEGATS_MOYENS } from './monstre-champs.mjs';
+import { rubriquesDepuisLesValeurs } from './monstre-rubriques-valeurs.mjs';
 import { coutEnUneCase } from './sort-cout.mjs';
+import { ecritureSql } from './vocabulaires-du-bestiaire.mjs';
 import { liensDesValeursFermees } from './mots-cles-des-valeurs.mjs';
 import { normalize } from './text.mjs';
 
@@ -117,8 +122,9 @@ const echellesDe = (brut, min, max) => {
 const typesDesAttaquesDeMonstre = (db) => {
   const types = new Map();
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'monstre_attaque_type'").get()) return types;
-  const lignes = db.prepare('SELECT t.monstre_id, t.attaque_rang, t.type, t.libelle, d.magie_id FROM monstre_attaque_type t JOIN type_degats d ON d.id = t.type '
-    + 'ORDER BY t.monstre_id, t.attaque_rang, t.rang').all();
+  // l'attaque d'un type est citée par son id (migration 0154) ; ses carte et rang se lisent sur l'attaque, triés par leur valeur numérique
+  const lignes = db.prepare('SELECT a.monstre_id, a.rang AS attaque_rang, t.type, coalesce(t.libelle_ecriture, t.type) AS libelle, d.magie_id FROM monstre_attaque_type t JOIN monstre_attaque a ON a.id = t.attaque_id '
+    + 'JOIN type_degats d ON d.id = t.type ORDER BY a.monstre_id, a.rang, t.rang').all();
   for (const t of lignes) {
     const cle = `${t.monstre_id}\u0000${t.attaque_rang}`;
     if (!types.has(cle)) types.set(cle, []);
@@ -135,21 +141,25 @@ const typesDesAttaquesDeMonstre = (db) => {
  */
 export function chargerMonstres(db) {
   const all = (sql) => db.prepare(sql).all();
-  const especes = all('SELECT * FROM monstre_espece ORDER BY ordre');
+  // le type et l'alignement d'une espèce, tels qu'écrits (0170, R377 : clés vers monstre_type et alignement, écriture d'origine à part si elle diffère)
+  const especes = all(`SELECT e.*, ${ecritureSql('type', 'e')} AS type_brut, ${ecritureSql('alignement', 'e')} AS alignement_brut FROM monstre_espece e ORDER BY e.ordre`);
   // les groupes d'espèces (décision R64 : « regrouper tous les Ottar (et le presqu'Ottar) sous la même espèce d'Ottar »)
   const groupes = new Map(all('SELECT id, nom, description FROM monstre_groupe').map((g) => [g.id, g]));
   const cartes = regrouper(all('SELECT * FROM monstre ORDER BY espece_id, rang'), 'espece_id');
-  const lieux = regrouper(all('SELECT * FROM monstre_espece_lieu ORDER BY espece_id, rang'), 'espece_id');
+  // le lieu tel qu'écrit (0171, D7 : clé vers `lieu`, écriture d'origine à part si elle diffère du nom ; « ??? » n'a que son écriture)
+  const lieux = regrouper(all('SELECT l.espece_id, l.rang, coalesce(l.lieu_ecriture, v.nom) AS lieu FROM monstre_espece_lieu l LEFT JOIN lieu v ON v.id = l.lieu_id ORDER BY l.espece_id, l.rang'), 'espece_id');
   const blocs = regrouper(all('SELECT * FROM monstre_espece_bloc ORDER BY espece_id, rang'), 'espece_id');
-  const butins = regrouper(all('SELECT * FROM monstre_butin ORDER BY espece_id, rang'), 'espece_id');
+  // le score d'une tranche s'écrit « min-max » (monstre_butin_tranche, migration 0150 : plus de score_brut stocké sur chaque ligne)
+  const butins = regrouper(all(`SELECT b.*, t.score_min, t.score_max, t.score_min || '-' || t.score_max AS score_brut
+                                FROM monstre_butin b JOIN monstre_butin_tranche t ON t.rang = b.rang ORDER BY b.espece_id, b.rang`), 'espece_id');
   const rubriques = regrouper(all('SELECT * FROM monstre_rubrique ORDER BY monstre_id, rang'), 'monstre_id');
-  const caracs = regrouper(all('SELECT * FROM monstre_caracteristique ORDER BY monstre_id, rang'), 'monstre_id');
+  const caracs = regrouper(all('SELECT * FROM monstre_caracteristique ORDER BY monstre_id, caracteristique_id'), 'monstre_id');
   const attaques = regrouper(all('SELECT * FROM monstre_attaque ORDER BY monstre_id, rang'), 'monstre_id');
   const typesDesAttaques = typesDesAttaquesDeMonstre(db);
   const capacites = regrouper(all('SELECT * FROM monstre_capacite ORDER BY monstre_id, rang'), 'monstre_id');
   // capacités communes (décision R66) et valeurs propres à une carte (R69)
   const communes = new Map(all('SELECT * FROM monstre_capacite_commune').map((x) => [x.id, x]));
-  const valeurs = regrouper(all('SELECT * FROM monstre_capacite_valeur ORDER BY monstre_id, rang, numero'), 'monstre_id');
+  const valeurs = regrouper(all('SELECT v.*, c.monstre_id, c.rang FROM monstre_capacite_valeur v JOIN monstre_capacite c ON c.id = v.capacite_id ORDER BY c.monstre_id, c.rang, v.numero'), 'monstre_id');
   const defenses = regrouper(all('SELECT * FROM monstre_defense ORDER BY monstre_id, sens, rang'), 'monstre_id');
 
   // filtres : les colonnes du tableau seulement (demande du propriétaire : « Inutile de filtrer par les colonnes non affichées ») ; le nom passe par la recherche
@@ -191,7 +201,8 @@ export function chargerMonstres(db) {
       continue;
     }
     for (const c of sesCartes) {
-      const r = rubriques.get(c.id) ?? [];
+      // R421 : santé/chakra/barrière, vitesse et caractéristiques : le texte est celui des valeurs typées quand la carte en a, sinon le texte stocké
+      const r = rubriquesDepuisLesValeurs(rubriques.get(c.id) ?? [], { ...c, caracteristiques: caracs.get(c.id) ?? [] });
       const de = (cle) => r.filter((x) => x.rubrique === cle);
       const texteDe = (cle) => de(cle).map((x) => x.texte).join('\n\n');
       const d = defenses.get(c.id) ?? [];
@@ -225,15 +236,16 @@ export function chargerMonstres(db) {
         nom: c.nom,
         portrait: portraitDe(c),
         carte: {
-          nomBrut: c.nom_brut,
+          nomBrut: c.nom.toUpperCase(), // 0170 : le nom en capitales n'est plus stocké (ressources.mjs#COLONNES_CALCULEES)
           // la description de la créature elle-même, après celle de l'espèce (décision R65) ; le doc n'en écrit aucune
           description: c.description,
-          echelle: c.echelle_brut,
+          // le type, l'alignement et l'échelle de puissance sont ceux de l'espèce (R377, migration 0169) : une carte n'en a pas d'autre
+          echelle: echelleSansEP(e.ep_brut),
           categorie: c.categorie,
-          categorieBrut: c.categorie_brut,
-          type: c.type_brut,
-          alignement: c.alignement_brut,
-          variable: c.variable === 1,
+          categorieBrut: c.categorie_ecriture ?? CATEGORIES[c.categorie], // R366 (0192) : l'écriture d'origine seulement si elle diffère
+          type: e.type_brut,
+          alignement: e.alignement_brut,
+          variable: e.variable === 1,
           sante: c.sante,
           chakra: c.chakra,
           barriere: c.barriere,
@@ -253,36 +265,39 @@ export function chargerMonstres(db) {
         // filtres et tri : les colonnes du tableau, dans leur ordre (TableauMonstres.astro)
         facettes: {
           espece: unique([cleEspece]),
-          type: unique([ec.type.noter(c.type_brut)]),
+          type: unique([ec.type.noter(e.type_brut)]),
           categorie: [c.categorie],
-          ep: echellesDe(c.echelle_brut, c.ep_min, c.ep_max),
+          ep: echellesDe(e.ep_brut, e.ep_min, e.ep_max),
           lieu: unique(lieuxDe.map((l) => l.cle)),
         },
         tri: {
           espece: nomDEspece,
           nom: c.nom,
-          type: c.type_brut,
+          type: e.type_brut,
           categorie: ['ennemi_simple', 'mini_boss', 'boss'].indexOf(c.categorie),
-          ep: c.ep_min,
+          ep: e.ep_min,
           lieu: texteDesLieux,
         },
       });
     }
   }
+  // le tableau : une ligne par espèce, ou par groupe (demande du propriétaire, 2026-12-19 : lib/bestiaire-fiches.mjs) ; les filtres comptent ces lignes
+  const fiches = fichesDeMonstres(lignes);
   const echellesDispo = [...new Set(lignes.flatMap((l) => l.facettes.ep))].sort((a, b) => a - b);
-  // un filtre par colonne affichée (sauf le nom : la recherche), dans l'ordre des colonnes ; une longue liste (espèces, lieux) a sa recherche (Filtres.astro)
+  // un filtre par colonne affichée, dans l'ordre des colonnes ; la colonne Nom est celle de l'espèce ; une longue liste (noms, lieux) a sa recherche (Filtres.astro)
   const facettes = [
-    { cle: 'espece', libelle: 'Espèce', options: optionsDeFacette(lignes, 'espece', ec.espece.m) },
-    { cle: 'type', libelle: 'Type', options: optionsDeFacette(lignes, 'type', ec.type.m) },
-    { cle: 'categorie', libelle: 'Catégorie', options: optionsDeFacette(lignes, 'categorie', new Map(Object.entries(CATEGORIES).map(([k, v]) => [k, new Map([[v, 1]])])), Object.keys(CATEGORIES)) },
-    { cle: 'ep', libelle: 'Échelle (EP)', options: optionsDeFacette(lignes, 'ep', new Map(echellesDispo.map((n) => [n, new Map([[`EP ${n}`, 1]])])), echellesDispo) },
-    { cle: 'lieu', libelle: 'Lieux', options: optionsDeFacette(lignes, 'lieu', ec.lieu.m) },
+    { cle: 'espece', libelle: 'Nom', options: optionsDeFacette(fiches, 'espece', ec.espece.m) },
+    { cle: 'type', libelle: 'Type', options: optionsDeFacette(fiches, 'type', ec.type.m) },
+    { cle: 'categorie', libelle: 'Catégorie', options: optionsDeFacette(fiches, 'categorie', new Map(Object.entries(CATEGORIES).map(([k, v]) => [k, new Map([[v, 1]])])), Object.keys(CATEGORIES)) },
+    { cle: 'ep', libelle: 'Échelle (EP)', options: optionsDeFacette(fiches, 'ep', new Map(echellesDispo.map((n) => [n, new Map([[`EP ${n}`, 1]])])), echellesDispo) },
+    { cle: 'lieu', libelle: 'Lieux', options: optionsDeFacette(fiches, 'lieu', ec.lieu.m) },
   ];
   return {
     lignes,
+    fiches,
     facettes,
     // les espèces du tableau : un groupe compte pour une (les 22 Ottar, décision R64)
-    especes: new Set(especes.map((e) => (e.groupe_id ? `groupe:${e.groupe_id}` : `espece:${e.id}`))).size,
+    especes: fiches.length,
     cartes: lignes.filter((l) => l.carte).length,
     regles: all('SELECT rang, texte FROM monstre_regle ORDER BY rang'),
     echelles: all('SELECT * FROM monstre_echelle ORDER BY ep'),
@@ -315,9 +330,9 @@ export const magiesDesCibles = (db) =>
     db.prepare('SELECT e.nom AS nom, m.nom AS magie FROM etat e JOIN etat_magie em ON em.etat_id = e.id JOIN magie m ON m.id = em.magie_id ORDER BY e.ordre, em.rang').all(),
   );
 
-/** L'échelle écrite de chaque carte ({ id: echelle_brut }), pour le rendu « monstre-rubrique » du mode modification (une formule « N (+k/mEP) » ou « N (+k/EP) »,
+/** L'échelle écrite de chaque carte ({ id: monstre_espece.ep_brut de son espèce }, R377), pour le rendu « monstre-rubrique » du mode modification (une formule « N (+k/mEP) » ou « N (+k/EP) »,
  *  décisions R55, R59 : serveur/edition.mjs#listes). */
-export const echellesDesCartes = (db) => Object.fromEntries(db.prepare('SELECT id, echelle_brut FROM monstre ORDER BY id').all().map((r) => [r.id, r.echelle_brut]));
+export const echellesDesCartes = (db) => Object.fromEntries(db.prepare('SELECT m.id, e.ep_brut FROM monstre m JOIN monstre_espece e ON e.id = m.espece_id ORDER BY m.id').all().map((r) => [r.id, r.ep_brut]));
 
 /** Les attaques des cartes qui ont des types de dégâts ({ id de carte: [{ rang, nom, texte, types }] } comme `carte.attaques` de chargerMonstres, toutes les
  *  attaques de la carte : la n-ième ligne d'attaque du texte est l'attaque de rang n), pour le rendu « monstre-rubrique » du mode modification : la rubrique
@@ -399,6 +414,30 @@ export function donneesNpm(c, { fpvsia, bonus, attaques, ressources, capacites, 
 const cibleDeDefense = (x) => ({ nom: x.cible, cible_type: x.cible_type, cible_magie_id: x.cible_magie_id ?? null, cible_degat: x.cible_degat ?? null });
 
 /**
+ * La liste combinée des résistances et vulnérabilités qu'une créature tient de ses magies (capacité « Élémentaire »), décision R471 (1), la règle R85
+ * des personnages : par cible, +1 par magie résistante et −1 par magie vulnérable, puis le palier de ce cumul (palierDesCrans : grande résistance à 2,
+ * grande vulnérabilité à −2 ; à 0, neutre, la cible n'apparaît pas). `lignes` : les défenses de provenance 'element' ; `magies` : les noms des magies
+ * de la créature. { magies, paliers: [{ id, libelle, cibles }] } (les paliers du plus résistant au plus vulnérable) ; null sans ligne élémentaire.
+ */
+export function defensesElementaires(paliers, lignes, magies) {
+  if (!lignes.length) return null;
+  const cumul = new Map();
+  for (const x of lignes) {
+    const crans = x.sens === 'resistance' ? 1 : x.sens === 'vulnerabilite' ? -1 : 0;
+    const cle = `${x.cible_type}:${x.cible_magie_id ?? x.cible_degat ?? x.cible}`;
+    if (!cumul.has(cle)) cumul.set(cle, { ...cibleDeDefense(x), crans: 0 });
+    cumul.get(cle).crans += crans;
+  }
+  const rangees = [...cumul.values()].map((c) => ({ ...c, palier: palierDesCrans(paliers, c.crans)?.id ?? null }));
+  return {
+    magies,
+    paliers: [...paliers].sort((a, b) => (b.min ?? -Infinity) - (a.min ?? -Infinity))
+      .map((p) => ({ id: p.id, libelle: p.libelle, cibles: rangees.filter((c) => c.palier === p.id).map(({ crans, palier, ...c }) => c) }))
+      .filter((p) => p.cibles.length),
+  };
+}
+
+/**
  * Les créatures invoquées (section 8) : { lignes, tableaux, facettes, invocations }. `lignes` : une par créature (sa carte) ; `tableaux` : un par invocation
  * (demande du propriétaire : « Fait 3 tableaux. Un tableau Appel aux Golem et un Animation des morts sous le même modèle, et déroulable. Il faudra mettre
  * deux cases à chaque fois côte à côte pour chaque combinaison de magie (avec le mono en premier). Quant à ceux de la manipulation de l'ombre une seule
@@ -422,15 +461,18 @@ export function chargerInvocations(db) {
     'bloc_id',
   );
   const magies = regrouper(all('SELECT vm.creature_id, m.id, m.nom, m.nom_cle, m.ordre FROM v_creature_magie vm JOIN magie m ON m.id = vm.magie_id ORDER BY m.ordre'), 'creature_id');
-  const caracs = regrouper(all('SELECT creature_id, caracteristique_id, valeur FROM creature_caracteristique ORDER BY creature_id, rang'), 'creature_id');
-  const bonus = regrouper(all('SELECT creature_id, niveau_magique, increment, caracteristique_id, texte_brut FROM creature_bonus_npm ORDER BY creature_id, rang'), 'creature_id');
+  const caracs = regrouper(all('SELECT creature_id, caracteristique_id, valeur FROM creature_caracteristique ORDER BY creature_id, caracteristique_id'), 'creature_id');
+  // le texte du bonus se recompose (migration 0150, D9 : creature_bonus_npm.texte_brut retirée) : « +1 Force au niveau 2 magique »
+  const bonus = regrouper(all(`SELECT creature_id, niveau_magique, increment, caracteristique_id,
+                                      '+' || increment || ' ' || cible_brut || ' au niveau ' || niveau_magique || ' magique' AS texte_brut
+                               FROM creature_bonus_npm ORDER BY creature_id, rang`), 'creature_id');
   const attaques = regrouper(
     all('SELECT id, creature_id, nom, brut, formule_brut, des_nombre, des_faces, bonus_fixe, par_npm FROM creature_attaque ORDER BY creature_id, rang'),
     'creature_id',
   );
   // les types de dégâts de chaque attaque, tels que la base les porte (creature_attaque_type, dans l'ordre de `rang` : « de taille/estoc » = deux lignes) ;
   // une attaque sans ligne n'a pas de type (« 6d6 dégâts ») : rien à afficher, rien n'est déduit du texte
-  const typesDesAttaques = regrouper(all('SELECT attaque_id, type, libelle, magie_id FROM creature_attaque_type ORDER BY attaque_id, rang'), 'attaque_id');
+  const typesDesAttaques = regrouper(all('SELECT a.attaque_id, a.type, a.type AS libelle, d.magie_id FROM creature_attaque_type a JOIN type_degats d ON d.id = a.type ORDER BY a.attaque_id, a.rang'), 'attaque_id');
   const capacites = regrouper(all('SELECT creature_id, npm_min, etiquette, nom, nom_cle, texte FROM creature_capacite ORDER BY creature_id, rang'), 'creature_id');
   const effets = regrouper(all('SELECT creature_id, libelle, nom, sort_id, texte FROM creature_effet ORDER BY creature_id, rang'), 'creature_id');
   const ressources = regrouper(all('SELECT creature_id, libelle, brut, forme, valeur FROM creature_ressource ORDER BY creature_id, ressource'), 'creature_id');
@@ -439,6 +481,7 @@ export function chargerInvocations(db) {
   const couts = new Map(lignesDesCouts.map((r) => [r.creature_id, coutEnUneCase(r.cout_brut, r.cout_secondaire)]));
   const coutsNpm = new Map(lignesDesCouts.map((r) => [r.creature_id, { cout: r.cout_brut, secondaire: r.cout_secondaire }]));
   const memeBloc = regrouper(all('SELECT v.creature_id, c.id, c.nom FROM v_creature_meme_bloc v JOIN creature c ON c.id = v.autre_creature_id'), 'creature_id');
+  const paliers = all('SELECT id, libelle, valeur_min AS min, valeur_max AS max FROM resistance_palier ORDER BY ordre');
   const defenses = regrouper(
     all(
       `SELECT r.creature_id, r.sens, r.cible_type, r.cible_brut, r.cible_degat, r.cible_magie_id, r.provenance, r.npm_min, mc.nom AS cible_magie, e.nom AS cible_etat, mv.nom AS via_magie
@@ -510,15 +553,7 @@ export function chargerInvocations(db) {
       coutNpm: coutsNpm.get(c.id) ?? null,
       memeBloc: memeBloc.get(c.id) ?? [],
       defensesEcrites: d.filter((x) => x.provenance !== 'element'),
-      defensesParMagie: [...regrouper(d.filter((x) => x.provenance === 'element'), 'via_magie')].map(([magie, liste]) => ({
-        magie,
-        resiste: liste.filter((x) => x.sens === 'resistance').map((x) => x.cible),
-        vulnerable: liste.filter((x) => x.sens === 'vulnerabilite').map((x) => x.cible),
-        // les mêmes cibles, avec leur type (`cible_type` : magie, degat, etat…) et leur identifiant (`cible_magie_id`, `cible_degat`) : le rendu les lie par id
-        // (lib/valeurs-fermees-rendu.mjs#htmlDeLaCible) plutôt que par leur nom court
-        resisteCibles: liste.filter((x) => x.sens === 'resistance').map(cibleDeDefense),
-        vulnerableCibles: liste.filter((x) => x.sens === 'vulnerabilite').map(cibleDeDefense),
-      })),
+      defensesElementaires: defensesElementaires(paliers, d.filter((x) => x.provenance === 'element'), sesMagies.map((m) => m.nom)),
       // le filtre « Magie » (les magies de la créature : celles de sa combinaison, ou celle du sort qui l'invoque)
       magiesCles: unique(sesMagies.map((m) => ec.magie.noter(m.nom))),
     };

@@ -192,8 +192,8 @@ function caracteristiqueDeMagie(regles, fiche) {
 }
 
 /**
- * Les six caractéristiques : base saisie, croix, +1 de la magie innée (guide, étape 2), accessoire (effetsDesAccessoires : `accessoire` compté, rogné à 4 et
- * à la borne de la race ; `accessoireBrut` avant), valeur, bornes de la race (v_race_carac_borne ; sans race, celles de regle_constante).
+ * Les six caractéristiques : base saisie, croix, +1 de la magie innée (guide, étape 2), accessoire (effetsDesAccessoires : `accessoire` compté, il monte la
+ * base, rogné à 4 et à la borne de la race, le +1 de la magie s'ajoute par-dessus : décision R469 (3) ; `accessoireBrut` avant), valeur, bornes de la race (v_race_carac_borne ; sans race, celles de regle_constante).
  */
 export function caracteristiquesDe(regles, fiche) {
   const race = trouver(regles.races, fiche.race_id);
@@ -209,7 +209,7 @@ export function caracteristiquesDe(regles, fiche) {
     const avant = (base ?? 0) + plus;
     const accessoireBrut = sommeDesAccessoires(regles, fiche, 'caracteristique', k.id);
     const plafond = Math.min(constante(regles, 'accessoire.caracteristique_max'), max);
-    const accessoire = accessoireBrut > 0 ? Math.max(0, Math.min(accessoireBrut, plafond - avant)) : accessoireBrut;
+    const accessoire = accessoireBrut > 0 ? Math.max(0, Math.min(accessoireBrut, plafond - (base ?? 0))) : accessoireBrut;
     return { id: k.id, nom: k.nom, lettre: k.lettre, base, croix: saisie ? entier(saisie.croix) : 0, bonus: plus, accessoire, accessoireBrut, valeur: Math.max(0, avant + accessoire), min, max };
   });
 }
@@ -238,7 +238,7 @@ export function budgetCaracteristiques(regles, fiche) {
 
 /**
  * Bonus du métier de la fiche (décision R33 : « saisir un métier donnera automatiquement en aquis pour la compétence choisie. En cas de choix c'est à
- * saisir dans la fiche de personnage. +X INI donne le bonus à l'initiative. »), comme v_personnage_metier_bonus : un rang à une seule option compte
+ * saisir dans la fiche de personnage. +X INI donne le bonus à l'initiative. ») : un rang à une seule option compte
  * quand elle vise une compétence ou un attribut (initiative ; vitesse et vitesse de nage, décision R37) ; un rang à plusieurs compétences (« +3%
  * Diplomatie OU Intimidation ») est un choix, et seule la compétence retenue (fiche.metier_bonus) compte ; un rang en texte libre ne compte pas.
  * { metier, rangs: [{ …rang, aChoisir, retenue }], parCompetence: { competence_id: valeur } (avant le plafond : competencesDe), initiative, vitesse,
@@ -432,6 +432,14 @@ export function lignesDuCritique(critique) {
       ? [`Plancher : ${signeDe(critique.brut)} % ramené à ${signeDe(critique.bonus)} % (jamais moins de 1 à ${critique.plancher})`] : []),
     ...mentions,
   ];
+}
+
+/**
+ * La réussite critique montrée à côté du score d'une compétence (demande du propriétaire, 2026-12-06 : « le %T de réussite critique si ce dernier est
+ * strictement supérieur au 5 de base ») : `plage` (« 1 à N ») quand elle dépasse `critique.base`, sinon null (ni bonus, ni deux croix).
+ */
+export function critiqueAffichee(critique) {
+  return critique && critique.plage > critique.base ? critique.plage : null;
 }
 
 /**
@@ -1161,6 +1169,25 @@ export function gainsDeNiveau(regles, fiche) {
 }
 
 /**
+ * Le détail des dés bonus atteints (gainsDeNiveau().des), pour l'infobulle des gains de niveau : une ligne par sorte de dé (même texte, mêmes bornes),
+ * avec ses niveaux, son texte (niveau_global.de_attributs_bonus) et ce que chacun ajoute au total. '' sans dé atteint.
+ */
+export function detailDesDesBonus(des) {
+  const sortes = new Map();
+  for (const d of des) {
+    const cle = JSON.stringify([d.texte, d.min, d.max]);
+    if (!sortes.has(cle)) sortes.set(cle, { ...d, niveaux: [] });
+    sortes.get(cle).niveaux.push(d.niveau);
+  }
+  return [...sortes.values()].map((d) => {
+    const plusieurs = d.niveaux.length > 1;
+    const niveaux = plusieurs ? `${d.niveaux.slice(0, -1).join(', ')} et ${d.niveaux.at(-1)}` : `${d.niveaux[0]}`;
+    const ajoute = d.min === d.max ? `${d.min}` : `de ${d.min} à ${d.max}`;
+    return `Au${plusieurs ? 'x' : ''} niveau${plusieurs ? 'x' : ''} ${niveaux}${d.texte ? ` (${d.texte})` : ''} : ${plusieurs ? 'chacun ajoute' : 'il ajoute'} ${ajoute} au total.`;
+  }).join('\n');
+}
+
+/**
  * Une classe compte comme classe magique (+4 AM, une condition d'emplacement de sorts) : par sa catégorie ou l'Omnittant (ancien Archimage : décision R6, étendue par R345 (2)), ou par
  * la spécialité choisie dont le don de niveau 10 dit « considérer comme classe magique » (décision R7), au niveau de classe 10.
  */
@@ -1679,6 +1706,12 @@ export function presentationDuCompteurDeMaitrise(compteur, sources) {
 }
 
 /**
+ * Le palier d'un cumul de crans (décision R85 : les crans de deux magies s'additionnent, une résistance et une vulnérabilité s'annulent) ; `paliers` :
+ * [{ id, libelle, min, max }] (table resistance_palier). Aucun à 0. Aussi pour les créatures invoquées à deux magies (décision R471 (1)).
+ */
+export const palierDesCrans = (paliers, crans) => (paliers ?? []).find((p) => (p.min === null || crans >= p.min) && (p.max === null || crans <= p.max)) ?? null;
+
+/**
  * Résistances et faiblesses du personnage (tableau « Résistance / Faiblesse (Magie et Altération d'état) » de la fiche auto V15.2.2, Personnage!BA2:BI12,
  * demande du propriétaire) : pour chaque magie et chaque altération d'état, la somme de ses crans (guide « Créer sa fiche », Tableau Résistances/Faiblesses :
  * « Deux vulnérabilités à la même magie entraînent une grande vulnérabilité et deux résistances à la même magie entraînent une grande résistance »),
@@ -1692,7 +1725,7 @@ export function presentationDuCompteurDeMaitrise(compteur, sources) {
  * l'écrit ; `aChoisir` : [{ source, rang, nom, crans, options (etat_id, ou magie_id quand `magie`), magie, alteration, choisi, fait }]. Les
  * accessoires portés aussi (« Résistance X et Y » : un cran chacune, décision R54), et l'armure élémentaire portée (décisions R165, R166 : ses effets
  * écrits, `regles.armures_elementaires[].resistances` — « +1 cran de résistance au Feu », l'Arcane et la Corruption tels qu'écrits, « immunité à la
- * brûlure » —, comme un accessoire, origine « <nom> (armure élémentaire) » ; toujours, même avec des parties à 0 : R158 ne la vise pas, Q57 est ouverte),
+ * brûlure » —, comme un accessoire, origine « <nom> (armure élémentaire) » ; sauf incomplète, une partie à 0 : R413),
  * pas encore le reste de l'équipement (armure de base, bouclier).
  * Flagelleur (décision R163) : « Punis-moi ... » donne +1 cran à chaque altération de la liste de résistances de la magie innée, en plus des crans de
  * la magie ; « ... plus fort ! » retire, après tous les autres crans, les crans négatifs des altérations de sa liste de faiblesses (les positifs
@@ -1803,9 +1836,10 @@ export function resistancesDe(regles, fiche, { avecLaPosture = true, avecLeModeH
     compter({ type: trouver(regles.magies, e.cible_id) ? 'magie' : 'etat', id: e.cible_id, crans: e.valeur }, `${e.nom} (accessoire)`);
   }
   // l'armure élémentaire portée (décisions R165, R166, « Le compter dans ce lot ») : ses crans s'additionnent comme ceux d'un accessoire, une immunité
-  // écrite prévaut ; jamais retirés par une partie à 0 (armureCassee n'est pas lue) ni par la Symbiose (effet d'équipement)
+  // écrite prévaut ; retirés par une partie à 0 (R413, armureElementaireIncomplete), jamais par la Symbiose (effet d'équipement)
   const elementaire = trouver(regles.armures_elementaires ?? [], fiche.armure_elementaire_id);
-  if (elementaire) for (const e of elementaire.resistances?.effets ?? []) compter(e, `${elementaire.nom} (armure élémentaire)`);
+  // R413 : incomplète (une partie à 0), seuls son AP, son AM et sa solidité comptent : plus de cran de résistance
+  if (elementaire && !armureElementaireIncomplete(regles, fiche)) for (const e of elementaire.resistances?.effets ?? []) compter(e, `${elementaire.nom} (armure élémentaire)`);
   // le Mode Hyper actif (décision R172) : le Potentiel Illimité, +1 cran à chacune des quatorze magies ; une seule magie, l'immunité à la magie innée ;
   // deux magies, le palier Grande résistance fixé à chacune (une immunité, écrite ou de crans, prévaut : palierDe)
   if (hyper?.potentielIllimite) for (const m of elementsDeDegats(regles)) compter({ type: 'magie', id: m.id, crans: 1 }, 'Mode Hyper');
@@ -1839,7 +1873,7 @@ export function resistancesDe(regles, fiche, { avecLaPosture = true, avecLeModeH
   const rangees = [...cibles.values()]
     .map((c) => ({ ...c, nom: trouver(listeDe(c.type), c.id)?.nom ?? c.id }))
     .sort((a, b) => ordreDuType(a.type) - ordreDuType(b.type) || rang(a) - rang(b));
-  const parCrans = (c) => (regles.resistance_paliers ?? []).find((p) => (p.min === null || c.crans >= p.min) && (p.max === null || c.crans <= p.max))?.id ?? null;
+  const parCrans = (c) => palierDesCrans(regles.resistance_paliers, c.crans)?.id ?? null;
   // un palier fixé (le Mode Hyper à deux magies) cède à l'immunité, écrite ou de crans (R172)
   const palierDe = (c) => (c.immunite ? 'immunite' : c.palier && parCrans(c) !== 'immunite' ? c.palier : parCrans(c));
   return {
@@ -1865,7 +1899,8 @@ export function attributsDe(regles, fiche) {
   const ethnie = trouver(regles.ethnies, fiche.ethnie_id);
   const magies = [fiche.magie_innee_id, fiche.magie_acquise_id].map((id) => trouver(regles.magies, id)).filter(Boolean);
   const classes = classesDe(regles, fiche).filter((c) => c.classe);
-  const somme = (cle) => classes.reduce((s, c) => s + c.classe[cle], 0);
+  // la santé, le chakra et la barrière de départ de la seconde classe ne comptent qu'à partir de son niveau 1 (décision R469 (4)) ; la classe 1, toujours
+  const somme = (cle) => classes.filter((c) => c.rang === 1 || c.niveau >= 1).reduce((s, c) => s + c.classe[cle], 0);
   // gains de niveau : deux totaux saisis (personnage.gains_sante, gains_chakra : décision R73, migration 0045)
   const detail = {
     sante: { classes: somme('sante'), race: race?.sante ?? 0, magies: magies.reduce((s, m) => s + m.sante, 0), ethnie: ethnie?.sante ?? 0, accessoires: sommeDesAccessoires(regles, fiche, 'sante'), niveaux: entier(fiche.gains_sante) },
@@ -2001,7 +2036,7 @@ export function npmMax(regles, fiche) {
 
 /**
  * Plus haut NPM des sorts que la fiche choisit (décision R188) : la puissance du niveau (npmMax), bornée par le plafond de sa magie innée quand elle en a
- * un (`regles.magies[].npm_plafond`, magie_npm_plafond : le Potentiel Illimité), relevé par les dons acquis qui en écrivent un (donsAcquis,
+ * un (`regles.magies[].npm_plafond`, magie.npm_plafond : le Potentiel Illimité), relevé par les dons acquis qui en écrivent un (donsAcquis,
  * `npm_plafond`, capacite_npm_plafond : « Semi-complet » de l'Omnittant) : min(npmMax, max(plafond de la magie, plafonds des dons)). Le don relève le
  * plafond sans ouvrir un NPM que le niveau n'ouvre pas (R188 (1)). Sans plafond de la magie innée : npmMax. Seul le choix des sorts est plafonné
  * (R188 (2) : sortsPossibles, les mentions « sorts jusqu'au NPM » de la page et « NPM … au plus » du tableur) ; la Symbiose, les invocations et le
@@ -2384,7 +2419,7 @@ export function donsValables(regles, fiche) {
 // ------------------------------------------------------------------ refonte de la fiche (demandes du propriétaire, 2026-10-11)
 
 /**
- * Le don de base de la race (onglet de la race, race_onglet.don_base) sous son nom (demande du propriétaire : « Méditation » ou « Repos » plutôt que « Don
+ * Le don de base de la race (onglet de la race, race.don_base) sous son nom (demande du propriétaire : « Méditation » ou « Repos » plutôt que « Don
  * de base ») : le texte avant la première parenthèse, et ses parenthèses de premier niveau jointes par « · » (« Méditation (Action 3 fois/jour) (Permet de
  * récupérer 3d6 + 6 chakra (jet de calme en stress)). » → Méditation : « Action 3 fois/jour · Permet de récupérer 3d6 + 6 chakra (jet de calme en
  * stress). »). Un texte d'une autre forme garde l'intitulé « Don de base » et reste tel quel.
@@ -2460,7 +2495,7 @@ export const infobulleDeMetier = (metier) => infobulleDesLignes(lignesDeChamps((
 /**
  * L'infobulle d'un sort (listes des emplacements, du sort préparé et des livres) : sa magie et son NPM (« Feu, NPM 2 », comme l'infobulle du sort choisi),
  * suivis du nom de sa spécialisation s'il en a une (« Arcane, NPM 3 · Construction », initiale seule en majuscule : décisions R260 (1), R270 ; `sort.specialisation_id`, une
- * spécialisation de la magie), puis Type, Coût, Coût secondaire, Portée, Zone, D/S/B, Effets et Remarque tels qu'écrits, « (+1/NM) » compris (valeurs au NM 0 :
+ * spécialisation de la magie), puis Type, Coût, Coût secondaire, Portée, Zone, D/S, Effets et Remarque tels qu'écrits, « (+1/NM) » compris (valeurs au NM 0 :
  * la ligne du tableau donne celles du NM choisi). `magie` : l'entrée de regles.magies (facultative).
  */
 export function infobulleDeSort(sort, magie = null) {
@@ -2469,17 +2504,17 @@ export function infobulleDeSort(sort, magie = null) {
   return infobulleDesLignes([
     ...(magie ? [`${magie.nom}, NPM ${sort.niveau}${specialisation ? ` · ${nomDeSpecialisation(specialisation.nom)}` : ''}`] : []),
     ...lignesDeChamps([['Type', sort.type], ['Coût', sort.cout], ['Coût secondaire', sort.cout_secondaire], ['Portée', sort.portee], ['Zone', sort.zone],
-      ['D/S/B', sort.dsb], ['Effets', sort.effets], ['Remarque', sort.remarque]]),
+      ['D/S', sort.dsb], ['Effets', sort.effets], ['Remarque', sort.remarque]]),
   ]);
 }
 
 /**
  * L'infobulle d'une arme élémentaire (décision R167) : « Arme élémentaire : <magie> » (l'infobulle de son nom sur la page des armes), puis son effet
- * tel que la fiche l'écrit sous la liste (effetDeLArmeElementaire : capacité, « Ignore N AP », mention). `type` : regles.types_elementaires[] de l'arme.
+ * tel que la fiche l'écrit sous la liste (effetDeLArmeElementaire : l'effet du tableau, la capacité). Décision R401.
  */
-export function infobulleDArmeElementaire(arme, type = null, magie = null) {
+export function infobulleDArmeElementaire(arme, magie = null) {
   if (!arme) return null;
-  return infobulleDesLignes([magie ? `Arme élémentaire : ${magie.nom}` : null, ...effetDeLArmeElementaire(arme, type)].filter(Boolean));
+  return infobulleDesLignes([magie ? `Arme élémentaire : ${magie.nom}` : null, ...effetDeLArmeElementaire(arme)].filter(Boolean));
 }
 
 /** L'infobulle d'une arme du catalogue (réponse du propriétaire : « Chaque arme du catalogue montre son effet au survol, texte de la base tel qu'écrit ») :
@@ -2641,66 +2676,44 @@ export function choixEnAttente(regles, fiche) {
 const estADistance = (regles, arme) => (regles.ambidextrie?.types_a_distance ?? []).includes(arme?.type_id);
 
 /**
- * L'effet d'une arme élémentaire (décision R167), comme la page « Pièces élémentaires » l'écrit et comme la page des armes l'affiche
- * (lib/armes-rendu.mjs#htmlDesEffetsElementaires) : sa capacité « Nom (mode) : texte », puis ce que l'en-tête de son type écrit pour toutes (« Ignore 4
- * AP » de l'arbalète, `ignore_ap` ; la mention de l'arme de jet et de la bombe, en texte, sans aucune logique). Une ligne par partie.
+ * L'effet d'une arme élémentaire (décision R401), comme la page « Pièces élémentaires » l'écrit et comme la page des armes l'affiche
+ * (lib/armes-rendu.mjs#htmlDesEffetsElementaires) : sa capacité « Nom (mode) : texte », puis l'effet du tableau tel qu'écrit (`effet` : « Dégâts frappe,
+ * +13 dégâts, Ignore 8 AP… », rien n'en est tiré que le bonus, la portée et les types de dégâts). Une ligne par partie.
  */
-export function effetDeLArmeElementaire(element, type) {
+export function effetDeLArmeElementaire(element) {
   const capacite = [element.capacite_nom, element.capacite_nom && element.capacite_mode ? `(${element.capacite_mode})` : null].filter(Boolean).join(' ');
   return [
     capacite && element.capacite_texte ? `${capacite} : ${element.capacite_texte}` : capacite || element.capacite_texte || null,
-    type?.ignore_ap ? `Ignore ${type.ignore_ap} AP` : null,
-    type?.mention ?? null,
+    element.effet ?? null,
   ].filter(Boolean);
 }
 
 /**
- * L'arme d'une ligne de la fiche (personnage_arme), dans une seule forme pour les calculs (décision R167, migration 0081 : une ligne porte soit une arme
- * du catalogue, `arme_id`, soit une arme élémentaire, `arme_elementaire_id`). Une arme du catalogue : l'entrée de `regles.armes` telle quelle. Une arme
- * élémentaire : décrite comme une arme de sa famille, avec ce que R167 lui donne et rien de l'arme d'origine — { id, nom, famille_id (la famille dont
- * le type élémentaire est le sien : regles.familles_armes[].type_elementaire_id, pour la maîtrise et les bonus « des armes de la famille X »), type_id, mains
- * 'une_ou_deux' (« l'arme s'adapte au porteur » : une ou deux mains, comme une arme du catalogue `mains = 'une_ou_deux'`), de (celui du type ; null pour
- * le Pugilat, selon la Force, comme ses armes du catalogue), bonus_degats (« +8 Dégâts »), portee (celle du type), types_degats (réponse du
- * propriétaire, « Les deux » : « Le type physique de sa famille et celui de sa magie », « Estoc + Feu pour un arc de feu par exemple » : les types
- * physiques de son type élémentaire, regles.types_elementaires[].types_degats — 'taille', 'estoc', 'frappe', comme regles.armes[].types_degats ; vide ou
- * absente : aucun, rien n'est deviné ; un type « au choix du porteur », `type_degats_au_choix` (Bombe : « Estoc, Frappe ou Taille au choix ») : le seul
- * type choisi de la ligne, `type_degats_choisi` (typeDegatsChoisi), aucun tant qu'il n'est pas choisi —, puis le type de sa magie, l'identifiant de la
- * magie, `magie_id`, comme typesDeDegats l'écrit pour une magie : « ses dégâts de magie comptent comme des dégâts de cette magie »), type_degats_au_choix,
- * types_offerts (les types physiques de son type, même au choix), solidite (constantes['piece_elementaire.solidite_base'] : « 4 crans », sans matériau ni fer, R49 ne s'applique pas), ignore_ap, competences (au
- * choix du porteur, regles.types_elementaires[].competences), effet (effetDeLArmeElementaire, lignes jointes), elementaire (la ligne de
- * regles.armes_elementaires : magie_id, classe) } ; null sans arme ou pour un identifiant inconnu.
+ * L'arme d'une ligne de la fiche (personnage_arme), dans une seule forme pour les calculs (décision R401, qui remplace R167 côté armes : une ligne porte soit
+ * une arme du catalogue, `arme_id`, soit l'une des 42 armes élémentaires, `arme_elementaire_id`, chacune issue d'UNE arme de base du catalogue). Une arme
+ * du catalogue : l'entrée de `regles.armes` telle quelle. Une arme élémentaire : décrite comme une arme, avec ce que R401 lui donne — { id, nom, famille_id,
+ * type_id (ceux de son arme de base, pour la maîtrise et les bonus « des armes de la famille X »), arme_id (l'arme de base), mains 'une_ou_deux' (« la
+ * métamorphose s'adapte au porteur » : une ou deux mains), de (celui de l'arme de base ; null pour un pugilat selon la Force), bonus_degats (« +13 dégâts »),
+ * portee (celle du tableau si elle y est écrite, sinon celle de l'arme de base), types_degats (les types physiques écrits par le tableau,
+ * regles.armes_elementaires[].types_degats — 'taille', 'estoc', 'frappe' —, puis le type de sa magie, l'identifiant de la magie, `magie_id`, comme typesDeDegats
+ * l'écrit pour une magie : « ses dégâts de magie comptent comme des dégâts de cette magie » ; sans type écrit, celui de sa magie seul), solidite
+ * (constantes['piece_elementaire.solidite_base'] : « 4 crans », sans matériau ni fer), ignore_ap (null : « Ignore N AP » reste dans l'effet écrit, rien n'en
+ * est déduit), competences (au choix du porteur, regles.armes_elementaires[].competences), effet (effetDeLArmeElementaire, lignes jointes), elementaire (la
+ * ligne de regles.armes_elementaires : magie_id, classe) } ; null sans arme, pour un identifiant inconnu, ou sans l'arme de base dans les règles.
  */
 export function armeDeLaLigne(regles, ligne) {
   if (!ligne) return null;
   if (ligne.arme_id) return trouver(regles.armes, ligne.arme_id);
   const element = trouver(regles.armes_elementaires ?? [], ligne.arme_elementaire_id);
   if (!element) return null;
-  const type = trouver(regles.types_elementaires ?? [], element.type_id);
-  const famille = (regles.familles_armes ?? []).find((f) => f.type_elementaire_id === element.type_id) ?? null;
-  const offerts = type?.types_degats ?? [];
-  const physiques = type?.type_degats_au_choix ? [typeDegatsChoisi(regles, ligne)].filter(Boolean) : offerts;
+  const base = trouver(regles.armes ?? [], element.arme_id);
   return {
-    id: element.id, nom: element.nom, famille_id: famille?.id ?? null, type_id: element.type_id, mains: 'une_ou_deux', de: type?.de ?? null,
-    bonus_degats: element.bonus_degats, portee: type?.portee ?? null, types_degats: [...physiques, element.magie_id], type_degats_au_choix: Boolean(type?.type_degats_au_choix),
-    types_offerts: offerts, solidite: constante(regles, 'piece_elementaire.solidite_base'),
-    ignore_ap: type?.ignore_ap ?? null, competences: type?.competences ?? [], effet: effetDeLArmeElementaire(element, type).join('\n') || null, elementaire: element,
+    id: element.id, nom: element.nom, famille_id: base?.famille_id ?? null, type_id: element.type_id, arme_id: element.arme_id, mains: 'une_ou_deux', de: base?.de ?? null,
+    bonus_degats: element.bonus_degats, portee: element.portee ?? base?.portee ?? null, types_degats: [...(element.types_degats ?? []), element.magie_id],
+    solidite: constante(regles, 'piece_elementaire.solidite_base'), ignore_ap: null, competences: element.competences ?? [],
+    effet: effetDeLArmeElementaire(element).join('\n') || null, elementaire: element,
   };
 }
-
-/**
- * Le type physique choisi d'une ligne d'arme (personnage_arme.type_degats_choisi ; décision R167, Bombe : « Estoc, Frappe ou Taille au choix », le choix du
- * porteur noté sur la fiche) : seulement pour une arme élémentaire dont le type se choisit (`type_degats_au_choix`) et parmi ceux qu'il offre ; null sinon
- * (pas choisi, ou un choix que la base signale : arme_type_degats_choisi).
- */
-export function typeDegatsChoisi(regles, ligne) {
-  if (!ligne || ligne.arme_id || !ligne.type_degats_choisi) return null;
-  const element = trouver(regles.armes_elementaires ?? [], ligne.arme_elementaire_id);
-  const type = element ? trouver(regles.types_elementaires ?? [], element.type_id) : null;
-  return type?.type_degats_au_choix && (type.types_degats ?? []).includes(ligne.type_degats_choisi) ? ligne.type_degats_choisi : null;
-}
-
-/** Vrai si l'arme de la ligne laisse son type physique au choix du porteur (décision R167 : la bombe élémentaire). */
-export const typeDegatsAuChoix = (regles, ligne) => Boolean(armeDeLaLigne(regles, ligne)?.type_degats_au_choix);
 
 /**
  * Les armes élémentaires que la fiche propose (décision R167 : « la liste des armes propose directement les armes élémentaires de ses magies (innée et
@@ -2766,8 +2779,7 @@ export function attaqueADeuxArmes(regles, fiche) {
  * choisie sans matériau prend le matériau par défaut, le fer (décision R49 : « le fait de choisir son arme, son matériau (par défaut le fer), et son
  * amélioration recalcule les dégâts ») ; une arme élémentaire n'a pas de matériau (R167 : il est vidé, R49 ne s'applique pas). L'amélioration et
  * l'effet en plus déjà choisis restent (R167 : « Dans la fiche de personnage on ne fait que noter ce que PJ a en sa posession », un seul niveau
- * d'amélioration pour les deux sortes d'arme), comme le matériau d'une arme du catalogue à l'autre, et le type physique choisi d'une bombe élémentaire à
- * l'autre (il part avec une arme dont le type ne se choisit pas : typeDegatsAuChoix) ; pas la solidité du moment (décision R74) : une autre
+ * d'amélioration pour les deux sortes d'arme), comme le matériau d'une arme du catalogue à l'autre ; pas la solidité du moment (décision R74) : une autre
  * arme est neuve, la clé `durabilite` disparaît (à son maximum).
  */
 export function armesApresChoix(regles, fiche, rang, armeId) {
@@ -2783,8 +2795,8 @@ export function armesApresChoix(regles, fiche, rang, armeId) {
   }
   if (avant && (avant.arme_id || avant.arme_elementaire_id || null) !== armeId) delete ligne.durabilite;
   if (!elementaire && !ligne.materiau_id && regles.materiau_arme_defaut) ligne.materiau_id = regles.materiau_arme_defaut;
-  // le type physique choisi (décision R167) ne vaut que pour une arme dont le type se choisit : il part avec une autre arme qui ne se choisit pas
-  if (ligne.type_degats_choisi && !typeDegatsAuChoix(regles, ligne)) ligne.type_degats_choisi = null;
+  // décision R401 : plus de type de dégâts à choisir (colonne inerte, NULL)
+  if (ligne.type_degats_choisi) ligne.type_degats_choisi = null;
   return [...armes, ligne].sort((a, b) => entier(a.rang) - entier(b.rang));
 }
 
@@ -2798,7 +2810,6 @@ export function armesApresReglage(regles, fiche, rang, champ, valeur) {
   return (fiche.armes ?? []).map((x) => {
     if (entier(x.rang) !== rang) return x;
     if (champ === 'materiau_id' && !x.arme_id && x.arme_elementaire_id) return x;
-    if (champ === 'type_degats_choisi' && valeur && !typeDegatsAuChoix(regles, x)) return x;
     const ligne = { ...x, [champ]: valeur };
     if ('durabilite' in ligne) ligne.durabilite = durabiliteAEcrire(regles, ligne, ligne.durabilite);
     return ligne;
@@ -3097,6 +3108,16 @@ export function armureCassee(regles, fiche) {
 }
 
 /**
+ * Vrai si l'armure élémentaire portée est incomplète (décisions R207 et R413) : une de ses six parties est à 0 (une partie à 0 est une pièce manquante).
+ * Incomplète, seuls son AP, son AM et sa solidité comptent : plus de bonus de sorts (R102), de cran de résistance (R166) ni d'effet (action, zone). Faux
+ * sans armure élémentaire ; une armure de base cassée relève de armureCassee (R157, R158).
+ */
+export function armureElementaireIncomplete(regles, fiche) {
+  const a = partiesDeLArmure(regles, fiche);
+  return Boolean(a?.elementaire && a.parties.some((x) => x.cassee));
+}
+
+/**
  * La solidité du moment des parties de l'armure à enregistrer (personnage_armure_partie, décision R95) : une ligne par partie abîmée, de 0 (cassée) à
  * moins que le maximum ; une partie à son maximum (ou au-delà), sans valeur ou illisible n'a pas de ligne, ni une partie que l'armure n'a pas (une
  * armure à solidité unifiée n'a que « armure-complete », une autre que ses six parties) ; rien sans armure. Dans l'ordre des emplacements.
@@ -3314,7 +3335,27 @@ export function bouclierDe(regles, fiche) {
     am: bouclier ? entier(bouclier.am) + (amelioration?.bonus_am ?? 0) : 0,
     solidite, poids, force: force?.valeur ?? null,
     forceManquante: Boolean(poids && force && force.base !== null && force.valeur < poids.force_min),
+    interdit: bouclierSansClasse(regles, fiche),
   };
+}
+
+/**
+ * La classe créée après la règle, que la décision R469 (2) ne vise pas : « Le Porte-étendard, créé ensuite, n'est pas visé ». Rien dans la base ne la
+ * distingue des autres classes sans ligne de bouclier : elle est nommée par son identifiant, figé.
+ */
+export const CLASSES_HORS_REGLE_DU_BOUCLIER = Object.freeze(['classes/porte-etendard']);
+
+/**
+ * Vrai quand aucune classe prise n'a de bouclier (décision R469 (2)) : aucune n'écrit de ligne de bouclier dans sa « Maîtrise Armures »
+ * (`regles.classes[].bouclier_max`), et aucun don débloqué n'en donne un (Grand arbalétrier, Templier : `boucliers_donnes`). Comme pour l'armure
+ * (poidsPortableDe), les classes prises sont celles de niveau 1 ou plus, et il suffit d'une d'elles. Sans classe prise : faux. La fiche le signale et
+ * n'en retire rien.
+ */
+export function bouclierSansClasse(regles, fiche) {
+  const prises = classesDe(regles, fiche).filter((c) => c.classe && c.niveau >= 1);
+  if (!prises.length) return false;
+  if (prises.some((c) => (c.classe.bouclier_max ?? null) !== null || CLASSES_HORS_REGLE_DU_BOUCLIER.includes(c.classe.id))) return false;
+  return !donsAcquis(regles, fiche).some((c) => c.dons.some((d) => d.boucliers_donnes));
 }
 
 /**
@@ -3421,7 +3462,7 @@ export const RESISTANCES_PHYSIQUES = Object.freeze(['estoc', 'frappe', 'taille']
 
 /**
  * Les dix-sept types de dégâts d'avant R171 (R98) : les trois physiques, puis les quatorze magies (sans le Potentiel Illimité). [{ id, nom, physique }].
- * Ils nomment encore le type des armes (`type_degats_choisi`) et leur magie ; un coup les écrit en type et élément (coupDeDegats : un type physique sans
+ * Ils nomment encore leur magie ; un coup les écrit en type et élément (coupDeDegats : un type physique sans
  * élément, ou « Magique » et la magie).
  */
 export function typesDeDegats(regles) {
@@ -3445,6 +3486,47 @@ export function typeDeDegatsAffiche(regles, id, nom = id) {
   if (!lien) return { texte: nom, motCle: false, classe: null, infobulle: '' };
   const definition = String(lien.description ?? '').trim();
   return { texte: lien.texte ?? nom, motCle: true, classe: lien.classe ?? null, infobulle: definition ? `${lien.libelle}\n${definition}` : '' };
+}
+
+/**
+ * Le nom d'une caractéristique ou d'une compétence tel que le tableau des compétences l'affiche, comme une balise du glossaire (migration 0142, même
+ * forme que typeDeDegatsAffiche) : `regles.liens.caracteristiques[id]` ou `.competences[id]` (famille `'caracteristiques'` | `'competences'`) donne `classe`
+ * (sa couleur de la palette, null sans) et `infobulle` (le libellé du mot-clé, puis sa définition ; '' sans définition : un mot-clé non décrit est en
+ * gras sans bulle). Sans mot-clé, sans `liens` ou famille inconnue : { texte: nom, motCle: false }, un texte simple ; rien n'est deviné.
+ * @returns {{ texte: string, motCle: boolean, classe: string | null, infobulle: string }}
+ */
+export function motCleDeLaFiche(regles, famille, id, nom = id) {
+  const lien = (famille === 'caracteristiques' || famille === 'competences') ? (regles?.liens?.[famille]?.[id] ?? null) : null;
+  if (!lien) return { texte: nom, motCle: false, classe: null, infobulle: '' };
+  const definition = String(lien.description ?? '').trim();
+  return { texte: lien.texte ?? nom, motCle: true, classe: lien.classe ?? null, infobulle: definition ? `${lien.libelle}\n${definition}` : '' };
+}
+
+/** La valeur de base d'une caractéristique ramenée dans les bornes de sa race [min, max] (le curseur se bloque dans la zone hors bornes hachurée). */
+export const baseDansLesBornes = (valeur, min, max) => Math.min(max, Math.max(min, valeur));
+
+/**
+ * La piste du curseur d'une caractéristique : toujours de `caracteristique.base_min` à `caracteristique.base_max` (1 à 4) ; la partie de la race
+ * [c.min, c.max] en pourcentage de la piste (`bas`, `haut`), le reste est la zone hors bornes (hachurée).
+ */
+export function pisteDeCaracteristique(regles, c) {
+  const min = constante(regles, 'caracteristique.base_min');
+  const max = constante(regles, 'caracteristique.base_max');
+  const part = (v) => (max > min ? Math.min(100, Math.max(0, ((v - min) / (max - min)) * 100)) : 0);
+  return { min, max, bas: part(c.min), haut: part(c.max) };
+}
+
+/**
+ * Le chiffre final d'une caractéristique (`calcul.caracs[i]`, caracteristiquesDe) : `texte` = `valeur` (base + magie innée + accessoire, rien n'est recalculé ;
+ * « — » sans base), `magie` = vrai quand la magie innée donne son bonus (le chiffre est coloré et cerclé à la couleur de la magie, que le script lit dans
+ * regles.magies), `infobulle` = « base + bonus (magie innée) », puis l'accessoire (décision R54 : rogné à `plafondAccessoire` et à la borne de la race), '' sans l'un ni l'autre.
+ */
+export function valeurDeCaracteristique(c, plafondAccessoire = Infinity) {
+  const lignes = [];
+  if (c.base !== null && c.bonus) lignes.push(`${c.base} + ${c.bonus} (magie innée)`);
+  if (c.accessoire) lignes.push(`${c.accessoire > 0 ? `+${c.accessoire}` : String(c.accessoire)} (accessoire)`);
+  if (c.accessoireBrut > c.accessoire) lignes.push(`Accessoire : +${c.accessoireBrut}, rogné à ${Math.min(plafondAccessoire, c.max)} (« Ne peut dépasser 4 » ni les limites de la race)`);
+  return { texte: c.base === null ? '—' : String(c.valeur), magie: c.base !== null && Boolean(c.bonus), infobulle: lignes.join('\n') };
 }
 
 /** Le type « Magique » d'un coup (décision R171 : « ni Estoc, ni Taille, ni Frappe », les sorts). */
@@ -3701,62 +3783,29 @@ export function degatsRecus(regles, fiche, options = {}) {
 // ------------------------------------------------------------------------------------------------------------------------------------------------
 
 /**
- * Les cases de la barrière (décision R171) : `passe` « Passe la barrière » (un sort ou une capacité de monstre qui ignore la barrière), `casse` « Casse la
- * barrière » (qui la brise), `laiton` « Dégâts doublés contre la barrière » (qui la frappe double ; l'identifiant garde l'ancien nom), `medusain` « Deux
- * fois moins » (dons du Médusain). Décision R241 (3) : une arme en Mythril, Maverium ou Laiton ne les déclenche plus (leurs effets de matériau sont des
- * passifs écrits, R128, rien ne les calcule) ; les cases restent pour les sorts et les capacités de monstre. [{ id, nom, aide }]
+ * La case de la barrière (décisions R171 et R414) : `medusain` « Deux fois moins » (dons du Médusain). R414 supprime « Passe la barrière », « Casse la
+ * barrière » et « Dégâts doublés contre la barrière » (id `laiton`), qui dépendaient d'anciennes versions des matériaux. [{ id, nom, aide }]
  */
 export const CASES_DE_LA_BARRIERE = Object.freeze([
-  Object.freeze({ id: 'passe', nom: 'Passe la barrière', aide: 'Sorts et capacités de monstre qui ignorent la barrière : la barrière ne bouge pas, tout baisse la santé' }),
-  Object.freeze({ id: 'casse', nom: 'Casse la barrière', aide: 'Capacités de monstre qui brisent la barrière : la barrière tombe à 0 sans rien absorber, tout baisse la santé' }),
-  Object.freeze({ id: 'laiton', nom: 'Dégâts doublés contre la barrière', aide: 'Sorts et capacités de monstre qui frappent la barrière double : chaque point retire 2 de barrière' }),
   Object.freeze({ id: 'medusain', nom: 'Deux fois moins', aide: 'Médusain (« Barrière résistante », « Barrière isolante ») : chaque point retire 0,5 de barrière, arrondi à l’inférieur' }),
 ]);
 
 /**
- * Les cases d'attaque qu'on ne coche qu'une à la fois (décision R171 : « une seule à la fois en attendant » ; question Q74 ouverte au propriétaire :
- * peut-on en cocher plusieurs ?). Le choix provisoire tient tout entier ici : vider la liste (ou en retirer une) les rend cumulables.
- */
-export const CASES_EXCLUSIVES_DE_LA_BARRIERE = Object.freeze(['passe', 'casse', 'laiton']);
-
-/**
- * Les cases de la barrière après un clic sur `cle` (`coche` : son nouvel état) : une case exclusive cochée décoche les autres cases exclusives
- * (CASES_EXCLUSIVES_DE_LA_BARRIERE, Q74) ; « Deux fois moins » (Médusain) se coche avec n'importe laquelle (R171). Rend un nouvel objet { passe, casse,
- * laiton, medusain }.
- */
-export function casesDeLaBarriereApres(cases, cle, coche) {
-  const apres = { ...cases, [cle]: Boolean(coche) };
-  if (coche && CASES_EXCLUSIVES_DE_LA_BARRIERE.includes(cle)) {
-    for (const autre of CASES_EXCLUSIVES_DE_LA_BARRIERE) if (autre !== cle) apres[autre] = false;
-  }
-  return apres;
-}
-
-/**
- * Ce que perdent la barrière et la santé (décision R171) : `recus` (les dégâts reçus, entier ≥ 0), `barriere` et `sante` (leurs valeurs du moment),
- * `cases` ({ passe, casse, laiton, medusain }). Le résultat baisse la barrière ; si elle passe à 0, ou y est déjà, le reste baisse la santé (sans
- * plancher). « Passe » : la barrière ne bouge pas, tout baisse la santé. « Casse » : la barrière tombe à 0 sans rien absorber, tout baisse la santé ; elle
- * ignore le Médusain (« Casse barrière ignore l'effet du Medusain »). Sinon chaque point retire c de barrière : 1 ; 2 avec les dégâts doublés (`laiton`) ; 0,5 avec le
- * Médusain ; 1 avec les deux (« Ils se compensent », × 2 puis ÷ 2). La barrière absorbe ⌈B ÷ c⌉ points au plus (le dernier point du Laiton peut ne
- * retirer qu'1), et perd ⌊reçus × c⌋ sans être vidée (Médusain : « chaque point retire 0,5 de barrière, arrondi à l'inférieur », R175). Les exemples
- * de R171 (20 reçus, barrière 12, santé 40) : sans case, barrière 0 et santé 32 ; Passe, santé 20 ; Casse, barrière 0 et santé 20 ; Laiton, 6 points la
- * vident, santé 26 ; Médusain, barrière 2, santé 40 (30 reçus : 24 points la vident, santé 34).
+ * Ce que perdent la barrière et la santé (décisions R171 et R414) : `recus` (les dégâts reçus, entier ≥ 0), `barriere` et `sante` (leurs valeurs du moment),
+ * `cases` ({ medusain }). Le résultat baisse la barrière ; si elle passe à 0, ou y est déjà, le reste baisse la santé (sans plancher). Chaque point
+ * retire 1 de barrière ; 0,5 avec le Médusain (« chaque point retire 0,5 de barrière, arrondi à l'inférieur », R175) : la barrière absorbe ⌈B ÷ c⌉ points
+ * au plus et perd ⌊reçus × c⌋ sans être vidée. Exemples de R171 (20 reçus, barrière 12, santé 40) : sans case, barrière 0 et santé 32 ; Médusain,
+ * barrière 2, santé 40 (30 reçus : 24 points la vident, santé 34).
  * { barriere, sante (après), absorbes (les points que la barrière a pris), etapes: [texte] }
  */
 export function degatsALaBarriere(recus, { barriere, sante }, cases = {}) {
   const r = Math.max(0, Math.floor(entier(recus)));
   const b = Math.max(0, Math.floor(entier(barriere)));
   const s = Math.floor(entier(sante));
-  // un coup sans dégâts ne touche rien, quelle que soit la case (réponse du propriétaire à « Casse la barrière » sur un coup de 0 : « Non, il faut
-  // des dégâts »)
+  // un coup sans dégâts ne touche rien (réponse du propriétaire : « Non, il faut des dégâts »)
   if (r === 0) return { barriere: b, sante: s, absorbes: 0, etapes: [] };
-  if (cases.passe) return { barriere: b, sante: s - r, absorbes: 0, etapes: ['La barrière est passée : tout baisse la santé'] };
-  if (cases.casse) return { barriere: 0, sante: s - r, absorbes: 0, etapes: ['La barrière est cassée : elle tombe à 0, tout baisse la santé'] };
   // c = num ÷ den : ce qu'un point retire de barrière (en entiers, pour des arrondis exacts)
-  const [num, den, texte] = cases.laiton && cases.medusain ? [1, 1, 'Dégâts doublés et Médusain se compensent : chaque point retire 1 de barrière']
-    : cases.laiton ? [2, 1, 'Dégâts doublés contre la barrière : chaque point retire 2 de barrière']
-      : cases.medusain ? [1, 2, 'Médusain : chaque point retire 0,5 de barrière']
-        : [1, 1, null];
+  const [num, den, texte] = cases.medusain ? [1, 2, 'Médusain : chaque point retire 0,5 de barrière'] : [1, 1, null];
   const pourVider = Math.ceil((b * den) / num);
   const absorbes = Math.min(r, pourVider);
   const barriereApres = r >= pourVider ? 0 : b - Math.floor((r * num) / den);
@@ -4425,6 +4474,15 @@ export function sortsApresPreparation(regles, fiche, sortId) {
 }
 
 /**
+ * Le nom de la magie que la Symbiose désactive quand `sort` en est (décisions R100, R111 : en Symbiose avec deux magies, l'autre est inactive), sinon null ;
+ * `posture` : celle de postureDuMoment. Grise le sort dans « Préparer les sorts » et dans sa tuile (sortDuMoment, `inactif`).
+ */
+export function magieInactiveDuSort(posture, sort) {
+  const inactive = posture?.symbiose?.inactive ?? null;
+  return inactive && sort && inactive.id === sort.magie_id ? inactive.nom : null;
+}
+
+/**
  * Les sorts de la fiche après un changement de posture ou de magie de la Symbiose (décision R135 : « Si le sort préparé est d'une magie différente de la
  * posture symbiose, il est perdu ») : en Symbiose avec une autre magie que celle du sort préparé, la préparation est lâchée (marque, jet et posture remis
  * à zéro, comme « Lâcher le sort ») et ne revient pas quand la posture change de nouveau ; sinon la liste telle quelle (le même tableau).
@@ -4494,7 +4552,7 @@ export function deMonte(faces, crans) {
 const ECRITURE_DES_DEGATS = /^(soigne\s+)?(?:(\d+)\s*d\s*(\d+))?\s*(?:\+\s*(\d+)|(\d+))?\s*((?:de\s+)?(?:d[ée]g[âa]ts?|soins?))?(\s+(?:d['’]acide|sonores?))?(\s*(?:\/\s*tour|par tour))?\s*\.?$/i;
 
 /**
- * La valeur d'un D/S/B de sort au NM du sort (lib/sort-maitrise.mjs#valeurAuNm), quand elle se lit sans ambiguïté — « 3d6 dégâts », « 8d6 + 35 dégâts »,
+ * La valeur d'un D/S de sort au NM du sort (lib/sort-maitrise.mjs#valeurAuNm), quand elle se lit sans ambiguïté — « 3d6 dégâts », « 8d6 + 35 dégâts »,
  * « 23 dégâts », « 2d6 soin », « Soigne 6d6 + 7 », « 6d6 + 30 soin », suivies au plus d'une précision qui ne change pas la valeur (« d'acide »,
  * « sonores ») ou d'une période (« /tour », « par tour » : `parTour`) — ; null sinon (« +8 dégâts », « X dégâts », « Vole 4d10 chakra », « 2d6 cr »…).
  * { nature: 'degats' | 'soin', nombre (0 sans dés), faces, fixe, prefixe (« Soigne » ou ''), suite (ce qui suit, tel qu'écrit), parTour }.
@@ -4555,8 +4613,8 @@ export function bonusDeSortsDuPersonnage(regles, fiche) {
   }
   for (const d of donsDeRace(regles, fiche).dons) for (const b of d.sorts ?? []) bonus.push({ ...b, nom: d.nom ?? d.etiquette ?? 'Don de race', niveau: global });
   // l'armure élémentaire portée (décision R165 : l'armure de la fiche) : ses bonus comptent (R102). Elle a six parties : R158 (armure à cran uni cassée) ne
-  // la vise pas, et tant que la question Q57 est ouverte, aucun effet n'est retiré pour une partie à 0
-  const element = trouver(regles.armures_elementaires ?? [], fiche.armure_elementaire_id);
+  // la vise pas, mais R413 : incomplète (une partie à 0), seuls son AP, son AM et sa solidité comptent, donc aucun bonus de sorts
+  const element = armureElementaireIncomplete(regles, fiche) ? null : trouver(regles.armures_elementaires ?? [], fiche.armure_elementaire_id);
   for (const b of element?.sorts ?? []) bonus.push({ ...b, nom: `${element.nom} (armure élémentaire)` });
   return bonus;
 }
@@ -4727,8 +4785,8 @@ export function sacrificeDuSort(regles, sortId) {
  *   dons, du bâton (« Soin magique »), de la Symbiose ;
  * - Amplification : « +N dégâts » + les bonus écrits pour une étiquette du sort (« ... Brutale » : +2 aux sorts fer en Focus, décision R164) + « Sort qui
  *   amplifie dégâts » du bâton ; « +NAM », « +NAP » + « ampli am / ap » du bâton ; protection : « −N dégâts »
- *   (D/S/B) et « Bloque N dégâts » (effets) + « protection = +N dégâts bloqués » du bâton (réponse « Compter où c'est chiffré ») ;
- * - Un bonus qui viserait un D/S/B qui ne se lit pas est dit non compté.
+ *   (D/S) et « Bloque N dégâts » (effets) + « protection = +N dégâts bloqués » du bâton (réponse « Compter où c'est chiffré ») ;
+ * - Un bonus qui viserait un D/S qui ne se lit pas est dit non compté.
  */
 export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSorts(regles, fiche), { fois = 1 } = {}) {
   const { batons, ecrits, accessoires } = contexte;
@@ -4744,7 +4802,7 @@ export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSo
   const nonComptes = [];
   const rappels = [];
   const symbiose = posture?.symbiose ?? null;
-  const inactif = symbiose?.inactive && symbiose.inactive.id === sort.magie_id ? symbiose.inactive.nom : null;
+  const inactif = magieInactiveDuSort(posture, sort);
   // une progression (décision R110) : base + pas × ⌊niveau ÷ niveaux⌋, au niveau de classe ou global (bonusDeSortsDuPersonnage)
   // (`npm` : le niveau de puissance du sort, celui de la créature pour une invocation surchargée : décision R129)
   const valeurEcrite = (b, npm = sort.niveau) => ('parNpm' in b ? b.parNpm * npm : 'pas' in b ? b.base + b.pas * Math.floor((b.niveau ?? 0) / b.niveaux) : b.valeur);
@@ -4753,7 +4811,7 @@ export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSo
   const colonneDe = (cible) => (cible === 'cout' ? 'cout' : cible === 'portee' ? 'portee' : 'dsb');
   // (un bonus « égal à son niveau de puissance » compté : Économe, lu au NPM d'une créature invoquée surchargée, décision R129)
   let parNpmCompte = false;
-  // chaque bonus écrit n'est lu qu'une fois pour ce sort (compté ou dit non compté) : un sort d'amplification et d'attaque dont le D/S/B ne se lit pas
+  // chaque bonus écrit n'est lu qu'une fois pour ce sort (compté ou dit non compté) : un sort d'amplification et d'attaque dont le D/S ne se lit pas
   // ne redit pas, sous « non chiffré », un bonus de son étiquette déjà lu (décision R164, desEtiquettes)
   const dejaLus = new Set();
   const ecritsPour = (cible, npm = sort.niveau, garder = () => true) => {
@@ -4931,7 +4989,7 @@ export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSo
       return `${signe}${Number(n) + somme(ampli)}${espace}${unite}`;
     });
     dsb.texte = amplifier(auNm.dsb, dsb);
-    // sans « +N dégâts » dans son D/S/B, les bonus de son étiquette sont dits non comptés (décision R164)
+    // sans « +N dégâts » dans son D/S, les bonus de son étiquette sont dits non comptés (décision R164)
     if (!etiquettesComptees) pasCompte(desEtiquettes, 'non_chiffre', 'dsb');
     dsb.lu = dsb.detail.length > 0;
     if (sort.types.includes('protection')) {
@@ -5299,7 +5357,8 @@ export function actionsDeLaFiche(regles, fiche) {
       type: element.capacite_mode, texte: element.capacite_texte ?? null, teinte: element, limite: element.capacite_limite ?? null, equipement: true, permise, cassee,
     });
   }
-  const armure = trouver(regles.armures_elementaires ?? [], fiche.armure_elementaire_id);
+  // R413 : une armure élémentaire incomplète (une partie à 0) n'a plus d'effet : ni action ni zone
+  const armure = armureElementaireIncomplete(regles, fiche) ? null : trouver(regles.armures_elementaires ?? [], fiche.armure_elementaire_id);
   for (const x of armure?.actions ?? []) {
     ajouter({
       cle: cleDAction.armure(armure.id, x.rang), origine: 'armure', nom: armure.nom, source: 'Armure élémentaire', type: x.type,
@@ -5420,8 +5479,7 @@ export function passifsDeLaFiche(regles, fiche) {
     }
     const element = trouver(regles.armes_elementaires ?? [], ligne?.arme_elementaire_id);
     if (!element) continue;
-    const type = trouver(regles.types_elementaires ?? [], element.type_id);
-    const lignes = effetDeLArmeElementaire(element, type);
+    const lignes = effetDeLArmeElementaire(element);
     const textes = ['actif', 'action'].includes(element.capacite_mode) && (element.capacite_nom || element.capacite_texte) ? lignes.slice(1) : lignes;
     if (textes.length) equipement.push(passif({ origine: 'arme', nom: element.nom, source: `Arme ${rang}`, texte: textes.join('\n'), teinte: element }));
     amelioration(ligne.amelioration_id, 'arme', `Arme ${rang} : ${element.nom}`);

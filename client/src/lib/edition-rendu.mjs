@@ -87,7 +87,7 @@ const segmentsHtml = (segments, morceaux = (t) => [{ texte: t }]) =>
     .join('');
 /** Bonus de NM d'une case, d'après son texte (lib/sort-analyse.mjs), au format de lib/sort-maitrise.mjs#marquerBonus. */
 const bonusDeLaCase = (champ, texte) => bonusDeMaitrise(champ, texte).map((b) => ({ champ, texteBrut: b.texte_brut }));
-/** Portée, zone, D/S/B (components/magie/LigneDeSort.astro : seule la case D/S/B place des pastilles d'état). */
+/** Portée, zone, D/S (components/magie/LigneDeSort.astro : seule la case D/S place des pastilles d'état). */
 const valeurDeCase = (champ, liste) => (valeur, _ligne, ctx = {}) => {
   const v = valeurDeSort(valeur, { liste });
   if (v.vide) return VIDE;
@@ -186,7 +186,7 @@ export const RENDUS = {
   'metier-carac': (valeur, _ligne, ctx = {}) => htmlDeCaracteristique(valeur, ctx),
   'metier-equipement': (valeur, _ligne, ctx = {}) => htmlDesObjets(avecSesBalises(valeur, decouperEquipement(valeur, ctx.objets ?? [])), ctx),
   'metier-avantage': (valeur) => (valeur && valeur.trim() !== '…' ? echapperHtml(valeur) : ''),
-  // Sorts (components/magie/LigneDeSort.astro) : types, mode et NM du type ; coût (principal + supplément), coût secondaire ; portée, zone, D/S/B
+  // Sorts (components/magie/LigneDeSort.astro) : types, mode et NM du type ; coût (principal + supplément), coût secondaire ; portée, zone, D/S
   'sort-type': (valeur) => {
     const a = analyserType(valeur);
     const types = a.types.map((t) => `<span class="genre ${classeDeGenre(t.type)}" data-genre="${echapperHtml(t.type)}">${echapperHtml(t.libelle)}</span> `);
@@ -207,7 +207,9 @@ export const RENDUS = {
   inventaire: (valeur, _ligne, ctx = {}) => {
     const glossaire = new Map((ctx.objets ?? []).map((o) => [o.id, o]));
     const emplacements = [];
-    for (const o of avecSesBalises(valeur, decouperInventaire(valeur, ctx.objets ?? []))) (emplacements[o.rang - 1] ??= []).push(o);
+    // le lien enregistré d'une ligne (R376 : posé par décision, il ne se déduit pas toujours du texte) l'emporte, tant que la ligne garde son texte
+    const lien = (o) => (ctx.liensDInventaire ?? []).find((l) => l.classe_id === _ligne?.id && l.rang === o.rang && l.option === o.option && l.texte === o.texte);
+    for (const o of avecSesBalises(valeur, decouperInventaire(valeur, ctx.objets ?? []))) (emplacements[o.rang - 1] ??= []).push(lien(o) ? { ...o, objet_depart_id: lien(o).objet_depart_id } : o);
     const objet = (o) => {
       const g = glossaire.get(o.objet_depart_id);
       if (!g?.description) return `<span class="objet objet--seul">${echapperHtml(o.texte)}</span>`;

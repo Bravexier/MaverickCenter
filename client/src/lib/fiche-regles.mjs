@@ -17,7 +17,7 @@ import { competencesDArme, durabiliteDeLArme, porteeDeLArme } from './arme-champ
 import { DURABILITE_MIN, MATERIAU_PAR_DEFAUT } from './arme-forge.mjs';
 import { BATON_A_REGLER, contenanceEcrite, effetsDeBaton, exemplairesDeCeintureEcrits, nomDeBaton, sacSansForceEcrit } from './ceinture-texte.mjs';
 import { bonusDeDegatsEcrit, DONS_SANS_DEGATS } from './degats-texte.mjs';
-import { effetDeBouclierEcrit } from './bouclier-texte.mjs';
+import { donneUnBouclier, effetDeBouclierEcrit } from './bouclier-texte.mjs';
 import { bonusDeSortsEcrits, preparationEcrite } from './sort-bonus-texte.mjs';
 import { DONS_SANS_ACQUIS, lecteurDAcquis } from './acquis-texte.mjs';
 import { critiqueDeLAccessoire, critiqueDuDon } from './critique-texte.mjs';
@@ -33,6 +33,7 @@ import {
 } from './palette-css.mjs';
 import { normalize } from './text.mjs';
 import { valeursDAvant } from './historique-site.mjs';
+import { bonusBrutDInitiative } from './valeurs-du-moteur.mjs';
 import { nomsDAvantDesMigrations } from './noms-d-avant-des-migrations.mjs';
 import { chargerVocabulaire } from './mots-cles-db.mjs';
 import { nomDuProtege } from './mots-cles-proteges.mjs';
@@ -111,19 +112,19 @@ function reglesDeLaBase(db) {
     return [id, r.valeur];
   }));
   // « Ne peut dépasser 4 » (onglet Accessoires, « SI CARACTÉRISTIQUE ») : la caractéristique avec l'accessoire (décision R54)
-  const accessoireMax = db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'accessoire.caracteristique_max'").get();
-  if (!accessoireMax) throw new Error('constante_equipement « accessoire.caracteristique_max » absente de la base');
+  const accessoireMax = db.prepare("SELECT valeur FROM regle_constante WHERE id = 'accessoire.caracteristique_max'").get();
+  if (!accessoireMax) throw new Error('regle_constante « accessoire.caracteristique_max » absente de la base');
   constantes['accessoire.caracteristique_max'] = accessoireMax.valeur;
   // solidité d'une armure élémentaire (décision R165 (3) : « Chaque pièce élémentaire possède 4 crans de solidité/durabilité », sur les six parties, plus
   // les crans de son amélioration : lib/fiche-moteur.mjs)
-  const soliditePiece = db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'piece_elementaire.solidite_base'").get();
-  if (!soliditePiece) throw new Error('constante_equipement « piece_elementaire.solidite_base » absente de la base');
+  const soliditePiece = db.prepare("SELECT valeur FROM regle_constante WHERE id = 'piece_elementaire.solidite_base'").get();
+  if (!soliditePiece) throw new Error('regle_constante « piece_elementaire.solidite_base » absente de la base');
   constantes['piece_elementaire.solidite_base'] = soliditePiece.valeur;
   // solidité d'une arme forgée (décisions R51, R74) : les crans de l'arme, de son matériau et de son amélioration se cumulent, « impossible de descendre à
   // moins de 1 » ; le plancher vient de lib/arme-forge.mjs (page Armes), que le moteur de la fiche ne peut pas importer (un module par script de page)
   constantes['arme.durabilite_min'] = DURABILITE_MIN;
-  const soliditeDeBase = db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'arme.solidite_base'").get();
-  if (!soliditeDeBase) throw new Error('constante_equipement « arme.solidite_base » absente de la base');
+  const soliditeDeBase = db.prepare("SELECT valeur FROM regle_constante WHERE id = 'arme.solidite_base'").get();
+  if (!soliditeDeBase) throw new Error('regle_constante « arme.solidite_base » absente de la base');
   // solidité d'une arme élémentaire (décision R167 : « Solidité : 4 crans + les crans de la ligne d'amélioration choisie » ; Pièces élémentaires › A3) :
   // celle de toute pièce élémentaire, `piece_elementaire.solidite_base` (migration 0080, lue plus haut), que le moteur lit telle quelle ; la base n'a plus de
   // constante propre aux armes (migration 0081)
@@ -147,7 +148,8 @@ function reglesDeLaBase(db) {
   const lireAcquis = lecteurDAcquis(competences);
   // « parmi les autres » hors d'un tableau de dons (décision R124 : les autres lignes du tableau) : aucune compétence nommée, rien n'est deviné
   const horsDuTableau = (acquis) => acquis.map((b) => (b.autres ? { valeur: b.valeur, raison: 'inconnue', texte: b.texte } : b));
-  const initiative = lignes(db, 'SELECT agilite, bonus, bonus_brut, note FROM initiative_agilite ORDER BY agilite');
+  // 0187 : l'écriture « +2 initiative » n'est plus stockée, elle se rend du bonus
+  const initiative = lignes(db, 'SELECT agilite, bonus, note FROM initiative_agilite ORDER BY agilite').map((i) => ({ ...i, bonus_brut: bonusBrutDInitiative(i.bonus) }));
 
   // Résistances (tableau « Résistance / Faiblesse » de la fiche auto V15.2.2, demande du propriétaire) : les six paliers (Personnage!BA2:BI12), les
   // altérations d'état, et ce que les dons écrivent en toutes lettres (lib/resistance-texte.mjs) : les cibles sont les magies et les altérations, sous
@@ -165,7 +167,8 @@ function reglesDeLaBase(db) {
     // d'une cible qu'un don écrirait, et le lecteur ne reconnaît que des magies et des altérations
     ...lignes(db, `SELECT DISTINCT cible_type AS type, COALESCE(cible_magie_id, cible_etat_id) AS id, cible_brut AS nom FROM magie_resistance
                    WHERE cible_type IN ('magie', 'etat')
-                   UNION SELECT DISTINCT cible_type, COALESCE(cible_magie_id, cible_etat_id), cible_brut FROM ethnie_resistance`),
+                   UNION SELECT DISTINCT 'etat', cible_etat_id, cible_brut FROM ethnie_resistance WHERE cible_etat_id IS NOT NULL`),
+    // (0150, C9 et C10 : le nom d'une magie d'ethnie est celui de la magie, déjà listé plus haut ; cible_type se lit de la clé renseignée ; seule l'écriture d'une altération d'état reste)
   ]);
   /** `resistances` d'un don quand son texte en écrit (ou en laisse au choix) ; rien sinon, pour garder regles.json léger. */
   const resistancesEcrites = (lecture) => (lecture.effets.length || lecture.choix || lecture.au_choix?.length ? { resistances: lecture } : {});
@@ -197,8 +200,8 @@ function reglesDeLaBase(db) {
   // ou un seul) et son tableau de dons (race_don_tableau_* : une ligne par ethnie), pour le rappel des dons de la fiche (demande du propriétaire).
   const entrees = entreesDesPages(db);
   const accesClasses = parCle(lignes(db, 'SELECT race_id, classe_id FROM race_classe WHERE accessible = 1 ORDER BY race_id, ordre'), 'race_id', (r) => r.classe_id);
-  const magiesOnglet = parCle(lignes(db, 'SELECT race_id, magie_id FROM race_magie_onglet ORDER BY race_id, rang'), 'race_id', (r) => r.magie_id);
-  const magiesMatrice = parCle(lignes(db, 'SELECT race_id, magie_id FROM race_magie WHERE accessible = 1 ORDER BY race_id, ordre'), 'race_id', (r) => r.magie_id);
+  // magies innées : la liste de l'onglet si la race en a une (R11), sinon la matrice (v_race_magie_innee) ; la fiche les range dans l'ordre de la liste (`rang`)
+  const magiesInnees = parCle(lignes(db, 'SELECT race_id, magie_id FROM v_race_magie_innee ORDER BY race_id, rang'), 'race_id', (r) => r.magie_id);
   const bornes = parCle(lignes(db, 'SELECT race_id, caracteristique_id, minimum, maximum FROM v_race_carac_borne'), 'race_id');
   const donsDeRace = parCle(lignes(db, 'SELECT id, race_id, forme, etiquette, nom, texte, ethnie_id FROM race_don ORDER BY race_id, rang'), 'race_id',
     (d) => {
@@ -218,7 +221,7 @@ function reglesDeLaBase(db) {
       };
     });
   const colonnesDuTableau = parCle(lignes(db, 'SELECT race_id, rang, libelle FROM race_don_tableau_colonne ORDER BY race_id, rang'), 'race_id');
-  const cellulesDuTableau = parCle(lignes(db, 'SELECT race_id, ligne, colonne, valeur FROM race_don_tableau_cellule ORDER BY race_id, ligne, colonne'), 'race_id');
+  const cellulesDuTableau = parCle(lignes(db, 'SELECT race_id, ligne, colonne, valeur FROM v_race_don_tableau_cellule ORDER BY race_id, ligne, colonne'), 'race_id');
   const tableauDeDons = (raceId, titre) => {
     const colonnes = colonnesDuTableau.get(raceId);
     if (!colonnes) return null;
@@ -272,9 +275,9 @@ function reglesDeLaBase(db) {
   };
   const rangDeRace = (id) => (ORDRE_DES_RACES.includes(id) ? ORDRE_DES_RACES.indexOf(id) : ORDRE_DES_RACES.length);
   const races = lignes(db, `
-    SELECT r.id, r.nom, r.ap, r.am, r.mono_magie, o.sante_depart, o.chakra_depart, o.barriere_bonus, o.vitesse_sol, o.vitesse_nage, o.don_base,
-           o.dons_tableau_titre, o.avantages
-    FROM race r JOIN race_onglet o ON o.race_id = r.id`)
+    SELECT r.id, r.nom, r.ap, r.am, r.mono_magie, r.sante_depart, r.chakra_depart, r.barriere_bonus, r.vitesse_sol, r.vitesse_nage, r.don_base,
+           r.dons_tableau_titre, r.avantages
+    FROM race r`)
     .sort((a, b) => rangDeRace(a.id) - rangDeRace(b.id) || a.nom.localeCompare(b.nom, 'fr'))
     .map((r) => {
       const entree = entrees.find((e) => e.id === r.id) ?? { id: r.id, data: { title: r.nom, mots_cles: [] } };
@@ -288,11 +291,11 @@ function reglesDeLaBase(db) {
         // jamais par son nom) : { type, limite } ; absent quand le texte n'écrit pas d'action
         ...(typeDActionEcrit(r.don_base) ? { don_base_action: { type: typeDActionEcrit(r.don_base), limite: limiteEcrite(r.don_base) } } : {}),
         classes: accesClasses.get(r.id) ?? [],
-        magies: magiesOnglet.get(r.id) ?? magiesMatrice.get(r.id) ?? [],
+        magies: magiesInnees.get(r.id) ?? [],
         bornes: Object.fromEntries((bornes.get(r.id) ?? []).map((b) => [b.caracteristique_id, [b.minimum, b.maximum]])),
         dons: donsDeRace.get(r.id) ?? [],
         dons_tableau: tableauDeDons(r.id, r.dons_tableau_titre),
-        // les avantages de l'onglet de la race, tels qu'écrits (race_onglet.avantages ; null sinon) : le moteur y lit ce qui change le poids portable
+        // les avantages de l'onglet de la race, tels qu'écrits (race.avantages ; null sinon) : le moteur y lit ce qui change le poids portable
         // (décision R165 (6), Lamia : « peut porter une armure légère même si la classe l'interdit »), dans le texte, jamais par le nom de la race
         avantages: r.avantages ?? null,
       };
@@ -324,8 +327,8 @@ function reglesDeLaBase(db) {
                               WHERE em.etat_id IN (SELECT cible_etat_id FROM magie_resistance WHERE cible_type = 'etat') ORDER BY e.ordre`)) {
     if (!etatDeMagie.has(r.magie_id)) etatDeMagie.set(r.magie_id, r.etat_id);
   }
-  // plafond de NPM des sorts d'un personnage de cette magie innée (magie_npm_plafond : décision R188, migration 0097 ; le Potentiel Illimité)
-  const npmPlafondDesMagies = new Map(lignes(db, 'SELECT magie_id, npm FROM magie_npm_plafond').map((r) => [r.magie_id, r.npm]));
+  // plafond de NPM des sorts d'un personnage de cette magie innée (magie.npm_plafond, NULL = aucun : décision R188, migrations 0097 et 0178 ; le Potentiel Illimité)
+  const npmPlafondDesMagies = new Map(lignes(db, 'SELECT id, npm_plafond FROM magie WHERE npm_plafond IS NOT NULL').map((r) => [r.id, r.npm_plafond]));
   // les deux spécialisations de chaque magie, hors le Potentiel Illimité (magie_specialisation : décision R236, migration 0117), dans l'ordre du tableau
   // de la page (`ordre`, 1 puis 2) : { id, nom, ordre, description }, le nom tel qu'écrit ; la fiche en tire le choix du bi-magie
   // (personnage_specialisation_magie) ; `description` (magie_specialisation.description, null sans texte) : l'infobulle de sa pastille (décision R260 (3))
@@ -345,7 +348,7 @@ function reglesDeLaBase(db) {
       // l'explication de la magie, telle qu'écrite (magie.explication ; null sinon) : le moteur y lit ce qui borne le poids portable (décision R165 (6),
       // Potentiel Illimité : « Impossible de porter des armures lourdes ou boucliers lourds même si la classe vous le permet »), dans le texte
       explication: m.explication ?? null,
-      // le plafond de NPM des sorts qu'il choisit quand c'est sa magie innée (magie_npm_plafond, décision R188) : NPM des sorts = min(puissance magique du
+      // le plafond de NPM des sorts qu'il choisit quand c'est sa magie innée (magie.npm_plafond, décision R188) : NPM des sorts = min(puissance magique du
       // niveau, max(ce plafond, `npm_plafond` des dons acquis)) ; il ne borne que le choix des sorts (R188 (2)) ; null sans plafond
       npm_plafond: npmPlafondDesMagies.get(m.id) ?? null,
       // ses spécialisations magiques (R236 (1)) : deux, aucune pour le Potentiel Illimité
@@ -390,7 +393,7 @@ function reglesDeLaBase(db) {
     const sorts = d.type === 'passif' ? bonusDeSortsEcrits(d.effet) : [];
     // ce qu'il fait du bouclier porté (Bouclier d'attaque, Bouragé, Mur du Boxeur : lib/bouclier-texte.mjs, décisions R255, R267)
     const bouclier = d.type === 'passif' ? effetDeBouclierEcrit(d.effet) : null;
-    return { ...(b ? { degats: b } : {}), ...(sorts.length ? { sorts } : {}), ...(bouclier ? { bouclier } : {}) };
+    return { ...(b ? { degats: b } : {}), ...(sorts.length ? { sorts } : {}), ...(bouclier ? { bouclier } : {}), ...(donneUnBouclier(d.effet) ? { boucliers_donnes: true } : {}) };
   };
   // Familles d'armes : dé, paliers selon la Force (Pugilat), si une maîtrise peut s'y mettre (décision R45), contact ou distance (arme_famille.categorie,
   // décision R127 : « Arc / arbalète / arme de jet ou Bombe sont bien les 4 types d'armes à distance »), et les compétences que donnent ses armes (R48 :
@@ -400,13 +403,11 @@ function reglesDeLaBase(db) {
   const rangDeCompetence = new Map(competences.map((k, i) => [k.id, i]));
   const ecrituresDesFamilles = parCle(lignes(db, 'SELECT famille_id, competence_brut FROM arme ORDER BY famille_id, ordre'), 'famille_id', (a) => a.competence_brut);
   // `nom_lecture` : le nom figé sous lequel la famille se lit aussi (décision R159, migration 0077) — par famillesAuChoix (les « sauf », R138) et par
-  // l'import du classeur (une fiche exportée avant un renommage écrit l'ancien nom) ; `type_elementaire_id` : le type de l'arme élémentaire que devient
-  // une arme de la famille (arme_famille.type_elementaire_id, décision R167 : « la transformation suit la famille sous laquelle l'arme est listée » ; null
-  // pour ARME DE MONSTRES et pour une famille créée sur le site de dev)
-  const famillesDArmes = lignes(db, 'SELECT id, nom, nom_lecture, de_brut, note_brut, maitrisable, categorie, type_elementaire_id FROM arme_famille ORDER BY ordre')
+  // l'import du classeur (une fiche exportée avant un renommage écrit l'ancien nom) ; plus de type élémentaire par famille (décision R401, migration 0165 :
+  // chaque arme élémentaire est issue d'UNE arme de base, regles.armes_elementaires[].arme_id)
+  const famillesDArmes = lignes(db, 'SELECT id, nom, nom_lecture, de_brut, note_brut, maitrisable, categorie FROM arme_famille ORDER BY ordre')
     .map((f) => ({
       id: f.id, nom: f.nom, nom_lecture: f.nom_lecture, de: f.de_brut, de_selon_force: desSelonLaForce(f.note_brut), maitrisable: f.maitrisable === 1, categorie: f.categorie,
-      type_elementaire_id: f.type_elementaire_id,
       competences: [...new Set((ecrituresDesFamilles.get(f.id) ?? []).flatMap((e) => competencesDArme(e).map((k) => k.id)))]
         .sort((a, b) => rangDeCompetence.get(a) - rangDeCompetence.get(b)),
     }));
@@ -439,13 +440,16 @@ function reglesDeLaBase(db) {
   // le texte de présentation d'une classe ou d'une spécialité (infobulle d'une tuile de choix), tel qu'en base, sans les balises du glossaire comme tout
   // texte de ces règles (chargerReglesDeFiche : le texte affiché) ; null sans texte
   const texte = (v) => (typeof v === 'string' && v !== '' ? v : null);
-  // Les sources de maîtrise d'arme (décisions R148 à R151), lues dans leurs tables de règles (maitrise_arme_part, maitrise_arme_part_famille : écrites par
-  // lib/maitrise-arme.mjs, rejouées par test/maitrise-arme-sources.test.mjs ; rien n'est relu des textes ici) : les parts de chaque source, dans l'ordre
+  // Les sources de maîtrise d'arme (décisions R148 à R151), lues dans leurs tables de règles (maitrise_arme_part, maitrise_arme_part_liste et la vue
+  // v_maitrise_arme_part_famille : écrites par lib/maitrise-arme.mjs, rejouées par test/maitrise-arme-sources.test.mjs ; rien n'est relu des textes ici) : les parts de chaque source, dans l'ordre
   // de son texte, { rang, genre ('imposee' | 'choix' | 'suit'), points (signés : le −1 de l'Épéiste), famille (la famille imposée, sinon null), options
   // (les familles d'une part à choisir, dans l'ordre d'arme_famille ; [] sinon), limite (points de la part au plus sur une même famille, R150 ; null) }.
-  const optionsDesParts = parCle(lignes(db, `SELECT o.source_id, o.rang, o.arme_famille_id FROM maitrise_arme_part_famille o JOIN arme_famille f ON f.id = o.arme_famille_id
-                                             ORDER BY o.source_id, o.rang, f.ordre`), 'source_id');
-  const partsDesSources = parCle(lignes(db, 'SELECT source_id, rang, capacite_id, genre, points, arme_famille_id, limite_famille, sauf_arme_famille_id FROM maitrise_arme_part ORDER BY source_id, rang'),
+  // `source_id` : l'identifiant de la source (le don, ou « <classe>#maitrise-arme:<rang> »), calculé de ses parents (migration 0167)
+  const SOURCE = "coalesce(m.capacite_id, m.classe_id || '#maitrise-arme:' || m.classe_rang)";
+  const optionsDesParts = parCle(lignes(db, `SELECT ${SOURCE} AS source_id, m.rang, o.arme_famille_id FROM v_maitrise_arme_part_famille o JOIN maitrise_arme_part m ON m.id = o.part_id
+                                             JOIN arme_famille f ON f.id = o.arme_famille_id ORDER BY source_id, m.rang, f.ordre`), 'source_id');
+  const partsDesSources = parCle(lignes(db, `SELECT ${SOURCE} AS source_id, m.rang, m.capacite_id, m.genre, m.points, m.arme_famille_id, m.limite_famille, m.sauf_arme_famille_id
+                                             FROM maitrise_arme_part m ORDER BY source_id, m.rang`),
     'source_id', (p) => ({
       rang: p.rang, genre: p.genre, points: p.points, famille: p.arme_famille_id,
       options: (optionsDesParts.get(p.source_id) ?? []).filter((o) => o.rang === p.rang).map((o) => o.arme_famille_id), limite: p.limite_famille,
@@ -466,7 +470,7 @@ function reglesDeLaBase(db) {
     }
   }
   const lignesAuChoix = new Map(lignes(db, "SELECT classe_id, count(*) AS n FROM classe_maitrise_arme WHERE forme = 'au_choix' GROUP BY classe_id").map((r) => [r.classe_id, r.n]));
-  for (const p of lignes(db, "SELECT m.source_id, k.classe_id FROM maitrise_arme_part m JOIN capacite k ON k.id = m.capacite_id WHERE m.genre = 'suit'")) {
+  for (const p of lignes(db, "SELECT m.capacite_id AS source_id, k.classe_id FROM maitrise_arme_part m JOIN capacite k ON k.id = m.capacite_id WHERE m.genre = 'suit'")) {
     const n = lignesAuChoix.get(p.classe_id) ?? 0;
     if (n !== 1) throw new Error(`maitrise_arme_part : ${p.source_id} suit la maîtrise au choix de ${p.classe_id}, qui en a ${n} (une seule attendue, R151)`);
   }
@@ -479,12 +483,12 @@ function reglesDeLaBase(db) {
   const conditionsDEmplacements = new Set(lignes(db, 'SELECT capacite_id FROM capacite_condition_emplacements').map((r) => r.capacite_id));
   // Dons « Variable » du Mage Bleu (décision R181, migration 0088) : la magie que vise chaque don (capacite_variable.magie : 'innee', ou 'acquise' pour
   // Secondaire), et les entrées du tableau du bas de l'onglet de sa classe (classe_annexe_entree), dans l'ordre du tableau (une ligne par magie, puis
-  // l'ordre du texte) : { id, magie_id (celle de sa ligne, classe_annexe.magie_id), rang (dans sa ligne), nom, type ('passif', 'actif', 'action',
+  // l'ordre du texte) : { id, magie_id (celle de sa ligne, classe_annexe_entree.magie_id), rang (dans sa ligne), nom, type ('passif', 'actif', 'action',
   // 'reaction'), type_brut (l'en-tête tel qu'écrit, « (Actif 2 fois/combat) »), limite ({ nombre, periode, genre } comme celle d'un don, R173 :
   // genreDeLaPeriode ; null sans limite « N fois/période »), effet } ; textes tels qu'en base, sans balises. Rien n'est relu des textes ici
   const magiesVisees = new Map(lignes(db, 'SELECT capacite_id, magie FROM capacite_variable').map((r) => [r.capacite_id, r.magie]));
-  const entreesDesClasses = parCle(lignes(db, `SELECT e.classe_id, e.id, x.magie_id, e.rang, e.nom, e.type, e.type_brut, e.limite_nombre, e.limite_periode, e.effet
-      FROM classe_annexe_entree e JOIN classe_annexe x ON x.classe_id = e.classe_id AND x.rang = e.annexe_rang ORDER BY e.classe_id, x.rang, e.rang`), 'classe_id',
+  const entreesDesClasses = parCle(lignes(db, `SELECT e.classe_id, e.id, e.magie_id, e.rang, e.nom, e.type, e.type_brut, e.limite_nombre, e.limite_periode, e.effet
+      FROM classe_annexe_entree e JOIN magie m ON m.id = e.magie_id ORDER BY e.classe_id, m.ordre, e.rang`), 'classe_id',
   (e) => ({
     id: e.id, magie_id: e.magie_id, rang: e.rang, nom: e.nom, type: e.type, type_brut: e.type_brut,
     limite: e.limite_nombre !== null && e.limite_periode ? { nombre: e.limite_nombre, periode: e.limite_periode, genre: genreDeLaPeriode(e.limite_periode) } : null,
@@ -492,7 +496,7 @@ function reglesDeLaBase(db) {
   }));
   // une maîtrise au choix porte ses familles (`au_choix` : familles, null si son « sauf » ne se lit pas ; décision R119) ; chaque ligne, sa source
   // (`source` : lib/maitrise-arme.mjs#idDeSourceDeClasse, l'identifiant que la fiche enregistre dans personnage_maitrise_choix) et ses parts
-  const maitrises = parCle(lignes(db, 'SELECT classe_id, rang, brut, nombre, forme, categorie, sauf_cle FROM classe_maitrise_arme WHERE nombre IS NOT NULL ORDER BY classe_id, rang'), 'classe_id',
+  const maitrises = parCle(lignes(db, 'SELECT classe_id, rang, brut, nombre, forme, categorie, sauf, sauf_arme_famille_id FROM classe_maitrise_arme WHERE nombre IS NOT NULL ORDER BY classe_id, rang'), 'classe_id',
     (r) => ({
       brut: r.brut, nombre: r.nombre, ...(r.forme === 'au_choix' ? { au_choix: { familles: famillesAuChoix(r, famillesDArmes) } } : {}),
       source: idDeSourceDeClasse(r.classe_id, r.rang), parts: partsDesSources.get(idDeSourceDeClasse(r.classe_id, r.rang)) ?? [],
@@ -501,6 +505,8 @@ function reglesDeLaBase(db) {
   // ses lignes d'armure telles qu'écrites, { rang, brut, poids_min, poids_max (« Légère », « Intermédiaire », « Lourde »), valeur_max (la valeur de
   // poids_max, 0 = Vêtement … 3 = Lourd : lib/fiche-format.mjs#valeurDuPoids) } ; [] pour une classe dont la case ne nomme aucune armure (Mage, Mage Vert,
   // Ocultomancien, Flagelleur, Omnittant). Le poids portable (le maximum des classes, puis les dons, la race, le Potentiel Illimité) est au moteur
+  const boucliersDeClasse = new Map(lignes(db, "SELECT classe_id, max(classe_max) AS maximum FROM classe_maitrise_armure WHERE objet = 'bouclier' GROUP BY classe_id")
+    .map((r) => [r.classe_id, r.maximum]));
   const maitrisesArmures = parCle(lignes(db, "SELECT classe_id, rang, brut, poids_min, poids_max FROM classe_maitrise_armure WHERE objet = 'armure' ORDER BY classe_id, rang"),
     'classe_id', (r) => ({ rang: r.rang, brut: r.brut, poids_min: r.poids_min, poids_max: r.poids_max, valeur_max: valeurDuPoids(r.poids_max) }));
   const classes = lignes(db, `
@@ -536,6 +542,8 @@ function reglesDeLaBase(db) {
         choix: [null, ...specialitesDeLaClasse.map((s) => s.id)].flatMap(parSpecialite).sort((a, b) => a.niveau - b.niveau),
         maitrises: maitrises.get(c.id) ?? [],
         maitrise_armures: maitrisesArmures.get(c.id) ?? [],
+        // le plus grand bouclier qu'écrit la « Maîtrise Armures » de la classe ; null sans ligne de bouclier (décision R469 (2))
+        bouclier_max: boucliersDeClasse.get(c.id) ?? null,
         // les entrées que ses dons « Variable » font obtenir (décision R181 : le tableau du bas de l'onglet du Mage Bleu) ; absente pour une classe sans tableau
         ...(entreesDesClasses.has(c.id) ? { entrees: entreesDesClasses.get(c.id) } : {}),
         dons: [...dons].sort((a, b) => a.niveau - b.niveau || a.ligne - b.ligne || a.rang - b.rang).map((d) => ({
@@ -644,7 +652,7 @@ function reglesDeLaBase(db) {
   // du classeur « Mode hyper et co » (`mode_hyper.niveau_deblocage` : « se débloque au niveau 2 de personnage », AA1 ; `mode_hyper.niveau_100` : « n'est
   // disponible qu'au niveau 10 de personnage », AA30) ; les puces du Mode Hyper 100 % et sa phrase « En revanche, … », lues dans son texte d'explication
   // (mode_texte, cellule AA30 entière : ses ids gardent le préfixe de la page « Liste des effets mode hyper », retirée par la migration 0095, identifiants
-  // figés) ; les effets de base de la fiche (mode_hyper_effet version 'fiche', valeurs retenues par la décision R5) ; l'effet de chaque magie (onglet de la
+  // figés) ; les effets de base de la fiche (mode_hyper_lecture version 'fiche', valeurs retenues par la décision R5) ; l'effet de chaque magie (onglet de la
   // magie, comme sa page) et de chaque race (onglet de la race, décision R13).
   const niveauDuMode = (id) => {
     const r = db.prepare('SELECT valeur FROM regle_constante WHERE id = ?').get(id);
@@ -656,10 +664,10 @@ function reglesDeLaBase(db) {
   if (!texteDuCent) throw new Error(`mode_texte « ${TEXTE_DU_CENT} » absent de la base : texte du Mode Hyper 100 % introuvable (décision R187)`);
   const effetsDuCent = [...texteDuCent.matchAll(/^- (.+)$/gm)].map((m) => m[1].trim());
   if (!effetsDuCent.length) throw new Error(`mode_texte « ${TEXTE_DU_CENT} » : aucun effet du Mode Hyper 100 % (puces « - … ») dans son texte`);
-  const effetsHyperDesMagies = lignes(db, "SELECT magie_id, variante, effet FROM mode_hyper_effet WHERE version = 'onglet_magie' AND portee = 'magie'");
+  const effetsHyperDesMagies = lignes(db, "SELECT magie_id, variante, effet FROM mode_hyper_effet WHERE version = 'onglet_magie'");
   const mode_hyper = {
     niveau: niveauDuMode('mode_hyper.niveau_deblocage'),
-    effets: lignes(db, "SELECT effet FROM mode_hyper_effet WHERE version = 'fiche' AND portee = 'general' ORDER BY rang").map((r) => r.effet),
+    effets: lignes(db, "SELECT effet FROM mode_hyper_lecture WHERE version = 'fiche' AND portee = 'general' ORDER BY rang").map((r) => r.effet),
     magies: Object.fromEntries([...parCle(effetsHyperDesMagies, 'magie_id')]
       .map(([id, rows]) => [id, Object.fromEntries(rows.map((r) => [r.variante, r.effet]))])),
     // ce que l'effet de chaque magie change aux valeurs de la fiche (décision R172 : lib/mode-hyper-texte.mjs, lu dans le texte, jamais par le nom),
@@ -701,9 +709,9 @@ function reglesDeLaBase(db) {
     armes: (() => {
       const types = parCle(lignes(db, 'SELECT arme_id, type_degats FROM arme_degats ORDER BY arme_id, type_degats'), 'arme_id', (r) => r.type_degats);
       const portee = (min, max) => porteeDeLArme({ portee_min: min, portee_max: max }).replace(/^(\d+)-(\d+)$/, '$1 - $2');
-      return lignes(db, `SELECT a.id, a.nom, a.famille_id, a.type_id, a.mains, a.de, a.bonus_degats, a.effet, a.portee_min, a.portee_max, a.solidite_fixee,
+      return lignes(db, `SELECT a.id, a.nom, a.famille_id, a.type_id, a.mains, COALESCE(a.de, t.de) AS de, a.bonus_degats, a.effet, a.portee_min, a.portee_max, a.solidite_fixee,
                                 a.solidite_delta, f.maitrisable
-                         FROM arme a JOIN arme_famille f ON f.id = a.famille_id ORDER BY a.famille_id, a.ordre`)
+                         FROM arme a JOIN arme_famille f ON f.id = a.famille_id JOIN arme_type t ON t.id = a.type_id ORDER BY a.famille_id, a.ordre`)
         .map(({ portee_min, portee_max, solidite_fixee, solidite_delta, maitrisable, ...a }) => ({
           ...a, portee: portee(portee_min, portee_max), types_degats: types.get(a.id) ?? [],
           solidite: maitrisable === 1 ? durabiliteDeLArme({ solidite_fixee, solidite_delta }, soliditeDeBase.valeur) : null,
@@ -733,38 +741,31 @@ function reglesDeLaBase(db) {
         id: a.id, cible: a.cible, niveau: a.niveau, effet: a.effet_brut, bonus_degats: a.bonus_degats, bonus_ap: a.bonus_ap, bonus_am: a.bonus_am, bonus_cran: a.bonus_cran,
         cout: a.cout_brut, cout_gemmes: a.cout_gemmes, cout_gemmes_qualite: a.cout_gemmes_qualite, cout_pieces_elementaires: a.cout_pieces_elementaires,
       })),
-    // Armes élémentaires (décision R167 : une pièce élémentaire TRANSFORME l'arme, qui devient l'arme élémentaire de sa famille et de la magie et perd tout
-    // ce qu'elle avait ; la fiche propose « les armes élémentaires de ses magies (innée et acquise, sans le Potentiel Illimité) », sur le fond de la magie) :
-    // dans l'ordre de l'onglet Pièces élémentaires (arme_elementaire.ordre), son type (`type_id`, regles.types_elementaires : dé, portée, compétences), sa
-    // magie et la classe de la palette de celle-ci (`classe`, comme regles.magies[].classe, jamais un hex), son bonus de dégâts (« +8 Dégâts » : dégâts = dé
-    // du type + bonus_degats + l'effet de la ligne d'amélioration, R167) et sa capacité telle qu'écrite (nom, mode, texte). Sa solidité :
-    // constantes['piece_elementaire.solidite_base'] + bonus_cran de la ligne d'amélioration fondue des armes (R167 ; les crans des armures ne s'en mêlent pas).
-    // Les clés de la liste d'avant (id, nom, magie_id, bonus_degats) restent.
-    armes_elementaires: lignes(db, `SELECT e.id, e.nom, e.type_id, e.magie_id, m.nom AS magie, e.bonus_degats, e.capacite_nom, e.capacite_mode, e.capacite_texte
-                                    FROM arme_elementaire e JOIN magie m ON m.id = e.magie_id ORDER BY e.ordre`)
-      .map(({ magie, ...e }) => ({ id: e.id, nom: e.nom, type_id: e.type_id, magie_id: e.magie_id, classe: classeDeMagie(magie), bonus_degats: e.bonus_degats,
-        capacite_nom: e.capacite_nom, capacite_mode: e.capacite_mode, capacite_texte: e.capacite_texte,
-        // la limite d'usage qu'écrit sa capacité (décision R173 : lib/limite-texte.mjs, « (2 fois/combat) ») ; absente sans limite écrite
-        ...(limiteEcrite(e.capacite_texte) ? { capacite_limite: limiteEcrite(e.capacite_texte) } : {}) })),
-    // Types des armes élémentaires (arme_elementaire_type, décision R167 : « Dé et portée : ceux de son type », arme_type), dans l'ordre des en-têtes de
-    // l'onglet : le dé du type (`de`, null pour le Pugilat) et ses paliers selon la Force (`de_selon_force`, lib/maitrise-arme.mjs#desSelonLaForce sur
-    // arme_type.de_regle, comme regles.familles_armes[].de_selon_force) ; la portée du type (« N » ou « N - M », comme regles.armes[].portee) ; `ignore_ap`
-    // (« ignore 4 AP » de l'Arbalète, null sinon) ; `exemplaire_unique` (Arme de jet, Bombe : « en un seul exemplaire, sans coût à l'unité ») et sa `mention`
-    // telle qu'écrite ; `competences` : celles au choix du porteur (« l'arme s'adapte au porteur », arme_elementaire_type_competence), dans l'ordre de la
-    // table competence ; `types_degats` : ses types physiques (arme_elementaire_type_degats, décision R167 : « Les deux », le type physique de sa famille et
-    // celui de sa magie, `magie_id` de l'arme ; le plus fréquent de la famille), dans l'ordre alphabétique comme regles.armes[].types_degats ;
-    // `type_degats_au_choix` : vrai quand le porteur en choisit un seul (la Bombe, personnage_arme.type_degats_choisi), faux quand tous s'appliquent
-    types_elementaires: (() => {
+    // Armes élémentaires (décision R401, migration 0165, qui remplace R167 côté armes : 42 armes, 3 par magie, chacune issue d'UNE arme de base du catalogue,
+    // `arme_id`, qu'il faut posséder ; la fiche propose « les armes élémentaires de ses magies (innée et acquise, sans le Potentiel Illimité) ») : dans
+    // l'ordre du tableau (arme_elementaire.ordre), sa magie et la classe de la palette de celle-ci (`classe`, comme regles.magies[].classe, jamais un hex),
+    // son bonus de dégâts (« +13 dégâts » : dégâts = dé de l'arme de base + bonus_degats + l'effet de la ligne d'amélioration), `deux_mains` (mention du
+    // tableau), sa portée ÉCRITE (`portee`, « N » ou « N - M », comme regles.armes[].portee ; absente : celle de l'arme de base), ses types de dégâts
+    // physiques écrits par le tableau (`types_degats`, arme_elementaire_degats, ordre alphabétique ; vide : seul le type de sa magie s'applique), ses
+    // compétences au choix du porteur (`competences` : arme_elementaire_type_competence selon le type de l'arme de base, « la métamorphose s'adapte au porteur »,
+    // dans l'ordre de la table competence), son effet tel qu'écrit (`effet`, 1re ligne de la case) et sa capacité (nom, mode, texte). Sa solidité :
+    // constantes['piece_elementaire.solidite_base'] (4 crans) + bonus_cran de la ligne d'amélioration fondue des armes (les crans des armures ne s'en mêlent pas).
+    armes_elementaires: (() => {
       const portee = (min, max) => porteeDeLArme({ portee_min: min, portee_max: max }).replace(/^(\d+)-(\d+)$/, '$1 - $2');
-      const competencesDuType = parCle(lignes(db, `SELECT c.type_id, c.competence_id FROM arme_elementaire_type_competence c JOIN competence k ON k.id = c.competence_id
-                                                   ORDER BY c.type_id, k.ordre`), 'type_id', (r) => r.competence_id);
-      const degatsDuType = parCle(lignes(db, 'SELECT type_id, type_degats FROM arme_elementaire_type_degats ORDER BY type_id, type_degats'), 'type_id', (r) => r.type_degats);
-      return lignes(db, `SELECT e.type_id, t.nom, t.de, t.de_regle, t.portee_min, t.portee_max, e.ignore_ap, e.exemplaire_unique, e.mention, e.type_degats_au_choix
-                         FROM arme_elementaire_type e JOIN arme_type t ON t.id = e.type_id ORDER BY e.ordre`)
-        .map((t) => ({
-          id: t.type_id, nom: t.nom, de: t.de, de_selon_force: desSelonLaForce(t.de_regle), portee: portee(t.portee_min, t.portee_max), ignore_ap: t.ignore_ap,
-          exemplaire_unique: t.exemplaire_unique === 1, mention: t.mention, competences: competencesDuType.get(t.type_id) ?? [],
-          types_degats: degatsDuType.get(t.type_id) ?? [], type_degats_au_choix: t.type_degats_au_choix === 1,
+      const degats = parCle(lignes(db, 'SELECT arme_elementaire_id, type_degats FROM arme_elementaire_degats ORDER BY arme_elementaire_id, type_degats'),
+        'arme_elementaire_id', (r) => r.type_degats);
+      const competences = parCle(lignes(db, `SELECT c.type_id, c.competence_id FROM arme_elementaire_type_competence c JOIN competence k ON k.id = c.competence_id
+                                              ORDER BY c.type_id, k.ordre`), 'type_id', (r) => r.competence_id);
+      return lignes(db, `SELECT e.id, e.nom, e.arme_id, a.type_id, e.magie_id, m.nom AS magie, e.deux_mains, e.bonus_degats, e.portee_min, e.portee_max, e.effet_brut,
+                                e.capacite_nom, e.capacite_mode, e.capacite_texte
+                         FROM arme_elementaire e JOIN magie m ON m.id = e.magie_id JOIN arme a ON a.id = e.arme_id ORDER BY e.ordre`)
+        .map(({ magie, portee_min, portee_max, effet_brut, deux_mains, ...e }) => ({
+          id: e.id, nom: e.nom, arme_id: e.arme_id, type_id: e.type_id, magie_id: e.magie_id, classe: classeDeMagie(magie), deux_mains: deux_mains === 1,
+          bonus_degats: e.bonus_degats, ...(portee_min === null ? {} : { portee: portee(portee_min, portee_max) }), types_degats: degats.get(e.id) ?? [],
+          competences: competences.get(e.type_id) ?? [], effet: effet_brut,
+          capacite_nom: e.capacite_nom, capacite_mode: e.capacite_mode, capacite_texte: e.capacite_texte,
+          // la limite d'usage qu'écrit sa capacité (décision R173 : lib/limite-texte.mjs, « (2 fois/combat) ») ; absente sans limite écrite
+          ...(limiteEcrite(e.capacite_texte) ? { capacite_limite: limiteEcrite(e.capacite_texte) } : {}),
         }));
     })(),
     // les parties de l'armure portée (décision R95) : chacune a sa solidité du moment ; « armure-complete », celle d'une armure à solidité unifiée
@@ -832,9 +833,17 @@ function reglesDeLaBase(db) {
     // un effet activable (« (Action) » ou usage compté), listé parmi les actions de la fiche (décision R173 : lib/fiche-moteur.mjs#actionsDeLaFiche) ; `propriete_nom` : le nom de sa propriété (accessoire_propriete.nom, « Attributs »), écrit par la
     // fiche en tableur
     // `propriete_ordre` : l'ordre des propriétés (accessoire_propriete.ordre), celui des groupes de la liste des effets (décision R97)
-    accessoires: lignes(db, `SELECT e.id, e.propriete_id, p.nom AS propriete_nom, p.ordre AS propriete_ordre, e.libelle, e.caracteristique_id, e.niveau, e.bonus_min,
-                                    e.bonus_max, e.bonus_valeur, e.bonus_cible, e.malediction, e.usage
-                             FROM accessoire_effet e JOIN accessoire_propriete p ON p.id = e.propriete_id ORDER BY e.propriete_id, e.ordre`)
+    // (migration 0151 : la caractéristique, la valeur et la cible d'un attribut se lisent sur accessoire_effet_cible, plus sur l'effet)
+    accessoires: lignes(db, `SELECT e.id, e.propriete_id, p.nom AS propriete_nom, p.ordre AS propriete_ordre, e.libelle, e.niveau, e.bonus_min, e.bonus_max, e.malediction, e.usage,
+                                    (SELECT k.cible_id FROM accessoire_effet_cible k WHERE k.effet_id = e.id AND k.cible IN ('caracteristique', 'competence')
+                                     ORDER BY k.rang LIMIT 1) AS caracteristique_id,
+                                    b.valeur AS bonus_valeur,
+                                    CASE b.cible WHEN 'sante' THEN 'Santé' WHEN 'barriere' THEN 'Barrière' WHEN 'chakra' THEN 'Chakra' WHEN 'initiative' THEN 'Initiative'
+                                                 WHEN 'vitesse' THEN 'Vitesse' END AS bonus_cible
+                             FROM accessoire_effet e JOIN accessoire_propriete p ON p.id = e.propriete_id
+                             LEFT JOIN accessoire_effet_cible b ON b.effet_id = e.id AND b.rang = 1 AND e.propriete_id = 'attributs'
+                                                               AND b.cible IN ('sante', 'barriere', 'chakra', 'initiative', 'vitesse')
+                             ORDER BY e.propriete_id, e.ordre`)
       .map((a) => ({
         id: a.id, propriete: a.propriete_id, propriete_nom: a.propriete_nom, propriete_ordre: a.propriete_ordre, libelle: a.libelle, caracteristique_id: a.caracteristique_id, niveau: a.niveau, min: a.bonus_min, max: a.bonus_max,
         valeur: a.bonus_valeur, cible: a.bonus_cible, malediction: a.malediction === 1, usage: a.usage,

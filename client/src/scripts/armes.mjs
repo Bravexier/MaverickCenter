@@ -34,7 +34,7 @@
 // matériaux sont grisés (aucun ne compte : ni fer par défaut, R49 ne s'applique pas) ; l'amélioration repart de « Aucune » ; la fiche :
 // lib/arme-forge.mjs#forgerArmeElementaire (dé du type + 8 + l'effet de la ligne, solidité 4 + les crans de la ligne, coût en gemmes cumulé, sans RO).
 // Une arme ordinaire : rien ne change. Avec une arme élémentaire, ?materiau= est ignoré et n'est pas écrit.
-import { forgerArme, forgerArmeElementaire, nombre, piecesDuMontant, QUALITES_DES_GEMMES, texteDuCoutElementaire } from '../lib/arme-forge.mjs';
+import { ameliorationCumulee, coutElementaireCumule, deLaGemme, ecritureDuCumul, forgerArme, forgerArmeElementaire, nombre, piecesDuMontant, QUALITES_DES_GEMMES, texteDuCoutElementaire } from '../lib/arme-forge.mjs';
 import {
   ancreApresLeFiltre, ancreDesArmes, armeVisible, basculerCompetence, ecrireCompetences, familleARouvrir, lireCompetences, lireDepart,
   PARAMETRE_DES_COMPETENCES, PARAMETRE_DU_DEPART, texteDuCompte,
@@ -222,11 +222,26 @@ if (racine) {
    * L'état des tableaux du panneau selon l'arme choisie (R167) : une arme élémentaire montre la colonne du coût élémentaire (le nom de la gemme de sa
    * magie dans chaque ligne qui en demande) et grise les matériaux (boutons désactivés) ; une arme ordinaire, ou aucune : le coût matériel.
    */
+  /** La colonne « Coût cumulé » du tableau des améliorations (décision R460), sommée des cases affichées ; les gemmes nommées par celle de l'arme choisie. */
+  function ecrireLesCumuls(gemme) {
+    const lignes = ameliorations();
+    for (const tr of lignesDAmelioration()) {
+      const n = Number(tr.dataset.niveau);
+      const enRo = tr.querySelector('.amelioration__cumul-ro');
+      const enGemmes = tr.querySelector('.amelioration__cumul-el');
+      const html = ecritureDuCumul(ameliorationCumulee(lignes, n), ro);
+      const texte = texteDuCoutElementaire(coutElementaireCumule(lignes, n), gemme || null) || '—';
+      if (enRo && enRo.innerHTML !== html) enRo.innerHTML = html;
+      if (enGemmes && enGemmes.textContent !== texte) enGemmes.textContent = texte;
+    }
+  }
+
   function etatDesTableaux() {
     const elementaire = estElementaire(arme) && !enEdition();
     racine.classList.toggle('armes--elementaire', elementaire);
     const gemme = elementaire ? arme.dataset.gemme ?? '' : '';
-    for (const g of racine.querySelectorAll('[data-armes-gemme]')) g.textContent = gemme ? ` de ${gemme}` : '';
+    for (const g of racine.querySelectorAll('[data-armes-gemme]')) g.textContent = gemme ? ` ${deLaGemme(gemme)}` : '';
+    ecrireLesCumuls(gemme);
     for (const b of racine.querySelectorAll('.materiau__choisir')) b.disabled = elementaire;
   }
 
@@ -398,7 +413,19 @@ if (racine) {
     history.replaceState(history.state, '', `${location.pathname}${q ? `?${q}` : ''}${ancre}`);
   }
 
+  /** Le bouton d'une ligne d'arme élémentaire (celui de son arme de base : `aria-controls` vers son id). */
+  const boutonDeLElementaire = (ligne) => [...racine.querySelectorAll('[data-arme-elementaire]')].find((b) => b.getAttribute('aria-controls') === ligne.id);
+
+  /** Montre ou cache la ligne d'une arme élémentaire sous son arme de base (R401) ; `deplier` force l'état ; cachée, elle se ferme si elle est ouverte. */
+  function basculerElementaire(ligne, deplier = !ligne.classList.contains('est-depliee')) {
+    ligne.classList.toggle('est-depliee', deplier);
+    boutonDeLElementaire(ligne)?.setAttribute('aria-expanded', String(deplier));
+    if (!deplier && arme === ligne) fermer();
+  }
+
   function ouvrir(ligne, { defiler = false, garderLeNiveau = false } = {}) {
+    // une arme élémentaire ouverte (adresse, éditeur) se montre sous son arme de base
+    if (estElementaire(ligne) && !ligne.classList.contains('est-depliee')) basculerElementaire(ligne, true);
     // une arme élémentaire choisie repart sans amélioration (R167 : « Elle repart sans amélioration ») ; une adresse garde son niveau
     if (estElementaire(ligne) && ligne !== arme && !garderLeNiveau) niveau = 0;
     arme = ligne;
@@ -437,12 +464,17 @@ if (racine) {
     let toutes = 0;
     const familles = tableauxDesFamilles();
     const comptes = familles.map((famille) => {
-      const lignes = [...famille.querySelectorAll('tbody tr.arme')];
+      const lignes = [...famille.querySelectorAll('tbody tr.arme')].filter((l) => !estElementaire(l));
       let n = 0;
       for (const l of lignes) {
         const visible = !actif || armeVisible(competencesDe(l), choisies, { depart: l.classList.contains('arme--depart'), seulementDepart });
         l.classList.toggle('est-filtree', !visible);
         if (visible) n += 1;
+      }
+      // une arme élémentaire suit son arme de base (R401) : repliée sous elle, elle ne se montre que si l'arme de base est affichée
+      for (const l of famille.querySelectorAll('tbody tr.arme--elementaire')) {
+        const base = lignes.find((b) => b.dataset.arme === l.dataset.base);
+        l.classList.toggle('est-filtree', Boolean(base?.classList.contains('est-filtree')));
       }
       famille.classList.toggle('est-filtree', actif && n === 0);
       const texte = texteDuCompte(n, lignes.length, actif);
@@ -511,6 +543,13 @@ if (racine) {
       fermer();
       return;
     }
+    // le bouton d'une arme de base qui montre ou cache sa ligne d'arme élémentaire (R401), aussi en mode modification
+    const boutonElementaire = cible.closest('[data-arme-elementaire]');
+    if (boutonElementaire) {
+      const ligne = document.getElementById(boutonElementaire.getAttribute('aria-controls') ?? '');
+      if (ligne) basculerElementaire(ligne);
+      return;
+    }
     if (enEdition() || cible.closest('a, input, textarea, select, summary')) return;
     const ligneArme = cible.closest('.arme') ?? armeDeLaSuite(cible.closest('.arme-suite'));
     if (ligneArme) {
@@ -569,6 +608,7 @@ if (racine) {
   // après un enregistrement du mode modification (cellules réécrites) ou à son entrée (src/scripts/edition/armes.mjs)
   document.addEventListener('armes:rafraichir', () => {
     filtrer();
+    ecrireLesCumuls('');
     if (enEdition()) {
       if (arme) fermer();
       return;

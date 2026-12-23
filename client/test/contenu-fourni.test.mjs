@@ -3,16 +3,19 @@
 //   node --test test/contenu-fourni.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { integrationReference } from '../scripts/db-reference.mjs';
 import { preparerLeContenu } from '../scripts/db-preparer-contenu.mjs';
+import { fabriquerPaquet, lireMetaDuPaquet, VUE_DU_PAQUET } from '../serveur/paquet.mjs';
 import {
-  ErreurContenuFourni, VARIABLE_DU_CONTENU, VARIABLE_DU_CONTENU_DERIVE, VUE_DE_L_EXTRAIT, contenuDejaDerive, contenuFourni, preparerLaCopie, versionDuSchemaSql,
+  ErreurContenuFourni, VARIABLE_DU_CONTENU, VARIABLE_DU_CONTENU_DERIVE, VUE_DE_L_EXTRAIT, VUES_DU_FICHIER_FOURNI, contenuDejaDerive, contenuFourni, preparerLaCopie, versionDuSchemaSql,
 } from '../src/lib/contenu-fourni.mjs';
+import { baseDeDepart } from './aide-base-de-depart.mjs';
+import { versionLibre } from './aide-mise-a-jour.mjs';
 import { copieDEssai, empreinteDuFichier, listeDuDossier } from './aide-contenu-fourni.mjs';
 import { dossierTemporaire, variablesTemporaires } from './aide-dossier-temporaire.mjs';
 
@@ -52,7 +55,7 @@ function lireLaBase(depot, env) {
       pages: un('SELECT count(*) AS n FROM page').n,
       exemples: un("SELECT count(*) AS n FROM page WHERE statut = 'example'").n,
       marque: process.env.TEST_PAGE ? un('SELECT resume FROM page WHERE id = ?', process.env.TEST_PAGE)?.resume ?? null : null,
-      vue: un("SELECT count(*) AS n FROM sqlite_master WHERE name = 'extrait_meta'").n,
+      vue: un("SELECT count(*) AS n FROM sqlite_master WHERE name IN ('extrait_meta', 'paquet_meta')").n,
       version: un('PRAGMA user_version').user_version,
       tableDEssai: un("SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name = ?", process.env.TEST_TABLE ?? '').n,
     }));`;
@@ -73,21 +76,18 @@ test('la variable : absente ou vide, rien ; posée, le chemin absolu ; un fichie
   assert.throws(() => contenuFourni({ [VARIABLE_DU_CONTENU]: dossier }), /pas un fichier/);
 });
 
-// Le code de donnees.mjs est lu depuis un faux dépôt COMPLET (--preserve-symlinks : son emplacement est le dépôt qu'il retrouve en dernier recours),
-// jamais depuis le vrai : le test prouve la même chose où que vive le dépôt qui le lance (le vrai, ou la copie de l'essai mécanique, sous le vrai).
-test('sans la variable, le build par défaut exige toujours data/rows : un dépôt sans lignes est écarté (rien ne change)', (t) => {
-  const sansLignes = depotSansLignes(t);
-  const complet = dossierTemporaire('contenu-fourni-depot-complet', { t });
-  mkdirSync(join(complet, 'data', 'rows'), { recursive: true });
-  copyFileSync(join(RACINE, 'data', 'schema.sql'), join(complet, 'data', 'schema.sql'));
-  symlinkSync(CLIENT, join(complet, 'client'));
+test('sans la variable, le build n’a plus de repli : ouvrirBase échoue en le disant (le dépôt ne porte plus le contenu), et la racine du dépôt ne demande plus data/rows', (t) => {
+  const depot = depotSansLignes(t);
+  const r = lireLaBase(depot, {});
+  assert.notEqual(r.statut, 0, 'sans MAVERICK_CONTENU, aucune base n’est construite');
+  assert.match(r.erreur, /MAVERICK_CONTENU absent/);
+  // trouverRacine : data/schema.sql suffit (MAVERICK_ROOT sans data/rows est retenu)
   const code = `const { trouverRacine } = await import(process.env.TEST_DONNEES); console.log(JSON.stringify(trouverRacine()));`;
-  const r = spawnSync(process.execPath, ['--no-warnings', '--preserve-symlinks', '--input-type=module', '-e', code], {
-    cwd: sansLignes, encoding: 'utf8',
-    env: { PATH: process.env.PATH, ...variablesTemporaires(dossierTemporaire('contenu-fourni-tmp', { t })), MAVERICK_ROOT: sansLignes, TEST_DONNEES: pathToFileURL(join(complet, 'client', 'src', 'lib', 'donnees.mjs')).href },
+  const x = spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', code], {
+    cwd: depot, encoding: 'utf8', env: { PATH: process.env.PATH, ...variablesTemporaires(dossierTemporaire('contenu-fourni-tmp', { t })), MAVERICK_ROOT: depot, TEST_DONNEES: DONNEES },
   });
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(JSON.parse(r.stdout), complet, 'MAVERICK_ROOT sans data/rows n’est pas retenu : on remonte au dépôt qui les a');
+  assert.equal(x.status, 0, x.stderr);
+  assert.equal(JSON.parse(x.stdout), depot);
 });
 
 test('avec la variable, la base du build est une copie du fichier fourni, dans un dépôt sans data/rows ; le fichier n’est pas modifié', (t) => {
@@ -156,37 +156,6 @@ test('db:export-pages écrit les pages du fichier fourni, et non celles de data/
   assert.deepEqual(listeDuDossier(dossier), avant.liste);
 });
 
-/** Lance le hook de fin de build de l'intégration de la référence avec le contenu fourni et `ref` ; rend { messages, site }. */
-function referenceAvecLeContenu(t, ref) {
-  const dossier = dossierTemporaire('contenu-fourni-reference', { t });
-  const anciens = { contenu: process.env[VARIABLE_DU_CONTENU], ref: process.env.MAVERICK_REFERENCE_REF };
-  t.after(() => {
-    for (const [nom, valeur] of [[VARIABLE_DU_CONTENU, anciens.contenu], ['MAVERICK_REFERENCE_REF', anciens.ref]]) {
-      if (valeur === undefined) delete process.env[nom]; else process.env[nom] = valeur;
-    }
-  });
-  process.env[VARIABLE_DU_CONTENU] = copieDEssai(dossier);
-  process.env.MAVERICK_REFERENCE_REF = ref;
-  const messages = [];
-  const fin = integrationReference().hooks['astro:build:done'];
-  fin({ dir: pathToFileURL(`${join(dossier, 'site')}/`), logger: { info: (m) => messages.push({ niveau: 'info', m }), warn: (m) => messages.push({ niveau: 'warn', m }) } });
-  return { messages, site: join(dossier, 'site') };
-}
-
-test('contenu fourni et git présent : la base de référence de la production est construite depuis git, comme sans la variable (aucun contrôle ne saute)', (t) => {
-  const { messages, site } = referenceAvecLeContenu(t, 'HEAD');
-  assert.deepEqual(messages.map((x) => x.niveau), ['info'], messages.map((x) => x.m).join(' | '));
-  assert.ok(existsSync(join(site, 'donnees', 'reference.db')), 'référence écrite');
-  assert.equal(JSON.parse(readFileSync(join(site, 'donnees', 'reference.json'), 'utf8')).ref, 'HEAD');
-});
-
-test('contenu fourni sans la référence dans git (le kit, sans git) : rien n’est écrit, une information et non un avertissement', (t) => {
-  const { messages, site } = referenceAvecLeContenu(t, 'refs/heads/branche-absente-de-l-essai');
-  assert.deepEqual(messages.map((x) => x.niveau), ['info']);
-  assert.match(messages[0].m, /MAVERICK_CONTENU/);
-  assert.ok(!existsSync(site), 'aucune référence n’est écrite');
-});
-
 // ───── préparation de la copie (lot 10, R278) : vue de l'extrait, migrations manquantes, structure en avance ─────
 
 const VERSION_DU_DEPOT = versionDuSchemaSql(readFileSync(join(RACINE, 'data', 'schema.sql'), 'utf8'));
@@ -222,6 +191,45 @@ test('un extrait garde sa vue extrait_meta : la base lue ne l’a plus, le fichi
   assert.equal(r.sortie.version, VERSION_DU_DEPOT);
   assert.equal(empreinteDuFichier(fichier), avant.empreinte, 'le fichier fourni est intact (vue comprise)');
   assert.deepEqual(listeDuDossier(dossier), avant.liste);
+});
+
+/** Un paquet de simulation fabriqué par le service (serveur/paquet.mjs) depuis la base `source`, dans `dossier`. Rend son chemin. */
+function paquetDEssai(dossier, source, nom = 'paquet.db') {
+  const destination = join(dossier, nom);
+  const db = new DatabaseSync(source, { readOnly: true });
+  const version = versionLibre(db);
+  db.close();
+  fabriquerPaquet({ source, destination, production: source, id: randomUUID(), mode: 'simulation', version, depuis: null, date: '2026-12-21' });
+  return destination;
+}
+const vuesDe = (chemin) => {
+  const db = new DatabaseSync(chemin, { readOnly: true });
+  try {
+    return db.prepare("SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name").all().map((v) => v.name);
+  } finally {
+    db.close();
+  }
+};
+
+test('contenu fourni = un paquet (mise-a-jour.yml pose MAVERICK_CONTENU sur lui) : la base lue n’a plus sa vue paquet_meta, le fichier fourni la garde ; la base de départ des tests a les vues du schéma et refait un paquet', (t) => {
+  assert.deepEqual(VUES_DU_FICHIER_FOURNI, [VUE_DE_L_EXTRAIT, VUE_DU_PAQUET], 'le nom recopié dans lib/contenu-fourni.mjs est celui du service');
+  const dossier = dossierTemporaire('contenu-fourni-paquet', { t });
+  const paquet = paquetDEssai(dossier, baseDeDepart(join(dossier, 'source.db')));
+  assert.ok(vuesDe(paquet).includes(VUE_DU_PAQUET), 'un paquet porte sa vue');
+  const avant = empreinteDuFichier(paquet);
+
+  const r = lireLaBase(depotSansLignes(t), { [VARIABLE_DU_CONTENU]: paquet });
+  assert.equal(r.statut, 0, r.erreur);
+  assert.equal(r.sortie.vue, 0, 'retirée de la copie de travail');
+
+  const temoin = new DatabaseSync(':memory:');
+  temoin.exec(readFileSync(join(RACINE, 'data', 'schema.sql'), 'utf8'));
+  const duSchema = temoin.prepare("SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name").all().map((v) => v.name);
+  temoin.close();
+  const depart = baseDeDepart(join(dossier, 'depart.db'), { contenu: paquet });
+  assert.deepEqual(vuesDe(depart), duSchema, 'les vues de data/schema.sql, rien de plus');
+  assert.equal(lireMetaDuPaquet(paquetDEssai(dossier, depart, 'second.db')).mode, 'simulation', 'un paquet se refait depuis la base tirée d’un paquet');
+  assert.equal(empreinteDuFichier(paquet), avant, 'le paquet fourni est intact');
 });
 
 test('contenu d’une structure plus ancienne que le dépôt : les migrations manquantes du dépôt sont appliquées à la copie, par le code du service', (t) => {

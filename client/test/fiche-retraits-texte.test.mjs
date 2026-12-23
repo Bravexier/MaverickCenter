@@ -44,7 +44,20 @@ test('descriptionDuRetrait : don, spécialité (et ses dons choisis), sort (NPM,
 
   assert.equal(descriptionDuRetrait({ nature: 'metier', id: 'metiers/forgeron', nom: 'Forgeron' }), 'le métier « Forgeron »');
   assert.equal(descriptionDuRetrait({ nature: 'metier', id: 'metiers/forgeron', nom: null }), 'le métier « metiers/forgeron »');
-  assert.throws(() => descriptionDuRetrait({ nature: 'race', id: 'races/x' }), /nature de retrait inconnue/);
+  assert.throws(() => descriptionDuRetrait({ nature: 'inconnue', id: 'x/y' }), /nature de retrait inconnue/);
+  // R424 (M2) : une race, une ethnie, une classe, une magie, une armure, un matériau, une amélioration supprimés avec leur page (même note que R42)
+  assert.equal(descriptionDuRetrait({ nature: 'race', id: 'races/x', nom: 'Elfe' }), 'la race « Elfe »');
+  assert.equal(descriptionDuRetrait({ nature: 'ethnie', id: 'e', nom: 'Elfe noir', race: 'Elfe' }), 'l’ethnie « Elfe noir » (race Elfe)');
+  assert.equal(descriptionDuRetrait({ nature: 'classe', id: 'classes/x', nom: 'Mage', rang: 2 }), 'la classe « Mage » (classe 2)');
+  assert.equal(descriptionDuRetrait({ nature: 'magie', id: 'm', nom: 'Feu', role: 'magie innée' }), 'la magie « Feu » (magie innée)');
+  assert.equal(descriptionDuRetrait({ nature: 'armure', id: 'a', nom: 'Cuirasse', elementaire: false }), 'l’armure « Cuirasse »');
+  assert.equal(descriptionDuRetrait({ nature: 'armure', id: 'a', nom: 'Flamme', elementaire: true }), 'l’armure élémentaire « Flamme »');
+  assert.equal(descriptionDuRetrait({ nature: 'materiau', id: 'r', nom: 'Fer', type: 'arme' }), 'le matériau « Fer » (arme)');
+  assert.equal(descriptionDuRetrait({ nature: 'amelioration', id: 'am', cible: 'arme', niveau: 3 }), 'l’amélioration +3 de arme');
+  assert.equal(descriptionDuRetrait({ nature: 'accessoire', cas: 'supprime', id: 'chef', nom: null, emplacement: 'chef', effet: 'Force' }), 'l’accessoire de l’emplacement chef (effet « Force »)');
+  for (const d of [{ nature: 'race', id: 'r', nom: 'Elfe' }, { nature: 'accessoire', cas: 'supprime', id: 'chef', emplacement: 'chef' }, { nature: 'arme_elementaire', cas: 'supprime', id: 'x', nom: 'Épée', rang: 1 }]) {
+    assert.match(ligneDeRetrait(d, '2026-10-11T08:30:00Z'), /n’existe plus dans les règles\. Choisissez autre chose ou adaptez la fiche à la nouvelle règle\.$/, d.nature);
+  }
   // une arme supprimée (décision R52) : sa famille et son emplacement
   assert.equal(descriptionDuRetrait({ nature: 'arme', id: 'a', nom: 'Katana', famille: 'ÉPÉES', rang: 1 }), 'l’arme « Katana » (ÉPÉES, arme 1)');
 });
@@ -138,21 +151,17 @@ test('matériau de bouclier (R96) et accessoire (R97) : la description, puis la 
     'l’accessoire de l’emplacement Ceinture');
 });
 
-test('arme d’avant la migration 0081 (décision R167) : devenue l’arme élémentaire, élément d’un autre type retiré, amélioration de l’élément seule retirée', () => {
-  const d = { nature: 'arme_elementaire', cas: 'devenue', id: 'ressources/armes#arme:arc:arc-long', nom: 'Arc long', famille: 'ARC', rang: 1, element: 'Arc de Sang',
-    niveau_element: 2, niveau_garde: true, materiau: 'Titane', amelioration: 3 };
+test('armes élémentaires d’avant la migration 0165 (décision R401) : l’arme élémentaire retirée, l’élément retiré d’une arme du catalogue, l’amélioration de l’élément seule retirée', () => {
+  const d = { nature: 'arme_elementaire', cas: 'retiree', id: 'ressources/pieces-elementaires#arme-elementaire:arc:sang', nom: 'Arc de Sang', famille: null, rang: 1, niveau_element: null };
   const jour = '2026-10-23T12:00:00Z';
-  assert.equal(descriptionDuRetrait(d), 'l’arme « Arc long » (ARC, arme 1, matériau « Titane », amélioration +3)');
-  const transforme = 'une pièce élémentaire transforme l’arme, qui perd toutes ses caractéristiques d’avant. Adaptez la fiche.';
+  assert.equal(descriptionDuRetrait(d), 'l’arme « Arc de Sang » (arme 1)');
   assert.equal(ligneDeRetrait(d, jour),
-    `[23/10/2026] ${PREFIXE_DE_RETRAIT}l’arme « Arc long » (ARC, arme 1, matériau « Titane », amélioration +3) est devenue l’arme élémentaire « Arc de Sang », avec l’amélioration +2 de son élément : ${transforme}`);
-  assert.equal(ligneDeRetrait({ ...d, niveau_element: null, niveau_garde: false, materiau: null, amelioration: null }, jour),
-    `[23/10/2026] ${PREFIXE_DE_RETRAIT}l’arme « Arc long » (ARC, arme 1) est devenue l’arme élémentaire « Arc de Sang », sans amélioration : ${transforme}`);
-  assert.equal(ligneDeRetrait({ ...d, niveau_garde: false }, jour),
-    `[23/10/2026] ${PREFIXE_DE_RETRAIT}l’arme « Arc long » (ARC, arme 1, matériau « Titane », amélioration +3) est devenue l’arme élémentaire « Arc de Sang », sans l’amélioration +2 de son élément (niveau absent des règles) : ${transforme}`);
-  const autre = { ...d, cas: 'autre_type', element: 'Épée de Sang' };
+    `[23/10/2026] ${PREFIXE_DE_RETRAIT}l’arme « Arc de Sang » (arme 1) est retirée : les armes élémentaires sont remplacées par 42 armes, chacune issue d’une arme de base précise qu’il faut posséder (décision R401). Adaptez la fiche.`);
+  // l'arme du catalogue qui portait un élément : l'élément part, l'arme garde son matériau et son amélioration
+  const catalogue = { ...d, id: 'ressources/armes#arme:arc:arc-long', nom: 'Arc long', famille: 'ARC', niveau_element: 2 };
+  const autre = { ...catalogue, cas: 'autre_type', element: 'Épée de Sang' };
   assert.equal(descriptionDuRetrait(autre), 'l’élément « Épée de Sang » de l’arme « Arc long » (ARC, arme 1, amélioration de l’élément +2)');
-  assert.equal(ligneDeRetrait(autre, jour), `[23/10/2026] ${PREFIXE_DE_RETRAIT}l’élément « Épée de Sang » de l’arme « Arc long » (ARC, arme 1, amélioration de l’élément +2) n’est plus posé : une pièce élémentaire ne fait d’une arme que l’arme élémentaire du type de sa famille ; l’arme garde son matériau et son amélioration. Adaptez la fiche.`);
+  assert.equal(ligneDeRetrait(autre, jour), `[23/10/2026] ${PREFIXE_DE_RETRAIT}l’élément « Épée de Sang » de l’arme « Arc long » (ARC, arme 1, amélioration de l’élément +2) n’est plus posé : une arme élémentaire est désormais une des 42 armes du tableau, issue d’une arme de base précise (décision R401) ; l’arme garde son matériau et son amélioration. Adaptez la fiche.`);
   const seule = { nature: 'arme_elementaire', cas: 'amelioration_seule', id: 'ressources/armes#arme:arc:arc-long', nom: 'Arc long', famille: 'ARC', rang: 2, niveau_element: 4 };
   assert.equal(ligneDeRetrait(seule, jour), `[23/10/2026] ${PREFIXE_DE_RETRAIT}l’amélioration de l’élément +4 de l’arme « Arc long » (ARC, arme 2) est retirée : l’arme n’a pas d’élément, et une arme n’a plus qu’un niveau d’amélioration (le sien est gardé). Adaptez la fiche.`);
   // un nom inconnu : l'identifiant ; la nature vient juste après celle des armes supprimées (R52)
@@ -183,8 +192,10 @@ test('décision R236 : la spécialisation magique choisie qu’une livraison ret
 
 test('ordreDesRetraits : métier, spécialité, don, don obtenu (R181), sort, puis par nom ; l’arme élémentaire de R167 après les armes de R52 ; l’armure de R165 après les pièces d’armure de R95 ; un point de maîtrise devenu à choisir (R238 (4)), puis les maîtrises d’armes d’avant la refonte en dernier (R153)', () => {
   assert.deepEqual([...ORDRE_DES_NATURES], [
-    'metier', 'specialite', 'specialisation_magie', 'capacite', 'don_obtenu', 'sort', 'arme', 'arme_elementaire', 'objet', 'piece_armure', 'armure_transformee', 'armure_familier', 'armure_magie_absente',
-    'armure_trop_lourde', 'materiau_bouclier', 'accessoire', 'acquis', 'maitrise_imposee', 'maitrises_armes',
+    // R424 (M2) : la race, l'ethnie, la classe et la magie d'abord (ce que la fiche choisit en premier), l'armure, le matériau et l'amélioration après l'arme
+    'race', 'ethnie', 'classe', 'magie',
+    'metier', 'specialite', 'specialisation_magie', 'capacite', 'don_obtenu', 'sort', 'arme', 'arme_elementaire', 'armure', 'materiau', 'amelioration', 'objet', 'piece_armure',
+    'armure_transformee', 'armure_familier', 'armure_magie_absente', 'armure_trop_lourde', 'materiau_bouclier', 'accessoire', 'acquis', 'maitrise_imposee', 'maitrises_armes',
   ]);
   const elements = [
     { nature: 'sort', id: 's2', nom: 'Zéphyr' }, { nature: 'sort', id: 's1', nom: 'Aura' }, { nature: 'capacite', id: 'k2', nom: 'Don 10' },

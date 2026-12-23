@@ -76,6 +76,8 @@ html.js .ceinture-famille__titre { position: absolute; width: 1px; height: 1px; 
 .ceint-table tbody > tr.ceint-ligne:not(.ligne-couleur):hover > * { background: var(--ctr-soft); }
 .ceint-nom { font-weight: 600; min-width: 11rem; }
 .ceint-niveau, .ceint-prix { white-space: nowrap; }
+/* le prix en chiffres alignés, à droite (les pièces tombent l'une sous l'autre), son en-tête avec lui */
+.ceint-prix { text-align: right; font-variant-numeric: tabular-nums; }
 .ceint-effet { min-width: 12rem; }
 .ceint-description { min-width: 16rem; color: color-mix(in srgb, var(--text) 85%, var(--muted)); }
 

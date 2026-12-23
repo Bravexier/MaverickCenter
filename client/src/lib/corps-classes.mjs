@@ -1,9 +1,9 @@
 // Corps Markdown (et résumé) des pages de classe (classes/<slug>) et des fiches de dons (capacites/<classe>-<nom>), refaits depuis les tables
-// classe, categorie_classe, specialite, classe_annexe et capacite : le rendu de l'importeur tools/sheets/classes.py (render_class, render_capacity,
+// classe, categorie_classe, specialite, classe_annexe_entree (tableau annexe) et capacite : le rendu de l'importeur tools/sheets/classes.py (render_class, render_capacity,
 // capacity_summary, first_sentence), réécrit pour l'édition depuis le site de dev (client/serveur/edition.mjs). Ces pages s'affichent depuis les
 // tables (lib/classes-db.mjs) ; leur corps sert à la recherche du site (lib/recherche-index.ts) et aux [[liens]], il doit donc suivre les tables quand le site les modifie.
 //
-// Rendu complet : test/corps-classes.test.mjs le rejoue sur toutes les pages du domaine de la base construite depuis data/rows ; il redonne corps_md
+// Rendu complet : test/corps-classes.test.mjs le rejoue sur toutes les pages du domaine de la base de l'extrait ; il redonne corps_md
 // et resume à l'octet près pour les 39 classes et les 660 dons. Une seule information n'est que dans le corps : le titre « CHOSE À SAVOIR » sans texte
 // du Bimane (classe.chose_a_savoir NULL veut dire « bloc absent OU intitulé sans texte ») ; corpsDeClasse le reçoit en option, lue dans le corps en
 // place par choseASavoirSansTexte (changementsDePageDeClasse le fait).
@@ -12,9 +12,9 @@
 //  - une présentation (classe.description) ou une description de spécialité sans titre de la feuille (description_titre NULL : Grenadier, Arbalétrier…)
 //    prend le libellé du champ sur le site (« Présentation », « Description ») ;
 //  - la remarque d'une classe (« ## Remarque », en fin de page) et d'une spécialité (« #### Remarque », sous sa description), que le site affiche
-//    sous ce titre ; la remarque d'un don, elle, suit le format de l'importeur (« Note de cellule : », capacite.remarque reprend ces notes) ;
-//  - classe.chose_a_savoir_lien n'est pas écrit (l'importeur citait la cellule du lien, que la base ne garde pas ; aucune classe n'en a depuis la
-//    migration 0019, et le site ne le modifie pas).
+//    sous ce titre ; la remarque d'un don, elle, suit le format de l'importeur (« Note de cellule : », capacite.remarque reprend ces notes).
+// Depuis la 0168 (R366), `classe.maitrise_arme`, `maitrise_armure` et `inventaire_depart` ne sont plus des colonnes : l'appelant les lit sur la vue v_classe_depart
+// (serveur/edition.mjs#departDeClasse) et les met dans l'objet `classe` qu'il passe.
 // Fonctions pures, sans dépendance : elles reçoivent les lignes des tables, jamais la base.
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -177,7 +177,7 @@ export const specialitesDeLaPage = (specialites, dons) => {
  * @param {{ libelle: string, note: string | null }} lignes.categorie sa ligne de categorie_classe
  * @param {object[]} [lignes.specialites] ses lignes de specialite (triées ici par `rang`)
  * @param {{ specialite_id: string | null }[]} [lignes.dons] ses dons (table capacite ; seul `specialite_id` est lu)
- * @param {object[]} [lignes.annexe] ses lignes de classe_annexe (triées ici par `rang`)
+ * @param {object[]} [lignes.annexe] les lignes de son tableau, refaites de classe_annexe_entree (lib/classe-annexe.mjs#lignesDeLAnnexe : rang, libelle = la magie en majuscules, texte ; triées ici par `rang`)
  * @param {{ choseASavoirSansTexte?: boolean }} [options] titre « CHOSE À SAVOIR » écrit sans texte quand chose_a_savoir est NULL (Bimane)
  * @returns {string}
  */

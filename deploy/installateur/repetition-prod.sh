@@ -96,6 +96,8 @@ dire "copie posée dans $TRAVAIL ($(mo "$(octets_de "$TRAVAIL/prod/vivante.db")"
 dire "répétition dans un conteneur du site de dev (version $(sed -n 's/^tag=//p' "$DEV/VERSION" | head -n 1)) : contenu à venir tiré de sa base, puis la préparation de la production…"
 debut=$SECONDS
 rc=0
+# le conteneur tourne sous l'utilisateur maverick-service quand le site de dev a migré (docker-compose.yml) : il lui faut son dossier de travail (sans effet avant)
+[ ! -f "$DEV/service-droits.sh" ] || sh "$DEV/service-droits.sh" rendre "$TRAVAIL" || true
 sortie=$(compose run --rm --no-deps -T -v "$TRAVAIL:/repetition" serveur \
   node /site/_serveur/scripts/repetition-prod.mjs --source /db/vivante.db --travail /repetition --chute-pourcent "$CHUTE_POURCENT" --chute-min "$CHUTE_MIN_LIGNES" 2>&1) || rc=$?
 printf '%s\n' "$sortie" | sed 's/^/repetition : /'

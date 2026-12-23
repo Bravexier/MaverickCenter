@@ -2,9 +2,8 @@
 //   node scripts/db-check.mjs [<base.db>] [--types client/src/lib/types.mjs]   (défauts : voir ci-dessous et client/src/lib/types.mjs)   -> JSON { base, ok, problemes[], bilan } ; code de sortie 1 au moindre problème
 // La base contrôlée (`choisirLaBase`, clé `base` du JSON : origine et chemin) : 1. la base donnée en argument ; 2. sinon, MAVERICK_CONTENU posée (lib/contenu-fourni.mjs :
 // le contenu du site de dev que la CI fournit) : la COPIE préparée de ce contenu, par la voie du build (lib/donnees.mjs#ouvrirBase : vue de l'extrait retirée,
-// migrations manquantes du dépôt, pages d'exemple, tables calculées), jamais le fichier fourni ; 3. sinon var/maverick.db (bâtie depuis data/rows par db:build).
-// La CI ne pose pas la variable aux étapes qui lancent db:check (job de simulation de mise à jour et jobs preparer et controles de mise-a-jour.yml : elles contrôlent data/rows
-// qu'elles viennent d'écrire) : rien n'y change.
+// migrations manquantes du dépôt, pages d'exemple, tables calculées), jamais le fichier fourni ; 3. sinon une erreur : le dépôt ne porte plus le contenu
+// (lot 12), rien n'est contrôlé sans extrait.
 // Les contrôles eux-mêmes sont dans client/serveur/controles-du-contenu.mjs (le service d'édition les lance aussi, sur la copie où il essaie un lot de
 // changements) : ce script n'ouvre que la base et dit le résultat.
 import { DatabaseSync } from 'node:sqlite';
@@ -16,21 +15,19 @@ import { controlerLeContenu } from '../serveur/controles-du-contenu.mjs';
 import { contenuFourni } from '../src/lib/contenu-fourni.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 
-const RACINE = fileURLToPath(new URL('../../', import.meta.url));   // racine du dépôt
 
 /**
- * Quelle base contrôler : l'argument (une base donnée), sinon le contenu fourni (`MAVERICK_CONTENU`), sinon `var/maverick.db`.
- * Rend { origine: 'argument' | 'contenu' | 'defaut', chemin } ; pour `contenu`, `chemin` est le fichier fourni (jamais modifié : la copie préparée est ailleurs).
- * Une variable posée sur un fichier introuvable est une erreur (jamais un repli sur var/maverick.db : on contrôlerait une autre base que celle demandée).
+ * Quelle base contrôler : l'argument (une base donnée), sinon le contenu fourni (`MAVERICK_CONTENU`) ; sinon une erreur.
+ * Rend { origine: 'argument' | 'contenu', chemin } ; pour `contenu`, `chemin` est le fichier fourni (jamais modifié : la copie préparée est ailleurs).
+ * Une variable posée sur un fichier introuvable est une erreur (jamais un repli : on contrôlerait une autre base que celle demandée).
  * @param {string[]} argv les arguments après le nom du script
  * @param {Record<string, string|undefined>} [env]
- * @param {string} [racine]
  */
-export function choisirLaBase(argv, env = process.env, racine = RACINE) {
+export function choisirLaBase(argv, env = process.env) {
   if (argv[0] && !argv[0].startsWith('--')) return { origine: 'argument', chemin: resolve(argv[0]) };
   const contenu = contenuFourni(env);
   if (contenu) return { origine: 'contenu', chemin: contenu };
-  return { origine: 'defaut', chemin: resolve(racine, 'var', 'maverick.db') };
+  throw new Error('db:check : aucune base à contrôler (donner un fichier .db, ou poser MAVERICK_CONTENU sur un extrait : npm run db:extrait).');
 }
 
 // realpath : le script peut être lancé par un lien (le kit, les tests) ; importé par un test, il ne contrôle rien

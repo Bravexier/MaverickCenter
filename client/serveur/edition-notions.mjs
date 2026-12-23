@@ -68,12 +68,12 @@ export function outilsDesNotions({ ErreurEdition, refus, creerPage, creerMotCle,
     const cle = normalize(libelle);
     if (!cle) return { statut: 409, message: `${leNom(libelle)} : le nom d’une notion doit contenir au moins une lettre ou un chiffre.` };
     if (motCle.id !== undefined && motCle.id !== null) {
+      const magie = db.prepare('SELECT m.id FROM magie m JOIN page p ON p.id = m.id WHERE p.mot_cle_id = ? ORDER BY m.id LIMIT 1').get(motCle.id);
+      if (magie) return { statut: 409, message: `${leNom(libelle)} : c’est le mot-clé d’une magie, il mène à sa page et ne reçoit pas de page de notion.`, details: { magie: magie.id } };
       const designee = db.prepare('SELECT id FROM page WHERE mot_cle_id = ?').get(motCle.id);
       if (designee) return { statut: 409, message: `${leNom(libelle)} : ce mot-clé désigne déjà la page ${designee.id}.`, details: { page: designee.id } };
       const sort = db.prepare('SELECT id FROM sort WHERE mot_cle_id = ? ORDER BY id LIMIT 1').get(motCle.id);
       if (sort) return { statut: 409, message: `${leNom(libelle)} : c’est le mot-clé d’un sort, il mène à sa fiche et ne reçoit pas de page de notion.`, details: { sort: sort.id } };
-      const magie = db.prepare('SELECT id FROM magie WHERE mot_cle_id = ? ORDER BY id LIMIT 1').get(motCle.id);
-      if (magie) return { statut: 409, message: `${leNom(libelle)} : c’est le mot-clé d’une magie, il mène à sa page et ne reçoit pas de page de notion.`, details: { magie: magie.id } };
       // seul un repère écrit son adresse depuis la migration 0136 (celle d'une page ou d'un sort se lit sur eux, refusés plus haut)
       const url = (nomSurLElement(db) ? db.prepare('SELECT adresse AS url FROM repere WHERE mot_cle_id = ?') : db.prepare('SELECT url FROM mot_cle WHERE id = ?')).get(motCle.id)?.url ?? null;
       if (url !== null) {

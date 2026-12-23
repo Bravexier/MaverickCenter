@@ -3,19 +3,19 @@
 // de commande (scripts/controler-les-migrations.mjs). Les règles sont des fonctions pures sur des textes : elles se testent sans dépôt git.
 //
 //   figee          une migration fusionnée ne se modifie plus, ne se renomme pas, ne se supprime pas (ni son registre .json) : « elle ne s'annule pas, on en écrit
-//                  un autre » ;
+//                  un autre » ; seul le retrait du lot 12 (MIGRATIONS_RETIREES : migrations de données et mixtes, R296) est accepté ;
 //   numero         une migration nouvelle prend un numéro après la dernière fusionnée, et un seul fichier par numéro ;
 //   interdit       ni BEGIN, COMMIT, END, ROLLBACK ni PRAGMA (serveur/structure-sur-place.mjs#migrationInterdite : le service ouvre sa transaction) ;
 //   structure      (numéro > 129) une migration qui porte du DDL (CREATE, ALTER, DROP) est « de structure » : son DML ne déplace ou ne recopie que des colonnes,
-//                  et ses littéraux ressemblent à un code (jamais un texte de règle). Sans DDL, elle est « de données » : permise jusqu'à la bascule du lot 8,
-//                  signalée ;
+//                  et ses littéraux ressemblent à un code (jamais un texte de règle). Sans DDL, elle est « de données » : refusée (règle `donnees`, lot 12, R296) ;
 //   renommage      un ALTER TABLE … RENAME (de table ou de colonne) réécrit dans la même migration le journal et l'historique, le lot de changements et le
 //                  plafond des numéros, qui gardent les noms de tables et de colonnes.
-// Aucune dépendance hors de node: et de serveur/structure-sur-place.mjs.
+// Aucune dépendance hors de node:, de serveur/structure-sur-place.mjs et de scripts/migrations-retirees-lot-12.mjs.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { migrationInterdite } from '../serveur/structure-sur-place.mjs';
+import { MIGRATIONS_RETIREES } from './migrations-retirees-lot-12.mjs';
 
 /** La première migration soumise à la règle « structure » : la 0129 est la dernière d'avant les règles (elle crée seulement `migration_recue`). */
 export const PREMIERE_MIGRATION_CONTROLEE = 130;
@@ -252,6 +252,7 @@ export function reglesDesFichiers(base, arbre, { plancher = 0 } = {}) {
   const memeTexte = (a, b) => String(a).replace(/\r\n/g, '\n') === String(b).replace(/\r\n/g, '\n');
   for (const fichier of [...base.keys()].sort()) {
     if (!arbre.has(fichier)) {
+      if (MIGRATIONS_RETIREES.has(fichier)) continue; // le retrait du lot 12 (R296), accepté une fois
       violations.push(refus(fichier, 'figee', `${fichier} : migration déjà fusionnée, retirée ou renommée. Une migration fusionnée ne se supprime pas et ne se renomme pas, et une migration ne s’annule pas : écrire une migration NOUVELLE qui défait ou corrige la précédente.`));
     } else if (!memeTexte(base.get(fichier), arbre.get(fichier))) {
       violations.push(refus(fichier, 'figee', `${fichier} : migration déjà fusionnée, modifiée. Une migration fusionnée ne se modifie plus (les bases qui l’ont reçue en gardent l’empreinte) : écrire une migration NOUVELLE.`));
@@ -353,7 +354,8 @@ export function lireUnDossierDeMigrations(dossier) {
 // Le résumé : Markdown, pour $GITHUB_STEP_SUMMARY et la sortie
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 const NATURES = { structure: 'migration de structure', donnees: 'migration de données' };
-export const AVERTISSEMENT_DONNEES = 'migration de données : cesse à la bascule du lot 8';
+/** Une migration sans DDL est refusée (règle `donnees`) : le dépôt n'en porte plus depuis le lot 12 (R296) ; une donnée se change sur le site de dev. */
+export const REFUS_DES_DONNEES = 'migration de données (sans DDL) : le dépôt n\'en porte plus (R296), une donnée se change sur le site de dev, une migration ne porte que de la structure';
 const code = (t) => `\`${t}\``;
 
 /** Le tableau d'un bilan (serveur/structure-sur-place.mjs#bilanDesTables) en Markdown : lignes par table, objets, tables à l'empreinte inchangée repliées. */

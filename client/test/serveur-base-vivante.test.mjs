@@ -17,7 +17,8 @@ import { enregistrer } from '../serveur/edition.mjs';
 import { lireFiche, listerFiches } from '../serveur/fiches.mjs';
 import { citationsDesPages } from '../src/lib/citations-db.mjs';
 import { trouverRacine } from '../src/lib/donnees.mjs';
-import { COLONNES_RETIREES, TABLES_RETIREES, gainsDeLaProgression } from '../src/lib/fiche-format.mjs';
+import { COLONNES_RETIREES, TABLES_RETIREES, gainsDeLaProgression, ligneDeRetrait } from '../src/lib/fiche-format.mjs';
+import { poserUneArmeElementaire } from './aide-armes-elementaires.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { liensDesPages } from './aide-liens-des-pages.mjs';
@@ -59,7 +60,7 @@ function valeur(f, sql, ...params) {
 const UN_METIER = valeur(REGLES, 'SELECT id FROM metier ORDER BY id LIMIT 1').id;
 const UN_SORT_DE_FEU = valeur(REGLES, "SELECT id FROM sort WHERE magie_id = 'magies/magie-du-feu' ORDER BY id LIMIT 1").id;
 
-/** Un utilisateur MJ, un prétiré complet (classe, caractéristique, sort, sac), la fiche d'un joueur inscrite dans un groupe. */
+/** Un utilisateur MJ, un prétiré complet (classe, caractéristique, sort, sac), la fiche d'un joueur inscrite dans un groupe, une illustration de la galerie. */
 function remplir(chemin) {
   const db = new DatabaseSync(chemin);
   db.exec('PRAGMA foreign_keys = ON');
@@ -74,9 +75,14 @@ function remplir(chemin) {
   inserer('personnage_classe', { personnage_id: 'p1', rang: 1, classe_id: 'classes/guerrier' });
   inserer('personnage_caracteristique', { personnage_id: 'p1', caracteristique_id: 'force', base: 4, croix: 1 });
   inserer('personnage_sort', { personnage_id: 'p1', sort_id: UN_SORT_DE_FEU, rang: 1, niveau_maitrise: 0 });
-  inserer('personnage_inventaire', { personnage_id: 'p1', rang: 1, nom: 'Corde', quantite: 2 });
+  inserer('personnage_objet', { personnage_id: 'p1', lieu: 'sac', rang: 1, nom: 'Corde', quantite: 2 });
   inserer('groupe', { id: 'g1', nom: 'La campagne', nature: 'campagne', cree_le: INSTANT });
   inserer('groupe_membre', { groupe_id: 'g1', utilisateur_id: 'u1', role: 'joueur', personnage_id: 'p2', rejoint_le: INSTANT });
+  // la galerie (R445) : une illustration, son fichier et un lien ; la bascule garde les octets tels quels
+  const illustration = 'illustration:0123456789abcdef';
+  inserer('galerie_image', { id: illustration, source: 'illustration', empreinte: '0123456789abcdef', genre: 'artiste', modifiee_le: INSTANT, mise_en_ligne_par: 'u1', mise_en_ligne_le: INSTANT });
+  inserer('galerie_lien', { image_id: illustration, rang: 1, url: 'https://exemple.test/x' });
+  inserer('galerie_fichier', { image_id: illustration, type: 'image/webp', largeur: 2, hauteur: 2, vignette: Buffer.from('vignette'), contenu: Buffer.from('image') });
   db.close();
 }
 /** Toutes les lignes de la section 13, triées : ce qui doit survivre à un changement de règles. */
@@ -331,7 +337,7 @@ test('R42 — une fiche qui cite un métier, un sort, une spécialité ou un don
       [{ rang: 1, classe_id: 'classes/guerrier', specialite_id: null }]);
     assert.equal(db.prepare('SELECT count(*) AS n FROM personnage_capacite').get().n, 0);
     assert.equal(db.prepare("SELECT count(*) AS n FROM personnage_sort WHERE personnage_id = 'p1'").get().n, 0);
-    assert.equal(db.prepare("SELECT count(*) AS n FROM personnage_inventaire WHERE personnage_id = 'p1'").get().n, 1, 'le reste de la fiche est repris');
+    assert.equal(db.prepare("SELECT count(*) AS n FROM personnage_objet WHERE personnage_id = 'p1'").get().n, 1, 'le reste de la fiche est repris');
     // les fiches ne citent plus rien d'absent (les règles de la livraison d'essai, elles, ont été coupées sans leurs lignes de détail)
     for (const t of TABLES_FICHES) assert.deepEqual(db.prepare(`PRAGMA foreign_key_check("${t}")`).all(), [], t);
   } finally {
@@ -356,31 +362,27 @@ test('R42 — une fiche qui cite un métier, un sort, une spécialité ou un don
   assert.equal(lireEtat(dossier).refaite_le, '2026-10-12T08:30:00Z');
 });
 
-test('une fiche qui cite une classe disparue : rien ne change (même pas le retrait d’un métier disparu), l’erreur nomme la colonne, la valeur et la table visée', () => {
+test('R424 (M2) — une fiche qui cite une classe disparue la perd avec une note datée, comme le métier disparu : la reconstruction ne bloque plus (la classe n’était pas « non tranchée » : levé)', () => {
   const dossier = nouveau('db');
   const { chemin } = preparerBaseVivante({ regles: REGLES, dossier });
   remplir(chemin);
-  const avant = lignesVivantes(chemin);
-  const inode = statSync(chemin).ino;
-  const etat = readFileSync(join(dossier, FICHIER_ETAT), 'utf8');
-
+  const nomDeLaClasse = valeur(REGLES, "SELECT nom FROM classe WHERE id = 'classes/guerrier'").nom;
   const livraison = regles(`DELETE FROM metier WHERE id = '${UN_METIER}'; DELETE FROM classe WHERE id = 'classes/guerrier'`);
-  assert.throws(() => preparerBaseVivante({ regles: livraison, dossier }), (e) => {
-    assert.ok(e instanceof ErreurBaseVivante, e.message);
-    assert.match(e.message, /gardée telle quelle/);
-    assert.deepEqual(e.problemes, ['personnage_classe.classe_id = « classes/guerrier » absent de classe (1 ligne(s))'], 'le métier, lui, aurait été retiré');
-    return true;
-  });
-  assert.equal(statSync(chemin).ino, inode);
-  assert.deepEqual(lignesVivantes(chemin), avant, 'p1 garde son métier, sans note');
-  assert.equal(readFileSync(join(dossier, FICHIER_ETAT), 'utf8'), etat);
-  assert.deepEqual(sansArchives(dossier), [FICHIER_BASE, FICHIER_ETAT], 'copie provisoire supprimée');
-  assert.ok(!existsSync(join(dossier, DOSSIER_ARCHIVES)), 'rien archivé');
+  const instant = '2026-10-11T08:30:00Z';
+  const r = preparerBaseVivante({ regles: livraison, dossier, instant: new Date(instant) });
+  assert.equal(r.refaite, true);
+  assert.equal(valeur(chemin, "SELECT count(*) AS n FROM personnage_classe WHERE classe_id = 'classes/guerrier'").n, 0, 'la ligne de classe est retirée');
+  assert.equal(valeur(chemin, "SELECT metier_id FROM personnage WHERE id = 'p1'").metier_id, null);
+  const notes = valeur(chemin, "SELECT notes FROM personnage WHERE id = 'p1'").notes;
+  assert.ok(notes.includes(ligneDeRetrait({ nature: 'classe', id: 'classes/guerrier', nom: nomDeLaClasse, rang: 1 }, instant)), notes);
+  assert.ok(r.fiches.some((f) => f.retraits.some((x) => x.includes(`la classe « ${nomDeLaClasse} »`))), JSON.stringify(r.fiches));
+  assert.equal(valeur(chemin, 'SELECT count(*) AS n FROM personnage').n, 2, 'aucune fiche perdue');
 });
 
-test('hors R42 — un sort d’une magie disparue (prétiré au Potentiel Illimité) ou un don d’une classe disparue (fiche sans la classe) : rien ne change, rien n’est retiré, l’erreur nomme la référence', () => {
+test('R424 (M2) — un sort d’une magie disparue (prétiré au Potentiel Illimité) ou un don d’une classe disparue (fiche sans la classe) sont retirés avec une note datée : la reconstruction ne bloque plus', () => {
   // un don d'une autre classe que le Guerrier (lu dans la base) ; sa classe disparaîtra avec ses spécialités et ses dons
-  const don = valeur(REGLES, "SELECT id, classe_id FROM capacite WHERE classe_id <> 'classes/guerrier' AND nature = 'classe' ORDER BY id LIMIT 1");
+  const don = valeur(REGLES, "SELECT id, nom, classe_id FROM capacite WHERE classe_id <> 'classes/guerrier' AND nature = 'classe' ORDER BY id LIMIT 1");
+  const sort = valeur(REGLES, 'SELECT nom FROM sort WHERE id = ?', UN_SORT_DE_FEU);
   const cas = [
     {
       // le Potentiel Illimité pioche ses sorts dans toutes les magies : la fiche est conforme ; la magie du Feu disparaît avec ses sorts
@@ -389,14 +391,16 @@ test('hors R42 — un sort d’une magie disparue (prétiré au Potentiel Illimi
         db.prepare("INSERT INTO personnage_sort (personnage_id, sort_id, rang, niveau_maitrise) VALUES ('p-hors', ?, 1, 0)").run(UN_SORT_DE_FEU);
       },
       livraison: "DELETE FROM sort WHERE magie_id = 'magies/magie-du-feu'; DELETE FROM magie WHERE id = 'magies/magie-du-feu'",
-      probleme: `personnage_sort.sort_id = « ${UN_SORT_DE_FEU} » absent de sort (1 ligne(s))`,
+      retire: `le sort « ${sort.nom} »`,
+      reste: "SELECT count(*) AS n FROM personnage_sort WHERE personnage_id = 'p-hors'",
     },
     {
       // une fiche inachevée qui a le don sans avoir sa classe
       fiche: (db) => db.prepare("INSERT INTO personnage_capacite (personnage_id, capacite_id) VALUES ('p-hors', ?)").run(don.id),
       livraison: `DELETE FROM capacite WHERE classe_id = '${don.classe_id}'; DELETE FROM specialite WHERE classe_id = '${don.classe_id}';
         DELETE FROM classe WHERE id = '${don.classe_id}'`,
-      probleme: `personnage_capacite.capacite_id = « ${don.id} » absent de capacite (1 ligne(s))`,
+      retire: `le don « ${don.nom} »`,
+      reste: "SELECT count(*) AS n FROM personnage_capacite WHERE personnage_id = 'p-hors'",
     },
   ];
   for (const c of cas) {
@@ -405,22 +409,15 @@ test('hors R42 — un sort d’une magie disparue (prétiré au Potentiel Illimi
     const db = new DatabaseSync(chemin);
     db.exec('PRAGMA foreign_keys = ON');
     db.prepare(`INSERT INTO personnage (id, nature, nom, visibilite, mode_classe, xp, alignement_loyal, alignement_chaotique, alignement_bon,
-      alignement_mauvais, bourse_pp, bourse_ro, bourse_rf, ambidextrie, notes, cree_le, modifie_le) VALUES ('p-hors', 'pretire', 'Témoin hors R42', 'tous',
+      alignement_mauvais, bourse_pp, bourse_ro, bourse_rf, ambidextrie, notes, cree_le, modifie_le) VALUES ('p-hors', 'pretire', 'Témoin R424', 'tous',
       'mono', 0, 0, 0, 0, 0, 0, 0, 0, 0, 'Note du joueur.', ?, ?)`).run(INSTANT, INSTANT);
     c.fiche(db);
     db.close();
-    const avant = lignesVivantes(chemin);
-    const inode = statSync(chemin).ino;
-    const etat = readFileSync(join(dossier, FICHIER_ETAT), 'utf8');
-    assert.throws(() => preparerBaseVivante({ regles: regles(c.livraison), dossier, instant: new Date('2026-10-11T08:30:00Z') }), (e) => {
-      assert.ok(e instanceof ErreurBaseVivante, e.message);
-      assert.deepEqual(e.problemes, [c.probleme]);
-      return true;
-    });
-    assert.equal(statSync(chemin).ino, inode, 'la base en place est gardée');
-    assert.deepEqual(lignesVivantes(chemin), avant, 'rien de retiré, aucune note');
-    assert.equal(valeur(chemin, "SELECT notes FROM personnage WHERE id = 'p-hors'").notes, 'Note du joueur.');
-    assert.equal(readFileSync(join(dossier, FICHIER_ETAT), 'utf8'), etat, 'pas de liste de retraits');
+    const r = preparerBaseVivante({ regles: regles(c.livraison), dossier, instant: new Date('2026-10-11T08:30:00Z') });
+    assert.equal(r.refaite, true);
+    assert.equal(valeur(chemin, c.reste).n, 0, c.retire);
+    const notes = valeur(chemin, "SELECT notes FROM personnage WHERE id = 'p-hors'").notes;
+    assert.ok(notes.startsWith('Note du joueur.\n') && notes.includes(c.retire), notes);
   }
 });
 
@@ -1065,7 +1062,7 @@ test('migration 0066 : une base vivante d’avant est reprise ; les NM du MJ de 
 function enBaseDAvant0076(chemin) {
   const db = new DatabaseSync(chemin);
   try {
-    db.exec(`DROP VIEW v_personnage_controle; DROP VIEW v_personnage_maitrise_arme; DROP VIEW v_personnage_maitrise_part;
+    db.exec(`DROP VIEW v_personnage_controle; DROP VIEW v_personnage_maitrise_arme; DROP VIEW v_personnage_maitrise_part; DROP VIEW v_personnage_maitrise_choix;
       DROP TABLE personnage_maitrise_choix;
       CREATE TABLE personnage_maitrise_arme (
         personnage_id   TEXT    NOT NULL REFERENCES personnage(id) ON DELETE CASCADE,
@@ -1185,7 +1182,7 @@ function enBaseDAvant0081(chemin) {
   }
 }
 
-test('migration 0081 : une base vivante d’avant est reprise ; un élément du type de l’arme la transforme (niveau de l’ancienne amélioration de l’élément, durabilité bornée), un autre type est retiré, une amélioration d’élément seule aussi ; chaque perte notée, datée (R167)', () => {
+test('migrations 0081 et 0165 (R167, R401) : une base vivante d’avant est reprise ; un élément posé sur une arme du catalogue est retiré (l’arme garde matériau, amélioration, durabilité), une amélioration d’élément seule aussi ; chaque perte notée, datée', () => {
   assert.deepEqual(COLONNES_RETIREES.personnage_arme, ['amelioration_elementaire_id']);
   const dossier = nouveau('db');
   const { chemin } = preparerBaseVivante({ regles: regles(), dossier });
@@ -1202,7 +1199,9 @@ test('migration 0081 : une base vivante d’avant est reprise ; un élément du 
   const inserer = ecrire.prepare(`INSERT INTO personnage_arme (personnage_id, rang, arme_id, materiau_id, amelioration_id, arme_elementaire_id, amelioration_elementaire_id,
     effet_en_plus, durabilite) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   ecrire.exec("UPDATE personnage SET notes = 'Mes notes' WHERE id = 'p1'");
-  // p1 : un arc de titane +3 porteur de l'élément Sang +5 (du type de l'arme), durabilité 9 ; une épée longue porteuse d'un élément d'arc (un autre type)
+  // une ancienne arme élémentaire (d'avant la migration 0165 : l'élément ne se trouve plus dans les règles d'aujourd'hui), de nom « Ancien arc de Sang »
+  ecrire.prepare(`INSERT INTO arme_elementaire (id, arme_id, magie_id, nom, deux_mains, bonus_degats, effet_brut, ordre) VALUES (?, ?, 'magies/magie-du-sang', 'Ancien arc de Sang', 0, 0, 'ancien', 99)`).run(ARC_DE_SANG, ARC);
+  // p1 : un arc de titane +3 porteur de l'élément Sang +5, durabilité 9 ; une épée longue porteuse du même élément +2
   inserer.run('p1', 1, ARC, TITANE, amelioration(3), ARC_DE_SANG, element(5), 'Gravé', 9);
   inserer.run('p1', 2, EPEE, null, amelioration(2), ARC_DE_SANG, element(2), null, 1);
   // p2 : une amélioration d'élément sans élément ; un arc porteur de l'élément Sang sans amélioration de l'élément, durabilité 2
@@ -1218,30 +1217,26 @@ test('migration 0081 : une base vivante d’avant est reprise ; un élément du 
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
     const armes = db.prepare('SELECT * FROM personnage_arme ORDER BY personnage_id, rang').all().map((l) => ({ ...l }));
     assert.deepEqual(armes, [
-      // devenue l'arme élémentaire, au niveau de l'ancienne amélioration de l'élément (+5) ; durabilité bornée à 4 + 1 cran = 5, donc NULL (au maximum)
-      { personnage_id: 'p1', rang: 1, arme_id: null, materiau_id: null, amelioration_id: amelioration(5), arme_elementaire_id: ARC_DE_SANG, effet_en_plus: 'Gravé', durabilite: null, type_degats_choisi: null },
-      // un autre type : l'élément part, l'arme garde son amélioration et sa durabilité
+      // l'élément part ; l'arme garde matériau, amélioration, effet en plus et durabilité ; aucun type de dégâts choisi
+      { personnage_id: 'p1', rang: 1, arme_id: ARC, materiau_id: TITANE, amelioration_id: amelioration(3), arme_elementaire_id: null, effet_en_plus: 'Gravé', durabilite: 9, type_degats_choisi: null },
       { personnage_id: 'p1', rang: 2, arme_id: EPEE, materiau_id: null, amelioration_id: amelioration(2), arme_elementaire_id: null, effet_en_plus: null, durabilite: 1, type_degats_choisi: null },
       { personnage_id: 'p2', rang: 1, arme_id: EPEE, materiau_id: TITANE, amelioration_id: null, arme_elementaire_id: null, effet_en_plus: null, durabilite: null, type_degats_choisi: null },
-      // sans amélioration de l'élément : aucun niveau ; la durabilité 2 reste (maximum 4)
-      { personnage_id: 'p2', rang: 2, arme_id: null, materiau_id: null, amelioration_id: null, arme_elementaire_id: ARC_DE_SANG, effet_en_plus: null, durabilite: 2, type_degats_choisi: null },
+      { personnage_id: 'p2', rang: 2, arme_id: ARC, materiau_id: null, amelioration_id: amelioration(1), arme_elementaire_id: null, effet_en_plus: null, durabilite: 2, type_degats_choisi: null },
     ]);
-    const [arc, epee, sang, titane] = [nom('arme', ARC), nom('arme', EPEE), nom('arme_elementaire', ARC_DE_SANG), nom('ressource', TITANE)];
-    const transforme = 'une pièce élémentaire transforme l’arme, qui perd toutes ses caractéristiques d’avant. Adaptez la fiche.';
+    const [arc, epee] = [nom('arme', ARC), nom('arme', EPEE)];
     const p1 = lireFiche(db, 'p1');
+    const fin = 'n’est plus posé : une arme élémentaire est désormais une des 42 armes du tableau, issue d’une arme de base précise (décision R401) ; l’arme garde son matériau et son amélioration. Adaptez la fiche.';
     assert.equal(p1.notes, ['Mes notes',
-      `[23/10/2026] Retrait (règles modifiées) : l’arme « ${arc} » (ARC, arme 1, matériau « ${titane} », amélioration +3) est devenue l’arme élémentaire « ${sang} », avec l’amélioration +5 de son élément : ${transforme}`,
-      `[23/10/2026] Retrait (règles modifiées) : l’élément « ${sang} » de l’arme « ${epee} » (ÉPÉES, arme 2, amélioration de l’élément +2) n’est plus posé : une pièce élémentaire ne fait d’une arme que l’arme élémentaire du type de sa famille ; l’arme garde son matériau et son amélioration. Adaptez la fiche.`,
+      `[23/10/2026] Retrait (règles modifiées) : l’élément « Ancien arc de Sang » de l’arme « ${arc} » (ARC, arme 1, amélioration de l’élément +5) ${fin}`,
+      `[23/10/2026] Retrait (règles modifiées) : l’élément « Ancien arc de Sang » de l’arme « ${epee} » (ÉPÉES, arme 2, amélioration de l’élément +2) ${fin}`,
     ].join('\n'));
     assert.equal(p1.modifie_le, '2026-10-23T09:00:00Z');
     const p2 = db.prepare("SELECT notes FROM personnage WHERE id = 'p2'").get();
-    // (dans l'ordre des retraits : nature, puis nom ; l'amélioration de l'arc d'origine notée)
+    // (dans l'ordre des retraits : nature, puis nom)
     assert.equal(p2.notes, [
-      `[23/10/2026] Retrait (règles modifiées) : l’arme « ${arc} » (ARC, arme 2, amélioration +1) est devenue l’arme élémentaire « ${sang} », sans amélioration : ${transforme}`,
+      `[23/10/2026] Retrait (règles modifiées) : l’élément « Ancien arc de Sang » de l’arme « ${arc} » (ARC, arme 2) ${fin}`,
       `[23/10/2026] Retrait (règles modifiées) : l’amélioration de l’élément +4 de l’arme « ${epee} » (ÉPÉES, arme 1) est retirée : l’arme n’a pas d’élément, et une arme n’a plus qu’un niveau d’amélioration (le sien est gardé). Adaptez la fiche.`,
     ].join('\n'), 'une fiche de joueur aussi');
-    // une arme élémentaire du Sang chez un personnage du Feu : signalée par la base (R167), jamais refusée
-    assert.ok(db.prepare("SELECT 1 FROM v_personnage_controle WHERE personnage_id = 'p1' AND regle = 'arme_elementaire_hors_magie' AND detail = ?").get(`1 : ${ARC_DE_SANG}`));
   } finally {
     db.close();
   }
@@ -1255,21 +1250,66 @@ test('migration 0081 : une base vivante d’avant est reprise ; un élément du 
   assert.equal(valeur(chemin, 'SELECT count(*) AS n FROM personnage_arme').n, 4);
 });
 
-test('migration 0081 : une arme élémentaire (arme_id NULL) n’est pas une arme supprimée du catalogue (R52) : une livraison qui supprime une arme ne la touche pas', () => {
+/** Les règles d'essai (copie de l'import) qui portent une arme élémentaire de la décision R401 ; rend { fichier, element }. */
+function reglesAvecUneArmeElementaire() {
+  const fichier = regles();
+  const db = new DatabaseSync(fichier);
+  db.exec('PRAGMA foreign_keys = ON');
+  try {
+    return { fichier, element: poserUneArmeElementaire(db, { arme_id: 'ressources/armes#arme:arc:arc', magie_id: 'magies/magie-du-feu' }) };
+  } finally {
+    db.close();
+  }
+}
+const copieDe = (source, sql) => {
+  const f = `${nouveau('regles')}.db`;
+  copyFileSync(source, f);
+  const db = new DatabaseSync(f, { enableForeignKeyConstraints: false });
+  db.exec(sql);
+  db.close();
+  return f;
+};
+
+test('décision R401 : une arme élémentaire des 42 (arme_id NULL) n’est pas une arme supprimée du catalogue (R52) : une livraison qui supprime une arme ne la touche pas', () => {
   const dossier = nouveau('db');
-  const { chemin } = preparerBaseVivante({ regles: regles(), dossier });
+  const { fichier, element } = reglesAvecUneArmeElementaire();
+  const { chemin } = preparerBaseVivante({ regles: fichier, dossier });
   remplir(chemin);
   const ecrire = new DatabaseSync(chemin);
-  ecrire.exec(`PRAGMA foreign_keys = ON;
-    INSERT INTO personnage_arme (personnage_id, rang, arme_id, arme_elementaire_id, amelioration_id) VALUES
-      ('p1', 1, NULL, 'ressources/pieces-elementaires#arme-elementaire:arc:feu', 'ressources/armes#amelioration:arme:2'),
-      ('p1', 2, 'ressources/armes#arme:epees:katana', NULL, NULL);`);
+  ecrire.exec('PRAGMA foreign_keys = ON');
+  ecrire.prepare(`INSERT INTO personnage_arme (personnage_id, rang, arme_id, arme_elementaire_id, amelioration_id) VALUES
+      ('p1', 1, NULL, ?, 'ressources/armes#amelioration:arme:2'),
+      ('p1', 2, 'ressources/armes#arme:epees:katana', NULL, NULL)`).run(element.id);
   ecrire.close();
-  const r = preparerBaseVivante({ regles: regles("DELETE FROM page_entite WHERE entite_id = 'ressources/armes#arme:epees:katana'; DELETE FROM arme_degats WHERE arme_id = 'ressources/armes#arme:epees:katana'; DELETE FROM arme_prerequis WHERE arme_id = 'ressources/armes#arme:epees:katana'; DELETE FROM arme WHERE id = 'ressources/armes#arme:epees:katana'"), dossier, instant: new Date('2026-10-23T09:00:00Z') });
+  const r = preparerBaseVivante({ regles: copieDe(fichier, "DELETE FROM arme_degats WHERE arme_id = 'ressources/armes#arme:epees:katana'; DELETE FROM arme_prerequis WHERE arme_id = 'ressources/armes#arme:epees:katana'; DELETE FROM arme WHERE id = 'ressources/armes#arme:epees:katana'"), dossier, instant: new Date('2026-10-23T09:00:00Z') });
   assert.equal(r.refaite, true);
   assert.deepEqual(r.fiches.map((f) => f.retraits), [['l’arme « Katana » (ÉPÉES, arme 2)']]);
   assert.deepEqual({ ...valeur(chemin, 'SELECT arme_elementaire_id, amelioration_id FROM personnage_arme WHERE personnage_id = ? AND rang = 1', 'p1') },
-    { arme_elementaire_id: 'ressources/pieces-elementaires#arme-elementaire:arc:feu', amelioration_id: 'ressources/armes#amelioration:arme:2' });
+    { arme_elementaire_id: element.id, amelioration_id: 'ressources/armes#amelioration:arme:2' });
+});
+
+test('décision R401 : l’arme élémentaire d’avant (qui n’est plus dans les règles) est retirée de la fiche et notée ; une des 42 voisine reste', () => {
+  const dossier = nouveau('db');
+  const { fichier, element } = reglesAvecUneArmeElementaire();
+  const { chemin } = preparerBaseVivante({ regles: fichier, dossier });
+  remplir(chemin);
+  const ecrire = new DatabaseSync(chemin, { enableForeignKeyConstraints: false });
+  const ANCIENNE = 'ressources/pieces-elementaires#arme-elementaire:ancienne:feu';
+  ecrire.prepare(`INSERT INTO arme_elementaire (id, arme_id, magie_id, nom, deux_mains, bonus_degats, effet_brut, ordre) VALUES (?, 'ressources/armes#arme:arc:arc', 'magies/magie-du-sang', 'Ancien arc de Sang', 0, 0, 'ancien', 99)`).run(ANCIENNE);
+  ecrire.exec("UPDATE personnage SET notes = 'Mes notes' WHERE id = 'p1'");
+  ecrire.prepare("INSERT INTO personnage_arme (personnage_id, rang, arme_id, arme_elementaire_id) VALUES ('p1', 1, NULL, ?), ('p1', 2, NULL, ?)").run(ANCIENNE, element.id);
+  ecrire.close();
+  const r = preparerBaseVivante({ regles: copieDe(fichier, "UPDATE race SET nom = 'Humain (0162)' WHERE id = 'races/humain'"), dossier, instant: new Date('2026-12-17T09:00:00Z') });
+  assert.equal(r.refaite, true);
+  const db = lecture(chemin);
+  try {
+    assert.deepEqual(db.prepare('SELECT rang, arme_elementaire_id FROM personnage_arme WHERE personnage_id = ?').all('p1').map((l) => ({ ...l })), [{ rang: 2, arme_elementaire_id: element.id }]);
+    assert.equal(lireFiche(db, 'p1').notes,
+      'Mes notes\n[17/12/2026] Retrait (règles modifiées) : l’arme « Ancien arc de Sang » (arme 1) est retirée : les armes élémentaires sont remplacées par 42 armes, chacune issue d’une arme de base précise qu’il faut posséder (décision R401). Adaptez la fiche.');
+  } finally {
+    db.close();
+  }
+  assert.deepEqual(r.fiches.map((f) => f.retraits.length), [1]);
 });
 
 test('archives : seulement quand la base avait des lignes, les dernières gardées ; règles contenant des fiches ou absentes refusées', () => {

@@ -7,7 +7,7 @@
 import { texteSansBalises } from './mots-cles-balises.mjs';
 import { normalize } from './text.mjs';
 
-/** Types de sort (CHECK de sort_type.type), par leur écriture normalisée. */
+/** Types de sort (sort_type.type, clé vers type_sort), par leur écriture normalisée. */
 export const TYPES_DE_SORT = ['attaque', 'entrave', 'soin', 'amplification', 'placement', 'invocation', 'construction', 'protection', 'meteo', 'aleatoire'];
 
 /** Colonnes d'un sort où un bonus de NM peut être écrit (sort_bonus_maitrise.champ), et leur colonne dans la table sort. */
@@ -30,11 +30,11 @@ export const sansExpressionsNM = (texte) =>
     .trim();
 
 /**
- * Colonne « Type » : les types (avant la première parenthèse, séparés par « / »), le mode (ce qui est entre parenthèses, une ligne par groupe) et ce
- * qu'en disent les colonnes typées de sort (IC direct, IC pour N NM, imparable, inesquivable) ; les modes de base (sort_mode) : IC, IC x N,
+ * Colonne « Type » : les types (avant la première parenthèse, séparés par « / ») et le mode (ce qui est entre parenthèses, une ligne par groupe ;
+ * les drapeaux qu'en tirait la table sort ne sont plus stockés, migration 0177) ; les modes de base (sort_mode) : IC, IC x N,
  * Imparable, Inesquivable — un mode qui dépend des NM (« IC pour 3 NM », « IC x 1/NM ») est un bonus de maîtrise, pas un mode.
  * @returns {{ types: { type: string, libelle: string }[], mode_brut: string | null, modes: { mode: string, libelle: string, fois: number | null }[],
- *   ic_direct: number, ic_nm_min: number | null, imparable: number, inesquivable: number, inconnus: string[] }}
+ *   inconnus: string[] }}
  */
 export function analyserType(typeBrut) {
   const texte = String(texteSansBalises(typeBrut ?? ''));
@@ -58,15 +58,10 @@ export function analyserType(typeBrut) {
       if (mode && !modes.some((m) => m.mode === mode)) modes.push({ mode, libelle: morceau, fois: fois ? Number(fois[1]) : null });
     }
   }
-  const icPour = /ic pour (\d)/.exec(texte.replace(/\n/g, ' ').toLowerCase());
   return {
     types,
     mode_brut: parentheses.length ? parentheses.join('\n') : null,
     modes,
-    ic_direct: texte.includes('(IC)') ? 1 : 0,
-    ic_nm_min: icPour ? Number(icPour[1]) : null,
-    imparable: texte.toLowerCase().includes('imparable') ? 1 : 0,
-    inesquivable: texte.toLowerCase().includes('inesquivable') ? 1 : 0,
     inconnus,
   };
 }
@@ -163,7 +158,7 @@ function phrases(texte) {
 
 /**
  * Les bonus de NM qu'écrit une case (lignes de sort_bonus_maitrise de ce champ, sans sort_id) : { champ, rang, nature, texte_brut, contexte,
- * increment_brut, increment_entier, pas_nm, seuil_nm }. Case courte (type, coût, portée, zone, D/S/B) : une expression par groupe entre parenthèses
+ * increment_brut, increment_entier, pas_nm, seuil_nm }. Case courte (type, coût, portée, zone, D/S) : une expression par groupe entre parenthèses
  * qui parle de NM, le contexte est l'expression elle-même (ou la case entière quand l'expression ne dit pas ce qu'elle modifie : « ou verticales/3NM »).
  * Effets et remarque : chaque groupe entre parenthèses, puis chaque phrase hors parenthèses, qui parle de NM ; le contexte est la phrase qui contient
  * l'expression.
@@ -250,7 +245,7 @@ const TERME_DSB = /^(?:(\d+)[dD](\d*)(?![\p{L}\d])|(\d+)(%?))/u;
 const QUEUE_COMPOSEE = /[+–=,;%]|(?:^|\s)-|-(?:\s|\d|$)|(?:^|\s)(?:et|ou)(?:\s|$)|\bx\d|^[^\p{L}]|^d\d|\d+d(?:\d|(?!\p{L}))/iu;
 
 /**
- * Case « D/S/B » : la quantité qu'elle écrit, quand c'est une somme de dés et de nombres suivie d'un seul effet (« 7d6 + 15 dégâts », « 3D6 dégâts »,
+ * Case « D/S » : la quantité qu'elle écrit, quand c'est une somme de dés et de nombres suivie d'un seul effet (« 7d6 + 15 dégâts », « 3D6 dégâts »,
  * « +5 soin », « -6 dégâts magiques », « 20% de soin »). `des` et `fixe` sont écrits sans le signe de tête, `signe` le porte ; `queue` est la suite
  * de la case (minuscules, espaces réduits, sans espace autour de « / », sans « de » de tête ni point final) ; `moyenne` = signe × (somme des dés,
  * nombre × (faces + 1) / 2, + fixe), null si un dé n'a pas de faces (« 1d »). Une case qui ne commence pas par la quantité (« Soigne 6d6 »,

@@ -5,14 +5,13 @@
 // TOTAL) est recalculé par les découpages de l'importeur (lib/arme-champs.mjs, rejoués sur toute la base par test/arme-champs.test.mjs), jamais saisi ; le
 // corps de la page suit (lib/corps-armes.mjs), remarque de l'arme comprise. Une arme se crée et se supprime (décision R52) ; une famille d'armes se
 // renomme, change de dé ou d'en-tête de coût et se crée (décision R159), sans suppression ; matériaux et améliorations ni l'un ni l'autre : la fiche de
-// personnage les cite. Les armes élémentaires (décision R167, migration 0081 : listées dans le tableau de leur famille) sont en lecture seule ici,
+// personnage les cite. Les armes élémentaires (décision R401, migration 0165 : 42 armes, chacune issue d'UNE arme de base) sont en lecture seule ici,
 // comme les matériaux (choix du leader-technique : leur source est la page « Pièces élémentaires ») : arme_elementaire n'est pas dans TABLES
-// (lib/edition-modele.mjs), ni le type élémentaire d'une famille (arme_famille.type_elementaire_id : une famille créée sur le site de dev n'a aucune arme
-// élémentaire, il reste NULL, R167). Une amélioration d'arme est la ligne du tableau fondu (coût matériel et coût élémentaire) : seuls son coût matériel
+// (lib/edition-modele.mjs) ; l'arme de base d'une arme élémentaire ne se supprime pas (409). Une amélioration d'arme est la ligne du tableau fondu (coût matériel et coût élémentaire) : seuls son coût matériel
 // et son effet se modifient ; son coût élémentaire (cout_elementaire_brut, cout_gemmes…) n'est ni saisi ni recalculé.
 // Les outils communs du service (refus, synchroniser…) sont donnés par serveur/edition.mjs (domainesDesArmes), sans import en retour.
 import {
-  analyserCoutDAmelioration, analyserEffetDAmelioration, analyserEffetDArme, analyserEffetDeMateriau, colonnesDeLArme, refusDesCransPropres, totalDesAmeliorations,
+  analyserCoutDAmelioration, analyserEffetDAmelioration, analyserEffetDArme, analyserEffetDeMateriau, colonnesDeLArme, refusDesCransPropres,
 } from '../src/lib/arme-champs.mjs';
 import { texteDesDesSelonLaForce } from '../src/lib/armes-de-famille.mjs';
 import { CASES_D_AMELIORATION_DE_BOUCLIER } from '../src/lib/armure-champs.mjs';
@@ -35,6 +34,8 @@ export const contexteDuCorpsDesArmes = (db) => ({
   familles: db.prepare('SELECT id, nom, libelle_brut FROM arme_famille ORDER BY ordre').all(),
   armes: () => db.prepare('SELECT * FROM arme').all(),
   nomDuMateriau: (id) => db.prepare('SELECT nom FROM ressource WHERE id = ?').get(id)?.nom ?? id,
+  prixDuMateriau: (id) => db.prepare('SELECT prix_brut FROM ressource WHERE id = ?').get(id)?.prix_brut ?? null,
+  ameliorations: () => db.prepare("SELECT * FROM amelioration_equipement WHERE cible = 'arme' ORDER BY niveau").all(),
 });
 
 /**
@@ -46,9 +47,8 @@ export function etatDuCorpsDesArmes(db) {
   return {
     familles: db.prepare('SELECT id, nom, libelle_brut, cout_libelle FROM arme_famille ORDER BY ordre').all(),
     armes: db.prepare('SELECT * FROM arme').all(),
-    materiaux: db.prepare('SELECT r.nom, m.prix_brut, m.effet_brut FROM materiau_arme m JOIN ressource r ON r.id = m.ressource_id ORDER BY m.ordre').all(),
+    materiaux: db.prepare('SELECT r.nom, r.prix_brut, m.effet_brut FROM materiau_arme m JOIN ressource r ON r.id = m.ressource_id ORDER BY m.ordre').all(),
     ameliorations: db.prepare("SELECT * FROM amelioration_equipement WHERE cible = 'arme' ORDER BY niveau").all(),
-    total: db.prepare("SELECT * FROM amelioration_total WHERE cible = 'arme'").get() ?? null,
   };
 }
 
@@ -81,7 +81,7 @@ export function suivreLeCorpsDesArmes(ctx, table, avant, apres, ErreurEdition) {
   if (corps !== page.corps_md) ctx.w.modifier('page', { id: PAGE_DES_ARMES }, { corps_md: corps });
 }
 
-/** La page dont les armes sont des entités (page_entite) : celle des armes. */
+/** La page dont les armes sont des entités (page_table) : celle des armes. */
 const ORIGINE = 'equipement';
 
 /**
@@ -114,8 +114,8 @@ export function domainesDesArmes({ refus, ErreurEdition, synchroniser, provenanc
     return famille;
   }
 
-  /** La base des crans propres d'une arme (constante_equipement « arme.solidite_base », que ni le site ni l'API ne modifient). */
-  const baseDesCrans = (db) => db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'arme.solidite_base'").get()?.valeur ?? 2;
+  /** La base des crans propres d'une arme (regle_constante « arme.solidite_base », qui se modifie depuis le site : R367). */
+  const baseDesCrans = (db) => db.prepare("SELECT valeur FROM regle_constante WHERE id = 'arme.solidite_base'").get()?.valeur ?? 2;
 
   /** R194 : une arme a toujours au moins 1 cran propre ; un effet qui l'en priverait est refusé (400), à la création comme à la modification. */
   function refuserSansCran(db, arme) {
@@ -170,7 +170,6 @@ export function domainesDesArmes({ refus, ErreurEdition, synchroniser, provenanc
       const colonnes = colonnesDeLArme(ligne, type, caracteristiques(db));
       refuserSansCran(db, { ...ligne, ...colonnes });
       const arme = w.inserer('arme', { ...ligne, ...colonnes });
-      w.inserer('page_entite', { entite_table: 'arme', entite_id: id, page_id: PAGE_DES_ARMES, principale: 0, origine: ORIGINE });
       suivreLesDetails(ctx, arme);
       suivreLeCorps(ctx, 'arme', null, arme);
       return { id, resume: `Arme créée : ${valeurs.nom} (${famille.nom})` };
@@ -184,11 +183,15 @@ export function domainesDesArmes({ refus, ErreurEdition, synchroniser, provenanc
       const arme = typeof cle?.id === 'string' ? lireLigne(db, 'arme', { id: cle.id }) : null;
       if (!arme) throw new ErreurEdition(404, `Arme introuvable : ${cle?.id}`);
       familleDeLaPage(db, arme.famille_id, arme.nom);
+      // décision R401 : une arme élémentaire est issue d'UNE arme de base (arme_elementaire.arme_id) ; tant qu'elle existe, la base ne se supprime pas
+      const elementaires = db.prepare('SELECT nom FROM arme_elementaire WHERE arme_id = ? ORDER BY ordre').all(arme.id);
+      if (elementaires.length) {
+        throw new ErreurEdition(409, `L’arme « ${arme.nom} » est l’arme de base de ${elementaires.map((e) => `« ${e.nom} »`).join(', ')} (décision R401) : elle ne se supprime pas.`);
+      }
       retirerDesFiches(db, { armes: [arme.id] }, ctx.retraits);
       for (const t of ['arme_degats', 'arme_prerequis']) synchroniser(ctx, t, { arme_id: arme.id }, []);
-      synchroniser(ctx, 'page_entite', { entite_table: 'arme', entite_id: arme.id }, []);
-      // ses notes de cellule et écarts entre sources partent avec elle : sinon des traces orphelines que db:check refuse
-      for (const t of ['note_cellule', 'ecart_source']) synchroniser(ctx, t, { entite_table: 'arme', entite_id: arme.id }, []);
+      // ses écarts entre sources partent avec elle : sinon des traces orphelines que db:check refuse
+      for (const t of ['ecart_source']) synchroniser(ctx, t, { entite_table: 'arme', entite_id: arme.id }, []);
       w.supprimer('arme', { id: arme.id });
       suivreLeCorps(ctx, 'arme', arme, null);
       return { id: arme.id, resume: `Arme supprimée : ${arme.nom}` };
@@ -287,7 +290,6 @@ export function domainesDesArmes({ refus, ErreurEdition, synchroniser, provenanc
         id, libelle_brut: libelleDeFamille(null, { nom, de_brut: de }), nom, de_brut: de, note_brut: null, cout_libelle: valeurs.cout_libelle, ordre,
         origine: ORIGINE, source_ref: `${provenance(instant)} › ${nom}`, remarque: null, maitrisable: 1, categorie, nom_lecture: nom,
       });
-      w.inserer('page_entite', { entite_table: 'arme_famille', entite_id: id, page_id: PAGE_DES_ARMES, principale: 0, origine: ORIGINE });
       suivreLeCorps(ctx, 'arme_famille', null, famille);
       sourcesRefaitesPourLesFamilles(db, w);
       return { id, resume: `Famille d’armes créée : ${nom} (${categorie === 'distance' ? 'à distance' : 'mêlée'})` };
@@ -314,17 +316,8 @@ export function domainesDesArmes({ refus, ErreurEdition, synchroniser, provenanc
       const effet = analyserEffetDAmelioration(ligne.effet_brut);
       return { cout_ro: cout.cout_ro, cout_materiaux: cout.cout_materiaux, bonus_degats: effet.bonus_degats, bonus_cran: effet.bonus_cran };
     },
-    deriver(ctx, avant, apres) {
-      const { db, w } = ctx;
-      suivreLeCorps(ctx, 'amelioration_equipement', avant, apres);
-      // la ligne TOTAL, refaite depuis les niveaux (« 5 matériaux + 1520 RO »)
-      const total = totalDesAmeliorations(db.prepare("SELECT * FROM amelioration_equipement WHERE cible = 'arme' ORDER BY niveau").all());
-      const ligne = lireLigne(db, 'amelioration_total', { cible: 'arme' });
-      if (ligne && ligne.total_brut !== total) {
-        const nouvelle = w.modifier('amelioration_total', { cible: 'arme' }, { total_brut: total });
-        suivreLeCorps(ctx, 'amelioration_total', ligne, nouvelle);
-      }
-    },
+    // la ligne TOTAL n'est plus une ligne de la base (R380 : elle se calcule des niveaux) : le corps la refait avec la ligne du niveau
+    deriver: (ctx, avant, apres) => suivreLeCorps(ctx, 'amelioration_equipement', avant, apres),
   };
 
   return { arme: ARME, arme_famille: ARME_FAMILLE, materiau_arme: MATERIAU_ARME, amelioration_equipement: AMELIORATION_EQUIPEMENT };

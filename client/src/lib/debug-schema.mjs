@@ -14,7 +14,7 @@
 //   - géométrie des liens (geometrieDuLien) : un lien par clé étrangère, de la ligne de la colonne au bord de la table visée (à la ligne de la colonne
 //     visée), courbe de Bézier, flèche à l'arrivée ; auto-référence : une boucle à droite. Une clé à plusieurs colonnes : un lien, tiré de la paire
 //     (colonne, colonne visée) qui la distingue (indiceDuLien : pour une auto-référence, la première colonne qui ne se vise pas elle-même ; sinon la
-//     première qui n'est dans aucune autre clé de la table) : race_don_tableau_cellule(race_id, ligne) part de `ligne`, note_cellule de `repond_a` ;
+//     première qui n'est dans aucune autre clé de la table) : race_don_tableau_cellule(race_id, ligne) part de `ligne`, une auto-référence à plusieurs colonnes de la colonne qui la distingue ;
 //   - caméra : écran = schéma × k + (x, y) ; zoom autour d'un point, bornes, « tout voir », centrage, interpolation (animation) ; niveaux de détail ;
 //   - navigation au clavier (tableVoisine), recherche (chercherTable) ;
 //   - rendu (htmlDuSchema : chaînes, une seule fois ; boîtes en HTML, liens en SVG, voir « Rendu ») et rendu de la fenêtre « Contenu de <table> »
@@ -50,11 +50,11 @@ export const GEOMETRIE = Object.freeze({
 
 /**
  * Proportions visées (largeur / hauteur) d'un bloc de section, et de toute la carte. La carte posée par ligne d'horizon change par paliers avec la
- * largeur : 1.9 est au milieu d'un palier dense (densité 0,276 de 1.85 à 1.95 avec les tables de la migration 0097 ; 1.7 tombait à 0,243, sous le
- * quart exigé par test/debug-schema.test.mjs).
+ * largeur : 1.8 tient un palier dense (densité 0,261 de 1.7 à 1.8 avec les tables de la migration 0163 ; 1.85 à 2.0 tombait à 0,248, sous le
+ * quart exigé par test/debug-schema.test.mjs, comme 1.7 avec celles de la 0097).
  */
 export const RAPPORT_SECTION = 1.5;
-export const RAPPORT_GLOBAL = 1.9;
+export const RAPPORT_GLOBAL = 1.8;
 
 /** Bornes du zoom (k : pixels par unité du schéma). */
 export const ZOOM_MIN = 0.03;
@@ -451,7 +451,7 @@ export function mettreEnPage(structure) {
 
 /**
  * La paire (colonnes[i], vers[i]) qui distingue une clé étrangère, d'où part et où arrive son lien : une colonne seule, 0 ; une auto-référence, la
- * première colonne qui ne se vise pas elle-même (note_cellule : repond_a → rang) ; sinon la première colonne qui n'est dans aucune autre clé de la
+ * première colonne qui ne se vise pas elle-même (une auto-référence composée) ; sinon la première colonne qui n'est dans aucune autre clé de la
  * table (race_don_tableau_cellule : ligne, puis colonne ; capacite : specialite_id) ; à défaut, la première.
  */
 export function indiceDuLien(table, cle) {
@@ -624,7 +624,10 @@ export function tableVoisine(boites, nom, touche) {
     const avant = (c.x - c0.x) * sens[0] + (c.y - c0.y) * sens[1];
     if (avant <= 1) continue;
     const cote = Math.abs((c.x - c0.x) * sens[1] + (c.y - c0.y) * sens[0]);
-    const score = avant + 3 * cote;
+    // l'écart de côté du score se mesure entre les bords (0 si les boîtes se chevauchent sur l'autre axe) : une table large posée entre deux plus
+    // étroites, juste devant, reste atteignable
+    const [lo, hi] = horizontal ? [b.y - (depart.y + depart.hauteur), depart.y - (b.y + b.hauteur)] : [b.x - (depart.x + depart.largeur), depart.x - (b.x + b.largeur)];
+    const score = avant + 3 * Math.max(0, lo, hi);
     if (cote <= avant) {
       if (!dansLeCone || score < dansLeCone.score) dansLeCone = { nom: b.nom, score };
     } else if (chevauche(b) && (!enFace || score < enFace.score)) enFace = { nom: b.nom, score };

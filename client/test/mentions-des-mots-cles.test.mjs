@@ -13,7 +13,7 @@ function baseDEssai() {
     CREATE TABLE mot_cle (id TEXT PRIMARY KEY, libelle TEXT NOT NULL, libelle_cle TEXT NOT NULL, description TEXT, abreviation TEXT, url TEXT, couleur TEXT);
     CREATE TABLE page (id TEXT PRIMARY KEY, titre TEXT NOT NULL, statut TEXT NOT NULL, corps_md TEXT);
     CREATE TABLE page_tag (page_id TEXT NOT NULL, ordre INTEGER NOT NULL, tag_id TEXT NOT NULL, PRIMARY KEY (page_id, ordre));
-    CREATE TABLE page_entite (entite_table TEXT NOT NULL, entite_id TEXT NOT NULL, page_id TEXT NOT NULL, principale INTEGER NOT NULL DEFAULT 0,
+    CREATE TABLE v_page_entite (entite_table TEXT NOT NULL, entite_id TEXT NOT NULL, page_id TEXT NOT NULL, principale INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (entite_table, entite_id, page_id));
     CREATE TABLE evenement (id TEXT PRIMARY KEY, titre TEXT NOT NULL, description TEXT);
     CREATE TABLE capacite (id TEXT PRIMARY KEY, effet TEXT);
@@ -32,13 +32,13 @@ function baseDEssai() {
   db.prepare('INSERT INTO page_tag VALUES (?, ?, ?)').run('races/exemple-race', 0, 'feu');
   db.prepare('INSERT INTO capacite VALUES (?, ?)').run('capacites/brasier', 'Inflige des dégâts de {{feu|feu}}.');
   db.prepare('INSERT INTO competence VALUES (?, ?)').run('nage', 'Éteint le {{feu}}.');
-  db.prepare('INSERT INTO page_entite VALUES (?, ?, ?, ?)').run('competence', 'nage', 'competences/nage', 1);
+  db.prepare('INSERT INTO v_page_entite VALUES (?, ?, ?, ?)').run('competence', 'nage', 'competences/nage', 1);
   db.prepare('INSERT INTO evenement VALUES (?, ?, ?)').run('grand-incendie', 'Le Grand Incendie', 'Un {{feu}} immense.');
   db.prepare('INSERT INTO essai_sans_page VALUES (?, ?)').run('k1', 'Un {{FEU}} caché.');
   return db;
 }
 
-test('R196 : chaque endroit qui mentionne le mot-clé, nommé par sa page (étiquette, corps, ligne de la page, page_entite), la chronologie ou sa table et sa ligne', () => {
+test('R196 : chaque endroit qui mentionne le mot-clé, nommé par sa page (étiquette, corps, ligne de la page, v_page_entite), la chronologie ou sa table et sa ligne', () => {
   const db = baseDEssai();
   const vues = mentionsDe(db, 'feu').map((m) => [m.table, m.cle, m.colonne, m.comment, m.page?.id ?? null, m.libelle, m.exemple]);
   assert.deepEqual(vues.sort((a, b) => a[0].localeCompare(b[0])), [

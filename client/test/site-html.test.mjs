@@ -1,12 +1,14 @@
 // Site CONSTRUIT (client/dist/) : adresses sans le préfixe /wiki/ (demande du propriétaire), logo officiel dans l'en-tête et en icône.
 // Ce test lit le site construit : il ne tourne qu'après `npm run build` (la CI l'exécute juste après) et se saute sinon.
 //   node --test test/site-html.test.mjs
+import { codesDesModules, scriptPublic } from './aide-scripts-publics.mjs';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { IDS_DES_ECUS } from '../src/lib/ecus.mjs';
 import { adresseDeLaPageEnBase, anciennesAdresses } from '../src/lib/adresses-db.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
@@ -15,7 +17,7 @@ import { htmlAvecMotsCles, htmlDeLIcone, lireBalises, pageAvecMotsCles, texteSan
 import { chargerVocabulaire, elementsDesMotsCles, lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { classeDuMotCle } from '../src/lib/mots-cles-liens.mjs';
 import { cssDesMotsClesDuSite } from '../src/lib/couleur-de-la-page.mjs';
-import { trierVersions } from '../src/lib/notes-de-version.mjs';
+import { lignesDeNotes, trierVersions } from '../src/lib/notes-de-version.mjs';
 import {
   ADRESSES_DU_PLAN_PRECEDENT, ANCRES_DES_PAGES_ABSORBEES, PAGES_ABSORBEES, PAGES_DE_LA_CREATION, PAGES_ECLATEES_DU_GUIDE, pageDuGuideALAdresse, pagesEclateesDuGuide, PAGES_RETIREES, PAGES_SUPPRIMEES, PAR_OU_COMMENCER, partieDeLaPage,
 } from '../src/lib/livres.mjs';
@@ -28,6 +30,7 @@ import { rendreCommeLeGuide } from './aide-rendu-du-site.mjs';
 import { idDuMotCleNomme } from './aide-mots-cles.mjs';
 import { entreesDeLaListe, listeDeLaRubrique, menuLateral, rubriquesAuNiveau, rubriquesDeLEntete, sousEntreesDeLaListe } from './aide-menu-html.mjs';
 import { MENU_DU_PROFIL, NAV, entreesAPlat } from '../src/lib/nav.mjs';
+import { lirePageConstruite } from './aide-bestiaire.mjs';
 
 const dist =fileURLToPath(new URL('../dist/', import.meta.url));
 const present = existsSync(join(dist, 'index.html'));
@@ -60,7 +63,11 @@ async function verifierLAncre(rel, id, ancre, quoi) {
 }
 
 const walk = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : [join(dir, name)]));
-const lire = (rel) => readFileSync(join(dist, rel), 'utf8');
+// /bestiaire/ charge ses cartes à la demande (lib/bestiaire-fragments.mjs) : les contrôles du site construit la lisent toutes cartes ouvertes
+const lirePage = (fichier) => lirePageConstruite(dist, fichier);
+const lire = (rel) => lirePage(join(dist, rel));
+/** R356 : un build de production ne construit pas /debug/ (lib/mode-site.mjs#dossiersRetiresDuBuild) : son absence dit le mode du site construit. */
+const construitEnProduction = () => !existsSync(join(dist, 'debug', 'index.html'));
 
 test('les pages sont à la racine du site, plus sous /wiki/', options, () => {
   assert.ok(!existsSync(join(dist, 'wiki')), 'dossier dist/wiki/');
@@ -69,7 +76,7 @@ test('les pages sont à la racine du site, plus sous /wiki/', options, () => {
   }
   const avecWiki = walk(dist)
     .filter((f) => f.endsWith('.html') || f.endsWith('.json'))
-    .filter((f) => /(?:href|action|src)="\/wiki\/|"path":"wiki\//.test(readFileSync(f, 'utf8')));
+    .filter((f) => /(?:href|action|src)="\/wiki\/|"path":"wiki\//.test(lirePage(f)));
   assert.deepEqual(avecWiki, [], 'aucun lien vers /wiki/');
   assert.match(lire('races/nain/index.html'), /<a href="\/">Accueil<\/a> › <a href="\/races\/">Races<\/a>/, 'fil d’Ariane');
 });
@@ -78,7 +85,7 @@ test('plus rien sous /guide/ (éclatement du guide, 2026-10-18) : ni page, ni li
   assert.ok(!existsSync(join(dist, 'guide')), 'dossier dist/guide/');
   const avecGuide = walk(dist)
     .filter((f) => f.endsWith('.html') || f.endsWith('.json'))
-    .filter((f) => /(?:href|action|src)="\/guide\/|"path":"guide\//.test(readFileSync(f, 'utf8')));
+    .filter((f) => /(?:href|action|src)="\/guide\/|"path":"guide\//.test(lirePage(f)));
   assert.deepEqual(avecGuide.map((f) => relative(dist, f)), [], 'aucun lien vers /guide/');
   const guide = JSON.parse(lire('search-index.json')).filter((e) => e.type === 'Guide');
   // une entrée par page du guide de la base (le site de dev en crée et en supprime : le nombre suit la base, pas un seuil) ; une page d'exemple ne
@@ -92,7 +99,7 @@ test('plus rien sous /guide/ (éclatement du guide, 2026-10-18) : ni page, ni li
 test('la page 404 renvoie les anciennes adresses /wiki/… vers les nouvelles', options, async () => {
   const html = lire('404.html');
   assert.match(html, /<p id="introuvable" data-base="\/" data-renvois="[^"]*" data-eclatees="[^"]*">/);
-  assert.match(html, /location\.replace/);
+  assert.ok(codesDesModules(html, dist).some((c) => /location\.replace/.test(c)), 'le script de la page (un fichier de _astro/) redirige');
   // les anciennes adresses du guide (/guide/, /guide/<slug>/) : une par page du guide de l'index de la recherche, vers sa nouvelle adresse ; puis
   // /guide/<slug>/ de chaque page fusionnée dans une autre, les adresses des plans précédents (dont /decouvrir/<étape>/ et /regles/avancees/<slug>/,
   // R184) et celles du Lexique
@@ -199,8 +206,9 @@ test('en-tête : le logo à la place du titre, les rubriques à côté sur une s
   // le menu latéral : après l'en-tête, avant la page, dans le même cadre
   assert.match(html, /<\/header><div class="site-corps"><div class="menu-site__voile" data-menu-voile hidden><\/div><nav class="menu-site" id="menu-du-site" aria-label="[^"]+" data-menu-site>/);
   assert.ok(html.indexOf('<nav class="menu-site"') < html.indexOf('<main') && html.indexOf('</main>') < html.indexOf('<footer'));
-  assert.equal(html.match(/<script[^>]*>(?:(?!<\/script>)[\s\S])*menu-du-site:etat/g).length, 1, 'un seul script du menu, en ligne');
-  assert.doesNotMatch(html.match(/<script[^>]*>(?:(?!<\/script>)[\s\S])*menu-du-site:etat/)[0], /^<script[^>]* src=|\bimport\b/, 'sans import (version portable)');
+  assert.equal(html.match(/<script src="[^"]*\/js\/menu-du-site\.js"><\/script>/g).length, 1, 'un seul script du menu (fichier public/js/, CSP sans script en ligne)');
+  assert.doesNotMatch(scriptPublic('menu-du-site'), /\bimport\b/, 'sans import (version portable : remis en ligne)');
+  assert.match(scriptPublic('menu-du-site'), /menu-du-site:etat/);
   assert.match(html, /<link rel="icon" type="image\/png" sizes="32x32" href="\/favicon\.png"/);
   assert.match(html, /<link rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
   for (const fichier of ['logo.webp', 'favicon.png', 'apple-touch-icon.png']) assert.ok(existsSync(join(dist, fichier)), fichier);
@@ -216,53 +224,55 @@ test('R319 : plus de barre de recherche, cinq rubriques ; une liste par rubrique
   assert.deepEqual(rubriquesAuNiveau(html), NAV.map((g) => ({ cle: g.key, niveau: g.niveau ?? null, cachee: Boolean(g.niveau) })));
   assert.ok(!/<(?:p|ul) class="menu-site__(?:titre|liste)"[^>]*data-niveau-menu/.test(menuLateral(html)), 'ni les listes ni les titres du menu latéral : ils suivent la rubrique montrée');
   for (const g of NAV) {
-    const voulues = g.items.filter((i) => i.niveau);
+    // une entrée du site de dev seulement (`devSeulement`, Debug et Paramètres) n'est pas au menu d'un build de production
+    const voulues = g.items.filter((i) => i.niveau && !(i.devSeulement && construitEnProduction()));
     const lues = entreesDeLaListe(listeDeLaRubrique(html, g.key)).filter((e) => e.niveau);
     assert.deepEqual(lues.map((e) => e.niveau), voulues.map((i) => i.niveau), `${g.key} : les entrées à niveau, cachées au départ`);
     assert.deepEqual(lues.map((e) => e.href), voulues.map((i) => (i.path ? `/${i.path}` : null)), `${g.key} : leurs liens sont dans la page (cachés, jamais retirés : le navigateur les montre)`);
   }
   // le menu du profil : ses entrées à niveau, et le choix du Créateur (niveau réel)
   assert.match(html, /<li data-categorie="connecte" data-niveau-menu="createur" data-niveau-reel hidden><label class="site-compte__choix">[^<]+<select class="site-compte__niveau" data-voir-en-tant-que>/);
-  assert.equal([...html.matchAll(/<li data-categorie="connecte" data-niveau-menu="(?:joueur|mj|createur)"/g)].length, MENU_DU_PROFIL.flat().filter((e) => e.niveau && !(e.prodSeulement && !lire('debug/index.html').includes('class="debug-reservee"'))).length, 'chaque entrée à niveau du profil (« Site de dev » : la production seulement)');
-  // l'accueil et les pages du menu du profil : aucune rubrique courante, le menu du Jeu montré
+  assert.equal([...html.matchAll(/<li data-categorie="connecte" data-niveau-menu="(?:joueur|mj|createur)"/g)].length, MENU_DU_PROFIL.flat().filter((e) => e.niveau && !(e.prodSeulement && !construitEnProduction())).length, 'chaque entrée à niveau du profil (« Site de dev » : la production seulement)');
+  // l'accueil et les pages du menu du profil : aucune rubrique courante, le menu des Règles montré (R385 : la première rubrique)
   for (const rel of ['index.html', 'recherche/index.html', 'regles/glossaire/index.html']) {
-    assert.deepEqual(rubriquesDeLEntete(lire(rel)).filter((r) => r.montree || r.courante), [{ cle: 'jeu', libelle: 'Le Jeu', montree: true, courante: false }], rel);
+    assert.deepEqual(rubriquesDeLEntete(lire(rel)).filter((r) => r.montree || r.courante), [{ cle: 'regles', libelle: 'Règles', montree: true, courante: false }], rel);
   }
   // une liste par rubrique, toutes rendues, une seule visible (`hidden` sur les autres)
   assert.deepEqual([...menuLateral(html).matchAll(/<ul class="menu-site__liste" data-group="([^"]+)"( hidden)?/g)].map((m) => `${m[1]}${m[2] ? ' caché' : ''}`),
-    ['jeu', 'regles caché', 'ressources caché', 'monde caché', 'taverne caché']);
+    ['regles', 'personnages caché', 'ressources caché', 'monde caché', 'taverne caché']);
   // le bouton de réduction, ouvert au départ (sans JavaScript, le menu est ouvert) ; le titre de la rubrique montrée
   assert.match(menuLateral(html), /<button type="button" class="menu-site__reduire" aria-expanded="true" aria-controls="menu-du-site-contenu" aria-label="[^"]+" data-menu-reduire>/);
-  assert.match(menuLateral(html), /<p class="menu-site__titre" data-group="jeu">Le Jeu<\/p>/);
+  assert.match(menuLateral(html), /<p class="menu-site__titre" data-group="regles">Règles<\/p>/);
   // la Taverne : ses pages, par adresse ; Debug au menu du site de dev seulement (lib/nav.mjs#entreesVisibles) ; un build de production (SITE_MODE=prod) a la page réservée
-  const production = lire('debug/index.html').includes('class="debug-reservee"');
-  assert.deepEqual(entreesDeLaListe(listeDeLaRubrique(html, 'taverne')).filter((e) => e.href).map((e) => e.href), ['/galeries/', '/archives/', ...(production ? [] : ['/debug/'])]);
+  const production = construitEnProduction();
+  assert.deepEqual(entreesDeLaListe(listeDeLaRubrique(html, 'taverne')).filter((e) => e.href).map((e) => e.href), ['/galeries/', '/archives/', ...(production ? [] : ['/debug/', '/parametres/'])]);
   // une entrée « bientôt » : ni lien ni page
   assert.ok(entreesDeLaListe(listeDeLaRubrique(html, 'taverne')).some((e) => e.bientot && e.href === null));
   // les entrées à sous-pages : un bouton qui déplie, les sous-pages dans un bloc nommé par lui
-  const jeu = listeDeLaRubrique(html, 'jeu');
-  assert.match(jeu, /<li class="menu-site__groupe" data-cle="jeu\/introduction"( data-contient-la-page)? data-ferme-au-depart><button type="button" class="menu-site__replier" aria-expanded="true" aria-controls="(menu-du-site-jeu-introduction)" data-menu-replier="jeu\/introduction">/);
-  assert.ok(jeu.includes('<div class="menu-site__sous" id="menu-du-site-jeu-introduction">'));
-  assert.ok(entreesDeLaListe(jeu).slice(0, 2).every((e) => e.href && e.motCle), 'Découvrir et L’univers : des liens de mot-clé, sous Introduction');
+  const regles = listeDeLaRubrique(html, 'regles');
+  const personnages = listeDeLaRubrique(html, 'personnages');
+  assert.match(regles, /<li class="menu-site__groupe" data-cle="regles\/introduction"( data-contient-la-page)? data-ferme-au-depart><button type="button" class="menu-site__replier" aria-expanded="true" aria-controls="(menu-du-site-regles-introduction)" data-menu-replier="regles\/introduction">/);
+  assert.ok(regles.includes('<div class="menu-site__sous" id="menu-du-site-regles-introduction">'));
+  assert.ok(entreesDeLaListe(regles).slice(0, 2).every((e) => e.href && e.motCle), 'Découvrir et L’univers : des liens de mot-clé, sous Introduction');
   // un lien de mot-clé (R319 (4)) : la balise d'un texte, l'infobulle sur le côté ; un lien simple pour une entrée sans mot-clé
-  assert.match(jeu, /<a data-placement="cote" class="mot-cle[^"]*" href="\/races\/" data-mot-cle="[^"]+"/);
-  assert.match(jeu, /<a class="menu-site__lien" href="\/personnages\/#pretires">/, 'R320 (4) : Personnages prétirés ouvre la section Prétirés');
+  assert.match(personnages, /<a data-placement="cote" class="mot-cle[^"]*" href="\/races\/" data-mot-cle="[^"]+"/);
+  assert.match(personnages, /<a class="menu-site__lien" href="\/pretires\/">/, 'R395 : Personnages prétirés ouvre la page des prétirés');
   // une ressource hors menu ouvre les Ressources ; Autres en dernière entrée
-  // R319 (3) : Ressources est une rubrique [J] : le build écrit le menu d'un Observateur (Le Jeu montré) ; scripts/compte.mjs montre celle de la page à un Joueur
-  assert.deepEqual(rubriquesDeLEntete(lire('ressources/alchimie/index.html')).filter((r) => r.montree || r.courante), [{ cle: 'jeu', libelle: 'Le Jeu', montree: true, courante: false }, { cle: 'ressources', libelle: 'Ressources', montree: false, courante: true }]);
+  // R319 (3) : Ressources est une rubrique [J] : le build écrit le menu d'un Observateur (Règles montré) ; scripts/compte.mjs montre celle de la page à un Joueur
+  assert.deepEqual(rubriquesDeLEntete(lire('ressources/alchimie/index.html')).filter((r) => r.montree || r.courante), [{ cle: 'regles', libelle: 'Règles', montree: true, courante: false }, { cle: 'ressources', libelle: 'Ressources', montree: false, courante: true }]);
   const autres = lire('ressources/index.html');
   assert.deepEqual(rubriquesDeLEntete(autres).filter((r) => r.courante).map((r) => r.cle), ['ressources'], 'la liste des pages de ressources ouvre les Ressources');
   const ressources = entreesDeLaListe(listeDeLaRubrique(autres, 'ressources'));
   assert.deepEqual([ressources.at(-1).href, ressources.at(-1).courant], ['/ressources/', 'page'], 'Autres, en dernière entrée, courante');
   assert.equal(ressources.filter((e) => e.courant).length, 1);
-  // Les familiers : adresse plus longue que ressources/, donc Le Jeu ; son entrée est courante
+  // Les familiers : adresse plus longue que ressources/, donc Personnages ; son entrée est courante
   const familiers = lire('ressources/familiers/index.html');
-  assert.deepEqual(rubriquesDeLEntete(familiers).filter((r) => r.montree || r.courante).map((r) => [r.cle, r.montree, r.courante]), [['jeu', true, true]]);
-  assert.deepEqual(entreesDeLaListe(listeDeLaRubrique(familiers, 'jeu')).filter((e) => e.courant).map((e) => [e.href, e.courant]), [['/ressources/familiers/', 'page']]);
-  // le générateur de fiche n'a pas d'entrée (R319 (6)) : aucune entrée n'y mène, et sa page est du Jeu
+  assert.deepEqual(rubriquesDeLEntete(familiers).filter((r) => r.montree || r.courante).map((r) => [r.cle, r.montree, r.courante]), [['personnages', true, true]]);
+  assert.deepEqual(entreesDeLaListe(listeDeLaRubrique(familiers, 'personnages')).filter((e) => e.courant).map((e) => [e.href, e.courant]), [['/ressources/familiers/', 'page']]);
+  // le générateur de fiche n'a pas d'entrée (R319 (6)) : aucune entrée n'y mène, et sa page est des Personnages
   assert.ok(!NAV.flatMap((g) => entreesAPlat(g.items)).some((e) => e.path === 'fiche/'));
   assert.ok(!entreesDeLaListe(menuLateral(html)).some((e) => e.href === '/fiche/'));
-  assert.deepEqual(rubriquesDeLEntete(lire('fiche/index.html')).filter((r) => r.courante).map((r) => r.cle), ['jeu']);
+  assert.deepEqual(rubriquesDeLEntete(lire('fiche/index.html')).filter((r) => r.courante).map((r) => r.cle), ['personnages']);
   // l'Artisanat (une page de l'onglet Exploration) : une entrée des Ressources, courante ; l'onglet du plan est marqué dans sa liste (`aria-current="true"`)
   const artisanat = lire('regles/artisanat/index.html');
   assert.deepEqual(rubriquesDeLEntete(artisanat).filter((r) => r.courante).map((r) => r.cle), ['ressources']);
@@ -285,7 +295,7 @@ test('R321 : sur toutes les pages, les entrées d’onglet des Règles et « Les
   assert.equal((html.match(/menu-site__replier--chevron/g) ?? []).length, accueil.length + 2);
   assert.equal((html.match(/<li class="menu-site__groupe"[^>]* data-ferme-au-depart><div class="menu-site__ligne">/g) ?? []).length, accueil.length + 2, 'repliées au départ');
   // les catégories de classes : des sous-groupes sans lien, repliés eux aussi, en accordéon (R321 (6) : une seule ouverte à la fois, `data-accordeon`, script de MenuDuSite.astro)
-  const categories = html.match(/<li class="menu-site__groupe" data-cle="jeu\/classes-[a-z]+" data-ferme-au-depart data-accordeon="classes"><button/g) ?? [];
+  const categories = html.match(/<li class="menu-site__groupe" data-cle="personnages\/classes-[a-z]+" data-ferme-au-depart data-accordeon="classes"><button/g) ?? [];
   assert.ok(categories.length >= 1, 'les catégories de classes, repliées, en accordéon');
   assert.equal((html.match(/data-accordeon="/g) ?? []).length, categories.length, 'l’accordéon : les catégories de classes seules');
   // la chronologie : sa frise et son tiroir, hors du lot (R321 (4)) ; plus aucun ancien menu de page ailleurs
@@ -293,12 +303,12 @@ test('R321 : sur toutes les pages, les entrées d’onglet des Règles et « Les
   for (const rel of ['regles/creer-son-personnage/index.html', 'races/index.html']) assert.doesNotMatch(lire(rel), /lateral-menu|data-lateral-repli/, rel);
 });
 
-test('R184, R319 (5) : les onglets des Règles (Fiche de personnage au Jeu, les autres aux Règles), lus dans la table : leurs pages ouvrent leur rubrique et marquent l’entrée de leur onglet, tirée du plan', options, () => {
+test('R184, R319 (5) : les onglets des Règles (Fiche de personnage aux Personnages, les autres aux Règles), lus dans la table : leurs pages ouvrent leur rubrique et marquent l’entrée de leur onglet, tirée du plan', options, () => {
   // (`entree` de layouts/Base.astro) elle seule ; l'adresse de l'onglet (ouverte sur sa page d'ouverture) en est la page ; /regles/ montre la page d'ouverture du
   // premier onglet. Les onglets sont fixes ; le site de dev range une page dans un autre onglet (regles_onglet_entree.onglet_id) : la page d'un onglet est lue dans la base
   const base = ouvrirBase();
   const onglets = base.prepare('SELECT id FROM regles_onglet ORDER BY ordre, id').all().map((o) => o.id);
-  const rubriqueDe = (id) => (id === 'fiche-de-personnage' ? 'jeu' : 'regles');
+  const rubriqueDe = (id) => (['creation-de-personnage', 'fiche-de-personnage', 'progresser'].includes(id) ? 'personnages' : 'regles');
   const pageDuMenu = (onglet) => base.prepare(`SELECT e.page_id FROM regles_onglet_entree e JOIN regles_onglet o ON o.id = e.onglet_id
     WHERE e.onglet_id = ? AND e.page_id IS NOT NULL AND e.page_id <> o.ouverture_page_id ORDER BY e.rang, e.id`).get(onglet)?.page_id;
   for (const [rel, onglet, courant] of [
@@ -312,11 +322,14 @@ test('R184, R319 (5) : les onglets des Règles (Fiche de personnage au Jeu, les 
     assert.deepEqual(marquees.map((e) => [e.href, e.courant]), [[`/regles/${onglet}/`, courant]], `${rel} : une seule entrée des onglets marquée`);
   }
   // l'ouverture d'un onglet n'est pas une seconde page : son adresse canonique est celle de la page montrée
-  assert.match(lire('regles/fiche-de-personnage/index.html'), /<link rel="canonical" href="\/regles\/creer-son-personnage\/">/);
-  assert.match(lire('regles/index.html'), /<link rel="canonical" href="\/regles\/creer-son-personnage\/">/);
+  // (la page d'ouverture de chaque onglet se lit dans la table : elle se change sur le site de dev, R385)
+  const ouvertureDe = (onglet) => base.prepare('SELECT ouverture_page_id AS p FROM regles_onglet WHERE id = ?').get(onglet).p;
+  for (const [rel, onglet] of [['regles/index.html', onglets[0]], ...onglets.map((o) => [`regles/${o}/index.html`, o])]) {
+    assert.ok(lire(rel).includes(`<link rel="canonical" href="/${cheminDePage(ouvertureDe(onglet))}">`), `${rel} : l’adresse canonique de sa page d’ouverture`);
+  }
 });
 
-test('accueil : texte de bienvenue et défilement des images de la galerie (en construction : le logo seul)', options, () => {
+test('accueil : texte de bienvenue et cercle des quinze écus (à la place du défilement des images de la galerie)', options, () => {
   const html = lire('index.html');
   const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
   assert.match(main, /<h1 id="titre-accueil">Bienvenue sur Maverick Center<\/h1>/);
@@ -328,7 +341,7 @@ test('accueil : texte de bienvenue et défilement des images de la galerie (en c
   // « Par où commencer ? » : trois cartes, le titre et le résumé de chaque page tels que la base les écrit, liés à leur adresse, chacune dans la couleur
   // de son groupe (la classe de sa partie, jamais un style)
   assert.match(main, /<h2 id="titre-par-ou-commencer">Par où commencer \?<\/h2>/);
-  const cartes = [...main.matchAll(/<li class="accueil-debut__carte (couleur-partie-[a-z-]+)"><a class="accueil-debut__lien" href="([^"]+)">([^<]+)<\/a>(?:<p class="accueil-debut__resume">([\s\S]*?)<\/p>)?<\/li>/g)]
+  const cartes = [...main.matchAll(/<li class="accueil-debut__carte (couleur-partie-[a-z-]+)"><div class="accueil-debut__chef"><a class="accueil-debut__lien" href="([^"]+)">([^<]+)<\/a><\/div>(?:<p class="accueil-debut__resume">([\s\S]*?)<\/p>)?<\/li>/g)]
     .map(([, classe, href, titre, resume]) => Object.assign([undefined, href, titre, resume], { classe }));
   const base = ouvrirBase();
   const pages = PAR_OU_COMMENCER.map((id) => base.prepare('SELECT id, titre, resume FROM page WHERE id = ?').get(id));
@@ -337,10 +350,18 @@ test('accueil : texte de bienvenue et défilement des images de la galerie (en c
   assert.ok(cartes.every((m, i) => Boolean(m[3]) === Boolean(pages[i].resume)), 'un résumé quand la page en a un');
   assert.deepEqual(cartes.map((m) => m.classe), PAR_OU_COMMENCER.map((id) => classeDePartie(partieDeLaPage(id))), 'la classe de la partie de chaque page');
   assert.doesNotMatch(main, /accueil-debut__carte[^>]*style=/, 'aucune couleur de carte en style');
-  assert.match(main, /<section class="carrousel" aria-roledescription="carrousel" aria-label="Galerie"/);
-  assert.match(main, /<a href="\/galeries\/#image-logo"><img src="\/logo\.webp" alt="Logo de Maverick[^"]*" width="319" height="320"/, 'l’image mène à sa place sur /galeries/');
-  assert.match(main, /class="carrousel__badge">En construction</);
-  assert.ok(!main.includes('class="carrousel__commandes"'), 'pas de flèches pour une seule image');
+  // Identité F (accord du propriétaire, 2026-12-14 : maquette F « Braise et blason » retenue, « Le cercle le remplace (Recommandé) », « Tout ce qui est en
+  // contradiction avec le site, et la maquette soit se faire comme la maquette. »). Ce test épinglait le carrousel (le logo, son badge « En construction ») ;
+  // il épingle le cercle des écus : un lien par magie qui a son écu, dans l'ordre de la base, vers sa page, avec l'écu en relief, sans couleur écrite ;
+  // /galeries/ reste (test plus bas).
+  assert.ok(!main.includes('class="carrousel"'), 'le carrousel a quitté l’accueil');
+  const cercle = main.match(/<div class="cercle"[^>]*>([\s\S]*?)<\/div>\s*<\/div>/)?.[1] ?? '';
+  const attendues = base.prepare('SELECT id, nom_cle FROM magie ORDER BY ordre').all().filter((m) => IDS_DES_ECUS.includes(m.nom_cle));
+  assert.ok(attendues.length > 0);
+  const ecus = [...cercle.matchAll(/<a class="cercle__ecu [^"]*"[^>]*href="([^"]+)"[^>]*>\s*<img src="([^"]+)"/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(ecus, attendues.map((m) => [`/${cheminDePage(m.id)}`, `/ecus/${m.nom_cle}-relief.svg`]));
+  for (const [, img] of ecus) assert.ok(existsSync(join(dist, img.slice(1))), `${img} fabriqué`);
+  assert.doesNotMatch(main, /class="cercle__ecu[^>]*style="[^"]*(#|rgb|hsl)/, 'aucune couleur écrite sur un écu');
   assert.ok(!main.includes('class="card"'), 'plus la grille des rubriques');
 });
 
@@ -349,7 +370,7 @@ test('plus de sources sous une page : seules les Archives les montrent (réponse
   // ni autre gabarit ; les données restent (frontmatter `sources:`, page_source, source), /archives/ les lit
   const pages = walk(dist).filter((f) => f.endsWith('.html') && relative(dist, f) !== join('archives', 'index.html'));
   assert.ok(pages.length > 200, `${pages.length} pages`);
-  const avecSources = pages.filter((f) => /<h[1-6][^>]*>\s*Sources\s*<\/h[1-6]>/.test(readFileSync(f, 'utf8')));
+  const avecSources = pages.filter((f) => /<h[1-6][^>]*>\s*Sources\s*<\/h[1-6]>/.test(lirePage(f)));
   assert.deepEqual(avecSources.map((f) => relative(dist, f)), []);
 });
 
@@ -363,9 +384,12 @@ test('le retour arrière du navigateur au glissement horizontal est empêché po
   }
 });
 
-test('/galeries/ : toutes les images ; /archives/ : les documents sources et l’ancien wiki', options, () => {
+test('/galeries/ : la page que le service remplit (R454) ; /archives/ : les documents sources et l’ancien wiki', options, () => {
   const galeries = lire('galeries/index.html');
-  assert.match(galeries, /<li id="image-logo"><figure><a href="\/logo\.webp"><img src="\/logo\.webp"/);
+  assert.match(galeries, /<div class="galeries" data-api="\/api\/" data-base="\/"/);
+  assert.match(galeries, /<noscript><p class="banner">Cette page a besoin de JavaScript pour lire la galerie\.<\/p><\/noscript>/);
+  assert.match(galeries, /<button[^>]*id="ajouter"[^>]* hidden/);
+  assert.ok(!galeries.includes('id="image-logo"'), 'plus de liste écrite au build');
   const archives = lire('archives/index.html');
   for (const titre of ['Classeurs et documents du jeu', 'Fiches de personnage automatiques', 'L’ancien wiki']) assert.ok(archives.includes(`>${titre}</h2>`), titre);
   assert.ok(!archives.includes('Documents introuvables') && !archives.includes('sans titre'), 'chaque document a son titre');
@@ -385,7 +409,7 @@ test('aucun lien vers les classeurs « Familiers » et « Prototype » (demande 
   assert.equal(ids.length, 4);
   const avecLien = walk(dist)
     .filter((f) => f.endsWith('.html') || f.endsWith('.json'))
-    .filter((f) => ids.some((id) => readFileSync(f, 'utf8').includes(id)));
+    .filter((f) => ids.some((id) => lirePage(f).includes(id)));
   assert.deepEqual(avecLien, []);
 });
 
@@ -500,7 +524,7 @@ test('/recherche/ : la recherche et le glossaire des mots-clés (tous, liens ?mo
   assert.ok(pastilles.length > 0, 'pastilles de la page du Nain');
   const parCle = new Map([...vocabulaire.values()].map((m) => [m.cle, m]));
   for (const [, cle, libelle] of pastilles) assert.equal(parCle.get(decodeURIComponent(cle))?.libelle, libelle.replaceAll('&#39;', "'").replaceAll('&amp;', '&'), cle);
-  const avecTags = walk(dist).filter((f) => f.endsWith('.html')).filter((f) => /href="\/tags\//.test(readFileSync(f, 'utf8')));
+  const avecTags = walk(dist).filter((f) => f.endsWith('.html')).filter((f) => /href="\/tags\//.test(lirePage(f)));
   assert.deepEqual(avecTags, [], 'aucun lien vers /tags/');
 });
 
@@ -554,13 +578,13 @@ test('glossaire des mots-clés : aucune balise brute sur le site construit (le m
   const vocabulaire = chargerVocabulaire(ouvrirBase());
   const pages = walk(dist).filter((f) => f.endsWith('.html'));
   const restes = pages.filter((f) => {
-    const html = readFileSync(f, 'utf8');
+    const html = lirePage(f);
     return pageAvecMotsCles(html, vocabulaire) !== html;
   }).map((f) => relative(dist, f));
   assert.deepEqual(restes, [], 'une seconde passe du middleware ne change aucune page');
   // le texte VISIBLE de chaque page (hors zones brutes et data-balise) n'a aucune balise : « {{ » ne s'y lit nulle part
   const visibles = pages.flatMap((f) => {
-    const t = texteVisible(readFileSync(f, 'utf8'));
+    const t = texteVisible(lirePage(f));
     const k = t.indexOf('{{');
     return k < 0 ? [] : [`${relative(dist, f)} : « ${t.slice(Math.max(0, k - 40), k + 60).replace(/\s+/g, ' ')} »`];
   });
@@ -569,7 +593,7 @@ test('glossaire des mots-clés : aucune balise brute sur le site construit (le m
     '\na\nb\n\n\n\nZ\n\nT\n\n', 'l’aide du test : ni code, ni zone brute, ni data-balise');
   // « mot-cle-<id> » : l'id des bulles du glossaire, de nul autre élément (une page qui en aurait un autre le confondrait avec la bulle d'un mot-clé) ;
   // la bulle d'un mot-clé coloré et décrit porte aussi sa classe de couleur (lib/mots-cles-balises.mjs#htmlDeLaBulle ; R231, migration 0112)
-  const autres = pages.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/<([a-z]+)([^>]*) id="mot-cle-[^"]*"/g)]
+  const autres = pages.flatMap((f) => [...lirePage(f).matchAll(/<([a-z]+)([^>]*) id="mot-cle-[^"]*"/g)]
     .filter((m) => !(m[1] === 'span' && / class="bulle(?: [^"]+)?"/.test(m[2]))).map((m) => `${relative(dist, f)} : ${m[0]}`));
   assert.deepEqual(autres, []);
   // les blocs des panneaux de règles écrivent des balises (migration 0056) : la table brute les garde
@@ -582,7 +606,9 @@ test('glossaire des mots-clés : aucune balise brute sur le site construit (le m
   }
 });
 
-test('en-tête : la bande a la hauteur du menu, pas du logo, dont la pointe de l’épée dépasse dessous ; sur téléphone, le logo reste dans la bande', options, () => {
+// Maquette F (accord du propriétaire, 2026-12-14 : « Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la maquette. ») : cède la bande à la hauteur du
+// menu et le logo reculé à gauche de la colonne (R323, R329, R317 (3)) ; épingle l'en-tête de la maquette (logo de 100 px débordant en flux, 60 px sur téléphone).
+test('en-tête (maquette F, cède R323, R329) : le logo de 100 px en flux déborde sous la barre ; sur téléphone, 80 px (demande du propriétaire, 2026-12-17) et les rubriques sur une rangée qui défile (R393)', options, () => {
   const css = readdirSync(join(dist, '_astro'))
     .filter((f) => f.endsWith('.css'))
     .map((f) => lire(`_astro/${f}`))
@@ -590,22 +616,14 @@ test('en-tête : la bande a la hauteur du menu, pas du logo, dont la pointe de l
   assert.ok(css, 'feuille de style de l’en-tête');
   /** Déclarations des règles `selecteur{…}` d'un morceau de CSS minifié (l'ordre des propriétés n'est pas garanti). */
   const regles = (morceau, selecteur) => [...morceau.matchAll(new RegExp(`(?:^|[}{])${selecteur.replace(/[.*]/g, '\\$&')}\\{([^}]*)\\}`, 'g'))].map((m) => m[1].split(';'));
-  const telephone = css.indexOf('@media (width<=60rem){');
+  const telephone = css.indexOf('@media (width<=53.75rem){');
   assert.ok(telephone > 0, 'règles du téléphone');
   const [bureau, petit] = [css.slice(0, telephone), css.slice(telephone)];
-  // bureau : l'image hors du flux (la hauteur de la bande vient du menu), le lien garde sa largeur et prend la hauteur de la bande, l'en-tête passe devant la page
-  assert.ok(regles(bureau, '.brand img').some((d) => d.includes('position:absolute') && d.includes('top:0') && d.includes('pointer-events:none')), 'image en absolu, sans capter les clics');
-  assert.ok(regles(bureau, '.brand').some((d) => d.includes('align-self:stretch') && d.includes('position:relative') && d.some((x) => x.startsWith('width:'))), 'lien : largeur du logo, hauteur de la bande');
-  // R323, R329 : le logo recule à gauche de la colonne (les rubriques au bord du texte), dans la marge ou au-dessus du menu latéral, d'un recul calculé sur l'en-tête
-  assert.ok(regles(bureau, '.brand').some((d) => d.some((x) => /^margin-left:calc\(-1 ?\* ?var\(--logo-recul\)\)$/.test(x))), 'le logo recule à gauche de la colonne');
-  assert.ok(regles(petit, '.brand').some((d) => d.includes('margin-left:0')), 'en-tête sur deux lignes : le logo ne recule pas');
-  assert.ok(regles(bureau, '.site-header').some((d) => d.some((x) => x.startsWith('--logo-recul:clamp('))), 'le recul : borné par la place à gauche et par la largeur du logo');
-  // R317 (3), R319 : l'en-tête garde sa place d'origine (rubriques alignées sur le texte, sans pointe d'épée calculée) ; la hauteur de la bande est fixée (la place de la pointe en haut du menu latéral)
-  assert.ok(!bureau.includes('--pointe-epee'), 'plus de bande réduite calée sur la pointe de l’épée');
-  assert.ok(!regles(bureau, '.site-header__inner').some((d) => d.includes('max-width:none')), 'l’en-tête garde la largeur du contenu');
-  assert.ok(regles(bureau, '.site-header__inner').some((d) => d.some((x) => x.startsWith('min-height:'))), 'la hauteur de la bande');
-  // téléphone : le menu passe sous le logo, qui reprend sa place dans le flux
-  assert.ok(regles(petit, '.brand img').some((d) => d.includes('position:static')), 'logo dans le flux sur téléphone');
+  assert.ok(regles(bureau, '.brand img').some((d) => d.some((x) => /^height:6\.25rem$/.test(x))), 'logo de 100 px');
+  assert.ok(regles(bureau, '.brand').some((d) => d.includes('position:relative') && d.some((x) => /^margin:\.375rem \.5rem -2\.875rem 0$/.test(x))), 'le logo, dans le flux, déborde sous la barre');
+  assert.ok(!bureau.includes('--logo-recul') && !bureau.includes('--pointe-epee'), 'plus de recul calculé ni de bande réduite');
+  assert.ok(regles(bureau, '.site-header__inner').some((d) => d.includes('max-width:none') && d.some((x) => x.startsWith('min-height:'))), 'l’en-tête pleine largeur, de la hauteur de la maquette');
+  assert.ok(regles(petit, '.brand img').some((d) => d.some((x) => /^height:5rem$/.test(x))), 'logo de 80 px sur téléphone');
 });
 
 test('le service des personnages est livré avec le site, dans _serveur/ (mode client / serveur, docs/serveur.md)', options, async () => {
@@ -627,8 +645,7 @@ test('/mise-a-jour/ : la note de la dernière version, l’historique, la place 
   // première mise à jour retire les exemples, et pendant une mise à jour (job controles) data/rows porte la note du lot, pas encore livrée
   const db = ouvrirBase();
   const notes = db.prepare('SELECT * FROM note_version').all();
-  const lignesDe = (v) => db.prepare('SELECT * FROM note_version_ligne WHERE version = ? ORDER BY rang').all(v)
-    .map((l) => ({ ...l, parties: l.parties ? JSON.parse(l.parties) : null }));
+  const lignesDe = (v) => lignesDeNotes(db, v); // détail en morceaux (note_version_ligne_partie depuis 0156)
   const [derniere, ...anciennes] = trierVersions(notes.map((n) => n.version)).map((v) => notes.find((n) => n.version === v));
   assert.ok(derniere, 'data/rows porte au moins une note (d’exemple ou livrée)');
   // une ligne de note peut citer un texte qui porte une balise du glossaire (« 2 crans de {{solidite|solidité}} ») : le site construit la rend
@@ -648,7 +665,7 @@ test('/mise-a-jour/ : la note de la dernière version, l’historique, la place 
   assert.ok(production.length > 0 && production.length < main.length);
   for (const sens of ['amelioration', 'affaiblissement']) {
     const present = db.prepare(`SELECT 1 FROM note_version_ligne WHERE sens = ?
-      OR (parties IS NOT NULL AND EXISTS (SELECT 1 FROM json_each(parties) p WHERE json_extract(p.value, '$.sens') = ?))`).get(sens, sens);
+      UNION ALL SELECT 1 FROM note_version_ligne_partie WHERE sens = ?`).get(sens, sens); // morceaux : note_version_ligne_partie (0156)
     assert.equal(production.includes(`nv-sens--${sens}`), present !== undefined, `couleur « ${sens} » si une ligne l’a`);
   }
   assert.match(html, /<script type="module"[^>]*>|<script type="module" src="/, 'le script du site de dev');
@@ -661,9 +678,10 @@ test('/mise-a-jour/ : la note de la dernière version, l’historique, la place 
 
 test('maintenance pendant une mise à jour : chaque page (sauf /maintenance/) demande au service et part vers /maintenance/ ; sinon rien', options, async () => {
   const pages = walk(dist).filter((f) => f.endsWith('.html')).map((f) => relative(dist, f).split('\\').join('/'));
-  const SCRIPT = /<script data-maintenance-api="([^"]+)" data-maintenance-page="([^"]+)">([\s\S]*?)<\/script>/;
+  const SCRIPT = /<script data-maintenance-api="([^"]+)" data-maintenance-page="([^"]+)" src="[^"]*\/js\/maintenance\.js"><\/script>/;
   assert.deepEqual(pages.filter((rel) => !SCRIPT.test(lire(rel))), ['maintenance/index.html'], 'toutes les pages, page 404 comprise');
-  const [, api, page, code] = lire('races/index.html').match(SCRIPT);
+  const [, api, page] = lire('races/index.html').match(SCRIPT);
+  const code = scriptPublic('maintenance');
   assert.deepEqual([api, page], ['/api/maintenance/', '/maintenance/']);
   assert.ok(lire('races/index.html').indexOf(SCRIPT.exec(lire('races/index.html'))[0]) < lire('races/index.html').indexOf('</head>'), 'dans <head> : la question part tôt');
   /** Exécute le script de la page dans un faux navigateur ; `reponse` : ce que rend fetch. */
@@ -702,7 +720,7 @@ test('maintenance pendant une mise à jour : chaque page (sauf /maintenance/) de
 test('balise des pages (métriques du navigateur, page Debug) : sur chaque page sauf /maintenance/, production comprise, avec le chemin construit de la page', options, async () => {
   // décision du propriétaire du 2026-10-15 : « Active-le aussi en prod dans un premier temps » ; SITE_METRIQUES_PAGES=0 au build la retire
   const pages = walk(dist).filter((f) => f.endsWith('.html')).map((f) => relative(dist, f).split('\\').join('/'));
-  const BALISE = /<script data-metriques-page="([^"]+)" data-metriques-chemin="([^"]+)">([\s\S]*?)<\/script>/;
+  const BALISE = /<script data-metriques-page="([^"]+)" data-metriques-chemin="([^"]+)" src="[^"]*\/js\/metriques\.js"><\/script>/;
   if (process.env.SITE_METRIQUES_PAGES === '0') {
     assert.deepEqual(pages.filter((rel) => BALISE.test(lire(rel))), [], 'SITE_METRIQUES_PAGES=0 : aucune page ne mesure');
     return;
@@ -717,7 +735,8 @@ test('balise des pages (métriques du navigateur, page Debug) : sur chaque page 
   }
   assert.match(lire('404.html').match(BALISE)[2], /^\/404\/?$/, 'la page 404 : un seul chemin, quelle que soit l’adresse demandée');
   // exécutée dans un faux navigateur : une seule mesure, en texte JSON, vers le service de CE serveur
-  const [, adresse, chemin, code] = lire('races/index.html').match(BALISE);
+  const [, adresse, chemin] = lire('races/index.html').match(BALISE);
+  const code = scriptPublic('metriques');
   const envois = [];
   const evenements = {};
   vm.runInNewContext(code, {
@@ -769,7 +788,7 @@ test('couleurs des magies : jamais en style sur une page construite, toujours pa
   const avecMagie = new Map();
   for (const fichier of walk(dist).filter((f) => f.endsWith('.html'))) {
     const rel = relative(dist, fichier).split('\\').join('/');
-    const html = readFileSync(fichier, 'utf8');
+    const html = lirePage(fichier);
     assert.doesNotMatch(html, VARIABLES_DES_MAGIES, `${rel} : une couleur de magie en style`);
     // un élément de la palette, ou un élément d'une magie (même sans sa classe : une régression qui remettrait `style="--c: #…"`), n'a aucune couleur
     // en style
@@ -827,7 +846,7 @@ test('couleurs des caractéristiques, compétences, postures et alignements : ja
   const parZone = new Map();
   for (const fichier of walk(dist).filter((f) => f.endsWith('.html'))) {
     const rel = relative(dist, fichier).split('\\').join('/');
-    const html = readFileSync(fichier, 'utf8');
+    const html = lirePage(fichier);
     // les variables de ces couleurs ne sont plus posées en style, nulle part
     assert.doesNotMatch(html, /style="[^"]*(?:--c-texte:|--texte-sur-c:|--c1:|--c2:)/, `${rel} : une variable de couleur du lot en style`);
     for (const [balise, classe] of html.matchAll(/<[a-z][a-z0-9]*\b[^>]*\bclass="([^"]*)"[^>]*>/g)) {
@@ -872,7 +891,7 @@ test('couleurs des catégories de classe, des races, des paliers, du Mode Hyper 
   const feuilleDuMenu = `<style>${cssDuMenu()}</style>`;
   for (const fichier of walk(dist).filter((f) => f.endsWith('.html'))) {
     const rel = relative(dist, fichier).split('\\').join('/');
-    const html = readFileSync(fichier, 'utf8');
+    const html = lirePage(fichier);
     const menu = menuLateral(html);
     // les variables de ces couleurs ne sont plus posées en style, nulle part
     assert.doesNotMatch(html, /style="[^"]*(?:--couleur-classe|--couleur-texte-classe|--couleur-race|--cla:|--rac:|--r:)/, `${rel} : une variable de couleur du lot en style`);
@@ -929,7 +948,7 @@ test('couleurs des matériaux, des armes de départ, des types d’armure et des
   const parPage = new Map();
   for (const fichier of walk(dist).filter((f) => f.endsWith('.html'))) {
     const rel = relative(dist, fichier).split('\\').join('/');
-    const html = readFileSync(fichier, 'utf8');
+    const html = lirePage(fichier);
     // les variables de ces couleurs ne sont plus posées en style, nulle part
     assert.doesNotMatch(html, /style="[^"]*(?:--mat:|--mat-texte:|--t:|--depart:)/, `${rel} : une variable de couleur du lot en style`);
     for (const [balise, classe] of html.matchAll(/<[a-z][a-z0-9]*\b[^>]*\bclass="([^"]*)"[^>]*>/g)) {
@@ -973,7 +992,7 @@ test('couleurs des niveaux des accessoires : jamais en style sur une page constr
   const parPage = new Map();
   for (const fichier of walk(dist).filter((f) => f.endsWith('.html'))) {
     const rel = relative(dist, fichier).split('\\').join('/');
-    const html = readFileSync(fichier, 'utf8');
+    const html = lirePage(fichier);
     // la variable de ces couleurs n'est plus posée, nulle part (ni en style, ni dans l'attribut data-niveaux d'une ligne de compétence)
     assert.doesNotMatch(html, /--niv\b/, `${rel} : --niv`);
     for (const [balise, classe] of html.matchAll(/<[a-z][a-z0-9]*\b[^>]*\bclass="([^"]*)"[^>]*>/g)) {
@@ -1011,7 +1030,7 @@ test('couleurs des événements de la chronologie : jamais en style sur une page
   let posees = 0;
   for (const fichier of walk(dist).filter((f) => f.endsWith('.html'))) {
     const rel = relative(dist, fichier).split('\\').join('/');
-    const html = readFileSync(fichier, 'utf8');
+    const html = lirePage(fichier);
     assert.doesNotMatch(html, /--couleur-evenement/, `${rel} : --couleur-evenement`);
     // (depuis le lot des parties du guide, l'accueil ne pose plus de `--c` en style : le contrôle vaut pour toute page)
     assert.doesNotMatch(html, /style="[^"]*--c(?:-avant|-apres)?:/, `${rel} : une couleur en style (--c)`);
@@ -1050,7 +1069,7 @@ test('couleurs des parties du guide : jamais en style sur une page construite, t
   const feuille = cssDesFamilles(['partie']);
   for (const fichier of walk(dist).filter((f) => f.endsWith('.html'))) {
     const rel = relative(dist, fichier).split('\\').join('/');
-    const html = readFileSync(fichier, 'utf8');
+    const html = lirePage(fichier);
     assert.doesNotMatch(html, /--couleur-partie|--sommaire-couleur|style="[^"]*--etape/, `${rel} : une couleur de partie en style`);
     for (const [balise, classe] of html.matchAll(/<[a-z][a-z0-9]*\b[^>]*\bclass="([^"]*)"[^>]*>/g)) {
       const jetons = classe.split(/\s+/);
@@ -1076,17 +1095,21 @@ test('couleurs des parties du guide : jamais en style sur une page construite, t
     }
   }
   // les pages qui les posent : les deux de Découvrir, l'accueil, la fiche, et la création du personnage (introduction et six étapes, PAGES_DE_LA_CREATION,
-  // partie « creer », défaut confirmé par le propriétaire), montrée aussi à /regles/fiche-de-personnage/ et à /regles/ (page d'ouverture) ; aucune
-  // autre page des onglets des Règles : l'accent du site (« Accent du site », réponse du 2026-11-05)
+  // partie « creer », défaut confirmé par le propriétaire), montrée aussi à l'adresse de l'onglet qu'une page de la création ouvre, et à /regles/ si
+  // cet onglet est le premier (page d'ouverture ; le plan se lit dans la base, R385) ; aucune autre page des onglets des Règles : l'accent du site
+  // (« Accent du site », réponse du 2026-11-05)
   const creation = PAGES_DE_LA_CREATION.pages.map((id) => [`${cheminDePage(id)}index.html`, ['creer']]);
+  const ongletsDuPlan = ouvrirBase().prepare('SELECT id, ouverture_page_id AS ouverture FROM regles_onglet ORDER BY ordre, id').all();
+  const ouvertures = [['regles/index.html', ongletsDuPlan[0]], ...ongletsDuPlan.map((o) => [`regles/${o.id}/index.html`, o])]
+    .filter(([, o]) => PAGES_DE_LA_CREATION.pages.includes(o.ouverture)).map(([rel]) => [rel, ['creer']]);
   const attendues = { 'index.html': ['decouvrir', 'creer'],
     'fiche/index.html': ['creer', 'jouer', 'decouvrir', 'progresser'], 'decouvrir/index.html': ['decouvrir'], 'decouvrir/l-univers/index.html': ['decouvrir'],
-    ...Object.fromEntries(creation), 'regles/index.html': ['creer'], 'regles/fiche-de-personnage/index.html': ['creer'] };
+    ...Object.fromEntries(creation), ...Object.fromEntries(ouvertures) };
   for (const [rel, parties] of Object.entries(attendues)) {
     assert.deepEqual([...(parPage.get(rel) ?? [])].sort(), [...new Set(parties)].map((p) => `couleur-partie-${p}`).sort(), rel);
   }
   assert.deepEqual([...parPage.keys()].filter((rel) => !(rel in attendues)), [], 'ailleurs');
-  assert.equal(parPage.size, 2 + 2 + 7 + 2, 'l’accueil, la fiche, les deux pages de Découvrir, les sept de la création et deux adresses d’ouverture');
+  assert.equal(parPage.size, 2 + 2 + 7 + ouvertures.length, 'l’accueil, la fiche, les deux pages de Découvrir, les sept de la création et les adresses d’ouverture qui en montrent une');
   assert.ok(!parPage.has('regles/meteo/index.html') && !parPage.has('regles/les-degats/index.html') && !parPage.has('mj/index.html'), 'une autre page : l’accent du site');
 });
 
@@ -1143,7 +1166,7 @@ test('feuillesDesOnglets : compte chaque feuille des onglets d’une page, rien 
 
 test('chaque page construite écrit au plus une fois la feuille des onglets', options, () => {
   const doubles = walk(dist).filter((f) => f.endsWith('.html')).flatMap((f) => {
-    const n = feuillesDesOnglets(readFileSync(f, 'utf8'));
+    const n = feuillesDesOnglets(lirePage(f));
     return n > 1 ? [`${relative(dist, f)} : × ${n}`] : [];
   });
   assert.deepEqual(doubles, []);

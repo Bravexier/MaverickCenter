@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { MARQUE_DE_REPRISE, lignesEnAttente } from '../serveur/edition-journal.mjs';
+import { lignesEnAttente } from '../serveur/edition-journal.mjs';
 
 function base() {
   const db = new DatabaseSync(':memory:');
@@ -67,20 +67,18 @@ test('la même ligne avec une autre colonne, dans le même lot ou un autre, part
   assert.equal(page.creee, false);
 });
 
-test('une page créée puis ancrée part ; une page supprimée part avec ligne: null ; un conflit à reprendre part', () => {
+test('une page créée puis ancrée part ; une page supprimée part avec ligne: null ; un conflit (lot annulé) ne part pas', () => {
   const { db, noter } = base();
   noter('L1', 'page', { id: 'essai/a' }, 'inserer', { apres: { id: 'essai/a', titre: 'A' } });
   noter('L2', 'page', { id: 'essai/a' }, 'modifier', { avant: { mot_cle_id: null }, apres: { mot_cle_id: 1 } });
   db.prepare("DELETE FROM page WHERE id = 'essai/b'").run();
   noter('L1', 'page', { id: 'essai/b' }, 'supprimer', { avant: { id: 'essai/b' } });
-  noter('L2', 'page', { id: 'essai/c' }, 'modifier', { avant: { mot_cle_id: null }, apres: { mot_cle_id: 3 }, etat: 'conflit', detail: `la valeur a changé${MARQUE_DE_REPRISE}{"issue":"garde"}}` });
-  // un conflit sans reprise (lot annulé) n'est pas à rejouer
+  // un conflit (lot annulé) n'est pas à rejouer
   noter('L2', 'page', { id: 'essai/e' }, 'modifier', { avant: { mot_cle_id: null }, apres: { mot_cle_id: 5 }, etat: 'conflit', detail: 'conflit simple' });
   const lignes = pourLesPages(db);
-  assert.deepEqual(cles(lignes), ['page:{"id":"essai/a"}', 'page:{"id":"essai/b"}', 'page:{"id":"essai/c"}']);
+  assert.deepEqual(cles(lignes), ['page:{"id":"essai/a"}', 'page:{"id":"essai/b"}']);
   assert.equal(lignes.find((l) => l.cle.id === 'essai/a').creee, true);
   assert.equal(lignes.find((l) => l.cle.id === 'essai/b').ligne, null);
-  assert.equal(lignes.find((l) => l.cle.id === 'essai/c').ligne.mot_cle_id, 3);
 });
 
 test('aucune ligne des cinq tables du vocabulaire ne part, créée, modifiée ou supprimée', () => {

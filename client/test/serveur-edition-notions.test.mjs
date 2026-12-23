@@ -190,7 +190,7 @@ test('refus, sans numéro de décision et sans rien écrire : un mot-clé qui m�
     const { adresse, duSort, sort, deLaMagie } = m.monde;
     const liens = () => ({
       sort: m.db.prepare('SELECT mot_cle_id AS k FROM sort WHERE id = ?').get(sort).k,
-      magie: m.db.prepare("SELECT mot_cle_id AS k FROM magie WHERE id = 'zephyrion-arcane'").get().k,
+      magie: m.db.prepare("SELECT mot_cle_id AS k FROM page WHERE id = 'zephyrion-arcane'").get().k, // le mot-clé d'une magie est celui de sa page (migration 0150)
       urls: [adresse, duSort, deLaMagie].map((k) => motCle(m, k).url),
     });
     const avant = liens();

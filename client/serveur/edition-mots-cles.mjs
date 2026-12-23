@@ -361,8 +361,7 @@ export function refusDuRepere(db, table, valeurs, { restaurer = false } = {}) {
 /**
  * Retire, en les notant au journal par `w`, les lignes filles du mot-clé `id` (FILLES_DU_MOT_CLE), avant sa suppression ou sa fusion. `vers` (une
  * fusion, décision R233 (11) : « tout transmettre ») : ses clés quittées passent au mot-clé conservé (une modification de mot_cle_ancienne_cle) au lieu
- * d'être retirées. Rend ses synonymes, dans l'ordre (leurs écritures), que la fusion transmet ensuite (recevoirLaFusion). Aussi pour la résolution
- * d'un lot en conflit (serveur/edition-conflits.mjs#avantLaSuppression).
+ * d'être retirées. Rend ses synonymes, dans l'ordre (leurs écritures), que la fusion transmet ensuite (recevoirLaFusion).
  */
 export function retirerLesFillesDuMotCle(db, w, id, { vers = null } = {}) {
   // ses synonymes d'abord : ils tiennent à son élément, non à lui (pas de colonne mot_cle_id), et la cascade de son repère les retirerait hors du journal
@@ -382,13 +381,15 @@ export function retirerLesFillesDuMotCle(db, w, id, { vers = null } = {}) {
 
 /**
  * Une fusion reporte sur le mot-clé conservé `cibleId` les références de la base au mot-clé `sourceId` (migration 0125 : type_degats.mot_cle_id,
- * magie.mot_cle_id ; lib/mentions-des-mots-cles.mjs#REFERENCES_AUX_MOTS_CLES), chacune par une modification notée au journal par `w`, avant la
+ * page.mot_cle_id, qui est aussi celui de la magie ; lib/mentions-des-mots-cles.mjs#REFERENCES_AUX_MOTS_CLES), chacune par une modification notée au journal par `w`, avant la
  * suppression de la source (clé étrangère sans cascade). Rend les références reportées ([{ table, colonne, id }]). Le service refuse avant d'écrire
  * la fusion de deux mots-clés cités chacun par une magie (un seul mot-clé par magie : serveur/edition-chronologie.mjs#verifierSansReference).
  */
 export function reporterLesReferences(db, w, sourceId, cibleId) {
   const reportees = [];
   for (const r of referencesDesMotsCles(db, [sourceId])) {
+    // le mot-clé d'une magie est celui de sa page (migration 0150) : la référence « page » du même id le reporte
+    if (r.table === 'magie') continue;
     w.modifier(r.table, { id: r.id }, { [r.colonne]: cibleId });
     reportees.push({ table: r.table, colonne: r.colonne, id: r.id });
   }

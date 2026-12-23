@@ -19,17 +19,13 @@ import { NAV, PAGES_RENOMMEES, adresseComplete, adresseDeRenvoi, nouvelleAdresse
 import { introductionDesPiecesElementaires, PARTIES_DES_PIECES_ELEMENTAIRES, texteDesPiecesElementaires } from '../src/lib/pieces-elementaires.mjs';
 import { chargerBatons, PAGE_DES_BATONS, prixDuBaton, QUALITES_DE_GEMME } from '../src/lib/batons-db.mjs';
 import { ancreDeBatons, bulleDeBatons, classeDesBatons, htmlDeLigneDeBatons, htmlDuPrixDuBaton } from '../src/lib/batons-rendu.mjs';
+import { attributEd } from '../src/lib/edition-modele.mjs';
 import { classeDeMagie } from '../src/lib/palette-css.mjs';
 import { htmlDeLignes } from '../src/lib/ceinture-rendu.mjs';
 import { FAMILLE_DES_BATONS, sectionDuCorps } from '../src/lib/ceinture-db.mjs';
 import { ordonnerBlocs } from '../src/lib/panneaux-regles-db.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
-import { ecrituresReecrites, textesReecrits } from './aide-textes-reecrits.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
-
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 const db = ouvrirBase();
 const batons = chargerBatons(db);
@@ -138,7 +134,7 @@ test('paramètres de l’adresse (l’état d’une page : ?arme=, ?forme=…) :
 });
 
 test('R319 : la rubrique Ressources, une entrée par page de l’équipement (son adresse), puis Livres & Parchemins, l’Artisanat, Composants et Autres ; l’ancienne page « Équipement » et « Pièces élémentaires » n’y sont plus', () => {
-  assert.deepEqual(NAV.map((g) => g.key), ['jeu', 'regles', 'ressources', 'monde', 'taverne']);
+  assert.deepEqual(NAV.map((g) => g.key), ['regles', 'personnages', 'ressources', 'monde', 'taverne']);
   const items = NAV.find((g) => g.key === 'ressources').items;
   // les cinq pages de l'équipement : leur adresse (lib/equipement.mjs) ; le libellé vient du mot-clé de la page (lib/menu-db.mjs), pas d'ici
   const adresses = (os) => os.map((o) => o.chemin).sort();
@@ -229,22 +225,6 @@ test('bâtons : leurs règles (migration 0056) sont le panneau du sous-onglet �
   assert.equal(batons.page?.titre, db.prepare('SELECT titre FROM page WHERE id = ?').get(PAGE_DES_BATONS)?.titre);
 });
 
-testDeLaMixte('bâtons (R207 (3)) : la tuile « Comment fabriquer un bâton magique ? » recopie sa section de la page, sous l’écriture d’avant ou d’après les 0105 et 0109 (registres)', () => {
-  const importe = historique.valeurDImport('page', { id: PAGE_DES_BATONS }, 'corps_md');
-  const blocs = ordonnerBlocs(historique.lignesDImport('panneau_regles_bloc').filter((b) => b.panneau_id === 'batons-magiques'));
-  // R207 (3) : la 0105 réécrit le test de l'Enchanteur dans la page, la 0109 dans le bloc. La valeur d'import d'une cellule que le site a modifiée est
-  // celle d'avant la migration : chaque côté se lit sous l'une ou l'autre écriture (test/aide-textes-reecrits.mjs), sans figer le texte d'après.
-  const R207 = ['0105-r207-armures-boucliers-et-fabrication', '0109-r207-panneau-des-batons'];
-  const ecritures = ecrituresReecrites(...R207);
-  const sections = ecritures('page', { id: PAGE_DES_BATONS }, 'corps_md', importe).map((c) => sectionDuCorps(c, '## COMMENT FABRIQUER UN BÂTON MAGIQUE ?'));
-  const tuile = ecritures('panneau_regles_bloc', { panneau_id: 'batons-magiques', rang: blocs[1].rang }, 'texte', blocs[1].texte);
-  assert.ok(tuile.some((t) => sections.includes(t)), 'la fabrication');
-  // la tuile dit le test de fabrication sous l'une de ses écritures (avant ou après la 0109, lues dans son registre)
-  const r0109 = textesReecrits('0109-r207-panneau-des-batons').filter((t) => t.table === 'panneau_regles_bloc' && t.cle.panneau_id === 'batons-magiques');
-  assert.equal(r0109.length, 1);
-  assert.ok(blocs[1].texte.includes(r0109[0].avant) || blocs[1].texte.includes(r0109[0].apres), 'R207 (3) : le test de fabrication de l’Enchanteur');
-});
-
 test('bâtons : le prix d’un niveau est celui des matériaux de sa recette (la gemme de la qualité du niveau + le bois), jamais un prix partiel', () => {
   for (const m of batons.magies) {
     for (const n of batons.niveaux) {
@@ -292,7 +272,9 @@ test('bâtons : rendu d’une ligne (couleur de la magie sur le site, sans colon
   assert.ok(!html.includes('baton__qualite') && !html.includes('>Gemme commune<'), 'pas de ligne pour la qualité de la gemme');
   for (const n of batons.niveaux) {
     assert.ok(html.includes(`<span class="bulle__stade-nom">${QUALITES_DE_GEMME[m.qualites[n.niveau]].replace(/^Gemme /, '')}</span>`), `la qualité du niveau ${n.niveau} dans l’infobulle`);
-    assert.ok(html.includes(`<span class="baton-niv__nom">Niveau ${n.niveau} : </span>${htmlDeLignes(m.bonus[n.niveau])}</span>`), `effet du niveau ${n.niveau}`);
+    assert.ok(html.includes(`<span class="baton-niv__nom">Niveau ${n.niveau} : </span><span class="baton-niv__effet" data-ed="`), `effet du niveau ${n.niveau}, modifiable`);
+    assert.ok(html.includes(`data-ed-rendu="baton-effet">${htmlDeLignes(m.bonus[n.niveau])}</span></span>`), `effet du niveau ${n.niveau}`);
+    assert.ok(html.includes(`data-ed="${attributEd('baton_magique', { id: m.ids[n.niveau] }, 'bonus_brut').replace(/"/g, '&quot;')}"`), `effet du niveau ${n.niveau} : la colonne bonus_brut de son bâton`);
     assert.ok(html.includes(`<span class="baton-niv__nom">Niveau ${n.niveau} : </span>${htmlDuPrixDuBaton(prixDuBaton(m, n.niveau))}</span>`), `prix du niveau ${n.niveau}`);
   }
   assert.equal(ancreDeBatons('magies/magie-du-feu'), 'baton-magie-du-feu');

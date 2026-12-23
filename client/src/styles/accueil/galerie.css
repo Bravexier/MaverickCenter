@@ -1,0 +1,48 @@
+/* La galerie sur l'accueil (components/accueil/GalerieAccueil.astro, qui l'insère ?raw ; R455). Un cadre de bronze aux coins coupés, comme les cartes de
+   l'accueil : à gauche la scène, à droite la légende et les commandes. Le badge du tag : styles/galerie/tag.css. */
+.accueil-galerie { margin-top: 2rem; }
+.accueil-galerie h2 { margin: 0 0 0.8rem; }
+.accueil-galerie__cadre { --haut: 340px; position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 58%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; height: var(--haut); padding: 1px; box-sizing: content-box; }
+.accueil-galerie__cadre::before, .accueil-galerie__cadre::after { content: ''; position: absolute; clip-path: var(--coupe); }
+.accueil-galerie__cadre::before { inset: 0; z-index: -2; background: linear-gradient(135deg, var(--bronze), var(--bronze-ombre) 45%, var(--bronze)); }
+.accueil-galerie__cadre::after { inset: 1px; z-index: -1; background: radial-gradient(60% 90% at 30% 50%, color-mix(in srgb, var(--braise) 13%, transparent), transparent 75%), var(--h-bande), var(--fond-creux); }
+/* l'image glisse dans la scène, jamais sous les boutons */
+.accueil-galerie__scene { position: relative; grid-row: 1 / 3; height: var(--haut); overflow: hidden; clip-path: polygon(11px 0, 100% 0, 100% 100%, 0 100%, 0 11px); }
+.accueil-galerie__image { position: absolute; inset: 0; display: grid; place-items: center; grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: 18px; transition: transform 1.5s cubic-bezier(0.45, 0.05, 0.25, 1); }
+.accueil-galerie__image[data-place='avant'] { transform: translateX(-100%); }
+.accueil-galerie__image[data-place='apres'] { transform: translateX(100%); }
+.accueil-galerie__image:focus-visible { outline: 2px solid var(--givre); outline-offset: -4px; }
+/* fond crème sous une image transparente */
+.accueil-galerie__image img { display: block; max-width: 100%; max-height: calc(var(--haut) - 36px); width: auto; height: auto; border-radius: var(--radius-xxs); background: var(--text); box-shadow: 0 10px 28px color-mix(in srgb, #000 55%, transparent), 0 0 0 1px color-mix(in srgb, var(--bronze) 55%, transparent); }
+/* les deux légendes occupent la même case : l'une s'efface, l'autre revient */
+.accueil-galerie__legende { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; padding: 1.25rem 1.5rem 0.5rem 0.5rem; overflow: hidden; }
+.accueil-galerie__mot { grid-area: 1 / 1; display: grid; align-content: center; justify-items: start; gap: 0.7rem; min-width: 0; transition: opacity 0.6s ease 0.55s; }
+.accueil-galerie__mot[data-place] { opacity: 0; transition-delay: 0s; }
+.accueil-galerie__titre { display: -webkit-box; margin: 0; overflow: hidden; font-family: var(--police-titre); font-size: 1.6rem; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.accueil-galerie__mot .tag-image > span { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
+.accueil-galerie__pied { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; min-width: 0; padding: 0 1.5rem 1.25rem 0.5rem; }
+.accueil-galerie__commandes { display: flex; gap: 0.35rem; }
+/* cachés, les boutons gardent leur place : le pied ne grandit pas à l'arrivée des images */
+.accueil-galerie__commandes[hidden] { visibility: hidden; }
+.accueil-galerie__commandes button[hidden] { display: none; }
+.accueil-galerie__commandes button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--filet-fort); border-radius: var(--radius-xxs); background: linear-gradient(var(--surface-2), var(--surface)); color: var(--text); cursor: pointer; }
+.accueil-galerie__commandes button:hover { border-color: var(--bronze); }
+.accueil-galerie__commandes svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.accueil-galerie__reprise, [data-en-pause='true'] .accueil-galerie__pause { display: none; }
+[data-en-pause='true'] .accueil-galerie__reprise { display: block; }
+@media (max-width: 720px) {
+  .accueil-galerie__cadre { --haut: 300px; grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--haut) 8.8rem auto; height: auto; }
+  .accueil-galerie__scene { grid-row: auto; }
+  .accueil-galerie__image { padding: 14px; }
+  .accueil-galerie__image img { max-height: calc(var(--haut) - 28px); }
+  .accueil-galerie__legende { padding: 0.2rem 1rem 0; }
+  .accueil-galerie__mot { align-content: start; justify-items: center; gap: 0.6rem; text-align: center; }
+  .accueil-galerie__titre { font-size: 1.35rem; }
+  .accueil-galerie__mot .tag-image > span { -webkit-line-clamp: 3; }
+  .accueil-galerie__pied { justify-content: center; padding: 0 1rem 1.1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .accueil-galerie__image, .accueil-galerie__mot { transition: none; }
+  /* rien ne défile : pas de bouton Pause, dès le premier affichage */
+  .accueil-galerie__commandes button[data-geste='pause'] { display: none; }
+}

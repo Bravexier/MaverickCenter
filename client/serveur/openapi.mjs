@@ -127,7 +127,7 @@ const CREATION_D_UNE_NOTION = 'Le mot-clé naît avec sa page de notion, qui le 
   + 'renommer la page le renomme. Pas de corps d’exemple : écrivez-le.';
 /** Phrase `x-sans-retour` d'une création que ni l'API ni le site ne savent défaire (la ressource n'a pas de suppression). */
 const creationSansRetour = (nom) =>
-  `Création définitive : ${nom} créé(e) ne se supprime ni par l’API ni sur le site (seule une retouche à la main de data/rows la retirerait) ; ` +
+  `Création définitive : ${nom} créé(e) ne se supprime ni par l’API ni sur le site (seule une retouche de la base du site de dev la retirerait) ; ` +
   'le lot part en production à la prochaine mise à jour. Pas de corps d’exemple : écrivez-le.';
 /** Phrase `x-sans-retour` d'une suppression. */
 const SUPPRESSION_SANS_RETOUR =
@@ -410,6 +410,7 @@ const SITE_DE_DEV = ' Site de dev seulement (403 ailleurs).';
 
 function cheminsDuService() {
   const idFiche = { name: 'id', in: 'path', required: true, description: 'Identifiant de la fiche (rendu par sa création).', schema: { type: 'string' } };
+  const idImage = { name: 'id', in: 'path', required: true, description: 'Identifiant de l’image (rendu par la liste), encodé dans l’adresse.', schema: { type: 'string' } };
   const idLot = { name: 'id', in: 'path', required: true, description: 'Identifiant du lot de changements (rendu par son dépôt).', schema: { type: 'string' } };
   return {
     '/v1/': lectureDuService('catalogue_v1', 'Catalogue de l’API v1', `Les modules et les ressources : capacités, colonnes (et celles qui se modifient), champs de création, sous-ressources, nombre de lignes.${SITE_DE_DEV}`),
@@ -429,11 +430,11 @@ function cheminsDuService() {
     '/maintenance/lever/': ecritureDuService('lever_la_maintenance', 'Lever la maintenance', `Lève la maintenance des deux serveurs pour ce lot.${SITE_DE_DEV}`, { lot: '<identifiant du lot>' }),
     '/personnages/': {
       get: {
-        operationId: 'lister_personnages', tags: [SERVICE], summary: 'Lister les fiches', description: 'Le résumé de chaque prétiré et des fiches de joueur que la session voit (R318 ; sans session, les prétirés seuls) : nature, proprietaire, visibilite, a_moi (du portrait : son empreinte et son cadrage).',
+        operationId: 'lister_personnages', tags: [SERVICE], summary: 'Lister les fiches', description: 'Le résumé de chaque prétiré et des fiches de joueur que la session voit (R318 ; sans session, les prétirés seuls), fiches détachées d’un compte effacé comprises (R313 (2) : nature « detachee », proprietaire null, lecture seule, 403 à toute écriture) : nature, proprietaire, visibilite, a_moi, peut_ranger (R431 : vrai pour une session Créateur sur un prétiré ou une fiche détachée) (du portrait : son empreinte et son cadrage).',
         responses: { 200: reponse('Les prétirés.', objet), 503: ref('responses', 'Indisponible') },
       },
       post: {
-        operationId: 'creer_personnage', tags: [SERVICE], summary: 'Créer un prétiré', description: 'Crée un prétiré (format de src/lib/fiche-format.mjs) → 201, { personnage, controles, niveau }.',
+        operationId: 'creer_personnage', tags: [SERVICE], summary: 'Créer un prétiré', description: 'Crée un prétiré (format de src/lib/fiche-format.mjs) → 201, { personnage, controles, niveau, portrait_tag }. `portrait_tag` facultatif : l’auteur du portrait (R447), rangé dans la galerie, jamais dans la fiche.',
         requestBody: { required: true, ...json(objet, { example: { nom: 'Essai de l’API' } }) },
         responses: { 201: reponse('Créé.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 415: ref('responses', 'TypeDeCorps'), 503: ref('responses', 'Indisponible') },
       },
@@ -441,11 +442,11 @@ function cheminsDuService() {
     '/personnages/{id}/': {
       parameters: [idFiche],
       get: {
-        operationId: 'lire_personnage', tags: [SERVICE], summary: 'Lire un prétiré', description: 'Une fiche, ses contrôles (ils signalent, ils n’empêchent rien) et son niveau.',
+        operationId: 'lire_personnage', tags: [SERVICE], summary: 'Lire un prétiré', description: 'Une fiche, ses contrôles (ils signalent, ils n’empêchent rien), son niveau et `portrait_tag` (l’auteur du portrait, R447 ; null sans portrait).',
         responses: { 200: reponse('La fiche.', objet), 404: ref('responses', 'Introuvable'), 503: ref('responses', 'Indisponible') },
       },
       put: {
-        operationId: 'modifier_personnage', tags: [SERVICE], summary: 'Modifier un prétiré', description: 'Modifie une fiche : sa `version` (lue) est exigée dans le corps ; 409 si elle a changé entre-temps.',
+        operationId: 'modifier_personnage', tags: [SERVICE], summary: 'Modifier un prétiré', description: 'Modifie une fiche : sa `version` (lue) est exigée dans le corps ; 409 si elle a changé entre-temps. Une fiche de joueur : son seul propriétaire (R351), au site de dev aussi dès une session Joueur, MJ ou Créateur (R430) ; un prétiré : une session Créateur (R355) ; une fiche détachée : personne (403, R313 (2)). `portrait_tag` facultatif (auteur du portrait, R447), envoyé seulement quand la boîte vient d’être validée : 400 tag invalide, 403 tag d’un autre sur une image inchangée, 503 sans la galerie ; le 409 le rend à côté de `personnage`.',
         requestBody: { required: true, ...json(objet, { example: { version: '<version lue>', surnom: 'Essai' } }) },
         responses: { 200: reponse('Modifiée.', objet), 400: ref('responses', 'Requete'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps') },
       },
@@ -462,10 +463,62 @@ function cheminsDuService() {
         responses: { 200: { description: 'L’image.' }, 304: ref('responses', 'NonModifie'), 404: ref('responses', 'Introuvable') },
       },
     },
+    '/galerie/': {
+      get: {
+        operationId: 'lister_la_galerie', tags: [SERVICE], summary: 'Lister la galerie', description: 'Les images que la session voit (R445, R451) : { ajouter, images } ; ETag. `?hasard=<n>` (1 à 12) : n images au hasard, vues comme par un visiteur sans compte (R455), sans cache.',
+        responses: { 200: reponse('Les images.', objet), 400: ref('responses', 'Requete'), 503: ref('responses', 'Indisponible') },
+      },
+      post: {
+        operationId: 'ajouter_une_image', tags: [SERVICE], summary: 'Ajouter une image', description: 'Une illustration { image, vignette, titre, tag, floutee } (data URL WebP ou JPEG), ou l’auteur { id, tag } d’une image du site qui n’a pas de tag écrit. Session Créateur, ou clé de dépôt au site de dev (R456). 201 ; 200 et `deja` si c’est déjà fait.',
+        requestBody: { required: true, ...json(objet, { example: { id: 'portrait:<empreinte>', tag: { genre: 'artiste', nom: null, proprietaire: null, liens: [] } } }) },
+        responses: { 200: reponse('Déjà là.', objet), 201: reponse('Ajoutée.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps'), 503: ref('responses', 'Indisponible') },
+      },
+    },
+    '/galerie/{id}/': {
+      parameters: [idImage],
+      put: {
+        operationId: 'modifier_une_image', tags: [SERVICE], summary: 'Modifier une image', description: 'Le tag et le titre d’une illustration (Créateur, déposant, ou joueur de la fiche : R448), le flou et la remise d’une image retirée (Créateur). La `version` lue est exigée : 409 avec `image` si elle a changé.',
+        requestBody: { required: true, ...json(objet, { example: { version: '<version lue>', floutee: true } }) },
+        responses: { 200: reponse('Modifiée.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps') },
+      },
+      delete: {
+        operationId: 'retirer_une_image', tags: [SERVICE], summary: 'Retirer ou supprimer une image', description: 'Corps { version }. Retire l’image de la galerie ; avec `?totale=1`, et toujours pour une illustration qu’aucun monstre ne porte, l’efface (R449). Session Créateur.',
+        requestBody: { required: true, ...json(objet, { example: { version: '<version lue>' } }) },
+        responses: { 200: reponse('Retirée ({ image }) ou supprimée ({ supprimee }).', objet), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps') },
+      },
+    },
+    '/galerie/monstres/': {
+      get: {
+        operationId: 'monstres_de_la_galerie', tags: [SERVICE], summary: 'Monstres qui peuvent recevoir une image', description: 'Site de dev : { especes: [{ nom, cartes: [{ table, id, nom, portrait }] }] } ; `portrait` : l’empreinte du portrait en place, ou null (R457).',
+        responses: { 200: reponse('Les espèces du bestiaire.', objet), 403: ref('responses', 'Fermee') },
+      },
+    },
+    '/galerie/{id}/bestiaire/': {
+      parameters: [idImage],
+      post: {
+        operationId: 'ajouter_au_bestiaire', tags: [SERVICE], summary: 'Poser une image au bestiaire', description: 'Site de dev, session Créateur (R457) : une illustration, ou une image déjà au bestiaire, devient le portrait des cartes données, en un lot du journal. `portrait` : l’empreinte lue sur la carte, ou null ; 409 si elle a changé. → { image, autres, parties } : les images qui perdent un monstre, et les `id` de celles qui ne tenaient qu’aux portraits remplacés.',
+        requestBody: { required: true, ...json(objet, { example: { cartes: [{ table: 'monstre', id: '<carte>', portrait: null }], x: 0.5, y: 0.5, zoom: 1 } }) },
+        responses: { 200: reponse('Posée.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps') },
+      },
+    },
+    '/galerie/{id}/image/': {
+      parameters: [idImage],
+      get: {
+        operationId: 'image_de_la_galerie', tags: [SERVICE], summary: 'Image de la galerie', description: 'Ses octets, pas du JSON ; 304 si l’empreinte est celle de If-None-Match ; 404 pour une image que la session ne voit pas.',
+        responses: { 200: { description: 'L’image.' }, 304: ref('responses', 'NonModifie'), 404: ref('responses', 'Introuvable') },
+      },
+    },
+    '/galerie/{id}/vignette/': {
+      parameters: [idImage],
+      get: {
+        operationId: 'vignette_de_la_galerie', tags: [SERVICE], summary: 'Vignette d’une illustration', description: 'La vignette d’une illustration (ses octets) ; 404 pour les autres images.',
+        responses: { 200: { description: 'La vignette.' }, 304: ref('responses', 'NonModifie'), 404: ref('responses', 'Introuvable') },
+      },
+    },
     '/personnages/{id}/proprietaire/': {
       parameters: [idFiche],
       put: {
-        operationId: 'ranger_personnage', tags: [SERVICE], summary: 'Ranger une fiche à un compte', description: 'Décision R318 : la fiche devient celle du compte `utilisateur_id` (nature « joueur »), sa visibilité ne change pas. Une session de niveau Créateur seulement (403 sinon) ; 400 si le compte n’existe pas.',
+        operationId: 'ranger_personnage', tags: [SERVICE], summary: 'Ranger un prétiré ou une fiche détachée à un compte', description: 'Décision R318 : le prétiré devient la fiche du compte `utilisateur_id` (nature « joueur »), sa visibilité ne change pas. Décision R431 : une fiche détachée d’un compte effacé (R313 (2)) redevient la fiche de ce compte (nature « joueur », visibilité « privee »), qui doit être de niveau Joueur, MJ ou Créateur (400 pour un Observateur). Une session de niveau Créateur seulement (403 sinon) ; une fiche de joueur ne change pas de main (403, R351) ; 400 si le compte n’existe pas.',
         requestBody: { required: true, ...json(objet, { example: { utilisateur_id: '<identifiant d’un compte>' } }) },
         responses: { 200: reponse('Rangée : { id, nature, proprietaire: { id, nom_affichage }, visibilite }.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 415: ref('responses', 'TypeDeCorps') },
       },
@@ -478,15 +531,34 @@ function cheminsDuService() {
         responses: { 201: reponse('Copiée : { id, nature, proprietaire: { id, nom_affichage }, visibilite, copie_de }.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 415: ref('responses', 'TypeDeCorps') },
       },
     },
+    '/personnages/{id}/partage/': {
+      parameters: [idFiche],
+      get: {
+        operationId: 'lire_le_partage_du_personnage', tags: [SERVICE], summary: 'Lire à qui une fiche de joueur est montrée', description: 'Décision R432 : { id, destinataires: [{ id, nom_affichage }], possibles: [{ id, nom_affichage }] } : les joueurs désignés par le propriétaire et ceux qu’il peut choisir (les membres d’au moins un groupe dont il est membre, lui exclu, jamais un Observateur) ; ni niveau, ni identifiant Discord. Son seul propriétaire (R351) : 403 sinon, 404 si la fiche n’est pas vue, 400 pour un prétiré.',
+        responses: { 200: reponse('L’état du partage.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable') },
+      },
+      put: {
+        operationId: 'regler_le_partage_du_personnage', tags: [SERVICE], summary: 'Remplacer la liste des destinataires d’une fiche de joueur', description: 'Décision R432 : `utilisateurs` remplace la liste des destinataires (vide : plus aucun partage). Chaque compte doit être un des « possibles » (membre d’un groupe du propriétaire) : 400 sinon (compte inconnu, le sien, hors de ses groupes), rien n’est écrit. Son seul propriétaire (R351). Rend le même état que le GET.',
+        requestBody: { required: true, ...json(objet, { example: { utilisateurs: ['<identifiant d’un compte>'] } }) },
+        responses: { 200: reponse('Le nouvel état du partage.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 415: ref('responses', 'TypeDeCorps') },
+      },
+    },
     '/personnages/{id}/visibilite/': {
       parameters: [idFiche],
       put: {
-        operationId: 'regler_la_visibilite_du_personnage', tags: [SERVICE], summary: 'Régler « Visible par » d’une fiche de joueur', description: 'Décision R318 : `visibilite` vaut « tous », « mj » ou « privee ». Son propriétaire ou une session de niveau Créateur ; « mj » seulement d’une session de niveau MJ ou Créateur ; 400 pour un prétiré.',
+        operationId: 'regler_la_visibilite_du_personnage', tags: [SERVICE], summary: 'Régler « Visible par » d’une fiche de joueur', description: 'Décision R318 : `visibilite` vaut « tous », « mj » ou « privee ». Son seul propriétaire (R351) ; « mj » seulement d’une session de niveau MJ ou Créateur ; 400 pour un prétiré.',
         requestBody: { required: true, ...json(objet, { example: { visibilite: 'tous' } }) },
         responses: { 200: reponse('Réglée : { id, visibilite }.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 415: ref('responses', 'TypeDeCorps') },
       },
     },
     '/utilisateurs/': lectureDuService('lister_les_comptes', 'Lister les comptes', 'Décision R318 : { utilisateurs: [{ id, nom_affichage, niveau }] }, pour le menu de transfert d’une fiche. Une session de niveau Créateur seulement (403 sinon, une clé comprise).'),
+    '/fiche/regles/': {
+      get: {
+        operationId: 'fiche_regles', tags: [SERVICE], summary: 'Règles de la page /fiche/ (base vivante)',
+        description: 'Les règles que le moteur de la fiche lit (niveaux, seuils, constantes de règle, paliers d’entraînement, bonus d’initiative, paliers de résistance, races, magies, classes, dons, équipement…), au format du document statique /fiche/regles.json (lib/fiche-regles.mjs#chargerReglesDeFiche), mais lues dans la base vivante : une valeur du moteur modifiée sur le site de dev (R367) change le calcul de la fiche sans attendre la reconstruction des pages. ETag (If-None-Match : 304), Cache-Control no-cache ; refaites seulement quand le journal du contenu a changé (serveur/regles-de-la-fiche.mjs). La page /fiche/ essaie cette route d’abord et retombe sur /fiche/regles.json quand elle manque (version portable, production sans service). Une session MJ au moins ou la clé de lecture sur le site de dev.',
+        responses: { 200: reponse('Les règles (JSON).', objet, { headers: { ETag: { schema: { type: 'string' } } } }), 304: ref('responses', 'NonModifie'), 403: ref('responses', 'Fermee'), 503: ref('responses', 'Indisponible') },
+      },
+    },
     '/edition/en-attente/': lectureDuService('edition_en_attente', 'Lignes modifiées depuis la construction', `Ce que les pages statiques doivent montrer à la place de leur contenu construit, sans le vocabulaire des mots-clés (lu en direct) ni les pages, sorts et types de sort dont seul mot_cle_id a changé (R309).${SITE_DE_DEV}`),
     '/edition/lignes/': ecritureDuService('edition_lignes', 'Lire des lignes (mode modification)', `{ lignes: [{ table, cle }] } → la ligne actuelle de chacune (images résumées).${SITE_DE_DEV}`, { lignes: [{ table: 'metier', cle: { id: '<identifiant>' } }] }),
     '/edition/listes/': lectureDuService('edition_listes', 'Listes des formulaires', `Compétences, catégories de classe, races hybrides, espèces de monstres…${SITE_DE_DEV}`),
@@ -499,14 +571,14 @@ function cheminsDuService() {
     '/edition/classe/': ecritureDuService('edition_classe', 'Données d’une classe', `{ classe } → spécialités, dons, choix, fiches qui les citent et magie des dons « Variable » (\`variables\`, R181) (lecture).${SITE_DE_DEV}`, { classe: 'classes/guerrier' }),
     '/edition/bestiaire/': ecritureDuService('edition_bestiaire', 'Lignes du bestiaire', `{ connues, logo } → l’ordre des lignes du tableau des monstres, et la ligne et la carte de celles que la page n’a pas (lecture).${SITE_DE_DEV}`, { connues: [], logo: '' }),
     '/edition/evenement/': ecritureDuService('edition_evenement', 'Un événement de la chronologie', `{ evenement } → l’événement, ses blocs et ses catégories (lecture).${SITE_DE_DEV}`, { evenement: '<identifiant>' }, { 404: ref('responses', 'Introuvable') }),
-    '/edition/portrait/': ecritureDuService('edition_portrait', 'Portrait d’une carte ou d’une espèce', `{ table, cle } → le portrait en entier et son cadrage (lecture).${SITE_DE_DEV}`, { table: 'monstre', cle: { id: '<identifiant>' } }),
-    '/edition/': ecritureDuService('edition_lot', 'Enregistrer un lot de modifications', `{ page, operations } → applique un lot d’un bloc et le note au journal (opérations : modifier, creer, supprimer, relations, magies_innees, bornes_de_race, categories, fusionner_mots_cles, categories_mot_cle, synonymes_mot_cle, valeurs_de_capacite, ordonner).${SITE_DE_DEV}`,
+    '/edition/portrait/': ecritureDuService('edition_portrait', 'Portrait d’une carte ou d’une espèce', `{ table, cle } → le portrait en entier, son cadrage et « tag » (auteur dans la galerie, R447) ; avec « sans_image: true », { table, cle, tag } (lecture).${SITE_DE_DEV}`, { table: 'monstre', cle: { id: '<identifiant>' } }),
+    '/edition/': ecritureDuService('edition_lot', 'Enregistrer un lot de modifications', `{ page, operations, galerie? } → applique un lot d’un bloc et le note au journal (opérations : modifier, creer, supprimer, relations, magies_innees, bornes_de_race, categories, fusionner_mots_cles, categories_mot_cle, synonymes_mot_cle, valeurs_de_capacite, ordonner). « galerie » : [{ table: monstre ou monstre_espece, cle: { id }, tag }], 50 au plus, l’auteur des portraits (R447), écrit dans la même transaction, hors du journal ; la réponse porte alors « galerie », le nombre de tags changés.${SITE_DE_DEV}`,
       { page: 'api/debug', operations: [{ op: 'modifier', table: 'metier', cle: { id: '<identifiant>' }, valeurs: { description: '…' } }] }, { 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 422: ref('responses', 'Refusee') }),
     // lots de changements (R274, R275 ; serveur/edition-lots.mjs)
     '/edition/lots/': {
       get: {
         operationId: 'edition_lots', tags: [SERVICE], summary: 'Les lots de changements proposés',
-        description: `Les propositions, la plus récente d’abord : état (propose, applique, refuse, annule) et verdict de l’essai à blanc ; un lot appliqué dit « lignes_nettes » (le nombre de ses lignes, sans lire son détail ; absent si son journal est illisible) et, la référence de la production lisible, « ecart_production ». Clé de lecture ou session Créateur.${SITE_DE_DEV}`,
+        description: `Les propositions, la plus récente d’abord : pour une session Créateur seule, chaque lot porte « auteur_compte » (le nom gardé de l’auteur du lot appliqué, ou null ; R434, R416), la clé est absente pour tout autre appelant ; état (propose, applique, refuse, annule) et verdict de l’essai à blanc ; un lot appliqué dit « lignes_nettes » (le nombre de ses lignes, sans lire son détail ; absent si son journal est illisible) et, la référence de la production lisible, « ecart_production ». Clé de lecture ou session Créateur.${SITE_DE_DEV}`,
         responses: { 200: reponse('Les propositions.', objet), 403: ref('responses', 'Fermee'), 503: ref('responses', 'Indisponible') },
       },
       post: {
@@ -520,7 +592,7 @@ function cheminsDuService() {
       parameters: [idLot],
       get: {
         operationId: 'edition_lot_lire', tags: [SERVICE], summary: 'Un lot de changements',
-        description: `Le contenu déposé, l’essai à blanc (aperçu avant et après, verdict, verrous à ouvrir) et, appliqué, le bilan (opérations écrites, valeurs changées entre-temps avec la valeur trouvée, numéros donnés, application : directe ou non, par la clé de dépôt ou une session Créateur). Un lot appliqué ou annulé porte aussi \`lignes\` (R291) : chaque ligne de son effet net avec son numéro n, sa table et sa ligne par leur nom, ses colonnes (avant, après), son état (en_place, annulee, modifiee_depuis, comme_avant), annulable_seule (et motif, depend_de sinon). Un lot refusé à son dépôt porte ses motifs dans \`refus\`. Clé de lecture, clé de dépôt ou session Créateur.${SITE_DE_DEV}`,
+        description: `Le contenu déposé, l’essai à blanc (aperçu avant et après, verdict, verrous à ouvrir) et, appliqué, le bilan (opérations écrites, valeurs changées entre-temps avec la valeur trouvée, numéros donnés, application : directe ou non, par la clé de dépôt ou une session Créateur). Un lot appliqué ou annulé porte aussi \`lignes\` (R291) : chaque ligne de son effet net avec son numéro n, sa table et sa ligne par leur nom, ses colonnes (avant, après), son état (en_place, annulee, modifiee_depuis, comme_avant), annulable_seule (et motif, depend_de sinon). Un lot refusé à son dépôt porte ses motifs dans \`refus\`. Une session Créateur lit en plus \`auteur_compte\` (R416) : le nom du compte qui a écrit le lot appliqué, gardé même si le compte est effacé, null sans auteur (écriture à une clé) ; une clé de lecture ou de dépôt n’a pas même cette clé (\`auteur\`, lui, est le texte libre du dépôt). Clé de lecture, clé de dépôt ou session Créateur.${SITE_DE_DEV}`,
         responses: { 200: reponse('La proposition.', objet), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable') },
       },
     },
@@ -617,29 +689,17 @@ function cheminsDuService() {
       },
     },
     '/edition/extrait/meta/': lectureDuService('edition_extrait_meta', 'Méta de l’extrait du contenu', `La date de fabrication (UTC), la version du site, le schéma, l’empreinte globale et celle de chaque table de contenu, le nombre de lignes des tables calculées, la taille et l’empreinte du fichier (fabrique l’extrait s’il est périmé).${SITE_DE_DEV}`),
-    '/edition/journal/': lectureDuService('edition_journal', 'Journal des modifications en attente', `Le journal à rapatrier dans data/rows (npm run db:appliquer-edition), en pièce jointe.${SITE_DE_DEV}`),
     '/mise-a-jour/': lectureDuService('mise_a_jour', 'Note en préparation', `Modifications production → dev (calculées), brouillon, état du lancement, et \`etat_production\` : la production a-t-elle appliqué sa dernière mise à jour (\`a_jour\`, \`pas_appliquee\`, \`inconnue\`) ; \`retraits_bloquants\` (R292) : les races, classes et magies que des fiches de la production citent et que la mise à jour retirerait (la production ne les adapte pas : elle garderait sa base) — \`elements\` (table, id, nom, libelle, fiches), \`fiches_au_moins\`, \`fiches_au_plus\`, \`message\` ; des nombres seulement, jamais une fiche.${SITE_DE_DEV}`),
     '/mise-a-jour/brouillon/': ecritureDuService('mise_a_jour_brouillon', 'Enregistrer le brouillon', `{ texte, avant } → enregistre le champ libre des admins.${SITE_DE_DEV}`, { texte: '…', avant: '' }, { 409: ref('responses', 'Conflit') }),
     '/mise-a-jour/majeure/': ecritureDuService('mise_a_jour_majeure', 'Version majeure ou non', `{ majeure } → la case « Version majeure » : la prochaine mise à jour sera la X+1.0 (true) ou la X.Y+1 (false) ; rien n’est déclenché ; rend la note en préparation.${SITE_DE_DEV}`, { majeure: true }, { 409: ref('responses', 'Conflit') }),
     '/mise-a-jour/lancer/': ecritureDuService('mise_a_jour_lancer', 'Lancer une mise à jour (ou une simulation)',
       `{ confirmation, simulation?, version_cible? } → fige le lot et déclenche le workflow GitHub de mise à jour → 202 (version_cible : celle qu’on a vue, 409 si ce n’est plus celle qui partirait). ATTENTION : sans « simulation: true », une vraie mise à jour (livraison en production). Avec la base source (lot 8) : un paquet (note et historique écrits dedans), refusé avant l’envoi (409, \`refus\`) si des fiches de la production citent un élément absent ou si l’attestation de la production manque.${SITE_DE_DEV}`,
       { confirmation: '<la phrase de confirmation que donne GET /api/mise-a-jour/>', simulation: true }, { 202: reponse('Lancé.', objet), 409: ref('responses', 'Conflit') }),
-    '/mise-a-jour/copier/': ecritureDuService('mise_a_jour_copier', 'Copier vers le dépôt (base source)',
-      `{ confirmation } → avec la base source (marqueur db/source, lot 8) seulement : fige un paquet sans note de version et déclenche le workflow avec l’entrée « copie » (fusion dans dev, jamais vers master) → 202 ; 409 sans la base source, ou refus avant l’envoi (\`refus\` : \`attestation\` ou \`citations\`, avec le nombre d’éléments et de fiches par table).${SITE_DE_DEV}`,
-      { confirmation: '<la phrase de confirmation_copie que donne GET /api/mise-a-jour/>' }, { 202: reponse('Lancé.', objet), 409: ref('responses', 'Conflit') }),
     '/mise-a-jour/liberer/': ecritureDuService('mise_a_jour_liberer', 'Annuler un lancement', `{ lot } → annule ce lancement s’il n’est pas parti, a échoué avant dev, ou se lance à la main.${SITE_DE_DEV}`, { lot: '<identifiant du lot>' }, { 409: ref('responses', 'Conflit') }),
     '/mise-a-jour/lancement/': lectureDuService('mise_a_jour_lancement', 'État du lancement', `Le suivi du run GitHub.${SITE_DE_DEV}`),
     '/mise-a-jour/lots/{lot}/': {
       parameters: [{ name: 'lot', in: 'path', required: true, description: 'Identifiant du lot figé (uuid).', schema: { type: 'string' } }],
       ...lectureDuService('mise_a_jour_lot', 'Un lot figé', `Le lot du lancement en cours, tel quel (le workflow le télécharge et vérifie son empreinte) ; avec la base source, le paquet (un fichier SQLite) ; 410 s’il est annulé ou remplacé.${SITE_DE_DEV}`),
-    },
-    '/mise-a-jour/conflits/': {
-      ...lectureDuService('mise_a_jour_conflits', 'Lots du journal en conflit',
-        `{ lots, resolus, retenus } : chaque lot du journal en conflit pas encore résolu, recalculé sur la base vivante (dans un savepoint toujours annulé : rien n’est écrit) — { lot, fait_le, page_id, resume, garde (vrai : une fusion ambiguë, la valeur du site en place ; version 1 = la modification du site, version 2 = celle du code), bloque, detail (la raison du rejeu, telle que notée : une trace), detail_lisible (la même raison telle que la page la lit : la ligne dite comme la légende de son conflit, la colonne par son libellé, sans JSON ni id du lot), empreinte, saines (modifications sans conflit : libelle, issue, colonnes et colonnes_libelles d’une saine partielle), conflits (libelle sans JSON, raison telle que notée et raison_lisible, version 1 = ce que le site de dev avait écrit, version 2 = les règles livrées ou « ligne supprimée » — une ligne : ses colonnes par leur nom, libelles, sans clé normalisée ni provenance —, provenance_1 et provenance_2 (d’où vient chaque version), actuelle, passages (les passages en conflit de deux textes), lots_suivants, bloque (un lot plus ancien du même champ à résoudre d’abord), choix_possibles parmi 1, 2, 3, saisie du choix 3) } ; resolus : les derniers lots résolus ; retenus : les lots qui attendent la résolution d’un lot gardé du même champ (serveur/edition-conflits.mjs).${SITE_DE_DEV}`),
-      ...ecritureDuService('mise_a_jour_resoudre_conflit', 'Résoudre un lot en conflit',
-        `{ lot, empreinte, choix: { "<id du conflit>": { choix: 1 | 2 | 3, valeur? } } } → { lot, nouveau_lot, reprise?, modifications, lignes, fiches, resolution } : les modifications saines et les choix 1 et 3 forment UN nouveau lot du journal (par l’opération « modifier » de l’édition), l’ancien lot est marqué résolu sans être effacé ; tout au choix 2 sans rien de sain : aucun lot (nouveau_lot null). Un lot gardé : sa reprise (reprise, à sa place dans l’ordre du rejeu), puis les choix 2 et 3 dans un nouveau lot. 400 choix manquant ou impossible, valeur refusée par l’éditeur ; 404 lot inconnu ou sans conflit ; 409 lot déjà résolu, empreinte changée, choix qui ne passent plus (details.lot : le diagnostic à jour) ou lot plus ancien du même champ à résoudre d’abord (details.bloque) ; 422 contrainte de la base.${SITE_DE_DEV}`,
-        { lot: '<identifiant du lot (GET /api/mise-a-jour/conflits/)>', empreinte: '<son empreinte>', choix: { '<id du conflit>': { choix: 2 } } },
-        { 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 422: ref('responses', 'Refusee') }),
     },
     '/debug/journal/': lectureDuService('journal_du_service', 'Journal du service', `Les entrées du journal gardé en mémoire (page Debug) qui suivent « depuis », filtrées.${SITE_DE_DEV}`, {
       parameters: [
@@ -874,7 +934,7 @@ export function descriptionOpenApi(catalogue) {
       description:
         'L’API REST /api/v1/ : un CRUD pour chaque élément du jeu rangé dans la base (registre lib/ressources.mjs), ouvert sur le site de dev seulement ' +
         '(décision du propriétaire, 2026-10-15 : en production, tout /api/v1/ répond 403 ; la base ne se lit que par les pages du site). Toute écriture ' +
-        'passe par le service d’édition : un lot du journal, rapatrié dans data/rows par la mise à jour. Les adresses finissent par « / » ; la clé d’une ' +
+        'passe par le service d’édition : un lot du journal, livré par la mise à jour. Les adresses finissent par « / » ; la clé d’une ' +
         'ligne y est écrite valeur par valeur (encodée : « / » → %2F, « # » → %23), jointes par « , ». Les écritures exigent Content-Type: ' +
         'application/json ; If-Match (la version, ETag) protège une modification ou une suppression. Accès : le site de dev est fermé (R310) ; l’API /api/v1/ se lit avec la clé de lecture (en-tête X-Maverick-Cle ou X-Maverick-Key) ou une session Discord de niveau MJ au moins, et s’écrit avec une session Créateur seule ; ' +
         'un refus est un 401 { erreur, acces: "connexion" } sans session ni clé, un 403 { acces: "niveau" } avec une session de niveau trop bas, ou un 403 { acces: "cle" } avec une clé qui ne suffit pas (GET /api/acces/).',

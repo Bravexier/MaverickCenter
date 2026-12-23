@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { RepetitionImpossible, texteDeLaBascule2 } from '../scripts/repetition-bascule-2.mjs';
 import { ACTIVATION, FICHIERS_JOINTS, modulesDuServeur, REPETITION_BASCULE_2, REPETITION_PROD } from '../serveur/livraison.mjs';
 import {
-  CIBLE, creerMonde, DEV, lancerLaRepetition, ligneOrpheline, metierRetire, raceAbsente, sansMarque, sha, STRUCTURE,
+  CIBLE, creerMonde, DEV, lancerLaRepetition, ligneOrpheline, metierRetire, dieuAbsent, sansMarque, sha, STRUCTURE,
 } from './aide-repetition-bascule-2.mjs';
 
 test('livré avec le service : le script et le garde-fou 17 sont joints à _serveur/ et n’importent que des modules livrés', () => {
@@ -78,7 +78,7 @@ test('REFUSEE (garde-fou 18) : le contenu a un problème, nommé par table, iden
 });
 
 test('REFUSEE (garde-fou 17) : une autre structure, une note de version que la production a déjà et que le paquet n’a pas ; la base est refaite quand même (tout se dit d’un coup)', (t) => {
-  const m = creerMonde(t, () => {}, (db) => db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES ('8.8', '2026-01-01', NULL, NULL, NULL, 0)").run());
+  const m = creerMonde(t, () => {}, (db) => db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, livraison_id, exemple) VALUES ('8.8', '2026-01-01', NULL, NULL, NULL, 0)").run());
   const x = lancerLaRepetition(m, { kit: { version: DEV, structure: STRUCTURE + 1 } });
   assert.equal(x.verdict, 'refusee');
   assert.deepEqual(x.activation.refus.map((r) => r.raison).sort(), ['note_manquante', 'structure']);
@@ -88,15 +88,15 @@ test('REFUSEE (garde-fou 17) : une autre structure, une note de version que la p
   assert.match(texte, /activation : Activation refusée \(note_manquante\) : .*V8\.8/);
 });
 
-test('REFUSEE : les fiches ne passent pas dans le contenu à livrer (une race absente n’est pas un retrait de R42) ; la production garderait sa base', (t) => {
-  const m = creerMonde(t, () => {}, raceAbsente);
+test('REFUSEE : les fiches ne passent pas dans le contenu à livrer (un dieu absent n’est pas un retrait de R42) ; la production garderait sa base', (t) => {
+  const m = creerMonde(t, () => {}, dieuAbsent);
   const x = lancerLaRepetition(m);
   assert.equal(x.verdict, 'refusee');
   assert.ok(x.refus.some((r) => r.etape === 'base'));
   assert.equal(x.base.verdict, 'refusee');
   const texte = texteDeLaBascule2(x);
   assert.match(texte, /base de la production : NON refaite/);
-  assert.match(texte, /problème : personnage\.race_id = « … » absent de race/);
+  assert.match(texte, /problème : personnage\.dieu_choisi_id = « … » absent de dieu/);
   sansMarque(texte, m.marques);
   sansMarque(JSON.stringify(x), m.marques);
 });
@@ -106,7 +106,7 @@ test('impossible : ce que la production publie est illisible, ou la copie absent
   assert.throws(() => lancerLaRepetition(m, { production: m.d('absent') }), (e) => e instanceof RepetitionImpossible && /publie n'est pas lisible/.test(e.message));
   assert.throws(() => lancerLaRepetition(m, { travail: m.d('vide') }), (e) => e instanceof RepetitionImpossible && /copie de la base de la production absente/.test(e.message));
   // la version de la prochaine livraison existe déjà dans le site de dev : le bouton refuserait (« a déjà une note »), c'est un refus et non une erreur
-  const m2 = creerMonde(t, (db) => db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, '2026-01-01', NULL, NULL, NULL, 0)").run(CIBLE));
+  const m2 = creerMonde(t, (db) => db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, livraison_id, exemple) VALUES (?, '2026-01-01', NULL, NULL, NULL, 0)").run(CIBLE));
   const x = lancerLaRepetition(m2);
   assert.equal(x.verdict, 'refusee');
   assert.equal(x.paquet, null);

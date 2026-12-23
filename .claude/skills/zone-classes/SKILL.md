@@ -1,7 +1,7 @@
 ---
 name: zone-classes
 description: "Liste /classes/ (5 colonnes de pastilles), pages de classe rendues depuis les tables (classe, specialite, capacite, v_capacite_exclusive), dons de classe (type capacites), spécialités en onglets, choix exclusifs. À charger avant de lire, modifier ou relire ce code."
-paths: ["client/src/lib/class-groups.mjs", "client/src/lib/classes-db.mjs", "client/src/lib/classes.ts", "client/src/lib/classe-*.mjs", "client/src/lib/capacites.mjs", "client/src/lib/dons-edition.mjs", "client/src/lib/corps-classes.mjs", "client/src/components/classes/**", "client/src/styles/classe/**", "client/test/class*.test.mjs", "client/test/capacites*.test.mjs", "client/test/dons-edition.test.mjs", "client/test/corps-classes.test.mjs", "tools/sheets/classes.py", "data/migrations/0008-dons-de-classe*", "data/migrations/0009-classes-sans-suffixe*"]
+paths: ["client/src/lib/class-groups.mjs","client/src/lib/classes-db.mjs","client/src/lib/classes.ts","client/src/lib/classe-*.mjs","client/src/lib/capacites.mjs","client/src/lib/dons-edition.mjs","client/src/lib/corps-classes.mjs","client/src/components/classes/**","client/src/styles/classe/**","client/test/class*.test.mjs","client/test/capacites*.test.mjs","client/test/dons-edition.test.mjs","client/test/corps-classes.test.mjs","tools/sheets/classes.py"]
 user-invocable: false
 ---
 # Classes et dons de classe
@@ -11,7 +11,7 @@ user-invocable: false
 - Page d'une classe : `lib/classes-db.mjs` (lecture des tables), `components/classes/ClassePage.astro` (avec `ClasseDons`, `ChoixDeDons`, `DonCarte`), CSS `client/src/styles/classe/` inséré par `ClassePage.astro` (`?raw`).
 - Menu : les classes sont des sous-entrées de « Les classes » du menu du site (R321 (6)) : `lib/menu-sous-entrees.mjs#sousEntreesDesClasses` (`sous: 'classes'`), `lib/classe-ancres.mjs` (sections de la page, jumeau de `lib/magie-ancres.mjs`, skill `zone-magies`). `ClassePage.astro` ne reçoit ni `groupes` ni `nav`. Skill `zone-menu`.
 - Disposition des dons : `lib/classe-dons.mjs#plateauDeDons` ; rendu pur partagé avec le mode modification : `lib/classe-dons-rendu.mjs` sur `lib/classe-assemblage.mjs`.
-- Dons (type `capacites`) : `lib/capacites.mjs` (`choix_exclusif_avec`, `checkSelection`), `lib/dons-edition.mjs` (`donneesDeDon`, D11).
+- Dons (type `capacites`) : `lib/capacites.mjs` (`choix_exclusif_avec`, `checkSelection`), `lib/dons-edition.mjs` (`donneesDeDon`, D11) : les clés de frontmatter d'une fiche de don se calculent des tables à l'export.
 - +4 AM d'une classe magique : `lib/classe-magique.mjs` (`CLASSE_MAGIQUE_HORS_CATEGORIE`).
 - Onglets : `components/Onglets.astro` (partagé avec les magies et l'équipement ; skill `ui-onglets`).
 - Import : `tools/sheets/classes.py` ; corps Markdown tenu d'accord : `lib/corps-classes.mjs` (skill `zone-edition`).
@@ -24,6 +24,7 @@ user-invocable: false
 
 ## Invariants
 - Une page de classe est rendue depuis la base, jamais depuis son `.md` (recherche et liens seulement). Aucun tableau Markdown. Pour changer une classe ou un don, on change la base (site de dev ou migration) : modifier le `.md` fabriqué n'a plus d'effet sur la page.
+- L'inventaire de départ se rend des lignes `classe_objet_depart` (R366, 0168) : leur `texte` est découpé sans les balises du glossaire (`classe-champs.mjs#decouperInventaire`), la page n'en montre donc aucune, comme avant.
 - Une page (fiche) `capacites/<classe>-<nom>` par don.
 - Les « capacités » s'affichent « Dons » (demande du propriétaire), mais le type reste `capacites`, la table `capacite` et les ids `capacites/<classe>-<nom>` ne changent pas. Le libellé est dans `type_page` (migration `0008-dons-de-classe`), que `db:check` compare à `client/src/lib/types.mjs`.
 - Les dons suivent la disposition de l'onglet (`plateauDeDons`). Les choix sont ceux de la vue `v_capacite_exclusive`, encadrés avec « ou », options côte à côte ; le test vérifie que disposition et vue coïncident.

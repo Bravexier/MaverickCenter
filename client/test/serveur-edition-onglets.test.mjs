@@ -3,7 +3,7 @@
 //   - un lot d'édition (POST /api/edition/) et l'API (PATCH /api/v1/onglets-des-regles/<onglet>/) modifient le titre : obligatoire, d'une ligne, qui n'est
 //     pas celui d'un autre onglet (409) ; le journal le note ; l'identifiant et l'adresse (`regles/<id>/`) ne bougent pas ;
 //   - un lot de changements (POST /api/edition/lots/) le modifie aussi, et le propriétaire annule la ligne seule (R291) ;
-//   - le reste de l'onglet reste fermé à l'édition : l'ordre, la page d'ouverture (400), ni création ni suppression d'onglet.
+//   - l'ordre, la page d'ouverture et la création d'un onglet (R385) : serveur-edition-onglets-creation.test.mjs ; l'identifiant reste fermé, aucun onglet ne se supprime.
 // Chaque test a sa copie de la base vivante et lit l'état avant d'écrire (le site de dev a pu renommer un onglet) : les titres écrits sont ceux du test.
 //   node --test test/serveur-edition-onglets.test.mjs
 import assert from 'node:assert/strict';
@@ -41,8 +41,8 @@ const titreDuTest = (marque) => `Onglet d’essai ${marque} ${process.pid}`;
 const renommer = (id, titre) => ({ op: 'modifier', table: 'regles_onglet', cle: { id }, valeurs: { titre } });
 const journal = (db, lotId) => db.prepare('SELECT table_nom, cle, avant, apres FROM modification WHERE lot_id = ? ORDER BY rang').all(lotId).map((m) => ({ ...m }));
 
-test('R319 : TABLES n’ouvre que le titre d’un onglet des Règles', () => {
-  assert.deepEqual(Object.keys(TABLES.regles_onglet.colonnes), ['titre']);
+test('R319, R385 : TABLES ouvre le titre, l’ordre et la page d’ouverture d’un onglet des Règles, jamais son identifiant', () => {
+  assert.deepEqual(Object.keys(TABLES.regles_onglet.colonnes), ['titre', 'ordre', 'ouverture_page_id']);
   assert.equal(TABLES.regles_onglet.colonnes.titre.requis, true);
 });
 
@@ -87,23 +87,21 @@ test('R319 : un titre obligatoire, d’une ligne, qui n’est pas celui d’un a
   assert.equal(un(db, a.id).titre, `${titreDuTest('ligne')} suite`);
 });
 
-test('R319 : échanger deux titres dans un même lot passe (le titre d’un onglet est libre une fois renommé), le reste de l’onglet reste fermé (400) et rien n’est créé ni supprimé', () => {
+test('R319, R385 : échanger deux titres dans un même lot passe (le titre d’un onglet est libre une fois renommé) ; l’identifiant ne se modifie pas ; aucun onglet ne se supprime', () => {
   const { db, lot } = nouvelle();
   const [a, b] = onglets(db);
   const t = titreDuTest('tampon');
   ok(lot([renommer(a.id, t), renommer(b.id, a.titre)]));
   assert.deepEqual([un(db, a.id).titre, un(db, b.id).titre], [t, a.titre]);
-  // l'ordre et la page d'ouverture ne se modifient pas depuis l'édition
   const avant = onglets(db);
-  for (const colonne of ['ordre', 'ouverture_page_id', 'id']) {
-    const r = refus(lot([{ op: 'modifier', table: 'regles_onglet', cle: { id: a.id }, valeurs: { [colonne]: colonne === 'ordre' ? 9 : 'guide/autre' } }]), 400);
-    assert.match(r.erreur, /ne se modifie pas ici/, colonne);
-  }
-  refus(lot([{ op: 'modifier', table: 'regles_onglet', cle: { id: a.id }, valeurs: { titre: titreDuTest('mêlé'), ordre: 9 } }]), 400);
+  const r = refus(lot([{ op: 'modifier', table: 'regles_onglet', cle: { id: a.id }, valeurs: { id: 'autre' } }]), 400);
+  assert.match(r.erreur, /ne se modifie pas ici/);
+  refus(lot([{ op: 'modifier', table: 'regles_onglet', cle: { id: a.id }, valeurs: { titre: titreDuTest('mêlé'), id: 'autre' } }]), 400);
   assert.deepEqual(onglets(db), avant, 'un lot refusé n’écrit rien, titre compris');
-  // ni création ni suppression d'onglet
+  // la création n'est pas celle de la table brute ; aucune suppression d'onglet
   refus(lot([{ op: 'creer', entite: 'regles_onglet', valeurs: { titre: titreDuTest('nouveau') } }]), 400);
   refus(lot([{ op: 'supprimer', entite: 'regles_onglet', cle: { id: a.id } }]), 400);
+  refus(lot([{ op: 'supprimer', entite: 'onglet_des_regles', cle: { id: a.id } }]), 409);
   assert.deepEqual(onglets(db), avant);
 });
 
@@ -118,7 +116,7 @@ test('R319 : /api/v1/ modifie le titre d’un onglet (PATCH) et lui seul ; ni cr
   // les refus : un titre pris (409), vide (400), une autre colonne (400)
   refus(appel('PATCH', `/api/v1/onglets-des-regles/${a.id}/`, { titre: b.titre }), 409);
   refus(appel('PATCH', `/api/v1/onglets-des-regles/${a.id}/`, { titre: '' }), 400);
-  for (const corps of [{ ordre: 9 }, { ouverture_page_id: 'guide/autre' }, { titre: titreDuTest('mêlé'), ordre: 9 }]) refus(appel('PATCH', `/api/v1/onglets-des-regles/${a.id}/`, corps), 400);
+  for (const corps of [{ id: 'autre' }, { titre: titreDuTest('mêlé'), id: 'autre' }]) refus(appel('PATCH', `/api/v1/onglets-des-regles/${a.id}/`, corps), 400);
   assert.deepEqual(un(db, a.id), { ...a, titre });
   // ni création ni suppression (la ressource n'en donne pas)
   assert.equal(appel('POST', '/api/v1/onglets-des-regles/', { id: 'nouveau', titre: titreDuTest('nouveau') }).statut, 405);

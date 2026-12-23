@@ -45,6 +45,9 @@ function creerMonde(t, changerDev = () => {}) {
   copyFileSync(join(modele, 'db', 'vivante.json'), d('prod', 'db', 'vivante.json'));
   const p = ouvrirBaseVivante(d('prod', 'db', 'vivante.db'));
   const poses = poserDesFiches(p);
+  // les fiches citent un dieu (la référence que R42 et R424 ne retirent pas)
+  poses.dieu = p.prepare('SELECT id FROM dieu ORDER BY id LIMIT 1').get().id;
+  p.prepare('UPDATE personnage SET dieu_choisi_id = ?').run(poses.dieu);
   p.close();
   const dev = new DatabaseSync(d('dev', 'db', 'vivante.db'));
   dev.exec('PRAGMA foreign_keys = OFF');
@@ -54,8 +57,8 @@ function creerMonde(t, changerDev = () => {}) {
 }
 /** Le site de dev a supprimé le métier que citent les fiches de la production : R42 le retire des fiches, avec une note (nature « metier »). */
 const sansLeMetier = (db, poses) => db.prepare('DELETE FROM metier WHERE id = ?').run(poses.metier);
-/** Le site de dev a supprimé la race que citent les fiches : ce n'est pas un retrait de R42, les fiches ne passent pas, la production garde sa base. */
-const sansLaRace = (db, poses) => db.prepare('DELETE FROM race WHERE id = ?').run(poses.race);
+/** Le site de dev a supprimé le dieu que citent les fiches : ce n'est pas un retrait de R42/R424, les fiches ne passent pas, la production garde sa base. */
+const sansLeDieu = (db, poses) => db.prepare('DELETE FROM dieu WHERE id = ?').run(poses.dieu);
 const sansMarque = (texte, marques) => {
   for (const m of marques) assert.equal(String(texte).includes(m), false, `« ${m} » ne doit pas sortir`);
 };
@@ -92,8 +95,8 @@ test('PASSERA : base refaite avec le contenu du site de dev, fiches adaptées co
   sansMarque(JSON.stringify(x), m.marques);
 });
 
-test('REFUSEE : une référence que R42 ne retire pas (la race) : la production garderait sa base ; problème dit par table et colonne, sans la valeur', (t) => {
-  const m = creerMonde(t, sansLaRace);
+test('REFUSEE : une référence que R42 ne retire pas (le dieu) : la production garderait sa base ; problème dit par table et colonne, sans la valeur', (t) => {
+  const m = creerMonde(t, sansLeDieu);
   const travail = dossierTemporaire('travail', { t });
   mkdirSync(join(travail, 'prod'));
   copyFileSync(m.prod, join(travail, 'prod', 'vivante.db'));
@@ -101,10 +104,10 @@ test('REFUSEE : une référence que R42 ne retire pas (la race) : la production 
   const x = repeter({ source: m.d('dev', 'db', 'vivante.db'), travail, version: '0.5.0' });
   assert.equal(x.verdict, 'refusee');
   assert.equal(sha(join(travail, 'prod', 'vivante.db')), copie, 'la base gardée telle quelle');
-  assert.ok(x.refus.problemes.some((p) => /^personnage\.race_id = « … » absent de race \(2 ligne\(s\)\)$/.test(p)), x.refus.problemes.join(' | '));
+  assert.ok(x.refus.problemes.some((p) => /^personnage\.dieu_choisi_id = « … » absent de dieu \(2 ligne\(s\)\)$/.test(p)), x.refus.problemes.join(' | '));
   const texte = texteDeLaRepetition(x);
   assert.match(texte, /^REFUSEE : la production garderait sa base/);
-  assert.equal(texte.includes(m.poses.race), false, 'la valeur citée ne sort pas');
+  assert.equal(texte.includes(m.poses.dieu), false, 'la valeur citée ne sort pas');
   sansMarque(texte, m.marques);
   sansMarque(JSON.stringify(x), m.marques);
 });
@@ -163,12 +166,12 @@ test('repetition-prod.sh : copie lue en lecture seule, conteneur du site de dev,
 });
 
 test('repetition-prod.sh : REFUSEE (code 1, la production garderait sa base) ; --garder ; --depuis-la-sauvegarde ; refus d’usage (code 2)', { skip: skipShell }, (t) => {
-  const m = creerMonde(t, sansLaRace);
+  const m = creerMonde(t, sansLeDieu);
   const lancer = lanceur(m);
   let r = lancer('--garder');
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /== la production GARDERAIT SA BASE/);
-  assert.match(r.out, /problème : personnage\.race_id = « … » absent de race/);
+  assert.match(r.out, /problème : personnage\.dieu_choisi_id = « … » absent de dieu/);
   sansMarque(r.out, m.marques);
   assert.equal(restes(m).length, 1, '--garder : le dossier de travail reste');
   assert.match(r.out, /dossier de travail gardé : /);

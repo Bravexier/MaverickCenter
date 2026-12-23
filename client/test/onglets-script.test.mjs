@@ -15,13 +15,14 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { codesDesModules } from './aide-scripts-publics.mjs';
 import { cliquer, el, Element, fauxDocument } from './aide-faux-dom.mjs';
 
 const fichier = fileURLToPath(new URL('../dist/ressources/armes/index.html', import.meta.url));
 const present = existsSync(fichier);
 const options = present ? {} : { skip: 'site non construit (npm run build)' };
-// le script des onglets, écrit en ligne dans la page (un seul par page : test/equipement-html.test.mjs)
-const script = present ? [...readFileSync(fichier, 'utf8').matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((s) => s.includes('onglets:brancher')) : '';
+// le script des onglets, un fichier de _astro/ posé par la page (CSP sans script en ligne) (un seul par page : test/equipement-html.test.mjs)
+const script = present ? codesDesModules(readFileSync(fichier, 'utf8'), fileURLToPath(new URL('../dist/', import.meta.url))).find((s) => s.includes('onglets:brancher')) : '';
 
 // ce que le script lit d'un lien et d'un élément, absent du faux navigateur
 Object.defineProperties(Element.prototype, {

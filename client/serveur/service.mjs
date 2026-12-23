@@ -25,8 +25,12 @@ import { createServer } from 'node:http';
 import { readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { creerAcces } from './acces.mjs';
+import { creerParametres } from './parametres.mjs';
+import { brancherLaLimiteDePortrait } from '../src/lib/portrait.mjs';
+import { creerLimites, MESSAGE as MESSAGE_DE_LIMITE } from './limites.mjs';
 import { COOKIE_SESSION, creerConnexion } from './discord.mjs';
-import { discordIdDe, effacerLeCompte, enregistrerLaConnexion, mettreAJourLeNiveau } from './utilisateurs.mjs';
+import { comptesDuServeur, discordIdDe, effacerLeCompte, enregistrerLaConnexion, lireLeCompteDeSession, mettreAJourLeNiveau, reglerLeNiveauParDiscordId, retirerDuServeur } from './utilisateurs.mjs';
+import { creerPasserelle } from './passerelle-discord.mjs';
 import { CORPS_MAX, traiter } from './api.mjs';
 import { creerJournalDuService, estUneReleve } from './journal-du-service.mjs';
 import { instant as maintenant } from './instant.mjs';
@@ -43,13 +47,13 @@ import {
 import { creerMesureSql } from './metriques-sql.mjs';
 import { creerClasseurEnLigne } from './classeur.mjs';
 import { creerTipeee } from './tipeee.mjs';
-import { compterLesConflits } from './edition-conflits.mjs';
 import { ecrireAttestation, fabriquerAttestation, INTERVALLE_DE_L_ATTESTATION_MS } from './attestation.mjs';
 import { creerAtelier } from './atelier.mjs';
 import { creerGel } from './gel.mjs';
 import { creerExtrait } from './extrait.mjs';
 import { purgerLesEssais } from './edition-lots.mjs';
 import { creerOmbre } from './essai-dans-l-ombre.mjs';
+import { creerApresInstallation } from './apres-installation.mjs';
 import { INTERVALLE_DES_DEMANDES_MS, creerEssaiDeStructure } from './essai-de-structure.mjs';
 
 /** La ligne de la sortie console (`docker logs`) : « <instant> <message> », la même que celle du journal en mémoire (journal-du-service.mjs). */
@@ -114,10 +118,12 @@ const inode = (chemin) => {
  * @param {number} [o.intervalle] surveillance des fichiers en ms ; 0 = aucune
  * @param {string|null} [o.fichierVersion] version.json du service livré (null en développement)
  * @param {boolean} [o.edition] édition des règles ouverte (site de dev seulement : MAVERICK_EDITION=1)
- * @param {string|{production: string|null, depot: string|null}|null} [o.reference] page « Mise à jour » : le dossier de la production (monté en lecture seule), puis la copie tirée du dépôt (site/donnees/reference.db)
+ * @param {{production: string|null}|null} [o.reference] page « Mise à jour » : le dossier de la production (monté en lecture seule)
  * @param {string} [o.depot] dépôt GitHub du workflow de mise à jour
  * @param {string|null} [o.adresse] adresse publique du site (https://dev.<domaine>) ; sinon l'hôte de la requête
  * @param {string|null} [o.jetonFichier] fichier du jeton GitHub (permission Actions) ; sans lui, le workflow se lance à la main
+ * @param {string|{ valeurs: Function, valeur: Function, etat: Function, regler: Function }|null} [o.parametres] les paramètres communs aux deux sites (serveur/parametres.mjs,
+ *   docs/serveur.md, « Paramètres communs ») : le chemin de `parametres.json` (MAVERICK_PARAMETRES), relu quand il change ; en écriture seulement avec l'édition (site de dev) ; null : valeurs par défaut
  * @param {string|{ controler: Function, droit: Function, depot: Function, lire: Function }|null} [o.acces] la porte du site de dev (serveur/acces.mjs,
  *   docs/serveur.md, « Accès au site de dev », R310) : le fichier des clés (secrets/acces.json ; MAVERICK_ACCES_FICHIER), relu quand il change ; donné, le site de
  *   dev est FERMÉ (rien sans une session Discord de niveau MJ ou une clé, même sans fichier) ; null (tests) : aucune porte, tout est ouvert ; jamais lu sans
@@ -166,11 +172,15 @@ const inode = (chemin) => {
  * @param {{ migrations?: string|null, schema?: string|null }} [o.structure] la base source (fichier `source` dans `dossier` : serveur/base-source.mjs) : les
  *   migrations et le schema.sql appliqués sur place au démarrage (undefined : ceux de la livraison, _serveur/data/ ; tests). Une base source absente, refusée
  *   par l'essai, ou d'une autre structure que le schema.sql livré : la promesse est rejetée, le service ne démarre pas
+ * @param {false | { delai?: number, recalculer?: Function, ancrer?: Function, options?: object }} [o.apresInstallation] le recalcul puis l'ancrage après chaque
+ *   installation (serveur/apres-installation.mjs, R348 ; site de dev avec un `fichierVersion` seulement) : `delai` après l'ouverture (0 : aucun passage, les tests
+ *   appellent `passer`) ; false : rien
  */
 export async function demarrerService({ regles, dossier, hote = '127.0.0.1', port = 8787, intervalle = 15000, fichierVersion = null, edition = false,
-  reference = null, depot = 'Bravexier/MaverickCenter', adresse = null, jetonFichier = null, acces: reglageAcces = null, connexion: reglageConnexion = null, maintenance = null, paquets = null, versionParDefaut = 'développement',
+  reference = null, depot = 'Bravexier/MaverickCenter', adresse = null, jetonFichier = null, acces: reglageAcces = null, connexion: reglageConnexion = null, passerelle: avecPasserelle = false, maintenance = null, paquets = null, parametres: reglageParametres = null, versionParDefaut = 'développement',
   journal: ecouteur = null, journalDuService = null, relancer = () => process.exit(0), metriques: reglagesMetriques = {}, fetch: fetchDuClasseur = globalThis.fetch,
-  tipeee: reglagesTipeee = {}, attestation: reglagesAttestation = {}, essaiDeStructure: reglagesEssai = {}, atelier: reglagesAtelier = {}, structure: reglagesStructure = {} }) {
+  tipeee: reglagesTipeee = {}, attestation: reglagesAttestation = {}, essaiDeStructure: reglagesEssai = {}, atelier: reglagesAtelier = {}, structure: reglagesStructure = {},
+  apresInstallation: reglagesApres = {} }) {
   const lancementDuService = performance.now();
   // la production sert de référence à la page « Mise à jour » sauf si c'est la base de ce site même (lireReference compare les fichiers)
   const referenceDuSite = reference && typeof reference === 'object' ? { propre: regles, ...reference } : reference;
@@ -195,18 +205,41 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
       return { version: versionParDefaut, empreinte: null };
     }
   })();
+  // les paramètres communs aux deux sites (serveur/parametres.mjs) : un fichier de l'hôte, écrit par le site de dev, lu par les deux (relu quand il change)
+  const parametres = !reglageParametres ? null
+    : typeof reglageParametres === 'string' ? creerParametres({ fichier: reglageParametres, ecriture: Boolean(edition), journal }) : reglageParametres;
+  parametres?.valeurs?.();
+  // R363 : la taille maximale d'un portrait, lue à chaque enregistrement (lib/portrait.mjs ; 1 Ko = 1 000 caractères de la data URL)
+  brancherLaLimiteDePortrait(parametres ? () => parametres.valeur('taille_max_portrait_ko') * 1000 : null);
+  // R357 : le compte de la session lu en base à chaque requête (niveau, version des sessions) ; undefined tant que la base n'est pas ouverte (la session garde son cookie)
+  const compteDe = (u) => (etat.db ? lireLeCompteDeSession(etat.db, u) : undefined);
   // la connexion par Discord (serveur/discord.mjs, R310) : sur les deux instances ; le réglage est relu quand le fichier change, lu une fois ici pour que le démarrage le note
+  const dureeMaxJours = () => parametres?.valeur('duree_max_session_jours') ?? null;
   const connexion = !reglageConnexion ? null
-    : typeof reglageConnexion === 'string' ? creerConnexion({ fichier: reglageConnexion, journal, edition: Boolean(edition) })
+    : typeof reglageConnexion === 'string' ? creerConnexion({ fichier: reglageConnexion, journal, edition: Boolean(edition), compteDe, dureeMaxJours })
       : typeof reglageConnexion.commencer === 'function' ? reglageConnexion
-        : creerConnexion({ journal, edition: Boolean(edition), ...reglageConnexion });
+        : creerConnexion({ journal, edition: Boolean(edition), compteDe, dureeMaxJours, ...reglageConnexion });
   connexion?.lire?.();
+  // R357 : la passerelle Discord (serveur/passerelle-discord.mjs) : les rangs donnés ou retirés sur Discord s'écrivent aussitôt dans la base ; démarrée par index.mjs
+  // seulement (jamais dans les tests : aucun WebSocket vers Discord), sur les deux sites ; sans jeton de bot, un signal clair au journal
+  const passerelle = avecPasserelle && connexion?.lire ? creerPasserelle({
+    reglage: () => connexion.lire()?.reglage ?? null,
+    journal,
+    rappels: {
+      pret: () => Boolean(etat.db) && !gel.refus('POST', '/api/connexion/discord/retour/', { sansGeste: true }),
+      comptes: () => comptesDuServeur(etat.db),
+      regler: (discordId, niveau, profil) => reglerLeNiveauParDiscordId(etat.db, discordId, niveau, profil),
+      retirer: (discordId) => retirerDuServeur(etat.db, discordId),
+    },
+  }) : null;
   // la porte du site de dev (serveur/acces.mjs) : les clés se relisent quand le fichier change ; la session est celle de la connexion (le niveau de la porte est
   // celui du cookie). Une porte posée ferme le site ; sans elle (tests), tout est ouvert comme avant
   const acces = edition && reglageAcces
     ? (typeof reglageAcces === 'string' ? creerAcces({ fichier: reglageAcces, session: connexion ? (entetes) => connexion.session(entetes) : null, journal }) : reglageAcces)
     : null;
   acces?.lire?.();
+  // les limites de demandes par minute (serveur/limites.mjs, R359) : réglées par les paramètres communs, comptées par adresse de visiteur
+  const limites = creerLimites({ parametres, acces });
   // page « Mise à jour » (site de dev) : le jeton GitHub du serveur, relu à chaque appel (fichier monté dans le conteneur, jamais dans site/)
   const lireJeton = () => {
     if (!jetonFichier) return null;
@@ -333,6 +366,12 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
     base: () => etat.db, version: () => version.version, journal, evenement, ...(reglagesAtelier ?? {}),
   });
 
+  // après chaque installation (R348 : serveur/apres-installation.mjs, site de dev seulement) : le recalcul puis l'ancrage, une fois par version livrée ; sans
+  // version.json (service lancé hors livraison) il n'y a pas d'installation à suivre
+  const apresInstallation = reglagesApres === false || !edition || !fichierVersion ? null : creerApresInstallation({
+    dossier, base: () => etat.db, version: version.version, journal, acces, gel, source: estSource, ...(reglagesApres ?? {}),
+  });
+
   function fermer() {
     if (etat.db) {
       etat.db.close();
@@ -456,9 +495,7 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
       const db = baseMesuree();
       personnages = db?.prepare("SELECT count(*) AS n FROM personnage WHERE nature = 'pretire'").get().n ?? null;
       if (edition && db) {
-        // les conflits à résoudre seulement : un lot résolu sur /mise-a-jour/ garde ses lignes « conflit » comme trace (serveur/edition-conflits.mjs)
-        const conflits = compterLesConflits(db);
-        modifications = { en_attente: db.prepare("SELECT count(*) AS n FROM modification WHERE etat = 'en_attente'").get().n, conflit: conflits.modifications, lots_en_conflit: conflits.lots };
+        modifications = { en_attente: db.prepare("SELECT count(*) AS n FROM modification WHERE etat = 'en_attente'").get().n };
       }
     } catch {
       // base rouverte entre-temps : les comptes sont facultatifs
@@ -502,7 +539,9 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
     let annonce = edition ? annonceDuLancement(lancement, { instant }) : undefined;
     if (annonce !== undefined && maintenance) {
       try {
-        if (publierAnnonce(maintenance, annonce)) {
+        const etatPublie = lireAnnonce(maintenance)?.etat ?? null;
+        // l'annonce change aussi à chaque étape du run (barre de progression) : seul un changement d'état se note
+        if (publierAnnonce(maintenance, annonce) && (annonce?.etat ?? null) !== etatPublie) {
           journal(annonce ? `maintenance : annonce publiée (V${annonce.version_cible}, ${annonce.etat})` : 'maintenance : annonce retirée');
           evenement('maintenance', { detail: { action: annonce ? 'publiee' : 'retiree', version_cible: annonce?.version_cible ?? null, etat: annonce?.etat ?? null } });
         }
@@ -737,7 +776,7 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
           reponse = traiter({ methode: req.method ?? 'GET', chemin: url.pathname, recherche: url.search, entetes: entetesRevus(revue), corps: Buffer.concat(morceaux).toString('utf8'),
             signal: abandon.signal },
           { base: baseMesuree, etat: decrire, journal, journalDuService: memoire, edition: Boolean(edition), dossier, reference: referenceDuSite, depot, adresse, github, interrupteursGithub,
-            maintenance: maintenanceDemandee, metriques, evenement, classeur, tipeee, extrait, attestations: dossierDesAttestations, acces, connexion, essaiDeStructure, atelier, source: estSource,
+            maintenance: maintenanceDemandee, metriques, evenement, classeur, tipeee, extrait, attestations: dossierDesAttestations, acces, connexion, parametres, essaiDeStructure, atelier, source: estSource,
             bascule2: enBascule2, paquets, gel, codeDuService: () => ({ commit: typeof version.commit === 'string' ? version.commit : null, empreinte: version.empreinte ?? null }) });
         } finally {
           const mesureSql = sql.terminer();
@@ -758,6 +797,13 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
     req.on('end', () => {
       if (trop) return;
       if (mesure) mesure.tCorps = performance.now();
+      // R359 : l'excès d'un visiteur est refusé avant tout travail (la revérification du niveau parle à Discord)
+      const refus = sansEchec(() => limites.compter({ methode: req.method, chemin: String(req.url ?? '').split('?')[0], entetes: req.headers, adresse: req.socket?.remoteAddress }));
+      if (refus) {
+        if (refus.premiere) journal(`limite de demandes atteinte (${refus.classe}) : refus 429 jusqu'à la fin de la minute`, { categorie: 'http' });
+        envoyer({ statut: 429, corps: { erreur: MESSAGE_DE_LIMITE }, entetes: { 'Retry-After': String(refus.retry_apres) } });
+        return;
+      }
       let revue = null;
       try {
         revue = reverifierLaSession();
@@ -791,6 +837,8 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
   serviceOuvert = true;
   setImmediate(() => ombre?.demarrer());
   atelier?.demarrer();
+  passerelle?.demarrer();
+  apresInstallation?.demarrer();
   journal(`service des personnages ${version.version} : http://${hote}:${ecoute.port}/api/ (règles ${regles}, base ${chemin})${edition ? ' ; édition des règles OUVERTE (site de dev)' : ''}${maintenance ? ` ; annonce de maintenance : ${maintenance}` : ''}${metriques ? ` ; métriques : ${metriques.fichier}${metriques.pagesOuvertes ? '' : ' (pages vues fermées)'}` : ''}`);
   evenement('demarrage', {
     duree_ms: performance.now() - lancementDuService,
@@ -808,9 +856,11 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
     if (minuterie) clearInterval(minuterie);
     if (veilleDesDemandes) clearInterval(veilleDesDemandes);
     if (reattestation) clearInterval(reattestation);
+    passerelle?.arreter();
     essaiDeStructure?.arreter();
     const ombreFinie = ombre?.arreter();
     const atelierFini = atelier?.arreter();
+    apresInstallation?.arreter(); // pas attendu : un passage en cours peut durer des minutes ; coupé par la fermeture de la base, il recommence au démarrage suivant
     await new Promise((ok) => {
       serveur.close(() => ok());
       serveur.closeAllConnections?.();

@@ -27,7 +27,7 @@ function lire(texte) {
   return { data: parse(m[1]), corps: m[2] };
 }
 
-const page = (extra = {}) => ({ id: 'magies/x', type: 'magies', slug: 'x', titre: 'Magie "X"', resume: 'Un « résumé ».', donnees: null, corps_md: 'Texte.\n', statut: 'draft', origine: 'docs', aliases: [], tags: ['a', 'b'], sources: ['Source 1', 'https://exemple.org/x'], ...extra });
+const page = (extra = {}) => ({ id: 'magies/x', type: 'magies', slug: 'x', titre: 'Magie "X"', resume: 'Un « résumé ».', corps_md: 'Texte.\n', statut: 'draft', origine: 'docs', aliases: [], tags: ['a', 'b'], sources: ['Source 1', 'https://exemple.org/x'], ...extra });
 
 test('emettrePage : sous-ensemble YAML strict, ordre des clés, corps après une ligne vide', () => {
   assert.equal(
@@ -112,13 +112,23 @@ test('tags : le libellé d’un mot-clé, la clé d’un homonyme ; db:sync-page
   const base = new DatabaseSync(fichier);
   base.exec(`
     CREATE TABLE mot_cle (id INTEGER PRIMARY KEY, libelle TEXT NOT NULL, cle TEXT NOT NULL UNIQUE);
-    CREATE TABLE page (id TEXT PRIMARY KEY, type TEXT, slug TEXT, titre TEXT, resume TEXT, donnees TEXT, corps_md TEXT, statut TEXT, origine TEXT);
+    CREATE TABLE page (id TEXT PRIMARY KEY, type TEXT, slug TEXT, titre TEXT, resume TEXT, corps_md TEXT, statut TEXT, origine TEXT);
     CREATE TABLE page_tag (page_id TEXT, ordre INTEGER, tag_id INTEGER, PRIMARY KEY (page_id, ordre));
+    -- les tables dont le frontmatter d'une page est calculé (donneesDesPages), vides : une page de lore n'en tire rien
+    CREATE TABLE specialite (id TEXT, classe_id TEXT, rang INTEGER);
+    CREATE TABLE capacite (id TEXT, classe_id TEXT, ligne INTEGER, rang INTEGER);
+    CREATE VIEW v_capacite_exclusive AS SELECT id AS capacite_id, id AS autre_id FROM capacite WHERE 0;
+    CREATE TABLE magie (id TEXT, nom TEXT, ordre INTEGER);
+    CREATE TABLE magie_resistance (magie_id TEXT, sens TEXT, cible_type TEXT, rang INTEGER, cible_magie_id TEXT);
+    CREATE VIEW v_magie_incompatible AS SELECT id AS a, id AS b FROM magie WHERE 0;
+    CREATE TABLE race (id TEXT);
+    CREATE TABLE race_magie (race_id TEXT, magie_id TEXT, accessible INTEGER);
+    CREATE VIEW v_race_magie_innee (race_id, magie_id, rang, ordre, dans_la_liste) AS SELECT race_id, magie_id, 1, 1, 0 FROM race_magie WHERE 0;
     CREATE TABLE alias (page_id TEXT, ordre INTEGER, texte TEXT);
     CREATE TABLE source (id TEXT PRIMARY KEY, texte TEXT);
     CREATE TABLE page_source (page_id TEXT, ordre INTEGER, source_id TEXT);
     INSERT INTO mot_cle VALUES (1, 'Essai zq', 'essai-zq-race'), (2, 'Essai zq', 'essai-zq-classe'), (3, 'Autre zq', 'autre-zq');
-    INSERT INTO page VALUES ('lore/essai', 'lore', 'essai', 'Essai', NULL, NULL, 'x', 'canon', 'docs');
+    INSERT INTO page VALUES ('lore/essai', 'lore', 'essai', 'Essai', NULL, 'x', 'canon', 'docs');
     INSERT INTO page_tag VALUES ('lore/essai', 0, 2), ('lore/essai', 1, 3), ('lore/essai', 2, 1);
   `);
   const [page] = lirePages(base);

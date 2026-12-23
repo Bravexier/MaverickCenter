@@ -119,7 +119,7 @@ test('la clé de dépôt posée : la clé de lecture ne dépose plus (403 explic
   // la lecture, elle, reste ouverte à la clé de lecture et à la clé de dépôt
   ok(await m.appel('GET', LOTS, undefined, a.avecCle));
   ok(await m.appel('GET', LOTS, undefined, a.avecDepot()));
-  ok(await m.appel('GET', '/api/edition/journal/', undefined, a.avecDepot()));
+  ok(await m.appel('GET', '/api/edition/en-attente/', undefined, a.avecDepot()));
   // la clé de dépôt n'est pas une clé d'écriture : appliquer, refuser, annuler restent à une session Créateur, comme toute autre écriture
   const inconnu = '00000000-0000-4000-8000-000000000000';
   for (const [methode, chemin] of [['POST', adresse(inconnu, 'appliquer/')], ['POST', adresse(inconnu, 'refuser/')], ['POST', adresse(inconnu, 'annuler/')],

@@ -8,7 +8,8 @@ import packageInfo from '../../package.json';
 // porte du site de dev (`?erreur=niveau` : session de niveau trop bas ; sans erreur : pas de session, `?retour=<la page demandée>`). Sur le site de dev, Caddy la
 // sert SANS session (deploy/vps/Caddyfile, bloc `dev.` : /connexion/, /_astro/, favicon, icône et logo) : elle ne dépend d'aucune autre ressource fermée (pas
 // d'appel au service que `GET /api/moi/` et le lien de connexion, ouverts). Le texte est écrit à la construction ; src/scripts/compte.mjs choisit le message
-// de `?erreur=`, garde `retour` (chemin du site seulement) dans le bouton et propose de se déconnecter quand on est connecté. Hors de tout menu ; absente de la
+// de `?erreur=`, garde `retour` (chemin du site seulement) dans le bouton et propose de se déconnecter quand on est connecté. Hors de tout menu, et sans menu
+// (Base `sansMenu` : ses scripts, sous /js/, sont fermés sans session) ; absente de la
 // version portable (pas de service).
 const site = modeDuSite(process.env, packageInfo.version);
 const introduction = site.test
@@ -16,7 +17,7 @@ const introduction = site.test
   : 'La connexion se fait avec votre compte Discord et le serveur Discord du jeu.';
 ---
 
-<Base title="Connexion" description="Se connecter au site Maverick Center avec Discord.">
+<Base title="Connexion" description="Se connecter au site Maverick Center avec Discord." sansMenu>
   <section class="connexion" data-connexion-page>
     <h1>Connexion</h1>
     <p class="connexion__erreur" role="alert" data-connexion-erreur hidden></p>

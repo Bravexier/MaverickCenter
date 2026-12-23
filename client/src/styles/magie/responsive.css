@@ -1,5 +1,6 @@
 /* Tableaux transformés en cartes sur téléphone */
 @media (max-width: 44rem) {
+  .sorts colgroup { display: none; }
   .sorts thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .sorts, .sorts tbody.sort { display: block; }
   .sorts tbody.sort + tbody.sort { border-top: 1px solid var(--border); }
@@ -11,7 +12,6 @@
   .sorts .sort__detail:not([hidden]) { display: block; }
   .sorts .sort__detail > td { display: block; }
   .sort__cout, .sort__portee, .sort__zone { white-space: normal; }
-  .magie-hero { padding: 1.1rem 1rem 1.2rem; }
   .sort-detail { padding-inline: 0.8rem; }
 }
 .sorts .sort__detail[hidden] { display: none; }

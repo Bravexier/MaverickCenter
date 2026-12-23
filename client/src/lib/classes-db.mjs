@@ -1,20 +1,14 @@
 // Classes lues dans la base typée (tables classe, categorie_classe, specialite, capacite, vue v_capacite_exclusive, type_don, classe_maitrise_arme,
-// classe_maitrise_armure, classe_objet_depart, objet_depart, classe_annexe ; voir docs/sql/structure.md). Le gabarit des pages de classe
+// classe_maitrise_armure, classe_objet_depart, objet_depart, classe_annexe_entree ; voir docs/sql/structure.md). Le gabarit des pages de classe
 // (components/classes/ClassePage.astro) n'interprète aucun Markdown : il affiche ces lignes. Les « capacités » de la table `capacite` sont les DONS
 // de la classe (leur nom dans le jeu) ; leur disposition, choix compris, est celle de l'onglet (lib/classe-dons.mjs).
 // Node seulement (la base est ouverte par lib/donnees.mjs au build). Une requête par table, puis assemblage en mémoire.
 import { assemblerClasse } from './classe-assemblage.mjs';
 import { entreeAnnexe } from './classe-dons.mjs';
+import { entreesDeLAnnexe, lignesDeLAnnexe } from './classe-annexe.mjs';
 import { blocsDeTexte } from './sort-format.mjs';
-import { avecLeursBalises } from './mots-cles-balises.mjs';
 
 const apres = (id, separateur) => id.slice(id.indexOf(separateur) + separateur.length);
-/** Les emplacements de l'inventaire ([[{ texte, … }]]) dont chaque texte reprend les balises du glossaire que la cellule `brut` écrit. */
-const inventaireAvecBalises = (brut, emplacements) => {
-  const textes = avecLeursBalises(String(brut ?? ''), emplacements.flat().map((o) => o.texte));
-  let i = 0;
-  return emplacements.map((options) => options.map((o) => ({ ...o, texte: textes[i++] })));
-};
 const regrouper = (rows, cle) => {
   const m = new Map();
   for (const r of rows) {
@@ -57,13 +51,7 @@ export function chargerClasses(db) {
     ),
     'classe_id',
   );
-  const annexes = regrouper(
-    all(
-      `SELECT a.classe_id, a.rang, a.libelle, a.texte, m.id AS magie_id, m.nom AS magie
-       FROM classe_annexe a LEFT JOIN magie m ON m.id = a.magie_id ORDER BY a.classe_id, a.rang`,
-    ),
-    'classe_id',
-  );
+  const annexes = regrouper(lignesDeLAnnexe(entreesDeLAnnexe(db)), 'classe_id');
   // Classe raciale : la classe « Hybride Animal » qui porte le nom d'une race (même règle que lib/race-kinds.mjs et lib/races-db.mjs)
   const races = new Map(all('SELECT id, nom FROM race').map((r) => [apres(r.id, '/'), r]));
 
@@ -89,15 +77,14 @@ export function chargerClasses(db) {
       ],
       maitriseArme: (armes.get(c.id) ?? []).map((a) => a.brut),
       maitriseArmure: (armures.get(c.id) ?? []).map((a) => a.brut),
-      // inventaire de départ : un emplacement par objet de la cellule ; « A OU B » = deux options du même emplacement ; chaque texte avec les balises du
-      // glossaire que la cellule écrit (classe_objet_depart.texte est lu sans elles : lib/mots-cles-balises.mjs#avecLeursBalises, comme le rendu « inventaire »)
-      inventaire: inventaireAvecBalises(c.inventaire_depart, [...regrouper(objets.get(c.id) ?? [], 'rang').values()].map((options) =>
+      // inventaire de départ : un emplacement par objet de la cellule ; « A OU B » = deux options du même emplacement (classe_objet_depart, la seule source :
+      // 0168, R366 ; le texte de la cellule se rend de ces lignes, vue v_classe_depart)
+      inventaire: [...regrouper(objets.get(c.id) ?? [], 'rang').values()].map((options) =>
         options.map((o) => ({ texte: o.texte, objet: o.objet, description: o.description })),
-      )),
+      ),
       armeDepart: c.arme_depart,
       armureDepart: c.armure_depart,
       aSavoir: blocsDeTexte(c.chose_a_savoir),
-      aSavoirLien: c.chose_a_savoir_lien,
       descriptionTitre: c.description_titre,
       description: blocsDeTexte(c.description),
       remarque: blocsDeTexte(c.remarque),
@@ -107,7 +94,7 @@ export function chargerClasses(db) {
       annexe: (annexes.get(c.id) ?? []).map((a) => ({
         rang: a.rang,
         libelle: a.libelle,
-        magie: a.magie_id ? { id: a.magie_id, nom: a.magie } : null,
+        magie: { id: a.magie_id, nom: a.magie },
         entrees: lignes(a.texte).map(entreeAnnexe),
       })),
       race: race ? { id: race.id, nom: race.nom } : null,

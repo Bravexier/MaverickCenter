@@ -4,17 +4,20 @@ Demande du propriétaire (2026-10-11) : « Je veux créer la page du Bestiaire (
 menu de recherche et filtre. On peut choisir filtrer plusieurs champs » ; « Les créatures invoquées doivent être dans une catégorie à part car ils ne
 fonctionnent pas tout à fait pareillement ».
 
+
 ## La page
 
 Deux onglets (`components/Onglets.astro`), chacun avec son tableau, sa recherche et ses filtres (`components/bestiaire/`, CSS `styles/bestiaire/bestiaire.css`
 et `carte.css` — la carte d'un monstre ou d'une créature invoquée, partagée avec les pages de magie —, insérés en `?raw`, script `src/scripts/bestiaire.mjs`, logique pure `lib/bestiaire-filtres.mjs`, lignes `lib/bestiaire-db.mjs`) :
 
-- **Monstres** : les cartes du Google Doc « Bestiaire 2.0 » (une ligne par carte : ennemi simple, mini-boss, boss ; une ligne par espèce qui n'a pas encore
-  de carte). Demande du propriétaire : « Le tableau est trop large […] Le tableau devrait n'avoir que le nom / l'espèce / les EP / la catégorie, le type,
+- **Monstres** : les cartes du Google Doc « Bestiaire 2.0 », **une ligne par espèce** (une seule pour un groupe : les Ottar) et sa **fiche** (voir « Fiche
+  d'une espèce » plus bas). Demande du propriétaire : « Le tableau est trop large […] Le tableau devrait n'avoir que le nom / l'espèce / les EP / la catégorie, le type,
   le lieu. Le reste est dans le détail. Une carte qui s'ouvrira à côté du tableau avec en plus un encart pour un portrait (placeholder du logo en
   attendant) », puis : « Le tableau est encore trop large. J'aimerai du 50/50 avec la tuile du monstre choisi. J'aimerai les colonnes suivantes dans cet
   ordre : Espèce | NOM | Type | Catégorie | EP | Lieux ». Six colonnes, donc, dans cet ordre (le nom reste l'en-tête de la ligne, et la première colonne
-  reste visible quand le tableau défile en largeur) ; tableau et carte se partagent la largeur à parts égales. La ligne et sa carte sont rendues par
+  reste visible quand le tableau défile en largeur) ; tableau et carte se partagent la largeur à parts égales. Puis (2026-12-19) : « dans le tableau, on a
+  une ligne pour chaque espèce, on retire la colonne "nom" et la colonne "espèce" devient "nom" » : cinq colonnes, **Nom | Type | Catégorie | EP | Lieux**
+  (Nom : le nom de l'espèce, ou du groupe ; Catégorie : une pastille par catégorie qui a une carte ; EP : l'échelle de l'espèce). La ligne et sa fiche sont rendues par
   `lib/bestiaire-rendu.mjs` (le même HTML pour la page construite et pour le mode modification). Au-dessus, replié : les règles des échelles de
   puissance (voir plus bas). Le glossaire du butin n'est plus affiché (demande du propriétaire : « Tu peux aussi retirer le glossaire du butin, on le
   mettra ailleurs ») : ses définitions sont les infobulles des cases de butin des cartes.
@@ -254,11 +257,12 @@ description était auparavant perdue dans la mauvaise fiche (aujourd'hui supprim
 « Ottar (explication) » (`TITRE_GROUPE`), ses espèces sont celles qui le suivent et dont le nom le contient. Aucun identifiant ni aucune adresse ne
 change, rien n'est déduit pour les Ottar sans carte (ils restent des espèces sans carte de combat). Sur le site :
 
-- la colonne Espèce et son filtre disent « Ottar » pour les 22 lignes (une seule option ; le compte des espèces le compte une fois) ;
+- une seule ligne « Ottar » dans le tableau, et une seule option dans le filtre Nom ; sa fiche commence par la liste des 22 Ottar (demande du propriétaire
+  du 2026-12-19 : « dans sa fiche choisir parmi la liste des différents Ottar »), le Presque-Ottar d'abord (le lien de la ligne mène à sa page) ;
 - l'en-tête d'une carte : « Ottar (EP1 - 10) » sous le nom ; sous les tags, la « Description » repliée : celle de l'espèce Ottar, puis, à la ligne, celle
   de l'Ottar lui-même (décision R65) ;
 - plus bas, la section de l'Ottar lui-même s'il a autre chose (les quinze tableaux du Presque-Ottar) ;
-- la page d'un Ottar liste les 21 autres en « Même espèce » ;
+- sur la page d'un Ottar, la même liste mène aux pages des autres ;
 - en mode modification, le nom et la description du groupe se modifient (dans la carte de chacun de ses Ottar) ; une espèce créée sur le site se range
   sous un groupe dès sa création (« + Ajouter une espèce », champ « Rangée sous l'espèce » : un nouvel Ottar), puis son appartenance ne change plus
   (migration) ; une espèce créée au nom du groupe a un autre identifiant (`monstres/ottar-2`) et compte à part.
@@ -270,15 +274,65 @@ générales en encart ; un tableau des attributs moyens et de l'expérience reç
 (`#ep-6`) ; puis les règles par échelle, choisies au curseur (`#regles-ep-6` ouvre les règles sur l'EP 6) : « Règle carac/comp » et « Dégâts moyens »,
 chaque paragraphe du doc en ligne de liste, au texte identique, les nombres en gras. Sans JavaScript, les dix échelles se suivent.
 
+## Cartes chargées à la demande
+
+Demande du propriétaire : « La page de bestiaire me semble anormalement lente. […] revoir ça pour ne charger que la liste et changer la carte du monstre
+qu'à l'affichage de sa carte et à la sélection ». La page n'embarque que les tableaux, les filtres, les règles des EP et les bulles du butin ; chaque carte
+(monstres et invoquées) n'y est qu'une **coquille** (`lib/bestiaire-fragments.mjs#htmlDeCoquille` : même identifiant `carte-…`, même classe `bcarte`,
+`data-fragment`).
+
+- **Publication** (au build, `pages/bestiaire/cartes/`) : `bestiaire/cartes/<ancre>.json` (`{ html }` : la carte, mots-clés rendus, leurs bulles à la suite)
+  et `bestiaire/cartes/recherche.json` (le texte de chaque carte, sans `data-hors-recherche`). Le HTML des cartes vient de
+  `components/bestiaire/rendu-des-cartes.ts` (`htmlDeFiche`, `CarteInvoquee.astro`). Ce sont des fichiers du site : mêmes règles d'accès que les pages.
+- **Ouverture** (`src/scripts/bestiaire.mjs`) : le contenu est demandé à la première ouverture (clic, ancre, retour arrière) puis gardé. En attendant, la
+  coquille dit « Chargement de la carte… » ; en cas d'échec, « Réessayer ». Un contenu qui arrive après une autre ouverture ou une fermeture n'est pas montré.
+- **Recherche** : le fichier du texte est demandé à la première recherche (saisie, ou `q` dans l'adresse) ; une carte déjà chargée donne son texte courant.
+  S'il manque, la recherche ne porte que sur le tableau, et le dit.
+- **Mode modification** : avant d'être montrée, une carte chargée reçoit les lignes en attente et celles enregistrées dans la session
+  (`bestiaire:carte-chargee`, `src/scripts/edition/bestiaire.mjs#preparerLaCarte`) ; si cela échoue, elle n'est pas montrée. La recherche d'une carte pas
+  encore chargée porte sur son texte de la construction.
+- **Sans JavaScript**, le lien d'une carte mène à sa coquille, qui renvoie à la page du monstre ou de la créature. La **version portable**
+  (`tools/build-artifact.mjs`) garde les cartes entières dans la page, sans requête.
+
+## Fiche d'une espèce
+
+Demande du propriétaire (2026-12-19) : « On a toujours 3 catégories Ennemi simple, mini boss et boss. Il serait mieux de regrouper les fiches et de pouvoir
+avoir 3 boutons pour changer la fiche d'une catégorie à l'autre, à la manière dont sont faits les ennemis avec une échelle de puissance variable. » Choix du
+propriétaire : trois boutons, et une liste sous le bouton d'une catégorie qui a plusieurs cartes (le Darvask a trois ennemis simples) ; une seule fiche
+fusionnée par espèce, où ce qui est propre à une carte porte sa carte, comme les valeurs par EP (conception :
+`docs/superpowers/specs/2026-12-19-bestiaire-fiche-par-espece-design.md`).
+
+- `lib/bestiaire-fiches.mjs#fichesDeMonstres` regroupe les lignes en fiches (une par espèce, une par groupe ; une sous-fiche par espèce) ; les cartes
+  d'une espèce sont ses variantes, numérotées de 1 à 3 dans l'ordre du doc. Une espèce sans carte a une fiche, ses trois boutons désactivés.
+- `lib/bestiaire-rendu.mjs#htmlDeFiche` écrit toute la fiche (son fichier, voir « Cartes chargées à la demande ») : le titre, la catégorie, les portraits, les descriptions de créature, le curseur
+  d'échelle et chaque rubrique ont un morceau par carte (`data-variantes="n"`), une rubrique qu'ont plusieurs cartes n'a qu'un intitulé. La sous-fiche
+  porte la carte montrée (`data-variante`) ; `styles/bestiaire/bestiaire.css` cache le reste, à l'écran comme à l'impression. Dans la version
+  portable sans JavaScript et sur la page d'un monstre, toutes les cartes (et toutes les espèces d'un groupe) se suivent, chaque valeur annoncée par le nom de sa carte. Sur un petit écran, la ligne mène à la page
+  de la carte de la catégorie cochée seule dans le filtre (`data-pages`).
+- Carte montrée à l'ouverture (`lib/bestiaire-filtres.mjs#varianteParDefaut`) : la catégorie cochée seule dans le filtre, sinon l'ennemi simple, sinon la
+  première carte. Une ancienne adresse de carte (`#monstre-…`) ouvre sa fiche sur cette carte (`data-ancres` de la ligne).
+- La page d'un monstre reste une par carte (et par espèce sans carte) : la fiche de son espèce, cette carte montrée ; boutons et listes mènent aux
+  pages des autres cartes.
+- Mode modification : toute la fiche ouverte passe en saisie (toutes ses cartes) ; le service rend une fiche entière (`POST /api/edition/bestiaire/`,
+  `connues` : `[{ id, empreinte }]`, `lib/bestiaire-fiches.mjs#empreinteDeFiche`) : une carte créée, supprimée ou changée de catégorie refait sa fiche.
+
 ## Modifier le bestiaire (site de dev)
+
+**Rubriques rendues depuis les valeurs (R421, R366 appliqué « prudemment »).** Pour `attributs` (« Santé : N Chakra : N Barrière : N »), `vitesse`
+(« N cases sol / N cases nage », « case » seulement pour 1) et `caracteristiques` (« F : N / P : N / V : N / S : N / I : N / A : N »), les valeurs
+typées (`monstre.sante`, `chakra`, `barriere`, `vitesse_sol`, `vitesse_nage`, `monstre_caracteristique.valeur`) font foi quand la carte en a, et le texte
+s'en déduit (`lib/monstre-rubriques-valeurs.mjs`, lu par `bestiaire-db.mjs#chargerMonstres`). Un texte modifié est ramené à l'écriture de ses valeurs
+(`suivreLaCarte`) ; une valeur écrite refait le texte de sa rubrique ; une carte qui écrit la rubrique par échelle (valeurs NULL, ou moins de six
+caractéristiques) reste du texte : la valeur y est refusée. Mesure : `docs/sql/bestiaire-rubriques-depuis-valeurs.md`. Les autres rubriques restent du texte.
 
 Demande du propriétaire : « Exactement comme pour les pages des règles les pages du codex doivent pouvoir être modifiées aussi. Cela inclut donc le
 Bestiaire, ainsi que la possibilité de créer / modifier / supprimer un monstre ». Sur le site de dev, en mode modification (le crayon,
 `docs/serveur.md`, « Édition ») :
 
 - **Modifier** : les champs de la **carte ouverte** deviennent des saisies (`data-ed-sur-demande` : une carte à la fois, il y en a plus de 300 dans la
-  page ; `src/scripts/edition/bestiaire.mjs`) : nom, catégorie, type, alignement, échelle, « varie selon l'échelle », le texte de chaque rubrique ; de
-  l'espèce : nom, échelle(s), description, lieu de rencontre, complément, texte des blocs ; le texte d'une case de butin ; et chaque capacité (voir
+  page ; `src/scripts/edition/bestiaire.mjs`) : nom, catégorie, la description de la créature, le texte de chaque rubrique ; de
+  l'espèce : nom, échelle(s), type, alignement, « varie selon l'échelle » (R377 : une carte n'a que ce que dit son espèce ; les cartes d'une espèce les
+  affichent et les suivent), description, lieu de rencontre, complément, texte des blocs ; le texte d'une case de butin ; et chaque capacité (voir
   « Capacités communes et gabarits ») : sous sa tuile, le nom et la description de sa capacité commune (« elle change pour tous » : toutes les cartes
   qui l'ont suivent), son préfixe, la liste de sorts d'un « Lanceur de sorts », un curseur par valeur « {N} » (la valeur de cette carte ; le bouton
   « valeur commune » y revient) et « Retirer cette capacité » ; « + Ajouter une capacité » (une capacité commune existante, ou une nouvelle), enregistré
@@ -291,10 +345,11 @@ Bestiaire, ainsi que la possibilité de créer / modifier / supprimer un monstre
   suite ; la carte du monstre créé s'ouvre, avec les rubriques de la plupart des cartes du doc, vides (`GABARIT_DE_CARTE` : santé, chakra et barrière sur
   une ligne, dégâts, défense, vitesse, caractéristiques, compétences, vulnérabilités, résistances, immunités, capacités, tactique). Une espèce se range à
   la fin du doc ; elle a sa ligne jusqu'à sa première carte.
-- **Supprimer** : un bouton sur chaque ligne : une carte (avec tout son texte et ses valeurs typées ; son espèce reste, avec une ligne à elle si c'était sa
-  dernière carte), ou une espèce sans carte (avec ses lieux, ses blocs et son butin). Une espèce qui a encore des cartes ne se supprime pas.
+- **Supprimer** : dans la fiche ouverte, sous les boutons de catégorie, « Supprimer cette carte » (la carte montrée, avec tout son texte et ses valeurs
+  typées ; son espèce reste, sans carte si c'était sa dernière), ou « Supprimer cette espèce » pour une espèce sans carte (avec ses lieux, ses blocs et
+  son butin). Une espèce qui a encore des cartes ne se supprime pas.
 - **Portrait** (demande du propriétaire : « En mode édition, il sera possible d'enregistrer le portrait de la même manière que dans la feuille de
-  personnage ») : sous le cadre de la carte ouverte, « Choisir une image » (puis « Changer »), « Recadrer » et ✕. Comme sur la fiche
+  personnage ») : sous le cadre de la carte ouverte, « Choisir une image » (puis « Changer »), « Modifier » et ✕ ; le dialogue demande aussi l'auteur de l'image (artiste ou IA, R447), envoyé avec le même lot, et son badge s'affiche sous les boutons. Comme sur la fiche
   (`src/scripts/portrait.mjs`, partagé) : l'image est réduite (600 000 pixels au plus, WebP ou JPEG sous 700 000 caractères), puis recadrée dans un
   dialogue (glisser, flèches, molette ou curseur de zoom) ; on garde l'image et son cadrage (centre du carré et zoom, de 1 à 4 : on peut recadrer plus
   tard). Le portrait s'**enregistre tout de suite**, seul dans son lot (une image fait jusqu'à 700 000 caractères, une requête au plus 1 Mio) ; ✕ le
@@ -340,11 +395,11 @@ que chaque ligne de texte gardée est écrite dans le doc.
 
 - `monstre_regle` (4 règles générales), `monstre_echelle` (EP 1 à 10 : règles de caractéristiques, dégâts moyens, attributs et expérience) ;
 - `monstre_groupe` (un groupe d'espèces, « Ottar », titre « Ottar (explication) » : décision R64, migration 0042) ;
-- `monstre_espece` (144 titres « Nom (EPx) », dont les 22 du groupe Ottar), `monstre_espece_lieu`, `monstre_espece_bloc` (les 15 tableaux par magie du Presque-Ottar),
+- `monstre_espece` (144 titres « Nom (EPx) », dont les 22 du groupe Ottar), `monstre_espece_lieu` (le lieu cite le vocabulaire `lieu`, migration 0171 ; écriture d’origine à part si elle diffère), `monstre_espece_bloc` (les 15 tableaux par magie du Presque-Ottar),
   `monstre_butin` (tableaux « Score (3d100) ») et `monstre_butin_objet` (glossaire, 102 objets : les infobulles des cases de butin) ;
 - `monstre` (311 cartes) et le détail de chaque carte : `monstre_rubrique` (tout son texte, rubrique par rubrique, sauf ses capacités : la rubrique
-  « Capacité(s) » n'est plus qu'un repère), `monstre_caracteristique`, `monstre_attaque`, `monstre_capacite` (la place de chaque capacité commune sur la
-  carte) et `monstre_capacite_valeur` (ses valeurs propres), `monstre_defense` ;
+  « Capacité(s) » n'est plus qu'un repère), `monstre_caracteristique`, `monstre_attaque` (`id` = `<monstre_id>#attaque:<rang>`), `monstre_capacite` (la place de chaque capacité commune sur la
+  carte ; `id` = `<monstre_id>#capacite:<rang>`, migration 0154) et `monstre_capacite_valeur` (ses valeurs propres, par `capacite_id` et `numero`), `monstre_defense` ;
 - `monstre_capacite_commune` (469 capacités communes, rangées par le registre `tools/bestiaire/capacites.json` : décisions R66 à R69, migration
   `0044-capacites-communes`).
 
@@ -383,7 +438,7 @@ L'index « Ennemi par EP » de l'introduction n'est pas repris : il ne liste que
 
 ## Questions au propriétaire
 
-1. **« Golem de corail » est écrit deux fois** (lignes 12652 et 12934 de l'export), avec une description un peu différente et des compétences à +15 %
+1. **Tranché (R471, document lu le 2026-12-23 : un seul, à +15 %).** « Golem de corail » était écrit deux fois (lignes 12652 et 12934 de l'export), avec une description un peu différente et des compétences à +15 %
    dans l'une, +10 % dans l'autre. Les deux sont gardés (`monstres/golem-de-corail` et `monstres/golem-de-corail-2`) : lequel fait foi ? En attente.
 2. ~~**« Hallebarde amochée »** a une carte nommée « CUIRASSE ABÎMÉ » (ligne 18857), comme l'espèce « Cuirasse abîmée » : copier-coller à corriger ?~~
    **Tranché** (décision R209 (4), « Oublie de modification de nom dans la carte ») : la carte s'appelle « Hallebarde amochée » (`nom_brut`
@@ -396,7 +451,7 @@ L'index « Ennemi par EP » de l'introduction n'est pas repris : il ne liste que
 4. Les monstres n'ont pas de page à eux (une ligne et sa carte dans le tableau) : en faut-il une, comme les créatures invoquées ?
 5. Les **créatures invoquées** ne se modifient pas encore depuis le bestiaire (elles viennent des sorts du classeur « Invocation ») : faut-il les ouvrir
    aussi au mode modification ?
-6. **Blob blanc** : sa ligne 61-100 donne « Gelée coco » (la gelée supérieure du Blob transparent ; son mini-boss est pourtant le Blob pêche), la
+6. **Tranché pour la description et le lieu (R471, document lu le 2026-12-23).** Blob blanc : sa ligne 61-100 donne « Gelée coco » (la gelée supérieure du Blob transparent ; son mini-boss est pourtant le Blob pêche), la
    définition « Gelée pêche » dit « Chair supérieure de blob transparent », et sa description est mot pour mot celle du Blob transparent : copier-coller ?
    Réponse : « Possible… » (2026-10-14) ; rien n'est changé tant que le texte à écrire (« Gelée pêche », « blob blanc », quelle description) n'est pas donné :
    la description reste à fournir.

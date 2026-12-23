@@ -24,7 +24,8 @@
 // de 1 devenue 5 quand la classe écrit aussi « classe 1 à 5 »), des nombres permutés, un ajout fait de mots que la ligne contient déjà. « 0 écart » dit
 // que tout le classeur est dans la base et réciproquement, pas que chaque colonne vient de sa case. Pour une MISE À JOUR, le contrôle est le diff des
 // instantanés : `--avant <ancien instantané>` liste chaque cellule changée et les lignes qui la citent (`changements`).
-// 3. Notes et fils de commentaires : les mêmes dans le classeur et dans `note_cellule` (état d'import).
+// 3. Notes et fils de commentaires : chacun du classeur est dans la colonne `remarque` d'une ligne qui cite sa cellule, ou dans `commentaire_orphelin` (état
+//    d'import) ; la table `note_cellule` est retirée (R370) : le rapprochement ne la lit plus.
 // Une colonne modifiée par le site ET dont la cellule a changé dans le classeur est un CONFLIT : présenté avec les deux valeurs, jamais tranché ici ; la
 // décision du propriétaire s'inscrit dans le registre (`conflits`). Le rapport range les écarts ; il ne corrige rien et ne déduit rien. Les valeurs du
 // classeur sont des données : jamais exécutées.
@@ -52,10 +53,9 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { historiqueSite } from '../../client/src/lib/historique-site.mjs';
 import { texteSansBalises } from '../../client/src/lib/mots-cles-balises.mjs';
-import { dossierDesExports, dossiersDesMigrations } from './dossier-des-exports.mjs';
+import { dossierDesExportsDonne, dossiersDesMigrations } from './dossier-des-exports.mjs';
 
 const RACINE = resolve(fileURLToPath(new URL('../../', import.meta.url)));
-const REGISTRE_DES_CLASSEURS = resolve(dossierDesExports(RACINE), 'classeurs', 'registre.json');
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // Fonctions pures (exportées pour les tests)
@@ -350,9 +350,10 @@ export function rapprocher(db, {
   const copies = existsSync(cheminCopies) ? (JSON.parse(readFileSync(cheminCopies, 'utf8')).copies ?? []).filter((c) => c.avant && c.apres) : [];
   // Corrections héritées : une ligne tirée d'un texte déjà corrigé porte les corrections de ce texte (0003.sql a corrigé les notes et extraits d'un sort
   // avec lui, 0004 a lu les NM dans le texte corrigé, les tables de 0007 viennent du Markdown corrigé des pages) : celles des lignes qu'elle cite par
-  // clé étrangère, de l'entité d'une note (`entite_table`, `entite_id`), et de sa page (`page_entite`, `page_id`, ou une colonne qui vaut l'identifiant
+  // clé étrangère, de l'entité d'une note (`entite_table`, `entite_id`), et de sa page (`v_page_entite`, `page_id`, ou une colonne qui vaut l'identifiant
   // d'une page corrigée : `race_id`).
-  const pageDeLEntite = new Map(db.prepare('SELECT entite_table, entite_id, page_id FROM page_entite').all().map((p) => [`${p.entite_table}|${p.entite_id}`, p.page_id]));
+  // Lue par la vue v_page_entite (la table page_entite est retirée : migration 0159).
+  const pageDeLEntite = new Map(db.prepare(`SELECT entite_table, entite_id, page_id FROM v_page_entite`).all().map((p) => [`${p.entite_table}|${p.entite_id}`, p.page_id]));
   const clesEtrangeres = new Map();
   const etrangeresDe = (table) => {
     if (!clesEtrangeres.has(table)) {
@@ -429,7 +430,7 @@ export function rapprocher(db, {
     const enumeree = (col) => !col.endsWith('_brut') && new RegExp(avant(col), 'i').test(t.sql);
     const booleen = (col) => new RegExp(`${avant(col)}\\s*[01]\\s*(?:,\\s*[01]\\s*)?\\)\\s*\\)`, 'i').test(t.sql);   // IN (0, 1), IN (1)
     const compare = (c) => !META.has(t.name) && !derivee.has(`${t.name}.${c.name}`);
-    const textes = colonnes.filter((c) => compare(c) && /TEXT/i.test(c.type) && !EXCLUES.test(c.name) && !enumeree(c.name) && !(t.name === 'note_cellule' && c.name !== 'texte'));
+    const textes = colonnes.filter((c) => compare(c) && /TEXT/i.test(c.type) && !EXCLUES.test(c.name) && !enumeree(c.name));
     // Une colonne typée qui a sa `*_brut` sœur se contrôle par elle quand elle est remplie (la fidélité typé <-> brut est l'affaire des tests de découpage).
     const parSonBrut = new Set(colonnes.filter((c) => colonnes.some((b) => b.name === `${c.name}_brut`)).map((c) => c.name));
     // Une position : nom de position, ou colonne qu'un CHECK égale au rang (`etat_stade.stade`, tiré de l'en-tête « Stade N »).
@@ -586,22 +587,16 @@ export function rapprocher(db, {
     }
   }
 
-  // Notes et fils de commentaires : chacun dans note_cellule (état d'import, plage qui le contient, même texte), et inversement. Ne comptent pas : les
-  // réponses automatiques d'un fil (« Marquée comme fermée », « Rouverte » : des événements, tools/sheets/magies.py#STATUS_REPLIES), un fil qui redit la
-  // note de sa cellule ou un fil précédent (une seule ligne à l'import), un commentaire que le registre déclare non importé (`commentaires`).
-  const notesBase = [...h.lignesDImport('note_cellule'), ...h.lignesDImport('commentaire_orphelin').map((n) => ({ ...n, entite_table: 'commentaire_orphelin', entite_id: n.id, rang: n.occurrence }))]
+  // Notes et fils de commentaires : chacun dans la colonne `remarque` d'une ligne qui cite sa cellule, ou dans `commentaire_orphelin` (état d'import, plage qui
+  // le contient, même texte), et inversement pour les commentaires orphelins. Ne comptent pas : les réponses automatiques d'un fil (« Marquée comme fermée »,
+  // « Rouverte » : des événements, tools/sheets/magies.py#STATUS_REPLIES), un fil qui redit la note de sa cellule ou un fil précédent (une seule ligne à
+  // l'import), un commentaire que le registre déclare non importé (`commentaires`). La table `note_cellule` n'existe plus (R370) : elle n'est pas lue.
+  const notesBase = h.lignesDImport('commentaire_orphelin').map((n) => ({ ...n, entite_table: 'commentaire_orphelin', entite_id: n.id, rang: n.occurrence }))
     .filter((n) => n.nature !== 'evenement')
     .map((n) => ({ ...n, cites: citeCeClasseur(n.source_ref).filter((x) => x.plages.length) })).filter((n) => n.cites.length);
   const retrouvees = new Set();
   const idNote = (n) => `${n.entite_table}|${n.entite_id}|${n.rang}`;
-  // Une note de la base, ses corrections défaites : les siennes, et celles de son entité dont l'écriture d'origine se lit dans le commentaire du
-  // classeur (0003.sql a corrigé des notes avec leur sort ; une correction du sort que la note n'a pas reçue ne se défait pas).
-  const lecturesDeNote = (nb, texteNote) => {
-    const propres = corrections.get(cleK('note_cellule', { entite_table: nb.entite_table, entite_id: nb.entite_id, rang: nb.rang }, 'texte')) ?? [];
-    const cible = comparable(texteNote);
-    const heritees = enComparable(correctionsHeritees('note_cellule', nb)).filter((c) => c.avant && cible.includes(c.avant));
-    return new Set([sansCorrections(nb.texte, propres), sansCorrections(comparable(nb.texte), enComparable(propres), heritees)].map(comparable));
-  };
+  const lecturesDeNote = (nb) => new Set([comparable(nb.texte)]);
   const EVENEMENTS_DE_FIL = new Set(['Marquée comme fermée', 'Rouverte']);
   const nonImportes = commentaires.map((c) => ({ onglet: cleDeNom(c.onglet), adresse: adresse(c.cellule), texte: comparable(c.texte), cle: JSON.stringify(c) }));
   for (const o of onglets.values()) {
@@ -617,11 +612,11 @@ export function rapprocher(db, {
         if (declare) { R.notes.declares += 1; R.notes.declaresVus.add(declare.cle); continue; }
         const n = notesBase.find((nb) => !retrouvees.has(idNote(nb))
           && nb.cites.some((ci) => ce.onglet(ci.onglet) === o && ci.plages.some((p) => dans(x, p)))
-          && lecturesDeNote(nb, texteNote).has(cible));
+          && lecturesDeNote(nb).has(cible));
         if (n) { retrouvees.add(idNote(n)); continue; }
-        // Un commentaire recopié dans la colonne `commentaire` d'une ligne qui cite la cellule (mode_hyper_effet).
-        const enColonne = (o.citees.get(`${x.r}:${x.c}`) ?? []).some((c) => typeof c.ligne.commentaire === 'string'
-          && [c.ligne.commentaire, sansCorrections(c.ligne.commentaire, corrections.get(cleK(c.table, c.cleLigne, 'commentaire')) ?? [])].map(comparable).includes(cible));
+        // Un commentaire recopié dans la colonne `remarque` d'une ligne qui cite la cellule (mode_hyper_lecture).
+        const enColonne = (o.citees.get(`${x.r}:${x.c}`) ?? []).some((c) => typeof c.ligne.remarque === 'string'
+          && [c.ligne.remarque, sansCorrections(c.ligne.remarque, corrections.get(cleK(c.table, c.cleLigne, 'remarque')) ?? [])].map(comparable).includes(cible));
         if (!enColonne && !redite) R.notes.manquantes.push({ cellule: `${o.nom}!${enA1(x)}`, note: cible.slice(0, 160) });
       }
     }
@@ -666,6 +661,7 @@ export function rapprocher(db, {
 
   // Classeur -> base : cellules non citées ; mots d'une cellule citée absents des lignes qui la citent.
   const vocabulaires = new Map();
+  const departDeClasse = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'v_classe_depart'").get() ? db.prepare('SELECT * FROM v_classe_depart WHERE classe_id = ?') : null;
   const vocabulaireDe = (cite) => {
     const k = cleK(cite.table, cite.cleLigne, '');
     if (!vocabulaires.has(k)) {
@@ -673,6 +669,10 @@ export function rapprocher(db, {
       for (const f of etrangeresDe(cite.table)) if (cite.ligne[f.de] !== null && cite.ligne[f.de] !== undefined) valeurs.push(...libellesDe(f.table, f.vers, cite.ligne[f.de]));
       // Un conflit tranché par le propriétaire : la valeur qu'il a retenue (celle du classeur qu'il a vue, ou la valeur actuelle de la base).
       for (const d of conflits.filter((c) => cleK(c.table, cleDeCorrection(c), '') === k)) valeurs.push(d.garder === 'site' ? d.valeur_classeur : cite.actuelle?.[d.colonne]);
+      // 0168 : le « OU » d'un inventaire de départ n'est plus écrit dans un texte de la classe ; il est la structure (une seconde option du même rang)
+      if (cite.table === 'classe_objet_depart' && Number(cite.ligne.option) > 1) valeurs.push('OU');
+      // 0168 : les textes de départ d'une classe et son plafond de bouclier ne sont plus des colonnes de `classe`, mais la vue v_classe_depart les rend
+      if (cite.table === 'classe' && departDeClasse) valeurs.push(...Object.values(departDeClasse.get(cite.ligne.id) ?? {}).filter((v) => v !== cite.ligne.id));
       vocabulaires.set(k, new Set(valeurs.filter((v) => v !== null && v !== undefined).flatMap((v) => mots(v))));
     }
     return vocabulaires.get(k);
@@ -738,7 +738,7 @@ export function rapport(R, { exemples: EXEMPLES = 20 } = {}) {
     { controle: 'Conflit : colonne modifiée par le site ET cellule changée (à trancher par le propriétaire)', n: R.conflits.length },
     { controle: 'Cellule non vide ni citée ni ignorée', n: R.nonCitees.length },
     { controle: 'Mots d\'une cellule citée absents des lignes qui la citent', n: R.motsAbsents.length },
-    { controle: 'Note ou commentaire du classeur absent de note_cellule', n: R.notes.manquantes.length },
+    { controle: 'Note ou commentaire du classeur absent de la base (remarque ou commentaire orphelin)', n: R.notes.manquantes.length },
     { controle: 'Note de la base absente du classeur', n: R.notes.enTrop.length },
     { controle: 'Copie déclarée qui ne recopie plus sa source', n: R.copiesDifferentes.length },
     { controle: 'Entrée du registre qui ne sert plus', n: R.perimees.length },
@@ -832,8 +832,8 @@ export function lireRegistre(chemin) {
   return { regles, derivees, libelles, voulus, conflits, commentaires, copies };
 }
 
-/** Les instantanés du registre des classeurs (sources/raw/classeurs/registre.json) : { titre: dump }. */
-export function instantanesDuRegistre(chemin = REGISTRE_DES_CLASSEURS) {
+/** Les instantanés du registre des classeurs (<exports>/classeurs/registre.json, dossier de MAVERICK_SOURCES_RAW par défaut) : { titre: dump }. */
+export function instantanesDuRegistre(chemin = resolve(dossierDesExportsDonne(null), 'classeurs', 'registre.json')) {
   const registre = JSON.parse(readFileSync(chemin, 'utf8'));
   return Object.fromEntries(registre.classeurs.map((c) => [c.titre, JSON.parse(readFileSync(resolve(chemin, '..', c.fichier), 'utf8'))]));
 }
@@ -848,7 +848,7 @@ function principal() {
   };
   const classeur = arg('--classeur', null);
   const dump = arg('--dump', null);
-  if (!classeur || !dump) { console.error('usage : rapprocher.mjs --classeur "<titre>" --dump <instantané.json> [--registre <registre.json>] [--avant <ancien instantané.json>] [--base var/maverick.db] [--sortie <fichier>] [--json]'); process.exit(2); }
+  if (!classeur || !dump) { console.error('usage : rapprocher.mjs --classeur "<titre>" --dump <instantané.json> [--raw <dossier des exports>] [--registre <registre.json>] [--avant <ancien instantané.json>] [--base var/maverick.db] [--sortie <fichier>] [--json]'); process.exit(2); }
   const base = resolve(arg('--base', resolve(RACINE, 'var', 'maverick.db')));
   const registre = arg('--registre', arg('--ignorer', null));
   const sortie = arg('--sortie', null);
@@ -865,8 +865,11 @@ function principal() {
     if (sortieDiff) writeFileSync(sortieDiff, process.argv.includes('--json') ? JSON.stringify(liste, null, 2) : `${md}\n`); else process.stdout.write(process.argv.includes('--json') ? JSON.stringify(liste, null, 2) : `${md}\n`);
     return;
   }
+  // Les autres classeurs : le registre du dossier des exports donné par --raw <dossier> ou MAVERICK_SOURCES_RAW (jamais un chemin du dépôt : lot 12)
+  let registreDesClasseurs;
+  try { registreDesClasseurs = resolve(dossierDesExportsDonne(arg('--raw', null)), 'classeurs', 'registre.json'); } catch (e) { db.close(); console.error(e.message); process.exit(2); }
   const R = rapprocher(db, {
-    classeur, dump: JSON.parse(readFileSync(resolve(dump), 'utf8')), nomDuDump: dump, autres: instantanesDuRegistre(), ...(registre ? lireRegistre(resolve(registre)) : {}),
+    classeur, dump: JSON.parse(readFileSync(resolve(dump), 'utf8')), nomDuDump: dump, autres: instantanesDuRegistre(registreDesClasseurs), ...(registre ? lireRegistre(resolve(registre)) : {}),
   });
   db.close();
   const s = process.argv.includes('--json') ? JSON.stringify(R, null, 2) : rapport(R, { exemples: Number(arg('--exemples', '20')) });

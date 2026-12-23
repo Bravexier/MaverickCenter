@@ -6,6 +6,7 @@
 // par la décision contre leur valeur d'import (lib/historique-site.mjs).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { totalDeLArmureElementaire } from '../src/lib/armure-forge.mjs';
 import { chargerArmures } from '../src/lib/armures-db.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
@@ -55,7 +56,7 @@ test('R165 : regles.json donne les armures élémentaires (ordre des colonnes pu
   })));
   assert.deepEqual(regles.ameliorations.filter((a) => a.cible === 'armure_elementaire').map((a) => a.niveau), [1, 2, 3, 4, 5], 'tableau « Armure » de l’onglet : +1 à +5');
   assert.equal(regles.constantes['piece_elementaire.solidite_base'],
-    db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'piece_elementaire.solidite_base'").get().valeur);
+    db.prepare("SELECT valeur FROM regle_constante WHERE id = 'piece_elementaire.solidite_base'").get().valeur);
   assert.equal(regles.constantes['piece_elementaire.solidite_base'], 4, '« Chaque pièce élémentaire possède 4 crans de solidité/durabilité » (R165 (3))');
   const types = new Map(tous('SELECT id, type FROM armure').map((a) => [a.id, a.type]));
   for (const a of regles.armures) assert.equal(a.type, types.get(a.id), a.id);
@@ -74,10 +75,10 @@ test('R165 : regles.json donne les textes où le moteur lit le poids portable : 
     assert.equal(don.texte, texteSansBalises(db.prepare('SELECT texte FROM race_don WHERE id = ?').get(id).texte), id);
     assert.match(historique.valeurDImport('race_don', { id }, 'texte', don.texte), /Peut porter une catégorie supérieure d'armure selon les classes \[aucun => léger, léger => intermédiaire, intermédiaire => lourde\]/, id);
   }
-  // les avantages de l'onglet de chaque race (race_onglet.avantages) ; celui de la Lamia, cité par R165
-  const avantages = new Map(tous('SELECT race_id, avantages FROM race_onglet').map((r) => [r.race_id, r.avantages]));
+  // les avantages de l'onglet de chaque race (race.avantages) ; celui de la Lamia, cité par R165
+  const avantages = new Map(tous('SELECT id, avantages FROM race').map((r) => [r.id, r.avantages]));
   for (const r of regles.races) assert.equal(r.avantages, avantages.get(r.id) ? texteSansBalises(avantages.get(r.id)) : null, r.id);
-  assert.match(historique.valeurDImport('race_onglet', { race_id: 'races/lamia' }, 'avantages', avantages.get('races/lamia')), /peut porter une armure légère même si la classe l'interdit/);
+  assert.match(historique.valeurDImport('race', { id: 'races/lamia' }, 'avantages', avantages.get('races/lamia')), /peut porter une armure légère même si la classe l'interdit/);
   // l'explication de chaque magie (magie.explication) ; celle du Potentiel Illimité (Magie Maverick V8), citée par R165
   const explications = new Map(tous('SELECT id, explication FROM magie').map((m) => [m.id, m.explication]));
   for (const m of regles.magies) assert.equal(m.explication, explications.get(m.id) ? texteSansBalises(explications.get(m.id)) : null, m.id);
@@ -109,6 +110,6 @@ test('R165 : l’onglet Armures reçoit les 56 armures élémentaires (par magie
   }
   assert.equal(texteDImport('ressource', { id: RUBIS }, 'nom'), 'Rubis', '« Rubis pour le Feu » (R165 (2)), à l’import');
   assert.deepEqual(armures.ameliorations.armure_elementaire, tous("SELECT * FROM amelioration_equipement WHERE cible = 'armure_elementaire' ORDER BY niveau"));
-  assert.equal(armures.totaux.armure_elementaire, db.prepare("SELECT total_brut FROM amelioration_total WHERE cible = 'armure_elementaire'").get()?.total_brut ?? null);
+  assert.equal(armures.totaux.armure_elementaire, totalDeLArmureElementaire(armures.ameliorations.armure_elementaire), 'le total de l’armure élémentaire s’affiche, calculé de ses niveaux (R398 ; la vue v_amelioration_total en calcule la somme, R380)');
   assert.equal(e.solidite_base, regles.constantes['piece_elementaire.solidite_base']);
 });

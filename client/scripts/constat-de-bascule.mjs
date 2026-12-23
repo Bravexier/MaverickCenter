@@ -18,7 +18,6 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { colonnesDeLaTable, empreintesDuContenu, identifiant } from '../serveur/empreintes.mjs';
-import { compterLesConflits } from '../serveur/edition-conflits.mjs';
 
 export const FORMAT_DU_CONSTAT = 'maverick-constat-bascule/1';
 
@@ -56,7 +55,7 @@ function empreinteSansExemples(db, table, exemples) {
 
 /**
  * Le journal du site de dev à résoudre avant la bascule, compté comme /api/etat (serveur/service.mjs) : toute modification « en_attente », et les
- * « conflit » des seuls lots pas encore résolus (edition-conflits.mjs#compterLesConflits) ; un lot résolu sur /mise-a-jour/ garde ses lignes « conflit »
+ * « conflit » des seuls lots pas encore résolus ; un lot résolu garde ses lignes « conflit »
  * comme trace, comptées à part (conflit_lot_resolu) sans faire refuser. null sans journal. Sans table des lots (base ancienne), tout conflit compte.
  */
 function journalDuSiteDeDev(db) {
@@ -66,7 +65,8 @@ function journalDuSiteDeDev(db) {
   if (!tableExiste(db, 'modification_lot')) return { en_attente: enAttente, en_attente_lot_resolu: 0, conflit: n('conflit'), lots_en_conflit: null, conflit_lot_resolu: 0 };
   const resolu = (etat) => db.prepare(`SELECT count(*) AS n FROM modification m JOIN modification_lot l ON l.id = m.lot_id
     WHERE m.etat = ? AND l.resolu_le IS NOT NULL`).get(etat).n;
-  const conflits = compterLesConflits(db);
+  const conflits = db.prepare(`SELECT count(DISTINCT m.lot_id) AS lots, count(*) AS modifications FROM modification m JOIN modification_lot l ON l.id = m.lot_id
+    WHERE m.etat = 'conflit' AND l.resolu_le IS NULL`).get();
   return { en_attente: enAttente, en_attente_lot_resolu: resolu('en_attente'), conflit: conflits.modifications, lots_en_conflit: conflits.lots, conflit_lot_resolu: resolu('conflit') };
 }
 

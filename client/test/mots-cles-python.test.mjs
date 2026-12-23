@@ -9,7 +9,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { dossierDesExports } from '../../tools/sources/dossier-des-exports.mjs';
+import { dossierDesExportsDonne } from '../../tools/sources/dossier-des-exports.mjs';
 import { MOT_CLE_DE_CATEGORIE } from '../src/lib/classe-champs.mjs';
 import { MOTS_CLES_PROTEGES, RAISONS_DES_MOTS_CLES_PROTEGES } from '../src/lib/mots-cles.mjs';
 import { IDS_DES_MOTS_CLES_PROTEGES } from '../src/lib/mots-cles-proteges.mjs';
@@ -36,15 +36,17 @@ const TABLES_D_ESSAI = `
 CREATE TABLE mot_cle (id INTEGER PRIMARY KEY, libelle TEXT, cle TEXT UNIQUE);
 CREATE TABLE mot_cle_ancienne_cle (cle TEXT PRIMARY KEY, mot_cle_id INTEGER);
 CREATE TABLE page_tag (page_id TEXT, ordre INTEGER, tag_id INTEGER, PRIMARY KEY (page_id, ordre), UNIQUE (page_id, tag_id));
-CREATE TABLE historique_modification (lot_id TEXT, rang INTEGER, fait_le TEXT, table_nom TEXT, cle TEXT, operation TEXT, avant TEXT, apres TEXT);
+CREATE TABLE historique_lot (lot_id TEXT PRIMARY KEY, fait_le TEXT);
+CREATE TABLE historique_modification (lot_id TEXT, rang INTEGER, table_nom TEXT, cle TEXT, operation TEXT, avant TEXT, apres TEXT);
 `;
 
 test('maverick.py#mot_cle et poser_les_mots_cles suivent ce que le site a fait du vocabulaire, sans jamais créer de mot-clé', { skip: sansPython }, () => {
   // ids entiers (migration 0113) : les traces nomment un mot-clé par son id
   const r = pythonSurTables(`${TABLES_D_ESSAI}
 INSERT INTO mot_cle VALUES (1, 'Civilisations', 'civilisations'), (2, 'guide', 'guide');`, `
-h = lambda lot, rang, table, cle, op, avant, apres: db.execute('INSERT INTO historique_modification VALUES (?,?,?,?,?,?,?,?)',
-    (lot, rang, '2026-10-14T10:00:0' + str(rang) + 'Z', table, json.dumps(cle), op, avant and json.dumps(avant), apres and json.dumps(apres)))
+h = lambda lot, rang, table, cle, op, avant, apres: (db.execute('INSERT OR IGNORE INTO historique_lot VALUES (?,?)', (lot, '2026-10-14T10:00:0' + str(rang) + 'Z')),
+    db.execute('INSERT INTO historique_modification VALUES (?,?,?,?,?,?,?)',
+    (lot, rang, table, json.dumps(cle), op, avant and json.dumps(avant), apres and json.dumps(apres))))
 h('l1', 1, 'mot_cle', {'id': 1}, 'modifier', {'libelle': 'civilisation'}, {'libelle': 'Civilisations'})
 h('l2', 2, 'page_tag', {'page_id': 'lore/x', 'ordre': 1}, 'supprimer', {'page_id': 'lore/x', 'ordre': 1, 'tag_id': 3}, None)
 h('l2', 3, 'mot_cle', {'id': 3}, 'supprimer', {'id': 3, 'libelle': 'mrode', 'cle': 'mrode'}, None)
@@ -143,15 +145,17 @@ CREATE TABLE sort (id TEXT PRIMARY KEY, nom TEXT, mot_cle_id INTEGER);
 CREATE TABLE repere (mot_cle_id INTEGER PRIMARY KEY, nom TEXT, adresse TEXT);
 CREATE TABLE mot_cle_ancienne_cle (cle TEXT PRIMARY KEY, mot_cle_id INTEGER);
 CREATE TABLE page_tag (page_id TEXT, ordre INTEGER, tag_id INTEGER, PRIMARY KEY (page_id, ordre), UNIQUE (page_id, tag_id));
-CREATE TABLE historique_modification (lot_id TEXT, rang INTEGER, fait_le TEXT, table_nom TEXT, cle TEXT, operation TEXT, avant TEXT, apres TEXT);
+CREATE TABLE historique_lot (lot_id TEXT PRIMARY KEY, fait_le TEXT);
+CREATE TABLE historique_modification (lot_id TEXT, rang INTEGER, table_nom TEXT, cle TEXT, operation TEXT, avant TEXT, apres TEXT);
 INSERT INTO mot_cle VALUES (1, 'mrode'), (2, 'boule-de-feu-feu'), (3, 'glossaire'), (4, 'essai');
 INSERT INTO page VALUES ('lore/mrode', 'Mrode la Grande', 1, NULL), ('lore/autre', 'Autre', NULL, NULL);
 INSERT INTO sort VALUES ('magies/feu#sort:boule-de-feu', 'Boule de feu', 2);
 INSERT INTO repere VALUES (3, 'Le Glossaire', '/regles/glossaire/');
 `;
 const TRACES_136 = `
-h = lambda lot, rang, table, cle, op, avant, apres: db.execute('INSERT INTO historique_modification VALUES (?,?,?,?,?,?,?,?)',
-    (lot, rang, '2026-11-28T10:00:0' + str(rang) + 'Z', table, json.dumps(cle), op, avant and json.dumps(avant), apres and json.dumps(apres)))
+h = lambda lot, rang, table, cle, op, avant, apres: (db.execute('INSERT OR IGNORE INTO historique_lot VALUES (?,?)', (lot, '2026-11-28T10:00:0' + str(rang) + 'Z')),
+    db.execute('INSERT INTO historique_modification VALUES (?,?,?,?,?,?,?)',
+    (lot, rang, table, json.dumps(cle), op, avant and json.dumps(avant), apres and json.dumps(apres))))
 h('l1', 1, 'page', {'id': 'lore/mrode'}, 'modifier', {'titre': 'Vieille Mrode'}, {'titre': 'Mrode la Grande'})
 h('l2', 2, 'repere', {'mot_cle_id': 3}, 'modifier', {'nom': 'Lexique', 'adresse': '/lexique/'}, {'nom': 'Le Glossaire', 'adresse': '/regles/glossaire/'})
 h('l3', 3, 'page_tag', {'page_id': 'lore/y', 'ordre': 1}, 'modifier', {'tag_id': 5}, {'tag_id': 3})
@@ -317,7 +321,7 @@ test('classes.py, relations-races.py, races.py et codex.py posent leurs mots-cl�
   const vocabulaire = vocabulaireDEssai(t);
   const out = dossierTemporaire('mots-cles-proteges-out-', { t });
   for (const famille of ['classes', 'capacites', 'ressources']) mkdirSync(join(out, famille), { recursive: true });
-  const classeurs = join(dossierDesExports(racine), 'classeurs'); // sources/raw, ou MAVERICK_SOURCES_RAW (archive restaurée, R296)
+  const classeurs = join(dossierDesExportsDonne(), 'classeurs'); // MAVERICK_SOURCES_RAW (archive restaurée, R296)
   const lancer = (script, ...args) => {
     const p = spawnSync('python3', ['-I', join(racine, script), ...args, '--out', out, '--vocabulaire', vocabulaire], { encoding: 'utf8' });
     assert.equal(p.status, 0, `${script} : ${p.stderr || p.stdout}`);

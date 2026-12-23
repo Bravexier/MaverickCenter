@@ -18,7 +18,7 @@
 //
 // Les écritures passent par le service d'édition dès que la table lui est connue (risque du lot 6 : une écriture générique contourne les contrôles de
 // chaque domaine) : voir `traduire`. Le service ne crée pas une ligne d'une table qu'il crée lui-même (identifiant tiré du nom, page, clés recalculées) :
-// l'insertion y est refusée, sauf le mot-clé, la page de notion, la catégorie et le DON (R345 : `creer_don_place`, à la place exacte que le lot donne ; le lot vérifie l'identifiant que le service tire du nom). Une colonne qu'il ne sait pas écrire sur une table connue passe par le journal (voie générique), jugée par l'essai.
+// l'insertion y est refusée, sauf le mot-clé, la page de notion, la page du Codex et le bloc de description de la chronologie (R464, R465), la catégorie et le DON (R345 : `creer_don_place`, à la place exacte que le lot donne ; le lot vérifie l'identifiant que le service tire du nom). Une colonne qu'il ne sait pas écrire sur une table connue passe par le journal (voie générique), jugée par l'essai.
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -28,7 +28,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { adresseDeLaPage, adresseQuiSuit, adressesDuSite, indexDesAdresses } from '../src/lib/adresses-db.mjs';
 import { ErreurCorpsArmes, PAGE_DES_ARMES } from '../src/lib/corps-armes.mjs';
-import { ErreurCorpsArmures } from '../src/lib/corps-armures.mjs';
+import { ErreurCorpsArmures, PAGE_DES_PIECES_ELEMENTAIRES } from '../src/lib/corps-armures.mjs';
 import {
   ErreurCorpsComposants, PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS, PAGES_DES_COMPOSANTS_AU_CORPS_ENTIER,
 } from '../src/lib/corps-composants.mjs';
@@ -38,21 +38,27 @@ import { ENTITES, TABLES, typeDeTexte } from '../src/lib/edition-modele.mjs';
 import { CORPS_D_UNE_PAGE_DE_NOTION } from '../src/lib/guide.mjs';
 import { colonneMasquee, nomDeColonne, nomDeTable } from '../src/lib/libelles-de-la-base.mjs';
 import {
-  COLONNES_LOGIQUES_DU_MOT_CLE, comparerAvecLaBase, controlerLeLot, donnerLesNumeros, effetNetDuLot, FORMAT_DU_LOT, jugerLAnnulation, lireUnLot, neResteRienARemettre,
+  COLONNES_LOGIQUES_DU_MOT_CLE, comparerAvecLaBase, contenuADeposer, controlerLeLot, donnerLesNumeros, effetNetDuLot, FORMAT_DU_LOT, jugerLAnnulation, lireUnLot, neResteRienARemettre, texteDuLotDepose,
   sansLesColonnesRetirees, TABLES_ANCRABLES, TABLES_LOGIQUES_DES_LOTS,
 } from '../src/lib/lot-de-changements.mjs';
 import { estUnLotDAncrage } from '../src/lib/lots-d-ancrage.mjs';
+import { COLONNES_DE_CONTENU_RETIREES } from '../src/lib/tables-de-la-base.mjs';
+import { ligneDAujourdhui, operationDAujourdhui } from '../src/lib/lignes-d-avant-0154.mjs';
+import { ligneDEspeceDAujourdhui } from '../src/lib/lignes-d-avant-0170.mjs';
+import { refusDeLAncienEndroit } from '../src/lib/lignes-d-avant-0166.mjs';
+import { estUneLigneDAvant0167 } from '../src/lib/lignes-d-avant-0167.mjs';
+import { estUneTableRetiree0159, sansLesOperationsRetirees0159 } from '../src/lib/lignes-d-avant-0159.mjs';
 import { lecteurDesMentions } from '../src/lib/mentions-des-mots-cles.mjs';
 import { refusDuLienDeLAncre } from '../src/lib/mots-cles-ancrage.mjs';
 import { elementDuMotCle, elementDuSynonyme, lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { controlerLeContenu } from './controles-du-contenu.mjs';
-import { ErreurEdition, appliquerUnLot, colonneDerivee, recalculerLesPages } from './edition.mjs';
+import { ErreurEdition, appliquerUnLot, avecLesVirtuelles, colonneDerivee, recalculerLesPages } from './edition.mjs';
 import { tableDeLElement } from './edition-adresses.mjs';
 import { lectureDesBalises } from './edition-ancrage.mjs';
 import { COLONNES_DE_LA_PAGE, COLONNES_DU_REPERE } from './edition-mots-cles.mjs';
-import { libelleDeLigne, ligneDuMotCle } from './edition-conflits.mjs';
+import { libelleDeLigne, ligneDuMotCle } from './libelle-de-ligne.mjs';
 import { corpsEntierDesArmes } from './edition-armes.mjs';
-import { corpsEntierDesArmures } from './edition-armures.mjs';
+import { corpsEntierDesArmures, corpsEntierDesPiecesElementaires } from './edition-armures.mjs';
 import { corpsEntierDeLaPageDesComposants } from './edition-composants.mjs';
 import { contexteDuCorpsDesPotions, potionsParPage } from './edition-consommables.mjs';
 import { lireLigne, monterLePlafond, nouveauLot, plusHautNumero, structure } from './edition-journal.mjs';
@@ -206,20 +212,47 @@ const jsonOuNull = (texte) => {
 /** Une proposition telle que les routes la rendent (le contenu déposé et l'essai lus en objets). `resume` : sans contenu ni aperçu, pour la liste. */
 function presenter(ligne, { resume = false } = {}) {
   const essai = jsonOuNull(ligne.essai);
-  const base = {
+  const bilan = jsonOuNull(ligne.bilan);
+  const base = entete(ligne, {
+    operations: jsonOuNull(ligne.contenu)?.operations?.length ?? 0,
+    verdict: essai?.verdict ?? null,
+    application: bilan?.application ?? null,
+    refus: essai?.refus_du_depot ?? null,
+    lignes_annulees: Object.keys(bilan?.lignes_annulees ?? {}).length,
+  });
+  if (resume) return base;
+  return { ...base, contenu: jsonOuNull(texteDuLotDepose(ligne)), essai, bilan, verrous_ouverts: jsonOuNull(ligne.verrous_ouverts) };
+}
+
+/** L'en-tête d'une proposition (même ordre de clés pour la liste et le détail). `calcule` : ce qu'on tire du contenu, de l'essai et du bilan. */
+function entete(ligne, { operations, verdict, application, refus, lignes_annulees }) {
+  // R291 : `application` dit comment le lot est entré (dépôt appliqué aussitôt par la clé de dépôt ou une session Créateur, ou clic du propriétaire) ; `refus`, les motifs
+  // d'un dépôt appliqué aussitôt que l'essai ou l'application a refusé (jamais dans `bilan`, vide pour un lot refusé) ; `lignes_annulees`, leur nombre
+  return {
     id: ligne.id, depose_le: ligne.depose_le, titre: ligne.titre, nature: ligne.nature, decision: ligne.decision ?? null, auteur: ligne.auteur ?? null,
     etat: ligne.etat, essaye_le: ligne.essaye_le ?? null, decide_le: ligne.decide_le ?? null, lot_id: ligne.lot_id ?? null,
     annule_le: ligne.annule_le ?? null, annulation_lot_id: ligne.annulation_lot_id ?? null,
-    operations: jsonOuNull(ligne.contenu)?.operations?.length ?? 0,
-    verdict: essai?.verdict ?? null,
+    operations, verdict, application, refus, lignes_annulees,
   };
-  const bilan = jsonOuNull(ligne.bilan);
-  // R291 : comment le lot est entré (dépôt appliqué aussitôt par la clé de dépôt ou une session Créateur, ou clic du propriétaire) et combien de ses lignes sont annulées
-  base.application = bilan?.application ?? null;
-  base.refus = essai?.refus_du_depot ?? null; // un dépôt appliqué aussitôt que l'essai ou l'application a refusé : ses motifs (jamais dans `bilan`, vide pour un lot refusé)
-  base.lignes_annulees = Object.keys(bilan?.lignes_annulees ?? {}).length;
-  if (resume) return base;
-  return { ...base, contenu: jsonOuNull(ligne.contenu), essai, bilan, verrous_ouverts: jsonOuNull(ligne.verrous_ouverts) };
+}
+
+/**
+ * Les propositions pour la liste : l'en-tête et ce qu'il en tire (F15). SQLite ne rend ni le contenu, ni l'aperçu de l'essai, ni le bilan en entier, mais seulement le
+ * nombre d'opérations, le verdict, `refus_du_depot`, `application` et le nombre de lignes annulées ; `json_quote` rend toujours un JSON lisible (une valeur absente donne `null`).
+ * Les contraintes de la table garantissent `contenu` objet à `operations` tableau, `essai` et `bilan` objets ou NULL.
+ */
+function lignesPourLaListe(db) {
+  return db.prepare(
+    `SELECT id, depose_le, titre, nature, decision, auteur, etat, essaye_le, decide_le, lot_id, annule_le, annulation_lot_id,
+            json_array_length(contenu, '$.operations') AS operations,
+            json_quote(json_extract(essai, '$.verdict')) AS verdict,
+            json_quote(json_extract(essai, '$.refus_du_depot')) AS refus,
+            json_quote(json_extract(bilan, '$.application')) AS application,
+            (SELECT count(*) FROM json_each(bilan, '$.lignes_annulees')) AS lignes_annulees
+       FROM lot_de_changements ORDER BY depose_le DESC, id`,
+  ).all().map((l) => ({ ligne: l, base: entete(l, {
+    operations: l.operations, verdict: jsonOuNull(l.verdict), application: jsonOuNull(l.application), refus: jsonOuNull(l.refus), lignes_annulees: l.lignes_annulees,
+  }) }));
 }
 
 const ligneDuLot = (db, id) => db.prepare('SELECT * FROM lot_de_changements WHERE id = ?').get(id) ?? null;
@@ -249,7 +282,8 @@ const sous = (valeurs, colonnes) => Object.fromEntries(colonnes.map((c) => [c, v
  *     R42…) ; une entité sans suppression (familles d'armes, R159) est refusée, jamais supprimée en douce ; une table sans entité : voie générique ;
  *   - « inserer » : un mot-clé se crée par le service (`traduireLaCreationDUnMotCle` : id suivant, clé, puis vérification que la ligne créée est celle du
  *     lot) ; une page de notion aussi (`ancrage: { notion: true }`, `traduireLaPageDeNotion` : la page d'un mot-clé existant ou créé plus haut dans le lot,
- *     docs/chantier-pages-de-notion.md, §3) ; un don aussi (`traduireLaCreationDUnDon` : `creer_don_place`, la place exacte du lot, puis `verifier_ligne`, R345) ; refusée sur les autres tables que le service crée lui-même (son identifiant, sa page, ses clés recalculées ne
+ *     docs/chantier-pages-de-notion.md, §3) ; un don aussi (`traduireLaCreationDUnDon` : `creer_don_place`, la place exacte du lot, puis `verifier_ligne`, R345) ; une page du Codex et un bloc de
+ *     description de la chronologie aussi (`traduireLaCreationDUnePageDuCodex`, `traduireLaCreationDUneDescription` : R464, R465) ; refusée sur les autres tables que le service crée lui-même (son identifiant, sa page, ses clés recalculées ne
  *     se donnent pas d'un bloc) ; voie générique sinon.
  * L'ancrage des mots-clés (décision R309, serveur/edition-ancrage.mjs) : une création ancrée (`ancrage`) passe par `ancrer_nouveau`, un alignement par
  * `aligner_mot_cle`, chacun suivi de `verifier_ligne` ; le `mot_cle_id` d'une page, d'un sort ou d'un type de sort par `ancrer_element` ; une catégorie se crée par le service.
@@ -285,16 +319,35 @@ export function traduire(o, contexte = {}) {
   if (o.operation === 'supprimer') {
     if (!entite) return { ops: [{ op: 'ecrire_supprimer', table: o.table, cle: o.cle }] };
     if (!entite[1].suppression) return { refus: `« ${nomDeTable(o.table) ?? o.table} » : le service d’édition ne supprime pas cette ligne (la création y est permise, pas la suppression)` };
-    return { ops: [{ op: 'supprimer', entite: entite[0], cle: o.cle }] };
+    // une page supprimée dont l'adresse mène à une page vivante (`ancrage: { redirige_vers }`, R316) : la redirection s'écrit avant le départ de la page, qui porte ses adresses
+    const redirection = o.table === 'page' && typeof o.ancrage?.redirige_vers === 'string' ? [{ op: 'rediriger_adresse', page: o.cle.id, vers: o.ancrage.redirige_vers }] : [];
+    return { ops: [...redirection, { op: 'supprimer', entite: entite[0], cle: o.cle }] };
   }
   if (entite) {
     if (o.table === 'mot_cle') return o.ancrage ? traduireLaCreationAncree(o) : traduireLaCreationDUnMotCle(o, contexte);
     if (o.table === 'categorie_mot_cle') return traduireLaCreationDUneCategorie(o);
     if (o.table === 'page' && o.ancrage?.notion === true) return traduireLaPageDeNotion(o);
     if (o.table === 'capacite') return traduireLaCreationDUnDon(o);
+    if (o.table === 'regles_onglet') return traduireLaCreationDUnOnglet(o);
+    if (o.table === 'evenement_extrait') return traduireLaCreationDUneDescription(o);
+    if (o.table === 'page' && o.apres.type === 'lore') return traduireLaCreationDUnePageDuCodex(o);
     return { refus: `« ${nomDeTable(o.table) ?? o.table} » : le service d’édition crée lui-même cette ligne (identifiant tiré du nom, page, clés recalculées) : un lot ne l’insère pas, elle se crée par le service` };
   }
   return { ops: [{ op: 'ecrire_inserer', table: o.table, valeurs: o.apres }] };
+}
+
+/**
+ * L'insertion d'un onglet des Règles par le lot (R385) : le service le crée (`creer` de l'entité `onglet_des_regles` : identifiant de forme valide qui ne heurte
+ * ni un onglet, ni un nom réservé, ni l'adresse d'une page ; titre libre ; page d'ouverture), puis le lot vérifie que la ligne créée est celle qu'il décrit.
+ * Ses pages se rangent par des lignes `regles_onglet_entree` « modifier » (onglet_id, rang) du même lot, avant ou après : les invariants d'un onglet se contrôlent à
+ * la fin de l'application. Une colonne que le service ne connaît pas : refus.
+ */
+function traduireLaCreationDUnOnglet(o) {
+  const a = o.apres;
+  const colonnes = ['id', 'titre', 'ordre', 'ouverture_page_id'];
+  const autres = Object.keys(a).filter((c) => !colonnes.includes(c));
+  if (autres.length) return { refus: `« Onglet des Règles » : le service d’édition ne crée pas un onglet avec ${autres.map((c) => `« ${c} »`).join(', ')}` };
+  return { ops: [{ op: 'creer', entite: 'onglet_des_regles', valeurs: sous(a, colonnes) }, { op: 'verifier_ligne', table: 'regles_onglet', cle: { id: a.id }, attendu: sous(a, colonnes) }] };
 }
 
 /** Les colonnes d'un mot-clé que le service écrit à la création (ENTITES.mot_cle.champs), qu'il tire lui-même (id, clé) ou qu'il tient (verrou, R218 (4)). */
@@ -351,6 +404,44 @@ function traduireLaPageDeNotion(o) {
   return { ops: [
     { op: 'creer_page_de_notion', id, titre, mot_cle_id },
     { op: 'verifier_ligne', table: 'page', cle: { id }, attendu: { id, titre, resume: null, corps_md: CORPS_D_UNE_PAGE_DE_NOTION, mot_cle_id } },
+  ] };
+}
+
+/** Les colonnes d'une page du Codex qu'un lot décrit à sa création (R465) ; les quatre dernières n'ont pas de valeur à sa naissance. */
+const COLONNES_D_UNE_PAGE_DU_CODEX_CREEE = Object.freeze(['id', 'type', 'slug', 'titre', 'titre_cle', 'resume', 'corps_md', 'statut', 'origine', 'source_ref']);
+const COLONNES_D_UNE_PAGE_NEE_VIDES = Object.freeze(['mot_cle_id', 'slug_adresse', 'definition', 'couleur', 'icone']);
+
+/**
+ * L'insertion d'une page du Codex par le lot (R465) : le service la crée (`creer_page_du_codex` : `creerPage`), le lot vérifie la ligne créée, puis sa
+ * `source_ref` passe par la voie qui l'écrit. Une autre colonne, une valeur dans une colonne vide à la naissance, ou une `origine` autre que « docs » : refus.
+ */
+function traduireLaCreationDUnePageDuCodex(o) {
+  const a = o.apres;
+  const inconnues = Object.keys(a).filter((c) => !COLONNES_D_UNE_PAGE_DU_CODEX_CREEE.includes(c) && !(COLONNES_D_UNE_PAGE_NEE_VIDES.includes(c) && a[c] === null));
+  if (inconnues.length) return { refus: `« Page » : le service d’édition ne crée pas une page du Codex avec ${inconnues.map((c) => `« ${c} »`).join(', ')}` };
+  if (a.origine !== undefined && a.origine !== 'docs') return { refus: '« Page » : « origine » vaut « docs »' };
+  const cle = { id: a.id };
+  const attendu = sous(a, Object.keys(a).filter((c) => c !== 'source_ref' && c !== 'origine' && !COLONNES_D_UNE_PAGE_NEE_VIDES.includes(c)));
+  const ops = [
+    { op: 'creer_page_du_codex', id: a.id, titre: a.titre, resume: a.resume ?? null, corps: a.corps_md },
+    { op: 'verifier_ligne', table: 'page', cle, attendu },
+  ];
+  if (a.source_ref) ops.push({ op: 'ecrire_modifier', table: 'page', cle, valeurs: { source_ref: a.source_ref } });
+  return { ops };
+}
+
+/** Les colonnes d'un bloc de description de la chronologie qu'un lot décrit à sa création (R464). */
+const COLONNES_D_UNE_DESCRIPTION_CREEE = Object.freeze(['evenement_id', 'rang', 'page_id', 'section', 'texte', 'date_brut', 'origine', 'source_ref']);
+
+/** L'insertion d'un bloc de description par le lot (R464, R465) : le service le crée à la place que le lot donne (`creer_description_placee`), le lot vérifie la ligne créée. */
+function traduireLaCreationDUneDescription(o) {
+  const a = o.apres;
+  const inconnues = Object.keys(a).filter((c) => !COLONNES_D_UNE_DESCRIPTION_CREEE.includes(c));
+  if (inconnues.length) return { refus: `« Description » : le service d’édition ne crée pas un bloc avec ${inconnues.map((c) => `« ${c} »`).join(', ')}` };
+  if (a.origine !== undefined && a.origine !== 'chronologie') return { refus: '« Description » : « origine » vaut « chronologie »' };
+  return { ops: [
+    { op: 'creer_description_placee', valeurs: a },
+    { op: 'verifier_ligne', table: 'evenement_extrait', cle: { evenement_id: a.evenement_id, rang: a.rang }, attendu: sous(a, Object.keys(a).filter((c) => c !== 'origine')) },
   ] };
 }
 
@@ -583,7 +674,7 @@ function ecrireLesOperations(hote, ops, { essai, ouverts, verrous, rang, o, note
  *   refusent l'application) ; `enregistrer` : ce qui s'écrit de la proposition dans la même transaction (application)
  * @returns {{ lot: string | null, sorties: { operations: object[], numeros: object[], verrous: string[] } }}
  */
-function appliquerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new Set(), enregistrer = null }) {
+function appliquerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new Set(), enregistrer = null, auteurId = null }) {
   const sorties = { operations: [], numeros: [], verrous: [] };
   const travail = (hote) => {
     const { lot: resolu, numeros } = donnerLesNumeros(depose.lot, (table, colonne) => plusHautNumeroDuLot(db, table, colonne));
@@ -594,7 +685,8 @@ function appliquerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new
     const contexte = { logique, type: typeEnColonne(db) ? (id) => typesDuLot.get(id)?.final ?? undefined : null };
     const synonymes = resoudreLesSynonymes(db);
     // un mot-clé se lit sur son élément (lireLaLigne) : un `avant` qui nomme ses colonnes logiques se compare à elles
-    const comparaison = comparerAvecLaBase(resolu, (table, cle) => lireLaLigne(db, table, cle));
+    // une ligne avec ses champs virtuels (lib/edition-modele.mjs#COLONNES_VIRTUELLES), qu'une modification du lot peut nommer dans son `avant` (0176)
+    const comparaison = comparerAvecLaBase(resolu, (table, cle) => avecLesVirtuelles(db, table, lireLaLigne(db, table, cle)));
     const verrous = new Set();
     let adresses = null; // les adresses du site, lues à la première création ancrée
     resolu.operations.forEach((o, i) => {
@@ -607,6 +699,9 @@ function appliquerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new
         if (essai) return noter('refusee', { message, ...plus });
         throw new ErreurEdition(409, `Opération ${rang} refusée : ${message}`, { rang, table: o.table, cle: o.cle, ...plus });
       };
+      // 0166 : le descriptif d'une ethnie à don (race_don.texte) et une case du tableau des Drakos lue sur l'ethnie n'ont plus de ligne à écrire : le refus dit où
+      const ancienEndroit = refusDeLAncienEndroit(db, o);
+      if (ancienEndroit) return refuser(ancienEndroit);
       if (c.etat === 'changee') return noter('changee', { raison: c.raison, ecarts: c.ecarts });
       const logiqueIci = contexte.logique && estLogique(db, o.table);
       const decide = logiqueIci ? decisionLogique(db, o, typesDuLot) : null;
@@ -650,7 +745,7 @@ function appliquerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new
       enregistrer?.(db, sorties, hote);
     }
   };
-  const resultat = appliquerUnLot(db, { titre: depose.titre, nature: depose.nature, decision: depose.decision, travail });
+  const resultat = appliquerUnLot(db, { titre: depose.titre, nature: depose.nature, decision: depose.decision, auteurId, travail });
   return { lot: resultat.lot, sorties };
 }
 
@@ -802,7 +897,7 @@ export function essayerLaProposition(base, id, { enArrierePlan = true, dossier =
   const options = {
     source,
     dossier: dossier ?? join(dirname(source), 'essais'),
-    depose: { id, titre: ligne.titre, nature: ligne.nature, decision: ligne.decision ?? null, lot: lireUnLot(ligne.contenu) },
+    depose: { id, titre: ligne.titre, nature: ligne.nature, decision: ligne.decision ?? null, lot: lireUnLot(texteDuLotDepose(ligne)) },
   };
   return enFile(async () => {
     let essai;
@@ -826,17 +921,17 @@ export function essayerLaProposition(base, id, { enArrierePlan = true, dossier =
 
 /**
  * Les lignes du lot du journal (`lot_id`), dans l'ordre des rangs : celles de `modification` (le lot est au journal), à défaut celles de
- * `historique_modification` (le lot a été rapatrié depuis). Refus (409) d'un lot qui n'y est plus, ou en conflit (il se règle d'abord sur la page « Mise à jour »).
+ * `historique_modification` (le lot a été livré depuis). Refus (409) d'un lot qui n'y est plus, ou que le rejeu a mis en conflit avec les règles livrées.
  */
 function lignesDuLot(db, lotId) {
   const lire = (table, etat) => db.prepare(`SELECT rang, table_nom, cle, operation, avant, apres${etat} FROM ${table} WHERE lot_id = ? ORDER BY rang`).all(lotId);
   let lignes = lire('modification', ', etat');
   if (lignes.some((l) => l.etat === 'conflit')) {
-    throw new ErreurEdition(409, 'Le lot du journal de ce lot est en conflit avec les règles livrées : résolvez-le d’abord sur la page « Mise à jour ». Il reste appliqué.');
+    throw new ErreurEdition(409, 'Le lot du journal de ce lot est en conflit avec les règles livrées : il ne s’annule pas. Il reste appliqué.');
   }
   if (!lignes.length && tableExiste(db, 'historique_modification')) lignes = lire('historique_modification', '');
   if (!lignes.length) throw new ErreurEdition(409, 'Le lot du journal de ce lot n’a plus de ligne (il a été retiré du journal) : rien à remettre. Il reste appliqué.');
-  return lignes.map((l) => ({ rang: l.rang, table: l.table_nom, cle: JSON.parse(l.cle), operation: l.operation, avant: jsonOuNull(l.avant), apres: jsonOuNull(l.apres) }));
+  return lignes.map((l) => operationDAujourdhui({ rang: l.rang, table: l.table_nom, cle: JSON.parse(l.cle), operation: l.operation, avant: jsonOuNull(l.avant), apres: jsonOuNull(l.apres) }));
 }
 
 /**
@@ -867,7 +962,37 @@ function planDeLAnnulation(db, lotId, lignes = null) {
  * de la table, avec `retirees` et `brut` (lib/lot-de-changements.mjs#sansLesColonnesRetirees ; docs/chantier-retrait-des-colonnes.md, §6 : le journal n'est
  * jamais réécrit, la comparaison et l'écriture de l'annulation les ignorent).
  */
-const netsDuJournal = (db, journal) => sansLesColonnesRetirees(effetNetDuLot(journal), colonnesRetirees(db));
+const netsDuJournal = (db, journal) => sansLeMenageDe0144(db, sansLesColonnesRetirees(effetNetDuLot(journal), colonnesRetirees(db)));
+
+/**
+ * Le motif d'une ligne d'avant la migration 0144 (chantier 1 de la correction de la base) dont l'annulation n'a rien à remettre : sa table (`magie_role`) ou
+ * ses seules colonnes (`dieu.dans_liste_magie`, `invocation.tableau_titre`, `tableau_sort_id`, `classe.chose_a_savoir_lien`) n'existent plus. R291 : jamais un refus.
+ */
+const MOTIF_DU_MENAGE_DE_0144 = 'Rien à remettre : cette ligne ne touche que ce que la migration 0144 a retiré de la base (la table des rôles de magie, une colonne que rien ne renseignait, le total des améliorations, désormais calculé, ou un lien page-élément que la vue v_page_entite recalcule : 0159 ; une part de maîtrise d’arme d’avant la 0167, que le service refait depuis le texte de sa classe ou de son don).';
+
+/**
+ * L'effet net d'un lot sur une base d'après la migration 0144 : une ligne de `magie_role` est marquée (`menage0144`) ; les colonnes retirées d'une autre ligne sont
+ * ôtées de son origine et de sa fin, et celle qui ne changeait qu'elles est marquée aussi. Une base d'avant (la table et les colonnes sont là) : rien ne change.
+ */
+function sansLeMenageDe0144(db, nets) {
+  return nets.map((n0) => {
+    // la 0170 : le type et l'alignement écrits d'une espèce (type_brut, alignement_brut) se lisent sur leurs vocabulaires (lib/lignes-d-avant-0170.mjs)
+    const n1 = n0.table === 'monstre_espece' ? { ...n0, origine: ligneDEspeceDAujourdhui(db, n0.origine), fin: ligneDEspeceDAujourdhui(db, n0.fin) } : n0;
+    // la 0192 : le libellé d'un type d'attaque (copie du type) devient son écriture d'origine, seulement si elle diffère (lib/lignes-d-avant-0154.mjs)
+    const n = n1.table === 'monstre_attaque_type' ? { ...n1, origine: ligneDAujourdhui(n1.table, n1.origine), fin: ligneDAujourdhui(n1.table, n1.fin) } : n1;
+    // la 0155 : amelioration_total (calculée depuis les niveaux, R380) n'existe plus : sa ligne n'a rien à remettre, comme magie_role
+    // la 0159 : page_entite (la vue v_page_entite la recalcule de la structure) : sa ligne n'a rien à remettre non plus
+    if (n.table === 'magie_role' || n.table === 'amelioration_total' || estUneTableRetiree0159(n.table)) return tableExiste(db, n.table) ? n : { ...n, menage0144: true };
+    // la 0167 : une part de maîtrise d'arme citée par sa clé d'avant, une ligne de maitrise_arme_part_famille : dérivées du texte de leur source, que l'annulation
+    // remet par le service (qui refait les sources) : rien à remettre (lib/lignes-d-avant-0167.mjs)
+    if (estUneLigneDAvant0167(n.table, n.cle) && (n.table === 'maitrise_arme_part_famille' ? !tableExiste(db, n.table) : !structure(db, n.table).colonnes.includes('source_id'))) return { ...n, menage0144: true };
+    const retirees = (COLONNES_DE_CONTENU_RETIREES[n.table] ?? []).filter((c) => tableExiste(db, n.table) && !structure(db, n.table).colonnes.includes(c));
+    if (!retirees.some((c) => Object.hasOwn(n.origine ?? {}, c) || Object.hasOwn(n.fin ?? {}, c))) return n;
+    const garder = (v) => (v === null || v === undefined ? v : Object.fromEntries(Object.entries(v).filter(([c]) => !retirees.includes(c))));
+    const fin = garder(n.fin);
+    return { ...n, origine: garder(n.origine), fin, ...(n.genre === 'modifier' && !Object.keys(fin ?? {}).length ? { menage0144: true } : {}) };
+  });
+}
 
 /** L'effet net du lot du journal : une ligne par ligne de table touchée, numérotée par le rang de sa première écriture au journal (stable : c'est « la ligne n » des routes). */
 export const netsDuLot = (db, lotId) => netsDuJournal(db, lignesDuLot(db, lotId));
@@ -889,6 +1014,11 @@ function operationsDeLAnnulation(db, net, jugement, nets = []) {
     const repere = jugement.remises.includes('mot_cle_id') ? repereDeLAncreRetiree(db, net, nets) : null;
     return repere && traduite.ops ? { ops: [repere, ...traduite.ops] } : traduite;
   }
+  // une page du Codex que le lot avait créée repart par la suppression d'une page, pas par celle d'une page des Règles ; son mot-clé, remis avant elle (l'ordre
+  // inverse du journal), ne part pas seul (la page l'ancre) : il l'emporte, et la ligne de la page est alors déjà remise
+  const ancree = net.genre === 'inserer' && net.table === 'mot_cle' ? nets.find((n) => estUnePageDuCodexCreee(n) && n.fin?.mot_cle_id === net.cle.id) : null;
+  if (ancree) return { ops: [{ op: 'retirer_page_du_codex', id: ancree.cle.id, mot_cle_id: net.cle.id }] };
+  if (estUnePageDuCodexCreee(net)) return { ops: [{ op: 'retirer_page_du_codex', id: net.cle.id }] };
   if (net.genre === 'inserer') return traduire({ table: net.table, cle: net.cle, operation: 'supprimer' });
   const { colonnes } = structure(db, net.table);
   const valeurs = sous(net.origine, Object.keys(net.origine).filter((c) => colonnes.includes(c)));
@@ -1013,9 +1143,9 @@ function apercuDeLAnnulation(db, net, actuelle) {
  * @param {import('node:sqlite').DatabaseSync} db la copie (aperçu) ou la base vivante (clic)
  * @param {{ id?: string, lot_id: string, titre: string, nature: string, decision: string | null, lignes?: number[] }} depose `titre` : celui du lot du journal
  *   d'annulation ; `lignes` (R291) : les seules lignes à remettre (rangs de `effetNetDuLot`), sinon le lot entier
- * @param {{ essai: boolean, ouverts?: Set<string>, baseline?: Set<string>, enregistrer?: Function }} o comme `appliquerLeLot`
+ * @param {{ essai: boolean, ouverts?: Set<string>, baseline?: Set<string>, enregistrer?: Function, auteurId?: string | null }} o comme `appliquerLeLot`
  */
-function annulerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new Set(), enregistrer = null }) {
+function annulerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new Set(), enregistrer = null, auteurId = null }) {
   const sorties = { operations: [], verrous: [] };
   const synonymes = resoudreLesSynonymes(db);
   const travail = (hote) => {
@@ -1044,6 +1174,7 @@ function annulerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new S
       }
       const base = { rang, rang_du_lot: net.rang, table: net.table, cle: net.cle, genre: net.genre };
       const consigner = (sortie) => (premiere ? completerLaLigne(premiere, sortie) : sorties.operations.push(sortie));
+      if (net.menage0144) return consigner({ ...base, apercu: null, etat: 'gardee', raison: 'menage_0144', message: MOTIF_DU_MENAGE_DE_0144 });
       if (illisible) {
         if (!essai) throw new ErreurEdition(409, `Ligne ${rang} refusée : ${illisible}`, { rang, table: net.table, cle: net.cle });
         return consigner({ ...base, etat: 'refusee', message: illisible });
@@ -1135,7 +1266,7 @@ function annulerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new S
       enregistrer?.(db, sorties, hote);
     }
   };
-  const resultat = appliquerUnLot(db, { titre: depose.titre, nature: depose.nature, decision: depose.decision, annulation: true, travail });
+  const resultat = appliquerUnLot(db, { titre: depose.titre, nature: depose.nature, decision: depose.decision, auteurId, annulation: true, travail });
   return { lot: resultat.lot, sorties };
 }
 
@@ -1231,6 +1362,9 @@ const estUnChangementDeType = (n) => n.table === 'mot_cle' && n.genre === 'modif
 const estUneAncre = (n) => n.genre === 'modifier' && TABLES_ANCRABLES.includes(n.table) && Object.hasOwn(n.fin, 'mot_cle_id');
 /** Une ligne de l'effet net : un élément ancré que le lot a retiré, son mot-clé parti avec lui ou gardé par un autre (R289). */
 const estUnElementAncreRetire = (n) => n.genre === 'supprimer' && TABLES_ANCRABLES.includes(n.table) && n.origine?.mot_cle_id != null;
+
+/** Une ligne de l'effet net : une page du Codex que le lot a créée. */
+const estUnePageDuCodexCreee = (n) => n.genre === 'inserer' && n.table === 'page' && String(n.cle.id).startsWith('lore/');
 
 /** Les mots-clés que le lot a créés ET ancrés : leur clé suit la règle des clés, qu'un homonyme parti change sans que le site y ait touché. */
 function motsClesCreesEtAncres(nets) {
@@ -1371,6 +1505,16 @@ function lignesEmportees(nets, lot, db) {
     if (motCle?.genre === 'supprimer') grouper([...elements, ...nets.filter((n) => tientAuMotCle(n, k) || (n.table === 'mot_cle_synonyme' && n.origine?.mot_cle_id === k))]);
     else if (repere) grouper([...elements, repere]);
     else if (motCle?.genre === 'modifier' && Object.hasOwn(motCle.brut?.fin ?? motCle.fin, 'url') && (motCle.brut?.fin ?? motCle.fin).url === null) grouper([...elements, motCle]);
+  }
+  // une page du Codex créée par le lot (R465) : elle, ses étiquettes, ses sources et son mot-clé partent ensemble, ou restent ensemble quand le site a retouché
+  // l'une d'elles (le site prime : retirer_page_du_codex emporte la page avec son mot-clé)
+  for (const page of nets.filter(estUnePageDuCodexCreee)) {
+    const siennes = nets.filter((n) => ['page_tag', 'page_source', 'alias'].includes(n.table) && n.genre === 'inserer' && n.fin?.page_id === page.cle.id);
+    const sources = new Set(siennes.filter((n) => n.table === 'page_source').map((n) => n.fin.source_id));
+    const k = page.fin?.mot_cle_id;
+    const lignes = [page, ...siennes, ...nets.filter((n) => (n.table === 'source' && n.genre === 'inserer' && sources.has(n.cle.id)) || (k != null && tientAuMotCle(n, k)))];
+    const rangs = new Set(lignes.flatMap((n) => groupes.get(n.rang) ?? [n.rang]));
+    grouper([...rangs].map((r) => ({ rang: r })));
   }
   // les pages de notion, puis les adresses en dernier : un groupe qui recoupe un groupe déjà fait l'absorbe (la ligne de la page peut être l'ancre d'un mot-clé
   // créé, ou la page de notion de ce mot-clé)
@@ -2043,11 +2187,13 @@ export function refaireLesCorpsEntiers(db) {
   const avec = (tables, travail) => {
     if (tables.every((t) => tableExiste(db, t))) travail();
   };
-  avec(['arme', 'arme_famille', 'materiau_arme', 'amelioration_equipement', 'amelioration_total', 'ressource'], () => {
+  avec(['arme', 'arme_famille', 'materiau_arme', 'amelioration_equipement', 'ressource'], () => {
     ecrire(PAGE_DES_ARMES, [(c) => corpsEntierDesArmes(db, c)]);
   });
-  avec(['armure', 'armure_emplacement', 'bouclier', 'bouclier_classe', 'bouclier_poids', 'amelioration_equipement', 'amelioration_total'], () => {
+  avec(['armure', 'armure_emplacement', 'bouclier', 'bouclier_classe', 'bouclier_poids', 'amelioration_equipement'], () => {
     for (const id of [PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS]) ecrire(id, [(c) => corpsEntierDesArmures(db, id, c)]);
+    // le total de l'armure élémentaire, sur la page « Pièces élémentaires » (R398 : il s'affiche ; ses niveaux ne se modifient pas depuis le site)
+    ecrire(PAGE_DES_PIECES_ELEMENTAIRES, [(c) => corpsEntierDesPiecesElementaires(db, c)]);
   });
   // seules les pages des composants dont le site ne crée pas de ligne hors de leur tableau : « Équipement inventaire » et « Liste d'ingrédients » (le tableau des
   // matériaux, des gemmes et des bois reste suivi ligne à ligne : voir TABLES_REJOUEES_DES_COMPOSANTS)
@@ -2184,12 +2330,15 @@ export function deposer(base, corps, { instant = instantMaintenant(), id = rando
   const db = base();
   if (!db) throw new ErreurEdition(503, 'La base n’est pas disponible pour le moment.');
   exigerLesTables(db);
+  // un lot écrit avant les migrations 0153 et 0154 cite les capacités, attaques et types de carte de monstre par leur ancienne clé : traduit (lib/lignes-d-avant-0154.mjs)
+  if (Array.isArray(corps?.operations)) corps = { ...corps, operations: sansLesOperationsRetirees0159(corps.operations.map(operationDAujourdhui)) };
   const { valide, erreurs } = controlerLeLot(corps, { structure: structureDe(db), ...controle });
   if (!valide) throw new ErreurEdition(400, messageDesErreurs(erreurs), { format: FORMAT_DU_LOT, erreurs });
   if (corps.operations.length > OPERATIONS_MAX) throw new ErreurEdition(400, `Trop d’opérations dans un lot (au plus ${OPERATIONS_MAX}).`);
-  const contenu = JSON.stringify(corps);
+  // l'en-tête va dans ses colonnes, qui font foi ; le contenu n'en garde que ce qu'elles ne disent pas au caractère près (0181, F3)
+  const enTete = { titre: corps.titre.trim(), nature: corps.nature, decision: corps.decision ?? null, auteur: typeof corps.auteur === 'string' && corps.auteur.trim() ? corps.auteur.trim() : null };
   db.prepare("INSERT INTO lot_de_changements (id, depose_le, titre, nature, decision, auteur, contenu, etat) VALUES (?, ?, ?, ?, ?, ?, ?, 'propose')")
-    .run(id, instant, corps.titre.trim(), corps.nature, corps.decision ?? null, typeof corps.auteur === 'string' && corps.auteur.trim() ? corps.auteur.trim() : null, contenu);
+    .run(id, instant, enTete.titre, enTete.nature, enTete.decision, enTete.auteur, contenuADeposer(corps, enTete));
   return essayerLaProposition(base, id, options);
 }
 
@@ -2212,10 +2361,11 @@ export function motifsDeLEssai(essai) {
  * « refuse » avec les R… à ouvrir ; un refus de règle (R105, R181…) reste refusé.
  * @param {() => import('node:sqlite').DatabaseSync | null} base
  * @param {unknown} corps le lot, avec en plus `verrous_ouverts` facultatif (retiré avant le contrôle du format : il n'est pas dans le lot déposé)
- * @param {{ par: 'cle_de_depot' | 'createur', instant?: string, id?: string, controle?: object, enArrierePlan?: boolean, dossier?: string }} options
+ * @param {{ par: 'cle_de_depot' | 'createur', auteurId?: string | null, instant?: string, id?: string, controle?: object, enArrierePlan?: boolean, dossier?: string }} options
+ *   `auteurId` : le compte de la session Créateur qui dépose (R416), auteur du lot du journal ; null à une clé
  * @returns {Promise<object>} le lot appliqué (état « applique », `bilan.application`)
  */
-export async function deposerEtAppliquer(base, corps, { par = 'cle_de_depot', ...options } = {}) {
+export async function deposerEtAppliquer(base, corps, { par = 'cle_de_depot', auteurId = null, ...options } = {}) {
   let lot = corps;
   let verrousDemandes = [];
   if (corps && typeof corps === 'object' && !Array.isArray(corps) && 'verrous_ouverts' in corps) {
@@ -2246,7 +2396,7 @@ export async function deposerEtAppliquer(base, corps, { par = 'cle_de_depot', ..
     return refuserLeDepot([`ce lot touche ce que ${manquants.join(', ')} verrouille${manquants.length > 1 ? 'nt' : ''} : ${qui} ; sans cela, rien n’est écrit`], { verdict: essai.verdict, verrous: manquants });
   }
   try {
-    return appliquer(db, id, { verrous_ouverts: verrousDemandes }, { par, directe: true });
+    return appliquer(db, id, { verrous_ouverts: verrousDemandes }, { par, directe: true, auteurId });
   } catch (e) {
     if (!(e instanceof ErreurEdition)) throw e;
     return refuserLeDepot([e.message], { statut: e.statut, ...(e.details?.operations ? { operations: e.details.operations } : {}) });
@@ -2259,9 +2409,8 @@ export async function deposerEtAppliquer(base, corps, { par = 'cle_de_depot', ..
  */
 export function lister(db, { production = null } = {}) {
   exigerLesTables(db);
-  const lots = db.prepare('SELECT * FROM lot_de_changements ORDER BY depose_le DESC, id').all();
-  return avecLaProduction(production, (base) => lots.map((l) => {
-    const lot = presenter(l, { resume: true });
+  const lots = lignesPourLaListe(db);
+  return avecLaProduction(production, (base) => lots.map(({ ligne: l, base: lot }) => {
     if (l.etat !== 'applique') return lot;
     // les lignes nettes, calculées une fois : leur nombre (le titre d'un changement replié le dit sans lire son détail) et, avec la production, l'écart ;
     // `ecart_production` vaut null (on ne peut pas dire) et `lignes_nettes` est absent quand le journal est illisible
@@ -2305,8 +2454,8 @@ function verrousDuClic(valeur) {
  * @param {import('node:sqlite').DatabaseSync} db la base vivante
  * @param {string} id
  * @param {{ verrous_ouverts?: string[] }} [corps]
- * @param {{ par?: string, directe?: boolean }} [origine] ce qui a ouvert le droit d'appliquer (`cle_de_depot`, `createur`) et si le lot s'applique à son dépôt (R291) :
- *   gardé dans `bilan.application`, pour savoir comment le lot est entré
+ * @param {{ par?: string, directe?: boolean, auteurId?: string | null }} [origine] ce qui a ouvert le droit d'appliquer (`cle_de_depot`, `createur`) et si le lot s'applique à son dépôt (R291) :
+ *   gardé dans `bilan.application`, pour savoir comment le lot est entré ; `auteurId` : le compte de la session Créateur qui applique, auteur du lot du journal (R416), null à une clé
  */
 export function appliquer(db, id, corps = {}, origine = {}) {
   exigerLesTables(db);
@@ -2326,7 +2475,7 @@ export function appliquer(db, id, corps = {}, origine = {}) {
   if (manquants.length) {
     throw new ErreurEdition(409, `Ce lot touche ce que ${manquants.join(', ')} verrouille${manquants.length > 1 ? 'nt' : ''} : ouvrez-le${manquants.length > 1 ? 's' : ''} au clic (verrous_ouverts) pour l’appliquer.`, { verrous: manquants });
   }
-  const depose = { id, titre: ligne.titre, nature: ligne.nature, decision: ligne.decision ?? null, lot: lireUnLot(ligne.contenu) };
+  const depose = { id, titre: ligne.titre, nature: ligne.nature, decision: ligne.decision ?? null, lot: lireUnLot(texteDuLotDepose(ligne)) };
   // dans la transaction du service, une fois les écritures faites et contrôlées : la proposition passe à « applique », avec son lot du journal et son bilan
   const enregistrer = (base, sorties, hote) => {
     const bilan = {
@@ -2340,8 +2489,27 @@ export function appliquer(db, id, corps = {}, origine = {}) {
     base.prepare("UPDATE lot_de_changements SET etat = 'applique', decide_le = max(?, depose_le), lot_id = ?, verrous_ouverts = ?, bilan = ? WHERE id = ? AND etat = 'propose'")
       .run(hote.instant, hote.id, sorties.verrous.length ? JSON.stringify(sorties.verrous) : null, JSON.stringify(bilan), id);
   };
-  appliquerLeLot(db, depose, { essai: false, ouverts, baseline: new Set(essai.problemes_avant ?? []), enregistrer });
+  appliquerLeLot(db, depose, { essai: false, ouverts, baseline: new Set(essai.problemes_avant ?? []), enregistrer, auteurId: origine.auteurId ?? null });
   return presenter(ligneOuErreur(db, id));
+}
+
+/**
+ * R416 : le nom gardé de l'auteur du lot du journal `lotId` (celui d'un lot appliqué : `lot_id`), null s'il n'en a pas (écriture à une clé, lot d'avant). Réservé
+ * aux Créateurs : l'appelant ne l'ajoute à une réponse que pour une session de ce niveau (jamais une clé de lecture ni un MJ).
+ * @returns {string | null}
+ */
+export function auteurDuLot(db, lotId) {
+  if (typeof lotId !== 'string') return null;
+  return db.prepare('SELECT auteur_nom FROM modification_lot WHERE id = ?').get(lotId)?.auteur_nom ?? null;
+}
+
+/**
+ * R434 : le nom gardé de l'auteur de chaque lot du journal qui en a un, en une requête : lot du journal (`lot_id`) → `auteur_nom`. Même réserve que `auteurDuLot` (R416) :
+ * l'appelant ne l'ajoute à la liste des lots que pour une session de niveau Créateur.
+ * @returns {Map<string, string>}
+ */
+export function auteursDesLots(db) {
+  return new Map(db.prepare('SELECT id, auteur_nom FROM modification_lot WHERE auteur_nom IS NOT NULL').all().map((l) => [l.id, l.auteur_nom]));
 }
 
 /** Refuse la proposition (session Créateur) : l'état « refuse », rien d'écrit dans le contenu. Elle reste lisible. */
@@ -2383,7 +2551,7 @@ export function previsualiserLAnnulation(base, id, { enArrierePlan: dansUnFil = 
  * @param {string} id
  * @param {{ verrous_ouverts?: string[] }} [corps]
  */
-export function annuler(db, id, corps = {}) {
+export function annuler(db, id, corps = {}, origine = {}) {
   exigerLesTables(db);
   const ligne = ligneOuErreur(db, id);
   if (ligne.etat !== 'applique') throw new ErreurEdition(409, `Ce lot est « ${ligne.etat} » : seul un lot appliqué s’annule.`);
@@ -2401,7 +2569,7 @@ export function annuler(db, id, corps = {}) {
     base.prepare("UPDATE lot_de_changements SET etat = 'annule', annule_le = max(?, decide_le), annulation_lot_id = ?, bilan = ? WHERE id = ? AND etat = 'applique'")
       .run(hote.instant, hote.id, JSON.stringify(bilan), id);
   };
-  annulerLeLot(db, depose, { essai: false, ouverts, baseline, enregistrer });
+  annulerLeLot(db, depose, { essai: false, ouverts, baseline, enregistrer, auteurId: origine.auteurId ?? null });
   return presenter(ligneOuErreur(db, id));
 }
 
@@ -2416,7 +2584,7 @@ export function annuler(db, id, corps = {}) {
  * @param {number} numero le numéro de la ligne (`lignesDuLotApplique`)
  * @param {{ verrous_ouverts?: string[] }} [corps]
  */
-export function annulerUneLigne(db, id, numero, corps = {}) {
+export function annulerUneLigne(db, id, numero, corps = {}, origine = {}) {
   exigerLesTables(db);
   const ligne = ligneOuErreur(db, id);
   if (ligne.etat !== 'applique') throw new ErreurEdition(409, `Ce lot est « ${ligne.etat} » : seul un lot appliqué s’annule.`);
@@ -2452,7 +2620,7 @@ export function annulerUneLigne(db, id, numero, corps = {}) {
         .run(hote.instant, hote.id, JSON.stringify(bilan), id);
     }
   };
-  annulerLeLot(db, depose, { essai: false, ouverts, baseline, enregistrer });
+  annulerLeLot(db, depose, { essai: false, ouverts, baseline, enregistrer, auteurId: origine.auteurId ?? null });
   return presenter(ligneOuErreur(db, id));
 }
 

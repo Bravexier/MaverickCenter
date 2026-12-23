@@ -1,20 +1,20 @@
 ---
 name: sources-rapprochement
-description: "Rapprochement des classeurs originaux et de la base (R83) : instantanés sources/raw/classeurs/, tools/sources/ (rapprocher.mjs, instantane.mjs, registres ignorer/), mise à jour d'un classeur, tools/import-gdocs.mjs ; instantané Tipeee sources/tipeee/ (tools/sources/tipeee.mjs). À charger avant de lire, modifier ou relire ces outils, registres ou leur test."
-paths: ["tools/sources/**", "sources/raw/classeurs/**", "client/test/sources-rapprochement.test.mjs", "tools/import-gdocs.mjs", "sources/sources.json", "docs/sql/rapprochement-classeurs.md", "sources/tipeee/**", "client/test/sources-tipeee.test.mjs"]
+description: "Rapprochement des classeurs originaux et de la base (R83) : instantanés classeurs/ du dossier des exports, tools/sources/ (rapprocher.mjs, instantane.mjs, registres ignorer/), mise à jour d'un classeur, tools/import-gdocs.mjs ; instantané Tipeee sources/tipeee/ (tools/sources/tipeee.mjs). À charger avant de lire, modifier ou relire ces outils, registres ou leur test."
+paths: ["tools/sources/**","client/test/sources-rapprochement.test.mjs","tools/import-gdocs.mjs","sources/sources.json","docs/sql/rapprochement-classeurs.md","sources/tipeee/**","client/test/sources-tipeee.test.mjs"]
 user-invocable: false
 ---
 # Rapprochement des classeurs
 
 ## Fichiers
-- `tools/sources/instantane.mjs` : l'instantané d'un classeur ORIGINAL, une cellule par ligne, dans `sources/raw/classeurs/<classeur>.json` ; registre
-  `sources/raw/classeurs/registre.json` (identifiant Drive, date de modification, empreinte, état `rapproche` ou `en_cours`).
+- `tools/sources/instantane.mjs` : l'instantané d'un classeur ORIGINAL, une cellule par ligne, dans `<exports>/classeurs/<classeur>.json` ; registre
+  `<exports>/classeurs/registre.json` (identifiant Drive, date de modification, empreinte, état `rapproche` ou `en_cours`).
 - `tools/sources/rapprocher.mjs` : compare l'instantané à la base dans les deux sens ; `--avant <ancien instantané>` pour une mise à jour. La forme du registre
   est décrite en tête du fichier.
 - `tools/sources/ignorer/<classeur>.json` : registre justifié par classeur.
 - `client/test/sources-rapprochement.test.mjs` : essais sur la base d'import (voir Tests).
 - `tools/import-gdocs.mjs` : export des Google Docs/Sheets listés dans `sources/sources.json` (`--dry-run`, `--only <id>`), depuis une machine qui a accès à Google.
-- Dossier des exports : `sources/raw/` par défaut ; `MAVERICK_SOURCES_RAW` le remplace (`tools/sources/dossier-des-exports.mjs#dossierDesExports`, lu par `import-gdocs.mjs` et par `rapprocher.mjs` pour `classeurs/registre.json`). Un nouvel export peut aller dans `var/sources-raw/`. R83 : les originaux Google font foi, une archive n'est qu'un instantané daté.
+- Dossier des exports : `sources/raw/` n'est plus dans le dépôt ; `--raw <dossier>` ou `MAVERICK_SOURCES_RAW`, jamais de défaut (`tools/sources/dossier-des-exports.mjs#dossierDesExportsDonne`, lu par `import-gdocs.mjs` et `rapprocher.mjs` pour `classeurs/registre.json`). Archive : `git archive 938c65b308e198bba9b6133610d192f57e48b26a sources/raw` dans `var/sources-raw/`. Les registres de migrations se lisent aussi dans `MAVERICK_MIGRATIONS_ARCHIVEES` (`dossiersDesMigrations`). R83 : les originaux Google font foi, une archive n'est qu'un instantané daté.
 - `docs/sql/rapprochement-classeurs.md` : écarts relevés.
 - `tools/sources/tipeee.mjs` : l'instantané de la partie « Bienvenue » de Tipeee, `sources/tipeee/bienvenue.json` (`{ url, lu_le, paragraphes }`), tiré
   par le module pur du site `client/src/lib/tipeee.mjs` ; `--verifier`, `--depuis <reponse.json>`. Test : `client/test/sources-tipeee.test.mjs`.
@@ -37,7 +37,7 @@ user-invocable: false
   - Une ligne supprimée par le site, sans cellule changée, n'est jamais un écart (listée dans `site.supprimees`) ; une cellule vraiment changée sur une telle ligne reste un conflit (R83).
   - Le libellé d'une ligne visée par une clé étrangère (« Évitée » pour `echelle_id`) se lit à l'import quand la colonne visée est sa clé primaire (`rapprocher.mjs`, `libellesDe`).
 - Dans les deux sens : chaque ligne typée se lit dans ses cellules (orthographe des migrations défaite) ; chaque cellule non vide est citée ou ignorée avec sa
-  raison, et chacun de ses mots se lit dans la base ; notes de cellule et fils de commentaires comparés à `note_cellule` (et `commentaire_orphelin`).
+  raison, et chacun de ses mots se lit dans la base ; une note du classeur se cherche dans la `remarque` d'une ligne qui cite sa cellule, ou dans `commentaire_orphelin` (`note_cellule` retirée, 0185, R370).
   Une valeur de la base à balises du glossaire se lit sans elles (R233, `texteSansBalises`) ; un texte changé derrière ses balises reste un écart.
 - Le registre d'un classeur ne contient que des entrées justifiées (une `raison` chacune), dans les sections `regles`, `libelles`, `copies`, `derivees`,
   `voulus`, `commentaires`, `conflits`. Une section inconnue est une erreur.

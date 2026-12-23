@@ -11,11 +11,11 @@
 // L'armure de la décision R165 (une armure et son « élément » d'avant, une armure « Familier », une armure élémentaire d'une magie absente, une armure
 // trop lourde) : retirerLesArmuresHorsRegle, à la reconstruction (après retirerLesManquants) et à l'enregistrement d'une fiche (serveur/fiches.mjs).
 // Puis noterLesRetraits écrit les notes, une seule fois par fiche. Un élément seulement modifié (renommé…) ne touche pas les fiches : elles n'en gardent
-// que l'identifiant, qui ne change jamais (migration 0006). Une race, une classe ou une magie disparue n'est pas retirée ici (non tranché : la
-// reconstruction reste bloquée), ni un don, une spécialité ou un sort dont la classe ou la magie a disparu (un sort d'une magie supprimée chez un
-// Potentiel Illimité, un don d'une classe supprimée sur une fiche qui n'a pas la classe) : sa clé reste rompue et bloque la reconstruction.
+// que l'identifiant, qui ne change jamais (migration 0006). Une race, une classe ou une magie disparue est retirée aussi, avec ce qui en dépend (R424, M2 :
+// serveur/fiches-retraits-elements.mjs), sans plus bloquer la reconstruction ; un don, une spécialité ou un sort dont la classe ou la magie a disparu l'est
+// de même (nom lu dans l'ancienne base).
 // Les écritures dans les fiches se font en SQL direct, jamais par le rédacteur du journal (serveur/edition-journal.mjs#ouvrirLot, qui les refuse) : les
-// fiches ne vont ni au journal, ni dans data/rows. Elles restent dans la transaction de l'appelant (un lot refusé, une reconstruction bloquée les annulent).
+// fiches ne vont pas au journal. Elles restent dans la transaction de l'appelant (un lot refusé, une reconstruction bloquée les annulent).
 // Node seulement, sans dépendance : n'importe que le format des fiches (ni edition.mjs ni base-vivante.mjs, qui l'importent).
 import {
   ajouterAuxNotes, armureTransformee, COLONNES_DE_L_ARMURE_DE_BASE, COLONNES_DE_L_ARMURE_ELEMENTAIRE, descriptionDuRetrait, ligneDeRetrait, ordreDesRetraits,
@@ -135,8 +135,7 @@ function donsObtenusDesDons(db, capacites) {
     LEFT JOIN main.capacite k ON k.id = o.source
     LEFT JOIN main.classe_annexe_entree e ON e.id = o.entree_id
     LEFT JOIN main.classe c ON c.id = e.classe_id
-    LEFT JOIN main.classe_annexe x ON x.classe_id = e.classe_id AND x.rang = e.annexe_rang
-    LEFT JOIN main.magie m ON m.id = x.magie_id
+    LEFT JOIN main.magie m ON m.id = e.magie_id
     WHERE o.source IN (SELECT value FROM json_each(?)) ORDER BY p.id, o.source`).all(JSON.stringify(capacites))
     .map((o) => ({ ...o, vise: 'classe_annexe_entree', cle: [o.personnage, o.entree_id], descripteur: descripteurDuDonObtenu(o, 'don') }));
 }
@@ -168,8 +167,7 @@ function donsObtenusDesDonsChanges(db, avant) {
     JOIN main.classe_annexe_entree e ON e.id = o.entree_id
     LEFT JOIN main.capacite_variable v ON v.capacite_id = o.source
     LEFT JOIN main.classe c ON c.id = e.classe_id
-    LEFT JOIN main.classe_annexe x ON x.classe_id = e.classe_id AND x.rang = e.annexe_rang
-    LEFT JOIN main.magie m ON m.id = x.magie_id
+    LEFT JOIN main.magie m ON m.id = e.magie_id
     WHERE o.source IN (SELECT value FROM json_each(?)) ORDER BY p.id, o.source`).all(JSON.stringify([...avant.keys()]))
     .filter((o) => o.magie_visee !== avant.get(o.source))
     .map((o) => ({
@@ -206,6 +204,9 @@ function appliquer(db, aRetirer, acc) {
       const sql = r.action === 'vider' ? `UPDATE main."${r.table}" SET "${r.colonne}" = NULL WHERE ${ou}` : `DELETE FROM main."${r.table}" WHERE ${ou}`;
       db.prepare(sql).run(...l.cle);
     }
+    // un sort retiré emporte sa préparation (personnage_sort_prepare, migration 0183 : clé étrangère composée vers personnage_sort, en cascade ; ici les clés
+    // étrangères de la reconstruction sont coupées)
+    if (l.vise === 'sort' && aLaTable(db, 'personnage_sort_prepare')) db.prepare('DELETE FROM main.personnage_sort_prepare WHERE personnage_id = ? AND sort_id = ?').run(...l.cle);
     // le métier retiré emporte les bonus « A OU B » que la fiche y avait choisis (personnage_metier_bonus : rang dans metier_bonus de SON métier)
     if (l.vise === 'metier' && aLaTable(db, 'personnage_metier_bonus')) db.prepare('DELETE FROM main.personnage_metier_bonus WHERE personnage_id = ?').run(l.personnage);
     if (!l.descripteur) continue;
@@ -290,18 +291,22 @@ export function retirerDesFiches(db, { metiers = [], specialites = [], specialis
 }
 
 /**
- * Les tables des fiches dont un objet peut citer une ressource du catalogue (« INVENTAIRE | SAC », la ceinture : `ressource_id` quand l'objet est au
- * catalogue, sinon le nom seul), et le mot qui situe l'objet dans la note. Un composant supprimé des règles (page « Composants ») n'y est pas retiré :
- * l'objet reste dans la fiche, sous son nom, seul son lien au catalogue part (`ressource_id` = NULL), et une ligne datée le dit dans les notes
- * (décision R60 : « objet supprimé de la base, veuillez la mettre à jour » ; lib/fiche-format.mjs#ligneDeRetrait).
+ * Les tables des fiches dont un objet peut citer une ressource du catalogue (« INVENTAIRE | SAC » et la ceinture : `ressource_id` quand l'objet est au
+ * catalogue, sinon le nom seul), avec, par `lieu`, le mot qui situe l'objet dans la note (migration 0183 : une seule table, personnage_objet, pour le sac et la
+ * ceinture). Un composant supprimé des règles (page « Composants ») n'y est pas retiré : l'objet reste dans la fiche, sous son nom, seul son lien au catalogue
+ * part (`ressource_id` = NULL), et une ligne datée le dit dans les notes (décision R60 : « objet supprimé de la base, veuillez la mettre à jour » ;
+ * lib/fiche-format.mjs#ligneDeRetrait). Le `nom` est toujours écrit (NOT NULL, R89) : détacher ne fait que `ressource_id` = NULL.
  */
-export const OBJETS_AU_CATALOGUE = Object.freeze({ personnage_inventaire: 'inventaire', personnage_ceinture: 'ceinture' });
+export const OBJETS_AU_CATALOGUE = Object.freeze({ personnage_objet: Object.freeze({ sac: 'inventaire', ceinture: 'ceinture' }) });
 
-/** Détache les objets trouvés par `sql` (personnage, rang, nom, id de la ressource) et range leur descripteur dans `acc`, une fois par fiche, objet et emplacement. */
+/**
+ * Détache les objets trouvés (personnage, lieu, rang, nom écrit sur la fiche, id et nom de la ressource) et range leur descripteur dans `acc`, une fois par
+ * fiche, objet et emplacement : `ressource_id` passe à NULL.
+ */
 function detacher(db, table, lignes, acc) {
-  const emplacement = OBJETS_AU_CATALOGUE[table];
   for (const l of lignes) {
-    db.prepare(`UPDATE main."${table}" SET ressource_id = NULL WHERE personnage_id = ? AND rang = ?`).run(l.personnage, l.rang);
+    const emplacement = OBJETS_AU_CATALOGUE[table][l.lieu];
+    db.prepare(`UPDATE main."${table}" SET ressource_id = NULL WHERE personnage_id = ? AND lieu = ? AND rang = ?`).run(l.personnage, l.lieu, l.rang);
     let e = acc.get(l.personnage);
     if (!e) acc.set(l.personnage, (e = { personnage: l.personnage, nom: l.fiche, nature: l.nature, retraits: [] }));
     if (!e.retraits.some((d) => d.nature === 'objet' && d.id === l.id && d.emplacement === emplacement)) {
@@ -311,25 +316,30 @@ function detacher(db, table, lignes, acc) {
   return acc;
 }
 
-/** Site de dev : détache des fiches les ressources données, qui vont être supprimées des règles (à appeler AVANT leur suppression), avec une note (R60). */
+/**
+ * Site de dev : détache des fiches les ressources données, qui vont être supprimées des règles (à appeler AVANT leur suppression : leur nom se lit encore
+ * dans `main.ressource`), avec une note (R60).
+ */
 export function detacherDesFiches(db, ressources = [], acc = nouveauxRetraitsDeFiches()) {
   for (const table of Object.keys(OBJETS_AU_CATALOGUE)) {
     if (!aLaTable(db, table)) continue;
     for (const id of ressources) {
-      detacher(db, table, db.prepare(`SELECT ${champsDeFiche}, x.rang, x.nom AS objet, x.ressource_id AS id FROM main."${table}" x
-        JOIN main.personnage p ON p.id = x.personnage_id WHERE x.ressource_id = ? ORDER BY p.id, x.rang`).all(id), acc);
+      detacher(db, table, db.prepare(`SELECT ${champsDeFiche}, x.lieu, x.rang, x.nom AS objet, x.ressource_id AS id FROM main."${table}" x
+        JOIN main.personnage p ON p.id = x.personnage_id LEFT JOIN main.ressource r ON r.id = x.ressource_id WHERE x.ressource_id = ? ORDER BY p.id, x.lieu, x.rang`).all(id), acc);
     }
   }
   return acc;
 }
 
-/** Reconstruction de la base vivante : détache des fiches les ressources absentes des nouvelles règles, avec une note (R60, OBJETS_AU_CATALOGUE). */
+/**
+ * Reconstruction de la base vivante : détache des fiches les ressources absentes des nouvelles règles, avec une note (R60, OBJETS_AU_CATALOGUE).
+ */
 function detacherLesManquantes(db, acc) {
   for (const table of Object.keys(OBJETS_AU_CATALOGUE)) {
     if (!aLaTable(db, table)) continue;
-    detacher(db, table, db.prepare(`SELECT ${champsDeFiche}, x.rang, x.nom AS objet, x.ressource_id AS id FROM main."${table}" x
+    detacher(db, table, db.prepare(`SELECT ${champsDeFiche}, x.lieu, x.rang, x.nom AS objet, x.ressource_id AS id FROM main."${table}" x
       JOIN main.personnage p ON p.id = x.personnage_id
-      WHERE x.ressource_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM main.ressource r WHERE r.id = x.ressource_id) ORDER BY p.id, x.rang`).all(), acc);
+      WHERE x.ressource_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM main.ressource r WHERE r.id = x.ressource_id) ORDER BY p.id, x.lieu, x.rang`).all(), acc);
   }
 }
 
@@ -353,7 +363,7 @@ export function retirerLesManquants(db, acc = nouveauxRetraitsDeFiches()) {
     LEFT JOIN ancienne.specialite a ON a.id = pc.specialite_id
     LEFT JOIN main.classe mc ON mc.id = pc.classe_id
     LEFT JOIN ancienne.classe ac ON ac.id = pc.classe_id
-    WHERE pc.specialite_id IS NOT NULL AND EXISTS (SELECT 1 FROM main.classe c WHERE c.id = pc.classe_id)
+    WHERE pc.specialite_id IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM main.specialite s WHERE s.id = pc.specialite_id AND s.classe_id = pc.classe_id)
     ORDER BY p.id, pc.rang`).all();
   // spécialisations magiques choisies (décision R236) : la magie existe encore, le couple (spécialisation, magie) n'existe plus ; noms lus dans l'ancienne base
@@ -366,8 +376,7 @@ export function retirerLesManquants(db, acc = nouveauxRetraitsDeFiches()) {
       ${jointure}
       LEFT JOIN main.magie mm ON mm.id = x.magie_id
       LEFT JOIN ancienne.magie am ON am.id = x.magie_id
-      WHERE EXISTS (SELECT 1 FROM main.magie m WHERE m.id = x.magie_id)
-        AND NOT EXISTS (SELECT 1 FROM main.magie_specialisation s WHERE s.id = x.specialisation_id AND s.magie_id = x.magie_id)
+      WHERE NOT EXISTS (SELECT 1 FROM main.magie_specialisation s WHERE s.id = x.specialisation_id AND s.magie_id = x.magie_id)
       ORDER BY p.id, x.magie_id`).all()) {
       aRetirer.push({ ...x, vise: 'magie_specialisation', cle: [x.personnage, x.magie_id], descripteur: descripteurDeLaSpecialisation(x) });
     }
@@ -381,7 +390,7 @@ export function retirerLesManquants(db, acc = nouveauxRetraitsDeFiches()) {
     LEFT JOIN ancienne.classe ac ON ac.id = a.classe_id
     LEFT JOIN main.specialite ms ON ms.id = a.specialite_id
     LEFT JOIN ancienne.specialite asp ON asp.id = a.specialite_id
-    WHERE NOT EXISTS (SELECT 1 FROM main.capacite k WHERE k.id = pc.capacite_id) AND EXISTS (SELECT 1 FROM main.classe c WHERE c.id = a.classe_id)
+    WHERE NOT EXISTS (SELECT 1 FROM main.capacite k WHERE k.id = pc.capacite_id)
     ORDER BY p.id, pc.capacite_id`).all();
   // dons déplacés dans une autre spécialité (décision R238 (2), MAJ-C7 : « Appui » du Cuirassé passe de Vindicatif à Protecteur, même id) : le don choisi
   // par une fiche qui avait alors la spécialité de départ ne va plus avec sa spécialité ; il est retiré avec une note (le joueur rechoisit), la fiche d'une
@@ -424,7 +433,7 @@ export function retirerLesManquants(db, acc = nouveauxRetraitsDeFiches()) {
     LEFT JOIN ancienne.sort a ON a.id = ps.sort_id
     LEFT JOIN main.magie mm ON mm.id = a.magie_id
     LEFT JOIN ancienne.magie am ON am.id = a.magie_id
-    WHERE NOT EXISTS (SELECT 1 FROM main.sort x WHERE x.id = ps.sort_id) AND EXISTS (SELECT 1 FROM main.magie m WHERE m.id = a.magie_id)
+    WHERE NOT EXISTS (SELECT 1 FROM main.sort x WHERE x.id = ps.sort_id)
     ORDER BY p.id, ps.ordre, ps.sort_id`).all()) {
     aRetirer.push({ ...s, vise: 'sort', cle: [s.personnage, s.id], descripteur: descripteurDuSort(s) });
   }
@@ -459,7 +468,7 @@ export function retirerLesManquants(db, acc = nouveauxRetraitsDeFiches()) {
 
 /**
  * Reconstruction de la base vivante (retirerLesManquants) : les points de maîtrise d'une ligne de classe (`maitrise_arme_part`, source
- * `<classe>#maitrise-arme:<rang>`) imposés dans l'ancienne base et à choisir dans les nouvelles règles, pour chaque fiche qui a la classe (décision R238 (4),
+ * `<classe>#maitrise-arme:<rang>`, composée de classe_id et classe_rang : la clé `source_id` a disparu à la migration 0167, l'ancienne base peut l'avoir encore) imposés dans l'ancienne base et à choisir dans les nouvelles règles, pour chaque fiche qui a la classe (décision R238 (4),
  * MAJ-C10 : l'Archimage, « 1 maîtrise de Bâton » devenue « 1 maîtrise arme de contact au choix » ; « Le joueur rechoisit »). Rien ne se retire : le point
  * imposé se calculait, il n'est plus compté, et le choix est en attente (R148) ; le descripteur (nature `maitrise_imposee`) ne sert qu'à la note datée.
  * Une seule fois : l'ancienne base n'est plus celle d'avant la fois suivante. Rien quand l'ancienne base n'a pas la table (avant la migration 0076).
@@ -467,10 +476,10 @@ export function retirerLesManquants(db, acc = nouveauxRetraitsDeFiches()) {
 function maitrisesDevenuesAChoisir(db) {
   const ancienne = !!db.prepare("SELECT 1 FROM ancienne.sqlite_master WHERE type = 'table' AND name = 'maitrise_arme_part'").get();
   if (!ancienne || !aLaTable(db, 'maitrise_arme_part')) return [];
-  return db.prepare(`SELECT ${champsDeFiche}, a.source_id AS source, a.rang AS part, a.classe_rang AS rang, coalesce(f.nom, af.nom, a.arme_famille_id) AS famille,
+  return db.prepare(`SELECT ${champsDeFiche}, a.classe_id || '#maitrise-arme:' || a.classe_rang AS source, a.rang AS part, a.classe_rang AS rang, coalesce(f.nom, af.nom, a.arme_famille_id) AS famille,
       coalesce(c.nom, ac.nom) AS classe
     FROM ancienne.maitrise_arme_part a
-    JOIN main.maitrise_arme_part n ON n.source_id = a.source_id AND n.rang = a.rang
+    JOIN main.maitrise_arme_part n ON n.classe_id = a.classe_id AND n.classe_rang = a.classe_rang AND n.rang = a.rang
     JOIN main.personnage_classe pcl ON pcl.classe_id = a.classe_id
     JOIN main.personnage p ON p.id = pcl.personnage_id
     LEFT JOIN main.arme_famille f ON f.id = a.arme_famille_id
@@ -478,7 +487,7 @@ function maitrisesDevenuesAChoisir(db) {
     LEFT JOIN main.classe c ON c.id = a.classe_id
     LEFT JOIN ancienne.classe ac ON ac.id = a.classe_id
     WHERE a.classe_id IS NOT NULL AND a.genre = 'imposee' AND n.genre = 'choix'
-    ORDER BY p.id, a.source_id, a.rang`).all().map((m) => ({
+    ORDER BY p.id, a.classe_id, a.classe_rang, a.rang`).all().map((m) => ({
     ...m, vise: 'maitrise', cle: [], descripteur: { nature: 'maitrise_imposee', id: `${m.source}:${m.part}`, nom: m.famille, classe: m.classe ?? null, rang: m.rang },
   }));
 }
@@ -491,7 +500,10 @@ function maitrisesDevenuesAChoisir(db) {
  */
 function donsObtenusManquants(db) {
   const ancienne = (t) => !!db.prepare("SELECT 1 FROM ancienne.sqlite_master WHERE type = 'table' AND name = ?").get(t);
-  if (!aLaTable(db, 'personnage_don_obtenu') || !['personnage_don_obtenu', 'classe_annexe_entree', 'classe_annexe'].every(ancienne)) return [];
+  if (!aLaTable(db, 'personnage_don_obtenu') || !['personnage_don_obtenu', 'classe_annexe_entree'].every(ancienne)) return [];
+  // la magie d'une entrée de l'ancienne base : sa colonne depuis la migration 0153, sinon la magie de sa ligne du tableau (classe_annexe, retirée par la 0153)
+  const ancienneAvecMagie = db.prepare("SELECT 1 FROM pragma_table_info('classe_annexe_entree', 'ancienne') WHERE name = 'magie_id'").get();
+  if (!ancienneAvecMagie && !ancienne('classe_annexe')) return [];
   return db.prepare(`SELECT ${champsDeFiche}, o.source, o.entree_id, coalesce(me.nom, ae.nom) AS nom, coalesce(mk.nom, ak.nom) AS don,
       coalesce(mc.nom, ac.nom) AS classe, coalesce(mm.nom, am.nom) AS magie,
       CASE WHEN me.id IS NULL THEN 'entree' ELSE 'don' END AS cas
@@ -502,10 +514,9 @@ function donsObtenusManquants(db) {
     LEFT JOIN ancienne.capacite ak ON ak.id = o.source
     LEFT JOIN main.classe mc ON mc.id = coalesce(me.classe_id, ae.classe_id)
     LEFT JOIN ancienne.classe ac ON ac.id = coalesce(me.classe_id, ae.classe_id)
-    LEFT JOIN ancienne.classe_annexe ax ON ax.classe_id = ae.classe_id AND ax.rang = ae.annexe_rang
-    LEFT JOIN main.classe_annexe mx ON mx.classe_id = me.classe_id AND mx.rang = me.annexe_rang
-    LEFT JOIN main.magie mm ON mm.id = coalesce(mx.magie_id, ax.magie_id)
-    LEFT JOIN ancienne.magie am ON am.id = coalesce(mx.magie_id, ax.magie_id)
+${ancienneAvecMagie ? '' : 'LEFT JOIN ancienne.classe_annexe ax ON ax.classe_id = ae.classe_id AND ax.rang = ae.annexe_rang'}
+    LEFT JOIN main.magie mm ON mm.id = coalesce(me.magie_id, ${ancienneAvecMagie ? 'ae.magie_id' : 'ax.magie_id'})
+    LEFT JOIN ancienne.magie am ON am.id = coalesce(me.magie_id, ${ancienneAvecMagie ? 'ae.magie_id' : 'ax.magie_id'})
     WHERE (me.id IS NULL AND EXISTS (SELECT 1 FROM main.classe c WHERE c.id = ae.classe_id))
        OR (me.id IS NOT NULL AND mk.id IS NULL AND EXISTS (SELECT 1 FROM main.classe c WHERE c.id = ak.classe_id))
     ORDER BY p.id, o.source`).all()

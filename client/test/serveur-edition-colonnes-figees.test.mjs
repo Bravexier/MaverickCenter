@@ -8,8 +8,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { COLONNES_FIGEES, ecrituresFigees, rejouerLeJournal } from '../serveur/edition.mjs';
-import { examinerLeLot } from '../serveur/edition-conflits.mjs';
-import { chargerJournal, nouveauLot } from '../serveur/edition-journal.mjs';
+import { nouveauLot } from '../serveur/edition-journal.mjs';
+import { chargerJournal } from './aide-journal.mjs';
 import { ENTITES, TABLES } from '../src/lib/edition-modele.mjs';
 import { MONNAIES_DU_JEU } from '../src/lib/monnaies.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
@@ -78,9 +78,6 @@ test('rejeu (service, mise à jour, db:appliquer-edition) : un lot qui renomme u
     assert.ok(etat(renomme.id).detail.includes(COLONNES_FIGEES.monnaie.nom), etat(renomme.id).detail);
     assert.equal(etat(deja.id).etat, 'integree');
     assert.deepEqual(Object.fromEntries(db.prepare('SELECT id, nom FROM monnaie').all().map((m) => [m.id, m.nom])), avant, 'aucun nom n’a changé');
-    const diag = examinerLeLot(db, renomme.id);
-    assert.equal(diag.conflits.length, 1);
-    assert.deepEqual([diag.conflits[0].table, diag.conflits[0].choix_possibles], ['monnaie', [2]]);
   } finally {
     db.close();
   }

@@ -33,9 +33,7 @@ test('base : aucune colonne de texte ne cite plus « Familiers » ni « Prototyp
 });
 
 test('Mage Bleu : plus de lien sous « CHOSE A SAVOIR », le texte reste', () => {
-  const classe = db.prepare("SELECT chose_a_savoir, chose_a_savoir_lien FROM classe WHERE id = 'classes/mage-bleu'").get();
-  assert.equal(classe.chose_a_savoir_lien, null);
-  assert.equal(db.prepare('SELECT count(*) AS n FROM classe WHERE chose_a_savoir_lien IS NOT NULL').get().n, 0);
+  const classe = db.prepare("SELECT chose_a_savoir FROM classe WHERE id = 'classes/mage-bleu'").get();
   assert.doesNotMatch(db.prepare("SELECT corps_md FROM page WHERE id = 'classes/mage-bleu'").get().corps_md, /Lien hypertexte/);
   // le texte tel que la migration 0019 l'a laissé : à l'import (« Chose à savoir » est modifiable sur le site de dev, source de ce qu'il modifie, et la
   // page de la classe en est refaite)

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import YAML from 'yaml';
 import {
-  JOB, LABEL, MARQUEUR, MAX_CORPS, MAX_NOM, MAX_TESTS, TITRE, clientGitHub, corpsDeLIssue, emplacement, etatDuRun, jobsEnEchec, neutraliserMentions,
+  AUDIT, JOB, LABEL, MARQUEUR, MAX_CORPS, MAX_NOM, MAX_TESTS, TITRE, clientGitHub, corpsDeLIssue, emplacement, etatDuRun, jobsEnEchec, neutraliserMentions,
   nettoyer, tenirLIssue, testsEnEchec,
 } from '../scripts/ci-nocturne-issue.mjs';
 
@@ -92,10 +92,10 @@ function github({ issues = [], label = true, journal = JOURNAL } = {}) {
     const donnees = body ? JSON.parse(body) : null;
     appels.push(`${method} ${chemin.split('?')[0]}`);
     if (method === 'GET' && chemin.startsWith('/issues?')) {
-      assert.match(chemin, new RegExp(`labels=${LABEL}`));
-      return repondre(200, etat.issues.filter((i) => i.state === 'open' && i.labels.includes(LABEL)));
+      const demande = /labels=([^&]+)/.exec(chemin)[1];
+      return repondre(200, etat.issues.filter((i) => i.state === 'open' && i.labels.includes(demande)));
     }
-    if (method === 'GET' && chemin.startsWith('/actions/runs/77/jobs')) return repondre(200, { jobs: [{ id: 9, name: 'client', conclusion: 'failure', steps: [{ name: 'Run npm test', conclusion: 'failure' }] }] });
+    if (method === 'GET' && chemin.startsWith('/actions/runs/77/jobs')) return repondre(200, { jobs: [{ id: 9, name: 'client', conclusion: 'failure', steps: [{ name: 'Run npm test', conclusion: 'failure' }] }, { id: 8, name: 'audit-des-dependances', conclusion: 'failure', steps: [{ name: 'Run npm audit', conclusion: 'failure' }] }] });
     if (method === 'GET' && chemin === '/actions/jobs/9/logs') return journal === null ? repondre(500, null) : repondre(200, journal, true);
     if (method === 'GET' && chemin.startsWith('/labels/')) return etat.label ? repondre(200, {}) : repondre(404, null);
     if (method === 'POST' && chemin === '/labels') { etat.label = true; return repondre(201, {}); }
@@ -177,6 +177,38 @@ test('ci.yml : le job issue-ci-nocturne ne tourne que la nuit, après l’extrai
   assert.doesNotMatch(texte, /\bnpm\b/);
   assert.ok(job.steps.some((s) => /scripts\/ci-nocturne-issue\.mjs/.test(s.run ?? '') && s.env?.RESULTATS === '${{ toJSON(needs) }}'));
   // aucun autre job n'écrit des issues
-  for (const [nom, j] of Object.entries(ci.jobs)) if (nom !== JOB) assert.notEqual(j.permissions?.issues, 'write', nom);
+  for (const [nom, j] of Object.entries(ci.jobs)) if (nom !== JOB && nom !== 'issue-audit-nocturne') assert.notEqual(j.permissions?.issues, 'write', nom);
   assert.notEqual(ci.permissions?.issues, 'write');
+});
+
+const nuitAudit = (g, resultat) => tenirLIssue({ gh: g.gh, resultats: { 'audit-des-dependances': { result: resultat } }, runId: '77', lien: LIEN, numeroRun: 'n° 9', profil: AUDIT });
+
+test('audit nocturne : une issue à son label, sans doublon avec celle de la CI nocturne, réécrite si rouge, fermée si vert, demandant une session dédiée', async () => {
+  const g = github({ issues: [{ number: 5, state: 'open', title: TITRE, labels: [LABEL] }] });
+  assert.equal((await nuitAudit(g, 'failure')).action, 'creee');
+  const audit = g.etat.issues.find((i) => i.title === AUDIT.titre);
+  assert.ok(audit && audit.number !== 5);
+  assert.deepEqual(audit.labels, [AUDIT.label]);
+  assert.match(audit.body, /session dédiée/);
+  assert.match(audit.body, new RegExp(AUDIT.marqueur));
+  assert.doesNotMatch(audit.body, /Tests en échec/);
+  assert.match(audit.body, /audit-des-dependances/);
+  assert.doesNotMatch(audit.body, /`client`/, 'les jobs de la CI nocturne ne sont pas ceux de l’audit');
+  assert.equal((await nuitAudit(g, 'failure')).action, 'mise-a-jour');
+  assert.equal(g.etat.issues.filter((i) => i.title === AUDIT.titre).length, 1);
+  assert.equal((await nuitAudit(g, 'success')).action, 'fermee');
+  assert.equal(g.etat.issues.find((i) => i.title === AUDIT.titre).state, 'closed');
+  assert.equal(g.etat.issues.find((i) => i.number === 5).state, 'open', 'l’issue de la CI nocturne n’est pas touchée');
+});
+
+test('ci.yml : l’audit des dépendances est un check requis (sans if, sur toute PR et la nuit) et son issue nocturne n’est tenue que la nuit, sans npm', () => {
+  const ci = YAML.parse(readFileSync(CI, 'utf8'));
+  assert.equal(ci.jobs['audit-des-dependances'].if, undefined, 'un job sauté compterait pour vert');
+  assert.ok(!(ci.on.pull_request && ci.on.pull_request.paths), 'pas de filtre de chemin sur une PR');
+  const job = ci.jobs['issue-audit-nocturne'];
+  assert.equal(job.needs, 'audit-des-dependances');
+  assert.equal(job.if, "${{ github.event_name == 'schedule' && !cancelled() }}");
+  assert.deepEqual(job.permissions, { contents: 'read', actions: 'read', issues: 'write' });
+  assert.doesNotMatch(JSON.stringify(job), /\bnpm\b/);
+  assert.ok(job.steps.some((s) => s.env?.PROFIL === 'audit' && s.env?.RESULTATS === '${{ toJSON(needs) }}'));
 });

@@ -272,7 +272,7 @@ test('plus d’utilisations, de santé ou de chakra = amélioration, moins = aff
   deuxSens('capacite', 'type_brut', 'Actif (1 fois/combat)', 'Actif (2 fois/combat)', 'amelioration');
   deuxSens('capacite', 'type_brut', 'Action (1 fois/24h)', 'Action (3 fois/24h)', 'amelioration');
   deuxSens('capacite', 'type_brut', 'Actif (2 fois/Combat)', 'Actif (3 fois/combat)', 'amelioration');
-  for (const [table, colonne] of [['classe', 'sante_depart'], ['classe', 'chakra_depart'], ['race_onglet', 'sante_depart'], ['race_onglet', 'chakra_depart'],
+  for (const [table, colonne] of [['classe', 'sante_depart'], ['classe', 'chakra_depart'], ['race', 'sante_depart'], ['race', 'chakra_depart'],
     ['magie', 'sante_offerte'], ['magie', 'chakra_offert']]) {
     deuxSens(table, colonne, 20, 25, 'amelioration');
     deuxSens(table, colonne, '10', '8', 'affaiblissement');
@@ -347,9 +347,9 @@ test('neutre : textes libres, type, mode, barrière, vitesses, autres tables, va
   assert.equal(sens('capacite', 'type_brut', 'Actif (2 CK/Case)', 'Actif (3 CK/Case)'), 'neutre');
   assert.equal(sens('capacite', 'description', 'Court.', 'Plus long.'), 'neutre');
   assert.equal(sens('classe', 'barriere_depart', 10, 20), 'neutre');
-  assert.equal(sens('race_onglet', 'barriere_bonus', 1, 2), 'neutre');
-  assert.equal(sens('race_onglet', 'vitesse_sol', 4, 6), 'neutre');
-  assert.equal(sens('race_onglet', 'vitesse_nage', 2, 3), 'neutre');
+  assert.equal(sens('race', 'barriere_bonus', 1, 2), 'neutre');
+  assert.equal(sens('race', 'vitesse_sol', 4, 6), 'neutre');
+  assert.equal(sens('race', 'vitesse_nage', 2, 3), 'neutre');
   assert.equal(sens('classe', 'sante_depart', null, 20), 'neutre');
   assert.equal(sens('metier', 'bonus', '+1', '+2'), 'neutre');
   assert.equal(sens('page', 'corps_md', 'Lorem.', 'Lorem ipsum.'), 'neutre');

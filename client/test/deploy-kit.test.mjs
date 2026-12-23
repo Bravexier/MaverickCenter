@@ -367,14 +367,13 @@ test('une décompression qui échoue ne fait pas échouer l’installation : san
   assert.deepEqual(rienDeProvisoire(join(instance, 'atelier')), []);
 });
 
-test('livraison-installateur.yml : le kit est joint pour le serveur de test, et pour la production seulement dans sa forme « kit seul » ; --kit-seul s’y ajoute sous l’interrupteur de la bascule 2, jamais de soi-même', () => {
+test('livraison-installateur.yml : toujours un kit seul (le dépôt ne porte plus de contenu ni de pages), pour le serveur de test comme pour la production', () => {
   const yml = readFileSync(new URL('../../.github/workflows/livraison-installateur.yml', import.meta.url), 'utf8');
-  assert.match(yml, /if \[ "\$MODE" = test \] \|\| \[ "\$KIT_SEUL" = true \]; then kit="--kit \."; fi/);
+  assert.match(yml, /kit="--kit \. --kit-seul"/);
   assert.equal([...yml.matchAll(/kit="--kit \./g)].length, 1, 'une seule ligne pose l’option --kit');
   assert.equal([...yml.matchAll(/--kit-seul/g)].filter((m) => !/#[^\n]*$/.test(yml.slice(yml.lastIndexOf('\n', m.index), m.index))).length, 1, 'une seule ligne de commande pose --kit-seul (le reste est commenté)');
   assert.match(yml, /fabriquer\.mjs --mode "\$MODE" .* \$kit\)/);
-  // --kit-seul : seulement quand la décision du module le dit (test allumé), jamais de soi-même
-  assert.match(yml, /if \[ "\$KIT_SEUL" = true \]; then kit="\$kit --kit-seul"; site=""; fi/);
+  assert.doesNotMatch(yml, /--site client\/dist|\$site\b/, 'plus de site construit dans l’installateur');
 });
 
 test('kit.json annonce son paquet : null sans data/paquet.json (comme avant) ; avec, lot, version, empreinte et structure ; illisible ou d’une autre forme : refus ; le fichier n’entre pas dans le kit', { skip }, () => {

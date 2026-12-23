@@ -32,6 +32,7 @@ import { cheminBase, trouverRacine } from '../src/lib/donnees.mjs';
 import { empreinte } from '../src/lib/portrait.mjs';
 import { lireSchema } from '../src/lib/schema-doc.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { poserUnPretire } from './aide-pretire-d-essai.mjs';
 import { poserUnCompte } from './aide-compte-d-essai.mjs';
 
 /** Images écrites par Chromium (test/portrait.test.mjs) : WebP, JPEG et PNG de 3 × 2 pixels. */
@@ -45,7 +46,7 @@ const racine = dossierTemporaire('debug-tables');
 const REGLES = cheminBase({ sansExemples: false });
 const { chemin } = preparerBaseVivante({ regles: REGLES, dossier: join(racine, 'db') });
 const db = ouvrirBaseVivante(chemin);
-const service = { base: () => db, etat: () => ({ service: 'essai', version: '0.0.0-essai' }), journal: () => {}, edition: true };
+const service = { base: () => db, etat: () => ({ service: 'essai', version: '0.0.0-essai' }), journal: () => {}, edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } };
 const JSON_ = { 'content-type': 'application/json' };
 const appel = (methode, chemin_, { s = service, corps, recherche, entetes = {} } = {}) =>
   traiter({ methode, chemin: chemin_, recherche, entetes: { ...JSON_, ...entetes }, corps: corps === undefined ? undefined : JSON.stringify(corps) }, s);
@@ -103,9 +104,9 @@ test('liste : chaque table (sections 0 à 15, dérivées comprises) et chaque vu
   // les mêmes objets que data/schema.sql : toutes les tables et vues, sans les tables de recherche plein texte
   const attendus = OBJETS.filter((o) => o.genre === 'table' || o.genre === 'vue').map((o) => o.nom).sort();
   assert.deepEqual(noms, attendus);
-  // 222 depuis la migration 0139 (R326 : retire lien, lien_candidat, page_fts et entite_fts, et les vues lien_a_creer et lien_page) ; 31 vues
-  assert.equal(tables.filter((t) => t.genre !== 'vue').length, 222, '222 tables STRICT');
-  assert.equal(tables.filter((t) => t.genre === 'vue').length, 31, '31 vues');
+  // 229 tables depuis la migration 0194 (les trois tables de la galerie, R445) ; 226 tables et 30 vues depuis la migration 0186 (retire dix vues sans lecteur) ; 226 tables et 40 vues depuis les migrations 0184 et 0185 (ajoutent classeur et source_onglet, retirent note_cellule) ; 225 tables et 40 vues depuis la migration 0183 (retire personnage_inventaire et personnage_ceinture, ajoute personnage_objet, personnage_portrait et personnage_sort_prepare) ; 224 tables et 40 vues depuis la migration 0180 (ajoute historique_lot) ; 223 tables et 40 vues depuis la migration 0176 (ajoute v_affinite et v_ingredient_alchimie) ; 223 tables et 38 vues depuis la migration 0175 (retire constante_equipement) ; 224 tables et 38 vues depuis la migration 0173 (ajoute cible_defense_generique) ; 223 tables et 38 vues depuis la migration 0171 (ajoute lieu) ; 222 tables et 38 vues depuis la migration 0170 (ajoute monstre_type et alignement) ; 220 tables et 38 vues depuis la migration 0168 (ajoute v_classe_depart) ; 220 tables et 37 vues depuis la migration 0167 (retire maitrise_arme_part_famille, ajoute maitrise_arme_part_liste, v_maitrise_arme_part_famille et v_personnage_maitrise_choix) ; 220 tables et 35 vues depuis la migration 0166 (ajoute v_ethnie_descriptif et v_race_don_tableau_cellule) ; 220 tables et 33 vues depuis la migration 0165 (R401 : retire arme_elementaire_type et arme_elementaire_type_degats, ajoute arme_elementaire_degats) ; 221 tables et 35 vues depuis les migrations 0162 (retire race_magie_onglet, ajoute v_race_magie_innee) et 0163 (retire race_onglet) ; 224 tables et 32 vues depuis la migration 0157 (page_table, v_page_entite) ; 223 tables et 31 vues depuis les migrations 0155 (amelioration_cible, v_amelioration_total, sans amelioration_total) et 0156 (note_version_ligne_partie) ; 222 depuis la migration 0153 (retire classe_annexe) ; 223 depuis les migrations 0150 et 0151 (ajoutent monstre_butin_tranche et recette_genre_test) ; 220 depuis la migration 0144 (retire magie_role ; 222 depuis la 0139 : R326 retire lien, lien_candidat, page_fts et entite_fts, et les vues lien_a_creer et lien_page) ; 30 vues depuis la migration 0145 (retire v_capacite_partagee)
+  assert.equal(tables.filter((t) => t.genre !== 'vue').length, 229, '229 tables STRICT');
+  assert.equal(tables.filter((t) => t.genre === 'vue').length, 30, '30 vues');
   for (const nom of ['sqlite_schema', 'sqlite_master', 'lien', 'lien_candidat', 'lien_page', 'lien_a_creer', 'page_fts', 'entite_fts', 'page_fts_data', 'page_fts_idx', 'entite_fts_content']) assert.ok(!noms.includes(nom), nom);
   // genre : vue, table dérivée (`-- @derivee`, hors FTS5), sinon table
   const derivees = OBJETS.filter((o) => o.genre === 'table' && o.derivee).map((o) => o.nom).sort();
@@ -124,7 +125,7 @@ test('fiches (section 13) : tout se lit sur le site de dev (décision du propri�
   // la section 13 : les tables des fiches (TABLES_FICHES) et les vues qui les lisent
   assert.deepEqual(SECTION_13.filter((n) => !n.startsWith('v_')), [...TABLES_FICHES].sort());
   assert.deepEqual(SECTION_13.filter((n) => n.startsWith('v_')),
-    ['v_groupe_controle', 'v_personnage_controle', 'v_personnage_don_acquis', 'v_personnage_maitrise_arme', 'v_personnage_maitrise_part', 'v_personnage_metier_bonus',
+    ['v_personnage_controle', 'v_personnage_don_acquis', 'v_personnage_maitrise_arme', 'v_personnage_maitrise_choix', 'v_personnage_maitrise_part',
       'v_personnage_niveau', 'v_personnage_visible']);
   // une fiche avec portrait (écrite par le service, dans la copie de la base qu'est la base vivante d'essai) et un compte
   const fiche = ok(appel('POST', '/api/personnages/', { corps: { nom: `Fiche du test debug-tables ${process.pid}`, portrait: IMAGES.png } }), 201).personnage.id;
@@ -141,12 +142,13 @@ test('fiches (section 13) : tout se lit sur le site de dev (décision du propri�
       assert.equal(appel('GET', `/api/debug/tables/${nom}/`, { recherche: '?tri=inconnue' }).statut, 400, nom);
     }
     // la fiche : son portrait résumé (type, octets, empreinte), jamais un morceau de l'image, trié par sa taille ou non
-    const personnages = ok(appel('GET', '/api/debug/tables/personnage/', { recherche: `?limite=${LIMITE_MAX}` }));
-    const lue = personnages.lignes.find((l) => l.id === fiche);
+    // (depuis la migration 0183, l'image est la colonne `image` de personnage_portrait)
+    const personnages = ok(appel('GET', '/api/debug/tables/personnage_portrait/', { recherche: `?limite=${LIMITE_MAX}` }));
+    const lue = personnages.lignes.find((l) => l.personnage_id === fiche);
     assert.ok(lue, 'la fiche écrite est lue');
-    assert.deepEqual(lue.portrait, { image: true, type: 'image/png', octets: octetsDe(IMAGES.png), empreinte: empreinte(IMAGES.png) });
-    const parTaille = ok(appel('GET', '/api/debug/tables/personnage/', { recherche: '?tri=portrait&ordre=desc&limite=1' }));
-    assert.deepEqual(parTaille.lignes[0].portrait, lue.portrait);
+    assert.deepEqual(lue.image, { image: true, type: 'image/png', octets: octetsDe(IMAGES.png), empreinte: empreinte(IMAGES.png) });
+    const parTaille = ok(appel('GET', '/api/debug/tables/personnage_portrait/', { recherche: '?tri=image&ordre=desc&limite=1' }));
+    assert.deepEqual(parTaille.lignes[0].image, lue.image);
     for (const corps of [personnages, parTaille]) assert.ok(!JSON.stringify(corps).includes(morceauDe(IMAGES.png)), 'aucun morceau du base64 de l’image');
     // ses contrôles (vue), son compte et sa visibilité : lus comme toute vue
     const controles = ok(appel('GET', '/api/debug/tables/v_personnage_controle/', { recherche: `?limite=${LIMITE_MAX}` }));
@@ -258,10 +260,10 @@ test('contenu : colonnes (nom, type, rang dans la clé), total, page par défaut
   const fin = ok(appel('GET', '/api/debug/tables/metier/', { recherche: `?decalage=${total + 5}` }));
   assert.deepEqual([fin.total, fin.lignes.length], [total, 0]);
   // clé primaire de plusieurs colonnes : son ordre (pk 1, puis 2…), stable d'une page à l'autre
-  const cle = lignes('PRAGMA table_info(monstre_capacite)').filter((c) => c.pk).sort((a, b) => a.pk - b.pk).map((c) => c.name);
+  const cle = lignes('PRAGMA table_info(monstre_attaque_type)').filter((c) => c.pk).sort((a, b) => a.pk - b.pk).map((c) => c.name);
   assert.ok(cle.length >= 2, cle.join(', '));
-  const parCle = lignes(`SELECT ${cle.map((c) => `"${c}"`).join(', ')} FROM monstre_capacite ORDER BY ${cle.map((c) => `"${c}"`).join(', ')}`);
-  const pages = toutesLesPages('monstre_capacite', 500);
+  const parCle = lignes(`SELECT ${cle.map((c) => `"${c}"`).join(', ')} FROM monstre_attaque_type ORDER BY ${cle.map((c) => `"${c}"`).join(', ')}`);
+  const pages = toutesLesPages('monstre_attaque_type', 500);
   assert.deepEqual(pages.vues.map((l) => cle.map((c) => l[c])), parCle.map((l) => cle.map((c) => l[c])));
 });
 
@@ -300,17 +302,18 @@ test('vue : lisible (genre « vue », aucune colonne de clé), total juste, ordr
 });
 
 test('images et textes longs résumés : le portrait d’une carte de monstre n’est jamais rendu entier ; un texte de plus de 2 000 caractères est coupé', () => {
-  // un portrait de carte de monstre (écrit ici dans la base d'essai), trié par sa colonne : résumé
-  const monstre = ligne('SELECT id FROM monstre ORDER BY id LIMIT 1').id;
-  db.prepare('UPDATE monstre SET portrait = ? WHERE id = ?').run(IMAGES.png, monstre);
+  // un portrait de carte de monstre (écrit ici dans la base d'essai ; le contenu fourni peut en avoir d'autres), trié par sa colonne : résumé
+  const { id: monstre, portrait: avant } = ligne('SELECT id, portrait FROM monstre ORDER BY id LIMIT 1');
+  const ecrire = db.prepare('UPDATE monstre SET portrait = ? WHERE id = ?');
+  ecrire.run(IMAGES.png, monstre);
   try {
-    const cartes = ok(appel('GET', '/api/debug/tables/monstre/', { recherche: '?tri=portrait&ordre=desc&limite=1' }));
-    assert.deepEqual(cartes.lignes[0].portrait, { image: true, type: 'image/png', octets: octetsDe(IMAGES.png), empreinte: empreinte(IMAGES.png) });
-    const page = ok(appel('GET', '/api/debug/tables/monstre/', { recherche: `?limite=${LIMITE_MAX}` }));
-    assert.deepEqual(page.lignes.find((l) => l.id === monstre).portrait, cartes.lignes[0].portrait);
-    for (const corps of [JSON.stringify(cartes), JSON.stringify(page)]) assert.ok(!corps.includes(morceauDe(IMAGES.png)), 'aucun morceau du base64 de l’image');
+    for (const recherche of [`?tri=portrait&ordre=desc&limite=${LIMITE_MAX}`, `?limite=${LIMITE_MAX}`]) {
+      const page = ok(appel('GET', '/api/debug/tables/monstre/', { recherche }));
+      assert.deepEqual(page.lignes.find((l) => l.id === monstre).portrait, { image: true, type: 'image/png', octets: octetsDe(IMAGES.png), empreinte: empreinte(IMAGES.png) });
+      assert.ok(!JSON.stringify(page).includes(morceauDe(IMAGES.png)), 'aucun morceau du base64 de l’image');
+    }
   } finally {
-    db.prepare('UPDATE monstre SET portrait = NULL WHERE id = ?').run(monstre);
+    ecrire.run(avant, monstre);
   }
   // un texte long : le corps d'une page de plus de 2 000 caractères
   const longue = ligne('SELECT id, corps_md FROM page WHERE length(corps_md) > ? ORDER BY length(corps_md) DESC LIMIT 1', TEXTE_MAX * 2);
@@ -329,7 +332,7 @@ test('images et textes longs résumés : le portrait d’une carte de monstre n�
 test('image DANS un texte (le JSON du journal : portrait modifié par POST /api/edition/) : résumée, jamais un morceau du base64, même au-delà de 2 000 caractères', () => {
   const enregistrer = (...operations) => ok(appel('POST', '/api/edition/', { corps: { page: 'bestiaire/', operations } }));
   const espece = enregistrer({ op: 'creer', entite: 'monstre_espece', valeurs: { nom: `Espèce du test debug-tables ${process.pid}`, ep_brut: 'EP1' } }).crees[0].id;
-  const carte = enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: espece, nom: `Carte du test debug-tables ${process.pid}`, echelle_brut: 'EP1', categorie: 'boss' } }).crees[0].id;
+  const carte = enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: espece, nom: `Carte du test debug-tables ${process.pid}`, categorie: 'boss' } }).crees[0].id;
   // une petite image (le JSON tient sous 2 000 caractères) puis une grande (le JSON dépasse : il était coupé, base64 compris)
   const png = Buffer.from(IMAGES.png.slice(IMAGES.png.indexOf(',') + 1), 'base64');
   const grande = `data:image/png;base64,${Buffer.concat([png, Buffer.alloc(3000, 0x41)]).toString('base64')}`;
@@ -395,12 +398,12 @@ test('lecture bornée : le SQL ne rend d’un texte long que son début et sa lo
   } finally {
     for (const id of monstres) db.prepare('UPDATE monstre SET portrait = NULL WHERE id = ?').run(id);
   }
-  // une table sans rowid (WITHOUT ROWID) triée : la page de clés par sa clé primaire
+  // une table sans rowid (WITHOUT ROWID, clé de deux colonnes : monstre_attaque_type depuis la migration 0154) triée : la page de clés par sa clé primaire
   preparees.length = 0;
-  const cle = lignes('PRAGMA table_info(monstre_capacite)').filter((c) => c.pk).sort((a, b) => a.pk - b.pk).map((c) => c.name);
-  const p = ok(appel('GET', '/api/debug/tables/monstre_capacite/', { s, recherche: `?tri=${cle.at(-1)}&limite=7&decalage=3` }));
+  const cle = lignes('PRAGMA table_info(monstre_attaque_type)').filter((c) => c.pk).sort((a, b) => a.pk - b.pk).map((c) => c.name);
+  const p = ok(appel('GET', '/api/debug/tables/monstre_attaque_type/', { s, recherche: `?tri=${cle.at(-1)}&limite=7&decalage=3` }));
   const ordre = cle.map((c) => `"${c}"`).join(' ASC, ');
-  assert.deepEqual(p.lignes.map((l) => cle.map((c) => l[c])), lignes(`SELECT ${cle.map((c) => `"${c}"`).join(', ')} FROM monstre_capacite ORDER BY "${cle.at(-1)}" ASC, ${ordre} ASC LIMIT 7 OFFSET 3`).map((l) => cle.map((c) => l[c])));
+  assert.deepEqual(p.lignes.map((l) => cle.map((c) => l[c])), lignes(`SELECT ${cle.map((c) => `"${c}"`).join(', ')} FROM monstre_attaque_type ORDER BY "${cle.at(-1)}" ASC, ${ordre} ASC LIMIT 7 OFFSET 3`).map((l) => cle.map((c) => l[c])));
   assert.ok(preparees.some((q) => q.includes(`WHERE ${cle.map((c) => `"${c}" = ?`).join(' AND ')}`)));
 });
 
@@ -773,14 +776,14 @@ test('serveur HTTP : version de la base (no-store ; stable d’une requête à l
     assert.equal((await fetch(`${s.url}/api/debug/tables/metier/?limite=3`)).status, 200);
     assert.equal(await version(), v1, 'une lecture ne la change pas');
     // une écriture : un prétiré avec portrait
-    let r = await fetch(`${s.url}/api/personnages/`, { method: 'POST', headers: JSON_HTTP, body: JSON.stringify({ nom: 'Fiche du test HTTP', portrait: IMAGES.png }) });
-    assert.equal(r.status, 201);
-    const fiche = (await r.json()).personnage.id;
+    let r = await fetch(`${s.url}/api/personnages/`, { method: 'POST', headers: JSON_HTTP, body: JSON.stringify({ nom: 'Fiche du test HTTP sans session' }) });
+    assert.equal(r.status, 403, 'R355 : sans session de niveau Créateur, pas de prétiré neuf');
+    const fiche = poserUnPretire(join(racine, 'instance-http-version'), { nom: 'Fiche du test HTTP', portrait: IMAGES.png }).id;
     const v2 = await version();
     assert.notEqual(v2, v1, 'changée par l’écriture');
     assert.equal(await version(), v2);
     // le contenu des fiches : lisible, portrait résumé ; ETag = empreinte du texte reçu, puis 304 sans corps ni type
-    const adresse = `${s.url}/api/debug/tables/personnage/?limite=500`;
+    const adresse = `${s.url}/api/debug/tables/personnage_portrait/?limite=500`; // (0183 : l'image est dans personnage_portrait)
     r = await fetch(adresse);
     assert.equal(r.status, 200);
     const etag = r.headers.get('etag');
@@ -788,7 +791,7 @@ test('serveur HTTP : version de la base (no-store ; stable d’une requête à l
     assert.equal(r.headers.get('cache-control'), 'no-cache');
     const texte = await r.text();
     assert.equal(etag, `"${versionDuContenu(texte)}"`, 'l’empreinte du texte reçu');
-    assert.deepEqual(JSON.parse(texte).lignes.find((l) => l.id === fiche).portrait,
+    assert.deepEqual(JSON.parse(texte).lignes.find((l) => l.personnage_id === fiche).image,
       { image: true, type: 'image/png', octets: octetsDe(IMAGES.png), empreinte: empreinte(IMAGES.png) });
     assert.ok(!texte.includes(morceauDe(IMAGES.png)), 'jamais l’image');
     for (const inm of [etag, `W/${etag}`, `"0000000000000000", ${etag}`]) {

@@ -27,7 +27,7 @@ const etats = magie.etats.map((id) => {
       {etats.map(({ etat, info, autres }) => (
         <article class="etat-lie">
           <h3 class="etat-lie__titre">
-            <a href={etatHref(etat)}>{info.titre}</a> <span class="etat-lie__type">{etat.typeBrut}</span>
+            <a href={etatHref(etat)}>{info.titre}</a> <span class="etat-lie__type">{etat.typeLibelle}</span>
           </h3>
           {autres.length > 0 && (
             <p class="etat-lie__aussi muted">

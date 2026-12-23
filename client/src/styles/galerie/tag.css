@@ -1,0 +1,49 @@
+/* Le tag d'une image (maquette de la galerie, validée ; R445) : un émail plein, vert (sinople) pour un artiste, bleu (azur) pour une IA. Commun à la galerie,
+   à la boîte « Recadrer le portrait » et au bestiaire ; inséré par src/scripts/tag-image.mjs. Les deux dessins (pinceau, robot) sont des masques, posés sur
+   :root : le badge, les deux choix du formulaire et les filtres de la page s'en servent. */
+:root {
+  --dessin-artiste: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M21.3 2.7a2.3 2.3 0 0 0-3.2 0L9.4 11.9l3.1 3.1 8.8-9.1a2.3 2.3 0 0 0 0-3.2Z'/%3E%3Cpath d='M8 13.2c-2.3-.1-3.9 1.4-4.2 3.6-.2 1.5-.7 2.5-1.9 3.2 3.7 1.6 9.3.8 9.3-3.7Z'/%3E%3C/svg%3E");
+  --dessin-ia: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M13 5.7a2 2 0 1 0-2 0V7H7.5A3.5 3.5 0 0 0 4 10.5v6A3.5 3.5 0 0 0 7.5 20h9a3.5 3.5 0 0 0 3.5-3.5v-6A3.5 3.5 0 0 0 16.5 7H13ZM8.8 11.2a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4Zm6.4 0a1.7 1.7 0 1 1 0 3.4 1.7 1.7 0 0 1 0-3.4ZM9 16.4h6v1.3H9Z'/%3E%3Cpath d='M1.5 11.5h1.3v4H1.5zM21.2 11.5h1.3v4h-1.3z'/%3E%3C/svg%3E");
+}
+
+.tag-image { --email: var(--sinople); --dessin: var(--dessin-artiste); display: inline-flex; align-items: center; gap: 0.35rem; max-width: 100%; min-width: 0; padding: 0.2rem 0.6rem 0.2rem 0.45rem; border: 1px solid color-mix(in srgb, var(--email) 62%, #fff); border-radius: var(--radius-pill); background: var(--email); color: color-mix(in srgb, var(--email) 6%, #fff); font: 600 var(--fs-sm)/1.25 var(--police-texte); letter-spacing: 0; text-align: left; }
+.tag-image--ia { --email: var(--azur); --dessin: var(--dessin-ia); }
+.tag-image::before, .tag-genre label > span { content: ""; flex: none; width: 1.05em; height: 1.05em; background: currentColor; -webkit-mask: var(--dessin) center / contain no-repeat; mask: var(--dessin) center / contain no-repeat; }
+.tag-image > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag-image--grand { padding: 0.3rem 0.85rem 0.3rem 0.65rem; font-size: 1rem; }
+.tag-image--grand > span { white-space: normal; overflow-wrap: anywhere; }
+
+/* Le formulaire, le même partout */
+.tag-champs { display: grid; align-content: start; gap: 0.85rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.tag-champs legend { margin-bottom: 0.55rem; padding: 0; font: 400 1.15rem/1.2 var(--police-titre); color: var(--texte-vif); }
+.tag-champs small { color: var(--muted); font-size: var(--fs-md); font-weight: 400; }
+.tag-genre { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: 0.5rem; }
+.tag-genre label { --email: var(--sinople); --dessin: var(--dessin-artiste); display: flex; align-items: center; gap: 0.5rem; min-height: 2.9rem; padding: 0.4rem 0.7rem; border: 1px solid var(--filet-fort); border-radius: var(--radius); background: var(--fond-creux); font-weight: 600; cursor: pointer; }
+.tag-genre label.tag-genre--ia { --email: var(--azur); --dessin: var(--dessin-ia); }
+.tag-genre label:has(:checked) { border-color: color-mix(in srgb, var(--email) 55%, #fff); background: color-mix(in srgb, var(--email) 55%, var(--fond-creux)); }
+.tag-genre label:has(:focus-visible) { outline: 2px solid var(--braise); outline-offset: 2px; }
+.tag-genre input { width: 1.15rem; height: 1.15rem; margin: 0; padding: 0; accent-color: var(--texte-sur-fonce); }
+.tag-champ { display: grid; gap: 0.3rem; }
+.tag-champ > span { font-weight: 600; }
+/* [name] : plus précis que les champs de la fiche (.fiche input:not(…), styles/fiche/fiche.css, dont la feuille vient après celle-ci), qui ne reprennent pas
+   la main dans la boîte du portrait */
+.tag-champs .tag-champ input[name], .tag-champs .tag-champ textarea { width: 100%; min-height: 2.75rem; padding: 0.4rem 0.6rem; font-size: 1rem; }
+.tag-champs .tag-champ textarea { min-height: 5rem; resize: vertical; line-height: 1.5; }
+.tag-champs .tag-champ [aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.tag-flou { display: flex; align-items: center; gap: 0.6rem; cursor: pointer; }
+.tag-flou input { flex: none; width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--braise); }
+.tag-erreur { margin: 0; color: var(--danger); font-size: var(--fs-lg); }
+.tag-apercu { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.7rem 0.8rem; border-radius: var(--radius); background: var(--fond-puits); color: var(--muted); font-size: var(--fs-lg); }
+.tag-apercu.tag-erreur { color: var(--danger); }
+/* pas de règle globale [hidden] : un bloc en grille que le script cache a la sienne */
+.tag-champs[hidden], .tag-champ[hidden] { display: none; }
+
+/* Les boutons des écrans de la galerie */
+.bouton-fort { min-height: 2.75rem; padding: 0.5rem 1rem; border-color: var(--braise-sombre); background: linear-gradient(var(--braise-claire), var(--braise)); color: var(--texte-sur-braise); font-weight: 700; }
+.bouton-fort:hover:not(:disabled) { border-color: var(--texte-vif); }
+.bouton-danger { min-height: 2.75rem; padding: 0.5rem 1rem; border-color: color-mix(in srgb, var(--gueules) 62%, #fff); background: var(--gueules); color: var(--texte-sur-fonce); font-weight: 700; }
+.bouton-calme { min-height: 2.75rem; padding: 0.5rem 1rem; }
+
+@media (max-width: 760px) {
+  .tag-genre label { gap: 0.4rem; padding-inline: 0.55rem; white-space: nowrap; }
+}

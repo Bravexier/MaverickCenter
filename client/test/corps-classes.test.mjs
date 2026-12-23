@@ -3,18 +3,38 @@
 // partout où le corps l'écrit, sans rien laisser.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ouvrirBase } from '../src/lib/donnees.mjs';
+import { cheminBase, ouvrirBase } from '../src/lib/donnees.mjs';
 import {
   changementsDePageDeClasse, changementsDePageDeDon, choseASavoirSansTexte, corpsDeClasse, corpsDeDon, echapperLigne, LIBELLE_DE_NOTE,
   lignesMarkdown, premierePhrase, resumeDeClasse, resumeDeDon, specialitesDeLaPage, TITRES_DE_CLASSE,
 } from '../src/lib/corps-classes.mjs';
+import { entreesDeLAnnexe, lignesDeLAnnexe } from '../src/lib/classe-annexe.mjs';
 import { donneesDeDon } from '../src/lib/dons-edition.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
-import { jsonCommePython } from '../src/lib/json-python.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
+import { copyFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { rafraichirLesCorpsDerives } from './aide-corps-derives.mjs';
+import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
-const page = (id) => db.prepare('SELECT * FROM page WHERE id = ?').get(id);
-const classes = db.prepare('SELECT * FROM classe ORDER BY ordre').all();
+// l'extrait lu tel quel peut porter un corps d'avant une migration (0168 : textes de départ rendus des lignes typées) : comme à l'ouverture de la base vivante,
+// les corps dérivés sont refaits sur une copie (R348), puis comparés
+const pagesRafraichies = (() => {
+  const fichier = join(dossierTemporaire('corps-classes-rafraichi'), 'rafraichi.db');
+  copyFileSync(cheminBase({ sansExemples: false }), fichier);
+  const copie = new DatabaseSync(fichier);
+  try {
+    rafraichirLesCorpsDerives(copie);
+    return new Map(copie.prepare('SELECT * FROM page').all().map((p) => [p.id, { ...p }]));
+  } finally {
+    copie.close();
+  }
+})();
+const page = (id) => pagesRafraichies.get(id);
+// 0168 (R366) : les textes de départ se lisent sur la vue v_classe_depart (rendus des lignes typées), la ligne de classe ne les stocke plus
+const classes = db.prepare('SELECT c.*, d.maitrise_arme, d.maitrise_armure, d.inventaire_depart FROM classe c JOIN v_classe_depart d ON d.classe_id = c.id ORDER BY c.ordre').all();
 const dons = db.prepare('SELECT * FROM capacite ORDER BY id').all();
 const historique = historiqueSite(db);
 const PROVENANCE_DU_SITE = 'Site de dev › ';
@@ -26,7 +46,7 @@ const lignesDe = (classe) => ({
   categorie: db.prepare('SELECT * FROM categorie_classe WHERE id = ?').get(classe.categorie_id),
   specialites: db.prepare('SELECT * FROM specialite WHERE classe_id = ? ORDER BY rang').all(classe.id),
   dons: db.prepare('SELECT id, specialite_id FROM capacite WHERE classe_id = ?').all(classe.id),
-  annexe: db.prepare('SELECT * FROM classe_annexe WHERE classe_id = ? ORDER BY rang').all(classe.id),
+  annexe: lignesDeLAnnexe(entreesDeLAnnexe(db, classe.id)),
 });
 const optionsDe = (p) => ({ choseASavoirSansTexte: choseASavoirSansTexte(p.corps_md) });
 /** Une page créée par le site et jamais modifiée depuis : son corps est encore celui de la création (edition.mjs, A_COMPLETER). */
@@ -107,8 +127,8 @@ test('dons : corps_md et resume des 694 fiches redonnés à l’octet près (eff
   assert.deepEqual(db.prepare("SELECT id FROM page WHERE type = 'capacites' AND id NOT IN (SELECT id FROM capacite)").all(), []);
 });
 
-test('dons : `donnees` de chaque fiche (classe, spécialité, niveau, nature, rang, ligne, type, choix exclusifs) redonné à l’octet près par les tables', () => {
-  // colonne dérivée depuis D11 (serveur/edition.mjs#colonneDerivee, recalculerLesPages) : lib/dons-edition.mjs#donneesDeDon, alternatives de v_capacite_exclusive
+test('dons : le frontmatter de chaque fiche (classe, spécialité, niveau, nature, rang, ligne, type, choix exclusifs) est calculé des tables (page.donnees est retirée, 0160)', () => {
+  // lib/pages-db.mjs#donneesDesPages lit les tables et applique lib/dons-edition.mjs#donneesDeDon, alternatives de v_capacite_exclusive
   const specialites = db.prepare('SELECT * FROM specialite').all();
   const alternatives = new Map();
   for (const e of db.prepare('SELECT capacite_id, autre_id FROM v_capacite_exclusive').all()) {
@@ -116,11 +136,12 @@ test('dons : `donnees` de chaque fiche (classe, spécialité, niveau, nature, ra
     alternatives.get(e.capacite_id).push(e.autre_id);
   }
   const ecarts = [];
+  const calculees = donneesDesPages(db);
   for (const d of dons) {
-    const attendu = jsonCommePython(donneesDeDon(d, {
+    const attendu = donneesDeDon(d, {
       specialites: specialites.filter((s) => s.classe_id === d.classe_id), donsDeLaClasse: dons.filter((x) => x.classe_id === d.classe_id), alternatives: alternatives.get(d.id) ?? [],
-    }));
-    if (attendu !== page(d.id).donnees) ecarts.push(`${d.id} : ${page(d.id).donnees} ≠ ${attendu}`);
+    });
+    if (JSON.stringify(attendu) !== JSON.stringify(calculees.get(d.id))) ecarts.push(`${d.id} : ${JSON.stringify(calculees.get(d.id))} ≠ ${JSON.stringify(attendu)}`);
   }
   assert.deepEqual(ecarts, []);
 });

@@ -1,15 +1,14 @@
 // Les contrôles d'intégrité du contenu que SQLite ne sait pas exprimer : ceux de `npm run db:check` (client/scripts/db-check.mjs, qui n'est plus que la
 // ligne de commande de ce module) ET ceux que le service lance sur une COPIE de la base pour essayer un lot de changements à blanc
 // (serveur/edition-lots.mjs : lot 6 du chantier de la base de dev, R274, R275). Un seul code pour les deux : le service ne lit pas `scripts/`.
-// Contrôles : integrity_check, foreign_key_check ; entités adressées par (entite_table, entite_id) (page_entite, note_cellule, ecart_source)
-// qui doivent exister ; complétude de page_entite (toute entité rattachée à une page y figure) ; trace des corrections (le texte corrigé est dans les
+// Contrôles : integrity_check, foreign_key_check ; entités adressées par (entite_table, entite_id) (ecart_source)
+// qui doivent exister ; complétude de v_page_entite (toute entité rattachée à une page y figure) ; trace des corrections (le texte corrigé est dans les
 // lignes typées qui couvrent la cellule, l'ancien n'y est plus) ; tables dérivées cohérentes avec leurs sources ; balises du glossaire, lien et couleur
 // des mots-clés, aucun lien `[[…]]` ni Markdown interne dans les textes (migration 0098).
 // Lecture seule : rien n'est écrit dans `db`. Le service n'importe que `node:…` et des chemins relatifs (serveur/livraison.mjs) : tout est importé en tête.
 import { createHash } from 'node:crypto';
 import { normalize } from '../src/lib/text.mjs';
-import { historiqueSite } from '../src/lib/historique-site.mjs';
-import { texteDeBonus, ORDRE_CHAMPS_NM } from '../src/lib/sort-maitrise.mjs';
+import { ORDRE_CHAMPS_NM } from '../src/lib/sort-maitrise.mjs';
 import { fautesDuSynonyme, formesNonCanoniques, lireBalises, texteSansBalises, vocabulaireDesMotsCles } from '../src/lib/mots-cles-balises.mjs';
 import { analyserCout, mentionneUnNm } from '../src/lib/sort-analyse.mjs';
 import { repartirLeCout } from '../src/lib/sort-cout.mjs';
@@ -25,8 +24,9 @@ import { liensDuTexte } from '../src/lib/liens-en-mots-cles.mjs';
 import { fauteDeLIcone } from '../src/lib/icones.mjs';
 import { ecartsDeFabricationDuBouclier } from '../src/lib/armures-db.mjs';
 import { TYPES } from '../src/lib/types.mjs';
+import { CLES_CALCULEES_A_PART } from '../src/lib/monstre-champs.mjs';
 
-// Les trois fonctions suivantes sont celles de client/scripts/db-lib.mjs (db-build et db-derive les utilisent ; le service ne lit pas `scripts/`, qui n'est pas
+// Les trois fonctions suivantes sont celles de client/scripts/db-lib.mjs (db-derive les utilise ; le service ne lit pas `scripts/`, qui n'est pas
 // livré) : `controles-du-contenu.test.mjs` compare leur écriture, pour qu'elles ne s'écartent pas.
 /** {table: Set des familles autorisées par le CHECK de `origine`} ; null = sans restriction. */
 export function proprietaires(tables) {
@@ -90,7 +90,8 @@ export function controleNomCle(db, tables, normalize) {
       if (!cols.includes(source)) continue;                    // pas de colonne source (invocation_bloc.cle : clé libre)
       colonnesVerifiees += 1;
       for (const r of db.prepare(`SELECT ${pk} AS k, "${source}" AS v, "${c}" AS cle FROM "${t.name}" WHERE "${c}" IS NOT NULL`).all()) {
-        if (normalize(r.v) !== r.cle) problemes.push(`${t.name} ${r.k} : ${c}=${JSON.stringify(r.cle)} != normalize(${source})=${JSON.stringify(normalize(r.v))}`);
+        const calcul = CLES_CALCULEES_A_PART[`${t.name}.${c}`] ?? normalize;
+        if (calcul(r.v) !== r.cle) problemes.push(`${t.name} ${r.k} : ${c}=${JSON.stringify(r.cle)} != ${calcul === normalize ? 'normalize' : 'le calcul de la clé'}(${source})=${JSON.stringify(calcul(r.v))}`);
       }
     }
   }
@@ -140,7 +141,7 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     }
     return cles.get(table).has(id);
   }
-  for (const src of ['page_entite', 'note_cellule', 'ecart_source']) {
+  for (const src of ['ecart_source']) {
     let n = 0;
     for (const r of db.prepare(`SELECT DISTINCT entite_table, entite_id FROM ${src}`).all()) {
       n += 1;
@@ -165,10 +166,7 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     const e = createHash('sha256').update(r.texte, 'utf8').digest('hex').slice(0, 12);
     if (r.empreinte !== e) signaler('commentaire_orphelin', r.id, 'empreinte_du_texte', `commentaire_orphelin ${r.id} : empreinte ${r.empreinte} != sha256(texte) ${e}`);
   }
-  // Dérivés internes d'une même ligne : le booléen stocké sur `classe` est celui de ses lignes de maîtrise (la source est une cellule, la table en est la décomposition).
-  for (const r of db.prepare(`SELECT c.id, c.bouclier_classe_max AS stocke, (SELECT max(m.classe_max) FROM classe_maitrise_armure m WHERE m.classe_id = c.id) AS calcule FROM classe c`).all()) {
-    if ((r.stocke ?? null) !== (r.calcule ?? null)) signaler('classe', r.id, 'bouclier_classe_max', `classe ${r.id} : bouclier_classe_max=${r.stocke} != max(classe_maitrise_armure.classe_max)=${r.calcule}`);
-  }
+  // (0168 : le plafond de bouclier d'une classe n'est plus stocké, la vue v_classe_depart le calcule : plus rien à comparer)
   // La liste des boucliers (onglet Boucliers, R78) a un bouclier pour chaque forme et chaque matière : la fiche de personnage en tire celui qu'elle porte
   // (décision R96, forme + matière ; une fiche dont le couple manque est signalée par la règle bouclier_inconnu de v_personnage_controle).
   for (const r of db.prepare(`SELECT c.id AS classe, m.ressource_id AS matiere FROM bouclier_classe c CROSS JOIN materiau_bouclier m
@@ -176,8 +174,9 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     signaler('bouclier', `${r.classe}|${r.matiere}`, 'bouclier_par_forme_et_matiere', `bouclier : pas de bouclier pour la forme ${r.classe} et la matière ${r.matiere} (la fiche ne pourrait pas le porter : R96)`);
   }
 
-  // Complétude de page_entite : une table dont TOUS les id sont des ids de page (ou '<id de page>#…') est une table d'entités rattachées à une page ;
-  // chacune de ses lignes doit avoir sa ligne page_entite (principale = 1 si l'id est celui de la page, sinon 0). Une sous-entité dont la page d'origine
+  // Complétude du lien page ↔ élément, lue sur la vue v_page_entite (migration 0157 ; la table page_entite est retirée, migration 0159) : une table dont TOUS les id sont des ids de page (ou '<id de page>#…') est une table d'entités rattachées à une page ;
+  // chacune de ses lignes doit avoir sa ligne dans la vue (principale = 1 si l'id est celui de la page, sinon 0). Une table nouvelle à page constante
+  // doit entrer dans page_table ET dans la vue (sinon elle manque ici) ; une table nouvelle à page propre y entre par sa colonne page_id. Une sous-entité dont la page d'origine
   // est retirée garde son id (identifiants figés) : sa page est celle qui l'affiche depuis (PAGES_DES_PREFIXES_RETIRES).
   const pages = new Set(db.prepare('SELECT id FROM page').all().map((r) => r.id));
   // préfixe d'id d'une page retirée -> page qui présente ses sous-entités : les postures (migration 0094), les textes du Mode Hyper (mode_texte, 0095)
@@ -189,10 +188,11 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     const page = pages.has(prefixe) ? prefixe : PAGES_DES_PREFIXES_RETIRES[prefixe];
     return page && pages.has(page) ? page : null;
   };
-  const entites = new Map(db.prepare('SELECT entite_table, entite_id, page_id, principale FROM page_entite').all().map((r) => [`${r.entite_table}\u0000${r.entite_id}`, r]));
+  const lien = 'v_page_entite';
+  const entites = new Map(db.prepare(`SELECT entite_table, entite_id, page_id, principale FROM ${lien}`).all().map((r) => [`${r.entite_table}\u0000${r.entite_id}`, r]));
   const tablesEntites = [];
   for (const t of tables) {
-    if (fts.includes(t.name) || ['page', 'page_entite'].includes(t.name)) continue;
+    if (fts.includes(t.name) || t.name === 'page') continue;
     const cols = colonnes(t.name);
     const id = cols.find((c) => c.name === 'id' && c.pk === 1 && cols.filter((x) => x.pk).length === 1 && /TEXT/i.test(c.type));
     if (!id) continue;
@@ -206,10 +206,10 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     for (const i of ids) {
       const e = entites.get(`${t.name}\u0000${i}`);
       const attendue = pageDuPrefixe(i);
-      if (!e) { manque += 1; if (manque <= 3) signaler(t.name, i, 'page_entite_complete', `page_entite : ${t.name}:${i} manque`); continue; }
-      if (e.page_id !== attendue) signaler('page_entite', `${t.name}:${i}`, 'page_entite_juste', `page_entite : ${t.name}:${i} -> ${e.page_id} (attendu ${attendue})`);
+      if (!e) { manque += 1; if (manque <= 3) signaler(t.name, i, 'page_entite_complete', `${lien} : ${t.name}:${i} manque`); continue; }
+      if (e.page_id !== attendue) signaler(lien, `${t.name}:${i}`, 'page_entite_juste', `${lien} : ${t.name}:${i} -> ${e.page_id} (attendu ${attendue})`);
     }
-    if (manque > 3) signaler(t.name, null, 'page_entite_complete', `page_entite : ${t.name} : ${manque} lignes manquantes au total`);
+    if (manque > 3) signaler(t.name, null, 'page_entite_complete', `${lien} : ${t.name} : ${manque} lignes manquantes au total`);
   }
   bilan.tables_entites = tablesEntites.length;
 
@@ -236,7 +236,7 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
       .map((h) => { try { return JSON.parse(h.avant)?.source_ref; } catch { return null; } }).filter((s) => typeof s === 'string')
     : [];
   let correctionsLignesSupprimees = 0;
-  const tablesCellules = tables.filter((t) => !fts.includes(t.name) && !['correction', 'note_cellule', 'ecart_source'].includes(t.name) && colonnes(t.name).some((c) => c.name === 'source_ref'));
+  const tablesCellules = tables.filter((t) => !fts.includes(t.name) && !['correction', 'ecart_source'].includes(t.name) && colonnes(t.name).some((c) => c.name === 'source_ref'));
   // les lignes d'un onglet, lues une fois par table : des centaines de corrections visent le même onglet
   const lignesDeLOnglet = new Map();
   const lignesDe = (table, classeur, onglet) => {
@@ -262,32 +262,8 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
   }
   if (correctionsLignesSupprimees) bilan.corrections_lignes_supprimees = correctionsLignesSupprimees;
 
-  // Remarques : une note de cellule d'une entité dont la table a une colonne `remarque` figure dans la remarque que l'import a écrite (texte sans espaces de bordure). Tant que les
-  // importeurs écrivent les deux, la remarque ne peut pas perdre une note ; la table `note_cellule` garde la cellule d'origine et la nature (note, commentaire résolu).
-  // Le site de dev est la source des données qu'il modifie (décision du propriétaire) : la remarque comparée est celle d'avant ses modifications (historique_modification,
-  // lib/historique-site.mjs#valeurDImport) ou, pour une note que le site tient d'accord avec sa remarque (dons du Médusain, serveur/edition.mjs : races_onglet.py
-  // --verifier relit la note dans la page), la remarque actuelle ; une ligne qu'il a créée ou supprimée est ignorée.
-  {
-    const historique = historiqueSite(db);
-    let verifiees = 0;
-    let ignorees = 0;
-    for (const n of db.prepare('SELECT entite_table, entite_id, cellule, texte FROM note_cellule').all()) {
-      if (!noms.has(n.entite_table) || !colonnes(n.entite_table).some((c) => c.name === 'remarque')) continue;
-      const cle = colonnes(n.entite_table).filter((c) => c.pk);
-      if (cle.length !== 1) continue;
-      const ligne = db.prepare(`SELECT "${cle[0].name}" AS id, remarque FROM "${n.entite_table}" WHERE "${cle[0].name}" = ?`).get(n.entite_id);
-      const cleLigne = { [cle[0].name]: ligne ? ligne.id : n.entite_id };
-      if (historique.creee(n.entite_table, cleLigne) || historique.supprimee(n.entite_table, cleLigne)) { ignorees += 1; continue; }
-      verifiees += 1;
-      const remarques = ligne ? [historique.valeurDImport(n.entite_table, cleLigne, 'remarque', ligne.remarque), ligne.remarque] : [];
-      if (!remarques.some((r) => typeof r === 'string' && r.includes(n.texte.trim()))) signaler('note_cellule', `${n.entite_table}:${n.entite_id}`, 'note_dans_la_remarque', `remarque : la note ${n.entite_table}:${n.entite_id} (${n.cellule ?? 'cellule inconnue'}) ne figure pas dans la remarque de sa ligne`);
-    }
-    bilan.notes_dans_remarque = verifiees;
-    if (ignorees) bilan.notes_lignes_du_site = ignorees;
-  }
-
-  // Niveaux de maîtrise (NM) : chaque bonus de sort_bonus_maitrise recopie une expression EXACTE de la cellule de son sort (texte_brut, puis le passage qui la contient), et la colonne
-  // `sort.bonus_maitrise` (« Bonus Maîtrise ») est la recopie lisible de ces lignes. Rien n'est calculé : un bonus qui ne figure pas dans sa cellule est une invention.
+  // Niveaux de maîtrise (NM) : chaque bonus de sort_bonus_maitrise recopie une expression EXACTE de la cellule de son sort (texte_brut, puis le passage qui la contient) ; « Bonus Maîtrise »
+  // se calcule d'après ces lignes (migration 0177). Rien n'est calculé : un bonus qui ne figure pas dans sa cellule est une invention.
   // La cellule se lit sans les balises du glossaire, comme son découpage (lib/sort-analyse.mjs#bonusDeMaitrise : texteSansBalises, un texte de case).
   {
     const COLONNE = { type: 'type_brut', cout: 'cout_brut', portee: 'portee_brut', zone: 'zone_brut', dsb: 'dsb_brut', effets: 'effets', remarque: 'remarque' };
@@ -302,7 +278,6 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
         const cellule = texteSansBalises(s[COLONNE[l.champ]]);
         if (typeof cellule !== 'string' || !cellule.includes(l.contexte) || !l.contexte.includes(l.texte_brut)) signaler('sort_bonus_maitrise', `${s.id} (${l.champ} #${l.rang})`, 'bonus_dans_la_cellule', `bonus de maîtrise ${s.id} (${l.champ} #${l.rang}) : « ${l.texte_brut} » ne figure pas dans la cellule`);
       }
-      if ((s.bonus_maitrise ?? null) !== texteDeBonus(lignes)) signaler('sort', s.id, 'bonus_maitrise_suit_les_lignes', `bonus de maîtrise ${s.id} : la colonne bonus_maitrise ne suit pas les lignes de sort_bonus_maitrise`);
       // décision R105 (migration 0063) : le bonus de NM du coût est dans « Coût », jamais dans « Coût secondaire », qui n'a pas de champ dans sort_bonus_maitrise ;
       // et le second coût n'est plus écrit dans « Coût » (une écriture qui se répartit sans doute possible : lib/sort-cout.mjs#repartirLeCout)
       if (s.cout_secondaire !== null && mentionneUnNm(s.cout_secondaire)) signaler('sort', s.id, 'cout_secondaire_sans_nm', `coût secondaire ${s.id} : « ${s.cout_secondaire} » écrit un niveau de maîtrise (il va dans « Coût »)`);
@@ -512,6 +487,24 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
         if (vivantes) signaler('page_ancienne_adresse', a.adresse, 'ancienne_adresse_tenue', `page_ancienne_adresse ${a.adresse} : cette ancienne adresse de ${a.page_id} est l’adresse de la page ${vivantes.join(', ')}`);
       }
     }
+  }
+
+  // Arc de `monstre_defense.cible_cle` (migration 0173, R406) : la clé est celle d'un type de dégâts, d'une altération d'état (la partie de `etat.id` après « : ») ou
+  // d'une cible générique, jamais de deux à la fois (les déclencheurs de garde ne vérifient que l'existence dans l'un des trois : une clé portée par deux vocabulaires
+  // rend la cible ambiguë). Les noms sont ceux du schéma, constants ; chaque table est vérifiée présente.
+  if (['monstre_defense', 'type_degats', 'etat', 'cible_defense_generique'].every((t) => noms.has(t))) {
+    const enDouble = db.prepare(
+      `SELECT DISTINCT d.cible_cle AS cle,
+              EXISTS (SELECT 1 FROM type_degats t WHERE t.id = d.cible_cle) AS degat,
+              EXISTS (SELECT 1 FROM etat e WHERE substr(e.id, instr(e.id, char(58)) + 1) = d.cible_cle) AS etat,
+              EXISTS (SELECT 1 FROM cible_defense_generique g WHERE g.id = d.cible_cle) AS generique
+         FROM monstre_defense d ORDER BY d.cible_cle`,
+    ).all().filter((r) => r.degat + r.etat + r.generique > 1);
+    for (const r of enDouble) {
+      const vocabulaires = [r.degat ? 'type de dégâts' : null, r.etat ? 'altération d’état' : null, r.generique ? 'cible générique' : null].filter(Boolean);
+      signaler('monstre_defense', r.cle, 'cible_defense_en_double', `monstre_defense : la clé de cible « ${r.cle} » est dans deux vocabulaires (${vocabulaires.join(', ')})`);
+    }
+    bilan.cibles_de_defense_ambigues = enDouble.length;
   }
 
   // Avertissements : ce qui mérite un regard sans rendre la base fausse (le code de sortie ne change pas).

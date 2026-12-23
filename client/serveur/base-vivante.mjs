@@ -1,5 +1,5 @@
 // Base vivante d'une instance (dossier db/, voir docs/serveur.md) : une copie de la base des règles que publie le site (site/donnees/maverick.db,
-// construite depuis data/rows), dans laquelle le service écrit les fiches de personnages, les utilisateurs et les groupes (section 13 de
+// construite depuis l'extrait), dans laquelle le service écrit les fiches de personnages, les utilisateurs et les groupes (section 13 de
 // data/schema.sql) et, sur le site de dev, les modifications des règles et leur journal (section 14). Quand une livraison change les règles, la base
 // vivante est refaite : nouvelle copie des règles, puis les lignes des sections 13 et 14 y sont recopiées, colonne par colonne, et les modifications
 // en attente du journal sont rejouées sur les nouvelles règles (serveur/edition-journal.mjs). Un don, une spécialité (avec les dons choisis qui en
@@ -25,7 +25,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  accessoiresGardes, acquisRetires, armeDAvant, armureDesArmures, COLONNES_DE_L_ARMURE, COLONNES_RETIREES, entrainementEnLignes, maitrisesDAvant, matiereDuBouclier,
+  accessoiresGardes, acquisRetires, armeDAvant, armeElementaireRetiree, colonnesDeLaSourceDeMaitrise, armureDesArmures, COLONNES_DE_L_ARMURE, COLONNES_DEPLACEES, COLONNES_RETIREES, entrainementEnLignes, maitrisesDAvant, matiereDuBouclier,
   retraitsDeLArmure, retraitsDuBouclier, TABLES_FICHES, TABLES_RETIREES,
 } from '../src/lib/fiche-format.mjs';
 import { CLASSES_DE_TABLES, TABLES_DU_JOURNAL, classeDeLaTable } from '../src/lib/tables-de-la-base.mjs';
@@ -35,6 +35,7 @@ import { sha256 } from './partage.mjs';
 import { empreinteLogique } from './empreintes.mjs';
 import { noterLesMigrationsRecues } from './structure-sur-place.mjs';
 import { noterLesRetraits, nouveauxRetraitsDeFiches, retirerLesArmuresHorsRegle, retirerLesManquants } from './fiches-retraits.mjs';
+import { retirerLesElementsManquants } from './fiches-retraits-elements.mjs';
 import { poidsPortableDeLaBase } from '../src/lib/poids-portable-db.mjs';
 
 /** Tables de la section 13 (« PERSONNAGES ») de data/schema.sql : définies dans src/lib/fiche-format.mjs (le journal en tire ses tables interdites). */
@@ -182,19 +183,31 @@ export const LIGNES_ECARTEES = Object.freeze({
       ajouterLesRetraits(db, retraits, [...parFiche].map(([id, lignes]) => [id, accessoiresGardes(lignes, noms).retraits]));
     },
   }),
+  // décision R401 (migration 0165) : une ligne qui porte une arme élémentaire absente des nouvelles règles (les anciennes sont toutes retirées : « Retirée de la
+  // fiche ») n'est pas recopiée ; une ligne d'une arme du catalogue qui porte un élément (avant 0081) est écrite convertie par convertirLesArmesDAvant
   personnage_arme: Object.freeze({
-    ou: 'arme_id IS NOT NULL AND arme_elementaire_id IS NOT NULL',
-    noter: () => {},
+    ou: 'arme_elementaire_id IS NOT NULL AND (arme_id IS NOT NULL OR arme_elementaire_id NOT IN (SELECT id FROM main.arme_elementaire))',
+    noter: (db, retraits) => {
+      if (!colonnes(db, 'ancienne', 'personnage_arme').includes('arme_elementaire_id')) return;
+      const nom = colonnes(db, 'ancienne', 'arme_elementaire').includes('nom') ? db.prepare('SELECT nom FROM ancienne.arme_elementaire WHERE id = ?') : null;
+      const parFiche = new Map();
+      for (const l of db.prepare(`SELECT personnage_id, rang, arme_elementaire_id FROM ancienne.personnage_arme
+        WHERE arme_id IS NULL AND arme_elementaire_id IS NOT NULL AND arme_elementaire_id NOT IN (SELECT id FROM main.arme_elementaire)
+        ORDER BY personnage_id, rang`).all()) {
+        if (!parFiche.has(l.personnage_id)) parFiche.set(l.personnage_id, []);
+        parFiche.get(l.personnage_id).push(armeElementaireRetiree({ ...l }, nom?.get(l.arme_elementaire_id)?.nom ?? null));
+      }
+      ajouterLesRetraits(db, retraits, [...parFiche]);
+    },
   }),
 });
 
 /**
- * Décision R167 (migration 0081) : les armes des fiches d'une base vivante d'avant (un élément posé sur une arme du catalogue, l'amélioration de
- * l'élément) dans la forme d'aujourd'hui, par armeDAvant de src/lib/fiche-format.mjs (même type : l'arme élémentaire, au niveau de l'ancienne
- * amélioration de l'élément, durabilité bornée ; autre type : l'arme sans l'élément ; amélioration de l'élément sans élément : retirée). Les lignes
- * écartées de la copie (LIGNES_ECARTEES) sont écrites converties ; chaque perte est rangée dans `retraits` (une ligne datée par arme : noterLesRetraits).
- * Noms, familles et types lus dans les nouvelles règles, sinon dans l'ancienne base ; le type élémentaire d'une famille (arme_famille.type_elementaire_id)
- * et la solidité de base d'une arme élémentaire (constante_equipement) dans les nouvelles seulement.
+ * Décisions R167 (migration 0081) et R401 : les armes des fiches d'une base vivante d'avant (un élément posé sur une arme du catalogue, l'amélioration de
+ * l'élément) dans la forme d'aujourd'hui, par armeDAvant de src/lib/fiche-format.mjs (l'élément est retiré et noté, l'arme garde matériau et amélioration ;
+ * amélioration de l'élément sans élément : retirée). Les lignes écartées de la copie (LIGNES_ECARTEES) sont écrites converties, sauf celles d'une ancienne
+ * arme élémentaire sans arme du catalogue (notées par LIGNES_ECARTEES) ; chaque perte est rangée dans `retraits` (une ligne datée par arme : noterLesRetraits).
+ * Noms et familles lus dans les nouvelles règles, sinon dans l'ancienne base.
  */
 function convertirLesArmesDAvant(db, retraits) {
   const premier = (requetes) => (x) => {
@@ -204,25 +217,17 @@ function convertirLesArmesDAvant(db, retraits) {
     }
     return null;
   };
-  const arme = premier(['main', 'ancienne'].map((b) => db.prepare(`SELECT a.nom, coalesce(mf.nom, af.nom) AS famille, mf.type_elementaire_id
+  const arme = premier(['main', 'ancienne'].map((b) => db.prepare(`SELECT a.nom, coalesce(mf.nom, af.nom) AS famille
     FROM ${b}.arme a LEFT JOIN main.arme_famille mf ON mf.id = a.famille_id LEFT JOIN ancienne.arme_famille af ON af.id = a.famille_id WHERE a.id = ?`)));
-  const armeElementaire = premier(['main', 'ancienne'].map((b) => db.prepare(`SELECT nom, type_id FROM ${b}.arme_elementaire WHERE id = ?`)));
-  const ressource = premier(['main', 'ancienne'].map((b) => db.prepare(`SELECT nom FROM ${b}.ressource WHERE id = ?`)));
+  const armeElementaire = premier(['main', 'ancienne'].map((b) => db.prepare(`SELECT nom FROM ${b}.arme_elementaire WHERE id = ?`)));
   const niveau = premier(['main', 'ancienne'].map((b) => db.prepare(`SELECT niveau FROM ${b}.amelioration_equipement WHERE id = ?`)));
-  const ameliorationDArme = db.prepare("SELECT id, bonus_cran FROM main.amelioration_equipement WHERE cible = 'arme' AND niveau = ?");
-  // la solidité de base d'une pièce élémentaire (migration 0080), + les crans de la ligne d'amélioration d'arme (R167)
-  const solidite = db.prepare("SELECT valeur FROM main.constante_equipement WHERE id = 'piece_elementaire.solidite_base'").get();
-  if (!solidite) throw new Error('constante_equipement « piece_elementaire.solidite_base » absente des nouvelles règles');
-  const noms = {
-    arme, armeElementaire, ressource: (x) => ressource(x)?.nom ?? null, niveau: (x) => niveau(x)?.niveau ?? null,
-    ameliorationDArme: (n) => premier([ameliorationDArme])(n), soliditeElementaire: solidite.valeur,
-  };
+  const noms = { arme, armeElementaire, niveau: (x) => niveau(x)?.niveau ?? null };
   const cibles = colonnes(db, 'main', 'personnage_arme');
   const ecartee = db.prepare(`SELECT 1 FROM ancienne.personnage_arme WHERE personnage_id = ? AND rang = ? AND (${LIGNES_ECARTEES.personnage_arme.ou})`);
   const parFiche = new Map();
   for (const l of db.prepare('SELECT * FROM ancienne.personnage_arme ORDER BY personnage_id, rang').all()) {
     const { ligne, retrait } = armeDAvant({ ...l }, noms);
-    if (ecartee.get(l.personnage_id, l.rang)) {
+    if (ecartee.get(l.personnage_id, l.rang) && (ligne.arme_id || !ligne.arme_elementaire_id)) {
       const cols = cibles.filter((c) => c in ligne);
       db.prepare(`INSERT INTO main.personnage_arme (${cols.map((c) => `"${c}"`).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map((c) => ligne[c]));
     }
@@ -245,6 +250,19 @@ function ajouterLesRetraits(db, retraits, parFiche) {
     if (!p) continue;
     if (!retraits.has(id)) retraits.set(id, { personnage: id, nom: p.nom, nature: p.nature, retraits: [] });
     retraits.get(id).retraits.push(...d);
+  }
+}
+
+/**
+ * Recopie les choix de maîtrise d'arme d'une base d'avant la migration 0167 (`ancienne.personnage_maitrise_choix.source` : l'id du don, ou
+ * « <classe>#maitrise-arme:<rang> » pour une ligne de classe) dans la table d'aujourd'hui (capacite_id, ou classe_id + classe_rang), comme la migration : ligne à
+ * ligne, une source qui ne se lit pas comme une ligne de classe est un don, jamais écartée (lib/fiche-format.mjs#colonnesDeLaSourceDeMaitrise).
+ */
+function copierLesChoixDeMaitriseDAvant(db) {
+  const ecrire = db.prepare('INSERT INTO main.personnage_maitrise_choix (personnage_id, capacite_id, classe_id, classe_rang, rang, arme_famille_id) VALUES (?, ?, ?, ?, ?, ?)');
+  for (const l of db.prepare('SELECT personnage_id, source, rang, arme_famille_id FROM ancienne.personnage_maitrise_choix ORDER BY personnage_id, source, rang').all()) {
+    const c = colonnesDeLaSourceDeMaitrise(l.source) ?? { capacite_id: String(l.source) };
+    ecrire.run(l.personnage_id, c.capacite_id ?? null, c.classe_id ?? null, c.classe_rang ?? null, l.rang, l.arme_famille_id);
   }
 }
 
@@ -324,6 +342,43 @@ function convertirLesColonnesRetirees(db, retraits) {
 }
 
 /**
+ * Les lignes que la migration 0183 a rangées ailleurs (COLONNES_DEPLACEES, TABLES_DEPLACEES ; relecture du 2026-12-14, F5, F11, F12), d'une ancienne base qui
+ * a encore l'ancienne forme, reprises dans la nouvelle comme la migration : le sort préparé (les colonnes `prepare*` de personnage_sort, une ligne par sort
+ * préparé), le portrait (les quatre colonnes de personnage, une ligne par fiche qui a une image), le sac et la ceinture (personnage_inventaire et
+ * personnage_ceinture, dans personnage_objet : `nom` copié tel quel). Rien ne change dans le JSON d'une fiche. Une
+ * ancienne base déjà à la nouvelle forme n'a rien à convertir. Rend les problèmes.
+ */
+function convertirLesFormesDAvant(db) {
+  const problemes = [];
+  const faire = (nom, convertir) => {
+    try {
+      convertir();
+    } catch (e) {
+      problemes.push(`${nom} : ${e.message}`);
+    }
+  };
+  const sort = colonnes(db, 'ancienne', 'personnage_sort');
+  if (sort.includes('prepare') && colonnes(db, 'main', 'personnage_sort_prepare').length) {
+    // les colonnes d'une base d'avant les migrations 0086 (Mode Hyper) et 0089 (critique) : leur valeur de départ
+    const c = (nom, defaut) => (sort.includes(nom) ? nom : defaut);
+    faire('personnage_sort.prepare', () => db.exec(`INSERT INTO main.personnage_sort_prepare (personnage_id, sort_id, jet, posture_id, hyper, cent, critique)
+      SELECT personnage_id, sort_id, ${c('prepare_jet', 'NULL')}, ${c('prepare_posture_id', 'NULL')}, ${c('prepare_hyper', '0')}, ${c('prepare_cent', '0')}, ${c('prepare_critique', 'NULL')}
+      FROM ancienne.personnage_sort WHERE prepare = 1`));
+  }
+  if (colonnes(db, 'ancienne', 'personnage').includes('portrait') && colonnes(db, 'main', 'personnage_portrait').length) {
+    faire('personnage.portrait', () => db.exec(`INSERT INTO main.personnage_portrait (personnage_id, image, x, y, zoom)
+      SELECT id, portrait, portrait_x, portrait_y, portrait_zoom FROM ancienne.personnage WHERE portrait IS NOT NULL`));
+  }
+  for (const [ancienne, lieu] of [['personnage_inventaire', 'sac'], ['personnage_ceinture', 'ceinture']]) {
+    if (!colonnes(db, 'ancienne', ancienne).length || !colonnes(db, 'main', 'personnage_objet').length) continue;
+    faire(ancienne, () => db.exec(`INSERT INTO main.personnage_objet (personnage_id, lieu, rang, ressource_id, nom, quantite)
+      SELECT x.personnage_id, '${lieu}', x.rang, x.ressource_id, x.nom, x.quantite
+      FROM ancienne.${ancienne} x`));
+  }
+  return problemes;
+}
+
+/**
  * Convertit les lignes des tables retirées de la base `ancienne` (attachée) dans `db` : rend les problèmes (une conversion qui échoue, ou une table
  * retirée que les nouvelles règles ont encore, ou qui n'a pas de conversion) ; rien n'est perdu sans être dit. Une conversion range ce qu'elle retire
  * d'une fiche dans `retraits` (nouveauxRetraitsDeFiches de serveur/fiches-retraits.mjs).
@@ -359,7 +414,7 @@ function convertirLesTablesRetirees(db, retraits) {
  * (vivante.json : `logique`, `reconstruction`) : sans l'augmenter, un changement de cette logique ne s'appliquerait qu'à la prochaine livraison des règles.
  * Une base d'avant ce réglage (vivante.json sans `reconstruction`) garde l'ancienne règle : refaite quand le fichier des règles change.
  */
-export const VERSION_DE_LA_RECONSTRUCTION = 1;
+export const VERSION_DE_LA_RECONSTRUCTION = 2;
 // (Pas augmentée pour `migration_recue` : la production porte les fiches des joueurs, on ne refait pas la base pour noter une table. Elle se remplit à la prochaine
 // reconstruction naturelle, quand les règles ou le contenu changent ; d'ici là, une table vide veut dire « migrations <= user_version présumées reçues ».)
 
@@ -448,7 +503,7 @@ export function clesRompues(db, table, { schema = 'main', ou = null, valeurs = [
   return rompues;
 }
 
-/** Les tables des sections 13 et 14 existent dans la copie des règles, et elles y sont vides (data/rows les garde vides : jamais de fiche ni de journal dans git). */
+/** Les tables des sections 13 et 14 existent dans la copie des règles, et elles y sont vides (le dépôt ne porte aucune fiche ni aucun journal). */
 function verifierRegles(db) {
   const problemes = [];
   for (const t of TABLES_VIVANTES) {
@@ -472,7 +527,7 @@ function verifierRegles(db) {
  * @param {string} instant ISO 8601 UTC à la seconde
  * @param {(type: string, o: { duree_ms?: number, detail?: object }) => void} [evenement] métriques : durée du rejeu et des retraits
  */
-function transferer(db, ancienne, instant, evenement = null, poidsPortable = undefined, garderLeSite = true) {
+function transferer(db, ancienne, instant, evenement = null, poidsPortable = undefined) {
   let rejeu = null;
   let fiches = [];
   const problemes = [];
@@ -489,8 +544,18 @@ function transferer(db, ancienne, instant, evenement = null, poidsPortable = und
         const lignes = compter(db, 'ancienne', t);
         if (!lignes) continue;
         const apres = colonnes(db, 'main', t);
+        // les choix de maîtrise d'une base d'avant la 0167 : `source` (texte) devient capacite_id ou classe_id + classe_rang, comme la migration
+        if (t === 'personnage_maitrise_choix' && avant.includes('source') && !apres.includes('source')) {
+          try {
+            copierLesChoixDeMaitriseDAvant(db);
+          } catch (e) {
+            problemes.push(`${t} : ${e.message}`);
+          }
+          continue;
+        }
         // une colonne que les règles ont retirée exprès (COLONNES_RETIREES : le statut des fiches, migration 0038) se perd sans bloquer
-        const perdues = avant.filter((c) => !apres.includes(c) && !(COLONNES_RETIREES[t] ?? []).includes(c))
+        // ni une colonne que la migration 0183 a rangée dans une autre table (COLONNES_DEPLACEES : le portrait, le sort préparé), reprise plus bas
+        const perdues = avant.filter((c) => !apres.includes(c) && !(COLONNES_RETIREES[t] ?? []).includes(c) && !(COLONNES_DEPLACEES[t] ?? []).includes(c))
           .filter((c) => db.prepare(`SELECT count(*) AS n FROM ancienne."${t}" WHERE "${c}" IS NOT NULL`).get().n > 0);
         if (perdues.length) {
           problemes.push(`${t} : ${perdues.join(', ')} rempli(e)s mais absente(s) des nouvelles règles`);
@@ -510,7 +575,8 @@ function transferer(db, ancienne, instant, evenement = null, poidsPortable = und
       // (une conversion qui retire quelque chose d'une fiche le range dans `retraits`, noté avec les retraits de la décision R42, plus bas)
       if (!problemes.length) problemes.push(...convertirLesTablesRetirees(db, retraits));
       if (!problemes.length) problemes.push(...convertirLesColonnesRetirees(db, retraits));
-      // les modifications déjà livrées (leur lot est dans historique_modification des nouvelles règles : mise à jour ou rapatriement) sont
+      if (!problemes.length) problemes.push(...convertirLesFormesDAvant(db));
+      // les modifications déjà livrées (leur lot est dans historique_modification des nouvelles règles : mise à jour) sont
       // « intégrées » AVANT le rejeu : rejouées d'après leurs valeurs, un aller-retour (A → B → A) se réappliquerait et deux saisies du même
       // champ passeraient « conflit » — et une valeur annulée par l'admin reviendrait sur le site, puis en production
       if (!problemes.length) integrerLivrees(db);
@@ -518,7 +584,7 @@ function transferer(db, ancienne, instant, evenement = null, poidsPortable = und
       if (!problemes.length) {
         const t0 = performance.now();
         // la valeur du site prime : une fusion ambiguë avec les nouvelles règles la garde, son lot à résoudre (serveur/edition-journal.mjs#rejouer)
-        rejeu = rejouerLeJournal(db, {}, { horsControleParLot: TABLES_FICHES, garderLeSite });
+        rejeu = rejouerLeJournal(db, {}, { horsControleParLot: TABLES_FICHES });
         evenement?.('rejeu', { duree_ms: performance.now() - t0, detail: { lots: rejeu?.lots ?? 0, appliquees: rejeu?.appliquees ?? 0, integrees: rejeu?.integrees ?? 0, conflits: rejeu?.conflits ?? 0 } });
       }
       // le brouillon de la note de version d'un lot que les nouvelles règles ont livré est vidé (son texte est dans note_version)
@@ -528,6 +594,8 @@ function transferer(db, ancienne, instant, evenement = null, poidsPortable = und
       if (!problemes.length) {
         const t0 = performance.now();
         retirerLesManquants(db, retraits);
+        // R424 (M2) : une race, une ethnie, une classe, une magie, un accessoire, un matériau, une amélioration, une armure ou une arme élémentaire disparus sont retirés de même
+        retirerLesElementsManquants(db, retraits);
         // R165 : l'armure d'une fiche d'avant (armure + élément) devient l'armure élémentaire, puis une armure « Familier », une armure élémentaire d'une
         // magie absente et une armure trop lourde (le poids portable de chaque fiche, joueurs compris, selon les règles rejouées : un seul lecteur
         // pour toutes les fiches, lib/poids-portable-db.mjs) sont retirées, à chaque reconstruction (idempotent)
@@ -573,20 +641,20 @@ function transferer(db, ancienne, instant, evenement = null, poidsPortable = und
 }
 
 /**
- * Marque « integree » toute modification du journal (en attente ou en conflit) que les règles ont déjà reçue : son (lot, rang) est dans
- * historique_modification. Rend le nombre de modifications marquées.
+ * Retire du journal toute modification (en attente, en conflit ou déjà « integree ») que les règles ont déjà reçue : son (lot, rang) est dans
+ * historique_modification, où elle vit désormais seule (migration 0182 ; l'en-tête du lot reste dans modification_lot). Rend le nombre de modifications retirées.
  */
 export function integrerLivrees(db) {
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'historique_modification'").get()) return 0;
-  return Number(db.prepare(`UPDATE modification SET etat = 'integree', detail = NULL
-    WHERE etat IN ('en_attente', 'conflit')
-      AND EXISTS (SELECT 1 FROM historique_modification h WHERE h.lot_id = modification.lot_id AND h.rang = modification.rang)`).run().changes);
+  return Number(db.prepare(`DELETE FROM modification
+    WHERE EXISTS (SELECT 1 FROM historique_modification h WHERE h.lot_id = modification.lot_id AND h.rang = modification.rang)`).run().changes);
 }
 
-/** Vide le brouillon de la note de version si les règles contiennent la note de version de son lot (livré par « Effectuer la mise à jour »). */
+/** Vide le brouillon de la note de version si les règles contiennent la note de version réelle de son lot (livré par « Effectuer la mise à jour ») ; une note
+ * d'exemple ne compte pas, comme dans serveur/paquet.mjs (lecture servie par l'index partiel note_version_livraison, chantier 13). */
 export function viderBrouillonLivre(db) {
-  const b = db.prepare('SELECT lot FROM note_version_brouillon WHERE id = 1').get();
-  if (b?.lot && db.prepare('SELECT 1 FROM note_version WHERE lot = ?').get(b.lot)) db.exec('DELETE FROM note_version_brouillon');
+  const b = db.prepare('SELECT livraison_id FROM note_version_brouillon WHERE id = 1').get();
+  if (b?.livraison_id && db.prepare('SELECT 1 FROM note_version WHERE livraison_id = ? AND exemple = 0').get(b.livraison_id)) db.exec('DELETE FROM note_version_brouillon');
 }
 
 /** Les empreintes des tables de CONTENU d'une base de règles (lib/tables-de-la-base.mjs), tronquées à 16 caractères : { table → empreinte } (vivante.json, `tables_regles`). */
@@ -636,9 +704,7 @@ function archiver(dossier, chemin, instant, version = null) {
  * service (durées du rejeu, des retraits des fiches et de l'archivage). Une armure trop lourde pour le poids portable d'une fiche (décision R165 (6),
  * (7) : serveur/fiches-retraits.mjs#retirerLesArmuresHorsRegle, étape 4) est retirée et notée : le calcul du moteur de la fiche, lu dans la base
  * refaite (lib/poids-portable-db.mjs#poidsPortableDeLaBase). `poidsPortable` (facultatif, (db, id) => 0 à 3 ou null) remplace ce calcul (tests) ;
- * null : pas d'étape du poids. `garderLeSite` (vrai par défaut) : au rejeu, une fusion ambiguë avec les nouvelles règles garde la valeur du site de dev
- * (son lot à résoudre sur la page Mise à jour) et les lots en conflit non résolus sont réévalués (serveur/edition-journal.mjs#rejouer, `garder`) ; faux
- * est réservé aux tests qui refont une base vivante d'avant cette règle (lots annulés en entier au moindre conflit).
+ * null : pas d'étape du poids.
  * La base refaite note les migrations qu'elle porte (serveur/structure-sur-place.mjs#noterLesMigrationsRecues : une ligne « reconstruction » par migration livrée
  * de numéro <= sa version, jamais réécrite ; les lignes d'une version plus récente que la sienne sont retirées) : `migrations` (facultatif) est le dossier des
  * migrations livrées (undefined : celui de la livraison ; null : aucune), `version` la version du site, notée si elle est de la forme X.Y.Z (sinon NULL) ; le
@@ -648,7 +714,7 @@ function archiver(dossier, chemin, instant, version = null) {
  * les deux) et garde les deux copies s'il s'agit d'une installation ; son compte rendu est rendu dans `ombre` du résultat, une erreur n'arrête jamais la reconstruction.
  * Avec `ombre`, vivante.json garde aussi `tables_regles` (l'empreinte de chaque table de contenu des règles dont la base est faite : le point de comparaison de la livraison suivante).
  */
-export function preparerBaseVivante({ regles, dossier, instant = new Date(), evenement = null, poidsPortable = undefined, garderLeSite = true, version = null, calculerLogique = empreinteLogique, journal = null, migrations = undefined, ombre = null }) {
+export function preparerBaseVivante({ regles, dossier, instant = new Date(), evenement = null, poidsPortable = undefined, version = null, calculerLogique = empreinteLogique, journal = null, migrations = undefined, ombre = null }) {
   if (!existsSync(regles)) throw new ErreurBaseVivante(`base des règles introuvable : ${regles} (le site est-il installé ?)`);
   mkdirSync(dossier, { recursive: true });
   const chemin = join(dossier, FICHIER_BASE);
@@ -705,7 +771,7 @@ export function preparerBaseVivante({ regles, dossier, instant = new Date(), eve
       }
       evenement?.('empreinte_logique', { duree_ms: performance.now() - t0, detail: { identique, calculee: logique !== null, connue: Boolean(etat?.logique) } });
       if (!identique) {
-        if (existsSync(chemin)) ({ rejeu, fiches } = transferer(db, chemin, iso, evenement, poidsPortable, garderLeSite));
+        if (existsSync(chemin)) ({ rejeu, fiches } = transferer(db, chemin, iso, evenement, poidsPortable));
         schema = db.prepare('PRAGMA user_version').get().user_version;
         // une note qui échoue n'arrête ni la reconstruction ni le site : la base refaite est gardée, l'erreur va au journal et dans le résultat (`migrations.erreur`) ; son affichage sur la page Debug viendra avec les PR suivantes du lot 7
         try {

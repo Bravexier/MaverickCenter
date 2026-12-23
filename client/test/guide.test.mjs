@@ -22,19 +22,11 @@ import {
   chargerTypesDeDon,
 } from '../src/lib/guide-db.mjs';
 import { adresseDePage, cheminDePage } from '../src/lib/metiers.mjs';
-import { chargerFilRouge, FIL_ROUGE } from '../src/lib/guide-fil-rouge.mjs';
-import { ficheVide } from '../src/lib/fiche-format.mjs';
-import { attributsDe, maitriseDArme } from '../src/lib/fiche-moteur.mjs';
+import { maitriseDArme } from '../src/lib/fiche-moteur.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
 import { cleDeLigne, historiqueSite } from '../src/lib/historique-site.mjs';
 import { buildIndex, entryUrl, splitFrontmatter } from '../src/lib/wikilinks.mjs';
 import { baseDImport, lotsAvant, texteDImport } from './aide-base-d-import.mjs';
-import { ecrituresDuLien } from './aide-ecritures-du-lien.mjs';
-import { ecrituresReecrites } from './aide-textes-reecrits.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
-
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 const PREMIER = 'guide/bienvenue';
 
@@ -127,8 +119,9 @@ test('le guide du site : chaque page de Découvrir, de la création du personnag
   const blocsDesMigrations = corpsDesMigrations.flatMap((p) => morceauxDuChapitre(p.body).filter((m) => m.bloc).map((m) => m.bloc));
   // Blocs déclarés mais appelés par aucune page : `niveaux`, dont la seule page (guide/la-montee-de-niveau) est supprimée par la migration 0122 (demande du
   // propriétaire du 2026-11-13 : « Supprime juste le doublon »). Il refait le tableau à la main sur le dev : le bloc reste déclaré dans BLOCS, ni retiré ni réécrit.
-  // `notion` : posé par le service dans le texte d'une page de notion (R309 (7)), jamais par une migration.
-  const NON_APPELES = ['niveaux', 'notion'];
+  // `notion` : posé par le service dans le texte d'une page de notion (R309 (7)), jamais par une migration. `fil-rouge-caracteristiques` : posé par un lot
+  // du site de dev (R436), jamais par une migration.
+  const NON_APPELES = ['niveaux', 'notion', 'fil-rouge-caracteristiques'];
   assert.ok(NON_APPELES.every((b) => BLOCS.includes(b)), 'un bloc non appelé reste déclaré (lib/guide.mjs#BLOCS)');
   assert.deepEqual([...blocsDesMigrations].sort(), BLOCS.filter((b) => !NON_APPELES.includes(b)).sort(),
     'chaque bloc déclaré est utilisé, une fois, sauf ceux de NON_APPELES (état des migrations)');
@@ -225,44 +218,6 @@ test('les blocs de règles relisent la base dans l’ordre de la fiche', () => {
   assert.deepEqual(chargerTypesDeDon(db).map((t) => t.nom), ['Passif', 'Actif', 'Action', 'Réaction']);
 });
 
-test('les personnages fil rouge : des choix permis par la base, et des attributs calculés comme la fiche automatique', () => {
-  const fil = chargerFilRouge(db);
-  assert.deepEqual(fil.map((p) => p.id), FIL_ROUGE.map((p) => p.id));
-  for (const p of FIL_ROUGE) {
-    const magieOk = !p.magie || db.prepare('SELECT 1 FROM v_race_magie_accessible WHERE race_id = ? AND magie_id = ?').get(p.race, p.magie);
-    assert.ok(magieOk, `${p.id} : magie innée non accessible à sa race`);
-    assert.ok(db.prepare('SELECT 1 FROM v_race_classe_accessible WHERE race_id = ? AND classe_id = ?').get(p.race, p.classe), `${p.id} : classe non accessible`);
-    assert.equal(db.prepare('SELECT race_id FROM ethnie WHERE id = ?').get(p.ethnie)?.race_id, p.race, `${p.id} : ethnie d’une autre race`);
-  }
-  // (a) le guide et la fiche disent la même chose : les attributs du moteur de la fiche (lib/fiche-moteur.mjs), calculés par un autre chemin
-  const regles = chargerReglesDeFiche(db);
-  for (const p of FIL_ROUGE) {
-    const g = fil.find((x) => x.id === p.id);
-    const a = attributsDe(regles, { ...ficheVide(p.id), race_id: p.race, ethnie_id: p.ethnie, magie_innee_id: p.magie, classes: [{ rang: 1, classe_id: p.classe, specialite_id: null }] });
-    assert.deepEqual([g.attributs.sante, g.attributs.chakra, g.attributs.barriere, g.attributs.am], [a.sante, a.chakra, a.barriere, a.am], p.id);
-  }
-  // (b) les chiffres de la fiche auto V15.2.2, sur l'état d'import (test/aide-base-d-import.mjs : le site de dev, source des données qu'il modifie, peut
-  // changer la santé, le chakra ou la barrière d'une race, d'une classe, d'une magie ou d'une ethnie) ; sur l'état courant, le (a) suffit : le guide
-  // calcule comme le moteur de la fiche, quelles que soient les valeurs
-  const filDImport = chargerFilRouge(baseDImport());
-  const dImport = (id) => filDImport.find((p) => p.id === id);
-  // Orios (20 santé, 1 chakra) + Guerrier (9 santé, 0 chakra, 1 barrière) + Sang (10 santé, 0 chakra)
-  const guerrier = dImport('guerrier');
-  assert.deepEqual([guerrier.attributs.sante, guerrier.attributs.chakra, guerrier.attributs.barriere], [39, 1, 1], 'guerrier, à l’import');
-  assert.deepEqual(guerrier.attributs.quatriemeBarre, { ressource: 'Sang', max: 10 }, 'guerrier, à l’import');
-  // Kitsune (8, 12) + Barde (2, 6, barrière 2) + Vent (0, 5) : chakra 23, barrière 11 + 2
-  const barde = dImport('barde');
-  assert.deepEqual([barde.attributs.sante, barde.attributs.chakra, barde.attributs.barriere, barde.attributs.am], [10, 23, 13, 4], 'barde, à l’import');
-  // les emplacements de sort suivent la règle (magie innée + classe magique, puissance 1), pas une valeur modifiable
-  assert.equal(fil.find((p) => p.id === 'barde').emplacements, 2, 'magie innée + classe magique, puissance 1');
-  assert.equal(fil.find((p) => p.id === 'archer').emplacements, 1, 'archer : la magie innée seule');
-  const mage = fil.find((p) => p.id === 'mage');
-  assert.deepEqual([mage.magie.id, mage.emplacements], ['magies/magie-du-feu', 2]);
-  // Majin (8, 10) + Mage Rouge (0, 9, barrière 1) + Feu (0, 5) : chakra 24, barrière 12 + 1
-  const mageDImport = dImport('mage');
-  assert.deepEqual([mageDImport.magie.nom, mageDImport.attributs.sante, mageDImport.attributs.chakra, mageDImport.attributs.barriere], ['Feu', 8, 24, 13], 'mage, à l’import');
-});
-
 test('décision R17 : l’exemple 2 des dégâts donne 18', () => {
   // le texte tel que l'import l'a écrit (corrigé selon les décisions) : le site de dev, source des données qu'il modifie, peut le réécrire depuis, ou
   // supprimer la page (« Formule des dégâts », le 2026-11-06 : la formule est dans « Les dégâts ») ; sa valeur d'import est alors celle de sa suppression
@@ -332,20 +287,6 @@ test('décisions R18 et R186 : à court de chakra, chaque point qui manque coût
     const entree = JSON.parse(readFileSync(new URL(`../../tools/glossaire/${fichier}`, import.meta.url), 'utf8')).find((m) => m.libelle === 'Chakra');
     assert.match(entree.description, /la santé est consommée à la hauteur de 3 points pour un de Chakra\./, fichier);
   }
-});
-
-testDeLaMixte('décision R186 élargie : dans « Et la barrière ? » de Les dégâts, juste après la phrase des coups, le renvoi tel que la 0093 l’écrit ou que la 0111 le réécrit (registre)', () => {
-  const corps = (id) => valeurDe0093('page', { id }, 'corps_md');
-  // R186 élargie, dans « Et la barrière ? » de Les dégâts, juste après la phrase des coups
-  // le renvoi : le lien de la 0093, ou la balise que la migration 0098 en a faite (test/aide-ecritures-du-lien.mjs), sans figer celle de la 0098 ; la
-  // migration 0111, postérieure, lui donne le titre de la page (R184 (2)) : chacune de ces écritures, ou celle que le registre de la 0111 en fait
-  // (test/aide-textes-reecrits.mjs)
-  const echapper = (t) => t.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-  const par0111 = ecrituresReecrites('0111-relecture-des-regles-contre-les-decisions');
-  const renvoi = [...new Set(ecrituresDuLien(baseDImport({ garder: lotsAvant('0093') }), 'guide/blessures-et-etats', 'Blessures et états')
-    .flatMap((f) => par0111('page', { id: 'guide/les-degats' }, 'corps_md', f)))].map(echapper).join('|');
-  assert.match(corps('guide/les-degats'), new RegExp(`Elle prend les coups avant la santé, sauf contre-indication : [^\\n]*\\(voir (?:${renvoi})\\)\\. ${
-    echapper('Un coût payé en santé ({{chakra|chakra}} manquant, coût d’un sort ou d’un don) ne passe pas par elle, sauf si un texte le précise.')}`));
 });
 
 test('décision R186 : dans les pages du guide que le site de dev n’a pas réécrites depuis la 0093, chaque exemple « les N qui manquent lui coûtent M points de santé » compte 3 santé par chakra', () => {

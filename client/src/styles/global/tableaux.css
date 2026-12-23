@@ -1,8 +1,7 @@
 /* Gabarit commun des tableaux du site (demande du propriétaire, 2026-10-17 : « De manière générale il faudrait uniformiser tous les tableaux sous le
    même template commun »). Un tableau = un cadre (`.tableau` : fond, bordure, coins arrondis), un titre facultatif (`.tableau__titre` : le <summary>
    d'un tableau repliable ou un titre hN ; `.tableau__nom`, en lien vers une page s'il le faut, et `.tableau__compte` à droite), une note
-   (`.tableau__note`), la zone qui défile en largeur (`.tableau__defile`) et la table (`.table-donnees`) : en-têtes en petites capitales sur un fond
-   teinté, un filet entre deux lignes, cases alignées en haut à gauche. components/Tableau.astro écrit ce HTML ; un tableau sans titre peut aussi poser
+   (`.tableau__note`), la zone qui défile en largeur (`.tableau__defile`) et la table (`.table-donnees`) : en-têtes en bronze clair sur un fond en creux (maquette F), un filet entre deux lignes, cases alignées en haut à gauche. components/Tableau.astro écrit ce HTML ; un tableau sans titre peut aussi poser
    les classes lui-même (`.tableau.tableau--defile` : le cadre défile). Plusieurs tableaux : `.tableaux`, l'un sous l'autre, ou `.tableaux--cote-a-cote`,
    autant par rangée que la largeur en tient (demande du propriétaire, même jour : « Mettre de coté 2 ou 3 tableaux serai plus lisible ») : la largeur
    minimale d'un tableau, `--tableau-largeur` (26rem par défaut), en fixe le nombre (30rem pour les potions de la ceinture : deux ou trois dans la
@@ -27,31 +26,35 @@
 .tableaux--cote-a-cote { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--tableau-largeur, 26rem)), 1fr)); gap: 1rem; align-items: start; }
 
 /* Le cadre, son titre, sa note */
-.tableau { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); scroll-margin-top: 0.75rem; }
-.tableau__titre { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; margin: 0; padding: 0.55rem 0.9rem; font-size: var(--fs-lg);
-  font-weight: 400; line-height: 1.3; }
+/* Le cadre de la maquette F (accord du propriétaire, 2026-12-14 : la maquette gagne) : un filet de bronze aux coins coupés, tracé par deux pseudo-éléments (le fond de bronze,
+   le panneau à 1 px en retrait) : jamais de `clip-path` sur le tableau lui-même. */
+.tableau { position: relative; isolation: isolate; min-width: 0; background: none; border: 0; border-radius: 0; scroll-margin-top: 0.75rem; }
+.tableau::before, .tableau::after { content: ''; position: absolute; inset: 0; clip-path: var(--coupe); }
+.tableau::before { z-index: -2; background: linear-gradient(135deg, var(--bronze), var(--bronze-ombre) 45%, var(--bronze)); }
+.tableau::after { z-index: -1; inset: 1px; background: var(--surface); }
+.tableau__titre { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; margin: 0; padding: 0.55rem 0.9rem 0.55rem 1.25rem; font-size: var(--fs-lg);
+  font-weight: 400; line-height: 1.3; color: var(--bronze-clair); }
 details.tableau > .tableau__titre { cursor: pointer; list-style: none; }
 details.tableau > .tableau__titre::-webkit-details-marker { display: none; }
 details.tableau > .tableau__titre::before { content: '▸'; color: var(--tab); transition: transform var(--duree); }
 details.tableau[open] > .tableau__titre::before { transform: rotate(90deg); }
 details.tableau[open] > .tableau__titre, .tableau:not(details) > .tableau__titre { border-bottom: 1px solid var(--tab-line); }
-.tableau__nom { font-weight: 700; font-size: var(--fs-xl); letter-spacing: 0.02em; }
-.tableau .tableau .tableau__nom { font-size: var(--fs-lg); }
+.tableau__nom { font-family: var(--police-titre); font-weight: 400; font-size: 1.375rem; letter-spacing: 0.02em; }
+.tableau .tableau .tableau__nom { font-size: var(--fs-xl); }
 .tableau__compte { margin-left: auto; font-size: var(--fs-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
 .tableau__note { margin: 0.45rem 0.9rem; font-size: var(--fs-md); color: var(--muted); }
 .tableau__note + .tableau__note { margin-top: -0.2rem; }
 
 /* La zone qui défile : elle garde les coins arrondis du cadre (une ligne colorée n'en déborde pas) */
 :where(.tableau__defile, .tableau--defile) { overflow-x: auto; }
-.tableau > .tableau__defile:last-child { border-radius: 0 0 calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px); }
-.tableau > .tableau__defile:only-child { border-radius: calc(var(--radius-lg) - 1px); }
+.tableau > .tableau__defile { margin: 0 1px 1px; }
 
 /* La table */
 :where(.table-donnees) { width: 100%; border-collapse: collapse; font-size: var(--fs-lg); line-height: 1.5; }
 :where(.table-donnees) > caption { caption-side: bottom; padding: 0.4rem 0.75rem; color: var(--muted); font-size: var(--fs-md); text-align: left; }
-:where(.table-donnees) > thead th { padding: 0.55rem 0.75rem; text-align: left; vertical-align: bottom; font-size: var(--fs-xxs); font-weight: 600;
-  letter-spacing: var(--ls-caps); text-transform: uppercase; white-space: nowrap; color: var(--muted); background: var(--tab-soft);
-  border-bottom: 1px solid var(--tab-line); }
+:where(.table-donnees) > thead th { padding: 0.55rem 0.75rem; text-align: left; vertical-align: bottom; font-size: 0.84rem; font-weight: 600;
+  white-space: nowrap; color: var(--bronze-clair); background: var(--fond-creux);
+  border-bottom: 1px solid var(--filet-fort); }
 :where(.table-donnees) > tbody > tr > * { padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; }
 :where(.table-donnees) > tbody > tr + tr > *, :where(.table-donnees) > tbody + tbody > tr:first-child > * { border-top: 1px solid var(--border); }
 :where(.table-donnees) > tbody > tr > th { font-weight: 600; }
@@ -61,7 +64,7 @@ details.tableau[open] > .tableau__titre, .tableau:not(details) > .tableau__titre
 :where(.table-donnees--aeree) > tbody > tr > * { padding: 0.7rem 0.85rem; }
 
 /* Une ligne dans la couleur que lui donne sa page (potions de la ceinture, bâtons magiques, matériaux des armes…), comme les tuiles des caractéristiques
-   et les blocs des compétences de la fiche de personnage (styles/fiche/fiche.css, `.carac`) : le fond du thème teinté à 12 % de la couleur, un filet
+   et les blocs des compétences de la fiche de personnage (styles/fiche/fiche.css, ancienne tuile `.carac`) : le fond du thème teinté à 12 % de la couleur, un filet
    de la couleur mêlée à celle des filets (60 %) dessus et dessous, un liseré de la couleur pleine à gauche, bordé d'un trait tiré du texte de sa classe
    (`--ligne-texte`) pour qu'une couleur proche du fond (le blanc du Vide en clair, le noir en sombre) se voie ; le texte reste celui du thème, la couleur
    pleine ne sert plus qu'au liseré et aux pastilles (demande du propriétaire, 2026-10-29 : « Je ne veux plus de ligne entièrement colorées de la
@@ -77,11 +80,11 @@ details.tableau[open] > .tableau__titre, .tableau:not(details) > .tableau__titre
 /* Les tableaux écrits en Markdown (pages du wiki et du guide, dans `.prose`) : le même gabarit, le cadre à la largeur du tableau ; l'alignement que le
    Markdown écrit (« :---: », attribut align) est gardé */
 :where(.prose, .chrono-extrait) table { display: block; width: fit-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: var(--fs-lg);
-  line-height: 1.5; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+  line-height: 1.5; background: var(--surface); border: 1px solid var(--bronze-ombre); border-radius: var(--radius); }
 :where(.prose, .chrono-extrait) :is(th, td) { padding: 0.5rem 0.75rem; vertical-align: top; }
 :where(.prose, .chrono-extrait) :is(th, td):not([align]) { text-align: left; }
-:where(.prose, .chrono-extrait) thead th { vertical-align: bottom; font-size: var(--fs-xxs); font-weight: 600; letter-spacing: var(--ls-caps); text-transform: uppercase;
-  color: var(--muted); background: var(--tab-soft); border-bottom: 1px solid var(--tab-line); }
+:where(.prose, .chrono-extrait) thead th { vertical-align: bottom; font-size: 0.84rem; font-weight: 600;
+  color: var(--bronze-clair); background: var(--fond-creux); border-bottom: 1px solid var(--filet-fort); }
 :where(.prose, .chrono-extrait) tbody > tr + tr > * { border-top: 1px solid var(--border); }
 /* en mode modification (site de dev), les cases d'un tableau qu'on écrit se voient : un pointillé, sans changer la mise en page */
 body.ed-mode :where(.prose, .chrono-extrait) :is(th, td) { outline: 1px dashed color-mix(in srgb, var(--muted) 45%, transparent); outline-offset: -1px; }

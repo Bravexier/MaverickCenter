@@ -168,16 +168,15 @@ const coutDuBloc = !variable && l.npmDuBloc ? coutAu(l.npmDuBloc) : null;
         )
       }
       {
-        l.defensesParMagie.map((d) => (
+        l.defensesElementaires && (
           <div class="brubrique">
-            <dt>Selon sa magie {d.magie} (« Élémentaire »)</dt>
+            <dt>Selon {l.defensesElementaires.magies.length > 1 ? 'ses magies' : 'sa magie'} {l.defensesElementaires.magies.join(' et ')} (« Élémentaire »)</dt>
             <dd>
-              {d.resiste.length > 0 && <>Résiste à : <Fragment set:html={d.resisteCibles.map((c) => htmlDeLaCible(c, liens)).join(', ')} /></>}
-              {d.resiste.length > 0 && d.vulnerable.length > 0 && ' · '}
-              {d.vulnerable.length > 0 && <>Vulnérable à : <Fragment set:html={d.vulnerableCibles.map((c) => htmlDeLaCible(c, liens)).join(', ')} /></>}
+              {l.defensesElementaires.paliers.map((p, k) => <>{k > 0 && ' · '}{p.libelle} : <Fragment set:html={p.cibles.map((c) => htmlDeLaCible(c, liens)).join(', ')} /></>)}
+              {l.defensesElementaires.paliers.length === 0 && '—'}
             </dd>
           </div>
-        ))
+        )
       }
     </dl>
   </section>

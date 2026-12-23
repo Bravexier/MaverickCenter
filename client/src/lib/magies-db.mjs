@@ -1,5 +1,5 @@
 // Magies et sorts lus dans la base typée (tables magie, sort, invocation… de data/schema.sql ; voir docs/sql/structure.md) :
-// les notes de cellule du classeur sont dans la colonne `remarque` de la ligne qu'elles commentent (la table note_cellule n'est qu'une trace).
+// les notes de cellule du classeur sont dans la colonne `remarque` de la ligne qu'elles commentent (la table note_cellule, qui en était la trace, est retirée : migration 0185, R370).
 // le gabarit des pages de magie (components/MagiePage.astro) n'interprète aucun Markdown, il affiche ces lignes.
 // Node seulement (la base est ouverte par lib/donnees.mjs au build). Une requête par table, puis assemblage en mémoire.
 import { libelleDuBloc } from './bestiaire-db.mjs';
@@ -50,13 +50,13 @@ export function chargerMagies(db) {
     'etat_id',
   );
   const etats = new Map(
-    all('SELECT id, nom, ordre, type, type_brut FROM etat ORDER BY ordre').map((e) => [
+    all('SELECT id, nom, ordre, type FROM etat ORDER BY ordre').map((e) => [
       e.id,
       {
         id: e.id,
         nom: e.nom,
         type: e.type,
-        typeBrut: e.type_brut,
+        typeLibelle: e.type.charAt(0).toUpperCase() + e.type.slice(1), // « Physique », « Mental » (0187 : la copie type_brut est retirée)
         slug: ancreDeLEtat(e.id),
         pageId: e.id.slice(0, e.id.indexOf('#')),
         magiesLiees: (liensParEtat.get(e.id) ?? []).map((m) => ({ id: m.magie_id, nom: m.nom })),
@@ -69,7 +69,6 @@ export function chargerMagies(db) {
   const rowsMagie = all(
     `SELECT m.*, c.nom AS caracteristique_nom FROM magie m LEFT JOIN caracteristique c ON c.id = m.caracteristique_id ORDER BY m.ordre`,
   );
-  const roles = regrouper(all('SELECT magie_id, rang, role, role_brut FROM magie_role ORDER BY magie_id, rang'), 'magie_id');
   const resistances = regrouper(
     all('SELECT magie_id, sens, cible_type, rang, cible_magie_id, cible_etat_id, cible_physique, cible_brut FROM magie_resistance ORDER BY magie_id, sens, cible_type, rang'),
     'magie_id',
@@ -85,13 +84,13 @@ export function chargerMagies(db) {
   // les deux spécialisations de la magie (R236 (1) ; migration 0117), dans l'ordre 1, 2 ; aucune pour le Potentiel Illimité
   const specialisations = regrouper(all('SELECT id, magie_id, ordre, nom, nom_cle, description, remarque FROM magie_specialisation ORDER BY magie_id, ordre'), 'magie_id');
   const ethnies = regrouper(
-    all(`SELECT s.magie_id, s.rang, s.ethnie_brut, s.ethnie_id FROM magie_ethnie_secondaire s ORDER BY s.magie_id, s.rang`),
+    all(`SELECT s.magie_id, s.rang, e.nom AS ethnie_nom, s.ethnie_id FROM magie_ethnie_secondaire s JOIN ethnie e ON e.id = s.ethnie_id ORDER BY s.magie_id, s.rang`),
     'magie_id',
   );
-  // Plafond de NPM des sorts d'un personnage de cette magie innée (magie_npm_plafond : décision R188, migration 0097 ; le Potentiel Illimité, sans table de
+  // Plafond de NPM des sorts d'un personnage de cette magie innée (magie.npm_plafond, NULL = aucun : décision R188, migrations 0097 et 0178 ; le Potentiel Illimité, sans table de
   // sorts à lui) et le plus haut plafond qu'un don acquis relève (capacite_npm_plafond : « Semi-complet » de l'Archimage), qui ne vaut que pour une magie
   // qui a un plafond : valeurs de la base, jamais relues d'un texte
-  const npmPlafonds = new Map(all('SELECT magie_id, npm FROM magie_npm_plafond').map((r) => [r.magie_id, r.npm]));
+  const npmPlafonds = new Map(all('SELECT id, npm_plafond FROM magie WHERE npm_plafond IS NOT NULL').map((r) => [r.id, r.npm_plafond]));
   const npmPlafondDesDons = all('SELECT MAX(npm) AS npm FROM capacite_npm_plafond')[0]?.npm ?? null;
 
   const cibleMagie = (r) => ({ id: r.cible_magie_id, brut: r.cible_brut });
@@ -123,7 +122,6 @@ export function chargerMagies(db) {
       incompatibiliteNote: m.incompatibilite_note,
       // « Mono-magie uniquement » (décision R15) : ne se combine avec aucune autre magie, sauf pour les ethnies de ethniesSecondaires
       monoMagie: m.mono_magie === 1,
-      roles: (roles.get(m.id) ?? []).map((r) => ({ rang: r.rang, role: r.role, brut: r.role_brut })),
       // « Aucune » dans la source = aucune ligne
       // chaque élément : { id de la magie ou de l'état visé, brut = écriture de la source (« Pétrification » ; l'état « Gel » s'écrit « Gel », décision R205) } ; `physiques` :
       // { type de dégâts physiques, brut } (R174), dans l'ordre de la table (rang : estoc, taille, frappe)
@@ -148,7 +146,7 @@ export function chargerMagies(db) {
         // valeurs brutes (mode modification du site de dev : un champ vide reste affiché pour être rempli)
         descriptionBrute: sp.description, remarqueBrute: sp.remarque,
       })),
-      ethniesSecondaires: (ethnies.get(m.id) ?? []).map((e) => ({ nom: e.ethnie_brut, pageId: e.ethnie_id.slice(0, e.ethnie_id.indexOf('#')) })),
+      ethniesSecondaires: (ethnies.get(m.id) ?? []).map((e) => ({ nom: e.ethnie_nom, pageId: e.ethnie_id.slice(0, e.ethnie_id.indexOf('#')) })),
       // altérations d'état liées à la magie (colonne « Magie Liée » de la Liste des altérations d'état : table etat_magie), dans l'ordre de l'onglet
       etats: [...etats.values()].filter((e) => e.magiesLiees.some((l) => l.id === m.id)).map((e) => e.id),
       // R188 : `npmPlafond`, le NPM le plus haut des sorts qu'un personnage de cette magie innée choisit (null sans plafond) ; `npmPlafondAvecDon`, ce
@@ -160,7 +158,7 @@ export function chargerMagies(db) {
   }
 
   // Sorts et ce qui s'y rattache
-  const types = regrouper(all('SELECT sort_id, rang, type, libelle FROM sort_type ORDER BY sort_id, rang'), 'sort_id');
+  const types = regrouper(all('SELECT st.sort_id, st.rang, st.type, coalesce(p.titre, s.nom, r.nom) AS libelle FROM sort_type st LEFT JOIN type_sort t ON t.id = st.type LEFT JOIN page p ON p.mot_cle_id = t.mot_cle_id LEFT JOIN sort s ON s.mot_cle_id = t.mot_cle_id LEFT JOIN repere r ON r.mot_cle_id = t.mot_cle_id ORDER BY st.sort_id, st.rang'), 'sort_id');
   // Mode (IC, imparable…, valeur de base) et bonus de niveau de maîtrise (NM) : tables sort_mode et sort_bonus_maitrise
   const modes = regrouper(all('SELECT sort_id, rang, mode, libelle, fois FROM sort_mode ORDER BY sort_id, rang'), 'sort_id');
   const bonus = regrouper(
@@ -230,7 +228,7 @@ export function chargerMagies(db) {
       // le mode (ce que le type écrit entre parenthèses) est séparé du type : valeur de base ici, condition de NM dans `bonus`
       modeBrut: s.mode_brut,
       modes: (modes.get(s.id) ?? []).map((m) => ({ mode: m.mode, libelle: m.libelle, fois: m.fois })),
-      // bonus de niveau de maîtrise, dans l'ordre de lecture (type, coût, portée, zone, D/S/B, effets, remarque)
+      // bonus de niveau de maîtrise, dans l'ordre de lecture (type, coût, portée, zone, D/S, effets, remarque)
       bonus: (bonus.get(s.id) ?? []).map((b) => ({
         champ: b.champ,
         rang: b.rang,

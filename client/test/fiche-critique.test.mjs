@@ -112,6 +112,15 @@ test('R180 (1) : le palier se lit sur le score du moment — 95 : 0 ; 96 et 102 
   assert.deepEqual(M.lignesDuCritique(competence(avecScores(fiche(), { medecine: 95 }), 'medecine').critique), [], 'rien sans bonus');
 });
 
+test('à côté du score, la réussite critique seulement quand elle dépasse la base (demande du propriétaire, 2026-12-06)', () => {
+  const base = M.critiqueDe(regles, null, { id: 'medecine' }, 0).base;
+  assert.equal(M.critiqueAffichee(competence(avecScores(fiche(), { medecine: 95 }), 'medecine').critique), null, 'à la base : rien');
+  assert.equal(M.critiqueAffichee(competence(avecScores(fiche(), { medecine: 96 }), 'medecine').critique), base + 2, 'palier 1');
+  assert.equal(M.critiqueAffichee(competence(avecScores(fiche(), { medecine: 103 }), 'medecine').critique), base + 5, 'palier 2');
+  assert.equal(M.critiqueAffichee(null), null, 'deux croix : rien');
+  assert.equal(M.critiqueAffichee({ base, plage: base }), null, 'plancher ou bonus nul : rien');
+});
+
 test('R180 : l’exemple du propriétaire — 113 sur une compétence d’attaque en Offensif donne 103, +5 de palier et +5 d’Offensif : « +10 % (1 à 15) »', () => {
   const f = avecScores(fiche({ posture_id: POSTURE('offensif') }), { 'arme-legere': 113 });
   const c = competence(f, 'arme-legere');

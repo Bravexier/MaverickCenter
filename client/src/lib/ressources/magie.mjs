@@ -16,22 +16,11 @@ export const RESSOURCES = [
     description:
       'Les 15 magies (une par onglet du classeur « Magie Maverick V8 », le Potentiel Illimité en premier) : bannière, présentation, description physique, ' +
       'explication, santé et chakra offerts, caractéristique bonus (reconnue d’après la cellule, aucune pour « AU CHOIX ou ALEATOIRE »), 4ème barre ' +
-      '(Sang, Nécromancie : maximum et régénération lus dans son texte) et remarque se modifient, le corps de la page de la magie suit ; rôles, ' +
+      '(Sang, Nécromancie : maximum et régénération lus dans son texte) et remarque se modifient, le corps de la page de la magie suit ; ' +
       'résistances et vulnérabilités, incompatibilités, ethnies admises malgré « Mono-magie uniquement » (décision R15) et dieux en sous-ressources ; ' +
       'les relations entre magies ne se modifient pas (demande du propriétaire) ; ni création ni suppression.',
     table: 'magie',
     enfants: [
-      {
-        cle: 'roles',
-        nom: 'Rôle de magie',
-        noms: 'Rôles de magie',
-        table: 'magie_role',
-        parent: { magie_id: 'id' },
-        tri: 'rang',
-        description:
-          'Les trois cellules du bloc « ROLES » de l’onglet, de gauche à droite (la source ne dit pas que le premier est « principal ») : l’écriture se ' +
-          'modifie (DÉGATS, RENFORCEMENT, SOIN, ENTRAVE, PLACEMENT ou INVOCATION), le rôle reconnu en est tiré.',
-      },
       {
         cle: 'resistances',
         nom: 'Résistance ou vulnérabilité de magie',
@@ -77,8 +66,7 @@ export const RESSOURCES = [
         description: 'Les dieux de la magie dans l’ordre d’écriture de la cellule de la fiche auto V15.2.2 (« Notix & Capse ») ; en lecture seule.',
       },
     ],
-    // le plafond de NPM des sorts d'un personnage de cette magie innée (magie_npm_plafond, décision R188, migration 0097 : écrit par la migration seulement)
-    derivees: [{ table: 'magie_npm_plafond', parent: { magie_id: 'id' } }],
+    // le plafond de NPM des sorts d'un personnage de cette magie innée est la colonne `npm_plafond` de la magie (décision R188, migrations 0097 et 0178 : posée par la migration seulement)
     liste: ['id', 'nom', 'ordre', 'sante_offerte', 'chakra_offert', 'caracteristique_id', 'barre4_ressource', 'mono_magie'],
     recherche: ['nom'],
     tri: 'ordre',
@@ -89,7 +77,7 @@ export const RESSOURCES = [
     noms: 'Sorts',
     description:
       'Les sorts des 14 magies (30 par magie dans le classeur « Nouveauté mise à jour Décembre » : 10 communs de NPM 1 et 2, puis 10 par spécialisation de NPM 3 à 5 ; le Potentiel Illimité n’a pas de sorts à lui) : ' +
-      'nom, type, coût, portée, zone, D/S/B, effets secondaires, remarque et texte du sort de niveau 5 se modifient ; les valeurs typées (IC, imparable, ' +
+      'nom, type, coût, portée, zone, D/S, effets secondaires, remarque et texte du sort de niveau 5 se modifient ; les valeurs typées (IC, imparable, ' +
       'coût en chakra, portée, zone…), les types, les modes, les bonus de niveau de maîtrise et les altérations d’état citées en sont refaits à chaque ' +
       'modification, comme la ligne du sort dans la page de sa magie ; magie, NPM, ordre et spécialisation ne se modifient pas, l’identifiant ne suit pas un renommage ' +
       '(migration 0006) ; ni création ni suppression.',
@@ -122,6 +110,22 @@ export const RESSOURCES = [
     tri: 'magie_id',
   },
   {
+    cle: 'types-de-sort',
+    nom: 'Type de sort',
+    noms: 'Types de sort',
+    description:
+      'Les 10 types de sort (attaque, entrave, soin, amplification, placement, invocation, construction, protection, météo, aléatoire : la liste fermée du CHECK de `id`, ' +
+      'migrations 0131 et 0146), chacun avec le mot-clé du glossaire qu’il ancre (décision R309) ; le libellé d’un type est celui de ce mot-clé (migration 0178 : ' +
+      '`sort_type.libelle` n’est plus stocké). Les types d’un sort sont dans la dérivée `sort_type` du sort. En lecture seule : le mot-clé d’un type se pose par un lot de ' +
+      'changements du site de dev (son ancrage, R309), jamais par une route.',
+    table: 'type_sort',
+    libelle: 'libelle',
+    liste: ['id', 'libelle', 'mot_cle_id'],
+    recherche: ['id'],
+    tri: 'id',
+    lectureSeule: true,
+  },
+  {
     cle: 'specialisations-de-magie',
     nom: 'Spécialisation magique',
     noms: 'Spécialisations magiques',
@@ -140,7 +144,7 @@ export const RESSOURCES = [
     noms: 'Règles de magie',
     description:
       'Les règles qui valent pour toutes les magies (Sommaire du classeur « Magie Maverick V8 » : « Règle spéciale pour sort niveau 5 »), le texte ' +
-      'tel qu’écrit, affichées au-dessus du tableau des sorts du NPM qu’elles nomment ; en lecture seule.',
+      'tel qu’écrit, affichées au-dessus du tableau des sorts du NPM qu’elles nomment ; le titre et le texte se modifient (R367), ni création ni suppression.',
     table: 'regle_magie',
     liste: ['id', 'titre', 'niveau_sort'],
     recherche: ['titre', 'texte'],
@@ -152,7 +156,7 @@ export const RESSOURCES = [
     noms: 'Codes de la légende des sorts',
     description:
       'La légende commune des 14 tableaux de sorts (identique dans chaque onglet) : « IC = Instant Cast », les trois façons d’obtenir un niveau de ' +
-      'maîtrise (N, L, C) et l’abréviation NM ; les pages de magie ne l’affichent pas (demande du propriétaire) ; en lecture seule.',
+      'maîtrise (N, L, C) et l’abréviation NM ; les pages de magie ne l’affichent pas (demande du propriétaire) ; le libellé et la description se modifient (R367), ni création ni suppression.',
     table: 'legende_sort',
     liste: ['code', 'libelle', 'groupe'],
     recherche: ['code', 'libelle'],
@@ -167,7 +171,7 @@ export const RESSOURCES = [
     description:
       'Les trois types de créatures qu’un sort permet d’invoquer (un onglet du classeur « Invocation » chacun : golems, non-morts, marionnettes de ' +
       'l’ombre), avec le bandeau, le sort qui les invoque (rapprochement de l’importeur, vide s’il n’est pas établi) et le texte général de l’onglet ; ' +
-      'leurs capacités communes, leurs blocs et leurs créatures sont des ressources à part ; en lecture seule.',
+      'leurs capacités communes, leurs blocs et leurs créatures sont des ressources à part ; le texte général et la remarque se modifient (R367 ; le nom reste figé), ni création ni suppression.',
     table: 'invocation',
     liste: ['id', 'nom', 'ordre', 'genre', 'bandeau', 'sort_id'],
     recherche: ['nom', 'bandeau'],
@@ -179,7 +183,7 @@ export const RESSOURCES = [
     noms: 'Capacités communes d’invocation',
     description:
       'La liste « Toutes ces créatures ont ceci en capacité commune » du texte général d’une invocation (golems : Inerte, Élémentaire ; non-morts : ' +
-      'Non-Mort, Élémentaire), à part des capacités de monstre communes (décision R67) ; les résistances qu’elle écrit en sous-ressource ; en lecture seule.',
+      'Non-Mort, Élémentaire), à part des capacités de monstre communes (décision R67) ; les résistances qu’elle écrit en sous-ressource ; la remarque se modifie (R367 ; le texte, recopié dans la page de l’invocation, reste figé), ni création ni suppression.',
     table: 'invocation_capacite_commune',
     enfants: [
       {
@@ -205,7 +209,7 @@ export const RESSOURCES = [
     description:
       'Une ligne de marge d’un onglet du classeur « Invocation » : une combinaison de magies et ses deux créatures (golems et non-morts), ou le NPM ' +
       'd’une marionnette de l’ombre, que le classeur écrit « EP » par erreur (décision R53) ; les magies de la marge, dans l’ordre d’écriture, en ' +
-      'sous-ressource ; en lecture seule.',
+      'sous-ressource ; la remarque se modifie (R367 ; le reste est figé), ni création ni suppression.',
     table: 'invocation_bloc',
     libelle: 'marge_brut',
     enfants: [
@@ -290,7 +294,7 @@ export const RESSOURCES = [
     description:
       'Les lignes « Dégâts » de la carte d’une créature invoquée, une par attaque (« Poing - 1d10/NPM dégâts de frappe »), la ligne entière gardée ; ' +
       'formule, dés, bonus, portée et coût en chakra typés seulement pour une écriture sans ambiguïté, les parenthèses gardées telles quelles ; les ' +
-      'types de dégâts en sous-ressource ; en lecture seule.',
+      'types de dégâts en sous-ressource ; la remarque se modifie (R367 ; le reste est figé), ni création ni suppression.',
     table: 'creature_attaque',
     enfants: [
       {
@@ -302,7 +306,7 @@ export const RESSOURCES = [
         tri: 'rang',
         description:
           'Les types de dégâts de l’attaque (« de taille/estoc » : deux), l’écriture d’origine gardée ; feu, eau et glace citent la magie du même nom ; ' +
-          'en lecture seule.',
+          'la remarque se modifie (R367 ; le texte est analysé, il reste figé), ni création ni suppression.',
       },
     ],
     liste: ['id', 'nom', 'creature_id', 'rang', 'formule_brut', 'type_brut', 'portee_min', 'portee_max'],
@@ -354,8 +358,4 @@ export const HORS_RESSOURCE = {
     'Trace de l’import : fils de commentaires du Sommaire du classeur « Magie Maverick V8 » ancrés en A1, sans sort identifiable, conservés tels quels ' +
     'sans rattachement ; l’identifiant est tiré de l’empreinte du texte (que db:check recalcule), qui ne peut donc pas changer. Ce n’est pas un élément ' +
     'du jeu : aucune page ne l’affiche, il reste lisible dans l’onglet DB (/donnees/).',
-  type_sort:
-    'Table de référence des types de sort (migration 0131, R309) : une ligne par code que le CHECK de sort_type.type accepte, avec le mot-clé que le type ancre ; ' +
-    'les codes sont figés par le schéma (un type de plus passe par une migration) et le mot-clé se pose par un lot de changements du site de dev, jamais par ' +
-    'une route : pas de ressource de l’API, lisible dans l’onglet DB (/donnees/).',
 };

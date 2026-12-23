@@ -38,7 +38,7 @@ const racineWiki = fileURLToPath(new URL('../src/content/wiki', import.meta.url)
 const fichierReference = fileURLToPath(new URL('./fixtures/magies-commentaires.json', import.meta.url));
 const script = fileURLToPath(new URL('../../tools/sheets/magies.py', import.meta.url));
 const SECTION = 'Notes et commentaires des sorts';
-const REGENERER = 'tools/sheets/magies.py --exporter-commentaires (tech-sources) depuis le classeur de Décembre, sinon les lignes note_cellule de la 0117 : voir le champ `regenerer` de la copie';
+const REGENERER = 'tools/sheets/magies.py --exporter-commentaires (tech-sources) depuis le classeur de Décembre, sinon les remarques des sorts de la 0117 : voir le champ `regenerer` de la copie';
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Lecture d'une page : les entrées de la section des notes
@@ -190,7 +190,6 @@ const SLUGS = {
 };
 // (registre de la 0117, ou ce qu'en garde test/fixtures/registres-sortis.json une fois la migration mixte sortie : ids et effectifs)
 const REMARQUES_0117 = registreDeMigration('0117-magies-v10-specialisations').remarques;
-const NOTES_V10 = REMARQUES_0117.notes_v10;
 // R243 (2) : 8 sorts gardent la remarque que le site de dev leur avait donnée (la page la cite, pas la note du classeur)
 const GARDEES_DU_SITE = new Set(REMARQUES_0117.remarques_du_site_gardees.map((r) => r.id));
 
@@ -289,7 +288,7 @@ test('le message de conversation sans rapport avec les règles (Eau, AN46) est �
 
 // --- les notes, ligne par ligne, contre la copie de contrôle (`npm test` seul les protège tous) -----------------------------------------------
 
-test('copie de contrôle : 70 notes (aucun fil), réparties comme les pages, chaque entrée avec son texte intégral ; les 110 notes du registre de la 0117 sont dans les pages', () => {
+test('copie de contrôle : 70 notes (aucun fil), réparties comme les pages, chaque entrée avec son texte intégral  ; les remarques des sorts du classeur de Décembre sont dans les pages', () => {
   const lignes = reference();
   assert.equal(lignes.length, 70);
   assert.ok(lignes.every((e) => e.genre === 'Note'));
@@ -298,28 +297,24 @@ test('copie de contrôle : 70 notes (aucun fil), réparties comme les pages, cha
   for (const [slug, attendu] of Object.entries(SLUGS)) {
     assert.equal(lignes.filter((e) => e.page === slug && e.genre === 'Note').length, attendu, slug);
   }
-  // les autres notes du classeur de Décembre (lignes note_cellule des sorts, tracées par la 0117) sont citées par leur page sous « Remarque du sort », telles
-  // que la remarque du sort les porte (texte d'import)
-  const notes = apres0117.prepare("SELECT n.texte, s.id, s.nom, s.remarque, s.magie_id FROM note_cellule n JOIN sort s ON s.id = n.entite_id WHERE n.entite_table = 'sort'").all();
-  assert.equal(notes.length, NOTES_V10);
+  // les autres notes du classeur de Décembre (la remarque d'un sort les réunit, séparées par une ligne vide : la table note_cellule est retirée, R370) sont citées
+  // par leur page sous « Remarque du sort », telles que la remarque du sort les porte (texte d'import)
+  const notes = apres0117.prepare("SELECT id, nom, remarque, magie_id FROM sort WHERE remarque IS NOT NULL ORDER BY id").all();
+  assert.ok(notes.length > 100, 'les sorts du classeur de Décembre qui portent des notes');
   const citees = new Set(lignes.map((e) => `${e.page}\u0000${norme(e.lignes.join(' '))}`));
-  const parSort = new Map();
-  for (const n of notes) parSort.set(n.id, [...(parSort.get(n.id) ?? []), n]);
-  let remarques = 0;
-  for (const [id, siennes] of parSort) {
-    const slug = siennes[0].magie_id.replace(/^magies\//, '');
-    if (siennes.every((n) => citees.has(`${slug}\u0000${norme(n.texte)}`))) continue;
-    if (GARDEES_DU_SITE.has(id)) {
-      remarques += siennes.length; // la remarque du site, R243 (2) : sa page la cite, elle ne se compare pas aux notes du classeur
-      continue;
-    }
+  let notesCitees = 0;
+  for (const s of notes) {
+    const slug = s.magie_id.replace(/^magies\//, '');
+    if (GARDEES_DU_SITE.has(s.id)) continue; // la remarque du site, R243 (2) : sa page la cite, elle ne se compare pas aux notes du classeur
+    // une note peut elle-même contenir une ligne vide : la remarque entière, citée en une note, vaut aussi
+    const morceaux = citees.has(`${slug}\u0000${norme(s.remarque.trim())}`) ? [s.remarque.trim()] : s.remarque.split(/\n\n/).map((x) => x.trim()).filter(Boolean);
+    if (morceaux.every((n) => citees.has(`${slug}\u0000${norme(n)}`))) { notesCitees += morceaux.length; continue; }
     // les notes d'un sort sont sa remarque (séparées par une ligne vide), citée en une seule entrée « Remarque du sort »
-    const nom = siennes[0].nom.replace(/\s+/g, ' ').trim();
-    const attendu = norme(siennes.map((n) => n.texte.trim()).join('\n\n'));
-    assert.ok(entrees(pageDImport(slug)).some((e) => e.genre === 'Remarque' && e.sort === nom && e.texte === attendu), `${id} : les notes citées sous « Remarque du sort »`);
-    remarques += siennes.length;
+    const nom = s.nom.replace(/\s+/g, ' ').trim();
+    const attendu = norme(s.remarque.trim());
+    assert.ok(entrees(pageDImport(slug)).some((e) => e.genre === 'Remarque' && e.sort === nom && e.texte === attendu), `${s.id} : les notes citées sous « Remarque du sort »`);
   }
-  assert.equal(remarques + lignes.length, NOTES_V10);
+  assert.equal(notesCitees, lignes.length, 'chaque note citée sous « Note de la cellule » de la copie de contrôle est dans la remarque d’un sort');
 });
 
 test('les pages citent les notes du classeur de Décembre LIGNE PAR LIGNE, dans l\'ordre, sous le bon sort et dans la bonne colonne (aucun fil)', () => {
@@ -899,4 +894,13 @@ test('les pages écrites sont identiques à la seconde exécution (idempotence)'
   assert.equal(b.status, 0, b.stderr);
   assert.equal(readFileSync(join(a.out, 'magies', 'magie-du-sang.md'), 'utf8'), avant);
   assert.equal(compte(avant, '**Note de la cellule'), 2);
+});
+
+test('R468 : la colonne des sorts se lit sous ses deux en-têtes, « D/S/B » (ancien classeur) et « D/S »', () => {
+  const nouveau = classeur();
+  for (const s of nouveau.sheets) s.cells.find((c) => c.r === 3 && c.c === 59).v = 'D/S';
+  const [a, b] = [lancer(), lancer({ dump: nouveau })];
+  assert.equal(a.status, 0, a.stderr);
+  assert.equal(b.status, 0, b.stderr);
+  assert.equal(b.page('magie-du-sang'), a.page('magie-du-sang'));
 });

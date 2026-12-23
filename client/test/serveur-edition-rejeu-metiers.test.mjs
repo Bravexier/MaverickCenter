@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { rejouerLeJournal } from '../serveur/edition.mjs';
-import { chargerJournal, journalExporte, ouvrirLot } from '../serveur/edition-journal.mjs';
+import { ouvrirLot } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
@@ -24,8 +25,8 @@ test('un lot d’avant la décision R33 : bonus liés à leur compétence et à 
   for (const b of source.prepare('SELECT rang, option FROM metier_bonus WHERE metier_id = ?').all(id)) w.supprimer('metier_bonus', { metier_id: id, rang: b.rang, option: b.option });
   // comme l'édition d'avant 0024 : ni competence_id ni attribut, aucune ligne de metier_objet_depart
   const commun = { metier_id: id, option: 1, origine: 'docs_typees', source_ref: 'Site de dev › édition du 2026-10-10 › Essai › Bonus' };
-  w.inserer('metier_bonus', { ...commun, rang: 1, texte: '+2% Esquive', valeur: 2, unite: '%', cible: 'Esquive', cible_cle: 'esquive' });
-  w.inserer('metier_bonus', { ...commun, rang: 2, texte: '+1 INI', valeur: 1, unite: null, cible: 'INI', cible_cle: 'ini' });
+  w.inserer('metier_bonus', { ...commun, rang: 1, texte: '+2% Esquive', valeur: 2, unite: '%' });
+  w.inserer('metier_bonus', { ...commun, rang: 2, texte: '+1 INI', valeur: 1, unite: null });
   w.terminer('ancien lot');
   source.exec('COMMIT');
   const journal = journalExporte(source);

@@ -1,0 +1,222 @@
+---
+import { ouvrirBase } from '../../lib/donnees.mjs';
+import { chargerFilRouge } from '../../lib/guide-fil-rouge.mjs';
+import { pageHref, sortAncre } from '../../lib/magies';
+import { classeDeCaracteristique } from '../../lib/palette-css.mjs';
+import { url } from '../../lib/wiki';
+
+// Les personnages d'exemple (lib/guide-fil-rouge.mjs, R436, R437) : une carte par personnage, son contenu selon l'étape de la création (`bloc`).
+interface Props {
+  bloc: string;
+}
+const { bloc } = Astro.props;
+const filRouge = chargerFilRouge(ouvrirBase());
+type Perso = (typeof filRouge)[number];
+
+// Le titre d'un personnage suit celui du texte : chaque bloc fil rouge est posé sous un h2 — « Quatre personnages pour exemple » dans l'introduction,
+// une section de sa page d'étape dans les autres (les sous-sections des étapes sont devenues des `##` quand chaque étape est redevenue une page,
+// R184) —, donc un h3.
+const TitreDuPerso = 'h3';
+const introduction = bloc === 'fil-rouge';
+// une classe raciale peut porter le nom de sa race : « Orios, classe Orios »
+const classeDuRappel = (p: Perso) => (p.classe.nom === p.race.nom ? `classe ${p.classe.nom}` : p.classe.nom);
+const rappel = (p: Perso) => (introduction ? `« ${p.surnom} »` : `« ${p.surnom} » · ${p.race.nom}, ${classeDuRappel(p)}`);
+
+/** « 2 de la race + 6 de la classe = 8 » : le calcul d'une valeur, termes nuls omis (sauf le premier). */
+const calcul = (termes: [number | null | undefined, string][], total: number | string) =>
+  `${termes.filter(([v], i) => i === 0 || v).map(([v, d]) => `${v ?? 0} ${d}`).join(' + ')} = ${total}`;
+// La barrière : la moitié du chakra (Doc « Créer sa fiche de personnage », regle_constante barriere.diviseur_chakra), toujours arrondie à l'inférieur
+// (décision R201 (2), G13, confirme R175 ; lib/fiche-moteur.mjs#attributsDe) : le calcul le dit quand le chakra est impair.
+const moitieDuChakra = (chakra: number) =>
+  chakra % 2 ? 'pour la moitié du chakra (arrondie à l’inférieur)' : 'pour la moitié du chakra';
+/** Santé ou chakra : race, classe, magies, ethnie. */
+const attribut = (p: Perso, cle: 'sante' | 'chakra') =>
+  calcul([[p.race[cle], 'de la race'], [p.classe[cle], 'de la classe'], [p.magie[cle], 'de la magie innée'], [p.acquise?.[cle], 'de la magie acquise'], [p.ethnie?.[cle], 'de l’ethnie']], p.attributs[cle]);
+const offert = (p: Perso, cle: 'sante' | 'chakra') =>
+  p.magie[cle] && p.acquise?.[cle]
+    ? calcul([[p.magie[cle], 'de la magie innée'], [p.acquise[cle], 'de la magie acquise']], p.magie[cle] + p.acquise[cle])
+    : String((p.magie[cle] ?? 0) + (p.acquise?.[cle] ?? 0));
+---
+
+{
+  filRouge.length > 0 && (
+    <div class="guide-fil-rouge" role="group" aria-label="Les personnages d’exemple">
+      {filRouge.map((p) => (
+        <section class="guide-fil-rouge__perso" aria-label={p.nom}>
+          <TitreDuPerso class="guide-fil-rouge__nom">{p.nom}</TitreDuPerso>
+          <p class="guide-fil-rouge__rappel">{rappel(p)}</p>
+          <dl>
+            {bloc === 'fil-rouge-race' && p.origine && (<><dt>Origine</dt><dd>{p.origine}</dd></>)}
+            {(introduction || bloc === 'fil-rouge-race') && (
+              <>
+                <dt>Race</dt>
+                <dd><a href={pageHref(p.race.id)}>{p.race.nom}</a>{p.ethnie && p.ethnie.nom !== p.race.nom && <> ({p.ethnie.nom})</>}</dd>
+              </>
+            )}
+            {introduction && (
+              <>
+                <dt>Magie innée</dt>
+                <dd><a href={pageHref(p.magie.id)}>{p.magie.nom}</a></dd>
+                {p.acquise && (<><dt>Magie acquise</dt><dd><a href={pageHref(p.acquise.id)}>{p.acquise.nom}</a></dd></>)}
+                <dt>Classe</dt>
+                <dd><a href={pageHref(p.classe.id)}>{p.classe.nom}</a></dd>
+                {p.metier && (<><dt>Métier</dt><dd><a href={pageHref(p.metier.id)}>{p.metier.nom}</a></dd></>)}
+              </>
+            )}
+            {bloc === 'fil-rouge-race' && (
+              <>
+                <dt>Santé de départ</dt>
+                <dd>{p.race.sante}</dd>
+                <dt>Chakra de départ</dt>
+                <dd>{p.race.chakra}</dd>
+                {p.race.barriere > 0 && (<><dt>Bonus de barrière</dt><dd>+{p.race.barriere}</dd></>)}
+                <dt>Vitesse</dt>
+                <dd>{p.race.vitesseSol} sur terre, {p.race.vitesseNage} à la nage</dd>
+                <dt>Don de base</dt>
+                <dd>{p.race.donDeBase}</dd>
+              </>
+            )}
+            {bloc === 'fil-rouge-magie' && (
+              <>
+                <dt>Magie innée</dt>
+                <dd><a href={pageHref(p.magie.id)}>{p.magie.nom}</a></dd>
+                <dt>Bonus de caractéristique</dt>
+                <dd>{p.bonusDeMagie ? <>+{p.bonusDeMagie.bonus} en <span class={`guide-carac ${classeDeCaracteristique(p.bonusDeMagie.id)}`}>{p.bonusDeMagie.nom}</span></> : '+1 au choix ou aléatoire'}</dd>
+                {p.magie.dieux.length > 0 && (
+                  <>
+                    <dt>Dieu inné</dt>
+                    <dd>{p.magie.dieux.map((d, i) => <>{i > 0 && ' & '}{d.page ? <a href={pageHref(d.page)}>{d.nom}</a> : d.nom}</>)}</dd>
+                  </>
+                )}
+                {!p.acquiseAbsente && (<><dt>Magie acquise</dt><dd>{p.acquise ? <a href={pageHref(p.acquise.id)}>{p.acquise.nom}</a> : 'aucune'}</dd></>)}
+                {!p.dieuAbsent && (
+                  <>
+                    <dt>Dieu choisi</dt>
+                    <dd>{p.dieuChoisi ? (p.dieuChoisi.page ? <a href={pageHref(p.dieuChoisi.page)}>{p.dieuChoisi.nom}</a> : p.dieuChoisi.nom) : 'aucun'}</dd>
+                  </>
+                )}
+                <dt>Chakra offert</dt>
+                <dd>{offert(p, 'chakra')}</dd>
+                {(p.magie.sante > 0 || (p.acquise?.sante ?? 0) > 0) && (<><dt>Santé offerte</dt><dd>{offert(p, 'sante')}</dd></>)}
+                {/* l'effet du palier ne vaut que pour les magies : chaque état a les siens (etat_palier) */}
+                {p.resistances.map((r) => (
+                  <>
+                    <dt>{r.libelle}</dt>
+                    {r.magies.some((m) => m.origines.length)
+                      ? r.magies.map((m) => <dd>{m.nom} ({r.effet}){m.origines.length > 0 && `, par ${new Intl.ListFormat('fr').format(m.origines)}`}</dd>)
+                      : r.magies.length > 0 && <dd>{r.magies.map((m) => m.nom).join(', ')} ({r.effet})</dd>}
+                    {r.etats.length > 0 && <dd>États : {r.etats.join(', ')}</dd>}
+                  </>
+                ))}
+              </>
+            )}
+            {bloc === 'fil-rouge-classe' && (
+              <>
+                <dt>Classe</dt>
+                <dd><a href={pageHref(p.classe.id)}>{p.classe.nom}</a> ({p.classe.categorie?.toLowerCase()}), niveau 2</dd>
+                <dt>Santé, chakra, barrière</dt>
+                <dd>+{p.classe.sante}, +{p.classe.chakra}, +{p.classe.barriere}</dd>
+                {[
+                  ['Maîtrises d’armes', p.classe.maitrisesArmes.join(' ; ')],
+                  ['Armures', p.classe.maitrisesArmures.join(' ; ')],
+                  ['Équipement de départ', [p.classe.arme, p.classe.armure].filter(Boolean).join(' ; ')],
+                  ['Inventaire de départ', p.classe.inventaire.join(', ')],
+                ].map(([nom, valeur]) => valeur && (<><dt>{nom}</dt><dd>{valeur}</dd></>))}
+              </>
+            )}
+            {/* chaque don, avec son effet, à l'étape qui le donne : l'étape 4 compte ses points d'acquis, l'étape 6 le range dans sa case */}
+            {(bloc === 'fil-rouge-race' ? p.race.dons : bloc === 'fil-rouge-classe' ? p.classe.dons : []).map((d) => (
+              <>
+                <dt>{bloc === 'fil-rouge-race' ? 'Don de race' : 'Don de classe'}</dt>
+                <dd>{d.nom}{d.effet.length > 0 && <> : {d.effet.length > 1 ? <ul>{d.effet.map((l) => <li>{l}</li>)}</ul> : d.effet[0]}</>}</dd>
+              </>
+            ))}
+            {bloc === 'fil-rouge-caracteristiques' && (
+              <>
+                <dt>Caractéristiques</dt>
+                <dd>
+                  <ul>
+                    {p.caracteristiques.map((c) => (
+                      <li>
+                        <span class={`guide-carac ${classeDeCaracteristique(c.id)}`}>{c.nom}</span>
+                        {' : '}{c.bonus ? `${c.base} + ${c.bonus} de la magie innée = ${c.valeur}` : c.valeur}
+                      </li>
+                    ))}
+                  </ul>
+                </dd>
+                {p.dons.filter((d) => d.nom === 'Métier').map((d) => (<><dt>Métier</dt><dd>{d.liste.join(', ')}</dd></>))}
+                <dt>Compétences</dt>
+                <dd>
+                  <ul>{p.competences.map((k) => <li>{k.nom} : {calcul(k.termes, `${k.score}\u00a0%`)}</li>)}</ul>
+                </dd>
+                {p.maitrises.length > 0 && (
+                  <>
+                    <dt>Maîtrises d’armes</dt>
+                    <dd>
+                      <ul>{p.maitrises.map((m) => <li>{m.nom} : {m.points} point{m.points > 1 ? 's' : ''} {m.provenances.join(', ')}</li>)}</ul>
+                    </dd>
+                  </>
+                )}
+              </>
+            )}
+            {bloc === 'fil-rouge-sorts' && (
+              <>
+                <dt>Magie innée</dt>
+                <dd>oui ({p.magie.nom})</dd>
+                {!p.acquiseAbsente && (<><dt>Magie acquise</dt><dd>{p.acquise ? `oui (${p.acquise.nom})` : 'non'}</dd></>)}
+                <dt>Classe magique</dt>
+                <dd>{p.classe.magique ? `oui (${p.classe.nom})` : 'non'}</dd>
+                <dt>Emplacements de sorts</dt>
+                <dd>{p.emplacements.conditions} condition{p.emplacements.conditions > 1 ? 's' : ''} × puissance magique {p.emplacements.puissance} = <strong>{p.emplacements.total}</strong></dd>
+                {p.sorts.length > 0 && (
+                  <>
+                    <dt>Sorts choisis</dt>
+                    <dd>
+                      <ul>
+                        {p.sorts.map((s) => (
+                          <li><a href={`${pageHref(s.magie.id)}#${sortAncre(s)}`}>{s.nom}</a> ({s.magie.nom}, {s.cout} chakra)</li>
+                        ))}
+                      </ul>
+                    </dd>
+                  </>
+                )}
+              </>
+            )}
+            {bloc === 'fil-rouge-attributs' && (
+              <>
+                <dt>Santé</dt>
+                <dd>{attribut(p, 'sante')}</dd>
+                <dt>Chakra</dt>
+                <dd>{attribut(p, 'chakra')}</dd>
+                <dt>Barrière</dt>
+                <dd>{calcul([[p.attributs.detail.barriere.chakra, moitieDuChakra(p.attributs.chakra)], [p.race.barriere, 'de la race'], [p.classe.barriere, 'de la classe'], [p.ethnie?.barriere, 'de l’ethnie']], p.attributs.barriere)}</dd>
+                <dt>Corruption maximale</dt>
+                <dd>{p.attributs.corruption}</dd>
+                {p.attributs.quatriemeBarre && (<><dt>{p.attributs.quatriemeBarre.ressource} (4ᵉ barre)</dt><dd>{p.attributs.quatriemeBarre.max}</dd></>)}
+                <dt>Vitesse</dt>
+                <dd>{p.attributs.vitesseSol} sur terre, {p.attributs.vitesseNage} à la nage</dd>
+                <dt>Armure de base</dt>
+                <dd>{p.attributs.ap} AP, {p.attributs.am} AM{p.classe.magique && p.attributs.am > 0 && ' (classe magique)'}</dd>
+                <dt>Initiative</dt>
+                <dd>1D20 {p.attributs.initiative < 0 ? '−' : '+'} {Math.abs(p.attributs.initiative)} (Agilité {p.attributs.agilite})</dd>
+                <dt>Dons</dt>
+                <dd>
+                  <ul>{p.dons.map((d) => <li>{d.nom} : {d.liste.join(', ')}</li>)}</ul>
+                </dd>
+              </>
+            )}
+          </dl>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+{
+  introduction && filRouge.length > 0 && (
+    <p class="guide-fil-rouge__fiches">
+      Leurs fiches complètes : <a href={url('pretires/')}>Personnages prétirés</a>. Les exemples montrent chacun au niveau 1, selon les règles de la
+      création ; sa fiche peut différer.
+    </p>
+  )
+}

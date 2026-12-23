@@ -16,9 +16,10 @@ import { test } from 'node:test';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { controlerLeContenu } from '../serveur/controles-du-contenu.mjs';
 import { adaptateurDuJournal, appliquerUnLot, enregistrer, ErreurEdition, rejouerLeJournal, supprimerPage } from '../serveur/edition.mjs';
-import { chargerJournal, ouvrirLot } from '../serveur/edition-journal.mjs';
+import { ouvrirLot } from '../serveur/edition-journal.mjs';
+import { chargerJournal } from './aide-journal.mjs';
 import { categoriesDuMotCle, idSuivant, synonymesDuMotCle } from '../serveur/edition-mots-cles.mjs';
-import { elementDuSynonyme, lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
+import { elementDuSynonyme } from '../src/lib/mots-cles-db.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
@@ -185,9 +186,8 @@ test('un mot-clé qui survit à sa page garde ses synonymes, sur son repère, av
   const avant = synonymesDe(m, id);
   const orphelinsAvant = orphelins(m.db);
   assert.equal(avant.length, 2);
-  // une magie le tient (une référence de la base : R289) : il survit à sa page
-  const magie = m.un('SELECT id FROM magie ORDER BY id LIMIT 1');
-  m.db.prepare('UPDATE magie SET mot_cle_id = ? WHERE id = ?').run(id, magie.id);
+  // une référence de la base le tient (un type de dégâts : R289 : il survit à sa page ; le mot-clé d'une magie est celui de sa page depuis la migration 0150, plus une référence à part)
+  m.db.prepare('UPDATE type_degats SET mot_cle_id = ?, magie_id = NULL WHERE id = (SELECT id FROM type_degats WHERE magie_id IS NULL ORDER BY id LIMIT 1)').run(id);
   dansUnLot(m.db, 'essai-survivant-synonymes', (ctx) => supprimerPage(ctx, page));
   assert.equal(m.un('SELECT 1 AS x FROM page WHERE id = ?', page), undefined);
   assert.ok(m.un('SELECT 1 AS x FROM repere WHERE mot_cle_id = ?', id), 'il a un repère');

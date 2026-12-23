@@ -14,7 +14,7 @@ import { comparerBases, estUneTableAutre, TABLES_LUES } from '../src/lib/notes-d
 installerLePlan([{ id: 'onglet-essai', titre: 'Onglet d’essai', ouverture: 'guide/accueil-essai', entrees: [{ page: 'guide/accueil-essai' }, { page: 'guide/regle-essai' }] }]);
 
 const motCle = (id, libelle, cle, plus = {}) => ({ id, libelle, cle, description: null, url: null, couleur: null, verrou: 0, monnaie_id: null, icone: null, ...plus });
-const page = (id, type, titre, mot = null) => ({ id, type, statut: 'canon', titre, corps_md: `Texte de ${titre}.`, donnees: null, mot_cle_id: mot });
+const page = (id, type, titre, mot = null) => ({ id, type, statut: 'canon', titre, corps_md: `Texte de ${titre}.`, mot_cle_id: mot });
 const sortDe = (id, nom, mot = null) => ({
   id, magie_id: 'magies/essai', nom, niveau: 1, ordre: 1, type_brut: 'Attaque', cout_brut: '1', portee_brut: '1', zone_brut: null, dsb_brut: null, effets: null,
   remarque: null, texte_niveau5: null, mot_cle_id: mot,

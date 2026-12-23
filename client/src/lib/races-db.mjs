@@ -1,8 +1,8 @@
-// Races lues dans la base typée (tables race, race_onglet, race_don, race_don_tableau_*, race_magie_onglet, race_magie, classe, mode_hyper_effet,
+// Races lues dans la base typée (tables race, race_don, race_don_tableau_*, race_magie, vue v_race_magie_innee, classe, mode_hyper_effet,
 // peuple, v_regard_peuple ; voir docs/sql/structure.md). Le gabarit des pages de race (components/race/RacePage.astro) n'interprète aucun Markdown : il
 // affiche ces lignes. Décision R13 du propriétaire : l'onglet de la race (classeur « Les races ») est la source ; la fiche V15.2.2 n'en est qu'un dérivé,
-// ses écarts ne sont pas affichés. Seule la matrice des magies innées de la fiche sert encore, quand l'onglet ne les limite pas lui-même (R8, R11 :
-// race_magie_onglet prime). Les classes accessibles (race_classe) ne sont pas affichées (demande du propriétaire) : seule la classe raciale l'est.
+// ses écarts ne sont pas affichés (0163 : le contenu de l'onglet est fondu dans race). Les magies innées : v_race_magie_innee (la liste de l'onglet,
+// race_magie.rang_onglet, prime sur la matrice de la fiche : R8, R11). Les classes accessibles (race_classe) ne sont pas affichées (demande du propriétaire) : seule la classe raciale l'est.
 // Node seulement (la base est ouverte par lib/donnees.mjs au build). Une requête par table, puis assemblage en mémoire.
 import { celluleDeNoteDuDon } from './corps-races.mjs';
 import { HYBRIDES_SANS_CLASSE_RACIALE, TAG_RACE_HYBRIDE } from './race-kinds.mjs';
@@ -66,11 +66,8 @@ export function chargerRaces(db) {
   const all = (sql) => db.prepare(sql).all();
 
   const magies = all('SELECT id, nom, ordre FROM magie ORDER BY ordre');
-  const magiesOnglet = regrouper(
-    all('SELECT o.race_id, o.magie_id FROM race_magie_onglet o JOIN magie m ON m.id = o.magie_id ORDER BY o.race_id, m.ordre'),
-    'race_id',
-  );
-  const magiesMatrice = regrouper(all('SELECT race_id, magie_id FROM race_magie WHERE accessible = 1 ORDER BY race_id, ordre'), 'race_id');
+  // magies innées : la liste de l'onglet si la race en a une, sinon la matrice (R11 ; vue v_race_magie_innee), dans l'ordre de la matrice
+  const magiesInnees = regrouper(all('SELECT race_id, magie_id, dans_la_liste FROM v_race_magie_innee ORDER BY race_id, ordre'), 'race_id');
   // Classe raciale : la classe « Hybride Animal » qui porte le nom de la race (même règle que lib/race-kinds.mjs, ici sur les tables)
   const classesRaciales = new Map(
     all("SELECT id, nom, nom_cle FROM classe WHERE categorie_id = 'classe-hybride-animal'").map((c) => [c.nom_cle, { id: c.id, nom: c.nom }]),
@@ -78,20 +75,19 @@ export function chargerRaces(db) {
   const dons = regrouper(all('SELECT * FROM race_don ORDER BY race_id, rang'), 'race_id');
   const colonnes = regrouper(all('SELECT race_id, rang, libelle FROM race_don_tableau_colonne ORDER BY race_id, rang'), 'race_id');
   const lignes = regrouper(all('SELECT race_id, rang, ethnie_id FROM race_don_tableau_ligne ORDER BY race_id, rang'), 'race_id');
-  const cellules = regrouper(all('SELECT race_id, ligne, colonne, valeur FROM race_don_tableau_cellule ORDER BY race_id, ligne, colonne'), 'race_id');
+  const cellules = regrouper(all('SELECT race_id, ligne, colonne, valeur, derivee FROM v_race_don_tableau_cellule ORDER BY race_id, ligne, colonne'), 'race_id');
   const hyper = new Map(
-    all("SELECT id, race_id, nom, effet FROM mode_hyper_effet WHERE version = 'onglet_race' AND portee = 'race'").map((h) => [h.race_id, h]),
+    all("SELECT id, race_id, nom, effet FROM mode_hyper_effet WHERE version = 'onglet_race'").map((h) => [h.race_id, h]),
   );
-  const onglets = new Map(all('SELECT * FROM race_onglet').map((o) => [o.race_id, o]));
   // races créées hybrides depuis le site de dev, avant leur classe raciale (même règle que lib/race-kinds.mjs#raceKind : le mot-clé par son id, R195)
   const marqueesHybrides = pagesDeLaRaceHybride(db);
 
   const bornesParRace = bornesDesRaces(db);
   const races = new Map();
   for (const r of all('SELECT * FROM race ORDER BY ordre')) {
-    const o = onglets.get(r.id) ?? null;
+    const o = r; // le contenu de l'onglet est une partie de la ligne de race (0163)
     const slug = apres(r.id, '/');
-    const innees = magiesOnglet.get(r.id) ?? magiesMatrice.get(r.id) ?? [];
+    const innees = magiesInnees.get(r.id) ?? [];
     const idsInnees = new Set(innees.map((m) => m.magie_id));
     const h = hyper.get(r.id);
     const colonnesTableau = colonnes.get(r.id) ?? [];
@@ -143,13 +139,13 @@ export function chargerRaces(db) {
               rangsColonnes: colonnesTableau.map((c) => c.rang),
               lignes: (lignes.get(r.id) ?? []).map((l) => (cellulesParLigne.get(l.rang) ?? []).map((c) => blocsDeTexte(c.valeur))),
               // (ligne, colonne) de chaque case, pour le mode modification du site de dev
-              cases: (lignes.get(r.id) ?? []).map((l) => (cellulesParLigne.get(l.rang) ?? []).map((c) => ({ ligne: c.ligne, colonne: c.colonne }))),
+              cases: (lignes.get(r.id) ?? []).map((l) => (cellulesParLigne.get(l.rang) ?? []).map((c) => ({ ligne: c.ligne, colonne: c.colonne, derivee: c.derivee === 1 }))),
             }
           : null,
       hyper: h ? { id: h.id, nom: h.nom, blocs: blocsDeTexte(h.effet) } : null,
       // magies innées : la liste de l'onglet quand il en écrit une (R11), sinon la matrice de la fiche (R8)
       magiesInnees: {
-        source: magiesOnglet.has(r.id) ? 'onglet' : 'matrice',
+        source: innees.some((m) => m.dans_la_liste === 1) ? 'onglet' : 'matrice',
         avec: magies.filter((m) => idsInnees.has(m.id)).map((m) => ({ id: m.id, nom: m.nom })),
         sans: magies.filter((m) => !idsInnees.has(m.id)).map((m) => ({ id: m.id, nom: m.nom })),
       },

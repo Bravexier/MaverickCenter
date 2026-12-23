@@ -1,7 +1,8 @@
-// Prototype de client/scripts/db-lib.mjs : fonctions communes à db-build, db-derive et db-check (une seule écriture de chaque règle).
+// Prototype de client/scripts/db-lib.mjs : fonctions communes à db-derive et db-check (une seule écriture de chaque règle).
 //   * proprietaires / controleCles : clés étrangères avec tolérance des familles « héritées » (design.md §11)
 //   * controleNomCle : TOUTE colonne `X_cle` est normalize(X) (la copie Python de normalize ne peut pas dériver en silence)
 import { readFileSync, existsSync } from 'node:fs';
+import { CLES_CALCULEES_A_PART } from '../src/lib/monstre-champs.mjs';
 
 /** {table: Set des familles autorisées par le CHECK de `origine`} ; null = sans restriction. */
 export function proprietaires(tables) {
@@ -51,7 +52,8 @@ export function controleNomCle(db, tables, normalize) {
       if (!cols.includes(source)) continue;                    // pas de colonne source (invocation_bloc.cle : clé libre)
       colonnesVerifiees += 1;
       for (const r of db.prepare(`SELECT ${pk} AS k, "${source}" AS v, "${c}" AS cle FROM "${t.name}" WHERE "${c}" IS NOT NULL`).all()) {
-        if (normalize(r.v) !== r.cle) problemes.push(`${t.name} ${r.k} : ${c}=${JSON.stringify(r.cle)} != normalize(${source})=${JSON.stringify(normalize(r.v))}`);
+        const calcul = CLES_CALCULEES_A_PART[`${t.name}.${c}`] ?? normalize;
+        if (calcul(r.v) !== r.cle) problemes.push(`${t.name} ${r.k} : ${c}=${JSON.stringify(r.cle)} != ${calcul === normalize ? 'normalize' : 'le calcul de la clé'}(${source})=${JSON.stringify(calcul(r.v))}`);
       }
     }
   }

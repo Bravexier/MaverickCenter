@@ -75,22 +75,18 @@ test('extraireDuCommit extrait sans donner de chemin absolu à tar', { skip }, (
   assert.equal(readFileSync(join(dossier, 'data', 'migrations', '0001-a.sql'), 'utf8'), '-- a\n');
 });
 
-test('archiverLesExports extrait sans donner de chemin absolu à tar', { skip }, (t) => {
-  const depot = depotGit(t, { 'sources/raw/discord/export.json': '[]\n' });
+test('archiverLesExportsEtLesMigrations (essai mécanique) extrait sans donner de chemin absolu à tar', { skip }, (t) => {
+  const depot = depotGit(t, { 'sources/raw/discord/export.json': '[]\n', 'data/migrations/0001-a.sql': '-- a\n' });
   const piege = dossierPiege(t);
-  const destination = join(piege, 'exports');
-  const options = { racine: depot, destination };
-  const exportsArchives = lancer(t, piege, `
-    import { archiverLesExports } from ${ESSAI};
-    console.log(JSON.stringify(archiverLesExports(${JSON.stringify(options)})));`);
-  assert.equal(exportsArchives, join(destination, 'sources', 'raw'));
-  assert.equal(readFileSync(join(exportsArchives, 'discord', 'export.json'), 'utf8'), '[]\n');
-});
-
-test('l’épreuve des lots extrait les données d’un commit par extraireDuCommit, sans lancer tar elle-même', () => {
-  const source = readFileSync(new URL('../scripts/epreuve-des-lots.mjs', import.meta.url), 'utf8');
-  assert.match(source, /extraireDuCommit\(\{ racine: RACINE, commit: ref, dossier, chemins: \['data'\] \}\)/);
-  assert.doesNotMatch(source, /['"`]tar['"`]|\btar -/);
+  const destination = join(piege, 'archives');
+  const options = { racine: depot, destination, ref: 'HEAD' };
+  const archives = lancer(t, piege, `
+    import { archiverLesExportsEtLesMigrations } from ${ESSAI};
+    console.log(JSON.stringify(archiverLesExportsEtLesMigrations(${JSON.stringify(options)})));`);
+  assert.equal(archives.exports, join(destination, 'sources', 'raw'));
+  assert.equal(archives.migrations, join(destination, 'data', 'migrations'));
+  assert.equal(readFileSync(join(archives.exports, 'discord', 'export.json'), 'utf8'), '[]\n');
+  assert.equal(readFileSync(join(archives.migrations, '0001-a.sql'), 'utf8'), '-- a\n');
 });
 
 test('le kit s’archive sans donner de chemin absolu à tar', { skip }, (t) => {

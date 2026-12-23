@@ -7,7 +7,8 @@
 //     chaque étiquette de page est retirée — puis le mot-clé ; le résumé dit le nombre de mentions remplacées ;
 //   - refusée quand même, avant toute écriture : un mot-clé verrouillé (R218 (3), service et API v1), qui étiquette un sort (R196 (3)), cité par la
 //     définition d'un mot-clé verrouillé (R222 (1) : `mots_cles_verrouilles`), dont le lien mène sans ancre à une page de la base
-//     (R223 (7) ; une ancre, une route sans page ou une rubrique sont épargnées), ou mentionné là où le site ne sait pas remplacer la balise (`mentions_bloquantes`) ;
+//     (R223 (7) levé par R424 : la page de son adresse part avec lui, serveur-edition-suppression-forcee-page ; une ancre, une route sans page ou une rubrique
+//     sont épargnées), ou mentionné là où le site ne sait pas remplacer la balise (`mentions_bloquantes`) ;
 //   - GET /api/edition/mots-cles/ : `refus_du_forcage` de chaque mot-clé ;
 //   - rejeu (R223 (6)) : une suppression forcée se rejoue forcée (les mentions apparues entre-temps remplacées par leur texte affiché, le verrou et les définitions verrouillées
 //     non contrôlés), une suppression non forcée garde son conflit (R196).
@@ -20,7 +21,6 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { colonneDerivee, enregistrer, rejouerLeJournal } from '../serveur/edition.mjs';
-import { examinerLeLot, lotsResolus, resoudreLeConflit } from '../serveur/edition-conflits.mjs';
 import { adresseDeLaPage, indexDesAdresses, pageDeLAdresse } from '../src/lib/adresses-db.mjs';
 import { lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { mentionsDe } from '../src/lib/mentions-des-mots-cles.mjs';
@@ -171,7 +171,7 @@ test('R223 : sans forçage, 409 de R196 (mentions, rien d’écrit) ; forcée, c
   s.db.close();
 });
 
-test('R223 (4), (5), lot 1 : le forçage refusé avant toute écriture — verrou (service et API v1), étiquette de sort, définition verrouillée qui le cite, lien vers une page de la base (R223 (7)) ; une ancre, une route sans page et une rubrique sont épargnées', () => {
+test('R223 (4), (5), lot 1 : le forçage refusé avant toute écriture — verrou (service et API v1), étiquette de sort, définition verrouillée qui le cite ; (le lien vers une page de la base n’est plus refusé : R424) ; une ancre, une route sans page et une rubrique sont épargnées', () => {
   const s = nouvelle();
   const p = pagesDe(s);
   const forcer = (id) => s.lot([{ op: 'supprimer', entite: 'mot_cle', cle: { id }, forcer: true }]);
@@ -205,20 +205,10 @@ test('R223 (4), (5), lot 1 : le forçage refusé avant toute écriture — verro
   citants.forEach((id, i) => assert.equal(s.motCle(id).description, definitions[i], 'la définition verrouillée reste'));
   assert.ok(s.motCle(k), 'le mot-clé reste');
 
-  // R223 (7) : un lien qui mène sans ancre à une page de la base (une page des Règles, une page de ressources) est refusé (la page serait supprimée,
-  // point reporté) ; une route sans page de la base (/fiche/) et une rubrique (/races/) sont épargnées, comme une ancre : elles disparaissent avec lui
+  // R223 (7), levé par R424 (M1) : un lien qui mène sans ancre à une page de la base n'est plus refusé, la page part avec ce qui en dépend
+  // (serveur-edition-suppression-forcee-page) ; une route sans page de la base (/fiche/) et une rubrique (/races/) sont épargnées, comme une ancre : elles
+  // disparaissent avec le mot-clé
   const adresses = indexDesAdresses(s.db);
-  const ressource = s.ligne("SELECT id FROM page WHERE type = 'ressources' AND statut <> 'example' ORDER BY id LIMIT 1")?.id;
-  assert.ok(ressource, 'une page de ressources');
-  for (const pageId of [p.guide, ressource]) {
-    const url = adresseDeLaPage(pageId);
-    assert.equal(pageDeLAdresse(adresses, url), pageId, url);
-    const lie = s.creer({ libelle: `Essai lien ${pageId.replace(/\W/g, ' ')}`, url });
-    s.etiqueter(p.lore, lie);
-    const r = rienDEcrit(`lien ${url}`, () => refuse(forcer(lie), /mène à une page du site.*décision R223 \(7\)/, `lien ${url}`));
-    assert.deepEqual([r.url, r.page], [url, pageId]);
-    assert.equal(s.motCle(lie).url, url);
-  }
   for (const url of ['/fiche/', '/races/']) {
     assert.equal(pageDeLAdresse(adresses, url), null, `${url} : aucune page de la base`);
     const lie = s.creer({ libelle: `Essai lien sans page ${url.replace(/\W/g, '')}`, url });
@@ -266,7 +256,8 @@ test('R223 : GET /api/edition/mots-cles/ donne `refus_du_forcage` (null si le fo
   const v = new Map(ok(s.appel('GET', '/api/edition/mots-cles/')).motsCles.map((x) => [x.id, x]));
   assert.equal(v.get(libreDeForcer).refus_du_forcage, null);
   assert.match(v.get(verrouille).refus_du_forcage, /verrouillé/);
-  assert.match(v.get(lie).refus_du_forcage, /R223 \(7\)/);
+  // R424 : plus de refus (7) ; la page d'une base d'import tient à un mot-clé verrouillé (R221) : c'est lui qui refuse, ou rien (R424 : la page part)
+  assert.ok(v.get(lie).refus_du_forcage === null || /verrouillé|ne se supprime pas/.test(v.get(lie).refus_du_forcage), String(v.get(lie).refus_du_forcage));
   assert.equal(v.get(sansPage).refus_du_forcage, null, 'une route sans page de la base : le forçage passerait');
   assert.match(v.get(ETIQUETTE_D_ESSAI.id).refus_du_forcage, /étiquette/);
   for (const x of v.values()) assert.ok(x.refus_du_forcage === null || typeof x.refus_du_forcage === 'string', x.id);
@@ -455,13 +446,8 @@ test('R223 (6), rejeu au marqueur du résumé : une fusion par étiquettes seule
   const enConflit = conflits.filter((c) => c.table_nom === 'mot_cle').map((c) => JSON.parse(c.cle).id).sort();
   assert.deepEqual(enConflit, [ids.cascade, ids.cascadeEtiquette].sort(), `les deux cascades d’avant R196, seules : ${JSON.stringify(conflits)}`);
   assert.ok(conflits.every((c) => /encore mentionné .*R196/.test(c.detail)), JSON.stringify(conflits));
-  // la page Mise à jour (GET /api/mise-a-jour/conflits/) montre le résumé sans le marqueur, que le journal garde (le rejeu et la résolution le lisent)
+  // le résumé du lot garde le marqueur (le rejeu le lit)
   assert.match(livraison.ligne('SELECT resume FROM modification_lot WHERE id = ?', lotEnConflit).resume, /^\[suppression forcée R223 : /);
-  const diag = examinerLeLot(livraison.db, lotEnConflit);
-  assert.ok(diag.resume && !diag.resume.startsWith('['), diag.resume);
-  resoudreLeConflit(livraison.db, { lot: lotEnConflit, empreinte: diag.empreinte, choix: Object.fromEntries(diag.conflits.map((c) => [c.id, { choix: 2 }])) });
-  const resolu = lotsResolus(livraison.db).find((r) => r.lot === lotEnConflit);
-  assert.ok(resolu && !resolu.resume.startsWith('['), JSON.stringify(resolu));
   for (const id of [ids.cascade, ids.cascadeEtiquette]) assert.ok(livraison.motCle(id), `${id} reste (conflit)`);
   // la fusion : la source partie, sa balise reçue depuis cite la cible
   assert.equal(livraison.motCle(ids.source), undefined);

@@ -72,9 +72,12 @@ export function bornes(texte) {
   return n.length ? [Math.min(...n), Math.max(...n)] : [null, null];
 }
 
+/** L'échelle d'une carte telle qu'on l'affiche : l'écriture de son espèce (`monstre_espece.ep_brut`, « EP3, 5, 7 ») sans son « EP » (« 3, 5, 7 »). */
+export const echelleSansEP = (epBrut) => String(epBrut ?? '').replace(/^\s*EP\s*/i, '');
+
 /**
- * Les échelles qu'écrit une carte ou une espèce (`monstre.echelle_brut`, `monstre_espece.ep_brut` : « 2 », « 1-10 », « 2-6 », « 3,5,7 », « 3, 5, 7 »,
- * « EP1 - 10 », « EP3, 5, 7 ») : la liste croissante, sans doublon. Une plage « a-b » donne toutes ses échelles, une liste seulement celles qu'elle nomme
+ * Les échelles qu'écrit une espèce (`monstre_espece.ep_brut` : « EP2 », « EP1 - 10 », « EP2-6 », « EP3, 5, 7 » ; celle d'une carte est celle de son
+ * espèce, R377 ; une écriture sans « EP » est lue de même : « 2 », « 1-10 », « 3,5,7 ») : la liste croissante, sans doublon. Une plage « a-b » donne toutes ses échelles, une liste seulement celles qu'elle nomme
  * (« 3, 5, 7 » : ni 4 ni 6) ; une écriture sans nombre, aucune. Le curseur d'échelle de la carte et le filtre EP du tableau la suivent (bornes() garde le
  * plus petit et le plus grand nombre : `ep_min`, `ep_max`, le tri).
  */
@@ -446,11 +449,30 @@ export function vitesse(texte) {
   return { vitesse_sol: v ? Number(v[1]) : null, vitesse_nage: v ? Number(v[2]) : null };
 }
 
-/** « F : 6 / P : 4 / V : 6 / S : 2 / I : 3 / A : 6 » (une seule ligne) -> [{ caracteristique_id, rang, valeur }] ; sinon [] (valeurs par EP). */
+/** « F : 6 / P : 4 / V : 6 / S : 2 / I : 3 / A : 6 » (une seule ligne) -> [{ caracteristique_id, valeur }] dans l'ordre F.P.V.S.I.A. (le rang est caracteristique.ordre_carte, migration 0150 : plus écrit sur la ligne)] ; sinon [] (valeurs par EP). */
 export function caracteristiques(texte) {
   const f = String(texte ?? '').match(/^F\s*:\s*(\d+)\s*\/\s*P\s*:\s*(\d+)\s*\/\s*V\s*:\s*(\d+)\s*\/\s*S\s*:\s*(\d+)\s*\/\s*I\s*:\s*(\d+)\s*\/\s*A\s*:\s*(\d+)$/);
-  return f ? FPVSIA.map((c, k) => ({ caracteristique_id: c, rang: k + 1, valeur: Number(f[k + 1]) })) : [];
+  return f ? FPVSIA.map((c, k) => ({ caracteristique_id: c, valeur: Number(f[k + 1]) })) : [];
 }
+
+/**
+ * La clé d'une cible de vulnérabilité, résistance, immunité ou réflexion (`monstre_defense.cible_cle`, décision R406, migration 0173) : l'écriture normalisée de la
+ * cible, rangée sur l'identifiant de sa destination quand la source l'écrit autrement : l'id d'un type de dégâts (`type_degats.id`), le slug d'une altération d'état
+ * (`etat.id` après `#etat:`) ou une cible générique (`cible_defense_generique.id`). Les déclencheurs de monstre_defense refusent toute autre clé.
+ * `CLES_DE_CIBLE` : les écritures de la source qui ne sont pas l'identifiant (« Pétrification » : l'état Pétrifié ; « Temps/Espace » et « Espace/Temps » : l'id `espace-temps` ;
+ * « Son » : `sonore` ; « Enragée » : Enragé ; « Paralysie Paralysie » : mot doublé ; « Gelé » : l'état Gel, R205 ;
+ * « Agrippé » et « Folie de Guerre » : les slugs figés `aggripe` et `folle-de-guerre`).
+ */
+export const CLES_DE_CIBLE = Object.freeze({
+  petrification: 'petrifie', enragee: 'enrage', 'paralysie-paralysie': 'paralysie', 'temps-espace': 'espace-temps', son: 'sonore',
+  gele: 'gel', agrippe: 'aggripe', 'folie-de-guerre': 'folle-de-guerre',
+});
+export const cleDeCible = (cible) => {
+  const cle = normalize(cible);
+  return CLES_DE_CIBLE[cle] ?? cle;
+};
+/** Les colonnes `X_cle` qui ne valent pas normalize(X) mais leur propre calcul (contrôle « colonne _cle = normalize » de db-lib.mjs et de serveur/controles-du-contenu.mjs) : table.colonne -> fonction. */
+export const CLES_CALCULEES_A_PART = Object.freeze({ 'monstre_defense.cible_cle': cleDeCible });
 
 /**
  * Tout ce que la base tire des rubriques d'une carte ([{ rubrique, texte }], dans l'ordre) : colonnes typées de `monstre` et lignes des tables de détail
@@ -474,7 +496,7 @@ export function valeursDeLaCarte(rubriques) {
       rubriques
         .filter((r) => r.rubrique === sens)
         .flatMap((r) => cibles(texteSansBalises(r.texte)))
-        .map((cible, k) => ({ sens, rang: k + 1, cible, cible_cle: normalize(cible) })),
+        .map((cible, k) => ({ sens, rang: k + 1, cible, cible_cle: cleDeCible(cible) })),
     ),
   };
 }

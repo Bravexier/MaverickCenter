@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { ENTITES, TABLES } from '../src/lib/edition-modele.mjs';
 import {
-  CLES_NORMALISEES, COLONNES_COMMUNES, COLONNES_DE_PROVENANCE, NOMS_DES_COLONNES, NOMS_DES_TABLES, colonneMasquee, colonneSource, nomDeColonne, nomDeTable,
+  CLES_NORMALISEES, COLONNES_COMMUNES, COLONNES_DE_PROVENANCE, NOMS_DES_COLONNES, NOMS_DES_TABLES, colonneMasquee, nomDeColonne, nomDeTable,
 } from '../src/lib/libelles-de-la-base.mjs';
 import { TABLES_FICHES } from '../src/lib/fiche-format.mjs';
 import { RESSOURCES } from '../src/lib/ressources.mjs';
@@ -33,7 +33,7 @@ const parentsDe = (t) => [...new Set(clesEtrangeres(t).map((f) => f.parent))];
  * Les tables du schéma citées par le code de l'édition (serveur/edition*.mjs), hors des lectures seules : une citation compte, sauf passée à une
  * fonction qui lit (lireLigne, tableExiste, cleDe, structure, idLibre, ordreSuivant, rangLibre, colonneDerivee, valeurCanonique) ou comparée comme une
  * valeur d'une autre colonne (« ligne.forme === 'ethnie' », une liste qui associe un mot à lui-même : « invocation: 'invocation' ») ; une comparaison à
- * la table d'une modification (« l.table === 'classe_annexe' ») compte. Une citation de forme nouvelle compte donc d'office.
+ * la table d'une modification (« l.table === 'classe_annexe_entree' ») compte. Une citation de forme nouvelle compte donc d'office.
  */
 function tablesCiteesParLEdition() {
   const connues = new Set(TOUTES);
@@ -70,20 +70,20 @@ const ENFANTS = TOUTES.filter((t) => !ECRITES.includes(t) && parentsDe(t).some((
 test('le périmètre : les tables du modèle, des créations, et celles que l’édition écrit par dérivation (relevé du code, jamais les sections 13 à 15)', () => {
   for (const t of ECRITES) assert.ok(TOUTES.includes(t), `${t} : une table du schéma`);
   // celles que les tests du service ont vu passer au journal (tables de détail, pages, étiquettes, relations, traces) : dans le relevé
-  for (const t of ['metier_bonus', 'metier_objet_depart', 'metier_recette_famille', 'alias', 'page_entite', 'page_tag', 'page_source', 'source', 'race_classe',
-    'race_magie', 'race_magie_onglet', 'relation_peuple', 'peuple', 'evenement_categorie', 'note_cellule', 'ecart_source', 'classe_maitrise_arme',
+  for (const t of ['metier_bonus', 'metier_objet_depart', 'metier_recette_famille', 'alias', 'page_tag', 'page_source', 'source', 'race_classe',
+    'race_magie', 'relation_peuple', 'peuple', 'evenement_categorie', 'ecart_source', 'classe_maitrise_arme',
     'classe_maitrise_armure', 'classe_objet_depart', 'sort_etat', 'sort_type', 'sort_mode', 'sort_bonus_maitrise', 'arme_degats', 'arme_prerequis',
-    'armure_degats', 'materiau_armure', 'amelioration_total', 'affinite', 'bois', 'potion_etat', 'creature_effet', 'monstre_caracteristique',
-    'monstre_attaque', 'monstre_defense', 'monstre_espece_lieu', 'classe_annexe',
+    'armure_degats', 'materiau_armure', 'affinite', 'bois', 'potion_etat', 'creature_effet', 'monstre_caracteristique',
+    'monstre_attaque', 'monstre_defense', 'monstre_espece_lieu', 'classe_annexe_entree',
     // les sources de maîtrise d'arme (migration 0076), refaites par le lecteur et notées au journal (serveur/edition-maitrises.mjs#partsAEcrire)
-    'maitrise_arme_part', 'maitrise_arme_part_famille', 'capacite_nm_gagne',
+    'maitrise_arme_part', 'maitrise_arme_part_liste', 'capacite_nm_gagne',
     // une famille d'armes renommée ou créée (décision R159 : serveur/edition-armes.mjs)
     'arme_famille',
     // les bornes raciales de caractéristique (R324 : opération de lot bornes_de_race)
     'race_restriction_carac']) {
     assert.ok(ECRITES.includes(t), `${t} : écrite par l’édition`);
   }
-  for (const t of ['arme_type', 'categorie_classe', 'niveau_alchimie', 'ethnie', 'invocation', 'sort_mot_cle']) {
+  for (const t of ['creature', 'arme_elementaire', 'armure_elementaire', 'sort_mot_cle']) {
     assert.ok(!ECRITES.includes(t), `${t} : seulement lue (ou une valeur), jamais écrite par l’édition`);
   }
   for (const t of TABLES_HORS_REGLES) assert.ok(!ECRITES.includes(t), `${t} : jamais modifiée par l’édition`);
@@ -99,7 +99,7 @@ test('chaque table que l’édition peut écrire a un vrai nom, et chaque colonn
 });
 
 test('les tables qui citent une table écrite ont un nom, et les colonnes de leurs clés composées vers elle aussi (une rupture les nomme)', () => {
-  for (const t of ['sort_mot_cle', 'invocation', 'recette', 'recette_ingredient', 'kit_alchimie', 'magie_resistance', 'personnage',
+  for (const t of ['sort_mot_cle', 'invocation_bloc_magie', 'recette_ingredient', 'kit_alchimie', 'magie_resistance', 'personnage',
     'personnage_classe']) {
     assert.ok(ENFANTS.includes(t), `${t} : cite une table écrite`);
   }
@@ -114,7 +114,7 @@ test('les tables qui citent une table écrite ont un nom, et les colonnes de leu
 });
 
 test('les tables citées par une clé étrangère ont un nom, et les colonnes de leur clé aussi', () => {
-  assert.ok(CITEES.includes('competence') && CITEES.includes('objet_depart'), 'les tables citées (metier_bonus, classe_objet_depart…)');
+  assert.ok(CITEES.includes('etat') && CITEES.includes('type_page'), 'les tables citées (sort_etat, page…)');
   const manquent = [];
   for (const t of CITEES) {
     if (!nomDeTable(t)) manquent.push(t);
@@ -170,7 +170,7 @@ test('les noms : en français, sans nom technique, distincts dans une table ; se
   assert.equal(nomDeTable('metier_bonus'), 'Bonus du métier');
   assert.equal(nomDeTable('alias'), 'Autre nom de la page');
   assert.equal(nomDeTable('maitrise_arme_part'), 'Part de maîtrise d’arme');
-  assert.equal(nomDeColonne('maitrise_arme_part_famille', 'arme_famille_id'), 'Famille d’armes');
+  assert.equal(nomDeColonne('maitrise_arme_part_liste', 'arme_famille_id'), 'Famille d’armes');
   assert.equal(nomDeColonne('maitrise_arme_part', 'sauf_arme_famille_id'), 'Famille exceptée', 'R346 (6)');
   assert.equal(nomDeTable('table_inconnue'), null);
   assert.equal(nomDeColonne('metier', 'colonne_inconnue'), null);
@@ -197,14 +197,14 @@ test('colonnes masquées : les clés normalisées tirées d’une autre colonne 
     for (const { nom } of colonnesDe(t)) {
       if (!colonneMasquee(t, nom) || COLONNES_DE_PROVENANCE.includes(nom)) continue;
       assert.ok(!fks.includes(nom), `${t}.${nom}`);
-      const source = colonneSource(t, nom);
+      const source = CLES_NORMALISEES[t]?.[nom] ?? nom.slice(0, -'_cle'.length);
       assert.ok(colonnesDe(t).some((x) => x.nom === source) && nomDeColonne(t, source), `${t}.${nom} : tirée de ${source}, une colonne nommée`);
     }
   }
-  assert.equal(colonneSource('metier', 'nom_cle'), 'nom');
-  assert.equal(colonneSource('alias', 'cle'), 'texte');
-  assert.equal(colonneSource('metier', 'origine'), null, 'la provenance n’a pas de source : elle ne se dit pas');
-  assert.equal(colonneSource('metier', 'nom'), null);
+  assert.equal(colonneMasquee('metier', 'nom_cle'), true, 'une clé normalisée ne s’affiche pas');
+  assert.equal(CLES_NORMALISEES.alias.cle, 'texte');
+  assert.equal(colonneMasquee('metier', 'origine'), true, 'la provenance ne s’affiche pas');
+  assert.equal(colonneMasquee('metier', 'nom'), false);
 });
 
 /**
@@ -216,15 +216,13 @@ const ECARTS_AVEC_L_API = Object.freeze({
   alias: 'le nom proposé au propriétaire (« Autre nom de la page »), qui l’a accepté (« Un vrai nom serai mieux ») ; l’API dit « Alias d’une page »',
   page_source: 'l’API la nomme du côté de la source (« Page qui cite la source ») ; ici, la ligne d’une page',
   page_tag: 'l’API la nomme du côté du mot-clé (« Page du mot-clé ») ; ici, la ligne d’une page',
-  classe_annexe: 'l’API dit « Ligne du tableau de l’onglet », hors de sa ressource on ne sait pas de quelle classe',
   race_classe: 'R8 : « Accessibilité de Classe » (scripts/edition/races.mjs), le mot du site',
   race_magie: 'R8 : le même mot que race_classe',
-  race_magie_onglet: 'l’API dit « Magie innée de l’onglet », hors de sa ressource on ne sait pas de quelle race',
-  creature_attaque_type: 'l’API dit « Type de dégâts », qui se confondrait avec celui d’une arme',
   creature_capacite_resistance: 'l’API dit « Résistance d’une capacité », hors de sa ressource on ne sait pas de quelle capacité',
   creature_capacite_sort: 'l’API dit « Sort cité », hors de sa ressource on ne sait pas par quoi',
   etat_magie: 'l’API dit « Magie liée », hors de sa ressource on ne sait pas à quoi',
   invocation_bloc_magie: 'l’API dit « Magie du bloc », hors de sa ressource on ne sait pas de quel bloc',
+  creature_attaque_type: 'l’API dit « Type de dégâts », que type_degats porte déjà : hors de sa ressource on ne sait pas de quelle attaque',
 });
 
 test('les noms des tables hors de TABLES sont ceux du registre de l’API REST quand il en a un, sauf les écarts épinglés avec leur raison', () => {

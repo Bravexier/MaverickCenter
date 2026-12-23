@@ -1,5 +1,5 @@
 // Niveaux de maîtrise (NM) d'un sort : les bonus que les cellules du classeur écrivent (« (+1d6/NM) », « (-5/NM) », « 3NM = … », « IC pour 3 NM »)
-// lus dans la table sort_bonus_maitrise (voir data/schema.sql), et la lecture « à N NM » de la vue v_sort_bonus_au_nm.
+// lus dans la table sort_bonus_maitrise (voir data/schema.sql).
 // Fonctions pures, sans dépendance navigateur ni Astro : le futur générateur de fiche les importera tel quel.
 //
 // Rien n'est calculé au-delà de ce que l'écriture dit : « /NM » = une fois par NM, « /3NM » = une fois par tranche de 3 NM, « 3NM = » = à partir de 3 NM.
@@ -9,10 +9,10 @@ export const NM_MAX = 3;
 
 /** Colonnes de la table des sorts où un bonus peut être écrit, dans l'ordre de lecture, et leur libellé. */
 export const ORDRE_CHAMPS_NM = ['type', 'cout', 'portee', 'zone', 'dsb', 'effets', 'remarque'];
-export const LIBELLES_CHAMP_NM = { type: 'Type', cout: 'Coût', portee: 'Portée', zone: 'Zone', dsb: 'D/S/B', effets: 'Effets', remarque: 'Remarque' };
+export const LIBELLES_CHAMP_NM = { type: 'Type', cout: 'Coût', portee: 'Portée', zone: 'Zone', dsb: 'D/S', effets: 'Effets', remarque: 'Remarque' };
 
 /**
- * Combien de fois un bonus s'applique à un niveau de maîtrise donné (même lecture que la vue SQL v_sort_bonus_au_nm) :
+ * Combien de fois un bonus s'applique à un niveau de maîtrise donné :
  * par_nm → nm / pas_nm arrondi vers le bas ; palier → 1 si nm atteint le seuil, sinon 0 ; texte → null (rien de typé).
  * @param {{ nature: string, pasNm?: number | null, seuilNm?: number | null }} bonus
  * @param {number} nm entier de 0 à NM_MAX
@@ -76,8 +76,8 @@ export function lignesDeBonus(bonus) {
 }
 
 /**
- * Texte de la colonne `sort.bonus_maitrise` : une ligne « <Colonne> : <passage> » par bonus, dans l'ordre de lecture ; null sans bonus.
- * C'est la recopie lisible de sort_bonus_maitrise : un test contrôle qu'elle suit toujours les lignes.
+ * Texte de « Bonus Maîtrise » (`sort.bonus_maitrise`, que l'API calcule en SQL depuis la migration 0177) : une ligne « <Colonne> : <passage> » par bonus,
+ * dans l'ordre de lecture ; null sans bonus. Les tests contrôlent que le calcul servi redonne ce texte.
  */
 export function texteDeBonus(bonus) {
   if (bonus.length === 0) return null;

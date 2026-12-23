@@ -15,6 +15,8 @@ import {
 import { IDENTIFIANT_D_ESSAI, JETON_DU_BOT_D_ESSAI, MEMBRE_D_ESSAI, UTILISATEUR_D_ESSAI, discordSimule } from './aide-discord-simule.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 
+/** R357 : la session sans l'origine (`o`) ni la version des sessions du compte (`sv`), qui ont leurs propres tests (serveur-rangs-a-la-seconde.test.mjs). */
+const sansSuivi = (s) => (s ? Object.fromEntries(Object.entries(s).filter(([c]) => c !== 'o' && c !== 'sv')) : s);
 const MAINTENANT = Date.parse('2026-11-27T12:00:00Z');
 const HASH = 'a'.repeat(32);
 const HASH2 = 'b1'.repeat(16);
@@ -760,6 +762,7 @@ function mondeDuBot({ compte = 'u-1', ...options } = {}) {
   /** La session d'un niveau, vérifiée il y a `age` secondes (null : cookie sans `v`). */
   const cookie = (niveau, { age = null, u = compte, exp = EXP } = {}) => m.session(niveau, { u, exp, ...(age === null ? {} : { v: S - age }) });
   const lire = (jeton) => lireJetonDeSession(m.reglage.secret_de_session, jeton, m.horloge.t / 1000);
+  // (R357 : `o` et `sv` accompagnent désormais la session ; ils ont leurs propres tests, serveur-rangs-a-la-seconde)
   const avancer = (secondes) => { m.horloge.t += secondes * 1000; };
   return { ...m, niveaux, effaces, rappels, cookie, lire, avancer, reverifier: (entetes, r = rappels) => m.connexion.reverifier(entetes, r) };
 }
@@ -824,10 +827,10 @@ test('R314, R312 : un compte effacé depuis (départ constaté sur un autre appa
   const effacee = { ...m.rappels, discordIdDe: () => null }; // le compte n'existe plus : l'identifiant Discord n'est plus connu
   const b = await m.reverifier(appareilB, effacee);
   // l'appareil B reçoit le résultat récent de A (même expiration) ; sans résultat récent, la session B tombe d'elle-même
-  assert.deepEqual(b.session, { u: null, n: 'observateur', exp: EXP, v: S });
+  assert.deepEqual(sansSuivi(b.session), { u: null, n: 'observateur', exp: EXP, v: S });
   const c = mondeDuBot();
   const r = await c.reverifier(c.cookie('mj', { age: 3600, exp: EXP - 10 }), { ...c.rappels, discordIdDe: () => null });
-  assert.deepEqual(r.session, { u: null, n: 'observateur', exp: EXP, v: S }, 'R344 : la requête est une action, la session repart pour 72 h');
+  assert.deepEqual(sansSuivi(r.session), { u: null, n: 'observateur', exp: EXP, v: S }, 'R344 : la requête est une action, la session repart pour 72 h');
   assert.deepEqual(c.lire(jetonDuCookie(r.cookies[0])), r.session);
   assert.equal(c.d.appelsDuBot().length, 0, 'aucun appel à Discord');
   assert.match(c.journal.join('\n'), /observateur sans compte \(utilisateur u-1 introuvable/);
@@ -862,7 +865,7 @@ test('R314 : niveau monté puis baissé — l’appel du bot, la ligne écrite, 
   m.d.etat.membre = { ...MEMBRE_D_ESSAI, roles: [ROLE_MJ] };
   const entetes = m.cookie('joueur', { age: 600 });
   const r = await m.reverifier(entetes);
-  assert.deepEqual(r.session, { u: 'u-1', n: 'mj', exp: EXP, v: S });
+  assert.deepEqual(sansSuivi(r.session), { u: 'u-1', n: 'mj', exp: EXP, v: S });
   assert.deepEqual(m.niveaux, [['u-1', 'mj']]);
   const [appel] = m.d.appelsDuBot();
   assert.equal(appel.url, `https://discord.com/api/v10/guilds/${SERVEUR_D_ESSAI}/members/${IDENTIFIANT_D_ESSAI}`);
@@ -881,7 +884,7 @@ test('R314 : niveau monté puis baissé — l’appel du bot, la ligne écrite, 
   m.avancer(INTERVALLE_DE_REVERIFICATION_S);
   m.d.etat.membre = { ...MEMBRE_D_ESSAI, roles: [] };
   const baisse = await m.reverifier({ cookie: r.cookies[0].split(';')[0] });
-  assert.deepEqual(baisse.session, { u: 'u-1', n: 'observateur', exp: EXP + INTERVALLE_DE_REVERIFICATION_S, v: S + INTERVALLE_DE_REVERIFICATION_S });
+  assert.deepEqual(sansSuivi(baisse.session), { u: 'u-1', n: 'observateur', exp: EXP + INTERVALLE_DE_REVERIFICATION_S, v: S + INTERVALLE_DE_REVERIFICATION_S });
   assert.deepEqual(m.niveaux, [['u-1', 'mj'], ['u-1', 'observateur']]);
   assert.equal(m.d.appelsDuBot().length, 2);
   // le journal dit les changements de niveau, jamais le jeton du bot, un cookie ni l'identifiant Discord
@@ -905,7 +908,7 @@ test('R314 : un départ constaté (404 « Unknown Member », 10007) se traite co
   m.d.etat.membre = null;
   const r = await m.reverifier(m.cookie('mj', { age: 900 }));
   assert.deepEqual(m.effaces, [IDENTIFIANT_D_ESSAI]);
-  assert.deepEqual(r.session, { u: null, n: 'observateur', exp: EXP, v: S });
+  assert.deepEqual(sansSuivi(r.session), { u: null, n: 'observateur', exp: EXP, v: S });
   assert.deepEqual(m.niveaux, [], 'aucun niveau n’est écrit pour un compte effacé');
   assert.equal(m.reverifier({ cookie: r.cookies[0].split(';')[0] }), null, 'la session sans compte n’est plus revérifiée (R312)');
   assert.match(m.journal.join('\n'), /départ du serveur constaté, compte u-1 effacé \(R312\)/);
@@ -1024,7 +1027,7 @@ test('R344 : une session de 72 h sur les deux sites, repoussée à chaque action
     assert.equal(agir(false), null, 'une relève automatique ne prolonge pas');
     const p = agir();
     const t = m.horloge.t / 1000;
-    assert.deepEqual(p.session, { u: 'u-1', n: 'joueur', exp: t + DUREE_SESSION_S, v: S });
+    assert.deepEqual(sansSuivi(p.session), { u: 'u-1', n: 'joueur', exp: t + DUREE_SESSION_S, v: S });
     assert.match(p.cookies[0], new RegExp(`^${COOKIE_SESSION}=v1\\.[^;]+; Path=/; HttpOnly; SameSite=Lax; Max-Age=${DUREE_SESSION_S}; Secure$`));
     assert.deepEqual(m.connexion.session({ cookie: p.cookies[0].split(';')[0] }), p.session);
     assert.equal(m.d.appels.filter((a) => !a.url.includes('/oauth2/') && !a.url.includes('/users/@me')).length, 0, 'aucun appel à Discord pour prolonger');
@@ -1042,16 +1045,16 @@ test('R344 : avec le bot, une session vérifiée il y a moins de 5 minutes, une 
   const m = mondeDuBot();
   m.avancer(3600);
   const p = m.reverifier(m.cookie('mj', { age: 60 - 3600 })); // vérifiée il y a 60 s
-  assert.deepEqual(p.session, { u: 'u-1', n: 'mj', exp: S + 3600 + DUREE_SESSION_S, v: S + 3540 });
+  assert.deepEqual(sansSuivi(p.session), { u: 'u-1', n: 'mj', exp: S + 3600 + DUREE_SESSION_S, v: S + 3540 });
   const sansCompte = m.reverifier(m.cookie('observateur', { age: 0, u: null }));
-  assert.deepEqual(sansCompte.session, { u: null, n: 'observateur', exp: S + 3600 + DUREE_SESSION_S, v: S });
+  assert.deepEqual(sansSuivi(sansCompte.session), { u: null, n: 'observateur', exp: S + 3600 + DUREE_SESSION_S, v: S });
   assert.equal(m.d.appelsDuBot().length, 0);
   // Discord en panne : la requête qui a tenté la revérification prolonge quand même la session, au même niveau
   const panne = mondeDuBot();
   panne.d.etat.bot.statut = 503;
   panne.avancer(3600);
   const r = await panne.reverifier(panne.cookie('mj', { age: 900 }));
-  assert.deepEqual(r.session, { u: 'u-1', n: 'mj', exp: S + 3600 + DUREE_SESSION_S, v: S - 900 });
+  assert.deepEqual(sansSuivi(r.session), { u: 'u-1', n: 'mj', exp: S + 3600 + DUREE_SESSION_S, v: S - 900 });
   // connexion commune : un ancien cookie propre à l'hôte (sans `i`) prolongé devient un cookie du domaine marqué de ce site (l'autre site ne le prend jamais pour le sien)
   const c = mondeCommun();
   c.avancer(3600);
@@ -1176,7 +1179,7 @@ test('R315 : la session d’un membre ouverte par l’autre site ne vaut rien ic
     discord_id: IDENTIFIANT_D_ESSAI, nom_affichage: 'Nom Global', niveau: 'mj', avatar_url: avatarParDefaut(IDENTIFIANT_D_ESSAI), banniere_url: null,
     serveur_rejoint_le: '2024-03-05T10:20:30Z', instant: '2026-11-27T12:00:00Z',
   }], 'le compte du site de dev est retrouvé ou créé comme au retour de Discord');
-  assert.deepEqual(revue.session, { u: 'u-1', n: 'mj', exp: S + DUREE_SESSION_S, v: S, d: IDENTIFIANT_D_ESSAI, i: 'dev' }, 'MJ d’après les rôles du site de dev ; 72 h depuis cette action');
+  assert.deepEqual(sansSuivi(revue.session), { u: 'u-1', n: 'mj', exp: S + DUREE_SESSION_S, v: S, d: IDENTIFIANT_D_ESSAI, i: 'dev' }, 'MJ d’après les rôles du site de dev ; 72 h depuis cette action');
   assert.match(revue.cookies[0], /^maverick_session=v1\.[^;]+; Path=\/; Domain=exemple\.test; HttpOnly; SameSite=Lax; Max-Age=259200; Secure$/);
   assert.equal(revue.cookies[1], RETIRE_DE_L_HOTE);
   const surDev = { cookie: revue.cookies[0].split(';')[0] };
@@ -1188,7 +1191,7 @@ test('R315 : la session d’un membre ouverte par l’autre site ne vaut rien ic
   // le retour en production : à son tour elle ne croit pas le niveau du site de dev, et convertit avec SES rôles (MJ y donne Joueur) ; 72 h depuis cette action
   assert.equal(prod.connexion.session(surDev), null);
   const retour = await prod.reverifier(surDev);
-  assert.deepEqual(retour.session, { u: 'u-prod', n: 'joueur', exp: S + DUREE_SESSION_S, v: S, d: IDENTIFIANT_D_ESSAI, i: 'prod' });
+  assert.deepEqual(sansSuivi(retour.session), { u: 'u-prod', n: 'joueur', exp: S + DUREE_SESSION_S, v: S, d: IDENTIFIANT_D_ESSAI, i: 'prod' });
   assert.deepEqual([prod.ecrits.length, prod.ecrits[0].niveau, m.d.appelsDuBot().length], [1, 'joueur', 2]);
   // des requêtes simultanées n'appellent Discord qu'une fois
   m.avancer(INTERVALLE_DE_REVERIFICATION_S);
@@ -1209,7 +1212,7 @@ test('R315 : la conversion — un départ constaté efface le compte de ce site 
   const depart = mondeCommun();
   depart.d.etat.membre = null;
   const parti = await depart.convertir(depart.venue('joueur'));
-  assert.deepEqual(parti.session, { u: null, n: 'observateur', exp: S + DUREE_SESSION_S, v: S, i: 'dev' });
+  assert.deepEqual(sansSuivi(parti.session), { u: null, n: 'observateur', exp: S + DUREE_SESSION_S, v: S, i: 'dev' });
   assert.deepEqual([depart.effaces, depart.ecrits], [[IDENTIFIANT_D_ESSAI], []]);
   // une panne de Discord : rien d'écrit ni d'effacé, aucun cookie, pas de nouvel appel pendant la pause, une ligne au journal
   const panne = mondeCommun();
@@ -1228,7 +1231,7 @@ test('R315 : la conversion — un départ constaté efface le compte de ce site 
   const nonMembre = mondeCommun();
   const observateur = nonMembre.venue('observateur', { u: null, d: null });
   assert.deepEqual(nonMembre.connexion.session(observateur)?.n, 'observateur');
-  assert.deepEqual(nonMembre.convertir(observateur)?.session, { u: null, n: 'observateur', exp: EXP, v: S - 60, i: 'dev' });
+  assert.deepEqual(sansSuivi(nonMembre.convertir(observateur)?.session), { u: null, n: 'observateur', exp: EXP, v: S - 60, i: 'dev' });
   assert.equal(nonMembre.convertir(observateur, { ...nonMembre.rappels, prolonger: false }), null, 'une relève ne la prolonge pas');
   // la base absente ou gelée, des rappels sans `enregistrer` : rien
   assert.equal(nonMembre.convertir(nonMembre.venue('joueur'), { ...nonMembre.rappels, permis: () => false }), null);

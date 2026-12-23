@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { controlerLActivationDuKit, resultatPourRoot, texteDesControles } from '../scripts/activation-controles.mjs';
 import { lireReference } from '../serveur/notes-de-version.mjs';
 import { fabriquerPaquet } from '../serveur/paquet.mjs';
-import { CIBLE, creerMonde, DEV, ligneOrpheline, metierRetire, PROD, raceAbsente, sansMarque, sha, STRUCTURE } from './aide-repetition-bascule-2.mjs';
+import { CIBLE, creerMonde, DEV, ligneOrpheline, metierRetire, PROD, dieuAbsent, sansMarque, sha, STRUCTURE } from './aide-repetition-bascule-2.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../scripts/activation-controles.mjs', import.meta.url));
 const SCHEMA = fileURLToPath(new URL('../../data/schema.sql', import.meta.url));
@@ -84,7 +84,7 @@ test('REFUSEE `kit_sans_paquet` : aucun paquet trouvé (le kit n’en annonce pa
 });
 
 test('REFUSEE `structure` (le kit d’une autre structure) et `note_manquante` (une note de version que la production a déjà et que le paquet n’a pas) : tout se dit d’un coup', (t) => {
-  const m = monde(t, { changerCopie: (db) => db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES ('8.8', '2026-01-01', NULL, NULL, NULL, 0)").run() });
+  const m = monde(t, { changerCopie: (db) => db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, livraison_id, exemple) VALUES ('8.8', '2026-01-01', NULL, NULL, NULL, 0)").run() });
   const x = m.controler({ kit: { ...m.kit, structure: STRUCTURE + 1 } });
   assert.deepEqual(x.raisons.sort(), ['note_manquante', 'structure']);
   assert.match(texteDesControles(x), /Activation refusée \(note_manquante\) : .*V8\.8/);
@@ -120,8 +120,8 @@ test('REFUSEE `contenu` (garde-fou 18) : une ligne orpheline, nommée par table,
   assert.equal(texteDesControles(x).includes('essai'), false, 'le texte de la ligne ne sort pas');
 });
 
-test('REFUSEE `fiches` : les fiches de la production ne passent pas dans ce contenu (une race absente n’est pas un retrait de R42) ; la production garderait sa base', (t) => {
-  const m = monde(t, { changerCopie: raceAbsente });
+test('REFUSEE `fiches` : les fiches de la production ne passent pas dans ce contenu (un dieu absent n’est pas un retrait de R42) ; la production garderait sa base', (t) => {
+  const m = monde(t, { changerCopie: dieuAbsent });
   const x = m.controler();
   assert.deepEqual(x.raisons, ['fiches']);
   assert.equal(x.base.verdict, 'refusee');

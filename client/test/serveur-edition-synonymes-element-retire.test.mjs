@@ -86,7 +86,7 @@ test('annuler un lot ancien qui a supprimé une page ancrée dont le mot-clé su
 
 // Le rejeu (serveur/edition.mjs#rejouerLeJournal) d'une ligne ancienne de `page` : retirée, ou qui change de mot-clé.
 import { adaptateurDuJournal, rejouerLeJournal } from '../serveur/edition.mjs';
-import { chargerJournal } from '../serveur/edition-journal.mjs';
+import { chargerJournal } from './aide-journal.mjs';
 
 /** Une base où une page libre (copie) tient un mot-clé, sans repère, avec deux synonymes sur la page : { db, page, k }. */
 function avecUnePageAncree() {

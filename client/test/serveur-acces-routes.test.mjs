@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import { ENTETE_CLE, creerAcces } from '../serveur/acces.mjs';
 import { CLASSES, ROUTES_CLASSEES, classer, cheminSansFin } from '../serveur/acces-routes.mjs';
 import { traiter } from '../serveur/api.mjs';
-import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
+import { FICHIER_BASE, ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { COOKIE_SESSION, creerJetonDeSession, reglageApres as reglageDiscord } from '../serveur/discord.mjs';
 import { demarrerService } from '../serveur/service.mjs';
 import { poserLAcces, reglageDiscordDEssai, cookieDeSession } from './aide-acces-d-essai.mjs';
@@ -65,7 +65,7 @@ test('chaque ressource et chaque action que traiter aiguille est dans la table (
   }
 });
 
-test('le classement : seul le nécessaire est ouvert, la lecture (session MJ ou clé) pour le reste des pages, du journal, de Debug (fiches, comptes et groupes compris) et de /api/v1/, toute écriture à un Créateur (R275, R310)', () => {
+test('le classement : seul le nécessaire est ouvert, la lecture (session MJ ou clé) pour le reste des pages, du journal et de /api/v1/, Debug et toute écriture à un Créateur (R275, R310)', () => {
   const attendu = {
     ouverte: [
       ['GET', '/api/etat/'], ['GET', '/api/maintenance/'], ['GET', `/api/mise-a-jour/lots/${UUID}/`],
@@ -74,33 +74,40 @@ test('le classement : seul le nécessaire est ouvert, la lecture (session MJ ou 
     lecture: [
       ['GET', '/api/tipeee/'], ['POST', '/api/classeur/'], ['POST', '/api/metriques/page/'],
       ['GET', '/api/personnages/'], ['GET', '/api/personnages/essai/'], ['GET', '/api/personnages/essai/portrait/'],
+      ['GET', '/api/galerie/'], ['GET', '/api/galerie/essai/image/'], ['GET', '/api/galerie/essai/vignette/'], ['GET', '/api/galerie/monstres/'],
       ['GET', '/api/utilisateurs/'], // R318 : la porte laisse la lecture ; le service exige une session Créateur
       ['GET', '/api/edition/en-attente/'], ['GET', '/api/edition/listes/'], ['GET', '/api/edition/pages/'], ['GET', '/api/edition/mots-cles/'],
       ['GET', '/api/edition/chronologie/'], ['GET', '/api/edition/plan/'], ['GET', '/api/edition/page-de-l-adresse/'],
       ['POST', '/api/edition/lignes/'], ['POST', '/api/edition/race/'], ['POST', '/api/edition/classe/'], ['POST', '/api/edition/bestiaire/'],
       ['POST', '/api/edition/portrait/'], ['POST', '/api/edition/evenement/'],
       ['GET', '/api/mise-a-jour/'], ['GET', '/api/mise-a-jour/lancement/'],
-      ['GET', '/api/edition/journal/'], ['GET', '/api/edition/extrait/'], ['GET', '/api/edition/extrait/meta/'], ['GET', '/api/mise-a-jour/conflits/'],
-      ['GET', '/api/debug/journal/'], ['GET', '/api/debug/metriques/'], ['GET', '/api/debug/metriques/requetes/'], ['GET', '/api/debug/metriques/export/'],
-      ['GET', '/api/debug/systeme/'], ['GET', '/api/debug/base/'], ['GET', '/api/debug/structure/'], ['GET', '/api/debug/atelier/'], ['GET', '/api/debug/tables/'], ['GET', '/api/debug/tables/personnage/'],
-      ['GET', '/api/debug/tables/utilisateur/'], ['GET', '/api/debug/tables/groupe/'],
+      ['GET', '/api/edition/extrait/'], ['GET', '/api/edition/extrait/meta/'],
       ['GET', '/api/v1/'], ['GET', '/api/v1/openapi.json'], ['GET', '/api/v1/metiers/'], ['GET', '/api/v1/metiers/essai/'],
       ['GET', '/api/edition/lots/'], ['GET', `/api/edition/lots/${UUID}/`], ['GET', '/api/edition/lots/ancrage/'],
       ['GET', `/api/edition/lots/${UUID}/annulation/`], // l'aperçu de l'annulation d'un lot : calculé sur une copie, rien n'est écrit
     ],
     // lots de changements : la clé de lecture dépose, refait l'essai et dépose « tout recalculer » (elle n'écrit que `lot_de_changements`, jamais le contenu)
     proposition: [['POST', '/api/edition/lots/'], ['POST', `/api/edition/lots/${UUID}/essai/`], ['POST', '/api/edition/lots/recalcul/'], ['POST', '/api/edition/lots/ancrage/']],
+    pretire: [['POST', '/api/personnages/'], ['POST', '/api/galerie/']], // R400, R456 : créer un prétiré, ajouter une image : session Créateur ou clé de dépôt (jamais la clé de lecture)
+    copie: [['POST', '/api/personnages/essai/copie/']], // R320, R360 : « Copier le prétiré » ; au dev, dès une session MJ, jamais une clé
+    // R430, R432 : modifier SA fiche, son « Visible par », ses destinataires ; au dev, dès une session Joueur, jamais une clé (le propriétaire est exigé par le service)
+    sa_fiche: [['PUT', '/api/personnages/essai/'], ['PUT', '/api/personnages/essai/visibilite/'], ['GET', '/api/personnages/essai/partage/'], ['PUT', '/api/personnages/essai/partage/'], ['PUT', '/api/galerie/essai/']],
     ecriture: [
+      // R356 : la page Debug et ses tables (fiches, comptes, groupes) sont à un Créateur seul : ni la clé de lecture, ni un MJ
+      ['GET', '/api/debug/journal/'], ['GET', '/api/debug/metriques/'], ['GET', '/api/debug/metriques/requetes/'], ['GET', '/api/debug/metriques/export/'],
+      ['GET', '/api/debug/systeme/'], ['GET', '/api/debug/base/'], ['GET', '/api/debug/structure/'], ['GET', '/api/debug/atelier/'], ['GET', '/api/debug/tables/'], ['GET', '/api/debug/tables/personnage/'],
+      ['GET', '/api/debug/tables/utilisateur/'], ['GET', '/api/debug/tables/groupe/'],
       ['POST', '/api/edition/'], ['POST', '/api/maintenance/lever/'],
       ['POST', '/api/edition/atelier/'], // « le bouton » de l'atelier : l'extrait refait tout de suite (un Créateur seul)
       ['POST', `/api/edition/lots/${UUID}/appliquer/`], ['POST', `/api/edition/lots/${UUID}/refuser/`], ['POST', `/api/edition/lots/${UUID}/annuler/`],
       ['GET', `/api/edition/lots/${UUID}/lignes/1/annulation/`], ['POST', `/api/edition/lots/${UUID}/lignes/1/annuler/`],
       ['POST', '/api/mise-a-jour/brouillon/'], ['POST', '/api/mise-a-jour/majeure/'], ['POST', '/api/mise-a-jour/lancer/'], ['POST', '/api/mise-a-jour/liberer/'],
-      ['POST', '/api/mise-a-jour/conflits/'], ['POST', '/api/mise-a-jour/copier/'], // « Copier vers le dépôt » (lot 8, base source)
-      ['POST', '/api/personnages/'], ['PUT', '/api/personnages/essai/'], ['DELETE', '/api/personnages/essai/'],
-      ['POST', '/api/personnages/essai/copie/'], // R320 et R310 (3) : « Copier le prétiré » ; au dev, le Créateur seul (en production, le service décide)
-      ['PUT', '/api/personnages/essai/proprietaire/'], ['PUT', '/api/personnages/essai/visibilite/'], // R318 : ranger une fiche, « Visible par »
+      ['DELETE', '/api/personnages/essai/'], // R430 ne touche pas la suppression
+      ['DELETE', '/api/galerie/essai/'], // R449
+      ['POST', '/api/galerie/essai/bestiaire/'], // R457 : elle écrit du contenu, aucune clé
+      ['PUT', '/api/personnages/essai/proprietaire/'], // R318, R431 : ranger un prétiré ou une fiche détachée : un Créateur
       ['POST', '/api/v1/metiers/'], ['PATCH', '/api/v1/metiers/essai/'], ['DELETE', '/api/v1/metiers/essai/'],
+      ['GET', '/api/edition/journal/'], // l'export du journal est retiré (lot 12) : une route inconnue se ferme comme une écriture
     ],
   };
   for (const [classe, routes] of Object.entries(attendu)) {
@@ -113,13 +120,13 @@ test('le classement : seul le nécessaire est ouvert, la lecture (session MJ ou 
   assert.equal(cheminSansFin('/api/etat/?a=/b/'), '/api/etat');
 });
 
-test('toute méthode d’écriture d’une route connue est « ecriture », sauf les propositions, les POST qui ne font que lire (les pages en ont besoin, avec la lecture) et la déconnexion', () => {
+test('toute méthode d’écriture d’une route connue est « ecriture », sauf les propositions, les fiches du propriétaire (`sa_fiche`, R430), les POST qui ne font que lire (les pages en ont besoin, avec la lecture) et la déconnexion', () => {
   const PROPOSITIONS = new Set(['/api/edition/lots', `/api/edition/lots/${UUID}/essai`, '/api/edition/lots/recalcul', '/api/edition/lots/ancrage']); // elles n'écrivent que la proposition et son essai
   const POST_QUI_LISENT = new Set(['/api/classeur', '/api/metriques/page',
     '/api/edition/lignes', '/api/edition/race', '/api/edition/classe', '/api/edition/bestiaire', '/api/edition/portrait', '/api/edition/evenement']);
   for (const [m, c] of routesDeLEntete().filter(([m]) => m !== 'GET')) {
     const chemin = cheminSansFin(c);
-    const attendu = chemin === '/api/deconnexion' ? 'ouverte' : POST_QUI_LISENT.has(chemin) ? 'lecture' : PROPOSITIONS.has(chemin) ? 'proposition' : 'ecriture';
+    const attendu = chemin === '/api/deconnexion' ? 'ouverte' : POST_QUI_LISENT.has(chemin) ? 'lecture' : PROPOSITIONS.has(chemin) ? 'proposition' : /^\/api\/personnages\/[^/]+\/copie$/.test(chemin) ? 'copie' : (m === 'PUT' && (/^\/api\/personnages\/[^/]+(\/(visibilite|partage))?$/.test(chemin) || /^\/api\/galerie\/[^/]+$/.test(chemin))) ? 'sa_fiche' : (m === 'POST' && (chemin === '/api/personnages' || chemin === '/api/galerie')) ? 'pretire' : 'ecriture'; // R400 : la création d'un prétiré, aussi par la clé de dépôt; // R360 : la copie d'un prétiré, dès le MJ
     assert.equal(classer(m, c).classe, attendu, `${m} ${c}`);
   }
 });
@@ -136,9 +143,9 @@ test('R310 (3) : le site de dev est fermé — seules sont ouvertes la connexion
   for (const c of ['/api/mise-a-jour/lots/', '/api/mise-a-jour/lots/pas-un-lot/', `/api/mise-a-jour/lots/${UUID}/x/`]) assert.notEqual(classer('GET', c).classe, 'ouverte', c);
 });
 
-test('aucune route ouverte ne passe par la lecture d’une table : Debug, /api/v1/, journal, lots en conflit demandent une session MJ ou la clé', () => {
+test('aucune route ouverte ne passe par la lecture d’une table : Debug, /api/v1/, journal demandent une session MJ ou la clé', () => {
   for (const r of ROUTES_CLASSEES.filter((x) => x.classe === 'ouverte')) {
-    for (const interdit of ['/api/debug/', '/api/v1', '/api/edition/journal', '/api/edition/extrait', '/api/mise-a-jour/conflits', '/api/personnages']) {
+    for (const interdit of ['/api/debug/', '/api/v1', '/api/edition/extrait', '/api/personnages']) {
       assert.ok(!r.motif.test(interdit) && !r.motif.test(`${interdit}/x`), `${r.motif} ouvre ${interdit}`);
     }
   }
@@ -171,7 +178,7 @@ test('la porte : pour chaque route de l’en-tête, sans rien / clé de lecture 
     const { classe } = classer(methode, chemin);
     const qui = { rien: {}, cle: m.avecCle, observateur: m.session('observateur'), joueur: m.session('joueur'), mj: m.mj, createur: m.createur };
     const passe = {
-      rien: classe === 'ouverte', cle: classe !== 'ecriture', observateur: classe === 'ouverte', joueur: classe === 'ouverte', mj: classe === 'ouverte' || classe === 'lecture', createur: true,
+      rien: classe === 'ouverte', cle: classe !== 'ecriture' && classe !== 'copie' && classe !== 'pretire' && classe !== 'sa_fiche', observateur: classe === 'ouverte', joueur: classe === 'ouverte' || classe === 'sa_fiche', mj: classe === 'ouverte' || classe === 'lecture' || classe === 'copie' || classe === 'sa_fiche', createur: true,
     };
     for (const [nom, entetes] of Object.entries(qui)) {
       const r = m.appel(methode, chemin, { entetes });
@@ -302,7 +309,7 @@ function baseAvecUnJoueur() {
   return { db, dossier, regles };
 }
 
-test('une fiche de joueur, un compte ou un groupe ne sortent d’aucune route ouverte : l’état masque les fiches adaptées sans la lecture ; les tables de Debug demandent une session MJ ou la clé', async () => {
+test('une fiche de joueur, un compte ou un groupe ne sortent d’aucune route ouverte : l’état masque les fiches adaptées sans la lecture ; les tables de Debug demandent une session Créateur', async () => {
   const { db } = baseAvecUnJoueur();
   const secrets = ['joueur-secret', 'Fiche secrète d’une joueuse', 'Compte secret', 'u-secret'];
   const m = monde({
@@ -329,14 +336,15 @@ test('une fiche de joueur, un compte ou un groupe ne sortent d’aucune route ou
     assert.equal(m.appel('GET', '/api/etat/', { entetes: m.session(niveau) }).corps.base.retraits, null, niveau);
   }
 
-  // la page Debug (fiches, comptes, groupes) : fermée sans la clé ni session MJ, ouverte avec
+  // la page Debug (fiches, comptes, groupes) : fermée sans session, à la clé et au MJ (R356), ouverte au Créateur seul
   for (const table of ['personnage', 'utilisateur', 'groupe']) {
     assert.equal(sansRien('GET', `/api/debug/tables/${table}/`).statut, 401, table);
-    for (const entetes of [m.avecCle, m.mj, m.createur]) assert.equal(m.appel('GET', `/api/debug/tables/${table}/`, { entetes }).statut, 200, table);
+    for (const entetes of [m.avecCle, m.mj]) assert.equal(m.appel('GET', `/api/debug/tables/${table}/`, { entetes }).statut, 403, table);
+    assert.equal(m.appel('GET', `/api/debug/tables/${table}/`, { entetes: m.createur }).statut, 200, table);
   }
-  assert.ok(texte(m.appel('GET', '/api/debug/tables/personnage/', { entetes: m.mj })).includes('Fiche secrète d’une joueuse'));
+  assert.ok(texte(m.appel('GET', '/api/debug/tables/personnage/', { entetes: m.createur })).includes('Fiche secrète d’une joueuse'));
   // le compte d'essai y est lu avec ses colonnes de R310, jamais une colonne de jeton ou d'e-mail
-  const comptes = m.appel('GET', '/api/debug/tables/utilisateur/', { entetes: m.mj }).corps;
+  const comptes = m.appel('GET', '/api/debug/tables/utilisateur/', { entetes: m.createur }).corps;
   assert.ok(comptes.colonnes.some((c) => (c.nom ?? c) === 'niveau'));
   assert.ok(!JSON.stringify(comptes.colonnes).match(/jeton|token|email|mot_de_passe/i));
 
@@ -412,7 +420,10 @@ test('service réel : fermé même sans fichier ; les clés et les sessions se l
     // Authorization n'arrive jamais au service (Caddy puis nginx l'écrasent) : il ne sert à rien d'y mettre la clé
     assert.equal((await appel('GET', '/api/v1/', { entetes: { authorization: `Bearer ${cle}` } })).status, 401);
 
-    // la connexion posée : les sessions comptent aussitôt, selon leur niveau
+    // la connexion posée : les sessions comptent aussitôt, selon le niveau de leur COMPTE (R357 : lu en base à chaque requête ; les cookies d'essai ont chacun le leur)
+    const comptes = new DatabaseSync(join(dossier, 'service-db', FICHIER_BASE));
+    for (const n of ['observateur', 'joueur', 'mj', 'createur']) poserUnCompte(comptes, `utilisateur-${n}`, `Compte ${n}`, '2026-01-01T00:00:00Z', { niveau: n });
+    comptes.close();
     const reglageD = reglageDiscordDEssai();
     writeFileSync(fichierDiscord, JSON.stringify(reglageD));
     assert.equal((await (await appel('GET', '/api/moi/')).json()).connexion_disponible, true);

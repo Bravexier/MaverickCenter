@@ -59,9 +59,9 @@ function bases() {
       relation_peuple: [{ ligne_peuple_id: 'peuples/humain', colonne_peuple_id: 'peuples/elfe', echelle_id: 'neutre' }],
       page: [
         // une page de l'onglet « Les combats » (le plan installé) : rangée sous le titre de l'onglet
-        { id: 'guide/le-tour-de-jeu', type: 'guide', statut: 'canon', titre: 'Combat', corps_md: 'Un tour dure six secondes.', donnees: null },
-        { id: 'guide/exemple', type: 'guide', statut: 'example', titre: 'Exemple', corps_md: 'a', donnees: null },
-        { id: 'races/humain', type: 'races', statut: 'canon', titre: 'Humain', corps_md: 'a', donnees: null },
+        { id: 'guide/le-tour-de-jeu', type: 'guide', statut: 'canon', titre: 'Combat', corps_md: 'Un tour dure six secondes.' },
+        { id: 'guide/exemple', type: 'guide', statut: 'example', titre: 'Exemple', corps_md: 'a' },
+        { id: 'races/humain', type: 'races', statut: 'canon', titre: 'Humain', corps_md: 'a' },
       ],
     },
   };
@@ -90,7 +90,7 @@ test('comparerBases : un champ par ligne, entités ajoutées et retirées, domai
     'sorts | Feu | Flash | Coût | modifie',
     'sorts | Feu | Flash | Portée | modifie',
     'sorts | Feu | Étincelle | (entité) | ajoute',
-    'sorts | Ombre | Javelot sombre | D/S/B | modifie',
+    'sorts | Ombre | Javelot sombre | D/S | modifie',
     'sorts | Ombre | Javelot sombre | Effets secondaires | ajoute',
     'sorts | Ombre | Vieux sort | (entité) | retire',
     'races | Humain | Humain | Magies innées | modifie',
@@ -184,9 +184,10 @@ test('composants (migration 0040) : monnaie, objet de l’onglet sous son tablea
 });
 
 test('Codex et bestiaire : champs modifiés, carte ajoutée ou retirée (pas ses rubriques), contenu entièrement nouveau en une ligne', () => {
-  const page = (id, titre, corps, origine = 'docs') => ({ id, type: 'lore', statut: 'draft', origine, titre, corps_md: corps, donnees: null });
-  const espece = (id, nom, ordre, valeurs = {}) => ({ id, nom, ordre, ep_brut: 'EP2', description: null, lieu_brut: 'Marais', complement: null, ...valeurs });
-  const monstre = (id, espece_id, rang, nom, valeurs = {}) => ({ id, espece_id, rang, nom, echelle_brut: '2', categorie: 'ennemi_simple', type_brut: 'Bête', alignement_brut: null, variable: 0, ...valeurs });
+  const page = (id, titre, corps, origine = 'docs') => ({ id, type: 'lore', statut: 'draft', origine, titre, corps_md: corps });
+  const espece = (id, nom, ordre, valeurs = {}) => ({ id, nom, ordre, ep_brut: 'EP2', type_brut: 'Bête', alignement_brut: null, variable: 0, description: null, lieu_brut: 'Marais', complement: null, ...valeurs });
+  // R377 : l'échelle, le type, l'alignement et la phrase « varie » sont ceux de l'espèce
+  const monstre = (id, espece_id, rang, nom, valeurs = {}) => ({ id, espece_id, rang, nom, categorie: 'ennemi_simple', ...valeurs });
   const rubrique = (monstre_id, rang, titre, texte) => ({ monstre_id, rang, rubrique: 'degats', titre, texte });
   const ref = {
     tables: {
@@ -201,8 +202,8 @@ test('Codex et bestiaire : champs modifiés, carte ajoutée ou retirée (pas ses
   const t = dev.tables;
   t.page[0] = { ...t.page[0], corps_md: 'Déesse de la Corruption.' };
   t.page[1] = { ...t.page[1], corps_md: 'b' }; // tirée du classeur des races : pas une page du Codex
-  t.monstre_espece[0] = { ...t.monstre_espece[0], lieu_brut: 'Marais, Grotte' };
-  t.monstre[0] = { ...t.monstre[0], categorie: 'boss', variable: 1 };
+  t.monstre_espece[0] = { ...t.monstre_espece[0], lieu_brut: 'Marais, Grotte', variable: 1 };
+  t.monstre[0] = { ...t.monstre[0], categorie: 'boss' };
   t.monstre_rubrique[0] = { ...t.monstre_rubrique[0], texte: 'Gifle - 2d4' };
   t.monstre_butin[0] = { ...t.monstre_butin[0], texte: 'Gelée x 2' };
   t.monstre.splice(1, 1); // le zombi retiré, avec sa rubrique
@@ -212,9 +213,9 @@ test('Codex et bestiaire : champs modifiés, carte ajoutée ou retirée (pas ses
   const cle = (l) => `${l.domaine} | ${l.groupe ?? ''} | ${l.entite} | ${l.champ ?? '(entité)'} | ${l.nature} | ${l.avant ?? ''} → ${l.apres ?? ''}`;
   assert.deepEqual(comparerBases(ref, dev).map(cle), [
     'codex |  | Eaunoire | Texte | modifie | Déesse. → Déesse de la Corruption.',
+    'bestiaire | Blob | Blob | Stats selon l’échelle de puissance | modifie | Non → Oui : « Ses stats varient selon son échelle de puissance. »',
     'bestiaire | Blob | Blob | Lieu de rencontre (lieux séparés par des virgules) | modifie | Marais → Marais, Grotte',
     'bestiaire | Blob | Blob | Catégorie | modifie | Ennemi simple → Boss',
-    'bestiaire | Blob | Blob | Stats selon l’échelle de puissance | modifie | Non → Oui : « Ses stats varient selon son échelle de puissance. »',
     'bestiaire | Blob | Blob › Dégâts | Texte de la rubrique | modifie | Gifle - 1d4 → Gifle - 2d4',
     'bestiaire | Blob | Roi blob | (entité) | ajoute |  → Roi blob',
     'bestiaire | Blob | Blob › butin 3-15 (Boss) | Butin possible | modifie | Gelée x 1 → Gelée x 2',
@@ -248,8 +249,8 @@ test('bestiaire : un groupe d’espèces (décision R64) renommé est listé ava
 });
 
 test('capacités de monstre (décisions R66, R69) : description commune modifiée, capacité ajoutée à une carte ou retirée, valeur propre ; première livraison en une ligne par table', () => {
-  const espece = { id: 'monstres/gobelin', nom: 'Gobelin', ordre: 1, ep_brut: 'EP1', description: null, lieu_brut: null, complement: null };
-  const monstre = { id: 'monstres/gobelin#carte:chef', espece_id: 'monstres/gobelin', rang: 1, nom: 'Gobelin chef', echelle_brut: '1', categorie: 'boss', type_brut: null, alignement_brut: null, variable: 0 };
+  const espece = { id: 'monstres/gobelin', nom: 'Gobelin', ordre: 1, ep_brut: 'EP1', type_brut: null, alignement_brut: null, variable: 0, description: null, lieu_brut: null, complement: null };
+  const monstre = { id: 'monstres/gobelin#carte:chef', espece_id: 'monstres/gobelin', rang: 1, nom: 'Gobelin chef', categorie: 'boss' };
   const commune = (id, nom, description) => ({ id, nom, nom_cle: id, description, liste_de_sorts: 0 });
   const place = (rang, capacite_commune_id, valeurs = {}) => ({ monstre_id: monstre.id, rang, prefixe: null, ep_min: null, capacite_commune_id, sorts: null, ...valeurs });
   const ref = {
@@ -312,7 +313,7 @@ test('comparerBases : bases identiques → rien ; espaces et fins de ligne ne co
 
 test('guide : une page fusionnée dans une autre (lib/livres.mjs#PAGES_ABSORBEES), retirée, se range à la place de la page qui l’absorbe ; les onglets dans leur ordre', () => {
   assert.equal(PAGES_ABSORBEES['guide/resistance-faiblesse-magie'], 'guide/resistances-et-faiblesses', 'R184 (7)');
-  const page = (id, titre) => ({ id, type: 'guide', statut: 'draft', titre, corps_md: 'Texte.', donnees: null });
+  const page = (id, titre) => ({ id, type: 'guide', statut: 'draft', titre, corps_md: 'Texte.' });
   const ref = { tables: { page: [page('guide/creer-son-personnage', 'Créer son personnage'), page('guide/le-jeu-de-role', 'Le jeu de rôle'),
     page('guide/resistance-faiblesse-magie', 'Résistance/Faiblesse Magie'), page('guide/le-tour-de-jeu', 'Le tour de jeu')] } };
   const dev = { tables: { page: [page('guide/creer-son-personnage', 'Créer son personnage'), page('guide/choisir-sa-race', 'Étape 1'),
@@ -329,7 +330,7 @@ test('guide : une page fusionnée dans une autre (lib/livres.mjs#PAGES_ABSORBEES
 test('guide : une page qui n’a plus de place dans le plan (PAGES_RETIREES, PAGES_SUPPRIMEES, ou que le plan ne range nulle part) se range sous « Pages retirées », après le Guide du MJ', () => {
   assert.ok(Object.hasOwn(PAGES_RETIREES, 'guide/lexique'));
   assert.ok(PAGES_SUPPRIMEES.includes('guide/aide-memoire'), 'R184 (9)');
-  const page = (id, titre) => ({ id, type: 'guide', statut: 'draft', titre, corps_md: 'Texte.', donnees: null });
+  const page = (id, titre) => ({ id, type: 'guide', statut: 'draft', titre, corps_md: 'Texte.' });
   const ref = { tables: { page: [page('guide/lexique', 'Lexique'), page('guide/meteo', 'Météo'), page('guide/un-maitre-du-jeu', 'Un maître du jeu'),
     page('guide/aide-memoire', 'Aide-mémoire'), page('guide/hors-du-plan', 'Hors du plan')] } };
   const dev = { tables: { page: [] } };
@@ -356,7 +357,7 @@ test('R319 : le titre d’un onglet des Règles renommé sur le site est dit en 
 });
 
 test('plan des Règles et liste des races (lot de l’édition des menus) : une ligne par menu dont l’ordre change, « Onglet » d’une page déplacée, l’ordre des races en une ligne', () => {
-  const page = (id, titre) => ({ id, type: 'guide', statut: 'draft', titre, corps_md: 'Texte.', donnees: null });
+  const page = (id, titre) => ({ id, type: 'guide', statut: 'draft', titre, corps_md: 'Texte.' });
   const onglets = [
     { id: 'mecaniques-generales', titre: 'Mécaniques générales', ordre: 2, ouverture_page_id: 'guide/reussir-une-action' },
     { id: 'combats', titre: 'Les combats', ordre: 3, ouverture_page_id: 'guide/le-tour-de-jeu' },
@@ -409,7 +410,7 @@ test('guide : une page inchangée n’est jamais rangée (la comparaison ne dema
   // un processus neuf, sans plan installé : ranger une page y lèverait « le plan des onglets des Règles n’est pas installé »
   const script = `
     import { comparerBases } from ${JSON.stringify(new URL('../src/lib/notes-de-version.mjs', import.meta.url).href)};
-    const page = { id: 'guide/meteo', type: 'guide', statut: 'draft', titre: 'Météo', corps_md: 'Texte.', donnees: null };
+    const page = { id: 'guide/meteo', type: 'guide', statut: 'draft', titre: 'Météo', corps_md: 'Texte.' };
     const egales = comparerBases({ tables: { page: [page] } }, { tables: { page: [{ ...page }] } }).length;
     let changee;
     try { comparerBases({ tables: { page: [page] } }, { tables: { page: [{ ...page, corps_md: 'Autre.' }] } }); } catch (e) { changee = e.message; }
@@ -440,12 +441,12 @@ test('comparerBases : schéma plus ancien en production (table ou colonne absent
   for (const s of ref.tables.sort) delete s.texte_niveau5;
   dev.tables.sort[0].texte_niveau5 = 'Texte du sort.';
   // table absente de la production : son contenu est dit ajouté, champ = le genre de la ligne
-  dev.tables.race_onglet = [{ race_id: 'races/elfe', sante_depart: 10 }];
+  dev.tables.race_don = [{ id: 'races/elfe#don:a', race_id: 'races/elfe', rang: 1, forme: 'unique', etiquette: null, nom: 'Don', texte: 'Texte du don.', remarque: null }];
   const lignes = comparerBases(ref, dev);
   const texte = lignes.find((l) => l.colonne === 'texte_niveau5');
   assert.deepEqual([texte.nature, texte.avant, texte.apres], ['ajoute', null, 'Texte du sort.']);
-  const onglet = lignes.find((l) => l.table_nom === 'race_onglet');
-  assert.deepEqual([onglet.nature, onglet.champ, onglet.entite, onglet.groupe], ['ajoute', 'Onglet de la race', 'Elfe', 'Elfe']);
+  const don = lignes.find((l) => l.table_nom === 'race_don');
+  assert.deepEqual([don.nature, don.champ, don.groupe], ['ajoute', 'Don racial', 'Elfe']);
   // et une base de dev sans une table de la production : pas d'erreur, les lignes sont dites retirées
   delete dev.tables.metier;
   assert.ok(comparerBases(ref, dev).some((l) => l.table_nom === 'metier' && l.nature === 'retire' && l.champ === 'Métier'));

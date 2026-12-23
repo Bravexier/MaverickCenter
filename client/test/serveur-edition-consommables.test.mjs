@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { rejouerLeJournal } from '../serveur/edition.mjs';
-import { chargerJournal, journalExporte } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { prixEnRf } from '../src/lib/composants-champs.mjs';
 import { celluleDePotion, tableauDuPalier } from '../src/lib/corps-potions.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';

@@ -5,8 +5,8 @@
 //   1. Le graphe : les imports ESM relatifs (statiques, `export … from`, `import('…')` à chaîne littérale ; pour un gabarit `…${x}`, la partie fixe
 //      avant `?` ou `${`), et les fichiers ouverts par `new URL(<chemin>, import.meta.url)` (un dossier, `../dist/`, vaut pour tout ce qu'il contient),
 //      depuis les tests `client/test/*.test.mjs`, de proche en proche, partout dans le dépôt (`src/`, `scripts/`, `serveur/`, `test/aide-*.mjs`,
-//      `tools/`…). Un test qui atteint le fichier modifié est choisi. Les join de X, « data », « rows » d'un module atteint valent pour le dossier
-//      `data/rows` (ou `client/data/rows`) : un fichier modifié sous ce chemin choisit le test.
+//      `tools/`…). Un test qui atteint le fichier modifié est choisi. Les join de X, « data », « migrations » d'un module atteint valent pour le
+//      dossier `data/migrations` (ou `client/data/migrations`) : un fichier modifié sous ce chemin choisit le test.
 //   2. Les citations : un test (ou une aide `test/aide-*.mjs` qu'il importe) dont le texte cite le chemin du fichier modifié (depuis la racine, ou
 //      depuis `client/`) ; pour un fichier qui n'est pas du JavaScript, son seul nom suffit (`ci.yml`, `structure.md`), sauf les noms trop communs
 //      (NOMS_COMMUNS) ; pour un module JavaScript, son nom entre guillemets suffit (`'db-build.mjs'` : un script lancé par spawn).
@@ -62,18 +62,14 @@ export const NOMS_COMMUNS = ['SKILL.md', 'README.md', 'index.md', 'index.html', 
 export const SOURCES_DU_RENDU = ['client/src/**', 'client/public/**', 'client/astro.config.mjs', 'data/**'];
 
 /** Ce que lit un test qui ouvre la base (texte) — partagé par la règle `base`. */
-const LIT_LA_BASE = ['data/rows', "'data', 'rows'", 'schema.sql', 'migrations', 'maverick.db'];
+const LIT_LA_BASE = ['schema.sql', 'migrations', 'maverick.db'];
 
 /** Modules par lesquels un test lit la base sans la citer. */
 const OUVRENT_LA_BASE = [
   'client/src/lib/donnees.mjs',
-  'client/scripts/db-build.mjs',
   'client/scripts/db-derive.mjs',
   'client/scripts/db-lib.mjs',
   'client/scripts/db-export-pages.mjs',
-  'client/scripts/db-appliquer-edition.mjs',
-  'client/scripts/mise-a-jour-regles.mjs',
-  'client/scripts/mise-a-jour-simulation.mjs',
   'client/serveur/service.mjs',
 ];
 
@@ -92,10 +88,10 @@ export const REGLES = [
   },
   {
     nom: 'base',
-    fichiers: ['data/rows/**', 'data/schema.sql', 'data/migrations/**'],
+    fichiers: ['data/schema.sql', 'data/migrations/**'],
     contenant: LIT_LA_BASE,
     important: OUVRENT_LA_BASE,
-    raison: 'les tests qui lisent la base (data/rows, schéma, migrations, base construite)',
+    raison: 'les tests qui lisent la base (schéma, migrations, extrait)',
   },
   {
     nom: 'donnees-autres',

@@ -1,6 +1,7 @@
 // Le contrôle du contenu écrit et l'identité du lot (lot 11, PR 4 ; docs/flux-git.md, « Contenu écrit à la main (lot 8) » et « Ce que GitHub publie avec la bascule 2 ») :
 // sous l'interrupteur tools/flux-git/bascule-2.json (lu dans origin/dev), data/paquet.json (l'identité du dernier lot, sans contenu) ne change que dans un commit du
-// workflow de mise à jour (« Lot : » ou « Copie : »), jamais à la main ni dans un correctif urgent. Éteint, rien de ceci n'existe : le contrôle est celui d'avant.
+// workflow de mise à jour (« Lot : <uuid> »), qui ne change rien d'autre (lot 12 : plus de data/rows/), jamais à la main ni dans un correctif urgent. Éteint, rien de
+// ceci n'existe : data/paquet.json n'est pas vu.
 //   node --test test/scripts-controler-le-contenu-ecrit-paquet.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -28,24 +29,25 @@ test('le nom du fichier est celui que le workflow écrit, et l’interrupteur ce
   assert.notEqual(INTERRUPTEUR_BASCULE_2, INTERRUPTEUR, 'deux interrupteurs distincts');
 });
 
-test('éteint (bascule 2), le contrôle est celui d’avant : data/paquet.json n’est pas vu, et dans un commit du workflow il reste un fichier hors de data/rows/', () => {
+test('éteint (bascule 2) : data/paquet.json n’est pas vu ; dans un commit du workflow, tout autre fichier que lui est refusé', () => {
   // aucune règle de l'identité : même allumé pour la bascule 1, une PR à la main qui change data/paquet.json passe (rien n'écrit ce fichier avant la bascule 2)
   const r = controlerLeContenu({ actif: true, cible: 'dev', source: 'feature/x', fichiers: [PAQUET], commits: [] });
   assert.deepEqual(r, { actif: true, refus: [] });
   assert.deepEqual(controlerLeContenu({ actif: true, cible: 'master', source: 'hotfix/x', fichiers: [PAQUET] }).refus, []);
-  assert.match(raisonHorsWorkflow(duBot(['data/rows/metier.sql', PAQUET]), BRANCHE_DU_WORKFLOW), /data\/paquet\.json/, 'sans l’option, un fichier hors de data/rows/ est refusé');
+  assert.match(raisonHorsWorkflow(duBot(['data/rows/metier.sql', PAQUET]), BRANCHE_DU_WORKFLOW), /data\/rows\/metier\.sql/, 'un autre fichier que l’identité est refusé');
   const refus = controlerLeContenu({ actif: true, cible: 'dev', source: BRANCHE_DU_WORKFLOW, fichiers: ['data/rows/metier.sql', PAQUET], commits: [duBot(['data/rows/metier.sql', PAQUET])] }).refus;
   assert.deepEqual(refus.map((x) => x.regle), ['ecrit-a-la-main']);
   assert.ok(!('bascule2' in controlerLeContenu({ actif: false, cible: 'dev', source: 'feature/x' })), 'la sortie éteinte est inchangée');
 });
 
-test('allumé : le commit du workflow peut porter data/rows/ ET data/paquet.json, ou l’identité seule ; rien d’autre', () => {
+test('allumé : le commit du workflow porte l’identité seule ; rien d’autre', () => {
   const pr = (commits, fichiers) => controlerLeContenu({ actif: true, bascule2: true, cible: 'dev', source: BRANCHE_DU_WORKFLOW, fichiers, commits }).refus;
-  assert.deepEqual(pr([duBot(['data/rows/metier.sql', PAQUET])], ['data/rows/metier.sql', PAQUET]), []);
-  assert.deepEqual(pr([duBot([PAQUET])], [PAQUET]), [], 'aucune ligne ne change : l’identité seule');
-  assert.deepEqual(pr([duBot(['data/rows/metier.sql', PAQUET], `Copie du contenu du site de dev vers le dépôt\n\nCopie : ${LOT}\n`)], ['data/rows/metier.sql', PAQUET]), [], '« Copie : » est admis comme « Lot : »');
-  const autre = pr([duBot(['data/rows/metier.sql', PAQUET, 'client/src/lib/x.mjs'])], ['data/rows/metier.sql', PAQUET, 'client/src/lib/x.mjs']);
-  assert.ok(autre.length && autre.every((x) => ['ecrit-a-la-main', 'paquet-a-la-main'].includes(x.regle)), 'un autre fichier dans le commit du workflow : refusé');
+  assert.deepEqual(pr([duBot([PAQUET])], [PAQUET]), []);
+  const autre = pr([duBot([PAQUET, 'client/src/lib/x.mjs'])], [PAQUET, 'client/src/lib/x.mjs']);
+  assert.deepEqual(autre.map((x) => x.regle), ['paquet-a-la-main'], 'un autre fichier dans le commit du workflow : refusé');
+  assert.match(autre[0].message, /change aussi client\/src\/lib\/x\.mjs/);
+  const lignes = pr([duBot(['data/rows/metier.sql', PAQUET])], ['data/rows/metier.sql', PAQUET]);
+  assert.deepEqual(lignes.map((x) => x.regle).sort(), ['ecrit-a-la-main', 'paquet-a-la-main'], 'le workflow n’écrit plus data/rows/');
 });
 
 test('allumé : data/paquet.json à la main est refusé (sans commit du workflow, autre auteur, autre branche, message sans « Lot : »)', () => {
@@ -64,10 +66,10 @@ test('allumé : data/paquet.json à la main est refusé (sans commit du workflow
   assert.deepEqual(refusDeLIdentite({ cible: 'master', source: 'dev', fichiers: [PAQUET], commits: [] }), [], 'la livraison dev → master n’est pas concernée');
 });
 
-test('allumé : data/rows/ à la main reste refusé comme avant, même quand un commit du workflow porte l’identité', () => {
+test('allumé : data/rows/ reste refusé, même à côté d’un commit du workflow qui porte l’identité', () => {
   const refus = controlerLeContenu({
     actif: true, bascule2: true, cible: 'dev', source: BRANCHE_DU_WORKFLOW, fichiers: ['data/rows/metier.sql', PAQUET],
-    commits: [duBot(['data/rows/metier.sql', PAQUET]), aLaMain(['data/rows/metier.sql'])],
+    commits: [duBot([PAQUET])],
   }).refus;
   assert.deepEqual(refus.map((x) => x.regle), ['ecrit-a-la-main']);
 });
@@ -134,11 +136,10 @@ test('dans un dépôt : l’interrupteur de la bascule 2 se lit sur origin/dev ;
   g(['commit', '--quiet', '-am', 'éteint dans la PR']);
   assert.equal(lancer('dev', 'feature/identite-a-la-main').status, 1);
 
-  // le commit du workflow : les lignes et l'identité ; puis l'identité seule
+  // le commit du workflow : l'identité seule
   g(['checkout', '--quiet', 'dev']);
   g(['checkout', '--quiet', '-b', BRANCHE_DU_WORKFLOW]);
   const commitDuBot = (message) => g(['-c', `user.name=${BOT.nom}`, '-c', `user.email=${BOT.courriel}`, 'commit', '--quiet', '-m', message]);
-  ecrire('data/rows/metier.sql', "INSERT INTO metier VALUES ('a'), ('c');\n");
   ecrire(PAQUET, '{ "lot": 1 }\n');
   g(['add', '-A']);
   commitDuBot(`Mise à jour des règles V0.5 (site de dev, lot 3f8fad5b)\n\nLot : ${LOT}`);

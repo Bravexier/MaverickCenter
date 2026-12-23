@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { scriptPublic } from './aide-scripts-publics.mjs';
 import { poserUneFois } from '../src/lib/pose-unique.mjs';
 
 const lire = (chemin) => readFileSync(new URL(`../src/${chemin}`, import.meta.url), 'utf8');
@@ -23,8 +24,9 @@ test('les composants n’écrivent le script en ligne et la feuille des onglets 
   const onglets = lire('components/Onglets.astro');
   assert.match(onglets, /import \{ poserUneFois \} from '\.\.\/lib\/pose-unique\.mjs'/);
   assert.match(onglets, /const premiere = poserUneFois\(Astro\.locals, 'onglets'\)/);
-  assert.match(onglets, /\{premiere && <script is:inline>\s*document\.documentElement\.classList\.add\('js'\);\s*<\/script>\}/, 'le script en ligne de la classe js, une fois');
-  assert.equal((onglets.match(/<script is:inline>/g) ?? []).length, 1, 'un seul script en ligne');
+  assert.match(onglets, /\{premiere && <script is:inline src=\{url\('js\/onglets-js\.js'\)\}><\/script>\}/, 'le script de la classe js (public/js/onglets-js.js, CSP), une fois');
+  assert.match(scriptPublic('onglets-js'), /document\.documentElement\.classList\.add\('js'\);/);
+  assert.equal((onglets.match(/<script is:inline/g) ?? []).length, 1, 'un seul script de page classique');
   const support = lire('components/SupportDuMarkdown.astro');
   assert.match(support, /poserUneFois\(Astro\.locals, 'feuille-des-onglets'\) && <style is:inline data-onglets-feuille/, 'la feuille, une fois');
   assert.match(support, /\{avecOnglets && <Onglets \/>\}/, 'le script passe par le composant partagé (qui se garde lui-même)');

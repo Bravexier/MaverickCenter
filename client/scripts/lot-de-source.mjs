@@ -1,5 +1,5 @@
 // L'outil générique « lot de nature `source` » (lot 12 du chantier « la base du site de dev devient la source de vérité », R274, R275 (4), R278) : ce que
-// ne fait plus `data/rows` (l'importeur ou `db:sync-pages` y écrivait ; il n'y écrit plus) se PROPOSE au site de dev. Depuis une base réimportée (« après »,
+// se PROPOSE au site de dev. Depuis une base réimportée (« après »,
 // bâtie par l'importeur) et l'extrait du jour du site de dev (« avant », `npm run db:extrait`), l'outil écrit un lot de changements « maverick-lot/1 »
 // de nature `source`, de ce qui diffère (tables de contenu seulement : serveur/epreuve-des-lots.mjs#differences, #lotDeLaDifference), contrôlé comme au dépôt
 // (lib/lot-de-changements.mjs#controlerLaNature, #controlerLeLot, toutes les tables ouvertes comme sur une base dont le service est la source).
@@ -96,7 +96,7 @@ export function lotDesChangements(avant, apres, entete) {
   // les mots-clés créés d'abord : lotDeLaDifference range les modifications avant les insertions, or un texte balisé cite la clé d'un mot-clé que le
   // vocabulaire doit déjà porter (sinon l'essai à blanc refuse : « ne cite aucun mot-clé du vocabulaire »)
   const motCle = (o) => o.operation === 'inserer' && /^mot_cle(_|$)/.test(o.table);
-  // les colonnes dérivées (corps et résumé des pages typées, `donnees` des fiches de dons : serveur/edition.mjs#colonneDerivee) sont refaites par le service
+  // les colonnes dérivées (corps et résumé des pages typées : serveur/edition.mjs#colonneDerivee) sont refaites par le service
   // quand il applique les lignes balisées : le lot ne les porte pas (le service n'écrirait rien, et l'essai refuserait l'opération)
   const sansDerivees = (o) => {
     if (o.operation !== 'modifier') return o;

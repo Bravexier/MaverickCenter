@@ -15,13 +15,16 @@ import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
 import { valeursDAvant } from '../src/lib/historique-site.mjs';
 import { ENTITES, TABLES } from '../src/lib/edition-modele.mjs';
-import { capacitesDe, defautsDuRegistre, HORS_RESSOURCE, MODULES, OPERATIONS_DU_LOT, RESSOURCES, TABLES_SANS_ECRITURE_DIRECTE, tablesDe, tablesModifiables } from '../src/lib/ressources.mjs';
+import { capacitesDe, COLONNES_CALCULEES, defautsDuRegistre, HORS_RESSOURCE, MODULES, OPERATIONS_DU_LOT, ENTITES_SANS_RESSOURCE, RESSOURCES, TABLES_SANS_ECRITURE_DIRECTE, tablesDe, tablesModifiables } from '../src/lib/ressources.mjs';
 import { CHAMPS_DE_L_ELEMENT, ecrireSurLElement, outilsDesMotsCles } from '../serveur/edition-mots-cles.mjs';
 import { domainesDeLaChronologie } from '../serveur/edition-chronologie.mjs';
 import { operationsDuBestiaire } from '../serveur/edition-bestiaire.mjs';
+import { LECTURES_PAR_VUE } from '../serveur/ressources.mjs';
 
 const schema = lireSchema(readFileSync(new URL('../../data/schema.sql', import.meta.url), 'utf8'));
 const TABLES_DU_SCHEMA = schema.flatMap((s) => s.objets.filter((o) => o.genre === 'table').map((o) => o.nom));
+// une ressource peut lire une vue du schéma déclarée dans LECTURES_PAR_VUE (0159 : entites-des-pages lit v_page_entite)
+const VUES_LUES = schema.flatMap((s) => s.objets.filter((o) => o.genre !== 'table' && Object.hasOwn(LECTURES_PAR_VUE, o.nom)).map((o) => o.nom));
 const db = ouvrirBase({ sansExemples: false });
 const colonnesDe = (t) => db.prepare(`PRAGMA table_info("${t}")`).all().map((c) => c.name);
 const seulModule = process.env.RESSOURCES_MODULE || null;
@@ -44,8 +47,7 @@ test('registre : chaque table du schéma est rangée une fois et une seule (ress
     for (const d of r.derivees ?? []) { noter(d.table, `${r.module}/${r.cle} (dérivée)`); lier(d.table, r, d.parent, d.condition ?? null); }
   }
   // une table liée répétée n'est permise que dans les ressources qui se partagent une même table principale par condition, au même lien, ou par un lien
-  // qui a sa propre condition : chacune n'en voit que les lignes de ses éléments (amelioration_total, ligne TOTAL de chaque cible d'amélioration ; les
-  // deux lignes TOTAL du tableau des améliorations d'arme, décision R167)
+  // qui a sa propre condition : chacune n'en voit que les lignes de ses éléments (une dérivée d'une table partagée)
   const partageeParCondition = (t) => {
     const l = liees.get(t) ?? [];
     return l.length > 1 && l.every((x) => x.r.table === l[0].r.table && x.r.condition)
@@ -62,7 +64,7 @@ test('registre : chaque table du schéma est rangée une fois et une seule (ress
     if (principales.length > 1 && principales.some((r) => !r.condition)) defauts.push(`${t} : table principale de ${principales.length} ressources, dont une sans condition`);
     if ((autres.length > 1 && !partageeParCondition(t)) || (autres.length && principales.length)) defauts.push(`${t} : rangée plusieurs fois (${ou.join(' ; ')})`);
   }
-  for (const t of places.keys()) if (!TABLES_DU_SCHEMA.includes(t) && !TABLES_LOGIQUES.includes(t)) defauts.push(`${t} : n'est pas une table du schéma (${places.get(t).join(' ; ')})`);
+  for (const t of places.keys()) if (!TABLES_DU_SCHEMA.includes(t) && !TABLES_LOGIQUES.includes(t) && !VUES_LUES.includes(t)) defauts.push(`${t} : n'est pas une table du schéma (${places.get(t).join(' ; ')})`);
   for (const [t, raison] of Object.entries(HORS_RESSOURCE)) if (typeof raison !== 'string' || raison.length < 10) defauts.push(`${t} : raison hors ressource manquante`);
   const vus = seulModule ? defauts.filter((d) => [...MODULES.find((m) => m.cle === seulModule).ressources.flatMap(tablesDe), ...Object.keys(MODULES.find((m) => m.cle === seulModule).horsRessource)].some((t) => d.startsWith(`${t} :`))) : defauts;
   assert.deepEqual(vus, []);
@@ -74,7 +76,8 @@ test('registre : chaque colonne citée existe dans la base (clé, libellé, list
   const surLElement = new Map(RESSOURCES.filter((r) => r.champsDeLElement).map((r) => [r.table, r.champsDeLElement.champs]));
   const verifier = (table, colonnes, quoi) => {
     if (TABLES_LOGIQUES.includes(table)) return; // un enfant lu sur autre chose que sa table (migration 0137) : la structure qu'il garde est celle de serveur/ressources.mjs
-    const connues = [...colonnesDe(table), ...(surLElement.get(table) ?? [])];
+    // les colonnes que la base ne stocke plus et que l'API calcule (migrations 0150 et 0151) comptent aussi
+    const connues = [...colonnesDe(table), ...(surLElement.get(table) ?? []), ...Object.keys(COLONNES_CALCULEES[table] ?? {})];
     if (!connues.length) { defauts.push(`${quoi} : table ${table} absente de la base`); return; }
     for (const c of colonnes) if (c && !connues.includes(c)) defauts.push(`${quoi} : colonne ${table}.${c} inconnue`);
   };
@@ -121,15 +124,21 @@ test('registre : chaque ligne d’un enfant, d’une dérivée ou d’une extens
     }
   }
   const orphelines = [];
+  // les lignes d'une table comme l'API les sert : les colonnes que la base ne stocke plus (COLONNES_CALCULEES) s'y ajoutent
+  const servies = (table) => {
+    const stockees = db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all().map((c) => c.name);
+    const calculees = Object.entries(COLONNES_CALCULEES[table] ?? {}).filter(([c]) => !stockees.includes(c));
+    return db.prepare(`SELECT t.*${calculees.map(([c, d]) => `, ${d.sql} AS "${c}"`).join('')} FROM "${table}" t`).all();
+  };
   for (const [table, l] of liens) {
     if (TABLES_LOGIQUES.includes(table)) continue; // une table logique (migration 0137) : ses lignes sont celles de `mot_cle` et de ses éléments, jamais sans parent
     // une ligne liée est servie par un lien quand son parent est une ligne de la ressource (condition de la ressource comprise) et qu'elle satisfait la
     // condition du lien (une dérivée restreinte : lib/ressources.mjs)
     const parents = l.map(({ r, parent, condition }) => {
-      const cles = new Set(db.prepare(`SELECT * FROM "${r.table}"`).all().filter((p) => satisfait(r, p)).map((p) => JSON.stringify(Object.values(parent).map((c) => p[c]))));
+      const cles = new Set(servies(r.table).filter((p) => satisfait(r, p)).map((p) => JSON.stringify(Object.values(parent).map((c) => p[c]))));
       return { parent, cles, condition };
     });
-    const sans = db.prepare(`SELECT * FROM "${table}"`).all()
+    const sans = servies(table)
       .filter((ligne) => !parents.some(({ parent, cles, condition }) => satisfaite(condition, ligne) && cles.has(JSON.stringify(Object.keys(parent).map((c) => ligne[c])))));
     if (sans.length) orphelines.push(`${table} : ${sans.length} ligne(s) sans parent servi (${sans.slice(0, 4).map((x) => JSON.stringify(Object.values(x).slice(0, 2))).join(', ')})`);
   }
@@ -167,8 +176,8 @@ test('registre : tout ce que le site de dev sait déjà écrire est joignable pa
   const ecritures = RESSOURCES.flatMap((r) => [r, ...(r.enfants ?? [])]).map((r) => r.ecriture ?? {});
   const creees = new Set(ecritures.map((e) => e.creer).filter(Boolean));
   const supprimees = new Set(ecritures.map((e) => e.supprimer).filter(Boolean));
-  assert.deepEqual(Object.keys(ENTITES).filter((e) => !creees.has(e)), [], 'entités créables sans ressource');
-  assert.deepEqual(Object.keys(ENTITES).filter((e) => ENTITES[e].suppression && !supprimees.has(e)), [], 'entités supprimables sans ressource');
+  assert.deepEqual(Object.keys(ENTITES).filter((e) => !creees.has(e) && !Object.hasOwn(ENTITES_SANS_RESSOURCE, e)), [], 'entités créables sans ressource');
+  assert.deepEqual(Object.keys(ENTITES).filter((e) => ENTITES[e].suppression && !supprimees.has(e) && !Object.hasOwn(ENTITES_SANS_RESSOURCE, e)), [], 'entités supprimables sans ressource');
   for (const r of RESSOURCES) {
     const c = capacitesDe(r);
     if (c.creer && r.ecriture?.creer) assert.ok(tablesDe(r).includes(ENTITES[r.ecriture.creer].table), `${r.cle} : l'entité ${r.ecriture.creer} écrit ${ENTITES[r.ecriture.creer].table}, hors de la ressource`);

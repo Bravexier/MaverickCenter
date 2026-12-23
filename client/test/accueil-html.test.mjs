@@ -1,8 +1,10 @@
-// L'accueil CONSTRUIT (client/dist/index.html) : sous la bienvenue et le carrousel, avant « Par où commencer ? », le serveur Discord, la page Tipeee (le
+// L'accueil CONSTRUIT (client/dist/index.html) : la bienvenue et le cercle des écus, la galerie (R455), « Par où commencer ? », puis le serveur Discord, la page Tipeee (le
 // texte de l'instantané) et l'encart « Notre prochaine rencontre IRL » (components/accueil/LiensEtRencontre.astro, lib/livres.mjs#LIENS_ET_RENCONTRE ;
 // demandes du propriétaire du 2026-10-23 : « Ces 3 blocs auraient plus leur place dans l'onglet d'acceuil. », puis « Sous la bienvenue et le carrousel » ;
 // avant, sous le texte de Bienvenue, et d'abord sur la page Liens). Leurs ancres sont figées : un lien écrit dans une page (Bienvenue) y
-// mène. Bienvenue ne les a plus : test/guide-html.test.mjs.
+// mène. Identité F (accord du propriétaire, 2026-12-14 : maquette F retenue, « Tout ce qui est en contradiction avec le site, et la maquette soit se faire
+// comme la maquette. ») : le cercle des écus remplace le carrousel, et les trois encarts passent après « Par où commencer ? », en une rangée de trois ;
+// ce test épinglait l'ordre bienvenue, carrousel, encarts, « Par où commencer ? ». Bienvenue ne les a plus : test/guide-html.test.mjs.
 // Ce test lit le site construit : il ne tourne qu'après `npm run build` (la CI l'exécute juste après) et se saute sinon.
 //   node --test test/accueil-html.test.mjs
 import assert from 'node:assert/strict';
@@ -24,19 +26,18 @@ const lireAccueil = () => {
 };
 const sansStyles = (main) => main.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, '');
 
-test('accueil : sous la bienvenue et le carrousel, avant « Par où commencer ? », Discord, Tipeee puis l’encart « Notre prochaine rencontre IRL »', options, () => {
+test('accueil : la bienvenue et le cercle, la galerie, « Par où commencer ? », puis Discord, Tipeee et l’encart « Notre prochaine rencontre IRL » en une rangée', options, () => {
   const { main } = lireAccueil();
   const corps = sansStyles(main);
-  // l'ordre de la page : bienvenue et carrousel, Discord, Tipeee, l'encart, puis « Par où commencer ? »
-  const places = ['<div class="accueil">', '<section class="carrousel"', '<div class="accueil-liens">', 'id="lien-discord"', 'id="lien-tipeee"',
-    '<section class="annonce" id="prochaine-rencontre"', '<section class="accueil-debut"'].map((m) => [m, corps.indexOf(m)]);
+  const places = ['<div class="accueil">', '<div class="cercle"', '<section class="accueil-galerie"', '<section class="accueil-debut"', '<div class="accueil-liens">', 'id="lien-discord"', 'id="lien-tipeee"',
+    '<section class="annonce" id="prochaine-rencontre"'].map((m) => [m, corps.indexOf(m)]);
   for (const [m, i] of places) assert.ok(i >= 0, `${m} absent de l’accueil`);
   assert.deepEqual(places.map(([m]) => m), [...places].sort((a, b) => a[1] - b[1]).map(([m]) => m), 'dans cet ordre');
-  // les blocs ne sont pas dans le bloc de bienvenue (qui se met en deux colonnes à côté du carrousel) : après lui
-  const finDeLaBienvenue = corps.indexOf('<div class="accueil-liens">');
-  assert.equal(corps.slice(0, finDeLaBienvenue).match(/<div\b/g).length, corps.slice(0, finDeLaBienvenue).match(/<\/div>/g).length, 'hors de .accueil');
-  // chaque lien sous son titre (h2, au niveau de l'encart), aux ancres figées de l'ancienne page Liens
-  const sous = corps.slice(finDeLaBienvenue, corps.indexOf('<section class="accueil-debut"'));
+  assert.ok(!corps.includes('<section class="carrousel"'), 'plus de carrousel');
+  // les trois encarts sont frères dans la rangée .accueil-liens : l'encart de la rencontre est dans le conteneur, pas après lui
+  const rangee = corps.slice(corps.indexOf('<div class="accueil-liens">'));
+  assert.equal(rangee.slice(0, rangee.indexOf('<section class="annonce"')).match(/<div\b/g).length - rangee.slice(0, rangee.indexOf('<section class="annonce"')).match(/<\/div>/g).length, 1, 'l’encart est dans la rangée');
+  const sous = rangee;
   assert.deepEqual([...sous.matchAll(/<h2 class="accueil-liens__titre" id="lien-([a-z]+)-titre"><a class="accueil-liens__lien" href="([^"]+)" rel="noopener">([^<]+)<\/a><\/h2>/g)].map((m) => [m[1], m[2], m[3]]),
     LIENS_ET_RENCONTRE.liens.map((l) => [l.id, l.url, l.libelle]));
   assert.deepEqual(LIENS_ET_RENCONTRE.liens.map((l) => l.libelle), ['Serveur Discord « L’univers de Maverick »', 'Maverick JDR sur Tipeee']);

@@ -1,5 +1,7 @@
 # Node / Astro
 node_modules/
+# un lien symbolique (arbre de travail secondaire) n'est pas un dossier : « node_modules/ » ne l'attrape pas
+node_modules
 client/dist/
 client/.astro/
 
@@ -32,5 +34,5 @@ __pycache__/
 # Base de données reconstruite (jamais commitée : voir docs/sql/)
 var/
 
-# Pages du wiki : FABRIQUÉES depuis data/rows par client/scripts/db-export-pages.mjs (avant dev, build et test) ; la source est la base, pas ces fichiers
+# Pages du wiki : FABRIQUÉES depuis la base (contenu fourni) par client/scripts/db-export-pages.mjs (avant dev, build et test) ; la source est la base, pas ces fichiers
 client/src/content/wiki/

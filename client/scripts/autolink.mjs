@@ -7,8 +7,8 @@
 //   --verbose                            liste toutes les balises proposées ; --max <n> : limite par page (25 par défaut)
 // Idempotent. Ne modifie jamais le frontmatter ; ignore les pages `status: example` et celles que l’édition refait depuis les tables (TYPES_SANS_MAILLAGE).
 // Les mots-clés, leurs adresses et le corps des pages (`page.corps_md`, le texte que le lot modifie) sont lus dans la base de lib/donnees.mjs#ouvrirBase : le contenu fourni
-// (MAVERICK_CONTENU : l'extrait du jour du site de dev, `npm run db:extrait`) ou, sans lui, la base reconstruite depuis data/rows (l'aperçu seulement : `--lot` exige l'extrait du
-// jour, par MAVERICK_CONTENU, `--avant <extrait.db>` ou var/extrait/maverick-dev.db, sinon refus code 2 : jamais data/rows en silence) ; les `.md` du wiki fabriqué ne servent qu'aux titres et alias des pages (cibles). Le maillage n'en crée jamais de mot-clé.
+// (MAVERICK_CONTENU : l'extrait du jour du site de dev, `npm run db:extrait`) ou, sans lui, `--avant <extrait.db>` ou var/extrait/maverick-dev.db (`--lot` exige l'extrait du
+// jour, par MAVERICK_CONTENU, `--avant <extrait.db>` ou var/extrait/maverick-dev.db, sinon refus code 2) ; les `.md` du wiki fabriqué ne servent qu'aux titres et alias des pages (cibles). Le maillage n'en crée jamais de mot-clé.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

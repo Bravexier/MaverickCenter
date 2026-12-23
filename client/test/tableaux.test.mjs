@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { CONTRASTE_MINIMAL, contraste } from '../src/lib/alchimie-couleurs.mjs';
 import { couleursDeLaPalette } from '../src/lib/palette-css.mjs';
+import { lirePageConstruite } from './aide-bestiaire.mjs';
 
 const src = fileURLToPath(new URL('../src/', import.meta.url));
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
@@ -139,8 +140,7 @@ test('ligne colorée du gabarit : le fond du thème teinté de la couleur, un fi
   assert.match(corpsDe(gabarit, ':where(.table-donnees) tr.ligne-couleur > :first-child'), /box-shadow: var\(--ligne-lisere\);/);
   const [, survol] = corpsDe(gabarit, ':where(.table-donnees) tr.ligne-couleur:hover > *').match(/background: color-mix\(in srgb, var\(--ligne-fond\) (\d+)%, var\(--surface\)\);/) ?? [];
   assert.ok(Number(survol) > Number(part), `le survol plus teinté (${survol} % contre ${part} %)`);
-  // la tuile de la fiche, le modèle : la même teinte de la surface
-  assert.match(corpsDe(lire('styles/fiche/fiche.css'), '.carac'), new RegExp(`background: color-mix\\(in srgb, var\\(--c\\) ${part}%, var\\(--surface\\)\\);`));
+  // (les tuiles `.carac` de la fiche, ce modèle, ont laissé place à la ligne de la caractéristique, en aplat, au tableau des compétences)
   // le texte du thème sur chaque teinte (repos, survol) de chaque couleur posée sur une ligne (magies : bâtons et armes élémentaires ; matériaux ;
   // niveaux des accessoires), dans les deux thèmes ; les potions : test/ceinture-html.test.mjs
   const themes = jetonsDuTheme();
@@ -189,7 +189,7 @@ const construit = existsSync(join(dist, 'ressources', 'armes', 'index.html'));
 test('le site construit : chaque tableau des règles suit le gabarit, dans un cadre qui défile', construit ? {} : { skip: 'site non construit (npm run build)' }, () => {
   let nombre = 0;
   for (const chemin of PAGES) {
-    const html = readFileSync(join(dist, ...chemin, 'index.html'), 'utf8');
+    const html = lirePageConstruite(dist, join(dist, ...chemin, 'index.html'));
     const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
     for (const m of main.matchAll(/<table\b([^>]*)>/g)) {
       const classe = /class="([^"]*)"/.exec(m[1])?.[1] ?? '';

@@ -1,0 +1,15 @@
+# Garde à jour les actions GitHub épinglées par empreinte de commit (audit de sécurité du 2026-12-09).
+# Limité à l'écosystème github-actions : npm est traité à part.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+    groups:
+      actions-github:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: ci

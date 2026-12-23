@@ -96,7 +96,7 @@ test('décision R173, rejouée sur toute la base : chaque texte d’action qui p
   }
   assert.equal(regles.armures_elementaires.flatMap((a) => a.actions ?? []).length, actions.length);
   // le don de base de chaque race (R13 : l'onglet de la race) : une action dont la limite se lit dans le texte, jamais par son nom
-  for (const r of q('SELECT race_id, don_base FROM race_onglet')) {
+  for (const r of q('SELECT id AS race_id, don_base FROM race')) {
     const t = texteSansBalises(r.don_base ?? '');
     const race = regles.races.find((x) => x.id === r.race_id);
     if (!typeDActionEcrit(t)) {

@@ -179,34 +179,25 @@ test('R171 : « Appliquer » — la barrière d’abord, puis la santé ; les ex
   assert.deepEqual(apres(20), [0, 32], 'sans case : 12 pris par la barrière, 8 à la santé');
   assert.deepEqual(apres(5), [7, 40], 'la barrière seule');
   assert.deepEqual(apres(12), [0, 40], 'la barrière juste vidée');
-  assert.deepEqual(apres(20, { passe: true }), [12, 20], 'Passe la barrière : elle ne bouge pas, tout à la santé');
-  assert.deepEqual(apres(20, { casse: true }), [0, 20], 'Casse la barrière : 0 sans rien absorber, tout à la santé');
-  assert.deepEqual(apres(20, { laiton: true }), [0, 26], 'Laiton : 6 points la vident, santé 26');
   assert.deepEqual(apres(20, { medusain: true }), [2, 40], 'Médusain : barrière 2, la santé ne bouge pas');
   assert.deepEqual(apres(30, { medusain: true }), [0, 34], 'Médusain, 30 reçus : 24 points la vident, santé 34');
   assert.deepEqual(apres(24, { medusain: true }), [0, 40], 'Médusain, reçus = 2B : vidée, la santé ne bouge pas');
-  // arrondis à l'inférieur (R175) : le Médusain retire ⌊reçus ÷ 2⌋ ; le Laiton vide la barrière en ⌈B ÷ 2⌉ points (le dernier peut ne retirer qu'1)
+  // arrondis à l'inférieur (R175) : le Médusain retire ⌊reçus ÷ 2⌋ ; la barrière vidée en ⌈2B⌉ points au plus
   assert.deepEqual(apres(3, { medusain: true }), [11, 40], '3 × 0,5 = 1,5 → 1');
   assert.deepEqual(apres(25, { medusain: true }), [0, 39]);
-  assert.deepEqual(apres(2, { laiton: true }, { barriere: 5, sante: 40 }), [1, 40]);
-  assert.deepEqual(apres(3, { laiton: true }, { barriere: 5, sante: 40 }), [0, 40], '⌈5 ÷ 2⌉ = 3 points la vident');
-  assert.deepEqual(apres(4, { laiton: true }, { barriere: 5, sante: 40 }), [0, 39]);
-  // R171, réponse du propriétaire « Oui, comme ça » : barrière impaire, le dernier point ne retire que ce qui reste, les suivants baissent la santé
-  assert.deepEqual(apres(20, { laiton: true }, { barriere: 5, sante: 40 }), [0, 23]);
   // la barrière déjà à 0 : tout à la santé, quelles que soient les cases
-  for (const cases of [{}, { laiton: true }, { medusain: true }, { laiton: true, medusain: true }]) {
+  for (const cases of [{}, { medusain: true }]) {
     assert.deepEqual(apres(9, cases, { barriere: 0, sante: 40 }), [0, 31], JSON.stringify(cases));
   }
   // 0 reçu : rien ne bouge, quelle que soit la case (réponse du propriétaire : « Non, il faut des dégâts »)
-  for (const cases of [{}, { casse: true }, { passe: true }, { laiton: true }, { medusain: true }, { laiton: true, medusain: true }, { casse: true, medusain: true }]) {
+  for (const cases of [{}, { medusain: true }]) {
     assert.deepEqual(apres(0, cases), [12, 40], `0 reçu ${JSON.stringify(cases)}`);
   }
-  assert.deepEqual(apres(1, { casse: true }), [0, 39], 'Casse : dès 1 point, la barrière tombe à 0 et tout va à la santé');
 });
 
 test('R171 : la santé du moment devient négative, sans plancher ; la barrière reste ≥ 0', () => {
   assert.deepEqual(M.degatsALaBarriere(20, { barriere: 3, sante: 5 }, {}), { barriere: 0, sante: -12, absorbes: 3, etapes: [] });
-  assert.equal(M.degatsALaBarriere(50, { barriere: 0, sante: -12 }, { passe: true }).sante, -62);
+  assert.equal(M.degatsALaBarriere(50, { barriere: 0, sante: -12 }, {}).sante, -62);
   // sur une fiche : valeursDuMoment, ecrireValeurDuMoment et ajusterValeurDuMoment gardent la santé négative
   const f = fiche({ sante_actuelle: 5, barriere_actuelle: 2 });
   const a = M.attributsDe(regles, f);
@@ -225,101 +216,16 @@ test('R171 : la santé du moment devient négative, sans plancher ; la barrière
   assert.deepEqual(pleine.ecrit, { barriere_actuelle: 0, sante_actuelle: a.sante - 4 });
 });
 
-test('R171 : Laiton et Médusain se compensent (1 de barrière par point) ; Casse ignore le Médusain ; avec Passe, la barrière n’absorbe rien', () => {
+test('R414 : plus de cases Passe, Casse ni Laiton — seule « Deux fois moins » (Médusain) reste, et ces trois anciennes cases sont sans effet', () => {
+  assert.deepEqual(M.CASES_DE_LA_BARRIERE.map((c) => c.id), ['medusain']);
+  assert.equal(M.CASES_EXCLUSIVES_DE_LA_BARRIERE, undefined);
+  assert.equal(M.casesDeLaBarriereApres, undefined);
   const avant = { barriere: 12, sante: 40 };
-  const ensemble = M.degatsALaBarriere(20, avant, { laiton: true, medusain: true });
-  assert.deepEqual([ensemble.barriere, ensemble.sante], [0, 32], 'comme sans case');
-  assert.deepEqual([M.degatsALaBarriere(5, avant, { laiton: true, medusain: true }).barriere], [7]);
-  const casse = M.degatsALaBarriere(20, avant, { casse: true, medusain: true });
-  assert.deepEqual([casse.barriere, casse.sante], [0, 20], 'Casse + Médusain : barrière 0, tout à la santé');
-  const passe = M.degatsALaBarriere(20, avant, { passe: true, medusain: true });
-  assert.deepEqual([passe.barriere, passe.sante], [12, 20], 'Passe + Médusain : la barrière n’absorbe rien');
-});
-
-test('R171, Q74 : Passe, Casse et Laiton, une seule case à la fois (choix provisoire, isolé) ; le Médusain se coche avec n’importe laquelle', () => {
-  assert.deepEqual(M.CASES_DE_LA_BARRIERE.map((c) => c.id), ['passe', 'casse', 'laiton', 'medusain']);
-  assert.deepEqual([...M.CASES_EXCLUSIVES_DE_LA_BARRIERE], ['passe', 'casse', 'laiton']);
-  const vide = { passe: false, casse: false, laiton: false, medusain: false };
-  let c = M.casesDeLaBarriereApres(vide, 'passe', true);
-  assert.deepEqual(c, { ...vide, passe: true });
-  c = M.casesDeLaBarriereApres(c, 'laiton', true);
-  assert.deepEqual(c, { ...vide, laiton: true }, 'Laiton décoche Passe');
-  c = M.casesDeLaBarriereApres(c, 'medusain', true);
-  assert.deepEqual(c, { ...vide, laiton: true, medusain: true }, 'le Médusain avec le Laiton');
-  c = M.casesDeLaBarriereApres(c, 'casse', true);
-  assert.deepEqual(c, { ...vide, casse: true, medusain: true }, 'Casse décoche le Laiton, garde le Médusain');
-  c = M.casesDeLaBarriereApres(c, 'casse', false);
-  assert.deepEqual(c, { ...vide, medusain: true }, 'décocher ne coche rien');
-  assert.notEqual(M.casesDeLaBarriereApres(vide, 'passe', true), vide, 'un nouvel objet');
-});
-
-test('R171 : « Deux fois moins » cochée d’office — « Barrière résistante » contre un type physique, « Barrière isolante » contre un élément ; lue dans le texte du don (état d’import)', () => {
-  // le texte, jamais le nom : sur toute la base d'import, seuls les deux dons du Médusain l'écrivent (cherchés par id ; le site de dev peut réécrire
-  // leur texte et leur nom, la règle se lit donc dans l'état d'import)
-  const imp = reglesDImport();
-  const RESISTANTE = 'capacites/medusain-barriere-resistante';
-  const ISOLANTE = 'capacites/medusain-barriere-isolante';
-  const textes = [...imp.classes.flatMap((k) => k.dons.map((d) => ({ id: d.id, texte: d.effet }))),
-    ...imp.races.flatMap((r) => (r.dons ?? []).map((d) => ({ id: `${r.id} ${d.id}`, texte: d.texte })))];
-  const lus = textes.map((d) => ({ ...d, lu: M.barriereMoinsToucheeEcrite(d.texte) })).filter((d) => d.lu.physiques || d.lu.magiques);
-  assert.deepEqual(lus.map((d) => [d.id, d.lu.physiques, d.lu.magiques]).sort(), [[ISOLANTE, false, true], [RESISTANTE, true, false]]);
-  assert.deepEqual(M.barriereMoinsToucheeEcrite('Les contrôles mentaux ont deux fois moins d’effets'), { physiques: false, magiques: false });
-  const nomDImport = (id) => imp.classes.flatMap((k) => k.dons).find((d) => d.id === id).nom;
-  // un Médusain Hoplite de niveau 20, avec l'un ou l'autre don (des choix exclusifs de sa ligne 43)
-  const medusain = (don) => fiche({
-    xp: xpDuNiveau(imp, 20),
-    classes: [{ rang: 1, classe_id: 'classes/medusain', specialite_id: 'classes/medusain#specialite:hoplite' }],
-    capacites: don ? [{ capacite_id: don }] : [],
-  });
-  const resistante = medusain(RESISTANTE);
-  const isolante = medusain(ISOLANTE);
-  const office = (f, coup) => M.medusainDOffice(imp, f, coup).coche;
-  assert.deepEqual(M.medusainDOffice(imp, resistante, { type: 'estoc' }), { coche: true, dons: [nomDImport(RESISTANTE)] });
-  for (const type of ['estoc', 'taille', 'frappe']) assert.equal(office(resistante, { type }), true, type);
-  assert.equal(office(resistante, { type: 'magique', element: FEU }), false, 'un coup magique : pas la résistante');
-  assert.equal(office(resistante, { type: 'taille', element: FEU }), true, 'un coup physique avec un élément : l’un ou l’autre suffit');
-  assert.equal(office(isolante, { type: 'magique', element: FEU }), true);
-  assert.equal(office(isolante, { type: 'taille', element: FEU }), true, 'un coup physique avec un élément : l’un ou l’autre suffit');
-  assert.equal(office(isolante, { type: 'taille' }), false, 'un coup physique sans élément : pas l’isolante');
-  // sans le don, ou sans coup valable : rien d'office
-  assert.equal(office(medusain(null), { type: 'estoc' }), false);
-  assert.equal(office(fiche(), { type: 'magique', element: FEU }), false);
-  assert.equal(office(resistante, { type: 'magique' }), false, 'Magique sans élément : pas de coup');
-  // le don pas encore débloqué (un niveau de classe sous 20) : rien
-  const avant = imp.niveaux.findLast((l) => M.niveauxDeClasse(imp, l.niveau, resistante.mode_classe).classe1 < 20);
-  assert.ok(avant, 'un niveau global sous le niveau de classe 20');
-  assert.equal(office({ ...resistante, xp: avant.xp_min }, { type: 'estoc' }), false);
-});
-
-test('R171, aujourd’hui : la case d’office suit le texte courant de chaque don du Médusain (le moteur suit la base, quel que soit le texte)', () => {
-  const medusain = regles.classes.find((k) => k.id === 'classes/medusain');
-  assert.ok(medusain, 'classes/medusain');
-  const vingt = xpDuNiveau(regles, 20);
-  assert.ok(Number.isFinite(vingt), 'le niveau 20');
-  for (const id of ['capacites/medusain-barriere-resistante', 'capacites/medusain-barriere-isolante']) {
-    const don = medusain.dons.find((d) => d.id === id);
-    if (!don) {
-      // supprimé par le site de dev, ou rattaché par lui à une autre classe : plus rien à cocher pour lui (cas admis, vérifié)
-      const h = historiqueSite(db);
-      assert.ok(h.supprimee('capacite', { id }) || h.modifiee('capacite', { id }, 'classe_id'), `${id} absent du Médusain sans que le site l'ait supprimé ni déplacé`);
-      continue;
-    }
-    const f = fiche({
-      xp: vingt, classes: [{ rang: 1, classe_id: 'classes/medusain', specialite_id: 'classes/medusain#specialite:hoplite' }],
-      capacites: [{ capacite_id: id }],
-    });
-    const lu = M.barriereMoinsToucheeEcrite(don.effet);
-    const debloque = M.donsAcquis(regles, f).some((x) => x.dons.some((d) => d.id === id));
-    // un don de la race de l'essai que le site ferait écrire la même phrase compte aussi : lu de la même façon
-    const compte = (l, coup) => (l.physiques && coup.type !== 'magique') || (l.magiques && Boolean(coup.element));
-    const deRace = M.donsDeRace(regles, f).dons.map((d) => M.barriereMoinsToucheeEcrite(d.texte));
-    for (const coup of [{ type: 'estoc' }, { type: 'magique', element: FEU }, { type: 'taille' }]) {
-      const attendu = (debloque && compte(lu, coup)) || deRace.some((l) => compte(l, coup));
-      const r = M.medusainDOffice(regles, f, coup);
-      assert.equal(r.coche, attendu, `${id}, ${JSON.stringify(coup)}`);
-      if (debloque && compte(lu, coup)) assert.ok(r.dons.includes(don.nom), `${id} : le nom courant du don, lu par id`);
-    }
-  }
+  const apres = (cases) => { const r = M.degatsALaBarriere(20, avant, cases); return [r.barriere, r.sante]; };
+  assert.deepEqual(apres({}), [0, 32]);
+  assert.deepEqual(apres({ passe: true, casse: true, laiton: true }), [0, 32], 'une ancienne case ne change plus rien');
+  assert.deepEqual(apres({ laiton: true, medusain: true }), [2, 40], 'le Médusain seul compte, rien ne le compense');
+  assert.deepEqual(apres({ casse: true, medusain: true }), [2, 40], 'plus de « Casse ignore le Médusain »');
 });
 
 test('R171, la page (src/scripts/fiche.mjs, lue comme un texte) : type et élément, cases de la barrière et « Appliquer » passent par le moteur', () => {
@@ -327,26 +233,11 @@ test('R171, la page (src/scripts/fiche.mjs, lue comme un texte) : type et élém
   const debut = script.indexOf('function construireDefense()');
   const corps = script.slice(debut, script.indexOf('// ------------------------------------------------------------------ portrait et ceinture', debut));
   assert.ok(debut > 0 && corps.length > 0, 'le bloc des dégâts reçus');
-  for (const f of ['TYPES_DE_COUP', 'elementsDeDegats', 'degatsRecus', 'medusainDOffice', 'casesDeLaBarriereApres', 'appliquerDegatsRecus', 'CASES_DE_LA_BARRIERE']) {
+  for (const f of ['TYPES_DE_COUP', 'elementsDeDegats', 'degatsRecus', 'medusainDOffice', 'appliquerDegatsRecus', 'CASES_DE_LA_BARRIERE']) {
     assert.match(corps, new RegExp(`\\b${f}\\b`), f);
   }
   // l'écriture dans les jauges : celle du moteur, telle quelle
   assert.match(corps, /Object\.assign\(fiche, appliquerDegatsRecus\(/);
   assert.doesNotMatch(corps, /typesDeDegats\(/, 'plus un seul type parmi dix-sept');
   assert.doesNotMatch(corps, /parfaite/i, 'pas de case « défense parfaite »');
-});
-
-test('R241 (3) : les cases de la barrière (Passe, Casse, dégâts doublés) ne citent plus les matériaux d’armes ; elles restent, cochées à la main, pour les sorts et les capacités de monstre', () => {
-  const materiaux = /mythril|mithril|maverium|laiton/i;
-  for (const c of M.CASES_DE_LA_BARRIERE) {
-    assert.ok(!materiaux.test(`${c.nom} ${c.aide}`), `${c.id} : libellé et aide sans matériau`);
-  }
-  // les étapes que le calcul écrit ne citent pas non plus de matériau
-  for (const cases of [{ passe: true }, { casse: true }, { laiton: true }, { medusain: true }, { laiton: true, medusain: true }]) {
-    for (const e of M.degatsALaBarriere(20, { barriere: 12, sante: 40 }, cases).etapes) assert.ok(!materiaux.test(e), e);
-  }
-  // le calcul est inchangé : les cases agissent comme avant (R171), cochées à la main
-  assert.deepEqual(M.CASES_DE_LA_BARRIERE.map((c) => c.id), ['passe', 'casse', 'laiton', 'medusain']);
-  const apres = (cases) => { const r = M.degatsALaBarriere(20, { barriere: 12, sante: 40 }, cases); return [r.barriere, r.sante]; };
-  assert.deepEqual([apres({}), apres({ passe: true }), apres({ casse: true }), apres({ laiton: true })], [[0, 32], [12, 20], [0, 20], [0, 26]]);
 });

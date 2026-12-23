@@ -7,17 +7,14 @@
 // l'adaptateur choisissent l'état de la cible dans leur copie des règles (remise depuis l'import, ou retirée), sans supposer celui du site de dev.
 //   node --test test/serveur-edition-rejeu-fusions.test.mjs
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { cpSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { appliquerJournal } from '../scripts/db-appliquer-edition.mjs';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { ancienneEcritureDesFusions, FUSIONS_DE_MIGRATION, registreDes0113, rejouerLeJournal } from '../serveur/edition.mjs';
-import { chargerJournal, journalExporte } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { formesNonCanoniques, vocabulaireDesMotsCles } from '../src/lib/mots-cles-balises.mjs';
 import { motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { baseDImport, lotsAvant, remettreDepuisLImport } from './aide-base-d-import.mjs';
@@ -25,8 +22,6 @@ import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
 import { idDEssai, reglesAvecDesMotsClesDEssai } from './aide-mots-cles.mjs';
 
-const RACINE = fileURLToPath(new URL('../../', import.meta.url));
-const sansPython = spawnSync('python3', ['--version']).error ? 'python3 absent' : false;
 const dossier = dossierTemporaire('rejeu-fusions');
 const regles = reglesAvecDesMotsClesDEssai(join(dossier, 'regles'));
 let n = 0;
@@ -216,7 +211,7 @@ test('R211, rejeu : un lot d’avant 0090 rejoué sur des règles sans la cible 
   neuve.close();
 });
 
-test('rejeu et db:appliquer-edition d’un lot d’avant 0090 : pas de faux conflit sur « Aiguisage magique », des balises canoniques (db:check), l’étiquette reciblée ; une écriture sur `cr` en conflit', { skip: sansPython }, () => {
+test('rejeu d’un lot d’avant 0090 : pas de faux conflit sur « Aiguisage magique », des balises canoniques (db:check), l’étiquette reciblée ; une écriture sur `cr` en conflit', () => {
   // les lots, faits par le service sur une base d'aujourd'hui, puis récrits dans le journal comme le site de dev les notait avant la 0090
   const site = vivante();
   const s = { base: () => site, etat: () => ({}), edition: true };
@@ -270,17 +265,4 @@ test('rejeu et db:appliquer-edition d’un lot d’avant 0090 : pas de faux conf
   assert.equal(bilan.conflits, 1, 'seule l’écriture sur `cr`');
   verifier(neuve, { avecConflit: true });
   neuve.close();
-  // db:appliquer-edition, puis db:check sur data/rows reconstruit
-  const rows = join(dossier, 'rapatriement', 'rows');
-  cpSync(regles.rows, rows, { recursive: true });
-  const r = appliquerJournal(journal, { rows });
-  assert.deepEqual(r.conflits, []);
-  const base = join(dossier, 'rapatriement', 'regles.db');
-  for (const [script, args] of [['db-build.mjs', ['--out', base, '--rows', rows]], ['db-derive.mjs', [base]], ['db-check.mjs', [base]]]) {
-    const x = spawnSync(process.execPath, ['--no-warnings', join(RACINE, 'client', 'scripts', script), ...args], { encoding: 'utf8', cwd: RACINE });
-    assert.equal(x.status, 0, `${script} : ${x.stderr || x.stdout}`.slice(0, 2000));
-  }
-  const reconstruite = new DatabaseSync(base, { readOnly: true });
-  verifier(reconstruite, { avecConflit: false });
-  reconstruite.close();
 });

@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { messageSqlite } from '../serveur/edition.mjs';
-import { journalExporte } from '../serveur/edition-journal.mjs';
+import { journalExporte } from './aide-journal.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { decouperBonus } from '../src/lib/metier-champs.mjs';
 import { normalize } from '../src/lib/text.mjs';
@@ -51,7 +51,7 @@ const [METIER_A, METIER_B] = lignes("SELECT id, nom FROM metier ORDER BY id = 'm
 
 test('fermée hors du site de dev : 403 sur toutes les routes, et /api/etat/ le dit', () => {
   const ferme = { ...service, edition: false };
-  for (const [m, c] of [['GET', '/api/edition/en-attente/'], ['POST', '/api/edition/'], ['GET', '/api/edition/journal/']]) {
+  for (const [m, c] of [['GET', '/api/edition/en-attente/'], ['POST', '/api/edition/']]) {
     assert.equal(appel(m, c, m === 'POST' ? { operations: [] } : undefined, ferme).statut, 403, c);
   }
   assert.equal(appel('GET', '/api/edition/inconnue/').statut, 404);
@@ -88,8 +88,9 @@ test('modifier le bonus d’un métier : metier_bonus et la ligne « Bonus » de
     avant: { bonus_brut: '+3% Parade OU Esquive' } }]);
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.ok(r.corps.lot);
-  const bonus = lignes('SELECT rang, option, texte, valeur, cible FROM metier_bonus WHERE metier_id = ? ORDER BY rang, option', id);
-  assert.deepEqual(bonus.map((b) => [b.rang, b.option, b.texte, b.valeur, b.cible]), [[1, 1, '+4% Arme lourde', 4, 'Arme lourde'], [2, 1, '+2% Vigueur', 2, 'Vigueur']]);
+  const bonus = lignes('SELECT rang, option, texte, valeur, (SELECT c.nom FROM competence c WHERE c.id = metier_bonus.competence_id) AS cible FROM metier_bonus WHERE metier_id = ? ORDER BY rang, option', id);
+  // la cible est la compétence liée (0187 : metier_bonus.cible n'est plus stockée ; la casse du nom est celle de la base)
+  assert.deepEqual(bonus.map((b) => [b.rang, b.option, b.texte, b.valeur, b.cible?.toLowerCase()]), [[1, 1, '+4% Arme lourde', 4, 'arme lourde'], [2, 1, '+2% Vigueur', 2, 'vigueur']]);
   assert.match(ligne('SELECT corps_md FROM page WHERE id = ?', id).corps_md, /^\*\*Bonus :\*\* \+4% Arme lourde, \+2% Vigueur$/m);
   const tables = new Set(r.corps.lignes.map((l) => l.table));
   assert.deepEqual([...tables].sort(), ['metier', 'metier_bonus', 'page']);
@@ -195,7 +196,7 @@ test('créer un métier : page (titre, résumé, corps, mot-clé), ligne metier,
   assert.deepEqual(lignes('SELECT texte FROM metier_objet_depart WHERE metier_id = ?', id).map((o) => o.texte), ['Canne']);
   // le mot-clé protégé se reconnaît à son id (lib/mots-cles-proteges.mjs, migration 0113 ; décision R195) : son libellé peut changer (« Métier », R183)
   assert.equal(ligne('SELECT t.tag_id FROM page_tag t WHERE t.page_id = ?', id).tag_id, IDS_DES_MOTS_CLES_PROTEGES.metier);
-  assert.equal(ligne("SELECT principale FROM page_entite WHERE entite_table = 'metier' AND entite_id = ?", id).principale, 1);
+  assert.equal(ligne("SELECT principale FROM v_page_entite WHERE entite_table = 'metier' AND entite_id = ?", id).principale, 1);
   assert.ok(appel('GET', '/api/edition/en-attente/').corps.lignes.some((l) => l.table === 'metier' && l.creee && l.cle.id === id));
 
   assert.equal(enregistrer([{ op: 'creer', entite: 'metier', valeurs: { nom } }]).statut, 409, 'même nom : même page');
@@ -260,7 +261,7 @@ test('supprimer un métier dont l’ancre est l’adresse d’un mot-clé : 409 
   assert.equal(enregistrer([{ op: 'supprimer', entite: 'mot_cle', cle: { id: motCle } }], 'regles/glossaire/').statut, 200);
 });
 
-test('lignes lues pour le mode modification, listes, journal à rapatrier', () => {
+test('lignes lues pour le mode modification, listes, lots du journal', () => {
   const r = appel('POST', '/api/edition/lignes/', { lignes: [{ table: 'metier', cle: { id: METIER_B.id } }, { table: 'metier', cle: { id: 'metiers/absent' } }] });
   assert.equal(r.statut, 200);
   assert.equal(r.corps.lignes[0].ligne.nom, METIER_B.nom);
@@ -269,9 +270,6 @@ test('lignes lues pour le mode modification, listes, journal à rapatrier', () =
   const listes = appel('GET', '/api/edition/listes/').corps;
   assert.ok(listes.competences.some((c) => c.id === 'esquive' && c.nom === 'Esquive' && c.caracteristique_id === 'agilite'));
   assert.deepEqual(listes.caracteristiquesDArtisanat.map((c) => c.valeur), listes.caracteristiques.map((c) => c.id), 'une option par caractéristique');
-  const j = appel('GET', '/api/edition/journal/');
-  assert.equal(j.statut, 200);
-  assert.match(j.entetes['Content-Disposition'], /^attachment; filename="journal-edition-\d{4}-\d\d-\d\d\.json"$/);
-  assert.equal(j.corps.format, 'maverick-edition/1');
-  assert.ok(j.corps.lots.length >= 3);
+  assert.equal(appel('GET', '/api/edition/journal/').statut, 404, 'le journal à rapatrier n’existe plus (lot 12)');
+  assert.ok(db.prepare('SELECT count(*) AS n FROM modification_lot').get().n >= 3);
 });

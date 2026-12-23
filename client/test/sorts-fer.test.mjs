@@ -158,7 +158,8 @@ test('R164 : la balise « Sort fer » est posée dans les huit textes qui parlen
     assert.deepEqual(balises.map((x) => x.texte), [b.ecrit], cleDe(b));
     // les mots écrits restent tels quels : le texte affiché est celui d'avant la balise (celui de l'import)
     if (b.site) assert.equal(texteSansBalises(texte), texteSansBalises(texteDImport(b.table, b.cle, b.colonne)), cleDe(b));
-    else assert.ok(!historique.modifiee(b.table, b.cle, b.colonne), `${cleDe(b)} : balisé par la migration, pas par le site`);
+    // balisé par la migration, pas par le site : si une trace touche la colonne (un recalcul après un changement de code refait le corps d'une page), le texte actuel porte la même balise
+    else if (historique.modifiee(b.table, b.cle, b.colonne)) assert.deepEqual(lireBalises(valeur(b), { markdown: b.table === 'page' }).filter((x) => x.ref === 'sort-fer').map((x) => x.texte), [b.ecrit], `${cleDe(b)} : balisé par la migration, pas par le site`);
   }
   const permis = new Set([...BALISES, ...COPIES, ...COPIES.flatMap((c) => copieSurLElement(apres, c))].map(cleDe));
   const ailleurs = [];

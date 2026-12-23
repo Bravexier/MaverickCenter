@@ -1,7 +1,7 @@
 // Page du Potentiel Illimité : il n'a pas de table de sorts à lui (« cette magie pioche ses sorts dans toutes les magies existantes », bloc
 // « Explication » de son onglet). Sa page montre donc, en onglets, les tableaux de sorts des autres magies, du NPM 1 au plus haut NPM qu'il peut
 // choisir (demande du propriétaire) : le même gabarit que leurs propres pages (components/magie/TableauNpm.astro), une magie par onglet.
-// Ce NPM est en données (décision R188, migration 0097) : le plafond de sa magie (magie_npm_plafond, 3 : « ne pouvoir atteindre que le niveau 3 de
+// Ce NPM est en données (décision R188, migration 0097) : le plafond de sa magie (magie.npm_plafond, 3 : « ne pouvoir atteindre que le niveau 3 de
 // puissance magique maximum ») relevé par un don (capacite_npm_plafond, 4 : « Semi-complet » de l'Archimage, sa classe unique), lu par
 // lib/magies-db.mjs#chargerMagies (`npmPlafondAvecDon`), jamais écrit ici. La fiche applique le même plafond (lib/fiche-moteur.mjs#npmDesSorts).
 // Fonctions pures, sans dépendance Astro ni navigateur (components/magie/SortsDuPotentiel.astro, test/potentiel-illimite.test.mjs).

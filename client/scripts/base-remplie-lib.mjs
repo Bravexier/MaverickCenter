@@ -71,9 +71,15 @@ export function remplirUneBase(db) {
 
   // historique des modifications (section 15)
   if (existe(db, 'historique_modification')) {
-    db.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres)
-      VALUES (?, 1, ?, 'Un lot d’essai de l’historique', NULL, 'race', ?, 'modifier', ?, ?)`)
-      .run('essai-structure-historique', INSTANT, JSON.stringify({ id: race.id }), JSON.stringify({ nom: race.nom }), JSON.stringify({ nom: `${race.nom} (essai)` }));
+    const cle = [JSON.stringify({ id: race.id }), JSON.stringify({ nom: race.nom }), JSON.stringify({ nom: `${race.nom} (essai)` })];
+    if (existe(db, 'historique_lot')) {
+      db.prepare(`INSERT INTO historique_lot (lot_id, fait_le, resume, version) VALUES ('essai-structure-historique', ?, 'Un lot d’essai de l’historique', NULL)`).run(INSTANT);
+      db.prepare(`INSERT INTO historique_modification (lot_id, rang, table_nom, cle, operation, avant, apres) VALUES (?, 1, 'race', ?, 'modifier', ?, ?)`).run('essai-structure-historique', ...cle);
+    } else {
+      // une structure d'avant la migration 0180 (le contrôle des migrations rejoue chaque migration sur une base remplie) : l'en-tête du lot est sur la ligne
+      db.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres)
+        VALUES (?, 1, ?, 'Un lot d’essai de l’historique', NULL, 'race', ?, 'modifier', ?, ?)`).run('essai-structure-historique', INSTANT, ...cle);
+    }
   }
 
   // un lot de changements déposé (migration 0128) et le plafond d'un numéro donné

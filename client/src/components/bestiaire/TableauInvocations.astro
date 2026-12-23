@@ -9,7 +9,7 @@
 //     côte (la carte de gauche et celle de droite du classeur, qui n'a pas d'en-tête pour elles) ;
 //   - marionnettes : une ligne par NPM, « NPM 1 » à « NPM 5 », et sa créature (le classeur écrit « EP1 »…, une faute : décision R53, les créatures
 //     invoquées n'ont pas d'échelle de puissance ; lib/bestiaire-db.mjs#libelleDuBloc) ;
-//   - un clic sur une créature ouvre sa carte à côté (CarteInvoquee.astro), comme pour les monstres ; une recherche et un filtre par magie (la seule
+//   - un clic sur une créature ouvre sa carte à côté (CarteInvoquee.astro, chargée à la première ouverture : lib/bestiaire-fragments.mjs), comme pour les monstres ; une recherche et un filtre par magie (la seule
 //     colonne filtrable affichée) portent sur les trois tableaux ; pas de tri : l'ordre du classeur.
 // Le script de la page (src/scripts/bestiaire.mjs) lit une ligne (`tr[data-ligne]`, filtrée) et ses cases (`[data-case]`, une carte chacune).
 import Filtres from './Filtres.astro';
@@ -19,6 +19,8 @@ import { classeDeMagie } from '../../lib/palette-css.mjs';
 import { htmlDeLaMagie } from '../../lib/valeurs-fermees-rendu.mjs';
 import { url } from '../../lib/wiki';
 import { cheminDePage } from '../../lib/metiers.mjs';
+import { CARTES_DANS_LA_PAGE } from './rendu-des-cartes';
+import { CHEMIN_DE_LA_RECHERCHE, cheminDuFragment, htmlDeCoquille } from '../../lib/bestiaire-fragments.mjs';
 
 interface Props {
   invocations: ReturnType<typeof chargerInvocations>;
@@ -40,7 +42,7 @@ const npms = (t: (typeof tableaux)[number]) => {
 };
 ---
 
-<section class="btableau" data-bestiaire-tableau data-prefixe={P} data-facettes={JSON.stringify(facettes.map((f) => f.cle))} data-tris="[]" data-singulier="créature" data-pluriel="créatures" aria-label="Créatures invoquées">
+<section class="btableau" data-bestiaire-tableau data-prefixe={P} data-facettes={JSON.stringify(facettes.map((f) => f.cle))} data-tris="[]" data-singulier="créature" data-pluriel="créatures" aria-label="Créatures invoquées" data-recherche={CARTES_DANS_LA_PAGE ? undefined : url(CHEMIN_DE_LA_RECHERCHE)}>
   <Filtres
     id="invoquees"
     facettes={facettes}
@@ -124,7 +126,15 @@ const npms = (t: (typeof tableaux)[number]) => {
     </div>
     <aside class="bcartes" aria-label="Carte de la créature choisie" data-cartes>
       <p class="bcartes__invite js-seul">Choisissez une créature dans un tableau pour ouvrir sa carte.</p>
-      {lignes.map((l) => <CarteInvoquee ligne={l} {liens} />)}
+      {
+        lignes.map((l) =>
+          CARTES_DANS_LA_PAGE ? (
+            <CarteInvoquee ligne={l} {liens} />
+          ) : (
+            <Fragment set:html={htmlDeCoquille({ ancre: l.ancre, nom: l.nom, fragment: url(cheminDuFragment(l.ancre)), page: url(cheminDePage(l.id)) })} />
+          ),
+        )
+      }
     </aside>
   </div>
 </section>

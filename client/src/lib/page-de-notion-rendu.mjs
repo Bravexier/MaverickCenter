@@ -24,8 +24,8 @@ export function htmlDeLaPageDeNotion({ id, titre, base }) {
   return `<div class="guide-reference">
     <p class="muted guide-fil"><a href="${echapperHtml(base)}">Accueil</a> › <a href="${echapperHtml(chemin)}">${echapperHtml(GLOSSAIRE.titre)}</a></p>
     <h1 id="guide-titre"><span data-ed="${echapperHtml(attributEd('page', { id }, 'titre'))}">${echapperHtml(titre)}</span></h1>
-    <p class="banner" role="note">Page créée sur le site de dev : elle sera construite comme les autres à la prochaine version du site, une fois le journal des
-      modifications rapatrié. Vous pouvez déjà changer son titre (crayon).</p>
+    <p class="banner" role="note">Page créée sur le site de dev : elle sera construite comme les autres à la prochaine version du site.
+      Vous pouvez déjà changer son titre (crayon).</p>
     <div class="guide-corps" data-ed-corps="${echapperHtml(id)}" data-ed-notion>
       <p class="muted">Le contenu de cette page (définition, type, autres noms, sorts et pages liés) est calculé à la fabrication du site.</p>
     </div>

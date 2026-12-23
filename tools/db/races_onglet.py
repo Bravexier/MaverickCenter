@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
-"""Contenu de l'onglet de chaque race (classeur « Les races ») : des pages de races vers les tables typées (migration 0007-races-onglet).
+"""Contenu de l'onglet de chaque race (classeur « Les races ») : des pages de races vers les tables typées (migration 0007-races-onglet, retirée du dépôt au lot 12).
 
-    python3 -I tools/db/races_onglet.py --ecrire [--schema-ancien <fichier>]   # (ré)écrit data/migrations/0007-races-onglet.sql depuis les pages de data/rows
-    python3 -I tools/db/races_onglet.py --verifier [--rows <dossier>]   # data/rows (déjà migré ; ou une copie) contient exactement ce que l'extraction donne : code 1 sinon
-    python3 -I tools/db/races_onglet.py --verifier --base <fichier.db>   # de même sur une base SQLite (contenu fourni préparé, base construite), ouverte
-                                                                          # en lecture seule, à la version du schéma ; data/rows n'est alors pas lu
+    python3 -I tools/db/races_onglet.py --verifier --base <fichier.db>   # la base SQLite (contenu fourni préparé), ouverte en lecture seule, à la version du schéma,
+                                                                          # contient exactement ce que l'extraction des pages donne : code 1 sinon
+
+Lot 12 du chantier « base de dev = source de vérité » (R274, R278) : plus de data/rows, et la migration 0007 (donnée) est sortie du dépôt : `--ecrire` et `--rows`
+n'existent plus, seule la vérification d'une base reste.
 
 Bibliothèque standard uniquement. Les onglets de race n'ont été lus que par tools/sheets/races.py, qui en a écrit les pages `races/<slug>` (corps_md,
 corrigé depuis par les migrations 0005 et 0006) ; aucun dump n'est dans le dépôt. Ce script relit donc ces pages, section par section, et en tire les valeurs de
 l'onglet (décision R13 du propriétaire : l'onglet est la source, la fiche V15.2.2 n'en est qu'un dérivé fait à la main, pas toujours à jour) :
 
-  race_onglet               une ligne par race : description générale, histoire, description, valeurs de départ, avantages, inconvénients, don de base,
-                            en-têtes du tableau des ethnies, titre du tableau en panneaux ;
+  race (colonnes de l'onglet) les colonnes que la migration 0163 a fondues dans race (ex race_onglet) : description générale, histoire, description, valeurs
+                            de départ, avantages, inconvénients, don de base, en-têtes du tableau des ethnies, titre du tableau en panneaux ; l'onglet
+                            (son nom) est une colonne de race, sa provenance (origine, source_ref) ne se compare plus : race garde la sienne ;
   race_don                  dons raciaux : une ligne par ethnie du tableau de l'onglet, ou le don unique de la race (Elfe doré, Majin, Hujin, Lamia, Mort-vivant) ;
   race_don_tableau_*        le tableau en panneaux (Drakos : magie innée -> AP/AM, compétence, résistance ; Mort-vivant : raison de la mort -> don), cellule par cellule ;
-  race_magie_onglet         magies innées que l'onglet limite explicitement (« en inné uniquement » : le Nain, décision R11) ;
+  race_magie.rang_onglet    magies innées que l'onglet limite explicitement (« en inné uniquement » : le Nain, décision R11 ; ex race_magie_onglet, migration 0162) ;
   mode_hyper_effet          version 'onglet_race' : la capacité Mode Hyper de l'onglet, avec son nom (nouvelle colonne `nom`).
 
 Rien n'est interprété : un texte est celui de la page, échappements Markdown retirés (paragraphes séparés par une ligne vide, retours à la ligne et
@@ -23,7 +25,7 @@ mêmes qui l'ont écrite (tools/sheets/races.py : md_text, labeled, render_ethni
 s'arrête sans rien écrire. Les sections tirées de la fiche (AP, AM, « Divers », restrictions, sous-races, matrices, écarts) ne sont pas relues : leurs
 valeurs sont déjà dans les tables race, ethnie, race_classe, race_magie.
 
-Décision R31 (docs/decisions-regles.md) : la liste des magies innées (race_magie_onglet) fait foi, la phrase « Inconvénient(s) » qui les citait à
+Décision R31 (docs/decisions-regles.md) : la liste des magies innées (race_magie.rang_onglet) fait foi, la phrase « Inconvénient(s) » qui les citait à
 l'import redevient un texte libre. La liste n'est donc comparée à la phrase que pour une race dont le site de dev n'a touché ni la liste ni la phrase
 (table historique_modification : listes_du_site) ; pour les autres, la phrase n'est même pas lue (elle peut ne plus citer de magie, ou en citer une
 inconnue).
@@ -41,9 +43,7 @@ import importlib.util
 import json
 import os
 import re
-import subprocess
 import sys
-import tempfile
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -51,8 +51,6 @@ sys.path.insert(0, HERE)
 import maverick as T  # noqa: E402
 
 RACINE = os.path.abspath(os.path.join(HERE, '..', '..'))
-ROWS = os.path.join(RACINE, 'data', 'rows')
-MIGRATION = os.path.join(RACINE, 'data', 'migrations', '0007-races-onglet.sql')
 
 _spec = importlib.util.spec_from_file_location('races_importeur', os.path.join(RACINE, 'tools', 'sheets', 'races.py'))
 R = importlib.util.module_from_spec(_spec)
@@ -409,25 +407,9 @@ def lire_race(race_id, onglet, corps):
 # --------------------------------------------------------------------------------------------------------------------
 # Base -> extraction complète
 # --------------------------------------------------------------------------------------------------------------------
-def base(rows=ROWS, schema_ancien=None):
-    """Base reconstruite depuis data/rows ; avant la migration (lignes en version N-1), avec le schéma précédent : `schema_ancien`, sinon celui
-    du dernier commit (comme tools/db/migrer.py)."""
-    if T.version_rows(rows) == T.version_schema():
-        return T.reconstruire(':memory:', rows)
-    if schema_ancien:
-        return T.reconstruire(':memory:', rows, schema_ancien)
-    r = subprocess.run(['git', 'show', 'HEAD:data/schema.sql'], cwd=RACINE, capture_output=True, text=True, check=True)
-    with tempfile.NamedTemporaryFile('w', suffix='.sql', delete=False, encoding='utf-8') as tmp:
-        tmp.write(r.stdout)
-    try:
-        return T.reconstruire(':memory:', rows, tmp.name)
-    finally:
-        os.unlink(tmp.name)
-
-
 def base_fichier(chemin):
     """Une base SQLite déjà construite (contenu fourni préparé, base construite par client/src/lib/donnees.mjs), ouverte en lecture seule : rien n'y est
-    écrit. Lot 12 du chantier « base de dev = source de vérité » : la vérification lit la base qui fait foi, data/rows n'est que le repli."""
+    écrit. Lot 12 du chantier « base de dev = source de vérité » : la vérification lit la base qui fait foi."""
     if not os.path.isfile(chemin):
         raise Arret('%s : base introuvable' % chemin)
     import sqlite3
@@ -440,15 +422,18 @@ def base_fichier(chemin):
 
 
 def listes_du_site(db):
-    """Races dont le site de dev a modifié la liste des magies innées (race_magie_onglet) ou la phrase « Inconvénient(s) » (race_onglet.inconvenients) :
-    historique_modification (modifications rapatriées ou livrées). Leur liste fait foi (R31) : elle n'est plus comparée à la phrase."""
+    """Races dont le site de dev a modifié la liste des magies innées (race_magie.rang_onglet ; avant la 0162 race_magie_onglet) ou la phrase « Inconvénient(s) »
+    (race.inconvenients ; avant la 0163 race_onglet.inconvenients) : historique_modification (modifications livrées). Leur liste fait foi (R31) : elle n'est
+    plus comparée à la phrase."""
     if not db.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'historique_modification'").fetchone():
         return set()
     races = set()
     for table, cle, avant, apres in db.execute(
-            "SELECT table_nom, cle, avant, apres FROM historique_modification WHERE table_nom IN ('race_magie_onglet', 'race_onglet')"):
-        race_id = json.loads(cle).get('race_id')
-        if table == 'race_magie_onglet' or any('inconvenients' in json.loads(v or '{}') for v in (avant, apres)):
+            "SELECT table_nom, cle, avant, apres FROM historique_modification WHERE table_nom IN ('race_magie_onglet', 'race_onglet', 'race_magie', 'race')"):
+        cle = json.loads(cle)
+        race_id = cle.get('race_id') or cle.get('id')
+        colonne = {'race_magie_onglet': None, 'race_magie': 'rang_onglet'}.get(table, 'inconvenients')
+        if colonne is None or any(colonne in json.loads(v or '{}') for v in (avant, apres)):
             races.add(race_id)
     return races
 
@@ -458,7 +443,7 @@ def extraire(db):
              if not r[2].startswith(PROVENANCES_HORS_CLASSEUR)]
     onglets = {}
     for page_id, texte in db.execute(
-            "SELECT ps.page_id, s.texte FROM page_source ps JOIN source s ON s.id = ps.source_id WHERE ps.page_id LIKE 'races/%'"):
+            "SELECT ps.page_id, s.texte FROM page_source ps JOIN source s ON s.id = ps.source_id WHERE ps.page_id LIKE 'races/%' ORDER BY ps.page_id, ps.ordre"):
         m = re.fullmatch(r"Google Sheet « Les races », onglet « (.+) »", texte)
         if m and m.group(1) != 'première feuille':
             onglets.setdefault(page_id, []).append(m.group(1))
@@ -505,20 +490,36 @@ def extraire(db):
 # --------------------------------------------------------------------------------------------------------------------
 # Lignes des tables (une liste de dictionnaires par table, colonnes dans l'ordre du schéma)
 # --------------------------------------------------------------------------------------------------------------------
-def lignes(extraction):
-    t = {k: [] for k in ('race_onglet', 'race_don', 'race_don_tableau_colonne', 'race_don_tableau_ligne', 'race_don_tableau_cellule',
-                         'race_magie_onglet', 'mode_hyper_effet', 'page_entite', 'note_cellule')}
+# Colonnes du tableau que la base rend depuis l'ethnie de la ligne (migration 0166, vue v_race_don_tableau_cellule) : `derive` de la colonne, par rang.
+COLONNES_DERIVEES = {'races/drakos': {1: 'libelle', 2: 'ap_am', 4: 'resistance'}}
+
+
+def valeur_derivee(db, ethnie_id, derive):
+    """Ce que la vue rend pour une colonne dérivée, ou None si l'ethnie n'a pas la valeur typée (la cellule reste alors stockée)."""
+    if ethnie_id is None:
+        return None
+    if derive == 'libelle':
+        return db.execute('SELECT libelle FROM ethnie WHERE id = ?', (ethnie_id,)).fetchone()[0]
+    if derive == 'ap_am':
+        ap, am = db.execute('SELECT bonus_ap, bonus_am FROM ethnie WHERE id = ?', (ethnie_id,)).fetchone()
+        return '%sAP/%sAM' % (ap, am) if ap is not None and am is not None else None
+    r = db.execute('SELECT cible_brut FROM ethnie_resistance WHERE ethnie_id = ? AND rang = 1', (ethnie_id,)).fetchone()
+    return r[0] if r else None
+
+
+def lignes(extraction, db):
+    t = {k: [] for k in ('race', 'race_don', 'race_don_tableau_colonne', 'race_don_tableau_ligne', 'race_don_tableau_cellule',
+                         'race_magie', 'mode_hyper_effet')}
     for v in extraction:
         rid, onglet = v['race_id'], v['onglet']
         ref = lambda quoi: '%s › %s › %s' % (CLASSEUR, onglet, quoi)  # noqa: E731
         rub = v['rubriques'] or (None, None, None)
-        t['race_onglet'].append(dict(
-            race_id=rid, onglet=onglet, description_generale=v['description_generale'], histoire=v['histoire'], description=v['description'],
+        t['race'].append(dict(
+            id=rid, onglet=onglet, description_generale=v['description_generale'], histoire=v['histoire'], description=v['description'],
             sante_depart=v['sante_depart'], chakra_depart=v['chakra_depart'], barriere_bonus=v['barriere_bonus'],
             vitesse_sol=v['vitesse_sol'], vitesse_nage=v['vitesse_nage'], avantages=v['avantages'], inconvenients=v['inconvenients'],
             don_base=v['don_base'], dons_rubrique=rub[0], dons_rubrique_nom=rub[1], dons_rubrique_don=rub[2],
-            dons_tableau_titre=v['tableau']['titre'] if v['tableau'] else None, origine=ORIGINE,
-            source_ref=ref('A4 (présentation), HISTOIRE, DESCRIPTION, DONNÉES, Avantage(s), Inconvénient(s), Don B (Base)')))
+            dons_tableau_titre=v['tableau']['titre'] if v['tableau'] else None))
         for rang, d in enumerate(v['dons'], 1):
             did = '%s#don:%s' % (rid, d['slug'])
             cellule = CELLULES_NOTES.get((rid, rang)) if d['forme'] == 'ethnie' else None
@@ -528,22 +529,24 @@ def lignes(extraction):
                 id=did, race_id=rid, slug=d['slug'], rang=rang, forme=d['forme'], etiquette=d['etiquette'], nom=d['nom'], texte=d['texte'],
                 ethnie_id=d['ethnie_id'], origine=ORIGINE, source_ref=ref(cellule or 'Don R (Race)'),
                 remarque=d['notes'].get('texte')))
-            t['page_entite'].append(dict(entite_table='race_don', entite_id=did, page_id=rid, principale=0, origine=ORIGINE))
-            if d['notes']:
-                t['note_cellule'].append(dict(entite_table='race_don', entite_id=did, rang=1, champ='texte', cellule=cellule, nature='note',
-                                              repond_a=None, texte=d['notes']['texte'], origine=ORIGINE, source_ref=ref(cellule)))
+            # la page d'un don est celle de sa race : la clé étrangère race_don.race_id (vue v_page_entite, migration 0157) ; plus de ligne page_entite (0159)
         if v['tableau']:
             for k, libelle in enumerate(v['tableau']['colonnes'], 1):
-                t['race_don_tableau_colonne'].append(dict(race_id=rid, rang=k, libelle=libelle, origine=ORIGINE, source_ref=ref('Don R (Race), tableau')))
+                t['race_don_tableau_colonne'].append(dict(race_id=rid, rang=k, libelle=libelle,
+                                                         derive=COLONNES_DERIVEES.get(rid, {}).get(k), origine=ORIGINE, source_ref=ref('Don R (Race), tableau')))
             for n, l in enumerate(v['tableau']['lignes'], 1):
                 t['race_don_tableau_ligne'].append(dict(race_id=rid, rang=n, ethnie_id=l['ethnie_id'], origine=ORIGINE, source_ref=ref('Don R (Race), tableau')))
                 for k, valeur in enumerate(l['cellules'], 1):
                     if not valeur:
                         raise Arret('%s : cellule vide dans le tableau des dons (%d, %d)' % (rid, n, k))
+                    # une colonne dérivée dont l'ethnie a la valeur typée n'est pas stockée : la vue la rend (l'écart d'écriture avec l'onglet est admis)
+                    derive = COLONNES_DERIVEES.get(rid, {}).get(k)
+                    if derive and valeur_derivee(db, l['ethnie_id'], derive) is not None:
+                        continue
                     t['race_don_tableau_cellule'].append(dict(race_id=rid, ligne=n, colonne=k, valeur=valeur, origine=ORIGINE,
                                                               source_ref=ref('Don R (Race), tableau')))
         for rang, (mid, brut) in enumerate(zip(v['magie_ids'], v['magies_citees']), 1):
-            t['race_magie_onglet'].append(dict(race_id=rid, magie_id=mid, rang=rang, nom_brut=brut, origine=ORIGINE, source_ref=ref('Inconvénient(s)')))
+            t['race_magie'].append(dict(race_id=rid, magie_id=mid, rang_onglet=rang))
         nom, effet = v['hyper']
         t['mode_hyper_effet'].append(dict(
             id='onglet_race:%s' % rid, version='onglet_race', portee='race', rang=v['rang_index'], libelle=onglet, magie_id=None, magie2_id=None,
@@ -552,158 +555,23 @@ def lignes(extraction):
     return t
 
 
-def sql_val(v):
-    if v is None:
-        return 'NULL'
-    if isinstance(v, int):
-        return str(v)
-    return "'" + str(v).replace("'", "''") + "'"
-
-
-def insert(table, row):
-    return 'INSERT INTO %s (%s) VALUES (%s);' % (table, ', '.join(row), ', '.join(sql_val(x) for x in row.values()))
-
-
-ENTETE = """-- 0007-races-onglet : contenu de l'onglet de chaque race (classeur « Les races ») dans des tables typées, pour que les pages de race soient rendues
--- depuis la base comme les pages de magie (décisions R12 et R13 du propriétaire, docs/decisions-regles.md). Migration de structure ET de données.
---   * race_onglet : une ligne par race (présentation, histoire, description, valeurs de départ de l'onglet, avantages, inconvénients, don de base) ;
---   * race_don : dons raciaux (une ligne par ethnie du tableau de l'onglet, ou le don unique de la race) ; la note de cellule d'un don est dans `remarque` ;
---   * race_don_tableau_colonne / _ligne / _cellule : le tableau en panneaux de l'onglet (Drakos, Mort-vivant), cellule par cellule ;
---   * race_magie_onglet : magies innées que l'onglet limite explicitement (« en inné uniquement » : le Nain, décision R11) ;
---   * mode_hyper_effet : colonne `nom` (nom de la capacité quand la source en donne un) et la version 'onglet_race' (27 lignes) ;
---   * v_regard_peuple : la matrice des relations lue dans le sens tranché (R12 : la case (ligne A, colonne B) dit comment A voit B).
--- Les lignes sont tirées des pages races/<slug> (écrites par tools/sheets/races.py depuis les onglets, puis corrigées par 0005 et 0006) par tools/db/races_onglet.py,
--- qui réécrit chaque section lue avec le code de l'importeur et exige la page à l'identique : rien n'est interprété ni complété.
-"""
-
-DDL = """
-ALTER TABLE mode_hyper_effet ADD COLUMN nom TEXT;
-
-CREATE TABLE race_onglet (
-  race_id              TEXT    NOT NULL PRIMARY KEY REFERENCES race(id),
-  onglet               TEXT    NOT NULL UNIQUE CHECK (length(onglet) > 0),
-  description_generale TEXT    NOT NULL CHECK (length(description_generale) > 0),
-  histoire             TEXT    NOT NULL CHECK (length(histoire) > 0),
-  description          TEXT    CHECK (description IS NULL OR length(description) > 0),
-  sante_depart         INTEGER NOT NULL,
-  chakra_depart        INTEGER NOT NULL,
-  barriere_bonus       INTEGER NOT NULL,
-  vitesse_sol          INTEGER NOT NULL,
-  vitesse_nage         INTEGER NOT NULL,
-  avantages            TEXT    NOT NULL CHECK (length(avantages) > 0),
-  inconvenients        TEXT    NOT NULL CHECK (length(inconvenients) > 0),
-  don_base             TEXT    NOT NULL CHECK (length(don_base) > 0),
-  dons_rubrique        TEXT    CHECK (dons_rubrique IN ('Type', 'Condition d''origine', 'Magie innée')),
-  dons_rubrique_nom    TEXT    CHECK (dons_rubrique_nom IS NULL OR length(dons_rubrique_nom) > 0),
-  dons_rubrique_don    TEXT    CHECK (dons_rubrique_don IS NULL OR length(dons_rubrique_don) > 0),
-  dons_tableau_titre   TEXT    CHECK (dons_tableau_titre IS NULL OR length(dons_tableau_titre) > 0),
-  origine              TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'races'),
-  source_ref           TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  CHECK ((dons_rubrique IS NULL) = (dons_rubrique_don IS NULL)),
-  CHECK (dons_rubrique_nom IS NULL OR dons_rubrique IS NOT NULL)
-) STRICT, WITHOUT ROWID;
-
-CREATE TABLE race_don (
-  id          TEXT    NOT NULL PRIMARY KEY,
-  race_id     TEXT    NOT NULL REFERENCES race_onglet(race_id),
-  slug        TEXT    NOT NULL CHECK (length(slug) > 0 AND slug NOT GLOB '*[^a-z0-9-]*' AND slug NOT GLOB '*--*' AND slug NOT GLOB '-*' AND slug NOT GLOB '*-'),
-  rang        INTEGER NOT NULL CHECK (rang >= 1),
-  forme       TEXT    NOT NULL CHECK (forme IN ('ethnie', 'unique')),
-  etiquette   TEXT    CHECK (etiquette IS NULL OR length(etiquette) > 0),
-  nom         TEXT    CHECK (nom IS NULL OR length(nom) > 0),
-  texte       TEXT    NOT NULL CHECK (length(texte) > 0),
-  ethnie_id   TEXT    REFERENCES ethnie(id),
-  origine     TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'races'),
-  source_ref  TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  remarque    TEXT,
-  UNIQUE (race_id, slug),
-  UNIQUE (race_id, rang),
-  CHECK (id = race_id || '#don:' || slug),
-  CHECK ((forme = 'ethnie') = (etiquette IS NOT NULL)),
-  CHECK (forme = 'ethnie' OR nom IS NOT NULL)
-) STRICT;
-
-CREATE INDEX race_don_ethnie ON race_don (ethnie_id) WHERE ethnie_id IS NOT NULL;
-
-CREATE TABLE race_don_tableau_colonne (
-  race_id    TEXT    NOT NULL REFERENCES race_onglet(race_id),
-  rang       INTEGER NOT NULL CHECK (rang >= 1),
-  libelle    TEXT    NOT NULL CHECK (length(libelle) > 0),
-  origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'races'),
-  source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  PRIMARY KEY (race_id, rang)
-) STRICT, WITHOUT ROWID;
-
-CREATE TABLE race_don_tableau_ligne (
-  race_id    TEXT    NOT NULL REFERENCES race_onglet(race_id),
-  rang       INTEGER NOT NULL CHECK (rang >= 1),
-  ethnie_id  TEXT    REFERENCES ethnie(id),
-  origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'races'),
-  source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  PRIMARY KEY (race_id, rang)
-) STRICT, WITHOUT ROWID;
-
-CREATE INDEX race_don_tableau_ligne_ethnie ON race_don_tableau_ligne (ethnie_id) WHERE ethnie_id IS NOT NULL;
-
-CREATE TABLE race_don_tableau_cellule (
-  race_id    TEXT    NOT NULL,
-  ligne      INTEGER NOT NULL,
-  colonne    INTEGER NOT NULL,
-  valeur     TEXT    NOT NULL CHECK (length(valeur) > 0),
-  origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'races'),
-  source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  PRIMARY KEY (race_id, ligne, colonne),
-  FOREIGN KEY (race_id, ligne) REFERENCES race_don_tableau_ligne (race_id, rang),
-  FOREIGN KEY (race_id, colonne) REFERENCES race_don_tableau_colonne (race_id, rang)
-) STRICT, WITHOUT ROWID;
-
-CREATE INDEX race_don_tableau_cellule_colonne_fk ON race_don_tableau_cellule (race_id, colonne);
-
-CREATE TABLE race_magie_onglet (
-  race_id    TEXT    NOT NULL REFERENCES race_onglet(race_id),
-  magie_id   TEXT    NOT NULL REFERENCES magie(id),
-  rang       INTEGER NOT NULL CHECK (rang >= 1),
-  nom_brut   TEXT    NOT NULL CHECK (length(nom_brut) > 0),
-  origine    TEXT    NOT NULL REFERENCES famille(id) CHECK (origine = 'races'),
-  source_ref TEXT    NOT NULL CHECK (length(source_ref) > 0),
-  PRIMARY KEY (race_id, magie_id),
-  UNIQUE (race_id, rang)
-) STRICT, WITHOUT ROWID;
-
-CREATE INDEX race_magie_onglet_magie ON race_magie_onglet (magie_id);
-
-CREATE VIEW v_regard_peuple AS
-  SELECT r.ligne_peuple_id AS peuple_id, r.colonne_peuple_id AS vu_peuple_id, r.echelle_id, e.ordre AS echelle_ordre
-  FROM relation_peuple r JOIN echelle_relation e ON e.id = r.echelle_id;
-"""
-
-
-def migration_sql(t):
-    out = [ENTETE, DDL.strip(), '']
-    for table in ('race_onglet', 'race_don', 'race_don_tableau_colonne', 'race_don_tableau_ligne', 'race_don_tableau_cellule',
-                  'race_magie_onglet', 'mode_hyper_effet', 'page_entite', 'note_cellule'):
-        out.append('-- %s : %d ligne(s)' % (table, len(t[table])))
-        out += [insert(table, r) for r in t[table]]
-        out.append('')
-    return '\n'.join(out)
-
-
 def verifier(db, t):
     """Les tables de la base (déjà migrée) contiennent exactement les lignes de l'extraction (hors races créées depuis le site : voir l'en-tête)."""
     ecarts = []
-    filtres = {'mode_hyper_effet': "version = 'onglet_race'", 'page_entite': "entite_table = 'race_don'", 'note_cellule': "entite_table = 'race_don'"}
+    filtres = {'mode_hyper_effet': "version = 'onglet_race'", 'race_magie': 'rang_onglet IS NOT NULL'}
     creees = {rid for rid, ref in db.execute('SELECT id, source_ref FROM race') if ref.startswith(PROVENANCES_HORS_CLASSEUR)}
     du_site = listes_du_site(db)                     # R31 : leur liste de magies innées fait foi
-    # la race d'une ligne : race_id, ou la page (page_entite), ou l'entité « races/<slug>#don:… » (note_cellule)
-    race_de = {'page_entite': 'page_id', 'note_cellule': 'entite_id'}
+    # la race d'une ligne : race_id (race : id)
+    race_de = {'race': 'id'}
     for table, attendues in t.items():
-        cols = T.colonnes(db, table)
+        # race et race_magie : seules les colonnes que l'onglet écrit se comparent (le reste de la ligne vient de la fiche ou du site)
+        cols = list(attendues[0].keys()) if table in ('race', 'race_magie') and attendues else T.colonnes(db, table)
         where = filtres.get(table, '1')
         i = cols.index(race_de.get(table, 'race_id'))
-        ignorees = creees | du_site if table == 'race_magie_onglet' else creees
+        ignorees = creees | du_site if table == 'race_magie' else creees
         presentes = sorted(tuple(r) for r in db.execute('SELECT %s FROM "%s" WHERE %s' % (', '.join('"%s"' % c for c in cols), table, where))
                            if r[i].split('#')[0] not in ignorees)
-        voulues = sorted(tuple(r[c] for c in cols) for r in attendues if table != 'race_magie_onglet' or r['race_id'] not in du_site)
+        voulues = sorted(tuple(r[c] for c in cols) for r in attendues if table != 'race_magie' or r['race_id'] not in du_site)
         if presentes != voulues:
             ecarts.append('%s : %d ligne(s) en base, %d attendue(s), %d différente(s)' % (
                 table, len(presentes), len(voulues), len(set(presentes) ^ set(voulues))))
@@ -711,31 +579,15 @@ def verifier(db, t):
 
 
 def main(argv):
-    ancien = argv[argv.index('--schema-ancien') + 1] if '--schema-ancien' in argv[:-1] else None
-    argv = [a for a in argv if a not in ('--schema-ancien', ancien)]
-    rows = os.path.abspath(argv[argv.index('--rows') + 1]) if '--rows' in argv[:-1] else None
-    argv = [a for a in argv if a != '--rows' and (rows is None or os.path.abspath(a) != rows)]
     fichier = os.path.abspath(argv[argv.index('--base') + 1]) if '--base' in argv[:-1] else None
     argv = [a for a in argv if a != '--base' and (fichier is None or os.path.abspath(a) != fichier)]
-    if argv not in (['--ecrire'], ['--verifier']) or ((rows or fichier) and argv != ['--verifier']) or (rows and fichier):
-        sys.exit('usage : races_onglet.py --ecrire [--schema-ancien <fichier>] | --verifier [--rows <dossier> | --base <fichier.db>]')
-    rows = rows or ROWS
+    if argv != ['--verifier'] or not fichier:
+        sys.exit('usage : races_onglet.py --verifier --base <fichier.db>')
     try:
-        db = base_fichier(fichier) if fichier else base(rows=rows, schema_ancien=ancien)
-        t = lignes(extraire(db))
+        db = base_fichier(fichier)
+        t = lignes(extraire(db), db)
     except Arret as e:
         print('arrêt : %s' % e)
-        return 1
-    if argv == ['--ecrire']:
-        if listes_du_site(db):
-            print('arrêt : des listes de magies innées viennent du site de dev (R31) : la migration 0007 ne se réécrit plus depuis les pages')
-            return 1
-        with open(MIGRATION, 'w', encoding='utf-8', newline='\n') as fh:
-            fh.write(migration_sql(t))
-        print('%s écrite : %s' % (os.path.relpath(MIGRATION, RACINE), ', '.join('%s %d' % (k, len(v)) for k, v in t.items())))
-        return 0
-    if not fichier and T.version_rows(rows) != T.version_schema():
-        print('data/rows n\'est pas à la version du schéma : migrer d\'abord (npm run db:migrate)')
         return 1
     ecarts = verifier(db, t)
     print('\n'.join(ecarts) if ecarts else 'tables de l\'onglet des races conformes aux pages (%s)' % ', '.join('%s %d' % (k, len(v)) for k, v in t.items()))

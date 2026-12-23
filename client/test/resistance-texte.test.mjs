@@ -17,7 +17,7 @@ const lecteurDe = (base) => lecteurDeResistances([
   ...base.prepare('SELECT id, nom FROM etat').all().map((e) => ({ type: 'etat', id: e.id, nom: e.nom })),
   ...base.prepare(`SELECT DISTINCT cible_type AS type, COALESCE(cible_magie_id, cible_etat_id) AS id, cible_brut AS nom FROM magie_resistance
                  WHERE cible_type IN ('magie', 'etat')   -- comme lib/fiche-regles.mjs : pas de cible physique (R174)
-                 UNION SELECT DISTINCT cible_type, COALESCE(cible_magie_id, cible_etat_id), cible_brut FROM ethnie_resistance`).all(),
+                 UNION SELECT DISTINCT 'etat', cible_etat_id, cible_brut FROM ethnie_resistance WHERE cible_etat_id IS NOT NULL`).all(),
 ]);
 // les exemples et les règles écrites dans les textes (le site de dev les réécrit librement, noms compris) : lus avec les noms de l'import, sur les
 // textes de l'import (test/aide-base-d-import.mjs) ; l'état courant, par des invariants (chaque texte est lu, ou porte une raison)
@@ -160,14 +160,15 @@ test('import : chaque ethnie a, d’après son onglet, les crans que la fiche au
   // tout se lit à l'import : le lot de contenu R340 ajoute des ethnies et leurs lignes ethnie_resistance, absentes des dons de l'import
   const ethnies = historique.lignesDImport('ethnie');
   const deLaFiche = new Map();
-  for (const r of baseDImport().prepare('SELECT ethnie_id, cible_type, COALESCE(cible_magie_id, cible_etat_id) AS cible, valeur FROM ethnie_resistance').all()) {
+  for (const r of baseDImport().prepare("SELECT ethnie_id, CASE WHEN cible_magie_id IS NOT NULL THEN 'magie' ELSE 'etat' END AS cible_type, COALESCE(cible_magie_id, cible_etat_id) AS cible, valeur FROM ethnie_resistance").all()) {
     if (!deLaFiche.has(r.ethnie_id)) deLaFiche.set(r.ethnie_id, []);
     deLaFiche.get(r.ethnie_id).push(`${r.cible_type}:${r.cible}:${r.valeur}`);
   }
   const etatDeMagie = new Map(db.prepare('SELECT magie_id, etat_id FROM etat_magie').all().map((r) => [r.magie_id, r.etat_id]));
   const dons = historique.lignesDImport('race_don');
   const lignes = historique.lignesDImport('race_don_tableau_ligne');
-  const cellules = historique.lignesDImport('race_don_tableau_cellule');
+  // 0166 : les cases de résistance (colonne « derive ») ne sont plus des lignes, la vue les lit sur l'ethnie : on les lit par elle, dans l'état d'import
+  const cellules = baseDImport().prepare('SELECT race_id, ligne, colonne, valeur FROM v_race_don_tableau_cellule').all().map((c) => ({ ...c }));
   const colonnes = historique.lignesDImport('race_don_tableau_colonne');
   let avecChoix = 0;
   for (const e of ethnies) {

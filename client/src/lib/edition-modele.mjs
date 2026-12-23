@@ -18,7 +18,7 @@
 // lib/potentiel-illimite.mjs, purs eux aussi) : partagées par le service, les gabarits Astro et le script des pages (src/scripts/edition.mjs).
 import { NIVEAUX_DE_DON, TYPES_DE_DON_SAISIE } from './dons-edition.mjs';
 import { POTENTIEL_ILLIMITE } from './potentiel-illimite.mjs';
-import { dimensionsDuPortrait, empreinte, estUnPortrait, PORTRAIT_MAX, resumeDuPortrait } from './portrait.mjs';
+import { dimensionsDuPortrait, empreinte, estUnPortrait, limiteDePortrait, PORTRAIT_MAX, resumeDuPortrait } from './portrait.mjs';
 import { ECRITURES_DE_COMPETENCE, MAINS } from './arme-champs.mjs';
 import { TYPES_D_ARMURE } from './armure-champs.mjs';
 import { EPOQUES, PORTEES } from './chronologie.mjs';
@@ -47,7 +47,7 @@ export { NIVEAUX_DE_DON, NIVEAU_DES_SPECIALITES, SPECIALITES_MAX, TYPES_DE_DON_S
  *   image    une image en data URL (WebP, JPEG ou PNG, PORTRAIT_MAX caractères au plus, base64 complet et en-tête lisible : lib/portrait.mjs) ;
  *            jamais une saisie de l'éditeur commun (une extension la choisit et la recadre : src/scripts/edition/bestiaire.mjs) ; les réponses de
  *            l'édition (lignes lues, en attente, d'un lot, d'un conflit) n'en donnent que l'empreinte (ligneSansImage), l'image entière passe par
- *            POST /api/edition/portrait/ — le journal exporté et le lot figé de la mise à jour la portent en entier (rejouée sur data/rows).
+ *            POST /api/edition/portrait/ — le journal exporté et le lot figé de la mise à jour la portent en entier.
  * Options : `requis` (vide refusé), `vide` (valeur enregistrée pour un champ vidé quand la colonne n'accepte pas NULL : '' ou 'Rien'),
  * `min` / `max` (entier, réel), `libelleVide` (choix non requis : le libellé de l'option vide, « — » par défaut ; « Non » pour OUI_SEUL).
  */
@@ -67,7 +67,7 @@ const COLONNES_DU_PORTRAIT = {
   portrait_y: { type: 'reel', libelle: 'Cadrage du portrait (vertical)', min: 0, max: 1 },
   portrait_zoom: { type: 'reel', libelle: 'Zoom du portrait', min: 1, max: 4 },
 };
-/** `monstre.variable` : la carte dit « Ses stats varient selon son échelle de puissance. » (1) ou non (0). */
+/** `monstre_espece.variable` (R377, 0169) : la carte de l'espèce dit « Ses stats varient selon son échelle de puissance. » (1) ou non (0). */
 export const STATS_VARIABLES = [
   { valeur: '0', libelle: 'Non' },
   { valeur: '1', libelle: 'Oui : « Ses stats varient selon son échelle de puissance. »' },
@@ -139,7 +139,7 @@ const TABLEAUX_DE_COMPOSANTS = [
   { valeur: 'materiel:MATOS PROJECTILE', libelle: 'Matos projectile' },
 ];
 
-/** Catégories d'un ingrédient d'alchimie (ingredient_alchimie.categorie), dans l'ordre de la recette (lib/corps-composants.mjs#CATEGORIES_D_INGREDIENTS). */
+/** Catégories d'un ingrédient d'alchimie (la rubrique de sa ressource en minuscules : ingredient_alchimie.categorie retirée, migration 0151), dans l'ordre de la recette (lib/corps-composants.mjs#CATEGORIES_D_INGREDIENTS). */
 export const CATEGORIES_D_INGREDIENTS = [
   { valeur: 'solvant', libelle: 'Solvant' },
   { valeur: 'essence', libelle: 'Essence' },
@@ -161,19 +161,6 @@ export const CHAMPS_DE_TEXTE = Object.freeze(['ligne', 'texte', 'markdown']);
 export function typeDeTexte(table, colonne) {
   if (table === 'page' && colonne === 'corps_md') return 'markdown';
   return TABLES[table]?.colonnes[colonne]?.type === 'markdown' ? 'markdown' : 'texte';
-}
-
-/**
- * Types de champ d'un texte long, que le rejeu du journal fusionne à trois voies avec les règles livrées (lib/fusion-trois-voies.mjs ; demande du
- * propriétaire : « je site essaye de faire un merge automatique entre les deux ») : paragraphes et lignes. Une `ligne` (un nom, un libellé), un nombre,
- * un choix… est une valeur courte, jamais fusionnée.
- */
-export const TYPES_FUSIONNABLES = Object.freeze(['texte', 'markdown']);
-
-/** La colonne est-elle un texte long fusionnable : un champ de TABLES d'un type de TYPES_FUSIONNABLES, ou le corps d'une page (typeDeTexte) ? */
-export function colonneFusionnable(table, colonne) {
-  if (table === 'page' && colonne === 'corps_md') return true;
-  return TYPES_FUSIONNABLES.includes(TABLES[table]?.colonnes[colonne]?.type);
 }
 
 export const TABLES = {
@@ -209,10 +196,6 @@ export const TABLES = {
       remarque: { type: 'texte', libelle: 'Remarque' },
     },
   },
-  magie_role: {
-    libelle: 'Rôle de magie',
-    colonnes: { role_brut: { type: 'ligne', libelle: 'Rôle', requis: true } },
-  },
   // Spécialisations d'une magie (R236 (1), migration 0117) : nom, description et remarque, comme une spécialité de classe. Le rattachement d'un sort
   // (sort.specialisation_id), comme son niveau, ne se modifie pas ; l'ordre (1 ou 2) et l'identifiant non plus ; ni création ni suppression (28, par migration).
   magie_specialisation: {
@@ -230,7 +213,7 @@ export const TABLES = {
       effet: { type: 'texte', libelle: 'Effet', requis: true },
     },
   },
-  // Races : la phrase de présentation, tout l'onglet de la race (textes, valeurs de départ, dons, tableau en panneaux, mode Hyper) ;
+  // Races : la phrase de présentation, tout l'onglet de la race (colonnes de race depuis la 0163 ; textes, valeurs de départ, dons, tableau en panneaux, mode Hyper) ;
   // les magies innées et les relations entre peuples ont leurs opérations (`magies_innees`, `relations`) et les bornes de caractéristiques d’une race (`race_restriction_carac`, R324), la leur (`bornes_de_race`)
   race: {
     libelle: 'Race',
@@ -240,11 +223,7 @@ export const TABLES = {
       // « /races/ suit, le reste figé ») : réordonnée par glisser-déposer dans son groupe (opération `ordonner`, serveur/edition-plan.mjs) ; pas
       // UNIQUE ; la fiche et /magies/ gardent l'ordre du code (lib/race-kinds.mjs#ORDRE_DES_RACES), race.ordre celui de l'onglet « Race »
       rang_liste: { type: 'entier', libelle: 'Rang dans la liste des races', min: 1 },
-    },
-  },
-  race_onglet: {
-    libelle: 'Onglet de la race',
-    colonnes: {
+      // l'onglet de la race (classeur « Les races », R13), fondu dans race par la migration 0163
       description_generale: { type: 'texte', libelle: 'Présentation générale', requis: true },
       histoire: { type: 'texte', libelle: 'Histoire', requis: true },
       description: { type: 'texte', libelle: 'Description' },
@@ -258,6 +237,12 @@ export const TABLES = {
       don_base: { type: 'texte', libelle: 'Don de base', requis: true },
       dons_tableau_titre: { type: 'ligne', libelle: 'Titre du tableau des dons' },
     },
+  },
+  // Un peuple de la matrice « Relation entre les races » est une ethnie de la fiche quand il en est une (décision R374, migration 0164) : seul ce lien se modifie
+  // (déposé par un lot) ; le peuple se crée avec sa race (ENTITES.peuple), son nom et sa race ne changent pas ici
+  peuple: {
+    libelle: 'Peuple',
+    colonnes: { ethnie_id: { type: 'ligne', libelle: 'Ethnie de la fiche' } },
   },
   race_don: {
     libelle: 'Don racial',
@@ -285,6 +270,7 @@ export const TABLES = {
       barriere_depart: { type: 'entier', libelle: 'Barrière de départ', requis: true, min: 0 },
       description: { type: 'texte', libelle: 'Présentation' },
       chose_a_savoir: { type: 'texte', libelle: 'Chose à savoir' },
+      // 0168 : maitrise_arme, maitrise_armure et inventaire_depart sont virtuels (COLONNES_VIRTUELLES) : lus sur v_classe_depart, découpés vers les lignes typées
       maitrise_arme: { type: 'texte', libelle: 'Maîtrise des armes (une ligne « - » par maîtrise)' },
       maitrise_armure: { type: 'texte', libelle: 'Maîtrise des armures (une ligne « - » par maîtrise)' },
       arme_depart: { type: 'ligne', libelle: 'Arme de départ' },
@@ -322,7 +308,7 @@ export const TABLES = {
       cout_secondaire: { type: 'ligne', libelle: 'Coût secondaire' },
       portee_brut: { type: 'ligne', libelle: 'Portée', requis: true },
       zone_brut: { type: 'ligne', libelle: 'Zone', requis: true },
-      dsb_brut: { type: 'ligne', libelle: 'D/S/B' },
+      dsb_brut: { type: 'ligne', libelle: 'D/S' },
       effets: { type: 'texte', libelle: 'Effets secondaires' },
       remarque: { type: 'texte', libelle: 'Remarque' },
       texte_niveau5: { type: 'texte', libelle: 'Texte du sort (niveau 5)' },
@@ -334,8 +320,9 @@ export const TABLES = {
     },
   },
   // Bestiaire (/bestiaire/, components/bestiaire/ ; demande du propriétaire : créer, modifier, supprimer un monstre) : une espèce, une carte de monstre,
-  // le texte de chaque rubrique d'une carte (les valeurs typées en sont tirées par le service : lib/monstre-champs.mjs#valeursDeLaCarte), les blocs et le
-  // butin d'une espèce. Les échelles s'écrivent comme dans le doc (« EP2 », « EP1 - 10 » pour une espèce, « 2 », « 1-10 » pour une carte).
+  // le texte de chaque rubrique d'une carte (les valeurs typées en sont tirées par le service : lib/monstre-champs.mjs#valeursDeLaCarte ; R421 : santé, chakra,
+  // barrière, vitesses et caractéristiques sont aussi modifiables, le texte de leur rubrique en est refait quand la carte les écrit en valeurs : monstre,
+  // monstre_caracteristique ; sinon, écrites par échelle, elles restent du texte), les blocs et le butin d'une espèce. Les échelles s'écrivent comme dans le doc (« EP2 », « EP1 - 10 » pour une espèce, « 2 », « 1-10 » pour une carte).
   // le groupe d'espèces (décision R64 : « Ottar ») : son nom (la colonne Espèce de ses espèces) et sa description ; ses espèces ne changent que par migration
   monstre_groupe: {
     libelle: 'Groupe d’espèces',
@@ -348,7 +335,11 @@ export const TABLES = {
     libelle: 'Espèce de monstre',
     colonnes: {
       nom: { type: 'ligne', libelle: 'Nom de l’espèce', requis: true },
-      ep_brut: { type: 'ligne', libelle: 'Échelle(s) de puissance de l’espèce (« EP2 », « EP1 - 10 »)', requis: true },
+      ep_brut: { type: 'ligne', libelle: 'Échelle(s) de puissance de l’espèce, celle de ses cartes (« EP2 », « EP1 - 10 »)', requis: true },
+      // le type, l'alignement et l'échelle d'une carte sont ceux de son espèce (R377, migration 0169) ; NULL : non précisé
+      type_brut: { type: 'ligne', libelle: 'Type (« Vermine », « Non-mort »)' },
+      alignement_brut: { type: 'ligne', libelle: 'Alignement' },
+      variable: { type: 'choix', libelle: 'Stats selon l’échelle de puissance', choix: STATS_VARIABLES },
       description: { type: 'texte', libelle: 'Description' },
       lieu_brut: { type: 'ligne', libelle: 'Lieu de rencontre (lieux séparés par des virgules)' },
       complement: { type: 'texte', libelle: 'Complément (après le lieu de rencontre)' },
@@ -359,14 +350,24 @@ export const TABLES = {
     libelle: 'Monstre',
     colonnes: {
       nom: { type: 'ligne', libelle: 'Nom du monstre', requis: true },
-      echelle_brut: { type: 'ligne', libelle: 'Échelle de puissance (« 2 », « 1-10 »)', requis: true },
       categorie: { type: 'choix', libelle: 'Catégorie', requis: true, choix: CATEGORIES_DE_MONSTRE },
-      type_brut: { type: 'ligne', libelle: 'Type (« Vermine », « Non-mort »)' },
-      alignement_brut: { type: 'ligne', libelle: 'Alignement' },
-      variable: { type: 'choix', libelle: 'Stats selon l’échelle de puissance', requis: true, choix: STATS_VARIABLES },
       // décision R65 : après celle de l'espèce, dans l'en-tête de la carte
       description: { type: 'texte', libelle: 'Description de la créature' },
+      // R421 : valeurs typées qui font foi pour leur rubrique quand la carte les a ; refusées si la carte les écrit par échelle (texte) ; santé, chakra et barrière
+      // vont ensemble (CHECK du schéma : une valeur nouvelle sur une carte sans valeurs est refusée)
+      sante: { type: 'entier', libelle: 'Santé', min: 0, requis: true },
+      chakra: { type: 'entier', libelle: 'Chakra', min: 0, requis: true },
+      barriere: { type: 'entier', libelle: 'Barrière', min: 0, requis: true },
+      vitesse_sol: { type: 'entier', libelle: 'Vitesse au sol', min: 0, requis: true },
+      vitesse_nage: { type: 'entier', libelle: 'Vitesse de nage', min: 0, requis: true },
       ...COLONNES_DU_PORTRAIT,
+    },
+  },
+  // une des six caractéristiques F.P.V.S.I.A. d'une carte (R421) : la valeur se modifie quand la carte les écrit toutes ; la ligne vient du texte de la rubrique
+  monstre_caracteristique: {
+    libelle: 'Caractéristique de la carte',
+    colonnes: {
+      valeur: { type: 'entier', libelle: 'Valeur', min: 0, requis: true },
     },
   },
   // la rubrique « Capacité(s) » n'est qu'un repère (texte vide, décision R66) : ses capacités sont les trois tables suivantes
@@ -438,8 +439,7 @@ export const TABLES = {
   // changer le nom et leur dés, ou même de créer un nouvel onglet ») : le nom, le dé (forme contrôlée : DE_DE_FAMILLE) et l'en-tête de la colonne de coût
   // (un des trois de la base : COUTS_DE_FAMILLE). Le service en refait le bandeau écrit (`libelle_brut` : « NOM - dé » et la note gardée), la section du
   // corps de la page (lib/corps-armes.mjs) et refuse ce qui changerait une source de maîtrise d'arme (serveur/edition-armes.mjs). Hors du modèle : la
-  // catégorie (posée à la création, jamais changée : R159), le nom de lecture (figé, migration 0077), le type élémentaire (`type_elementaire_id`, jamais
-  // modifié : décision R167, migration 0081), `maitrisable` et l'ordre. ARME DE MONSTRES ne se modifie pas (R45).
+  // catégorie (posée à la création, jamais changée : R159), le nom de lecture (figé, migration 0077), `maitrisable` et l'ordre. ARME DE MONSTRES ne se modifie pas (R45).
   arme_famille: {
     libelle: 'Famille d’armes',
     colonnes: {
@@ -609,6 +609,303 @@ export const TABLES = {
       force_brut: { type: 'ligne', libelle: 'Force (« 1 de Force minimum »)', requis: true },
     },
   },
+  // Les vocabulaires simples des règles (R367 : « Toutes celles que le site ne laisse pas modifier doivent le devenir ») : le texte seulement, jamais
+  // l'identifiant, l'ordre, le rang ni le jet (ni création ni suppression). Les pages les lisent dans les tables, hors deux corps fabriqués : le niveau d'alchimie
+  // (corps des potions) et la catégorie de classe (corps des classes) y suivent (serveur/edition-consommables.mjs, serveur/edition.mjs#CATEGORIE_DE_CLASSE) ;
+  // la note de la catégorie et son AM de base restent figés (texte de la source dont l'AM est tiré, fiche-regles.mjs)
+  type_don: {
+    libelle: 'Type de don',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      definition: { type: 'texte', libelle: 'Définition', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  echelle_relation: {
+    libelle: 'Niveau de relation',
+    colonnes: {
+      libelle: { type: 'ligne', libelle: 'Libellé', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  accessoire_emplacement: {
+    libelle: 'Emplacement d’accessoire',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  niveau_alchimie: {
+    libelle: 'Niveau d’alchimie',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  categorie_classe: {
+    libelle: 'Catégorie de classe',
+    colonnes: {
+      libelle: { type: 'ligne', libelle: 'Libellé', requis: true },
+    },
+  },
+  legende_sort: {
+    libelle: 'Code de la légende des sorts',
+    colonnes: {
+      libelle: { type: 'ligne', libelle: 'Libellé', requis: true },
+      description: { type: 'texte', libelle: 'Description' },
+    },
+  },
+  // Deuxième lot de R367 (chantier 14) : le texte libre seulement, rendu par les pages depuis les tables (aucun corps fabriqué ne le recopie). Restent
+  // figés : identifiants, ordres, nombres et les textes « bruts » dont une colonne ou une sous-table est tirée (incubation et méthodes d'une maladie,
+  // effets d'un familier, surface, matériaux et prix d'un bâtiment, effet d'une machine de guerre, niveau et ingrédients d'une fiole, plage d'une
+  // propriété d'accessoire), le libellé de fiche d'une posture et la nature d'une maladie (catégories) ; le nom d'une caractéristique, d'une compétence,
+  // d'un dieu, d'une posture (« (Posture Offensif) » d'un don : lib/critique-texte.mjs, R180) et d'une invocation (mots-clés ancrés, R309 (9), ou noms reconnus dans les textes des règles) et celui d'un objet de départ (sa clé
+  // `nom_cle` reconnaît l'objet dans l'inventaire écrit d'une classe, R376). La clé `nom_cle` d'une maladie ou d'un familier suit son nom (recalculée)
+  meteo: {
+    libelle: 'Météo',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  posture: {
+    libelle: 'Posture',
+    colonnes: {
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  maladie: {
+    libelle: 'Maladie',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      effets: { type: 'texte', libelle: 'Effets' },
+      temps_soin_brut: { type: 'ligne', libelle: 'Temps de soin' },
+      conseil: { type: 'texte', libelle: 'Conseil' },
+      description: { type: 'texte', libelle: 'Description' },
+      race_plus_sensible: { type: 'ligne', libelle: 'Race plus sensible' },
+      race_resistante: { type: 'ligne', libelle: 'Race résistante' },
+      race_immunisee: { type: 'ligne', libelle: 'Race immunisée' },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  familier: {
+    libelle: 'Familier',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  batiment: {
+    libelle: 'Bâtiment',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  machine_guerre: {
+    libelle: 'Machine de guerre',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  fiole_verre: {
+    libelle: 'Fiole de verre',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  accessoire_propriete: {
+    libelle: 'Propriété d’accessoire',
+    colonnes: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  regle_magie: {
+    libelle: 'Règle de magie',
+    colonnes: {
+      titre: { type: 'ligne', libelle: 'Titre', requis: true },
+      texte: { type: 'texte', libelle: 'Texte', requis: true },
+    },
+  },
+  competence: {
+    libelle: 'Compétence',
+    colonnes: {
+      description: { type: 'texte', libelle: 'Description' },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  caracteristique: {
+    libelle: 'Caractéristique',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  dieu: {
+    libelle: 'Dieu',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  invocation: {
+    libelle: 'Invocation',
+    colonnes: {
+      texte_general: { type: 'texte', libelle: 'Texte général' },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  objet_depart: {
+    libelle: 'Objet de départ',
+    colonnes: {
+      description: { type: 'texte', libelle: 'Description', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  // Troisième lot de R367 (chantier 14) : les valeurs chiffrées que le moteur de la fiche lit (lib/valeurs-du-moteur.mjs : leurs bornes, leurs cohérences et
+  // les écritures « brutes » qu'on en tire ; serveur/edition-valeurs-du-moteur.mjs : le contrôle de fin de lot). Le moteur relit la base vivante (vues, service) et
+  // le navigateur la route GET /api/fiche/regles/ ; sur un site sans service, il garde /fiche/regles.json jusqu'à la reconstruction. Ni création ni suppression.
+  // Restent figés : les identifiants et clés (niveau, regle + niveau_min, id, agilite, de_min), `libelle`, `ordre`, la nature, la page et l'unité d'une
+  // constante, la formule et la condition d'un seuil, les plages du dé d'entraînement (1 à 100 sans trou), la ligne « raté » et `dons_brut` (cellule du guide
+  // telle qu'écrite, que plus rien ne lit : la valeur est tirée des colonnes typées)
+  niveau_global: {
+    libelle: 'Niveau global',
+    colonnes: {
+      xp_min: { type: 'entier', libelle: 'XP nécessaire', requis: true, min: 0 },
+      points_competences: { type: 'entier', libelle: 'Points de compétences', min: 1 },
+      points_attributs: { type: 'entier', libelle: 'Points d’attributs à répartir', min: 1 },
+      caracteristiques_a_repartir: { type: 'entier', libelle: 'Caractéristiques à répartir', min: 1 },
+      maximum_naturel_bonus: { type: 'entier', libelle: 'Bonus de maximum naturel', min: 1 },
+      niveaux_classe: { type: 'entier', libelle: 'Niveaux de classe', min: 1 },
+      niveaux_maitrise: { type: 'entier', libelle: 'Niveaux de maîtrise pour un sort', min: 1 },
+      puissance_magique: { type: 'entier', libelle: 'Puissance magique obtenue', min: 1, max: 5 },
+      puissance_magique_note: { type: 'ligne', libelle: 'Note de la puissance magique' },
+      de_attributs_bonus: { type: 'ligne', libelle: 'Dé bonus (tel qu’écrit)' },
+      de_attributs_min: { type: 'entier', libelle: 'Minimum du dé bonus', min: 1 },
+      de_attributs_max: { type: 'entier', libelle: 'Maximum du dé bonus', min: 1 },
+    },
+  },
+  seuil_niveau: {
+    libelle: 'Seuil par niveau',
+    colonnes: {
+      valeur: { type: 'entier', libelle: 'Valeur', requis: true, min: 0 },
+      libelle: { type: 'ligne', libelle: 'Libellé', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  regle_constante: {
+    libelle: 'Constante de règle',
+    colonnes: {
+      valeur: { type: 'entier', libelle: 'Valeur', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  entrainement_palier: {
+    libelle: 'Palier d’entraînement',
+    colonnes: {
+      bonus_acquis_pct: { type: 'entier', libelle: 'Bonus d’Acquis (%)', requis: true, min: 1 },
+    },
+  },
+  initiative_agilite: {
+    libelle: 'Bonus d’initiative',
+    colonnes: {
+      bonus: { type: 'entier', libelle: 'Bonus', requis: true },
+      note: { type: 'ligne', libelle: 'Note' },
+    },
+  },
+  resistance_palier: {
+    libelle: 'Palier de résistance',
+    colonnes: {
+      valeur_min: { type: 'entier', libelle: 'Somme des crans minimale' },
+      valeur_max: { type: 'entier', libelle: 'Somme des crans maximale' },
+      multiplicateur: { type: 'reel', libelle: 'Multiplicateur des dégâts subis', requis: true, min: 0 },
+      effet_brut: { type: 'ligne', libelle: 'Effet (tel qu’écrit)', requis: true },
+    },
+  },
+  // Quatrième lot de R367 (chantier 14) : la remarque libre de onze ressources, et le texte des règles du bestiaire, lu dans sa table (le glossaire du butin reste figé : le texte d'un fruit donne son élément à une case de butin, lib/monstre-champs.mjs#objetDuButin). Aucun corps de page ne recopie ces colonnes : le service n'a rien à recalculer. Restent figés : identifiants, noms (clés de rapprochement),
+  // textes bruts dont une colonne est tirée, nombres, et les lignes dont le corps d'une page est la copie (armes de monstres, armes et armures élémentaires, créatures,
+  // effets d'accessoire, texte des capacités communes d'invocation, texte des modes, descriptif des ethnies : leur texte se modifie par la page ou reste en lecture seule)
+  ethnie: {
+    libelle: 'Ethnie',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  mode_texte: {
+    libelle: 'Texte d’explication des modes',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  mode_super_objet: {
+    libelle: 'Objet du Mode Super',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  invocation_bloc: {
+    libelle: 'Bloc d’invocation',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  invocation_capacite_commune: {
+    libelle: 'Capacité commune d’invocation',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  creature_attaque: {
+    libelle: 'Attaque de créature invoquée',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  creature_capacite: {
+    libelle: 'Capacité de créature invoquée',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  arme_type: {
+    libelle: 'Type d’arme',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  // l'effet d'un niveau (R367 : « Effet » du tableau des bâtons de la page Ceinture) se modifie ; le service suit la case de la page « Bâton magique »
+  // (section « Bonus passifs », serveur/edition-composants.mjs) ; ni création ni suppression
+  baton_magique: {
+    libelle: 'Bâton magique',
+    colonnes: {
+      bonus_brut: { type: 'texte', libelle: 'Effet', requis: true },
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  affinite: {
+    libelle: 'Affinité',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  recette: {
+    libelle: 'Recette',
+    colonnes: {
+      remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  monstre_regle: {
+    libelle: 'Règle du bestiaire',
+    colonnes: {
+      texte: { type: 'texte', libelle: 'Texte', requis: true },
+    },
+  },
   // Chronologie (migration 0043, demande du propriétaire : « que la page puisse être modifiée […] supprimer une page, ou en créer une nouvelle, lui attribuant
   // une date ») : la date (époque, année, année de fin), le titre, la portée et le lieu d'un Impact (serveur/edition-chronologie.mjs) ; les blocs de
   // description (« Description » : le texte, « Lien » : la page du wiki) ; les catégories d'un événement ont leur opération (`categories`)
@@ -722,12 +1019,17 @@ export const TABLES = {
       icone: { type: 'choix', libelle: 'Icône', liste: 'icones' },
     },
   },
-  // Les onglets eux-mêmes (regles_onglet) : l'ordre et la page d'ouverture sont fixes (réponse « Non, fixe », R184), seul le TITRE se modifie (R319 (5),
-  // réponse « Ouvrir le titre, adresses renommées » du 2026-11-27, qui remplace « Non, fixe » pour lui seul : serveur/edition-plan.mjs#domainesDuPlan
-  // `onglet`). L'adresse d'un onglet (`regles/<id>/`) ne suit pas son titre dans ce lot (un lot à part) ; ni création ni suppression d'onglet.
+  // Les onglets eux-mêmes (regles_onglet) : le TITRE (R319 (5), réponse « Ouvrir le titre, adresses renommées » du 2026-11-27), l'ORDRE et la PAGE
+  // D'OUVERTURE (R385, qui remplace « Non, fixe » de R184 et R319 (5) : serveur/edition-plan.mjs#domainesDuPlan `onglet`, contrôlés à la fin de l'écriture
+  // par verifierLesOnglets) ; l'identifiant ne change jamais. Un onglet se crée (ENTITES.onglet_des_regles), il ne se supprime pas (hors l'annulation du lot qui l'a créé). L'adresse d'un onglet
+  // (`regles/<id>/`) ne suit pas son titre dans ce lot (un lot à part).
   regles_onglet: {
     libelle: 'Onglet des Règles',
-    colonnes: { titre: { type: 'ligne', libelle: 'Titre', requis: true } },
+    colonnes: {
+      titre: { type: 'ligne', libelle: 'Titre', requis: true },
+      ordre: { type: 'entier', libelle: 'Place parmi les onglets', requis: true, min: 1 },
+      ouverture_page_id: { type: 'ligne', libelle: 'Page d’ouverture', requis: true },
+    },
   },
   // Le menu latéral d'un onglet des Règles (migration 0091, R184, R185 ; lot de l'édition des menus, demandes du propriétaire « changer l'ordre des menu
   // latéraux (par un glisser déposer) », « Oui, par une liste ») : l'onglet d'une page (une liste « Onglet » : la page passe en fin du menu de l'autre
@@ -742,15 +1044,13 @@ export const TABLES = {
   },
 };
 
-/** Première source des pages du Codex (tools/docs/codex.py, docs/codex.md). */
-const SOURCE_DU_CODEX = 'Google Doc « CODEX Maverick »';
 /**
  * Une page dont le titre et le texte se modifient (lignes `page` de TABLES) : une page du guide, ou une page du Codex (demande du propriétaire :
- * « Exactement comme pour les pages des règles les pages du codex doivent pouvoir être modifiées aussi ») = type `lore` tiré du Google Doc « CODEX
- * Maverick » (première source) ; pas la description des relations entre les peuples (lore aussi, mais tirée du classeur des races). Les autres pages
- * suivent leurs tables.
+ * « Exactement comme pour les pages des règles les pages du codex doivent pouvoir être modifiées aussi ») = type `lore`, y compris la description des
+ * relations entre les peuples, tirée du classeur des races (R369 : elle se modifie comme une page du Codex). La frontière est le type : plus la
+ * provenance `page.source_ref` ni la première source (les anciens appels passent encore un second argument, ignoré). Les autres pages suivent leurs tables.
  */
-export const texteDePageModifiable = (type, premiereSource) => type === 'guide' || (type === 'lore' && premiereSource === SOURCE_DU_CODEX);
+export const texteDePageModifiable = (type) => type === 'guide' || type === 'lore';
 
 /**
  * Entités qu'une page peut créer ou supprimer (`suppression`), avec les champs demandés à la création (`champs`, même format que les colonnes de
@@ -773,6 +1073,18 @@ const CHAMP_DE_LA_MAGIE_D_UN_DON_VARIABLE = Object.freeze({
   type: 'choix', libelle: 'Magie liée (don « Variable »)', choix: MAGIES_D_UN_DON_VARIABLE,
   aide: 'Seulement pour un don de type « Variable », et alors obligatoire à sa création ou quand son type y passe : la liste de ses dons est celle de cette magie du personnage (R181).',
 });
+/**
+ * Les champs du modèle qui ne sont plus des colonnes de leur table : la vue les rend d'après des lignes typées, le service les découpe vers elles (0168, R366 :
+ * `classe.maitrise_arme`, `maitrise_armure`, `inventaire_depart`, lus sur `v_classe_depart`). Ni stockés ni journalisés sur la ligne ; les lignes typées le sont.
+ */
+export const COLONNES_VIRTUELLES = Object.freeze({
+  classe: Object.freeze(['maitrise_arme', 'maitrise_armure', 'inventaire_depart']),
+  // 0170 (R377) : le type et l'alignement d'une espèce sont des clés vers leurs vocabulaires ; le champ garde l'écriture d'origine (serveur/edition-bestiaire.mjs#MONSTRE_ESPECE)
+  monstre_espece: Object.freeze(['type_brut', 'alignement_brut']),
+  // 0176 (R366) : le type et l'affinité écrits d'un ingrédient se lisent sur v_ingredient_alchimie ; la saisie écrit type, majeur et affinite_id (serveur/edition-composants.mjs)
+  ingredient_alchimie: Object.freeze(['type_brut', 'affinite_brut']),
+});
+
 /**
  * Les clés qu'une opération « modifier » accepte dans ses `valeurs` en plus des colonnes de TABLES : elles ne s'écrivent pas dans la ligne, le domaine du
  * service les lit (serveur/edition.mjs#modifier). `capacite.magie` : la magie que vise un don dont le type passe à « Variable » (décision R181 ; réponse
@@ -850,7 +1162,7 @@ export const ENTITES = {
     nouveau: 'Nouvelle espèce',
     suppression: true,
     // son groupe (décision R64 : un nouvel Ottar rejoint « Ottar ») : seulement à la création, l'appartenance ne se modifie pas ensuite
-    champs: { ...champsDe('monstre_espece', ['nom', 'ep_brut', 'description', 'lieu_brut']), groupe_id: { type: 'choix', libelle: 'Rangée sous l’espèce (groupe, facultatif)', liste: 'groupesDeMonstres' } },
+    champs: { ...champsDe('monstre_espece', ['nom', 'ep_brut', 'type_brut', 'alignement_brut', 'description', 'lieu_brut']), groupe_id: { type: 'choix', libelle: 'Rangée sous l’espèce (groupe, facultatif)', liste: 'groupesDeMonstres' } },
   },
   monstre: {
     table: 'monstre',
@@ -858,7 +1170,7 @@ export const ENTITES = {
     suppression: true,
     champs: {
       espece_id: { type: 'choix', libelle: 'Espèce', requis: true, liste: 'especesDeMonstres' },
-      ...champsDe('monstre', ['nom', 'echelle_brut', 'categorie', 'type_brut', 'alignement_brut']),
+      ...champsDe('monstre', ['nom', 'categorie']),
     },
   },
   // une capacité de monstre commune (décision R66) : identifiant tiré du nom une fois, puis figé et jamais réutilisé ; supprimée seulement quand plus
@@ -897,7 +1209,7 @@ export const ENTITES = {
   },
   // une famille d'armes (un onglet de la page des armes, décision R159) : nom, dé, catégorie (contact ou distance, jamais changée ensuite) et en-tête de
   // coût ; identifiant tiré du nom une fois, puis figé ; à la fin des familles, maîtrisable, son nom de lecture celui de sa création (migration 0077),
-  // sans arme élémentaire (type_elementaire_id NULL : décision R167).
+  // sans arme élémentaire (R401 : les 42 armes élémentaires sont issues d'armes de base du catalogue).
   // Pas de suppression (les fiches et les sources de maîtrise la citeraient).
   arme_famille: {
     table: 'arme_famille',
@@ -1095,6 +1407,21 @@ export const ENTITES = {
       bientot: { type: 'ligne', libelle: 'Entrée « bientôt » remplie (vide : en fin de menu)' },
     },
   },
+  // un onglet des Règles (R385 : la demande du propriétaire du 2026-12-14, « Le parcours du joueur ») : l'identifiant, figé, se voit dans l'adresse
+  // /regles/<id>/ (minuscules, chiffres, tirets ; ni un autre onglet, ni un nom réservé, ni l'adresse d'une page), le titre, la place parmi les onglets et la
+  // page d'ouverture (une page des Règles, rangée dans l'onglet à la fin de l'écriture) ; pas de suppression depuis le site : serveur/edition-plan.mjs
+  onglet_des_regles: {
+    table: 'regles_onglet',
+    libelle: 'onglet des Règles',
+    nouveau: 'Nouvel onglet des Règles',
+    suppression: true, // refusée depuis le site ; seule l'annulation du lot qui l'a créé le retire (serveur/edition-plan.mjs#onglet.supprimer)
+    champs: {
+      id: { type: 'ligne', libelle: 'Identifiant (figé, dans l’adresse)', requis: true },
+      titre: { type: 'ligne', libelle: 'Titre', requis: true },
+      ordre: { type: 'entier', libelle: 'Place parmi les onglets', requis: true, min: 1 },
+      ouverture_page_id: { type: 'ligne', libelle: 'Page d’ouverture', requis: true },
+    },
+  },
   // un don de classe (« capacité », D11) : sa place vient du bouton (classe, spécialité, ou le don `avec` dont il devient une option : même ligne, même
   // niveau, même spécialité) ; sans `avec`, une nouvelle ligne à la fin de son niveau (lib/dons-edition.mjs#placeNouvelleLigne). `specialite_id` et
   // `avec` acceptent « @i » : la spécialité ou le don créé par l'opération i du même lot.
@@ -1156,7 +1483,8 @@ export function valeurDuChamp(champ, brute, nom = champ.libelle) {
       if (champ.requis) throw new ErreurValeur(`« ${nom} » : valeur obligatoire`);
       return null;
     }
-    if (typeof brute !== 'string' || brute.length > (champ.max ?? PORTRAIT_MAX)) throw new ErreurValeur(`« ${nom} » : image trop lourde (${champ.max ?? PORTRAIT_MAX} caractères au plus)`);
+    const plafond = Math.min(champ.max ?? PORTRAIT_MAX, limiteDePortrait()); // R363 : le réglage de la page Paramètres, lu à chaque écriture
+    if (typeof brute !== 'string' || brute.length > plafond) throw new ErreurValeur(`« ${nom} » : image trop lourde (${plafond} caractères au plus)`);
     // une image que la page écrit : un base64 complet, et un en-tête dont on lit les dimensions (le cadrage et le build en ont besoin)
     if (!estUnPortrait(brute) || !dimensionsDuPortrait(brute)) throw new ErreurValeur(`« ${nom} » : image attendue (data URL WebP, JPEG ou PNG)`);
     return brute;
@@ -1231,9 +1559,9 @@ export function ligneSansImage(table, ligne) {
 }
 
 /**
- * `avant` / `apres` d'une modification du journal (JSON) versés dans historique_modification (scripts/db-appliquer-edition.mjs, mise-a-jour-regles.mjs) :
+ * `avant` / `apres` d'une modification du journal (JSON) versés dans historique_modification (serveur/historique.mjs) :
  * une image y devient son résumé (« image 3f2a9c01 (84 Ko) », lib/portrait.mjs#resumeDuPortrait) — l'historique dit qu'elle a changé sans la recopier
- * dans data/rows (la ligne de la table garde l'image elle-même).
+ * (la ligne de la table garde l'image elle-même).
  */
 export function journalSansImage(table, json) {
   const colonnes = colonnesImage(table);
@@ -1283,6 +1611,30 @@ export const sansChoixPossible = (champs) => champs.some((c) => c.type === 'choi
 
 /** Fiches nommées une à une dans l'annonce d'un lot, au plus (les autres sont comptées). */
 const FICHES_ANNONCEES = 5;
+
+/** Pages nommées une à une dans la confirmation d'une suppression forcée, au plus (les autres sont comptées). */
+const PAGES_ANNONCEES = 6;
+
+/**
+ * La confirmation, AVANT l'envoi, de la suppression forcée d'un mot-clé dont l'adresse mène à une page (décision R424 ; `emporte` : le champ du même nom de
+ * GET /api/edition/mots-cles/, serveur/edition.mjs#emporteDesForcages, { pages: [{ id, titre }], lignes: [{ table, n }], fiches: [{ fiche, retraits }] }) :
+ * '' si rien n'est emporté ; sinon la page, ce qui part avec elle, puis les fiches de personnage touchées et ce que chacune perd (comme annonceDesFiches).
+ * « La page « Elfes » sera supprimée avec ce qui en dépend : 3 pages (Elfes, Elfe noir, …), 14 lignes en base. Fiches touchées (une note datée le rappellera
+ * dans chacune) — Aldric : la race « Elfes » ; fiche de joueur n° 1 : la classe « Mage ». »
+ */
+export function annonceDeLaSuppressionForcee(emporte) {
+  if (!emporte || !Array.isArray(emporte.pages) || !emporte.pages.length) return '';
+  const pages = emporte.pages.map((p) => p.titre ?? p.id);
+  const nombre = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`;
+  const lignes = (emporte.lignes ?? []).reduce((total, l) => total + l.n, 0);
+  const nommees = pages.slice(0, PAGES_ANNONCEES).join(', ') + (pages.length > PAGES_ANNONCEES ? ` et ${pages.length - PAGES_ANNONCEES} autre(s)` : '');
+  const tete = `La page « ${emporte.page?.titre ?? pages.at(-1)} » sera supprimée avec ce qui en dépend : ${nombre(pages.length, 'page', 'pages')} (${nommees}), ${nombre(lignes, 'ligne', 'lignes')} en base.`;
+  const fiches = Array.isArray(emporte.fiches) ? emporte.fiches : [];
+  if (!fiches.length) return `${tete} Aucune fiche de personnage n’est touchée.`;
+  const detail = fiches.slice(0, FICHES_ANNONCEES).map((f) => `${f.fiche} : ${(f.retraits ?? []).join(', ')}`).join(' ; ');
+  return `${tete} ${fiches.length === 1 ? '1 fiche de personnage est touchée (une note datée le rappellera)' : `${fiches.length} fiches de personnage sont touchées (une note datée le rappellera dans chacune)`}`
+    + ` — ${detail}${fiches.length > FICHES_ANNONCEES ? ` et ${fiches.length - FICHES_ANNONCEES} autre(s)` : ''}.`;
+}
 
 /**
  * L'annonce, après un lot, des fiches de personnage dont il a retiré un élément supprimé (décision R42 ; réponse `fiches` de POST /api/edition/, au

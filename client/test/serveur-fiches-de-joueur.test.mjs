@@ -83,17 +83,27 @@ test('R318 : la liste montre les prétirés, plus ce que v_personnage_visible ou
   for (const p of liste) for (const cle of ['nom', 'portrait', 'classes', 'niveau_global', 'anomalies', 'cree_le', 'modifie_le']) assert.ok(cle in p, `${p.id} : ${cle}`);
 });
 
-test('R307 : sans session le prétiré se lit et s’écrit comme avant (production, aucune porte) ; la clé de lecture du site de dev ne donne que les prétirés, jamais une fiche de joueur', (t) => {
+test('R355 : le prétiré se lit sans session mais ne se crée, ne se modifie et ne se supprime que d’un Créateur (production comme site de dev) ; la clé de lecture du site de dev ne donne que les prétirés, jamais une fiche de joueur', (t) => {
   const m = monde(t);
   const { pretire, at } = m.f;
   assert.equal(m.appel('GET', `${ADRESSE}${pretire}/`).statut, 200);
-  const creation = m.appel('POST', ADRESSE, { corps: { nom: 'Nouveau' } });
+  // sans session, Observateur, Joueur et MJ : 403 (une écriture de prétiré ne leur est pas ouverte), rien ne change
+  for (const de of ['rien', 'obs', 'a', 'mj']) {
+    assert.equal(m.appel('POST', ADRESSE, { de, corps: { nom: 'Nouveau' } }).statut, 403, `POST ${de}`);
+    assert.equal(m.appel('PUT', `${ADRESSE}${pretire}/`, { de, corps: { version: m.version(pretire), nom: 'Pris' } }).statut, 403, `PUT ${de}`);
+    assert.equal(m.appel('DELETE', `${ADRESSE}${pretire}/`, { de, corps: { version: m.version(pretire) } }).statut, 403, `DELETE ${de}`);
+  }
+  assert.notEqual(m.ligne(pretire).nom, 'Pris');
+  const lu = m.appel('GET', `${ADRESSE}${pretire}/`, { de: 'a' });
+  assert.equal(lu.corps.peut_ecrire, false, 'un Joueur voit le prétiré sans pouvoir l’écrire (il le copie)');
+  // le Créateur crée, modifie, supprime
+  const creation = m.appel('POST', ADRESSE, { de: 'createur', corps: { nom: 'Nouveau' } });
   assert.equal(creation.statut, 201);
   const id = creation.corps.personnage.id;
   assert.deepEqual([creation.corps.proprietaire, creation.corps.a_moi, creation.corps.peut_ecrire], [null, false, true]);
-  assert.equal(m.appel('PUT', `${ADRESSE}${id}/`, { corps: { version: creation.corps.personnage.version, nom: 'Renommé' } }).statut, 200);
+  assert.equal(m.appel('PUT', `${ADRESSE}${id}/`, { de: 'createur', corps: { version: creation.corps.personnage.version, nom: 'Renommé' } }).statut, 200);
   assert.equal(m.ligne(id).nom, 'Renommé');
-  assert.equal(m.appel('DELETE', `${ADRESSE}${id}/`, { corps: { version: m.version(id) } }).statut, 200);
+  assert.equal(m.appel('DELETE', `${ADRESSE}${id}/`, { de: 'createur', corps: { version: m.version(id) } }).statut, 200);
   // une fiche de joueur, même « tous », n'existe pas sans session
   assert.equal(m.appel('GET', `${ADRESSE}${at}/`).statut, 404);
 
@@ -107,7 +117,7 @@ test('R307 : sans session le prétiré se lit et s’écrit comme avant (product
 test('R318 : une fiche de joueur non vue répond 404 comme une fiche inconnue (fiche et portrait), sans dire qu’elle existe ; vue, elle porte son propriétaire, « à moi » et « je peux l’écrire »', (t) => {
   const m = monde(t);
   const { ap, at } = m.f;
-  m.db.prepare('UPDATE personnage SET portrait = ? WHERE id = ?').run(IMAGES.webp, ap);
+  m.db.prepare('INSERT OR REPLACE INTO personnage_portrait (personnage_id, image) VALUES (?, ?)').run(ap, IMAGES.webp);
   const inconnue = m.appel('GET', `${ADRESSE}fiche-inconnue/`, { de: 'b' });
   assert.equal(inconnue.statut, 404);
   for (const de of ['rien', 'obs', 'b', 'mj']) {
@@ -121,16 +131,16 @@ test('R318 : une fiche de joueur non vue répond 404 comme une fiche inconnue (f
     assert.equal(portrait.statut, 200, de);
     assert.ok(portrait.brut.length > 0);
   }
-  // une fiche « tous » : vue d'un Joueur et d'un MJ, écrite de son seul propriétaire et d'un Créateur
+  // une fiche « tous » : vue d'un Joueur, d'un MJ et d'un Créateur, écrite de son seul propriétaire (R351)
   const droits = (de) => { const c = m.appel('GET', `${ADRESSE}${at}/`, { de }).corps; return [c.proprietaire, c.a_moi, c.peut_ecrire]; };
   assert.deepEqual(droits('a'), [{ id: 'u-a', nom_affichage: 'Alice' }, true, true]);
   assert.deepEqual(droits('b'), [{ id: 'u-a', nom_affichage: 'Alice' }, false, false]);
   assert.deepEqual(droits('mj'), [{ id: 'u-a', nom_affichage: 'Alice' }, false, false]);
-  assert.deepEqual(droits('createur'), [{ id: 'u-a', nom_affichage: 'Alice' }, false, true]);
+  assert.deepEqual(droits('createur'), [{ id: 'u-a', nom_affichage: 'Alice' }, false, false]);
   assert.equal(m.appel('GET', `${ADRESSE}${at}/`, { de: 'rien' }).statut, 404);
 });
 
-test('R318 : écrire une fiche de joueur (PUT, DELETE) demande son propriétaire ou un Créateur — 403 si elle se voit sans être à soi, 404 si elle n’est pas vue — ; un PUT ne change ni nature, ni propriétaire, ni visibilité', (t) => {
+test('R318, R351 : écrire une fiche de joueur (PUT, DELETE) demande son propriétaire, un Créateur non plus — 403 si elle se voit sans être à soi, 404 si elle n’est pas vue — ; un PUT ne change ni nature, ni propriétaire, ni visibilité', (t) => {
   const m = monde(t);
   const { at, ap, bt } = m.f;
   const modifier = (de, id, extra = {}) => m.appel('PUT', `${ADRESSE}${id}/`, { de, corps: { version: m.version(id), nom: `Par ${de}`, ...extra } });
@@ -143,7 +153,7 @@ test('R318 : écrire une fiche de joueur (PUT, DELETE) demande son propriétaire
   assert.deepEqual(m.appel('GET', `${ADRESSE}${at}/`, { de: 'a' }).corps, r.corps, 'relue à l’identique');
 
   // une fiche vue sans être à soi : 403, rien n'est écrit ; une fiche non vue : 404
-  for (const de of ['b', 'mj']) {
+  for (const de of ['b', 'mj', 'createur']) {
     assert.equal(modifier(de, at).statut, 403, `${de} sur une fiche « tous »`);
     assert.equal(m.appel('DELETE', `${ADRESSE}${at}/`, { de, corps: { version: m.version(at) } }).statut, 403, `${de} supprime une fiche « tous »`);
   }
@@ -155,23 +165,30 @@ test('R318 : écrire une fiche de joueur (PUT, DELETE) demande son propriétaire
   assert.equal(m.ligne(at).nom, 'Par a');
   assert.equal(m.ligne(ap).nom, 'Alice privée');
 
-  // un Créateur écrit toutes les fiches, y compris une fiche privée d'un joueur
-  assert.equal(modifier('createur', ap).statut, 200);
-  assert.deepEqual(m.ligne(ap), { nature: 'joueur', proprietaire_id: 'u-a', visibilite: 'privee', nom: 'Par createur' });
+  // R351 : un Créateur voit une fiche privée d'un joueur sans la modifier ni la supprimer ; le message le dit
+  const refus = modifier('createur', ap);
+  assert.equal(refus.statut, 403);
+  assert.match(refus.corps.erreur, /seul le joueur qui l’a créée la modifie/);
+  assert.equal(m.appel('DELETE', `${ADRESSE}${ap}/`, { de: 'createur', corps: { version: m.version(ap) } }).statut, 403);
+  assert.deepEqual(m.ligne(ap), { nature: 'joueur', proprietaire_id: 'u-a', visibilite: 'privee', nom: 'Alice privée' });
+  // le prétiré ne se modifie que d'un Créateur (R355), pas d'un Joueur
+  assert.equal(modifier('createur', m.f.pretire).statut, 200);
+  assert.equal(modifier('a', m.f.pretire).statut, 403);
 
   // suppression : la version lue est exigée (409), puis la fiche et ses lignes partent
   assert.equal(m.appel('DELETE', `${ADRESSE}${at}/`, { de: 'a', corps: { version: 'ancienne' } }).statut, 409);
   assert.equal(m.appel('DELETE', `${ADRESSE}${at}/`, { de: 'a', corps: { version: m.version(at) } }).statut, 200);
   assert.equal(m.db.prepare('SELECT count(*) AS n FROM personnage WHERE id = ?').get(at).n, 0);
-  assert.equal(m.appel('DELETE', `${ADRESSE}${bt}/`, { de: 'createur', corps: { version: m.version(bt) } }).statut, 200);
+  assert.equal(m.appel('DELETE', `${ADRESSE}${bt}/`, { de: 'b', corps: { version: m.version(bt) } }).statut, 200);
   // le journal dit la nature, jamais le nom du joueur
   assert.ok(m.journal.some((l) => l.includes(`de la fiche de joueur ${at}`)), m.journal.join('\n'));
   assert.ok(!m.journal.some((l) => /Alice|Bob/.test(l)));
 });
 
-test('R318 : POST crée toujours un prétiré (à personne, visible de tous), même d’une session et avec une nature, un propriétaire ou une visibilité dans le corps', (t) => {
+test('R318, R355 : POST crée toujours un prétiré (à personne, visible de tous), du Créateur seul, même avec une nature, un propriétaire ou une visibilité dans le corps', (t) => {
   const m = monde(t);
-  for (const de of ['a', 'createur']) {
+  assert.equal(m.appel('POST', ADRESSE, { de: 'a', corps: { nom: 'Neuf a', nature: 'joueur', proprietaire_id: 'u-a' } }).statut, 403);
+  for (const de of ['createur']) {
     const r = m.appel('POST', ADRESSE, { de, corps: { nom: `Neuf ${de}`, nature: 'joueur', proprietaire_id: 'u-a', visibilite: 'privee' } });
     assert.equal(r.statut, 201, JSON.stringify(r.corps));
     assert.deepEqual(m.ligne(r.corps.personnage.id), { nature: 'pretire', proprietaire_id: null, visibilite: 'tous', nom: `Neuf ${de}` }, de);
@@ -179,7 +196,7 @@ test('R318 : POST crée toujours un prétiré (à personne, visible de tous), m�
   }
 });
 
-test('R318 : le Créateur range une fiche à un compte (PUT …/proprietaire/) : elle devient une fiche de joueur, sa visibilité ne change pas ; compte inconnu 400, fiche inconnue 404 ; tout autre appelant 403', (t) => {
+test('R318, R351 : le Créateur range un prétiré à un compte (PUT …/proprietaire/) : il devient une fiche de joueur, sa visibilité ne change pas ; compte inconnu 400, fiche inconnue 404 ; tout autre appelant 403, et 403 sur la fiche d’un joueur', (t) => {
   const m = monde(t);
   const { pretire, ap } = m.f;
   const ranger = (de, id, corps) => m.appel('PUT', `${ADRESSE}${id}/proprietaire/`, { de, corps });
@@ -196,10 +213,15 @@ test('R318 : le Créateur range une fiche à un compte (PUT …/proprietaire/) :
   assert.ok(m.liste('a').includes(pretire) && m.liste('b').includes(pretire) && m.liste('mj').includes(pretire));
   assert.ok(!m.liste('rien').includes(pretire) && !m.liste('obs').includes(pretire), 'plus un prétiré : ni le visiteur ni l’Observateur ne le voient');
   assert.equal(m.appel('GET', `${ADRESSE}${pretire}/`, { de: 'a' }).corps.a_moi, true);
-  // la fiche d'un autre joueur, privée : elle change de main sans devenir visible
-  assert.equal(ranger('createur', ap, { utilisateur_id: 'u-b' }).statut, 200);
-  assert.deepEqual(m.ligne(ap), { nature: 'joueur', proprietaire_id: 'u-b', visibilite: 'privee', nom: 'Alice privée' });
-  assert.ok(!m.liste('a').includes(ap) && m.liste('b').includes(ap));
+  // R351 : la fiche d'un joueur ne change pas de main, ni vers un autre compte ni vers le Créateur (elle resterait à lui pour qu'il la modifie)
+  for (const vers of ['u-b', 'u-createur']) {
+    const r351 = ranger('createur', ap, { utilisateur_id: vers });
+    assert.equal(r351.statut, 403, vers);
+    assert.match(r351.corps.erreur, /Seul un prétiré ou une fiche détachée se range à un compte/);
+  }
+  assert.equal(ranger('createur', pretire, { utilisateur_id: 'u-b' }).statut, 403, 'un prétiré rangé est devenu la fiche d’un joueur');
+  assert.deepEqual(m.ligne(ap), { nature: 'joueur', proprietaire_id: 'u-a', visibilite: 'privee', nom: 'Alice privée' });
+  assert.ok(m.liste('a').includes(ap) && !m.liste('b').includes(ap));
 
   // refus : compte inconnu, corps sans compte, fiche inconnue ; rien n'est écrit
   const avant = m.ligne(m.f.bp);
@@ -212,7 +234,7 @@ test('R318 : le Créateur range une fiche à un compte (PUT …/proprietaire/) :
   assert.ok(!m.journal.some((l) => /Alice|Bob/.test(l)));
 });
 
-test('R318 : « Visible par » — le propriétaire ou un Créateur règle tous, mj, privée ; « MJ » n’est accessible qu’aux MJ (niveau MJ ou Créateur) ; refus d’une valeur inconnue et d’un prétiré', (t) => {
+test('R318, R351 : « Visible par » — le seul propriétaire règle tous, mj, privée (un Créateur non plus) ; « MJ » n’est accessible qu’aux MJ (niveau MJ ou Créateur) ; refus d’une valeur inconnue et d’un prétiré', (t) => {
   const m = monde(t);
   const { pretire, at, ap, am, bt } = m.f;
   const regler = (de, id, visibilite) => m.appel('PUT', `${ADRESSE}${id}/visibilite/`, { de, corps: { visibilite } });
@@ -234,9 +256,15 @@ test('R318 : « Visible par » — le propriétaire ou un Créateur règle tous,
   assert.equal(m.appel('PUT', `${ADRESSE}${mjFiche}/proprietaire/`, { de: 'createur', corps: { utilisateur_id: 'u-mj' } }).statut, 200);
   assert.equal(regler('mj', mjFiche, 'mj').statut, 200);
   assert.deepEqual([m.liste('mj').includes(mjFiche), m.liste('createur').includes(mjFiche), m.liste('a').includes(mjFiche), m.liste('rien').includes(mjFiche)], [true, true, false, false]);
-  assert.equal(regler('createur', bt, 'mj').statut, 200, 'un Créateur règle la fiche d’un joueur, « MJ » compris');
-  assert.equal(m.ligne(bt).visibilite, 'mj');
-  assert.equal(regler('createur', ap, 'privee').statut, 200);
+  // R351 : un Créateur ne règle pas la fiche d'un joueur
+  assert.equal(regler('createur', bt, 'mj').statut, 403, 'un Créateur ne règle pas la fiche d’un joueur');
+  assert.equal(m.ligne(bt).visibilite, 'tous');
+  assert.equal(regler('createur', ap, 'tous').statut, 403);
+  assert.equal(m.ligne(ap).visibilite, 'privee');
+  // un Créateur propriétaire règle sa propre fiche, « MJ » compris
+  const sienne = m.appel('POST', `${ADRESSE}?nature=joueur`, { de: 'createur', corps: { nom: 'À la Créatrice' } });
+  assert.equal(sienne.statut, 201, JSON.stringify(sienne.corps));
+  assert.equal(regler('createur', sienne.corps.personnage.id, 'mj').statut, 200);
 
   // ni le propriétaire d'une autre fiche, ni un MJ, ni un visiteur : 403 si la fiche se voit, 404 sinon
   assert.equal(regler('b', at, 'privee').statut, 403);
@@ -285,11 +313,13 @@ test('R318 : sur le site de dev, la porte reste celle d’avant (lecture : MJ ou
   }
   assert.deepEqual(['obs', 'a', 'rien'].map((de) => m.appel('GET', '/api/utilisateurs/', { de }).corps.acces), ['niveau', 'niveau', 'connexion']);
   assert.equal(m.appel('GET', '/api/utilisateurs/', { de: 'createur' }).statut, 200);
-  // le transfert et la visibilité sont des écritures : un Créateur à la porte
+  // le transfert est une écriture : un Créateur à la porte
   for (const de of ['cle', 'mj', 'a']) {
     assert.equal(m.appel('PUT', `${ADRESSE}${pretire}/proprietaire/`, { de, corps: { utilisateur_id: 'u-a' } }).corps.acces, de === 'cle' ? 'cle' : 'niveau', de);
-    assert.equal(m.appel('PUT', `${ADRESSE}${at}/visibilite/`, { de, corps: { visibilite: 'privee' } }).corps.acces, de === 'cle' ? 'cle' : 'niveau', de);
   }
+  // R430 : le « Visible par » passe la porte d'une session Joueur au moins (le service exige le propriétaire, R351), jamais d'une clé
+  assert.equal(m.appel('PUT', `${ADRESSE}${at}/visibilite/`, { de: 'cle', corps: { visibilite: 'privee' } }).corps.acces, 'cle');
+  for (const de of ['a', 'mj']) assert.equal(m.appel('PUT', `${ADRESSE}${at}/visibilite/`, { de, corps: { visibilite: m.ligne(at).visibilite } }).corps.acces, undefined, de);
   assert.equal(m.ligne(pretire).nature, 'pretire');
   assert.equal(m.appel('PUT', `${ADRESSE}${pretire}/proprietaire/`, { de: 'createur', corps: { utilisateur_id: 'u-a' } }).statut, 200);
   // lire : un MJ voit ce que la vue lui ouvre, la clé les prétirés seuls

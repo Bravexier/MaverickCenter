@@ -1,5 +1,6 @@
 // Décision R182 du propriétaire (2026-10-30), suite de R180 (réussite critique) : réponses à Q89, Q90 et Q91 (docs/sql/a-valider.md).
-// Migration data/migrations/0089-r182-critique-du-sort-prepare.sql :
+// Migration data/migrations/0089-r182-critique-du-sort-prepare.sql (la colonne est devenue personnage_sort_prepare.critique à la migration 0183 : la ligne de
+// cette table n'existe que pour le sort préparé, plus de contrainte « seulement sur le sort préparé ») :
 //   - personnage_sort.prepare_critique : le N de « Réussite critique : 1 à N (figée à la préparation) », de 1, le bas de la plage « 1 à N » (un
 //     accessoire maudit retire de la réussite critique, R180 et R54 : Concentration peut n'avoir que 1 à 4), à 15 (regle_constante
 //     'critique.plafond'), seulement sur le sort préparé, NULL tant qu'il n'est pas noté (Q91 : « c'est le critique au moment de la préparation qui
@@ -17,15 +18,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { cheminBase, ouvrirBase } from '../src/lib/donnees.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
-import { rejouerLaMigration } from './aide-migration-rejouee.mjs';
 import { texteDImport } from './aide-base-d-import.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
 
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
-
-const MIGRATION = '0089-r182-critique-du-sort-prepare.sql';
-const AVEC_PREPARE = 'personnage_sort_prepare_critique_avec_prepare';
 const BORNES = 'personnage_sort_prepare_critique_bornes';
 const INSTANT = '2026-10-30T12:00:00Z';
 const db = ouvrirBase({ sansExemples: false });
@@ -46,66 +40,55 @@ function copie(t) {
   return { base, a, b };
 }
 
-/** Insère le sort `sortId` au rang `rang` de la fiche `p`, avec les colonnes de `plus`. */
-function inserer(base, sortId, rang, plus = {}) {
-  const ligne = { personnage_id: 'p', sort_id: sortId, rang, niveau_maitrise: 0, ...plus };
+/** Insère le sort `sortId` au rang `rang` de la fiche `p` ; avec `plus`, c'est le sort préparé (une ligne de personnage_sort_prepare avec ces colonnes). */
+function inserer(base, sortId, rang, plus = null) {
+  base.prepare('INSERT INTO personnage_sort (personnage_id, sort_id, rang, niveau_maitrise) VALUES (?, ?, ?, 0)').run('p', sortId, rang);
+  if (!plus) return;
+  const ligne = { personnage_id: 'p', sort_id: sortId, ...plus };
   const cols = Object.keys(ligne);
-  base.prepare(`INSERT INTO personnage_sort (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...Object.values(ligne));
+  base.prepare(`INSERT INTO personnage_sort_prepare (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...Object.values(ligne));
 }
-const critiqueDe = (base, sortId) => base.prepare('SELECT prepare_critique FROM personnage_sort WHERE personnage_id = ? AND sort_id = ?').get('p', sortId).prepare_critique;
+const critiqueDe = (base, sortId) => base.prepare('SELECT critique FROM personnage_sort_prepare WHERE personnage_id = ? AND sort_id = ?').get('p', sortId)?.critique;
 
-test('R182 : personnage_sort finit par prepare_critique (INTEGER, nullable, sans défaut), ses deux contraintes nommées ; data/rows garde la table vide', () => {
-  const colonnes = db.prepare('PRAGMA table_xinfo(personnage_sort)').all();
-  assert.deepEqual({ ...colonnes.at(-1) }, { cid: colonnes.length - 1, name: 'prepare_critique', type: 'INTEGER', notnull: 0, dflt_value: null, pk: 0, hidden: 0 });
-  const sql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'personnage_sort'").get().sql;
-  assert.ok(sql.includes(`CONSTRAINT ${AVEC_PREPARE} CHECK (prepare_critique IS NULL OR prepare = 1)`));
-  assert.ok(sql.includes(`CONSTRAINT ${BORNES} CHECK (prepare_critique IS NULL OR prepare_critique BETWEEN 1 AND 15)`));
-  assert.equal(db.prepare('SELECT count(*) AS n FROM personnage_sort').get().n, 0);
+test('R182 : personnage_sort_prepare finit par critique (INTEGER, nullable, sans défaut), sa contrainte de bornes nommée ; les tables des fiches sont vides', () => {
+  const colonnes = db.prepare('PRAGMA table_xinfo(personnage_sort_prepare)').all();
+  assert.deepEqual({ ...colonnes.at(-1) }, { cid: colonnes.length - 1, name: 'critique', type: 'INTEGER', notnull: 0, dflt_value: null, pk: 0, hidden: 0 });
+  const sql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'personnage_sort_prepare'").get().sql;
+  assert.ok(sql.includes(`CONSTRAINT ${BORNES} CHECK (critique IS NULL OR critique BETWEEN 1 AND 15)`));
+  assert.equal(db.prepare('SELECT count(*) AS n FROM personnage_sort_prepare').get().n, 0);
 });
 
 test('R182 : la borne haute écrite dans le CHECK est le plafond de regle_constante (critique.plafond) : une constante changée demande une migration', () => {
-  const sql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'personnage_sort'").get().sql;
-  const [, min, max] = /prepare_critique BETWEEN (\d+) AND (\d+)/.exec(sql);
+  const sql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'personnage_sort_prepare'").get().sql;
+  const [, min, max] = /critique BETWEEN (\d+) AND (\d+)/.exec(sql);
   assert.equal(Number(max), constante('critique.plafond'));
   // la borne basse est le bas de la plage « 1 à N », pas critique.base : un accessoire maudit la fait descendre sous la base (R180, R54)
   assert.deepEqual([Number(min), Number(max)], [1, 15]);
 });
 
-test('R182 : la plage figée se note de 1 à 15 (4 avec un accessoire maudit, R180), seulement sur le sort préparé ; NULL tant qu’elle ne l’est pas ; « Lâcher le sort » la remet à NULL', (t) => {
+test('R182 : la plage figée se note de 1 à 15 (4 avec un accessoire maudit, R180) sur la ligne du sort préparé ; NULL tant qu’elle ne l’est pas ; « Lâcher le sort » retire la ligne', (t) => {
   const { base, a, b } = copie(t);
-  const refusee = (plus, message, quoi) => assert.throws(() => inserer(base, b, 9, plus), { message }, quoi);
-  refusee({ prepare_critique: 10 }, `CHECK constraint failed: ${AVEC_PREPARE}`, 'sur un sort non préparé');
-  refusee({ prepare: 1, prepare_critique: 16 }, `CHECK constraint failed: ${BORNES}`, 'au-delà du plafond de 15');
-  refusee({ prepare: 1, prepare_critique: 0 }, `CHECK constraint failed: ${BORNES}`, 'zéro, sous le bas de la plage « 1 à N »');
-  refusee({ prepare: 1, prepare_critique: 7.5 }, /cannot store REAL value in INTEGER column personnage_sort\.prepare_critique/, 'un nombre non entier (STRICT)');
-  inserer(base, a, 1);
-  assert.equal(critiqueDe(base, a), null, 'sort non préparé : NULL');
-  for (const n of [1, 4, 5, 15]) {   // 4 : Concentration avec un accessoire maudit (−1 %, R180, R54), que le moteur écrit
+  // le sort et sa préparation s'insèrent en deux ordres : un refus de la préparation laisse le sort, retiré ici
+  const refusee = (plus, message, quoi) => {
+    assert.throws(() => inserer(base, b, 9, plus), { message }, quoi);
     base.prepare('DELETE FROM personnage_sort WHERE sort_id = ?').run(b);
-    inserer(base, b, 2, { prepare: 1, prepare_jet: 42, prepare_critique: n });
+  };
+  refusee({ critique: 16 }, `CHECK constraint failed: ${BORNES}`, 'au-delà du plafond de 15');
+  refusee({ critique: 0 }, `CHECK constraint failed: ${BORNES}`, 'zéro, sous le bas de la plage « 1 à N »');
+  refusee({ critique: 7.5 }, /cannot store REAL value in INTEGER column personnage_sort_prepare\.critique/, 'un nombre non entier (STRICT)');
+  inserer(base, a, 1);
+  assert.equal(critiqueDe(base, a), undefined, 'sort non préparé : pas de ligne de préparation');
+  for (const n of [1, 4, 5, 15]) {   // 4 : Concentration avec un accessoire maudit (−1 %, R180, R54), que le moteur écrit
+    base.prepare('DELETE FROM personnage_sort WHERE sort_id = ?').run(b);   // la ligne de préparation part avec son sort (clé étrangère en cascade)
+    inserer(base, b, 2, { jet: 42, critique: n });
     assert.equal(critiqueDe(base, b), n, `N = ${n}`);
   }
   // préparé sans plage notée (une fiche d'avant 0089) : accepté
-  base.prepare('UPDATE personnage_sort SET prepare_critique = NULL WHERE sort_id = ?').run(b);
+  base.prepare('UPDATE personnage_sort_prepare SET critique = NULL WHERE sort_id = ?').run(b);
   assert.equal(critiqueDe(base, b), null);
-  base.prepare('UPDATE personnage_sort SET prepare_critique = 12 WHERE sort_id = ?').run(b);
-  assert.throws(() => base.prepare('UPDATE personnage_sort SET prepare = 0, prepare_jet = NULL WHERE sort_id = ?').run(b), { message: `CHECK constraint failed: ${AVEC_PREPARE}` },
-    'lâcher le sort sans vider la plage');
-  base.prepare('UPDATE personnage_sort SET prepare = 0, prepare_jet = NULL, prepare_posture_id = NULL, prepare_critique = NULL WHERE sort_id = ?').run(b);
-  assert.equal(critiqueDe(base, b), null);
-});
-
-testDeLaMixte('R182 : la migration 0089 laisse NULL la plage d’un sort préparé d’avant (rien n’est recalculé) et donne la table de data/schema.sql', (t) => {
-  const { base, a, b } = copie(t);
-  const attendu = base.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'personnage_sort'").get().sql;
-  base.exec('ALTER TABLE personnage_sort DROP COLUMN prepare_critique');
-  inserer(base, a, 1);
-  inserer(base, b, 2, { prepare: 1, prepare_jet: 87, prepare_posture_id: 'guide/postures#posture:offensif' });
-  rejouerLaMigration(base, MIGRATION);
-  assert.deepEqual([critiqueDe(base, a), critiqueDe(base, b)], [null, null]);
-  const normal = (sql) => sql.replace(/--[^\n]*/g, '').replace(/\s+/g, ' ').replace(/ ?([,()]) ?/g, '$1').trim();
-  assert.equal(normal(base.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'personnage_sort'").get().sql), normal(attendu));
-  assert.equal(base.prepare('SELECT count(*) AS n FROM posture_critique').get().n, 8, 'rejouée sur la table déjà reconstruite : rien ne change');
+  // « Lâcher le sort » : plus de ligne (plus de plage à vider)
+  base.prepare('DELETE FROM personnage_sort_prepare WHERE sort_id = ?').run(b);
+  assert.equal(critiqueDe(base, b), undefined);
 });
 
 test('R182 (Q90) : posture_critique n’a plus aucune ligne de don de posture ; son CHECK refuse « don_de_posture » ; les lignes de la posture restent', (t) => {

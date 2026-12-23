@@ -8,9 +8,6 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
-
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 const SCHEMA = readFileSync(new URL('../../data/schema.sql', import.meta.url), 'utf8');
 
@@ -44,35 +41,25 @@ test('0131 (R309) : page et sort citent mot_cle, sans cascade, NULL permis', () 
   essai.close();
 });
 
+// les codes du CHECK de type_sort.id : depuis la 0146, sort_type.type est une clé étrangère vers type_sort (plus de CHECK de sa part), la liste n'est écrite qu'une fois
 const codesDeSortType = (base) => {
-  const sql = base.prepare("SELECT sql FROM sqlite_master WHERE name = 'sort_type'").get().sql;
-  return [...sql.match(/type\s+TEXT[^,]*CHECK \(type IN \(([^)]*)\)/)[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
+  const sql = base.prepare("SELECT sql FROM sqlite_master WHERE name = 'type_sort'").get().sql;
+  return [...sql.match(/CHECK \(id IN \(([^)]*)\)/)[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
 };
 const idsDesTypes = (base) => base.prepare('SELECT id FROM type_sort ORDER BY id').all().map((r) => r.id);
 
-test('0131 (R309) : type_sort porte exactement les codes du CHECK de sort_type (base construite du dépôt)', () => {
+test('0131 (R309), 0146 : type_sort porte exactement les codes de son CHECK, et sort_type.type y renvoie par une clé étrangère (base construite du dépôt)', () => {
   // la base construite du dépôt (schéma + data/rows) : les identifiants sont figés par le CHECK ; leur mot-clé, lui, est posé par des lots et peut changer
   const depot = ouvrirBase({ sansExemples: false });
   const codes = codesDeSortType(depot);
-  assert.ok(codes.length > 0, 'le CHECK de sort_type est lu');
+  assert.ok(codes.length > 0, 'le CHECK de type_sort est lu');
   assert.deepEqual(idsDesTypes(depot), codes);
+  const cle = depot.prepare("SELECT \"table\" AS parent, \"to\" AS vers FROM pragma_foreign_key_list('sort_type') WHERE \"from\" = 'type'").get();
+  assert.deepEqual({ ...cle }, { parent: 'type_sort', vers: 'id' }, 'sort_type.type : clé étrangère vers type_sort(id), à la place du CHECK');
   depot.close?.();
 });
 
-testDeLaMixte('0131 (R309) : la migration pose les mêmes types que le CHECK de sort_type, sans aucun mot-clé', () => {
-  const codes = codesDeSortType(baseNeuve());
-  // la migration elle-même : ses INSERT sur une base neuve donnent les mêmes codes, sans aucun mot-clé
-  const sqlDeLaMigration = readFileSync(new URL('../../data/migrations/0131-ancrage-mots-cles.sql', import.meta.url), 'utf8');
-  const inserts = [...sqlDeLaMigration.matchAll(/^\s*INSERT\s+INTO\s+type_sort\b[^;]*;/gim)].map((m) => m[0]);
-  assert.ok(inserts.length > 0, 'la migration pose les types');
-  const neuve = baseNeuve();
-  for (const insert of inserts) neuve.exec(insert);
-  assert.deepEqual(idsDesTypes(neuve), codes);
-  assert.equal(neuve.prepare('SELECT count(*) n FROM type_sort WHERE mot_cle_id IS NOT NULL').get().n, 0, 'aucun mot-clé posé par la migration');
-  neuve.close();
-});
-
-test('0131 (R309) : le CHECK de type_sort refuse un code que sort_type refuse aussi', () => {
+test('0131 (R309) : le CHECK de type_sort refuse un code inconnu (sort_type le refuse par sa clé étrangère : db-0146-garde-fous.test.mjs)', () => {
   const neuve = baseNeuve();
   assert.throws(() => neuve.prepare("INSERT INTO type_sort (id) VALUES ('inconnu')").run(), /CHECK/);
   neuve.close();
@@ -82,9 +69,9 @@ test('0131 (R309) : un mot-clé ancre au plus une page, un sort, un type ; une p
   const essai = baseNeuve();
   const page = essai.prepare(`INSERT INTO page (id, type, slug, titre, titre_cle, corps_md, statut, origine, mot_cle_id)
     VALUES (?, 'guide', ?, ?, ?, '', 'draft', 'docs', ?)`);
-  const sort = essai.prepare(`INSERT INTO sort (id, magie_id, nom, nom_cle, niveau, ordre, type_brut, ic_direct, imparable, inesquivable, cout_brut, cout_chakra,
+  const sort = essai.prepare(`INSERT INTO sort (id, magie_id, nom, nom_cle, niveau, ordre, type_brut, cout_brut, cout_chakra,
     portee_brut, portee_nature, zone_brut, zone_forme, origine, source_ref, mot_cle_id)
-    VALUES (?, 'magies/essai', ?, ?, 1, ?, 'Attaque', 0, 0, 0, '3', 3, 'Vue', 'vue', '1', 'unique', 'magies', 'essai', ?)`);
+    VALUES (?, 'magies/essai', ?, ?, 1, ?, 'Attaque', '3', 3, 'Vue', 'vue', '1', 'unique', 'magies', 'essai', ?)`);
   const typeDeSort = essai.prepare('UPDATE type_sort SET mot_cle_id = ? WHERE id = ?');
   // une base neuve du schéma n'a aucune ligne : les types y sont posés ici, comme le fait la migration
   for (const id of ['attaque', 'soin', 'meteo']) essai.prepare('INSERT INTO type_sort (id) VALUES (?)').run(id);

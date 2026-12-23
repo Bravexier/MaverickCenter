@@ -6,7 +6,7 @@ Usage (bibliothèque standard uniquement ; relançable, même fichier à l'ident
     python3 -I tools/sheets/relations-races.py --dump <les-races-annexes.json> \
         --out /home/user/MaverickCenter/client/src/content/wiki
     python3 -I tools/sheets/relations-races.py --verifier --dump <les-races-annexes.json> --out <même dossier>
-    (--vocabulaire <mot_cle.sql> : les mots-clés, data/rows/mot_cle.sql par défaut, avec page.sql, sort.sql et repere.sql voisins depuis la migration 0136 qui y a mis le nom ; le mot-clé protégé `race` s'écrit avec son libellé courant)
+    (--vocabulaire <extrait.db> : les mots-clés, var/extrait/maverick-dev.db par défaut (`npm run db:extrait`), ou un export SQL de mot_cle avec page.sql, sort.sql et repere.sql voisins ; le mot-clé protégé `race` s'écrit avec son libellé courant)
 
 Le dump JSON uniforme (tools/sheets/sheets_api_to_json.py) doit contenir l'onglet « Relation entre les races » COMPLET
 du classeur « Les races » (la copie de cet onglet dans le dump principal du classeur est tronquée : le script s'arrête
@@ -79,7 +79,8 @@ PAGE_TITLE = "Relations entre les races"
 STATUS = "draft"
 TAGS = ["relations", "peuples"]   # écritures (un mot-clé du vocabulaire qui les porte est posé)
 TAG_RACE = "race"                 # le mot-clé protégé (clé de maverick.py#MOTS_CLES_PROTEGES), après elles (page_tags)
-VOCABULAIRE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "rows", "mot_cle.sql")   # --vocabulaire
+# --vocabulaire : l'extrait du jour du site de dev (`npm run db:extrait`) ; data/rows n'existe plus (lot 12)
+VOCABULAIRE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "var", "extrait", "maverick-dev.db")
 
 
 def protected_tag(ident):
@@ -88,6 +89,10 @@ def protected_tag(ident):
     prendre sur le site de dev) : son libellé courant dans le vocabulaire (VOCABULAIRE, --vocabulaire ; sa clé s'il a des homonymes), ou None
     s'il n'y est pas (non écrit : un import ne crée jamais de mot-clé). tools/db/maverick.py#libelle_protege, chargé par son chemin : `python3 -I`
     n'ajoute pas tools/db à sys.path."""
+    if not os.path.exists(VOCABULAIRE):
+        sys.exit("vocabulaire des mots-clés introuvable : %s\nDonner --vocabulaire <extrait.db> (un fichier SQLite du site de dev, ou un export SQL de mot_cle) "
+                 "ou produire l'extrait du jour : `npm run db:extrait` depuis client/ (var/extrait/maverick-dev.db). data/rows n'existe plus (lot 12)."
+                 % os.path.abspath(VOCABULAIRE))
     dossier = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "db")
     if dossier not in sys.path:
         sys.path.insert(0, dossier)
@@ -978,7 +983,7 @@ def main(argv=None):
     ap.add_argument("--out", required=True, help="dossier racine du wiki (client/src/content/wiki)")
     ap.add_argument("--verifier", action="store_true", help="n'écrit rien : compare la page existante à l'onglet et rejoue des cas d'erreur")
     ap.add_argument("--vocabulaire",
-                    help="les mots-clés (data/rows/mot_cle.sql par défaut) : libellé courant des mots-clés protégés écrits dans `tags:`")
+                    help="les mots-clés (var/extrait/maverick-dev.db par défaut ; un fichier SQLite ou un export SQL de mot_cle) : libellé courant des mots-clés protégés écrits dans `tags:`")
     args = ap.parse_args(argv)
     if args.vocabulaire:
         global VOCABULAIRE

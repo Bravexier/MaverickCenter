@@ -13,6 +13,7 @@ import { normalize } from '../src/lib/text.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { poserUnCompte } from './aide-compte-d-essai.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 
 const racine = dossierTemporaire('don-place');
 const db = ouvrirBaseVivante(preparerBaseVivante({ regles: cheminDImport(), dossier: join(racine, 'db') }).chemin);
@@ -54,7 +55,6 @@ function classeAMiroirs() {
     const id = `${C.id}#specialite:${normalize(nom)}`;
     db.prepare("INSERT INTO specialite (id, classe_id, rang, nom, nom_cle, description_titre, description, origine, source_ref, remarque) VALUES (?, ?, ?, ?, ?, NULL, NULL, 'classes', 'essai', NULL)")
       .run(id, C.id, i + 1, nom, normalize(nom));
-    db.prepare("INSERT INTO page_entite (entite_table, entite_id, page_id, principale, origine) VALUES ('specialite', ?, ?, 0, 'classes')").run(id, C.id);
     return id;
   });
   return { ...C, miroirs: [premier, second], specialites, noms: [a, b] };
@@ -81,7 +81,7 @@ test('R345 — une spécialité sans don de spécialité se supprime (aucun don 
   const r = ops(C.specialites.map((id) => ({ op: 'supprimer', entite: 'specialite', cle: { id } })));
   assert.deepEqual(lignes('SELECT id FROM specialite WHERE classe_id = ?', C.id), []);
   assert.deepEqual(lignes('SELECT id FROM capacite WHERE classe_id = ? ORDER BY id', C.id).map((k) => k.id), avantDons, 'la suppression d’une spécialité sans cartouche n’emporte aucun don');
-  assert.deepEqual(lignes("SELECT 1 FROM page_entite WHERE entite_table = 'specialite' AND page_id = ?", C.id), []);
+  assert.deepEqual(lignes("SELECT 1 FROM v_page_entite WHERE entite_table = 'specialite' AND page_id = ?", C.id), []);
   const fiche = ligne('SELECT notes FROM personnage WHERE id = ?', 'fiche-don-place-1');
   assert.match(fiche.notes, /Retrait/, 'la note datée du retrait (R42)');
   assert.equal(ligne('SELECT specialite_id FROM personnage_classe WHERE personnage_id = ?', 'fiche-don-place-1').specialite_id, null);
@@ -160,10 +160,10 @@ test('R345 — un lot crée quatre rangées de choix à leur place exacte (ligne
     assert.ok(don, `${o.cle.id} créé sous l’identifiant du lot`);
     for (const c of ['classe_id', 'specialite_id', 'niveau', 'nature', 'ligne', 'rang', 'nom', 'nom_cle', 'type', 'type_brut', 'effet', 'source_ref', 'remarque']) assert.equal(don[c], o.apres[c], `${o.cle.id} ${c}`);
     assert.ok(ligne('SELECT 1 FROM page WHERE id = ?', don.id), 'sa fiche existe');
-    assert.ok(ligne("SELECT 1 FROM page_entite WHERE entite_table = 'capacite' AND entite_id = ?", don.id), 'sa ligne page_entite');
+    assert.ok(ligne("SELECT 1 FROM v_page_entite WHERE entite_table = 'capacite' AND entite_id = ?", don.id), 'sa page, par la vue v_page_entite');
   }
   // chaque rangée est un choix exclusif lu dans les données de la fiche (suivreDonneesDesDons)
-  const donnees = (id) => JSON.parse(ligne('SELECT donnees FROM page WHERE id = ?', id).donnees);
+  const donnees = (id) => donneesDesPages(db).get(id);
   assert.equal(donnees(idDuDon(C, 'Corps')).choix_exclusif_avec.length, 2);
   assert.equal(donnees(idDuDon(C, 'Tension')).choix_exclusif_avec ?? null, null, 'le don reçu sans choix n’a pas d’alternative');
   assert.match(ligne('SELECT corps_md FROM page WHERE id = ?', C.id).corps_md, /Corps/, 'la page de la classe suit ses dons');

@@ -1,29 +1,29 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 141 : 222 tables, 0 tables de recherche plein texte (FTS5) et 31 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 195 : 229 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
-« Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** est recalculée par `npm run db:build` : elle n'est jamais exportée ni éditée.
+« Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
 ## Sommaire
 
 - [0. FAMILLES D'IMPORT](#0-familles-dimport) : `famille`
-- [1. PAGES, LIENS, MOTS-CLÉS, SOURCES (couche générique)](#1-pages-liens-mots-clés-sources-couche-générique) : `type_page`, `page`, `alias`, `page_ancienne_adresse`, `mot_cle`, `categorie_mot_cle`, `mot_cle_ancienne_cle`, `repere`, `synonyme`, `page_tag`, `source`, `page_source`, `page_entite`, `panneau_regles`, `panneau_regles_bloc`, `composant_onglet`, `annonce`, `regles_onglet`, `regles_onglet_entree`
+- [1. PAGES, LIENS, MOTS-CLÉS, SOURCES (couche générique)](#1-pages-liens-mots-clés-sources-couche-générique) : `type_page`, `page`, `alias`, `page_ancienne_adresse`, `mot_cle`, `categorie_mot_cle`, `mot_cle_ancienne_cle`, `repere`, `synonyme`, `page_tag`, `classeur`, `source`, `source_onglet`, `page_source`, `page_table`, `panneau_regles`, `panneau_regles_bloc`, `composant_onglet`, `annonce`, `regles_onglet`, `regles_onglet_entree`
 - [2. RÈGLES DE LA FICHE : caractéristiques, compétences, niveaux, constantes, postures (famille « fiche »)](#2-règles-de-la-fiche--caractéristiques-compétences-niveaux-constantes-postures-famille--fiche) : `caracteristique`, `competence`, `niveau_global`, `niveau_deblocage`, `seuil_niveau`, `regle_constante`, `entrainement_palier`, `initiative_agilite`, `type_don`, `posture`, `posture_effet`, `posture_critique`
-- [3. MAGIES ET SORTS (famille « magies »)](#3-magies-et-sorts-famille--magies) : `magie`, `magie_role`, `magie_resistance`, `magie_incompatibilite`, `magie_ethnie_secondaire`, `magie_dieu`, `magie_specialisation`, `sort`, `sort_type`, `type_sort`, `sort_mode`, `sort_bonus_maitrise`, `sort_etat`, `sort_mot_cle`, `type_degats`, `commentaire_orphelin`, `legende_sort`, `regle_magie`, `magie_npm_plafond`
-- [4. ANNEXES DES MAGIES : états, résistances, météo, modes hyper et super (famille « annexes »)](#4-annexes-des-magies--états-résistances-météo-modes-hyper-et-super-famille--annexes) : `resistance_palier`, `etat`, `etat_magie`, `etat_stade`, `etat_palier`, `meteo`, `meteo_effet`, `mode_texte`, `mode_hyper_depassement`, `mode_super_objet`, `mode_hyper_effet`
+- [3. MAGIES ET SORTS (famille « magies »)](#3-magies-et-sorts-famille--magies) : `magie`, `magie_resistance`, `magie_incompatibilite`, `magie_ethnie_secondaire`, `magie_dieu`, `magie_specialisation`, `sort`, `sort_type`, `type_sort`, `sort_mode`, `sort_bonus_maitrise`, `sort_etat`, `sort_mot_cle`, `type_degats`, `cible_defense_generique`, `commentaire_orphelin`, `legende_sort`, `regle_magie`
+- [4. ANNEXES DES MAGIES : états, résistances, météo, modes hyper et super (famille « annexes »)](#4-annexes-des-magies--états-résistances-météo-modes-hyper-et-super-famille--annexes) : `resistance_palier`, `etat`, `etat_magie`, `etat_stade`, `etat_palier`, `meteo`, `meteo_effet`, `mode_texte`, `mode_hyper_depassement`, `mode_super_objet`, `mode_hyper_effet`, `mode_hyper_lecture`
 - [5. DIEUX](#5-dieux) : `dieu`
 - [5 bis. CHRONOLOGIE : les événements datés du Codex et des races (famille « chronologie » ; migration 0035, docs/chronologie.md)](#5-bis-chronologie--les-événements-datés-du-codex-et-des-races-famille--chronologie---migration-0035-docschronologiemd) : `evenement`, `evenement_extrait`, `categorie_chronologie`, `evenement_categorie`
-- [6. CLASSES, SPÉCIALITÉS, CAPACITÉS (famille « classes »)](#6-classes-spécialités-capacités-famille--classes) : `categorie_classe`, `classe`, `specialite`, `capacite`, `objet_depart`, `classe_objet_depart`, `classe_maitrise_armure`, `classe_maitrise_arme`, `maitrise_arme_part`, `maitrise_arme_part_famille`, `capacite_nm_gagne`, `classe_annexe`, `classe_annexe_entree`, `capacite_variable`, `capacite_npm_plafond`, `capacite_condition_emplacements`
-- [7. RACES, ETHNIES, ACCESSIBILITÉS (famille « races »)](#7-races-ethnies-accessibilités-famille--races) : `race`, `race_restriction_carac`, `ethnie`, `ethnie_resistance`, `race_classe`, `race_magie`, `race_onglet`, `race_don`, `race_don_tableau_colonne`, `race_don_tableau_ligne`, `race_don_tableau_cellule`, `race_magie_onglet`, `echelle_relation`, `peuple`, `relation_peuple`
+- [6. CLASSES, SPÉCIALITÉS, CAPACITÉS (famille « classes »)](#6-classes-spécialités-capacités-famille--classes) : `categorie_classe`, `classe`, `specialite`, `capacite`, `objet_depart`, `classe_objet_depart`, `classe_maitrise_armure`, `classe_maitrise_arme`, `maitrise_arme_part`, `maitrise_arme_part_liste`, `capacite_nm_gagne`, `classe_annexe_entree`, `capacite_variable`, `capacite_npm_plafond`, `capacite_condition_emplacements`
+- [7. RACES, ETHNIES, ACCESSIBILITÉS (famille « races »)](#7-races-ethnies-accessibilités-famille--races) : `race`, `race_restriction_carac`, `ethnie`, `ethnie_resistance`, `race_classe`, `race_magie`, `race_don`, `race_don_tableau_colonne`, `race_don_tableau_ligne`, `race_don_tableau_cellule`, `echelle_relation`, `peuple`, `relation_peuple`
 - [8. BESTIAIRE : invocations et créatures (famille « bestiaire »)](#8-bestiaire--invocations-et-créatures-famille--bestiaire) : `invocation`, `invocation_capacite_commune`, `invocation_resistance`, `invocation_bloc`, `invocation_bloc_magie`, `creature`, `creature_ressource`, `creature_caracteristique`, `creature_bonus_npm`, `creature_attaque`, `creature_attaque_type`, `creature_capacite`, `creature_capacite_sort`, `creature_capacite_resistance`, `creature_effet`
-- [8 bis. BESTIAIRE 2.0 : monstres, butin, échelles de puissance (famille « monstres »)](#8-bis-bestiaire-20--monstres-butin-échelles-de-puissance-famille--monstres) : `monstre_regle`, `monstre_echelle`, `monstre_butin_objet`, `monstre_groupe`, `monstre_espece`, `monstre_espece_lieu`, `monstre_espece_bloc`, `monstre_butin`, `monstre`, `monstre_rubrique`, `monstre_caracteristique`, `monstre_attaque`, `monstre_attaque_type`, `monstre_capacite_commune`, `monstre_capacite`, `monstre_capacite_valeur`, `monstre_defense`
-- [9. ÉQUIPEMENT, RESSOURCES, CRAFT, MÉTIERS (familles « equipement », « craft », « docs_typees »)](#9-équipement-ressources-craft-métiers-familles--equipement---craft---docstypees) : `monnaie`, `constante_equipement`, `niveau_alchimie`, `affinite`, `arme_famille`, `arme_type`, `ressource`, `materiau_arme`, `materiau_armure`, `materiau_bouclier`, `materiau`, `gemme`, `bois`, `ingredient_alchimie`, `potion`, `potion_etat`, `kit_alchimie`, `fiole_verre`, `recette`, `recette_produit`, `recette_ingredient`, `baton_magique`, `metier`, `metier_bonus`, `metier_recette_famille`, `metier_objet_depart`, `arme`, `arme_degats`, `arme_prerequis`, `arme_elementaire`, `arme_elementaire_type`, `arme_elementaire_type_competence`, `arme_elementaire_type_degats`, `armure_emplacement`, `armure`, `armure_degats`, `armure_elementaire`, `armure_elementaire_effet`, `bouclier_classe`, `bouclier_poids`, `bouclier`, `amelioration_equipement`, `amelioration_total`, `accessoire_emplacement`, `accessoire_propriete`, `accessoire_effet`, `accessoire_effet_gemme`, `accessoire_effet_cible`, `accessoire_monture`, `familier`, `familier_effet`, `batiment`, `machine_guerre`, `maladie`, `maladie_methode`
-- [10. TRANSVERSAL : notes de cellule et écarts entre sources](#10-transversal--notes-de-cellule-et-écarts-entre-sources) : `note_cellule`, `ecart_source`, `correction`
-- [12. VUES (toujours à jour : rien à recalculer)](#12-vues-toujours-à-jour--rien-à-recalculer) : `cle_page`, `v_mot_cle`, `v_mot_cle_synonyme`, `v_magie_incompatible`, `v_sort_bonus_au_nm`, `v_race_carac_borne`, `v_race_classe_accessible`, `v_race_magie_accessible`, `v_regard_peuple`, `v_creature_magie`, `v_creature_resistance`, `v_creature_sort`, `v_creature_cout_invocation`, `v_creature_meme_bloc`, `v_arme`, `v_objet_ceinture`, `v_niveau`, `v_competence`, `v_resistance_combinaison`, `v_mode_hyper_lectures`, `v_classe_capacite`, `v_capacite_exclusive`, `v_capacite_partagee`
-- [13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)](#13-personnages--les-vraies-fiches-joueurs-et-prétirés-les-groupes-de-jeu-et-la-visibilité-saisie-jamais-importée--migration-0011) : `utilisateur`, `utilisateur_role`, `personnage`, `personnage_partage`, `personnage_classe`, `personnage_specialisation_magie`, `personnage_caracteristique`, `personnage_competence`, `personnage_entrainement`, `personnage_acquis_choix`, `personnage_resistance_choix`, `personnage_metier_bonus`, `personnage_capacite`, `personnage_don_obtenu`, `personnage_sort`, `personnage_livre_sort`, `personnage_maitrise_choix`, `personnage_arme`, `personnage_armure_partie`, `personnage_accessoire`, `personnage_inventaire`, `personnage_ceinture`, `personnage_action_usage`, `groupe`, `groupe_membre`, `v_personnage_niveau`, `v_personnage_metier_bonus`, `v_personnage_don_acquis`, `v_personnage_maitrise_part`, `v_personnage_maitrise_arme`, `v_personnage_visible`, `v_groupe_controle`, `v_personnage_controle`
+- [8 bis. BESTIAIRE 2.0 : monstres, butin, échelles de puissance (famille « monstres »)](#8-bis-bestiaire-20--monstres-butin-échelles-de-puissance-famille--monstres) : `monstre_regle`, `monstre_echelle`, `monstre_butin_objet`, `monstre_groupe`, `monstre_type`, `alignement`, `monstre_espece`, `lieu`, `monstre_espece_lieu`, `monstre_espece_bloc`, `monstre_butin_tranche`, `monstre_butin`, `monstre`, `monstre_rubrique`, `monstre_caracteristique`, `monstre_attaque`, `monstre_attaque_type`, `monstre_capacite_commune`, `monstre_capacite`, `monstre_capacite_valeur`, `monstre_defense`
+- [9. ÉQUIPEMENT, RESSOURCES, CRAFT, MÉTIERS (familles « equipement », « craft », « docs_typees »)](#9-équipement-ressources-craft-métiers-familles--equipement---craft---docstypees) : `monnaie`, `niveau_alchimie`, `affinite`, `arme_famille`, `arme_type`, `ressource`, `materiau_arme`, `materiau_armure`, `materiau_bouclier`, `materiau`, `gemme`, `bois`, `ingredient_alchimie`, `potion`, `potion_etat`, `kit_alchimie`, `fiole_verre`, `recette`, `recette_genre_test`, `recette_produit`, `recette_ingredient`, `baton_magique`, `metier`, `metier_bonus`, `metier_recette_famille`, `metier_objet_depart`, `arme`, `arme_degats`, `arme_prerequis`, `arme_elementaire`, `arme_elementaire_degats`, `arme_elementaire_type_competence`, `armure_emplacement`, `armure`, `armure_degats`, `armure_elementaire`, `armure_elementaire_effet`, `bouclier_classe`, `bouclier_poids`, `bouclier`, `amelioration_cible`, `amelioration_equipement`, `accessoire_emplacement`, `accessoire_propriete`, `accessoire_effet`, `accessoire_effet_gemme`, `accessoire_effet_cible`, `accessoire_monture`, `familier`, `familier_effet`, `batiment`, `machine_guerre`, `maladie`, `maladie_methode`
+- [10. TRANSVERSAL : écarts entre sources](#10-transversal--écarts-entre-sources) : `ecart_source`, `correction`
+- [12. VUES (toujours à jour : rien à recalculer)](#12-vues-toujours-à-jour--rien-à-recalculer) : `v_page_entite`, `v_affinite`, `v_ingredient_alchimie`, `cle_page`, `v_mot_cle`, `v_mot_cle_synonyme`, `v_magie_incompatible`, `v_race_carac_borne`, `v_race_magie_innee`, `v_ethnie_descriptif`, `v_race_don_tableau_cellule`, `v_regard_peuple`, `v_creature_magie`, `v_creature_resistance`, `v_creature_cout_invocation`, `v_creature_meme_bloc`, `v_arme`, `v_amelioration_total`, `v_objet_ceinture`, `v_niveau`, `v_classe_depart`, `v_capacite_exclusive`, `v_maitrise_arme_part_famille`
+- [13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)](#13-personnages--les-vraies-fiches-joueurs-et-prétirés-les-groupes-de-jeu-et-la-visibilité-saisie-jamais-importée--migration-0011) : `utilisateur`, `utilisateur_role`, `personnage`, `personnage_portrait`, `personnage_partage`, `personnage_classe`, `personnage_specialisation_magie`, `personnage_caracteristique`, `personnage_competence`, `personnage_entrainement`, `personnage_acquis_choix`, `personnage_resistance_choix`, `personnage_metier_bonus`, `personnage_capacite`, `personnage_don_obtenu`, `personnage_sort`, `personnage_sort_prepare`, `personnage_livre_sort`, `personnage_maitrise_choix`, `v_personnage_maitrise_choix`, `personnage_arme`, `personnage_armure_partie`, `personnage_accessoire`, `personnage_objet`, `personnage_action_usage`, `groupe`, `groupe_membre`, `galerie_image`, `galerie_lien`, `galerie_fichier`, `v_personnage_niveau`, `v_personnage_don_acquis`, `v_personnage_maitrise_part`, `v_personnage_maitrise_arme`, `v_personnage_visible`, `v_personnage_controle`
 - [14. ÉDITION : le journal des modifications faites depuis le site de dev (saisie, jamais importée ; migration 0017)](#14-édition--le-journal-des-modifications-faites-depuis-le-site-de-dev-saisie-jamais-importée--migration-0017) : `modification_lot`, `modification`, `lot_de_changements`, `numero_donne`, `note_version_brouillon`, `migration_recue`
-- [15. NOTES DE VERSION : ce que chaque version a changé dans les règles, et l'historique des modifications faites sur le site de dev](#15-notes-de-version--ce-que-chaque-version-a-changé-dans-les-règles-et-lhistorique-des-modifications-faites-sur-le-site-de-dev) : `note_version`, `note_version_ligne`, `historique_modification`
+- [15. NOTES DE VERSION : ce que chaque version a changé dans les règles, et l'historique des modifications faites sur le site de dev](#15-notes-de-version--ce-que-chaque-version-a-changé-dans-les-règles-et-lhistorique-des-modifications-faites-sur-le-site-de-dev) : `note_version`, `note_version_ligne`, `note_version_ligne_partie`, `historique_lot`, `historique_modification`
 
 ## 0. FAMILLES D'IMPORT
 
@@ -64,7 +64,6 @@ Une page du wiki = un fichier client/src/content/wiki/<type>/<slug>.md d'aujourd
 | `titre` | TEXT | oui |  | frontmatter `title` |
 | `titre_cle` | TEXT | oui |  | normalize(titre) (text.mjs) : clé de tri et de comparaison. Calculée par l'importeur ; client/scripts/db-derive.mjs refuse la base si elle diffère. |
 | `resume` | TEXT | non |  | frontmatter `summary` ; NULL = absent de la source |
-| `donnees` | TEXT | non |  |  |
 | `corps_md` | TEXT | oui |  | corps Markdown, octet pour octet. Le fichier .md ajoute seulement la ligne vide qui suit l'en-tête (présente dans les 330 pages). |
 | `statut` | TEXT | oui |  | frontmatter `status` (valeurs de zod) |
 | `origine` | TEXT | oui | → famille.id | clé de l'importeur : docs, magies, classes, races, bestiaire, equipement, craft, annexes ; 'exemple' pour les fixtures de démo |
@@ -97,7 +96,7 @@ Les anciennes adresses d'une page (décision R316, migration 0133) : une ligne p
 
 ### `mot_cle`
 
-Vocabulaire des mots-clés, devenu un glossaire : un mot-clé = son id, son libellé et sa définition (migrations 0043 et 0056). Demandes du propriétaire : en mode modification, « supprimer / ajouter / modifier des mots clés » (page Glossaire, /regles/glossaire/) ; une suppression le retire de tous les endroits qui le citent (0043 : les pages qui le portent, page_tag, par ON DELETE CASCADE) ; le 2026-10-16, la refonte en glossaire (0056) : `description` est la définition, texte simple, balises du glossaire comprises (forme canonique) ; NULL : pas encore décrit. Dans un texte (corps d'une page, bloc d'un panneau de règles, définition…), le mot-clé n'est jamais repéré tout seul : une balise explicite le cite, « {{<ref>}} » (le mot-clé en gras, sa définition en infobulle), « {{<ref>|<texte>}} » (un autre texte affiché) ou « {{<ref>:}} » (« mode complet » : le libellé, « : », la définition) ; <ref> est l'id ou l'écriture du mot-clé, le service enregistre la forme canonique par l'id (« {{<id>|<texte>}} », « {{<id>:}} ») ; le rendu est celui du site. Depuis la migration 0113, la forme canonique cite la clé (mot_cle.cle) ; depuis la 0115, <ref> peut aussi être un synonyme (mot_cle_synonyme). Ces balises ne sont PAS des clés étrangères : à la suppression d'un mot-clé, le service les retire des textes (à la fusion, il les recible vers le mot-clé qui reçoit) par le chemin normal d'une modification, et db:check contrôle qu'aucune ne vise un mot-clé absent (règle du site). Depuis 0056, le vocabulaire ne garde que les mots-clés dont le site se sert pour ranger ses pages (client/src/lib/mots-cles.mjs#MOTS_CLES_PROTEGES) et ceux du glossaire ; les autres ont été retirés des pages. Un mot-clé existe ici même sans page (créé sur le site de dev). Il est posé sur les pages (page_tag) et, en étiquette, sur les sorts (sort_mot_cle, migration 0067 : décision R114 ; sans cascade : un mot-clé qui étiquette un sort ne se supprime pas) ; les événements de la chronologie ont leurs catégories (categorie_chronologie). Jusqu'à la migration 0113 (plus bas) : id = normalize(libelle) à la création, puis FIGÉ : un renommage ne change que `libelle` (et `libelle_cle`), les liens restent ; un id n'est jamais réutilisé (historique du site), sauf ceux des 400 mots-clés que la migration 0056 a retirés, qui peuvent resservir (une nouvelle entrée du glossaire « Feu » reprend `feu`, et l'ancienne adresse /recherche/?mot-cle=feu mène à elle : voulu). libelle_cle = normalize(libelle) : les écritures « espace/temps », « espace temps » et « espace-temps » sont UN seul mot-clé. Pas de provenance : dictionnaire partagé (comme `source`). Le vocabulaire est celui du site de dev (le service le crée et le modifie : serveur/edition.mjs) : un import ne CRÉE jamais de mot-clé (0056). Les importeurs (tools/db/maverick.py#mot_cle, pages_md.py) cherchent un libellé par libelle_cle et ne posent qu'un mot-clé qui existe (une écriture inconnue n'est pas posée : db:sync-pages la signale) ; aucun import ne supprime un mot-clé, ni ne repose une écriture que le site a renommée, fusionnée ou supprimée (historique_modification : tools/db/maverick.py#mot_cle). Le 2026-11-05, le Lexique du guide (page « Lexique », retirée) est devenu des mots-clés (migration 0090, demande du propriétaire : « Toutes les informations comprises dedans doivent être converties en mot-clés ») : une entrée = un mot-clé, un doublon fusionné dans le mot-clé existant (id gardé), un renvoi (« voir … ») = une définition qui cite l'autre mot-clé ; l'abréviation que l'entrée écrivait (« AM », « INI ») était la colonne `abreviation`, devenue un synonyme (migration 0115, R233 (7) : mot_cle_synonyme). « CR » y a rejoint « Corruption » (réponse du propriétaire : « Fusionner dans Corruption ») : l'id `cr` n'existe plus, « CR » est un synonyme de `corruption`. Le 2026-11-06, les liens des textes sont devenus des balises (migration 0098, générée par client/scripts/liens-en-mots-cles.mjs ; réponses du propriétaire : `couleur` et `url`, « NULL par défaut, ajoutées en dernier », « URL interne seulement » ; les [[…]] et les liens Markdown internes [texte](/…) deviennent des balises ; un mot-clé par page visée, libellé = titre de la page, url = son adresse, sans définition ni abréviation ; un mot-clé existant de même écriture garde id et définition et ne reçoit que l'url, « alignement », « artisanat », « bouclier », « ceinture », « codex » (« Le mot-clé existant prend l'URL ») ; 13 pages ou routes fondues dans un mot-clé existant qui prend leur url, sans mot-clé nouveau, les balises gardant le texte affiché (« Fusionner dans l'existant » : « posture », « mode-hyper », « classe », « race », « metier », « tenaille », « des »… : client/scripts/liens-en-mots-cles.mjs#FUSIONS_DANS_L_EXISTANT) ; « il ne faut pas de changement par rapport à avant en terme de résultat. Tu feras donc en sorte que le mot clé reprenne la couleur de la page d'avant » ; « Un mot-clé par page colorée » ; une route sans page (/fiche/, /magies/…) a le mot-clé du libellé de son menu ; homonymes race/classe : « La race garde le nom », la classe prenait le suffixe de classe, retiré par R232 (4)). Les pages d'exemple gardent leurs liens ; lib/liens-en-mots-cles.mjs#convertirLesLiens convertit un texte avec la table du registre de la migration. Le 2026-11-08, identifiant entier, clé et catégories (migration 0113, demande du propriétaire : « ID devrait être un nombre ou un GUID », « Libelle ne devrai pas être unique », « Libelle_cle devrai être renommée Key », « la table Keyword_category qui liste toutes les catégories possibles de mots clés » ; réponses : un entier auto-incrémenté ; noms français mot_cle, categorie_mot_cle, cle ; les 13 classes raciales suffixées de R191 redeviennent « X » avec la catégorie Classe). `id` est un entier attribué à la création, jamais réutilisé ni changé ; les 407 mots-clés d'avant ont reçu 1 à 407 dans l'ordre de leur ancien id texte, les 40 ajoutés par les migrations 0111 et 0112 de dev après les autres (registre data/migrations/0113-mots-cles-id-entier.json). `cle` remplace libelle_cle : c'est ce que citent les balises « {{<cle>}} » et l'adresse /recherche/?mot-cle=<cle>, et elle SUIT le libellé et les catégories (réponse du propriétaire : chaque renommage ou changement de catégorie réécrit les textes qui citent le mot-clé). Règle (réponse du propriétaire) : sans homonyme, cle = normalize(libelle) ; des homonymes (même normalize(libelle)) ont chacun au moins une catégorie propre face à chacun des autres (refusés : un homonyme sans catégorie, ou dont les catégories sont incluses dans celles d'un autre, sauf si son parent le distingue : R309), et chacun a pour clé normalize(libelle) suivi, après un tiret, du normalize du libellé de chacune de SES catégories qui n'est pas commune à tous ses homonymes, dans l'ordre croissant de l'id de catégorie (« namazu-race », « namazu-classe »), puis, pour un homonyme de même type, du normalize du nom de son parent (la magie d'un sort ancré : « contre-sort-arcane », R309) ; une clé déjà prise est refusée. Refus du service et de db:check ; référence de la règle : tools/db/maverick.py#cles_des_mots_cles. Aucun écart admis depuis la migration 0114 (catégories assignées, R232 (7) : les 13 races homonymes des classes raciales, sans catégorie à la 0113, ont reçu Race et la clé « x-race », la classe garde « x-classe »). Le libellé n'est plus unique : une écriture que portent plusieurs homonymes est ambiguë, la saisie écrit alors la clé. Une clé quittée (renommage, catégorie changée, ancien id texte) mène encore au mot-clé par mot_cle_ancienne_cle. Le 2026-11-28, le retrait des colonnes (migration 0136 ; chantier 4 des mots-clés, docs/chantier-retrait-des-colonnes.md) : le mot-clé ne porte plus ni nom (libelle), ni adresse (url), ni définition (description), ni couleur, ni icône. Ces cinq valeurs se lisent sur son ÉLÉMENT : sa page (page.mot_cle_id : page.titre, l'adresse de la page, page.definition, page.couleur, page.icone), sinon son sort (sort.mot_cle_id : sort.nom, la place du sort dans la page de sa magie ; ni définition, ni couleur, ni icône), sinon son repère (repere : nom, adresse, definition, couleur, icone). Un mot-clé a un repère si et seulement s'il n'a ni page ni sort. Ce qui précède, quand il parle du libellé, de l'adresse, de la définition, de la couleur ou de l'icône d'un mot-clé, parle depuis lors de ceux de son élément ; le code les lit par client/src/lib/mots-cles-db.mjs#lireUnMotCle et client/src/lib/mots-cles-db.mjs#motsClesDeLaBase, le SQL par la vue v_mot_cle (sans l'adresse, qui ne se calcule pas en SQL pour une page).
+Vocabulaire des mots-clés, devenu un glossaire : un mot-clé = son id, son libellé et sa définition (migrations 0043 et 0056). Demandes du propriétaire : en mode modification, « supprimer / ajouter / modifier des mots clés » (page Glossaire, /regles/glossaire/) ; une suppression le retire de tous les endroits qui le citent (0043 : les pages qui le portent, page_tag, par ON DELETE CASCADE) ; le 2026-10-16, la refonte en glossaire (0056) : `description` est la définition, texte simple, balises du glossaire comprises (forme canonique) ; NULL : pas encore décrit. Dans un texte (corps d'une page, bloc d'un panneau de règles, définition…), le mot-clé n'est jamais repéré tout seul : une balise explicite le cite, « {{<ref>}} » (le mot-clé en gras, sa définition en infobulle), « {{<ref>|<texte>}} » (un autre texte affiché) ou « {{<ref>:}} » (« mode complet » : le libellé, « : », la définition) ; <ref> est l'id ou l'écriture du mot-clé, le service enregistre la forme canonique par l'id (« {{<id>|<texte>}} », « {{<id>:}} ») ; le rendu est celui du site. Depuis la migration 0113, la forme canonique cite la clé (mot_cle.cle) ; depuis la 0115, <ref> peut aussi être un synonyme (mot_cle_synonyme). Ces balises ne sont PAS des clés étrangères : à la suppression d'un mot-clé, le service les retire des textes (à la fusion, il les recible vers le mot-clé qui reçoit) par le chemin normal d'une modification, et db:check contrôle qu'aucune ne vise un mot-clé absent (règle du site). Depuis 0056, le vocabulaire ne garde que les mots-clés dont le site se sert pour ranger ses pages (client/src/lib/mots-cles.mjs#MOTS_CLES_PROTEGES) et ceux du glossaire ; les autres ont été retirés des pages. Un mot-clé existe ici même sans page (créé sur le site de dev). Il est posé sur les pages (page_tag) et, en étiquette, sur les sorts (sort_mot_cle, migration 0067 : décision R114 ; sans cascade : un mot-clé qui étiquette un sort ne se supprime pas) ; les événements de la chronologie ont leurs catégories (categorie_chronologie). Jusqu'à la migration 0113 (plus bas) : id = normalize(libelle) à la création, puis FIGÉ : un renommage ne change que `libelle` (et `libelle_cle`), les liens restent ; un id n'est jamais réutilisé (historique du site), sauf ceux des 400 mots-clés que la migration 0056 a retirés, qui peuvent resservir (une nouvelle entrée du glossaire « Feu » reprend `feu`, et l'ancienne adresse /recherche/?mot-cle=feu mène à elle : voulu). libelle_cle = normalize(libelle) : les écritures « espace/temps », « espace temps » et « espace-temps » sont UN seul mot-clé. Pas de provenance : dictionnaire partagé (comme `source`). Le vocabulaire est celui du site de dev (le service le crée et le modifie : serveur/edition.mjs) : un import ne CRÉE jamais de mot-clé (0056). Les importeurs (tools/db/maverick.py#mot_cle, pages_md.py) cherchent un libellé par libelle_cle et ne posent qu'un mot-clé qui existe (une écriture inconnue n'est pas posée) ; aucun import ne supprime un mot-clé, ni ne repose une écriture que le site a renommée, fusionnée ou supprimée (historique_modification : tools/db/maverick.py#mot_cle). Le 2026-11-05, le Lexique du guide (page « Lexique », retirée) est devenu des mots-clés (migration 0090, demande du propriétaire : « Toutes les informations comprises dedans doivent être converties en mot-clés ») : une entrée = un mot-clé, un doublon fusionné dans le mot-clé existant (id gardé), un renvoi (« voir … ») = une définition qui cite l'autre mot-clé ; l'abréviation que l'entrée écrivait (« AM », « INI ») était la colonne `abreviation`, devenue un synonyme (migration 0115, R233 (7) : mot_cle_synonyme). « CR » y a rejoint « Corruption » (réponse du propriétaire : « Fusionner dans Corruption ») : l'id `cr` n'existe plus, « CR » est un synonyme de `corruption`. Le 2026-11-06, les liens des textes sont devenus des balises (migration 0098, générée par client/scripts/liens-en-mots-cles.mjs ; réponses du propriétaire : `couleur` et `url`, « NULL par défaut, ajoutées en dernier », « URL interne seulement » ; les [[…]] et les liens Markdown internes [texte](/…) deviennent des balises ; un mot-clé par page visée, libellé = titre de la page, url = son adresse, sans définition ni abréviation ; un mot-clé existant de même écriture garde id et définition et ne reçoit que l'url, « alignement », « artisanat », « bouclier », « ceinture », « codex » (« Le mot-clé existant prend l'URL ») ; 13 pages ou routes fondues dans un mot-clé existant qui prend leur url, sans mot-clé nouveau, les balises gardant le texte affiché (« Fusionner dans l'existant » : « posture », « mode-hyper », « classe », « race », « metier », « tenaille », « des »… : client/scripts/liens-en-mots-cles.mjs#FUSIONS_DANS_L_EXISTANT) ; « il ne faut pas de changement par rapport à avant en terme de résultat. Tu feras donc en sorte que le mot clé reprenne la couleur de la page d'avant » ; « Un mot-clé par page colorée » ; une route sans page (/fiche/, /magies/…) a le mot-clé du libellé de son menu ; homonymes race/classe : « La race garde le nom », la classe prenait le suffixe de classe, retiré par R232 (4)). Les pages d'exemple gardent leurs liens ; lib/liens-en-mots-cles.mjs#convertirLesLiens convertit un texte avec la table du registre de la migration. Le 2026-11-08, identifiant entier, clé et catégories (migration 0113, demande du propriétaire : « ID devrait être un nombre ou un GUID », « Libelle ne devrai pas être unique », « Libelle_cle devrai être renommée Key », « la table Keyword_category qui liste toutes les catégories possibles de mots clés » ; réponses : un entier auto-incrémenté ; noms français mot_cle, categorie_mot_cle, cle ; les 13 classes raciales suffixées de R191 redeviennent « X » avec la catégorie Classe). `id` est un entier attribué à la création, jamais réutilisé ni changé ; les 407 mots-clés d'avant ont reçu 1 à 407 dans l'ordre de leur ancien id texte, les 40 ajoutés par les migrations 0111 et 0112 de dev après les autres (registre data/migrations/0113-mots-cles-id-entier.json). `cle` remplace libelle_cle : c'est ce que citent les balises « {{<cle>}} » et l'adresse /recherche/?mot-cle=<cle>, et elle SUIT le libellé et les catégories (réponse du propriétaire : chaque renommage ou changement de catégorie réécrit les textes qui citent le mot-clé). Règle (réponse du propriétaire) : sans homonyme, cle = normalize(libelle) ; des homonymes (même normalize(libelle)) ont chacun au moins une catégorie propre face à chacun des autres (refusés : un homonyme sans catégorie, ou dont les catégories sont incluses dans celles d'un autre, sauf si son parent le distingue : R309), et chacun a pour clé normalize(libelle) suivi, après un tiret, du normalize du libellé de chacune de SES catégories qui n'est pas commune à tous ses homonymes, dans l'ordre croissant de l'id de catégorie (« namazu-race », « namazu-classe »), puis, pour un homonyme de même type, du normalize du nom de son parent (la magie d'un sort ancré : « contre-sort-arcane », R309) ; une clé déjà prise est refusée. Refus du service et de db:check ; référence de la règle : tools/db/maverick.py#cles_des_mots_cles. Aucun écart admis depuis la migration 0114 (catégories assignées, R232 (7) : les 13 races homonymes des classes raciales, sans catégorie à la 0113, ont reçu Race et la clé « x-race », la classe garde « x-classe »). Le libellé n'est plus unique : une écriture que portent plusieurs homonymes est ambiguë, la saisie écrit alors la clé. Une clé quittée (renommage, catégorie changée, ancien id texte) mène encore au mot-clé par mot_cle_ancienne_cle. Le 2026-11-28, le retrait des colonnes (migration 0136 ; chantier 4 des mots-clés, docs/chantier-retrait-des-colonnes.md) : le mot-clé ne porte plus ni nom (libelle), ni adresse (url), ni définition (description), ni couleur, ni icône. Ces cinq valeurs se lisent sur son ÉLÉMENT : sa page (page.mot_cle_id : page.titre, l'adresse de la page, page.definition, page.couleur, page.icone), sinon son sort (sort.mot_cle_id : sort.nom, la place du sort dans la page de sa magie ; ni définition, ni couleur, ni icône), sinon son repère (repere : nom, adresse, definition, couleur, icone). Un mot-clé a un repère si et seulement s'il n'a ni page ni sort. Ce qui précède, quand il parle du libellé, de l'adresse, de la définition, de la couleur ou de l'icône d'un mot-clé, parle depuis lors de ceux de son élément ; le code les lit par client/src/lib/mots-cles-db.mjs#lireUnMotCle et client/src/lib/mots-cles-db.mjs#motsClesDeLaBase, le SQL par la vue v_mot_cle (sans l'adresse, qui ne se calcule pas en SQL pour une page).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -163,9 +162,20 @@ Mots-clés d'une page (frontmatter `tags`, dans l'ordre) : l'écriture est celle
 | `ordre` | INTEGER | oui | PK 2 | rang dans la liste `tags:` (un mot-clé supprimé laisse un trou : l'ordre des autres ne change pas) |
 | `tag_id` | INTEGER | oui | → mot_cle.id | mot_cle.id (entier depuis la migration 0113) |
 
+### `classeur`
+
+Fichier Google cité par une source (migration 0184, chantier 15, constat A6) : un document (`doc`) ou un classeur (`sheet`), une ligne par fichier. Il se dit par son identifiant Google (source par adresse) OU par son titre (source par libellé « Google Sheet « Les races », onglet « Elfe » ») : l'appariement titre <-> identifiant n'est PAS dans la source, il n'est pas déduit (un seul des deux est renseigné). Extraits mécaniques du texte, jamais une interprétation.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER | oui | PK |  |
+| `genre` | TEXT | oui |  | « Google Doc » / « Google Sheet », ou /document/d/ / /spreadsheets/d/ |
+| `google_id` | TEXT | non | unique | identifiant du fichier Google extrait de l'URL (clé `id` de sources/sources.json) |
+| `titre` | TEXT | non |  | titre du fichier cité par « Google Doc\|Sheet « … » » |
+
 ### `source`
 
-Provenance au niveau de la page : une entrée de frontmatter `sources` = une ligne (texte exact). Deux natures : une URL (https://docs.google.com/…) ou un libellé (« Google Sheet « Invocation », onglet « Appel aux golems » »). L'appariement libellé <-> URL n'est PAS dans la source (un libellé peut précéder plusieurs URL) : il n'est pas déduit. Les colonnes genre, google_id, fichier et onglets ne sont que des extraits mécaniques du texte, jamais une interprétation.
+Provenance au niveau de la page : une entrée de frontmatter `sources` = une ligne (texte exact). Deux natures : une URL (https://docs.google.com/…) ou un libellé (« Google Sheet « Invocation », onglet « Appel aux golems » »). L'appariement libellé <-> URL n'est PAS dans la source (un libellé peut précéder plusieurs URL) : il n'est pas déduit. Le fichier cité est dans `classeur` (classeur_id : NULL pour une source qui ne cite aucun fichier Google), ses onglets dans `source_onglet`.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -173,10 +183,17 @@ Provenance au niveau de la page : une entrée de frontmatter `sources` = une lig
 | `nature` | TEXT | oui |  |  |
 | `texte` | TEXT | oui | unique | entrée exacte de `sources:` |
 | `url` | TEXT | non |  | = texte pour une URL, NULL sinon |
-| `genre` | TEXT | non |  | « Google Doc » / « Google Sheet », ou /document/d/ / /spreadsheets/d/ |
-| `google_id` | TEXT | non |  | identifiant du fichier Google extrait de l'URL (clé `id` de sources/sources.json) |
-| `fichier` | TEXT | non |  | titre du fichier cité par « Google Doc\|Sheet « … » », sinon NULL |
-| `onglets` | TEXT | non |  | liste JSON des onglets cités (« onglet(s) « … » »), sinon NULL |
+| `classeur_id` | INTEGER | non | → classeur.id | le fichier Google cité, sinon NULL |
+
+### `source_onglet`
+
+Onglets cités par une source (« onglet(s) « … » »), un par ligne, dans l'ordre du texte.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `source_id` | TEXT | oui | PK 1, → source.id |  |
+| `ordre` | INTEGER | oui | PK 2 |  |
+| `onglet` | TEXT | oui |  |  |
 
 ### `page_source`
 
@@ -186,17 +203,14 @@ Provenance au niveau de la page : une entrée de frontmatter `sources` = une lig
 | `ordre` | INTEGER | oui | PK 2 | rang dans la liste `sources:` |
 | `source_id` | TEXT | oui | → source.id |  |
 
-### `page_entite`
+### `page_table`
 
-Lien page -> entité typée. Chaque importeur de domaine écrit ses lignes (test de complétude : db:check). Convention d'id : l'entité qui a SA page réutilise l'id de la page (principale = 1) ; une sous-entité a l'id '<id de la page qui la contient>#<sorte>:<slug>' (principale = 0). Exception : les postures (« guide/postures#posture:… », ids figés) sont rattachées à guide/les-postures, qui affiche leur tableau, depuis le retrait de la page guide/postures (migration 0094). De même, les trois textes du Mode Hyper (mode_texte, « guide/liste-des-effets-mode-hyper#texte:… », ids figés) sont rattachés à guide/le-mode-hyper depuis le retrait de la page « Liste des effets mode hyper » (migration 0095). db:check contrôle leur page par la table de ces préfixes retirés (client/serveur/controles-du-contenu.mjs#PAGES_DES_PREFIXES_RETIRES). `entite_table` n'est pas une clé étrangère (SQLite ne vise pas une table variable) : db:check vérifie que (entite_table, entite_id) existe.
+Page constante d'une table (migration 0157) : les tables dont toutes les lignes pointent la même page (armure, arme, bouclier, peuple, objet_depart…, 32 tables en 2026-12-15) la disent ici, une fois, au lieu d'une ligne par élément (page_entite, retirée en 0159). `entite_table` n'est pas une clé étrangère (SQLite ne vise pas une table variable) : db:check vérifie que (entite_table, entite_id) existe.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `entite_table` | TEXT | oui | PK 1 | 'magie', 'sort', 'classe', 'race'… |
-| `entite_id` | TEXT | oui | PK 2 |  |
-| `page_id` | TEXT | oui | → page.id, unique | sans CASCADE : les lignes se balaient par `origine` (design.md §4.2) |
-| `principale` | INTEGER | oui |  | 1 = la page EST cette entité ; 0 = la page la contient |
-| `origine` | TEXT | oui | → famille.id |  |
+| `entite_table` | TEXT | oui | PK |  |
+| `page_id` | TEXT | oui | → page.id |  |
 
 ### `panneau_regles`
 
@@ -243,13 +257,13 @@ Annonces placées par le site (migration 0068) : aujourd'hui l'encart « Notre p
 
 ### `regles_onglet`
 
-Plan des onglets de la rubrique Règles (migration 0091, décisions R184 et R185 : « Fiche de personnage », « Mécaniques générales », « Les combats », « Exploration », après Découvrir et L'univers, que le site écrit lui-même) : un onglet, son titre, sa place et la page qu'il ouvre. Son menu latéral est la liste de ses entrées (regles_onglet_entree), dans l'ordre de `rang`. Liste fermée : l'édition du site de dev n'en crée ni n'en retire, et l'ordre des onglets comme leur page d'ouverture sont fixes (choix du propriétaire, lot de l'édition des menus : « Non, fixe »). Seuls se modifient leurs entrées et, depuis R319 (5), leur titre (domaine `onglet`) ; l'adresse `regles/<id>/` ne suit pas encore le titre. La page d'ouverture est une entrée page de l'onglet (clé étrangère composée vers regles_onglet_entree, vérifiée à la fin de la transaction : un onglet et ses entrées s'écrivent ensemble) : déplacer cette page dans un autre onglet, ou la supprimer, est refusé tant qu'une autre page n'ouvre pas l'onglet. Pas de provenance (origine, source_ref : feuille de route, retirées à la 1.0).
+Plan des onglets de la rubrique Règles (migration 0091, décisions R184 et R185 : « Fiche de personnage », « Mécaniques générales », « Les combats », « Exploration », après Découvrir et L'univers, que le site écrit lui-même) : un onglet, son titre, sa place et la page qu'il ouvre. Son menu latéral est la liste de ses entrées (regles_onglet_entree), dans l'ordre de `rang`. Depuis R385 (2026-12-14, qui remplace « Non, fixe » de R184 et R319 (5)), l'édition du site de dev crée un onglet (entité `onglet_des_regles`), change leur ordre et leur page d'ouverture, en plus de leurs entrées et de leur titre (R319 (5), domaine `onglet`) ; aucun onglet ne s'y supprime. Les invariants (jamais vide, ouverture dans l'onglet, ordres sans doublon) se jugent à la fin de l'écriture (serveur/edition-plan.mjs#verifierLesOnglets) ; l'adresse `regles/<id>/` ne suit pas encore le titre, et l'id, figé, ne heurte aucune adresse de page (adresses à plat). La page d'ouverture est une entrée page de l'onglet (clé étrangère composée vers regles_onglet_entree, vérifiée à la fin de la transaction : un onglet et ses entrées s'écrivent ensemble) : déplacer cette page dans un autre onglet, ou la supprimer, est refusé tant qu'une autre page n'ouvre pas l'onglet. Pas de provenance (origine, source_ref : feuille de route, retirées à la 1.0).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | oui | PK, → regles_onglet_entree.onglet_id |  |
 | `titre` | TEXT | oui |  | le nom de l'onglet (« Les combats ») ; modifiable sur le site de dev (R319 (5)) |
-| `ordre` | INTEGER | oui |  | place parmi ces onglets (1 = le premier après L'univers) ; pas UNIQUE, pour qu'un réordonnancement puisse échanger deux ordres dans un même lot (à égalité, l'id) |
+| `ordre` | INTEGER | oui |  | place parmi ces onglets (1 = le premier après L'univers) ; modifiable sur le site de dev (R385) ; pas UNIQUE, pour qu'un réordonnancement puisse échanger deux ordres dans un même lot (à égalité, l'id) |
 | `ouverture_page_id` | TEXT | oui | → regles_onglet_entree.page_id | la page montrée à l'adresse de l'onglet, qui n'est pas forcément la première du menu (« Fiche de personnage » ouvre sur guide/creer-son-personnage) |
 
 ### `regles_onglet_entree`
@@ -280,10 +294,12 @@ Les six caractéristiques (Personnage!B18:R19). Valeurs de base, bornes et bonus
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
+| `mot_cle_id` | INTEGER | non | → mot_cle.id, unique | le mot-clé du glossaire de la caractéristique (migration 0142) ; NULL = pas de mot-clé |
+| `ordre_carte` | INTEGER | non | unique | rang de la caractéristique dans la cellule F.P.V.S.I.A. d'une carte de créature ou de monstre (Force 1, Perception 2, Volonté 3, Social 4, Intelligence 5, Agilité 6), à ne pas confondre avec `ordre`, celui de la fiche (migration 0150, D9) |
 
 ### `competence`
 
-Les 30 compétences : 5 par caractéristique (Personnage!B22:B36 et O22:O36). « Nat. » et « Acquis » sont saisis par le joueur : ils ne sont pas des données de règle (plafonds : seuil_niveau 'competence_naturel_max' et regle_constante 'competence.acquis_max_par_point_caracteristique').
+Les 30 compétences : 5 par caractéristique (Personnage!B22:B36 et O22:O36). Le libellé de la fiche (« Arme Lourde (F) ») n'est plus stocké (migration 0150, B10) : le service le calcule (nom, puis la lettre de la caractéristique entre parenthèses). « Nat. » et « Acquis » sont saisis par le joueur : ils ne sont pas des données de règle (plafonds : seuil_niveau 'competence_naturel_max' et regle_constante 'competence.acquis_max_par_point_caracteristique').
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -291,11 +307,11 @@ Les 30 compétences : 5 par caractéristique (Personnage!B22:B36 et O22:O36). «
 | `nom` | TEXT | oui | unique | libellé de la fiche sans le suffixe : « Arme Lourde » |
 | `caracteristique_id` | TEXT | oui | → caracteristique.id |  |
 | `ordre` | INTEGER | oui | unique | ordre de la fiche (blocs de 5 par caractéristique) |
-| `libelle_fiche` | TEXT | oui | unique | « Arme Lourde (F) » tel qu'écrit dans la cellule |
 | `description` | TEXT | non |  | phrase du guide « Compétences » (italiques retirés, [[liens]] conservés) ; NULL quand le guide ne décrit pas cette compétence. Calme : le guide décrit « Prouesse », son ancien nom (décision R204, migration 0102) : sa phrase est celle de Calme ; l'écart des deux noms reste dans ecart_source |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
+| `mot_cle_id` | INTEGER | non | → mot_cle.id, unique | le mot-clé du glossaire de la compétence (migration 0142) ; NULL = pas de mot-clé |
 
 ### `niveau_global`
 
@@ -351,15 +367,14 @@ Valeurs par palier de niveau global lues dans les formules de la fiche (BDD!K28,
 
 ### `regle_constante`
 
-Constantes chiffrées de règle. Une ligne = une phrase d'un texte de règle (nature 'texte' : page du guide ou cellule de texte d'un classeur, `texte` = la phrase telle qu'écrite) ou un facteur écrit dans une formule de la fiche (nature 'formule', `texte` = le fragment de formule). Le chargeur vérifie que `texte` figure bien dans la cellule ou la page citée. Les règles qui restent du texte sont dans les pages (corps_md). Les douze constantes `mode_hyper.*` et `mode_hyper_100.*` (classeur « Mode hyper et co ») sont rattachées à guide/le-mode-hyper depuis le retrait de la page « Liste des effets mode hyper » (migration 0095) : leur phrase se lit dans la cellule citée (mode_texte.texte, ou la cellule du tableau pour les dégâts et le soin), pas dans le corps de la page.
+Constantes chiffrées de règle, de la fiche, du guide et de l'équipement (la table `regle_constante` y est fondue, migration 0175 : une règle chiffrée à un seul endroit, R366). Une ligne = un nombre dont une règle a besoin : `valeur`, avec son unité ; la phrase qui l'écrit est dans la page citée (nature 'texte' : page du guide, de la fiche ou des ressources, `page_id`) ou dans la formule de la cellule de la fiche (nature 'formule', `source_ref`). La phrase n'est pas recopiée ici (R373 : seule la valeur chiffrée fait foi). Le code les lit par leur identifiant. Les douze constantes `mode_hyper.*` et `mode_hyper_100.*` (classeur « Mode hyper et co ») sont rattachées à guide/le-mode-hyper depuis le retrait de la page « Liste des effets mode hyper » (migration 0095) : leur phrase se lit dans la cellule citée (mode_texte.texte, ou la cellule du tableau pour les dégâts et le soin), pas dans le corps de la page.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `id` | TEXT | oui | PK | 'caracteristique.base_min', 'competence.acquis_max_par_point_caracteristique'… |
+| `id` | TEXT | oui | PK | 'caracteristique.base_min', 'competence.acquis_max_par_point_caracteristique', 'arme.solidite_base'… |
 | `valeur` | INTEGER | oui |  |  |
-| `unite` | TEXT | non |  | 'points', '%', 'tours'… ; NULL si le nombre n'a pas d'unité propre |
-| `nature` | TEXT | oui |  |  |
-| `texte` | TEXT | oui |  | la phrase, ou le fragment de formule, tels qu'écrits |
+| `unite` | TEXT | non |  | 'points', '%', 'tours', 'crans', 'unites', 'materiaux'… ; NULL si le nombre n'a pas d'unité propre |
+| `nature` | TEXT | oui |  | 'texte' : écrite dans une page (page_id) ; 'formule' : facteur d'une formule de la fiche |
 | `page_id` | TEXT | non | → page.id | page qui présente la phrase (nature 'texte') ; NULL pour une formule |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
@@ -389,7 +404,6 @@ Bonus d'initiative selon l'Agilité (guide « Attributs » : « D20 + … »). L
 | `agilite` | INTEGER | oui | PK |  |
 | `bonus` | INTEGER | oui |  | « -2 initiative » -> -2 ; « +0 initiative » -> 0 |
 | `note` | TEXT | non |  | parenthèse de l'en-tête : « Atteignable uniquement avec la magie du Vent ou de la Foudre/Vent » |
-| `bonus_brut` | TEXT | oui |  | « -2 initiative » |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
@@ -409,7 +423,7 @@ Les quatre types de don (guide « Capacités/Don »). Le domaine classes écrit 
 
 ### `posture`
 
-▸ POSTURES DE COMBAT Six postures. Trois textes coexistent : le tableau de la fiche (Personnage!BA16:BR25, versions courtes), la page « Tableau Posture » du Google Doc de la fiche et la page « Postures » du Google Doc « Guide pour MJ ». Ils diffèrent par endroits (voir ecart_source). La page du wiki qui transcrivait celle du guide MJ (guide/postures) est retirée (migration 0094, demande du propriétaire : un doublon de guide/les-postures) ; les ids gardent son préfixe (identifiants figés) et page_entite rattache les postures à guide/les-postures.
+▸ POSTURES DE COMBAT Six postures. Trois textes coexistent : le tableau de la fiche (Personnage!BA16:BR25, versions courtes), la page « Tableau Posture » du Google Doc de la fiche et la page « Postures » du Google Doc « Guide pour MJ ». Ils diffèrent par endroits (voir ecart_source). La page du wiki qui transcrivait celle du guide MJ (guide/postures) est retirée (migration 0094, demande du propriétaire : un doublon de guide/les-postures) ; les ids gardent son préfixe (identifiants figés) et la vue v_page_entite rattache les postures à guide/les-postures (page_table).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -475,24 +489,11 @@ MAGIE : une ligne par onglet de magie (15 : Potentiel Illimité + 14 magies)
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
 | `mono_magie` | INTEGER | oui |  | 1 = « Mono-magie uniquement » : ne se combine avec aucune autre magie, sauf pour les ethnies de magie_ethnie_secondaire (décision R15 du propriétaire : Potentiel Illimité et Corruption ; migration 0010) |
-| `mot_cle_id` | INTEGER | non | → mot_cle.id, unique |  |
-
-### `magie_role`
-
-Rôles de la magie (bloc « ROLES » : trois cellules, de gauche à droite). `rang` = position dans l'onglet ; la source ne dit pas que le premier rôle est « principal » : ne pas l'interpréter.
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `magie_id` | TEXT | oui | PK 1, → magie.id |  |
-| `rang` | INTEGER | oui | PK 2 |  |
-| `role` | TEXT | oui |  |  |
-| `role_brut` | TEXT | oui |  | écriture de la source (« DÉGATS ») |
-| `origine` | TEXT | oui | → famille.id |  |
-| `source_ref` | TEXT | oui |  |  |
+| `npm_plafond` | INTEGER | non |  |  |
 
 ### `magie_resistance`
 
-Résistances et vulnérabilités de la magie (4 blocs de l'onglet : « Résistance magique », « Vulnérabilité magique », « Résistance altération d'état », « Vulnérabilité altération d'état » ; « Aucune » = aucune ligne). Une ligne = un nom de la liste, dans l'ordre de la source (rang). cible_type = 'magie' : cible_magie_id renseigné (liste de noms de magies). cible_type = 'etat' : cible_etat_id renseigné. La source écrit « Gelé » et « Pétrification » là où la liste des altérations dit « Gel » et « Pétrifié » : le rapprochement est fait par l'importeur (table d'alias explicite) ; cible_brut garde l'écriture d'origine, sauf « Gelé », écrit « Gel » depuis la décision R205 (migration 0103, registre 0103-r205-etat-gel.json). Les lignes 'etat' sont, d'après la fiche (spécification resist.total-etat), l'image des lignes 'magie' par la colonne « Magie Liée » de la liste des altérations ; elles sont conservées parce que la source les écrit. cible_type = 'physique' : cible_physique renseigné, un des trois types de dégâts physiques (estoc, taille, frappe : le vocabulaire de creature_attaque_type). Décision R174 (migration 0083) : le malus « Surtension corporelle » du Potentiel Illimité (magie.explication : « Surtension corporelle (Vulnérabilité contre les dégâts physiques ») est un palier personnel, un cran de moins à chacun des trois types (sens 'vulnerabilite', rangs 1 à 3 : estoc, taille, frappe) ; cible_brut garde ce texte, le même sur les trois lignes. Ses crans s'additionnent comme ceux d'une magie (resistance_palier, R155) ; leur annulation en Mode Hyper (R172, R174) n'est pas une donnée de cette table.
+Résistances et vulnérabilités de la magie (4 blocs de l'onglet : « Résistance magique », « Vulnérabilité magique », « Résistance altération d'état », « Vulnérabilité altération d'état » ; « Aucune » = aucune ligne). Une ligne = un nom de la liste, dans l'ordre de la source (rang). cible_type = 'magie' : cible_magie_id renseigné (liste de noms de magies). cible_type = 'etat' : cible_etat_id renseigné. La source écrit « Gelé » et « Pétrification » là où la liste des altérations dit « Gel » et « Pétrifié » : le rapprochement est fait par l'importeur (table d'alias explicite) ; cible_brut garde l'écriture d'origine, sauf « Gelé », écrit « Gel » depuis la décision R205 (migration 0103, registre 0103-r205-etat-gel.json). Les lignes 'etat' sont, d'après la fiche (spécification resist.total-etat), l'image des lignes 'magie' par la colonne « Magie Liée » de la liste des altérations ; elles sont conservées parce que la source les écrit : la ligne « état » est une SAISIE du classeur, pas un calcul (constat B8 de la relecture du 2026-12-14, statu quo : aucune vue v_magie_resistance_etat). L'image n'est pas exacte : la Somnolence n'a pas de résistance (R250, ses deux lignes d'exception) ; en sens inverse, la résistance de l'Arcane et de la Corruption à la Surcharge magique est voulue (R408, 2026-12-19 : « non, résistants », ni vulnérables ni sans ligne) et c'est une saisie que porte le classeur de Décembre (« Nouveauté mise à jour Décembre », R237 : les lignes ont ce classeur pour source_ref). Une vue rendrait la première fausse et ne verrait pas la seconde, ou demanderait des exceptions que la source ne dit pas. cible_type = 'physique' : cible_physique renseigné, un des trois types de dégâts physiques (estoc, taille, frappe : le vocabulaire de creature_attaque_type). Décision R174 (migration 0083) : le malus « Surtension corporelle » du Potentiel Illimité (magie.explication : « Surtension corporelle (Vulnérabilité contre les dégâts physiques ») est un palier personnel, un cran de moins à chacun des trois types (sens 'vulnerabilite', rangs 1 à 3 : estoc, taille, frappe) ; cible_brut garde ce texte, le même sur les trois lignes. Ses crans s'additionnent comme ceux d'une magie (resistance_palier, R155) ; leur annulation en Mode Hyper (R172, R174) n'est pas une donnée de cette table.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -520,14 +521,13 @@ Magies qu'on ne peut pas combiner. Une ligne = « magie_id cite autre_magie_id �
 
 ### `magie_ethnie_secondaire`
 
-Ethnies pour lesquelles une magie secondaire reste possible malgré les incompatibilités (fiche `Magie!U5`, colonne « Magie secondaire si Race » : « Elfe Noir Charbon, Elfe Noir Salé, Felfe Noir » pour Corruption). `ethnie_brut` est le nom écrit ; `ethnie_id` l'ethnie rapprochée (les noms de la source se résolvent exactement : « Felfe Noir » = races/felfe#ethnie:felfe-noir). L'Elfe Noir Salé de la cellule est une erreur (décision R15 du propriétaire, comme le dit la phrase de l'onglet : « Seuls les Elfes noirs (Charbon) et les Felfes noirs ») : sa ligne est retirée par la migration 0010.
+Ethnies pour lesquelles une magie secondaire reste possible malgré les incompatibilités (fiche `Magie!U5`, colonne « Magie secondaire si Race » : « Elfe Noir Charbon, Elfe Noir Salé, Felfe Noir » pour Corruption). `ethnie_id` est l'ethnie rapprochée (0187 : le nom écrit n'est plus copié ; les noms de la source se résolvent exactement : « Felfe Noir » = races/felfe#ethnie:felfe-noir). L'Elfe Noir Salé de la cellule est une erreur (décision R15 du propriétaire, comme le dit la phrase de l'onglet : « Seuls les Elfes noirs (Charbon) et les Felfes noirs ») : sa ligne est retirée par la migration 0010.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `magie_id` | TEXT | oui | PK 1, → magie.id |  |
 | `rang` | INTEGER | oui | PK 2 |  |
 | `ethnie_id` | TEXT | oui | → ethnie.id | ethnie de la table `ethnie` (domaine races) |
-| `ethnie_brut` | TEXT | oui |  | nom écrit dans la cellule |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
@@ -570,10 +570,6 @@ SORT : une ligne par sort des tables de sorts du classeur de Décembre (migratio
 | `niveau` | INTEGER | oui |  | colonne « Niveau » : niveau de PUISSANCE du sort (palier 1 à 5), à ne pas confondre avec le niveau de maîtrise (NM, 0 à 3) |
 | `ordre` | INTEGER | oui |  | rang dans la magie, l'ordre de lecture (migration 0117) : 1 à 10 le tableau commun, 11 à 20 la spécialisation de gauche (ordre 1), 21 à 30 celle de droite (ordre 2) |
 | `type_brut` | TEXT | oui |  | « Amplification (IC pour 3 NM) », « Attaque\n(Imparable) »… tel qu'écrit |
-| `ic_direct` | INTEGER | oui |  | 1 = le type contient « (IC) » (Instant Cast, voir legende_sort) |
-| `ic_nm_min` | INTEGER | non |  | N de « IC pour N NM » : niveau de maîtrise qui rend le sort IC |
-| `imparable` | INTEGER | oui |  | le type contient « imparable » (insensible à la casse) |
-| `inesquivable` | INTEGER | oui |  | le type contient « inesquivable » |
 | `cout_brut` | TEXT | oui |  | « 3 », « 55 (-5/NM) », « 0 », « X », « N/A » ; les coûts du classeur de Décembre que repartirLeCout ne sait pas lire (« 8xN/tour », « 5/boule ») sont répartis par la décision R244 (migration 0117) ; Projectile arcanique (« *4 / projectile ») : « 4/projectile » et son coût secondaire, décision R251 (migration 0118 ; le calcul par projectile est celui de la fiche, R248) |
 | `cout_chakra` | INTEGER | non |  | la consommation de chakra quand la forme est « N » ou « N (-k/NM) » ; sinon NULL |
 | `cout_ressource` | TEXT | non |  | ressource de la 4ème barre quand le coût secondaire est « M Sang » ou « M âme(s) » |
@@ -591,7 +587,6 @@ SORT : une ligne par sort des tables de sorts du classeur de Décembre (migratio
 | `source_ref` | TEXT | oui |  | « Magie Maverick V8 › Sang › AL4:BR6 » |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
 | `mode_brut` | TEXT | non |  | le MODE du sort : ce qui est entre parenthèses dans la colonne « Type » (« IC pour 3 NM », « Imparable », « IC » puis « IC x 2 si 3NM » à la ligne) ; NULL quand le type n'a pas de parenthèses. Le TYPE (attaque, entrave…) est dans sort_type, le mode dans sort_mode (valeur de base) et sort_bonus_maitrise (condition de NM) |
-| `bonus_maitrise` | TEXT | non |  | les bonus de NM du sort, une ligne par bonus, « <Colonne> : <passage de la cellule> » (« Coût : -5/NM », « Effets : Dure 2 tours (+1/NM) »), dans l'ordre de lecture ; NULL quand le sort n'écrit aucun NM. Recopie lisible de sort_bonus_maitrise (db:check et les tests contrôlent l'accord) |
 | `cout_secondaire` | TEXT | non |  | « 1 Sang », « 2 âmes », « X Sang », « 20% PV », « Par tour et par cible », « Pour 1 barrière » ; NULL = pas de second coût |
 | `specialisation_id` | TEXT | non | → magie_specialisation.id |  |
 | `mot_cle_id` | INTEGER | non | → mot_cle.id, unique | le mot-clé que le sort ancre (R309) ; NULL = sort pas encore ancré |
@@ -601,20 +596,19 @@ SORT : une ligne par sort des tables de sorts du classeur de Décembre (migratio
 
 ### `sort_type`
 
-Types d'un sort : « Attaque/ Entrave (Imparable) » = deux types. Les parenthèses sont retirées avant de couper sur « / ». `libelle` garde l'écriture d'origine (« Entave » pour deux sorts : faute de frappe de la source, rapprochée de 'entrave').
+Types d'un sort : « Attaque/ Entrave (Imparable) » = deux types. Les parenthèses sont retirées avant de couper sur « / ». Le libellé affiché d'un type est celui du mot-clé que type_sort ancre (v_mot_cle.libelle) : `libelle`, qui le redisait (483 lignes sur 483), n'est plus stocké (migration 0178, constat B4). L'écriture d'origine de la source reste dans sort.type_brut.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `sort_id` | TEXT | oui | PK 1, → sort.id |  |
 | `rang` | INTEGER | oui | PK 2 |  |
-| `type` | TEXT | oui |  |  |
-| `libelle` | TEXT | oui |  |  |
+| `type` | TEXT | oui | → type_sort.id | migration 0146 : la liste fermée des types est celle de type_sort (son CHECK), plus écrite deux fois |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
 ### `type_sort`
 
-Les types de sort (migration 0131, décision R309 : un type de sort = un mot-clé) : une ligne par code que le CHECK de sort_type.type accepte, dans l'ordre de ce CHECK. `id` est le code (identifiant figé : le CHECK fait foi, ajouter un type = migration), `mot_cle_id` le mot-clé que le type ancre, dont le nom suivra le type ; NULL tant que le type n'est pas ancré. Un mot-clé ancre au plus un type (index UNIQUE type_sort_ancre_mot_cle) ; la même clé peut aussi être celle d'une page (Météo : sa page et son type de sort). Pas de cascade. La migration pose les dix lignes sans mot-clé : les mots-clés viennent plus tard par des lots de changements.
+Les types de sort (migration 0131, décision R309 : un type de sort = un mot-clé) : une ligne par code, dans l'ordre du CHECK de `id` ; sort_type.type y renvoie par une clé étrangère (migration 0146). `id` est le code (identifiant figé : le CHECK fait foi, ajouter un type = migration), `mot_cle_id` le mot-clé que le type ancre, dont le nom suivra le type ; NULL tant que le type n'est pas ancré. Un mot-clé ancre au plus un type (index UNIQUE type_sort_ancre_mot_cle) ; la même clé peut aussi être celle d'une page (Météo : sa page et son type de sort). Pas de cascade. La migration pose les dix lignes sans mot-clé : les mots-clés viennent plus tard par des lots de changements.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -637,7 +631,7 @@ Mode d'un sort : ce que la colonne « Type » écrit entre parenthèses (« Ampl
 
 ### `sort_bonus_maitrise`
 
-Bonus de niveau de maîtrise (NM) d'un sort : chaque renforcement que les cellules du classeur écrivent, quelle que soit la colonne. Un sort cumule 3 NM au plus ; il est renforcé à chaque NM ou quand il atteint un palier (en général 3 NM) : devenir IC, coût en chakra qui baisse, portée, zone, dégâts / soins / barrière, effet secondaire en plus. Trois natures : 'par_nm' : « (+1d6/NM) », « (-5/NM) », « (+1d/3NM) », « 1%/NM », « IC x 1/NM » : increment_brut = ce qui précède la barre (« +1d6 », « -5 »), pas_nm = 1 (« /NM ») ou 3 (« /3NM »), increment_entier = l'entier signé quand l'incrément en est un (-5, +2 ; « –1 » avec tiret demi-cadratin = -1) ; 'palier' : « 3NM = Sur un coup critique… », « IC pour 3 NM », « … à 3NM », « … au niveau 3 de maîtrise » : seuil_nm = N, l'effet vaut à partir de N NM ; 'texte' : une mention de NM qui n'est ni l'un ni l'autre (« Les NM sont utiles pour le sort aléatoire ») : rien de typé. Rien n'est calculé : `texte_brut` est l'expression recopiée de la cellule, `contexte` le passage de la cellule qui dit ce qu'elle modifie (« Dure 2 tours (+1/NM) » ; identique à texte_brut quand la colonne le dit déjà : « -5/NM » dans un coût). Les valeurs typées ne sont posées que quand l'écriture est sans ambiguïté. Les sorts sans NM écrit n'ont aucune ligne. v_sort_bonus_au_nm donne ce qui s'applique à un niveau de maîtrise donné (0 à 3). Remplace sort_progression_nm (migration 0004) : même contenu, désormais exhaustif (champs type et remarque, natures complétées).
+Bonus de niveau de maîtrise (NM) d'un sort : chaque renforcement que les cellules du classeur écrivent, quelle que soit la colonne. Un sort cumule 3 NM au plus ; il est renforcé à chaque NM ou quand il atteint un palier (en général 3 NM) : devenir IC, coût en chakra qui baisse, portée, zone, dégâts / soins / barrière, effet secondaire en plus. Trois natures : 'par_nm' : « (+1d6/NM) », « (-5/NM) », « (+1d/3NM) », « 1%/NM », « IC x 1/NM » : increment_brut = ce qui précède la barre (« +1d6 », « -5 »), pas_nm = 1 (« /NM ») ou 3 (« /3NM »), increment_entier = l'entier signé quand l'incrément en est un (-5, +2 ; « –1 » avec tiret demi-cadratin = -1) ; 'palier' : « 3NM = Sur un coup critique… », « IC pour 3 NM », « … à 3NM », « … au niveau 3 de maîtrise » : seuil_nm = N, l'effet vaut à partir de N NM ; 'texte' : une mention de NM qui n'est ni l'un ni l'autre (« Les NM sont utiles pour le sort aléatoire ») : rien de typé. Rien n'est calculé : `texte_brut` est l'expression recopiée de la cellule, `contexte` le passage de la cellule qui dit ce qu'elle modifie (« Dure 2 tours (+1/NM) » ; identique à texte_brut quand la colonne le dit déjà : « -5/NM » dans un coût). Les valeurs typées ne sont posées que quand l'écriture est sans ambiguïté. Les sorts sans NM écrit n'ont aucune ligne. Ce qui s'applique à un niveau de maîtrise donné (0 à 3) se calcule dans lib/sort-maitrise.mjs. Remplace sort_progression_nm (migration 0004) : même contenu, désormais exhaustif (champs type et remarque, natures complétées).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -682,13 +676,21 @@ Sort <-> altération d'état. INDEX DÉRIVÉ DU TEXTE (la source n'a pas de colo
 
 ### `type_degats`
 
-Types de dégâts : une ligne par valeur fermée des colonnes de type de dégâts (arme_degats.type_degats, arme_elementaire_type_degats.type_degats, armure_degats.type_degats, personnage_arme.type_degats_choisi, magie_resistance.cible_physique, invocation_resistance.cible_degat, creature_capacite_resistance.cible_degat, creature_attaque_type.type), et ce qui la lie au glossaire (migration 0125, demande du propriétaire du 2026-11-14 : « les armes et armures référencera leur type ou résistance (taille, estoc et frappe) via ce mot clé », « Si ils existent! »). Ces colonnes gardent leur valeur et leur CHECK, sans clé étrangère vers cette table (choix du propriétaire : leurs données et leur format ne changent pas). Pas de libellé ici : le mot-clé (ou la magie) donne le nom affiché. Migration 0130 (R298) : onze types écrits par les attaques des cartes de monstre (monstre_attaque_type.type, clé étrangère vers cette table), chacun lié à la magie du même nom : foudre, lumiere, arcane, sang, terre, ombre, corruption, espace-temps, vide, vent, necromancie. La liste des id ne s'élargit que par migration : un type hors liste sans magie du même nom reste une question au propriétaire (R298). mot_cle_id : le mot-clé du type (Taille, Estoc, Frappe) ; NULL quand le glossaire n'en a pas (physique, sonore). Pas de cascade, comme sort_mot_cle : la clé étrangère refuse de supprimer un mot-clé qui définit un type de dégâts. magie_id : un type élémentaire se lie à la magie du même nom (choix du propriétaire pour feu, eau, glace, attaques de créature, comme creature_attaque_type.magie_id ; R298 pour les onze de 0130) ; son mot-clé est celui de la magie (magie.mot_cle_id). Le CHECK fixe la magie de chaque id (les id de magie sont figés) : NULL pour les autres, jamais avec mot_cle_id.
+Types de dégâts : une ligne par valeur fermée des colonnes de type de dégâts (arme_degats.type_degats, arme_elementaire_degats.type_degats, armure_degats.type_degats, personnage_arme.type_degats_choisi, magie_resistance.cible_physique, invocation_resistance.cible_degat, creature_capacite_resistance.cible_degat, creature_attaque_type.type), et ce qui la lie au glossaire (migration 0125, demande du propriétaire du 2026-11-14 : « les armes et armures référencera leur type ou résistance (taille, estoc et frappe) via ce mot clé », « Si ils existent! »). Ces colonnes gardent leur valeur et leur CHECK, sans clé étrangère vers cette table (choix du propriétaire : leurs données et leur format ne changent pas). Pas de libellé ici : le mot-clé (ou la magie) donne le nom affiché. Migration 0130 (R298) : onze types écrits par les attaques des cartes de monstre (monstre_attaque_type.type, clé étrangère vers cette table), chacun lié à la magie du même nom : foudre, lumiere, arcane, sang, terre, ombre, corruption, espace-temps, vide, vent, necromancie. La liste des id ne s'élargit que par migration : un type hors liste sans magie du même nom reste une question au propriétaire (R298). Migration 0173 (R406) : `acide`, sans magie ni mot-clé (les défenses de 9 cartes le citent). mot_cle_id : le mot-clé du type (Taille, Estoc, Frappe) ; NULL quand le glossaire n'en a pas (physique, sonore). Pas de cascade, comme sort_mot_cle : la clé étrangère refuse de supprimer un mot-clé qui définit un type de dégâts. magie_id : un type élémentaire se lie à la magie du même nom (choix du propriétaire pour feu, eau, glace, attaques de créature, comme creature_attaque_type, dont la magie se lit ici depuis la 0170 ; R298 pour les onze de 0130) ; son mot-clé est celui de la magie (magie.mot_cle_id). Le CHECK fixe la magie de chaque id (les id de magie sont figés) : NULL pour les autres, jamais avec mot_cle_id.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | oui | PK |  |
 | `mot_cle_id` | INTEGER | non | → mot_cle.id |  |
 | `magie_id` | TEXT | non | → magie.id |  |
+
+### `cible_defense_generique`
+
+Les cibles génériques des défenses de monstre (migration 0173, R406) : celles qui ne sont ni un état ni un type de dégâts, liste fermée comme `type_degats` (elle ne s'élargit que par migration). Pas de libellé : l'écriture de la source est le texte `cible` de la défense (« Magie », « Arme physique », « Toutes les altérations d’états », « Maladie », « Contrôle mentale »).
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `id` | TEXT | oui | PK |  |
 
 ### `commentaire_orphelin`
 
@@ -732,15 +734,6 @@ Règles de magie qui valent pour toutes les magies (Sommaire!A31 du classeur V8 
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
-### `magie_npm_plafond`
-
-Plafond de puissance magique (NPM) des sorts d'un personnage de cette magie innée (décision R188, migration 0097) : le Potentiel Illimité, 3 (son bloc « Explication » : « ne pouvoir atteindre que le niveau 3 de puissance magique maximum »). Il s'ajoute à la table des niveaux (R16) : NPM des sorts = min(puissance magique du niveau, plafond) ; un don acquis peut le relever (capacite_npm_plafond). Il ne borne que le choix des sorts (règle sort_puissance de v_personnage_controle ; lib/fiche-regles.mjs, `magies[].npm_plafond`), jamais la Symbiose, les invocations ni le multiplicateur des emplacements de sorts (R188 (2)). Une magie sans ligne n'a pas de plafond. Valeur de la décision, jamais relue d'un texte ; le site de dev ne l'écrit pas.
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `magie_id` | TEXT | oui | PK, → magie.id |  |
-| `npm` | INTEGER | oui |  |  |
-
 ## 4. ANNEXES DES MAGIES : états, résistances, météo, modes hyper et super (famille « annexes »)
 
 ### `resistance_palier`
@@ -769,7 +762,6 @@ Les 6 paliers de la fiche (Personnage!BA2:BA12) : une valeur de résistance V (s
 | `nom` | TEXT | oui | unique | « Pétrifié », « Surcharge Magique » (retours à la ligne de la cellule remplacés par une espace) |
 | `ordre` | INTEGER | oui | unique | ordre de l'onglet |
 | `type` | TEXT | oui |  |  |
-| `type_brut` | TEXT | oui |  | « Physique », « Mental » |
 | `magie_liee_brut` | TEXT | non |  | cellule « Magie Liée » sur une ligne : « Temps/ Espace », « Arcane/ Corruption » ; NULL pour « / » |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
@@ -777,7 +769,7 @@ Les 6 paliers de la fiche (Personnage!BA2:BA12) : une valeur de résistance V (s
 
 ### `etat_magie`
 
-Magie(s) liée(s) d'une altération : 14 altérations sur 21 en ont (Surcharge Magique : deux, Arcane et Corruption ; Somnolence, « Ombre (Songe) » : l'Ombre, la spécialisation SONGE restant dans magie_liee_brut, migration 0117). Les 7 autres ont « / » dans la source et aucune ligne ici.
+Magie(s) liée(s) d'une altération : 14 altérations sur 21 en ont (Surcharge Magique : deux, Arcane et Corruption ; Somnolence, « Ombre (Songe) » : l'Ombre, la spécialisation SONGE restant dans magie_liee_brut, migration 0117). Les 7 autres ont « / » dans la source et aucune ligne ici. R417 : une altération liée par magie (la Somnolence de la spécialité Songe n'est pas une altération liée ; `magie_liee_brut` garde « Ombre (Songe) » comme texte de la source) ; aucune contrainte d'unicité sur `magie_id` : R417 dit « en principe », et une ligne encore posée par le contenu ne doit pas arrêter une migration.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -838,7 +830,6 @@ Effets d'une météo : une ligne « - … » de la cellule « Effet(s) » = une 
 | `type` | TEXT | oui |  |  |
 | `texte` | TEXT | oui |  | la ligne, sans le tiret : « Élément Lumière = +6 dégâts, +6 Soin » |
 | `element_magie_id` | TEXT | non | → magie.id | type 'element' : la magie visée |
-| `element_brut` | TEXT | non |  | « Espace/Temps » tel qu'écrit après « Élément » ou « Magie » |
 | `degats` | INTEGER | non |  | « +6 dégâts » -> 6 ; « -5 dégâts » -> -5 ; NULL si la ligne n'en dit pas |
 | `soin` | INTEGER | non |  | « +6 Soin » -> 6 |
 | `degats_tour_pair` | INTEGER | non |  | « (TOUR PAIR) +10 dégâts » -> 10 (Éclipse) |
@@ -869,7 +860,6 @@ Textes d'explication du classeur « Mode hyper et co » (Mode Hyper!AA1, AA14, A
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `tours` | INTEGER | oui | PK | « 3 tours supplémentaires » -> 3 |
-| `tours_brut` | TEXT | oui |  | « 3 tours supplémentaires » |
 | `effet` | TEXT | oui |  | « 3 croix caractéristiques aléatoires pendant 24h. » |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
@@ -893,7 +883,26 @@ Mode super : objets légendaires ou enchantés (Mode Super!A3:T59). Cellule « E
 
 ### `mode_hyper_effet`
 
-Effets du mode hyper. Plusieurs lectures du même sujet coexistent et ne disent pas toujours la même chose ; elles sont TOUTES conservées, une ligne par (version, cible), et la requête choisit sa version (aucune source ne dit laquelle prévaut, voir ecart_source) : version 'classeur_modes' : classeur « Mode hyper et co », onglet Mode Hyper (général, 15 magies mono / bi, 27 races) ; version 'magie_masque' : classeur V8, onglet masqué « Mode Hyper (Magie) » (14 magies seules + 73 couples + « Avantages de base ») ; version 'onglet_magie' : classeur V8, bloc « Capacité Mode Hyper » de chaque onglet de magie (15 magies : mono, bi ou forme complète) ; version 'fiche' : fiche auto V15.2.2 : Magie!V2:W16 (15 magies mono / bi), Personnage!BI32 (« Effets de base »), Race!W (races) ; version 'onglet_race' : classeur « Les races », bloc « Capacité Mode Hyper » de l'onglet de chaque race (décision du propriétaire : PRIME sur 'fiche' pour les races ; migration 0007, `nom` = nom de la capacité, `libelle` = nom de l'onglet) ; Fongoïde et Gémidien : onglets 21 et 22 de la mise à jour de Décembre (migration 0120, R239 ; rang 28 et 29, après l'index du classeur). portee 'general' : effet commun (libelle = « Général » ou le titre de l'encadré) ; 'magie' : une magie ; 'duo' : un couple de magies (version 'magie_masque') ; 'race' : une race (variante NULL : la source n'en distingue pas). variante 'mono' / 'bi' : colonnes « Mono magie » / « Bi magie » ; 'mono_et_bi' : cellule fusionnée sur les deux ; 'forme_complete' : Potentiel Illimité (« Forme Complète ») ; le couple d'une version 'magie_masque' est une variante 'bi'. `variante_brut` : libellé de colonne écrit.
+Effets du mode hyper que le site de dev tient (migration 0178, constat B5 : l'ancienne table mêlait ces 58 lignes modifiables et 217 lectures archivées, désormais dans mode_hyper_lecture). Une ligne par cible, selon `version` : version 'onglet_magie' : classeur V8, bloc « Capacité Mode Hyper » de chaque onglet de magie (15 magies : mono, bi ou forme complète) ; clé `magie_id` ; version 'onglet_race' : classeur « Les races », bloc « Capacité Mode Hyper » de l'onglet de chaque race (décision du propriétaire : PRIME sur la fiche pour les races ; migration 0007, `nom` = nom de la capacité ; la cible est le nom de la race, lié par `race_id` : la copie `libelle`, retirée à la 0186, ne le doublait plus) ; clé `race_id` ; Fongoïde et Gémidien : onglets 21 et 22 de la mise à jour de Décembre (migration 0120, R239 ; rang 28 et 29, après l'index du classeur). variante 'mono' / 'bi' : colonnes « Mono magie » / « Bi magie » ; 'mono_et_bi' : cellule fusionnée sur les deux ; 'forme_complete' : Potentiel Illimité (« Forme Complète ») ; NULL pour une race (la source n'en distingue pas). `variante_brut` : libellé de colonne écrit.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `id` | TEXT | oui | PK | magie : 'onglet_magie:magies/magie-du-sang:mono' ; race : 'onglet_race:races/humain' |
+| `version` | TEXT | oui |  |  |
+| `rang` | INTEGER | oui |  | rang de la cible dans la source au sein de la version : mono et bi d'une même magie ont le même rang |
+| `magie_id` | TEXT | non | → magie.id |  |
+| `race_id` | TEXT | non | → race.id |  |
+| `variante` | TEXT | non |  |  |
+| `variante_brut` | TEXT | non |  | libellé de colonne : « Mono-Magie », « Bi-magie », « Forme Complète » ; NULL si la source n'en écrit pas |
+| `effet` | TEXT | oui |  | cellule telle quelle |
+| `origine` | TEXT | oui | → famille.id |  |
+| `source_ref` | TEXT | oui |  |  |
+| `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
+| `nom` | TEXT | non |  | nom de la capacité quand la source en écrit un (version 'onglet_race' : « Sang du condamné ») ; NULL sinon |
+
+### `mode_hyper_lecture`
+
+Les LECTURES archivées du mode hyper (migration 0178, constat B5), en lecture seule : plusieurs lectures du même sujet coexistent et ne disent pas toujours la même chose ; elles sont TOUTES conservées, une ligne par (version, cible), et la requête choisit sa version (aucune source ne dit laquelle prévaut, voir ecart_source). Aucune n'est écrite par le site de dev ; les deux lectures qu'il tient sont dans mode_hyper_effet. version 'classeur_modes' : classeur « Mode hyper et co », onglet Mode Hyper (général, 15 magies mono / bi, 27 races) ; version 'magie_masque' : classeur V8, onglet masqué « Mode Hyper (Magie) » (14 magies seules + 73 couples + « Avantages de base ») ; version 'fiche' : fiche auto V15.2.2 : Magie!V2:W16 (15 magies mono / bi), Personnage!BI32 (« Effets de base »), Race!W (races). portee 'general' : effet commun (libelle = « Général » ou le titre de l'encadré) ; 'magie' : une magie ; 'duo' : un couple de magies (version 'magie_masque') ; 'race' : une race (variante NULL : la source n'en distingue pas). variante : comme mode_hyper_effet ; le couple d'une version 'magie_masque' est une variante 'bi'.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -908,11 +917,9 @@ Effets du mode hyper. Plusieurs lectures du même sujet coexistent et ne disent 
 | `variante` | TEXT | non |  |  |
 | `variante_brut` | TEXT | non |  | libellé de colonne : « Mono-Magie », « Bi-magie », « Forme Complète » ; NULL si la source n'en écrit pas |
 | `effet` | TEXT | oui |  | cellule telle quelle |
-| `commentaire` | TEXT | non |  | commentaire de cellule du .xlsx (absent du dump JSON) |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
-| `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
-| `nom` | TEXT | non |  | nom de la capacité quand la source en écrit un (version 'onglet_race' : « Sang du condamné ») ; NULL sinon |
+| `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne et, depuis la 0178, le commentaire de cellule du .xlsx (colonne `commentaire` retirée) |
 
 ## 5. DIEUX
 
@@ -925,10 +932,10 @@ Noms de la liste déroulante « Dieu choisi » (Personnage!S5, 26 valeurs) et de
 | `id` | TEXT | oui | PK |  |
 | `nom` | TEXT | oui | unique |  |
 | `ordre_choix` | INTEGER | non | unique | rang dans la liste S5 ; NULL = absent de cette liste (Eirnn, Onir) |
-| `dans_liste_magie` | INTEGER | oui |  | 1 = figure dans Magie!X2:X29 (« Notix & Capse » compte pour deux) |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
+| `mot_cle_id` | INTEGER | non | → mot_cle.id, unique | le mot-clé de la page du dieu (migration 0158 : la page de même titre que le nom) ; NULL : le dieu n'a pas de page |
 
 ## 5 bis. CHRONOLOGIE : les événements datés du Codex et des races (famille « chronologie » ; migration 0035, docs/chronologie.md)
 
@@ -1014,14 +1021,9 @@ CLASSE : une ligne par onglet de classe (41 : les 39 du classeur V7, le Boxeur e
 | `sante_depart` | INTEGER | oui |  |  |
 | `chakra_depart` | INTEGER | oui |  |  |
 | `barriere_depart` | INTEGER | oui |  |  |
-| `maitrise_arme` | TEXT | non |  | « Maîtrise Arme » : A7 (bloc A7:F9), liste à tirets telle qu'écrite (décomposée dans classe_maitrise_arme) |
-| `maitrise_armure` | TEXT | non |  | « Maîtrise Armures » : A11 (bloc A11:F13) telle qu'écrite (« - Légère à Intermédiaire\n- Bouclier classe 1 à 5 », « Aucun »…) ; décomposée dans classe_maitrise_armure |
-| `bouclier_classe_max` | INTEGER | non |  | = max(classe_maitrise_armure.classe_max) (db:check le contrôle) ; dernier nombre de la ligne « Bouclier [de] classe N [à M] » ; NULL = pas de ligne bouclier (la source n'y accorde alors aucune classe de bouclier) |
-| `inventaire_depart` | TEXT | non |  | « Inventaire de départ » : G3, cinq objets séparés par des virgules (détail : classe_objet_depart) |
 | `arme_depart` | TEXT | non |  | « Arme de départ » : G7 (« Arme en acier selon la maîtrise ») |
 | `armure_depart` | TEXT | non |  | « Armure de départ » : G11 |
 | `chose_a_savoir` | TEXT | non |  | bloc « CHOSE A SAVOIR » (colonne Z) : note libre de règle ; NULL = bloc absent OU intitulé sans texte (Bimane) |
-| `chose_a_savoir_lien` | TEXT | non |  | hyperlien externe attaché à la cellule du texte ; NULL = aucun (le seul, Mage Bleu!Z3 vers le classeur des familiers, est retiré par la migration 0019 : demande du propriétaire) |
 | `description_titre` | TEXT | non |  | titre du texte de présentation de la classe (AM1) : « Description Guerrier » |
 | `description` | TEXT | non |  | texte de présentation (AM2). NULL : Anansi, Goleois (titre sans texte), Grenadier (pas de zone de description) |
 | `origine` | TEXT | oui | → famille.id |  |
@@ -1049,7 +1051,7 @@ SPÉCIALITÉ : deux par classe, choisies au niveau de classe 10 Onglet normal : 
 
 ### `capacite`
 
-CAPACITÉ (aptitude) : une ligne par page `capacites/<slug>` (694 depuis la migration 0119, 660 avant). Une aptitude du classeur = cellule « Lvl N » + nom + bloc d'effet + cellule de type. Les choix « l'un OU l'autre » ne sont pas un attribut : ils se lisent dans la mise en page (view v_capacite_exclusive) : nature = 'classe' : colonne P de l'onglet (Lvl 1, Lvl 5, Lvl 20) ; specialite_id NULL ; reçue sans choix. nature = 'specialite' : le cartouche « Lvl 10 » qui porte le nom de la spécialité ; les DEUX cartouches sont sur la même ligne et s'excluent. nature = 'choix' : les colonnes d'aptitudes (Lvl 10, 15, 20). Onglet normal : deux colonnes sous chaque bannière (specialite_id renseignée), côte à côte sur la même ligne : l'une OU l'autre. Archimage : groupes de 2 ou 3 colonnes sans spécialité (specialite_id NULL), y compris les deux cartouches « Lvl 10 » (Élémentaliste, Occultiste : règle du site, capacites.mjs ; la fiche V15.2.2 les lit comme des spécialités, d'où les deux lignes `specialite` de l'Archimage, sans capacité rattachée). ligne = ligne de la cellule « Lvl N » dans l'onglet (ordre de haut en bas) ; rang = position de gauche à droite sur la ligne, parmi les capacités du même groupe (même specialite_id ; NULL = sans spécialité). « Niveau de classe >= N » est la lecture de la fiche, le classeur ne l'écrit pas. Cinq capacités sont écrites mot pour mot dans deux classes (Contre-attaque, Rage, Gigantisme, Glissade, Sang contrôlé) : deux lignes, deux pages ; la vue v_capacite_partagee les retrouve.
+CAPACITÉ (aptitude) : une ligne par page `capacites/<slug>` (694 depuis la migration 0119, 660 avant). Une aptitude du classeur = cellule « Lvl N » + nom + bloc d'effet + cellule de type. Les choix « l'un OU l'autre » ne sont pas un attribut : ils se lisent dans la mise en page (view v_capacite_exclusive) : nature = 'classe' : colonne P de l'onglet (Lvl 1, Lvl 5, Lvl 20) ; specialite_id NULL ; reçue sans choix. nature = 'specialite' : le cartouche « Lvl 10 » qui porte le nom de la spécialité ; les DEUX cartouches sont sur la même ligne et s'excluent. nature = 'choix' : les colonnes d'aptitudes (Lvl 10, 15, 20). Onglet normal : deux colonnes sous chaque bannière (specialite_id renseignée), côte à côte sur la même ligne : l'une OU l'autre. Archimage : groupes de 2 ou 3 colonnes sans spécialité (specialite_id NULL), y compris les deux cartouches « Lvl 10 » (Élémentaliste, Occultiste : règle du site, capacites.mjs ; la fiche V15.2.2 les lit comme des spécialités, d'où les deux lignes `specialite` de l'Archimage, sans capacité rattachée). ligne = ligne de la cellule « Lvl N » dans l'onglet (ordre de haut en bas) ; rang = position de gauche à droite sur la ligne, parmi les capacités du même groupe (même specialite_id ; NULL = sans spécialité). « Niveau de classe >= N » est la lecture de la fiche, le classeur ne l'écrit pas. Cinq capacités sont écrites mot pour mot dans deux classes (Contre-attaque, Rage, Gigantisme, Glissade, Sang contrôlé) : deux lignes, deux pages.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -1088,13 +1090,14 @@ OBJETS DE DÉPART Glossaire « OBJETS DES INVENTAIRES DE DEPART » (Sommaire!A21
 
 ### `classe_objet_depart`
 
-Inventaire de départ : une ligne par objet de la cellule « Inventaire de départ » (G3), dans l'ordre. Le texte de chaque objet est conservé tel qu'écrit (« P fiole rouge », « corde (5m) », « Bandage (x3) ») : les noms ne sont pas normalisés dans le classeur. « A OU B » (« KDR Arme OU carquois N ») est écrit par la source : une ligne par option (option 1, 2). objet_depart_id n'est renseigné que si le texte de l'option, sans un éventuel suffixe « (xN) », est le nom d'un objet du glossaire (casse, accents et tirets ignorés) ; sinon NULL (« corde (5m) » : le glossaire dit « Corde (5-10m) »).
+Inventaire de départ : une ligne par objet de la cellule « Inventaire de départ » (G3), dans l'ordre. Le texte de chaque objet est conservé tel qu'écrit (« P fiole rouge », « corde (5m) », « Bandage (x3) ») : les noms ne sont pas normalisés dans le classeur. « A OU B » (« KDR Arme OU carquois N ») est écrit par la source : une ligne par option (option 1, 2). objet_depart_id n'est renseigné que si le texte de l'option, sans un éventuel suffixe « (xN) », est le nom d'un objet du glossaire (casse, accents et tirets ignorés) ; sinon NULL (« corde (5m) » : le glossaire dit « Corde (5-10m) »). Ces lignes sont la source : le texte de la cellule se rend par la vue v_classe_depart (migration 0168).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `classe_id` | TEXT | oui | PK 1, → classe.id |  |
-| `rang` | INTEGER | oui | PK 2 | position dans la liste de la cellule (1 à 5) |
-| `option` | INTEGER | oui | PK 3 | 1 sauf pour « A OU B » (A = 1, B = 2) |
+| `id` | INTEGER | oui | PK | identité stable d'un objet de départ (migration 0168, R376) : l'édition du texte de la classe le garde quand l'objet ne change pas |
+| `classe_id` | TEXT | oui | → classe.id |  |
+| `rang` | INTEGER | oui |  | position dans la liste de la cellule (1 à 5) |
+| `option` | INTEGER | oui |  | 1 sauf pour « A OU B » (A = 1, B = 2) |
 | `texte` | TEXT | oui |  |  |
 | `objet_depart_id` | TEXT | non | → objet_depart.id |  |
 | `origine` | TEXT | oui | → famille.id |  |
@@ -1102,7 +1105,7 @@ Inventaire de départ : une ligne par objet de la cellule « Inventaire de dépa
 
 ### `classe_maitrise_armure`
 
-MAÎTRISES DE DÉPART : cellules « Maîtrise Arme » (A7:F9) et « Maîtrise Armures » (A11:F13) de l'onglet de la classe. `classe.maitrise_arme` / `classe.maitrise_armure` gardent la cellule TELLE QU'ÉCRITE (liste à tirets) ; chaque ligne de la liste est une ligne de ces deux tables. Règle d'or : une colonne typée n'est remplie que pour une forme SANS AMBIGUÏTÉ (même analyseur à l'import et dans db:check : tools/db/classes_maitrise.py) ; une ligne qui ne ressemble à aucune forme reconnue garde son texte (`brut`) et le reste est NULL. Aucun ordre « Légère < Intermédiaire < Lourde » n'est écrit ici : seules les bornes écrites sont stockées (« Légère à Lourde »). `arme_depart`, `armure_depart` (« Arme en acier selon la maîtrise », « Armure de Peau, Bocle cuir ») restent du texte : ce sont des phrases de règle qui dépendent d'autres cellules, pas des listes (design.md §12).
+MAÎTRISES DE DÉPART : cellules « Maîtrise Arme » (A7:F9) et « Maîtrise Armures » (A11:F13) de l'onglet de la classe. Chaque ligne de la liste à tirets est une ligne de ces deux tables (la cellule se rend par la vue v_classe_depart, migration 0168). Règle d'or : une colonne typée n'est remplie que pour une forme SANS AMBIGUÏTÉ (même analyseur à l'import et dans db:check : tools/db/classes_maitrise.py) ; une ligne qui ne ressemble à aucune forme reconnue garde son texte (`brut`) et le reste est NULL. Aucun ordre « Légère < Intermédiaire < Lourde » n'est écrit ici : seules les bornes écrites sont stockées (« Légère à Lourde »). `arme_depart`, `armure_depart` (« Arme en acier selon la maîtrise », « Armure de Peau, Bocle cuir ») restent du texte : ce sont des phrases de règle qui dépendent d'autres cellules, pas des listes (design.md §12).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -1127,21 +1130,21 @@ MAÎTRISES DE DÉPART : cellules « Maîtrise Arme » (A7:F9) et « Maîtrise Ar
 | `forme` | TEXT | non |  |  |
 | `nombre` | INTEGER | non |  | N de « N maîtrise(s) » |
 | `arme` | TEXT | non |  | forme nommee : l'arme telle qu'écrite (« Épée », « Hast », « Arme Jet ») ; NULL sinon |
-| `arme_cle` | TEXT | non |  |  |
+| `arme_famille_id` | TEXT | non | → arme_famille.id | forme nommee : la famille d'armes que l'écriture désigne (« Hast » : lance-arme-dhast), jamais ARME DE MONSTRES (R45) ; NULL sinon |
 | `categorie` | TEXT | non |  | forme au_choix : « arme contact au choix », « arme à distance au choix » ; les familles de chaque catégorie : arme_famille.categorie (décision R127) |
 | `sauf` | TEXT | non |  | forme au_choix : « (sauf épée) » -> « épée » (tel qu'écrit) |
-| `sauf_cle` | TEXT | non |  |  |
+| `sauf_arme_famille_id` | TEXT | non | → arme_famille.id | forme au_choix : la famille que désigne le « sauf » ; NULL sans « sauf » |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  | « Classe Maverick V7 › Guerrier › A7:F9 » |
 
 ### `maitrise_arme_part`
 
-SOURCES DE MAÎTRISE D'ARME (décisions R148 à R151, migration 0076) : ce que donne chaque ligne de classe_maitrise_arme et chaque don (capacite.effet), en parts, telles que les lit client/src/lib/maitrise-arme.mjs (lireLigneDeClasse, lireDon), que test/maitrise-arme-sources.test.mjs rejoue sur toute la base (un changement du lecteur ou d'un texte demande de réécrire ces lignes). Rien n'est déduit : seul ce que le texte écrit compte, jamais le nom du don ni celui de la classe ; une source qui ne donne aucun point de maîtrise d'arme n'a pas de ligne. Une fiche enregistre le choix d'une famille par point à choisir (personnage_maitrise_choix, sous l'identifiant `source_id`) ; les points de chaque famille se calculent (v_personnage_maitrise_arme). Tables de règles tirées des textes, sans provenance (`origine`, `source_ref` : retirées à la 1.0) ; une source supprimée emporte ses parts. genre 'imposee' : `points` sur une famille fixe (`arme_famille_id`), sans choix (« 1 maîtrise Épée », « +2 points de maîtrise Arcs » ; R151 : chaque nom d'une ligne nommée désigne sa famille, comme les « sauf » de R138) ; genre 'choix' : `points` choix d'un point, chacun parmi les options de la part (maitrise_arme_part_famille) ; au plus `limite_famille` points de la part sur une même famille quand la source l'écrit (Maître d'arme 2, Combattant libre 3, lignes Bimane, Frappeur, Mercenaire 1 ; « catégorie » = famille, la limite ne compte que les points de cette source : R150) ; NULL = rien d'écrit, répartition libre (R150) ; genre 'suit' : `points` (signés : le −1 de l'Épéiste) sur la famille choisie pour la ligne `au_choix` de la classe du don (« avec l'arme déterminée avant », « de l'autre arme choisie » : R151), sans choix ; `sauf_arme_famille_id` : la famille pour laquelle la part ne retire rien quand c'est elle qui est choisie (« -1 point de maîtrise de l'autre arme (sauf si c'est dague) » : R346 (6), migration 0140). `rang` est le rang de la part dans le texte de sa source (1 = la première) ; une source a au plus une part 'choix' (test/maitrise-arme.test.mjs).
+SOURCES DE MAÎTRISE D'ARME (décisions R148 à R151, migration 0076) : ce que donne chaque ligne de classe_maitrise_arme et chaque don (capacite.effet), en parts, telles que les lit client/src/lib/maitrise-arme.mjs (lireLigneDeClasse, lireDon), que test/maitrise-arme-sources.test.mjs rejoue sur toute la base (un changement du lecteur ou d'un texte demande de réécrire ces lignes). Rien n'est déduit : seul ce que le texte écrit compte, jamais le nom du don ni celui de la classe ; une source qui ne donne aucun point de maîtrise d'arme n'a pas de ligne. Une fiche enregistre le choix d'une famille par point à choisir (personnage_maitrise_choix, sous la source : don ou ligne de classe) ; les points de chaque famille se calculent (v_personnage_maitrise_arme). Tables de règles tirées des textes, sans provenance (`origine`, `source_ref` : retirées à la 1.0) ; une source supprimée emporte ses parts. Depuis la migration 0167 (chantier 9, constat C4) : une part a un `id` entier, sa source se lit par ses deux parents exclusifs (`capacite_id`, ou `classe_id` + `classe_rang`), jamais par un texte qui les redit ; la liste des familles proposées à une part à choisir se calcule (v_maitrise_arme_part_famille) d'après `choix_base` et `choix_sauf_arme_famille_id`, et n'est plus stockée. genre 'imposee' : `points` sur une famille fixe (`arme_famille_id`), sans choix (« 1 maîtrise Épée », « +2 points de maîtrise Arcs » ; R151 : chaque nom d'une ligne nommée désigne sa famille, comme les « sauf » de R138) ; genre 'choix' : `points` choix d'un point, chacun parmi les options de la part (v_maitrise_arme_part_famille) ; au plus `limite_famille` points de la part sur une même famille quand la source l'écrit (Maître d'arme 2, Combattant libre 3, lignes Bimane, Frappeur, Mercenaire 1 ; « catégorie » = famille, la limite ne compte que les points de cette source : R150) ; NULL = rien d'écrit, répartition libre (R150) ; genre 'suit' : `points` (signés : le −1 de l'Épéiste) sur la famille choisie pour la ligne `au_choix` de la classe du don (« avec l'arme déterminée avant », « de l'autre arme choisie » : R151), sans choix ; `sauf_arme_famille_id` : la famille pour laquelle la part ne retire rien quand c'est elle qui est choisie (« -1 point de maîtrise de l'autre arme (sauf si c'est dague) » : R346 (6), migration 0140). `rang` est le rang de la part dans le texte de sa source (1 = la première) ; une source a au plus une part 'choix' (test/maitrise-arme.test.mjs).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `source_id` | TEXT | oui | PK 1 | capacite.id pour un don ; '<classe_id>#maitrise-arme:<rang de la ligne>' pour une ligne de classe (lib/maitrise-arme.mjs#idDeSourceDeClasse) : l'identifiant que la fiche enregistre |
-| `rang` | INTEGER | oui | PK 2 | rang de la part dans le texte de la source |
+| `id` | INTEGER | oui | PK | clé de la part (migration 0167) ; la source d'une fiche n'en dépend pas (voir personnage_maitrise_choix) |
+| `rang` | INTEGER | oui |  | rang de la part dans le texte de la source |
 | `capacite_id` | TEXT | non | → capacite.id | la source est un don ; NULL pour une ligne de classe |
 | `classe_id` | TEXT | non | → classe_maitrise_arme.classe_id | la source est une ligne de classe_maitrise_arme (classe_id, classe_rang) ; NULL pour un don |
 | `classe_rang` | INTEGER | non | → classe_maitrise_arme.rang |  |
@@ -1150,16 +1153,17 @@ SOURCES DE MAÎTRISE D'ARME (décisions R148 à R151, migration 0076) : ce que d
 | `arme_famille_id` | TEXT | non | → arme_famille.id | la famille imposée ('imposee' seulement ; jamais ARME DE MONSTRES, R45 : test) |
 | `limite_famille` | INTEGER | non |  | 'choix' : au plus N points de la part sur une même famille, quand la source l'écrit (R150) |
 | `sauf_arme_famille_id` | TEXT | non | → arme_famille.id |  |
+| `choix_base` | TEXT | non |  |  |
+| `choix_sauf_arme_famille_id` | TEXT | non | → arme_famille.id | 'choix' : la famille retirée de la base (« (sauf épée) », R138) ; jamais avec `liste` |
 
-### `maitrise_arme_part_famille`
+### `maitrise_arme_part_liste`
 
-Les familles proposées à chaque point d'une part 'choix' (R148 à R151), explicites : la catégorie de la ligne (« contact », « à distance » ; « corps à corps » = contact : R127, R151), la liste qu'elle écrit (« entre Masse, Pugilat, Bâton combat »), sans son « sauf » (R138), ou toutes les familles maîtrisables ; jamais ARME DE MONSTRES (R45 : test). Une famille hors de cette liste est signalée (règle maitrise_hors_choix de v_personnage_controle).
+La liste que d'une part `choix_base = 'liste'` écrit (R148 à R151 : « 2 maîtrises à répartir entre Masse, Pugilat, Bâton combat » du Frappeur) ; les autres parts n'ont aucune ligne ici : leurs familles se calculent d'après leur base (v_maitrise_arme_part_famille). Jamais ARME DE MONSTRES (R45 : test).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `source_id` | TEXT | oui | PK 1, → maitrise_arme_part.source_id |  |
-| `rang` | INTEGER | oui | PK 2, → maitrise_arme_part.rang |  |
-| `arme_famille_id` | TEXT | oui | PK 3, → arme_famille.id |  |
+| `part_id` | INTEGER | oui | PK 1, → maitrise_arme_part.id |  |
+| `arme_famille_id` | TEXT | oui | PK 2, → arme_famille.id |  |
 
 ### `capacite_nm_gagne`
 
@@ -1170,30 +1174,15 @@ NM de sorts gagnés qu'écrit un don (décision R154, migration 0076) : le N de 
 | `capacite_id` | TEXT | oui | PK, → capacite.id |  |
 | `nm` | INTEGER | oui |  |  |
 
-### `classe_annexe`
-
-TABLEAU LIBRE D'UN ONGLET Tableau sans titre sous les aptitudes de Mage Bleu (A58:AR127, 14 lignes de 5 rangées : libellé en A, texte en G). Chaque libellé est un nom de magie en majuscules (SANG, ESPACE/TEMPS, NÉCROMANCIE…) et chaque texte une ou plusieurs lignes « (Passif) Nom. Effet. ». Le classeur ne donne pas de titre à ce tableau : rien n'est déduit de son rôle. `magie_id` est le rapprochement par nom (les 14 se résolvent).
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `classe_id` | TEXT | oui | PK 1, → classe.id |  |
-| `rang` | INTEGER | oui | PK 2 | ligne du tableau, de haut en bas |
-| `libelle` | TEXT | oui |  |  |
-| `libelle_cle` | TEXT | oui |  |  |
-| `magie_id` | TEXT | non | → magie.id | magie dont le nom est le libellé (normalize) ; NULL si aucune |
-| `texte` | TEXT | oui |  |  |
-| `origine` | TEXT | oui | → famille.id |  |
-| `source_ref` | TEXT | oui |  |  |
-
 ### `classe_annexe_entree`
 
-Les entrées du tableau libre, une par ligne « (Type) Nom. Effet » du texte d'une ligne de classe_annexe (décision R181, migration 0088 : « Il devra choisir l'un dons disponible en bas de la fiche de la classe du mage bleu, limité sa magie innée (sauf mention contraire) pour le don "secondaire". »). Mage Bleu : 54 entrées, 3 ou 4 par magie (Arcane et Espace/Temps en ont 3). Découpage sans rien réécrire : la ligne de la source est exactement type_brut || ' ' || nom || '. ' || effet, et les lignes d'une même ligne de classe_annexe, jointes par un saut de ligne dans l'ordre de `rang`, redonnent son texte (test/db-r181-dons-variables.test.mjs). Le texte parle de « cette créature » : il est cité tel quel. La magie d'une entrée est celle de sa ligne (classe_annexe.magie_id), jamais recopiée ici. R67 laisse ce tableau à part des capacités de monstre communes. id = '<classe_id>#entree:<libelle_cle de la ligne>:<normalize(nom) à la création>' (« classes/mage-bleu#entree:sang:temeraire »), figé : un nom corrigé garde son id. Les choix des fiches : personnage_don_obtenu.
+TABLEAU LIBRE D'UN ONGLET Tableau sans titre sous les aptitudes de Mage Bleu (A58:AR127, 14 lignes de 5 rangées : libellé en A, texte en G). Chaque libellé est un nom de magie en majuscules (SANG, ESPACE/TEMPS, NÉCROMANCIE…) et chaque texte une ou plusieurs lignes « (Passif) Nom. Effet. ». Le classeur ne donne pas de titre à ce tableau : rien n'est déduit de son rôle. Depuis la migration 0153 (relecture du 2026-12-14, constat C7), le tableau n'a plus de table propre : une ligne est une magie de la classe (classe_annexe_entree.magie_id), son libellé le nom de la magie en majuscules, son texte les entrées de cette magie jointes par un saut de ligne (type_brut || ' ' || nom || '. ' || effet, dans l'ordre de `rang`), et les lignes se rangent dans l'ordre des magies (magie.ordre) : les 14 lignes de Mage Bleu se retrouvaient ainsi à l'identique. Les entrées du tableau libre, une par ligne « (Type) Nom. Effet » du texte d'une ligne du tableau (décision R181, migration 0088 : « Il devra choisir l'un dons disponible en bas de la fiche de la classe du mage bleu, limité sa magie innée (sauf mention contraire) pour le don "secondaire". »). Mage Bleu : 54 entrées, 3 ou 4 par magie (Arcane et Espace/Temps en ont 3). Découpage sans rien réécrire : la ligne de la source est exactement type_brut || ' ' || nom || '. ' || effet (test/db-r181-dons-variables.test.mjs). Le texte parle de « cette créature » : il est cité tel quel. La magie d'une entrée est celle de sa ligne du tableau (migration 0153 : clé étrangère directe, comme la classe). R67 laisse ce tableau à part des capacités de monstre communes. id = '<classe_id>#entree:<libelle_cle de la ligne>:<normalize(nom) à la création>' (« classes/mage-bleu#entree:sang:temeraire »), figé : un nom corrigé garde son id. Les choix des fiches : personnage_don_obtenu.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | oui | PK |  |
-| `classe_id` | TEXT | oui | → classe_annexe.classe_id |  |
-| `annexe_rang` | INTEGER | oui | → classe_annexe.rang | la ligne du tableau (classe_annexe.rang), donc sa magie |
+| `classe_id` | TEXT | oui | → classe.id |  |
+| `magie_id` | TEXT | oui | → magie.id | la magie de la ligne du tableau |
 | `rang` | INTEGER | oui |  | position de l'entrée dans le texte de la ligne, de haut en bas |
 | `nom` | TEXT | oui |  | tel qu'écrit, entre la parenthèse et le premier « . » : « Attrape-moi ! », « 25h » |
 | `nom_cle` | TEXT | oui |  | normalize(nom) |
@@ -1204,7 +1193,7 @@ Les entrées du tableau libre, une par ligne « (Type) Nom. Effet » du texte d'
 | `limite_periode` | TEXT | non |  | période de cette limite, telle qu'écrite (« combat », « tour ») ; NULL avec limite_nombre |
 | `effet` | TEXT | oui |  | le reste de la ligne, tel qu'écrit (« cette créature »…) |
 | `origine` | TEXT | oui | → famille.id |  |
-| `source_ref` | TEXT | oui |  | la plage de la ligne du tableau (celle de classe_annexe) |
+| `source_ref` | TEXT | oui |  | la plage de la ligne du tableau |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
 
 ### `capacite_variable`
@@ -1218,7 +1207,7 @@ La liste d'un don « Variable » (capacite.type = 'variable' ; décision R181, m
 
 ### `capacite_npm_plafond`
 
-Plafond de NPM qu'un don acquis relève (décision R188, migration 0097) : « Semi-complet » de l'Archimage, 4 (« Permet d'utiliser les sorts de lvl 4 de puissance. »). N'a d'effet que si la magie innée du personnage a un plafond (magie_npm_plafond) : plafond effectif = max(plafond de la magie innée, plafonds des dons acquis, v_personnage_don_acquis) ; il relève le plafond sans ouvrir un NPM que le niveau n'ouvre pas (R188 (1) : min avec la puissance magique du niveau, R16). Règle sort_puissance de v_personnage_controle ; lib/fiche-regles.mjs, `classes[].dons[].npm_plafond`. Écrite par la migration, jamais relue du texte du don ; le site de dev ne l'écrit pas, mais un don supprimé sur le site retire sa ligne, notée au journal (serveur/edition.mjs#retirerDon, qui appelle serveur/edition.mjs#retirerLesReglesDuDon).
+Plafond de NPM qu'un don acquis relève (décision R188, migration 0097) : « Semi-complet » de l'Archimage, 4 (« Permet d'utiliser les sorts de lvl 4 de puissance. »). N'a d'effet que si la magie innée du personnage a un plafond (magie.npm_plafond) : plafond effectif = max(plafond de la magie innée, plafonds des dons acquis, v_personnage_don_acquis) ; il relève le plafond sans ouvrir un NPM que le niveau n'ouvre pas (R188 (1) : min avec la puissance magique du niveau, R16). Règle sort_puissance de v_personnage_controle ; lib/fiche-regles.mjs, `classes[].dons[].npm_plafond`. Écrite par la migration, jamais relue du texte du don ; le site de dev ne l'écrit pas, mais un don supprimé sur le site retire sa ligne, notée au journal (serveur/edition.mjs#retirerDon, qui appelle serveur/edition.mjs#retirerLesReglesDuDon).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -1237,7 +1226,7 @@ Dons acquis qui comptent comme une condition de plus dans le nombre d'emplacemen
 
 ### `race`
 
-RACE : une ligne par race (29 : les 27 des cinq onglets du classeur, plus Fongoïde et Gémidien, races pures de la mise à jour de Décembre, décision R239, migration 0120 ; le guide dit « 23 disponibles », voir design.md §12). La fiche V15.2.2 n'a pas ces deux races : leurs colonnes de la fiche sont NULL.
+RACE : une ligne par race (29 : les 27 des cinq onglets du classeur, plus Fongoïde et Gémidien, races pures de la mise à jour de Décembre, décision R239, migration 0120 ; le guide dit « 23 disponibles », voir design.md §12). Une seule ligne porte tout ce que la fiche V15.2.2 (onglet « Race ») et l'onglet de la race du classeur « Les races » disent de la race : décision R13, l'onglet est la SOURCE, la fiche un dérivé fait à la main ; la migration 0163 a fondu l'ancienne race_onglet dans race (relecture du 2026-12-14, constat C1) et retiré les copies de la fiche (sante, vitesse_terre, don_base_brut/nom/type/effets).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -1245,23 +1234,30 @@ RACE : une ligne par race (29 : les 27 des cinq onglets du classeur, plus Fongo�
 | `nom` | TEXT | oui | unique | « Race » col. A, identique dans les 5 onglets, l'index et le titre de la page : 'Elfe noir', « Drassah'thac » |
 | `ordre` | INTEGER | oui | unique | rang dans l'onglet « Race » (1 = Humain) : c'est l'ordre d'affichage de la fiche ; Fongoïde 13 et Gémidien 14, à la fin des races pures, les suivantes décalées de 2 (migration 0120) |
 | `presentation` | TEXT | non |  | phrase de présentation du classeur « Les races » (première feuille, col. B) ; NULL si absente |
-| `sante` | INTEGER | non |  | « Santé » : PV de départ apportés par la race |
-| `chakra_depart` | INTEGER | non |  | « Chakra départ » |
-| `barriere_bonus` | INTEGER | non |  | « Barrière bonus » (s'ajoute à la moitié du chakra : règle de la fiche, hors de cette table) |
-| `vitesse_terre` | INTEGER | non |  | « Vitesse sur terre » (unité non écrite dans la cellule) |
-| `vitesse_nage` | INTEGER | non |  | « Vitesse de Nage » ; 0 pour Olwman et Rokh (leur « Divers » dit « ne peut pas nager ») |
+| `sante_depart` | INTEGER | oui |  | « Santé de départ » : PV de départ apportés par la race |
+| `chakra_depart` | INTEGER | oui |  | « Chakra de départ » |
+| `barriere_bonus` | INTEGER | oui |  | « Barrière bonus » (s'ajoute à la moitié du chakra : règle de la fiche, hors de cette table) |
+| `vitesse_sol` | INTEGER | oui |  | « Vitesse Sol/Nage » : première valeur (unité non écrite dans la cellule) |
+| `vitesse_nage` | INTEGER | oui |  | « Vitesse Sol/Nage » : seconde valeur ; 0 pour Olwman et Rokh (leur « Divers » dit « ne peut pas nager ») |
 | `ap` | INTEGER | non |  | « AP » : armure physique naturelle de la race (0 partout sauf Namazu) |
 | `am` | INTEGER | non |  | « AM » : armure magique naturelle de la race (0 partout) |
 | `divers` | TEXT | non |  | « Divers » (col. G) : texte libre d'information, jamais lu par une formule de la fiche. 13 races. Non typé : « Peut voler » et « Ne peut pas voler » y cohabitent, aucune recherche par LIKE n'est fiable. |
-| `don_base_brut` | TEXT | non |  | cellule entière, telle qu'écrite |
-| `don_base_nom` | TEXT | non |  | 1re partie : 'Méditation' ou 'Repos' |
-| `don_base_type` | TEXT | non |  | 2e partie : 'Action' |
-| `don_base_effets` | TEXT | non |  | 3e partie : 'Permet de récupérer 2d6 chakra (jet de calme en stress).' (texte, non analysé) |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  | « Fiche auto V15.2.2 › Race › A3:W3 ; Les races › première feuille › A2:B2 » |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
 | `mono_magie` | INTEGER | oui |  | 1 = « Une seule magie autorisé » (inconvénients de l'onglet de la race) : pas de magie acquise, quelle que soit l'innée (décision R28 du propriétaire : la Lamia ; migration 0022) |
 | `rang_liste` | INTEGER | non |  | ordre du menu latéral des races, de la liste /races/ et du tableau des magies innées en bas de /races/ (migration 0092 ; réponse du propriétaire) ; distinct de `ordre`. La fiche et /magies/ gardent l'ordre du code (client/src/lib/race-kinds.mjs#ORDRE_DES_RACES). NULL : pas encore rangée, en fin de liste, par nom. Pas UNIQUE : un réordonnancement renumérote plusieurs races dans un même lot (à égalité, le nom). Valeur d'import : celle de ORDRE_DES_RACES, pures puis hybrides, de 1 à 27 ; la migration 0120 range Fongoïde (14) et Gémidien (15) à la fin des pures et décale les hybrides de 2 (1 à 29). |
+| `onglet` | TEXT | oui | unique | nom de l'onglet : « Elfe Noir », « Namazus » |
+| `description_generale` | TEXT | oui |  | description générale (A4) |
+| `histoire` | TEXT | oui |  | « HISTOIRE » (AK3) |
+| `description` | TEXT | non |  | « DESCRIPTION » (AK30) : physique et culture, un bloc pour toute la race |
+| `avantages` | TEXT | oui |  | « Avantage(s) » |
+| `inconvenients` | TEXT | oui |  | « Inconvénient(s) » |
+| `don_base` | TEXT | oui |  | « Don B (Base) » : le texte de l'onglet, seul écrit du don de base (R13) |
+| `dons_rubrique` | TEXT | non |  | 1re colonne : ce qui distingue l'ethnie |
+| `dons_rubrique_nom` | TEXT | non |  | colonne du nom du don (« Nom ») ; NULL si absente |
+| `dons_rubrique_don` | TEXT | non |  | colonne du don (« Don ») |
+| `dons_tableau_titre` | TEXT | non |  | nom écrit sur le tableau en panneaux (Drakos : « Écaille draconique ») |
 
 ### `race_restriction_carac`
 
@@ -1289,7 +1285,7 @@ ETHNIE : une ligne par ligne de l'onglet « Bonus Race » (96) : sous-race, orig
 | `ordre` | INTEGER | oui | unique | rang de la ligne dans l'onglet (ligne 2 = 1) ; ordre d'affichage |
 | `libelle` | TEXT | non |  | col. C « Nom », telle qu'écrite ('Adaptation humaine', 'Sang corrompu', 'Terre ' avec son espace final) ; NULL pour Elfe Doré, Majin, Hujin, Lamia (cellule vide). Pour 14 races c'est le nom de la magie innée liée. |
 | `magie_id` | TEXT | non | → magie.id | magie dont le nom est `libelle` (comparaison sans casse, sans accent, sans espace parasite) ; NULL sinon. La fiche s'en sert pour imposer l'ethnie par la magie innée choisie (BDD!X2). |
-| `descriptif` | TEXT | non |  | col. D « Descriptif », texte multiligne tel qu'écrit (puces « - » comprises) ; seule description de l'effet |
+| `descriptif` | TEXT | non |  | col. D « Descriptif », texte multiligne tel qu'écrit (puces « - » comprises) ; seule description de l'effet, POUR LES ETHNIES SANS DON (Drakos, Mort-vivant, Fongoïde, Gémidien). Migration 0166 (décision R375) : NULL quand un `race_don` vise l'ethnie, dont `texte` fait foi ; quatre déclencheurs refusent d'écrire les deux ('ethnie_descriptif_deja_dans_le_don'). Lecture des deux cas : v_ethnie_descriptif |
 | `race_brut` | TEXT | oui |  | col. A « Race » telle qu'écrite : 'Felfle' (coquille), 'Satyre ' (espace final), 'Elfe Forestier' (casse). Conservée pour que les anomalies de la source restent visibles (voir design.md §12, points ouverts). |
 | `bonus_pv` | INTEGER | non |  |  |
 | `bonus_chakra` | INTEGER | non |  |  |
@@ -1303,16 +1299,15 @@ ETHNIE : une ligne par ligne de l'onglet « Bonus Race » (96) : sous-race, orig
 
 ### `ethnie_resistance`
 
-Résistances d'une ethnie (col. E/F = résistance 1, G/H = résistance 2 : un nom et une valeur). Le nom est soit une magie (« Sang », « Espace/Temps »), soit une altération d'état (« Brûlure », « Surcharge magique », « Pétrification ») : `cible_type` le dit, et la clé étrangère correspondante est renseignée. `valeur` est le nombre de crans écrit dans la cellule (+1 = un cran de résistance, -1 = un cran de vulnérabilité : les Mort-Vivant ont +1 à une magie et -1 à la magie opposée). 78 lignes : 65 ethnies ont au moins une résistance, dont 13 en ont deux (12 Mort-Vivant et Drassah'thac Nord). Drakos Orange (« résistance à l'altération choisie parmi toutes ») et Anansi d'Arcane (« sur une magie aléatoire ») n'ont rien de codé : pas de ligne, le choix reste dans le descriptif. La résistance que le joueur d'un Drakos orange choisit (décision R124 : une de celles des autres lignes du tableau « Écaille draconique ») est gardée dans sa fiche : personnage_resistance_choix (section 13, migration 0069).
+Résistances d'une ethnie (col. E/F = résistance 1, G/H = résistance 2 : un nom et une valeur). Le nom est soit une magie (« Sang », « Espace/Temps »), soit une altération d'état (« Brûlure », « Surcharge magique », « Pétrification ») : la clé étrangère renseignée le dit (l'une des deux, jamais les deux ; `cible_type` est retiré, migration 0150, C10). `valeur` est le nombre de crans écrit dans la cellule (+1 = un cran de résistance, -1 = un cran de vulnérabilité : les Mort-Vivant ont +1 à une magie et -1 à la magie opposée). 78 lignes : 65 ethnies ont au moins une résistance, dont 13 en ont deux (12 Mort-Vivant et Drassah'thac Nord). Drakos Orange (« résistance à l'altération choisie parmi toutes ») et Anansi d'Arcane (« sur une magie aléatoire ») n'ont rien de codé : pas de ligne, le choix reste dans le descriptif. La résistance que le joueur d'un Drakos orange choisit (décision R124 : une de celles des autres lignes du tableau « Écaille draconique ») est gardée dans sa fiche : personnage_resistance_choix (section 13, migration 0069).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `ethnie_id` | TEXT | oui | PK 1, → ethnie.id |  |
 | `rang` | INTEGER | oui | PK 2 | 1 = colonnes E/F, 2 = colonnes G/H |
-| `cible_type` | TEXT | oui |  |  |
 | `cible_magie_id` | TEXT | non | → magie.id |  |
 | `cible_etat_id` | TEXT | non | → etat.id | rapprochement explicite fait par l'importeur : « Pétrification » = l'état « Pétrifié » |
-| `cible_brut` | TEXT | oui |  | nom tel qu'écrit dans la cellule |
+| `cible_brut` | TEXT | non |  | nom tel qu'écrit dans la cellule, pour une altération d'état seulement ; NULL pour une magie : son nom est celui de la magie (migration 0150, C9) |
 | `valeur` | INTEGER | oui |  | 1.0 -> 1, -1.0 -> -1 |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  | « Fiche auto V15.2.2 › Bonus Race › E27:F27 » |
@@ -1327,7 +1322,6 @@ RACE_CLASSE : matrice « Accessibilité de Classe » : 27 races x 39 classes = 1
 | `classe_id` | TEXT | oui | PK 2, → classe.id | classe de la colonne, rapprochée par son nom d'en-tête (normalize(« Mage Bleu ») = 'mage-bleu') |
 | `ordre` | INTEGER | oui |  | rang de la colonne dans la matrice (B = 1 ... AN = 39) : ordre des classes de la fiche |
 | `accessible` | INTEGER | oui |  |  |
-| `valeur_brut` | TEXT | oui |  | valeur de la cellule telle qu'écrite : '1' ou '0' (le dump la porte en 1.0 / 0.0) |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  | « Fiche auto V15.2.2 › Accessibilité de Classe › AB2 » |
 
@@ -1341,72 +1335,47 @@ RACE_MAGIE : matrice « Accessibilité Magie » : 27 races x 15 magies = 405 lig
 | `magie_id` | TEXT | oui | PK 2, → magie.id | magie de la colonne, rapprochée par son nom d'en-tête (« Espace/Temps », « Potentiel Illimité ») |
 | `ordre` | INTEGER | oui |  | rang de la colonne dans la matrice (B = 1 ... P = 15) : la fiche liste les magies dans cet ordre |
 | `accessible` | INTEGER | oui |  |  |
-| `valeur_brut` | TEXT | oui |  | '1' ou '0' (le dump : 1.0 / 0.0) |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  | « Fiche auto V15.2.2 › Accessibilité Magie › C2 » |
-
-### `race_onglet`
-
-▸ CONTENU DE L'ONGLET DE LA RACE : classeur « Les races », un onglet par race (migration 0007). Décision R13 du propriétaire : l'onglet est la SOURCE ; la fiche V15.2.2 (tables race, ethnie, race_restriction_carac…) en est un dérivé fait à la main, pas toujours à jour, dont les écarts ne sont plus affichés. Les pages de race du site sont rendues depuis ces tables (lib/races-db.mjs). Textes tels qu'écrits : paragraphes séparés par une ligne vide, retours à la ligne et puces « - » conservés ; un nombre n'est typé que s'il est écrit en chiffres. Lignes tirées des pages races/<slug> par tools/db/races_onglet.py (preuve : chaque section se réécrit à l'identique avec le code de tools/sheets/races.py, l'importeur qui a lu les onglets) ; Fongoïde et Gémidien : onglets 21 et 22 de la mise à jour de Décembre, écrits par la migration 0120 (leur page est le rendu de leurs seules tables, lib/corps-races.mjs#corpsDeRaceCreee). RACE_ONGLET : une ligne par race.
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `race_id` | TEXT | oui | PK, → race.id |  |
-| `onglet` | TEXT | oui | unique | nom de l'onglet : « Elfe Noir », « Namazus » |
-| `description_generale` | TEXT | oui |  | description générale (A4) |
-| `histoire` | TEXT | oui |  | « HISTOIRE » (AK3) |
-| `description` | TEXT | non |  | « DESCRIPTION » (AK30) : physique et culture, un bloc pour toute la race |
-| `sante_depart` | INTEGER | oui |  | « Santé de départ » |
-| `chakra_depart` | INTEGER | oui |  | « Chakra de départ » |
-| `barriere_bonus` | INTEGER | oui |  | « Barrière bonus » |
-| `vitesse_sol` | INTEGER | oui |  | « Vitesse Sol/Nage » : première valeur |
-| `vitesse_nage` | INTEGER | oui |  | « Vitesse Sol/Nage » : seconde valeur |
-| `avantages` | TEXT | oui |  | « Avantage(s) » |
-| `inconvenients` | TEXT | oui |  | « Inconvénient(s) » |
-| `don_base` | TEXT | oui |  | « Don B (Base) » |
-| `dons_rubrique` | TEXT | non |  | 1re colonne : ce qui distingue l'ethnie |
-| `dons_rubrique_nom` | TEXT | non |  | colonne du nom du don (« Nom ») ; NULL si absente |
-| `dons_rubrique_don` | TEXT | non |  | colonne du don (« Don ») |
-| `dons_tableau_titre` | TEXT | non |  | nom écrit sur le tableau en panneaux (Drakos : « Écaille draconique ») |
-| `origine` | TEXT | oui | → famille.id |  |
-| `source_ref` | TEXT | oui |  |  |
+| `rang_onglet` | INTEGER | non |  | migration 0162 (constat C6) : rang de la magie dans la liste que l'onglet de la race donne en « Inconvénient(s) » (« Magie du Feu, Terre, Foudre, Arcane, Potentiel illimité en inné uniquement »), dans l'ordre où il les cite ; NULL = la case n'est pas dans cette liste. Quand une race a une liste, elle PRIME sur la matrice (décision R11 : le Nain, 5 magies) ; sans liste, la matrice fait foi (décision R8). La liste fait foi sur la phrase (décision R31) et ne se vide pas (R210). Une magie de la liste est accessible dans la matrice. Lue par v_race_magie_innee, jamais recodée. |
 
 ### `race_don`
 
-RACE_DON : dons raciaux de l'onglet, dans son ordre. forme 'ethnie' = une ligne du tableau des ethnies (étiquette = 1re colonne : « Elfe Charbon », « Londolor Est », « Eau en innée ») ; 'unique' = le don de toute la race, sans tableau (Elfe doré, Majin, Hujin, Lamia, et « Trompe-mort » du Mort-vivant). Les ethnies de l'onglet ne portent pas le nom des sous-races de la fiche : `ethnie_id` est la correspondance explicite de l'importeur (ETHNIE_FICHE).
+RACE_DON : dons raciaux de l'onglet, dans son ordre. forme 'ethnie' = une ligne du tableau des ethnies (étiquette = 1re colonne : « Elfe Charbon », « Londolor Est », « Eau en innée ») ; 'unique' = le don de toute la race, sans tableau (Elfe doré, Majin, Hujin, Lamia, et « Trompe-mort » du Mort-vivant). Les ethnies de l'onglet ne portent pas le nom des sous-races de la fiche : `ethnie_id` est la correspondance explicite de l'importeur (ETHNIE_FICHE). Migration 0152 (relecture du 2026-12-14, constat C2) : race_don, race_don_tableau_colonne, race_don_tableau_ligne et race_don_tableau_cellule visent race(id), leur parent d'API ; une cellule garde en plus ses deux clés vers sa ligne et sa colonne.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | oui | PK | '<race_id>#don:<slug>' |
-| `race_id` | TEXT | oui | → race_onglet.race_id |  |
+| `race_id` | TEXT | oui | → race.id |  |
 | `slug` | TEXT | oui |  | normalize(etiquette) ou, pour un don unique, normalize(nom) |
 | `rang` | INTEGER | oui |  | ordre de l'onglet |
 | `forme` | TEXT | oui |  |  |
 | `etiquette` | TEXT | non |  | 1re colonne du tableau des ethnies (retours à la ligne réduits à une espace) ; NULL pour un don unique |
 | `nom` | TEXT | non |  | nom du don (« Sang corrompu ») ; NULL quand l'onglet n'en écrit pas |
 | `texte` | TEXT | oui |  | le don, tel qu'écrit |
-| `ethnie_id` | TEXT | non | → ethnie.id | sous-race de la fiche qui lui correspond ; NULL = aucune (Trompe-mort) |
+| `ethnie_id` | TEXT | non | → ethnie.id, unique | sous-race de la fiche qui lui correspond ; NULL = aucune (Trompe-mort) |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
 
 ### `race_don_tableau_colonne`
 
-RACE_DON_TABLEAU_* : le tableau en panneaux du bloc « Don R (Race) » (Drakos : magie innée -> AP/AM, bonus de compétence, cran de résistance ; Mort-vivant : lieu de résurrection / raison de la mort -> don), cellule par cellule. Une race en a au plus un ; son titre est race_onglet.dons_tableau_titre.
+RACE_DON_TABLEAU_* : le tableau en panneaux du bloc « Don R (Race) » (Drakos : magie innée -> AP/AM, bonus de compétence, cran de résistance ; Mort-vivant : lieu de résurrection / raison de la mort -> don), cellule par cellule. Une race en a au plus un ; son titre est race.dons_tableau_titre.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `race_id` | TEXT | oui | PK 1, → race_onglet.race_id |  |
+| `race_id` | TEXT | oui | PK 1, → race.id |  |
 | `rang` | INTEGER | oui | PK 2 |  |
 | `libelle` | TEXT | oui |  | en-tête tel qu'écrit (« Lieu de résurrection\nRaison de la mort ») |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
+| `derive` | TEXT | non |  | migration 0166 (décision R402 « Rendre depuis valeurs ») : NULL = colonne stockée ; sinon les cellules se rendent depuis l'ethnie de la ligne (v_race_don_tableau_cellule) : 'libelle' = ethnie.libelle, 'ap_am' = bonus_ap \|\| 'AP/' \|\| bonus_am \|\| 'AM', 'resistance' = cible_brut de la résistance de rang 1 |
 
 ### `race_don_tableau_ligne`
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `race_id` | TEXT | oui | PK 1, → race_onglet.race_id |  |
+| `race_id` | TEXT | oui | PK 1, → race.id |  |
 | `rang` | INTEGER | oui | PK 2 |  |
 | `ethnie_id` | TEXT | non | → ethnie.id | sous-race de la fiche qui correspond à la ligne (« Drakos Rouge » pour Feu) |
 | `origine` | TEXT | oui | → famille.id |  |
@@ -1416,23 +1385,10 @@ RACE_DON_TABLEAU_* : le tableau en panneaux du bloc « Don R (Race) » (Drakos :
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `race_id` | TEXT | oui | PK 1, → race_don_tableau_ligne.race_id |  |
+| `race_id` | TEXT | oui | PK 1, → race.id |  |
 | `ligne` | INTEGER | oui | PK 2, → race_don_tableau_ligne.rang |  |
 | `colonne` | INTEGER | oui | PK 3, → race_don_tableau_colonne.rang |  |
 | `valeur` | TEXT | oui |  | texte de la cellule tel qu'écrit (puces « - » et retours à la ligne conservés) |
-| `origine` | TEXT | oui | → famille.id |  |
-| `source_ref` | TEXT | oui |  |  |
-
-### `race_magie_onglet`
-
-RACE_MAGIE_ONGLET : magies innées que l'onglet de la race limite explicitement (ligne « Inconvénient(s) » : « Magie du Feu, Terre, Foudre, Arcane, Potentiel illimité en inné uniquement »), dans l'ordre où il les cite. Quand une race en a, cette liste PRIME sur la matrice race_magie (décision R11 : le Nain) ; sinon la matrice fait foi (décision R8). Les 13 races hybrides citent les trois mêmes magies que la matrice.
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `race_id` | TEXT | oui | PK 1, → race_onglet.race_id |  |
-| `magie_id` | TEXT | oui | PK 2, → magie.id |  |
-| `rang` | INTEGER | oui |  |  |
-| `nom_brut` | TEXT | oui |  | nom de la magie dans la liste de l'importeur (« Potentiel Illimité ») |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
@@ -1463,6 +1419,7 @@ Un peuple = une étiquette de l'onglet (« Elfe Forestier Forêt », « Humain C
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
+| `ethnie_id` | TEXT | non | → ethnie.id | migration 0164 (décision R374) : l'ethnie de la fiche que ce peuple est ; NULL = le peuple n'est pas une ethnie |
 
 ### `relation_peuple`
 
@@ -1490,11 +1447,9 @@ INVOCATION : une ligne par onglet du classeur (3) Une « invocation » est un TY
 | `genre` | TEXT | oui |  |  |
 | `sort_id` | TEXT | non | → sort.id |  |
 | `texte_general` | TEXT | non |  | texte général de l'onglet (AJ3, AP3, Z3), tel qu'écrit, paragraphes séparés par une ligne vide |
-| `tableau_titre` | TEXT | non |  | titre d'un tableau posé à droite des cartes ; NULL = aucun. Le seul (AP40 de « Animation des morts » : « TABLEAU "AMELIORATION CADAVERIQUE" », contenu dans la table amelioration_cadaverique) est retiré avec cette table par la migration 0117 (décision R237 (7) : les améliorations cadavériques sont supprimées du site). |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
-| `tableau_sort_id` | TEXT | non | → sort.id |  |
 
 ### `invocation_capacite_commune`
 
@@ -1525,7 +1480,7 @@ Résistances / vulnérabilités / immunités écrites dans une capacité COMMUNE
 | `cible_type` | TEXT | oui |  |  |
 | `cible_magie_id` | TEXT | non | → magie.id | 'magie' : « résistante contre le Feu » |
 | `cible_etat_id` | TEXT | non | → etat.id | 'etat'  : « faiblesse contre la paralysie » |
-| `cible_degat` | TEXT | non |  | 'degat' : « aux attaques d'estoc » |
+| `cible_degat` | TEXT | non | → type_degats.id | 'degat' : « aux attaques d'estoc » ; migration 0170 : tout type de dégâts (type_degats), plus de CHECK de vocabulaire |
 | `cible_brut` | TEXT | oui |  | la cible comme écrite (« la peur », « Acide », « maladie ») |
 | `extrait` | TEXT | oui |  | tournure exacte de la capacité d'où la ligne est tirée |
 | `origine` | TEXT | oui | → famille.id |  |
@@ -1613,13 +1568,12 @@ Ligne facultative « ressource supplémentaire » de la carte (D9 + ligne suivan
 
 ### `creature_caracteristique`
 
-Les six nombres de la cellule FPVSIA, dans l'ordre d'écriture (rang 1 à 6). Le classeur n'explicite pas le sigle : l'importeur lit F, P, V, S, I, A comme Force, Perception, Volonté, Social, Intelligence, Agilité (constante FPVSIA_ORDRE). Indices dans la source : l'ordre « 1 Force, 2 Perception, 3 Volonté, 4 Social, 5 Intelligence, 6 Agilité » de la table des accessoires, la capacité commune des golems « Inerte. Boost la volonté à 10 » (3e nombre = 10 pour les 30 golems/poupées), et les bonus « +1 Force au niveau 2 magique » toujours posés sur une caractéristique de valeur supérieure à 1 (contrôle à l'import). À confirmer par le propriétaire (design.md §12, points ouverts) : en cas d'erreur, seule la constante de l'importeur change, pas le schéma.
+Les six nombres de la cellule FPVSIA, dans l'ordre d'écriture (caracteristique.ordre_carte, 1 à 6 ; plus de colonne `rang`, migration 0150). Le classeur n'explicite pas le sigle : l'importeur lit F, P, V, S, I, A comme Force, Perception, Volonté, Social, Intelligence, Agilité (constante FPVSIA_ORDRE). Indices dans la source : l'ordre « 1 Force, 2 Perception, 3 Volonté, 4 Social, 5 Intelligence, 6 Agilité » de la table des accessoires, la capacité commune des golems « Inerte. Boost la volonté à 10 » (3e nombre = 10 pour les 30 golems/poupées), et les bonus « +1 Force au niveau 2 magique » toujours posés sur une caractéristique de valeur supérieure à 1 (contrôle à l'import). À confirmer par le propriétaire (design.md §12, points ouverts) : en cas d'erreur, seule la constante de l'importeur change, pas le schéma.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `creature_id` | TEXT | oui | PK 1, → creature.id |  |
 | `caracteristique_id` | TEXT | oui | PK 2, → caracteristique.id | domaine fiche : 'force', 'perception', 'volonte', 'social', 'intelligence', 'agilite' |
-| `rang` | INTEGER | oui |  | position dans la cellule |
 | `valeur` | INTEGER | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
@@ -1636,7 +1590,6 @@ Bonus écrits entre parenthèses après les six nombres : « (+1 Force au niveau
 | `increment` | INTEGER | oui |  | « +1 » -> 1 |
 | `cible_brut` | TEXT | oui |  | « Force », « Force/Agilité » |
 | `caracteristique_id` | TEXT | non | → caracteristique.id |  |
-| `texte_brut` | TEXT | oui |  | fragment exact : « +1 Force au niveau 2 magique » |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
@@ -1658,7 +1611,6 @@ ATTAQUES : ligne « Dégâts » de la carte, une ligne de texte par attaque « P
 | `des_faces` | INTEGER | non |  | 10 |
 | `bonus_fixe` | INTEGER | non |  | 2 (NULL si pas de « +K ») |
 | `par_npm` | INTEGER | oui |  | 1 si « /NPM » est écrit dans la formule OU juste après le type (« 1d6 dégâts d'eau/NPM ») |
-| `type_brut` | TEXT | non |  | ce qui suit « dégâts » hors parenthèses, sans « /NPM » final : « de taille/estoc » ; NULL = aucun |
 | `precisions` | TEXT | non |  | parenthèses telles qu'écrites : « (portée 1-8) », « (4Po-Cône) (5 chakra) », « (sans type) » |
 | `portee_min` | INTEGER | non |  | « portée 4-18 », « Portée 1 - 6 », « Po = 1 - 8 » ; NULL pour « 2Po-Cône » (ambigu) |
 | `portee_max` | INTEGER | non |  |  |
@@ -1666,18 +1618,17 @@ ATTAQUES : ligne « Dégâts » de la carte, une ligne de texte par attaque « P
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  | plage de la cellule « Dégâts » (G11:R12) |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
+| `type_ecriture` | TEXT | non |  |  |
 
 ### `creature_attaque_type`
 
-Types de dégâts d'une attaque : « de taille/estoc » = deux lignes ; « de frappe/feu » = frappe + feu. Aucune ligne si la ligne n'a pas de type (« 6d6 dégâts », « (sans type) »). Les vocabulaires physique (frappe, taille, estoc) et élémentaire (feu, eau, glace : lié à la magie du même nom) sont ceux du classeur ; « sonore » n'est ni l'un ni l'autre.
+Types de dégâts d'une attaque : « de taille/estoc » = deux lignes ; « de frappe/feu » = frappe + feu. Aucune ligne si la ligne n'a pas de type (« 6d6 dégâts », « (sans type) »). Les vocabulaires physique (frappe, taille, estoc) et élémentaire (feu, eau, glace : lié à la magie du même nom par type_degats) sont ceux du classeur ; « sonore » n'est ni l'un ni l'autre.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `attaque_id` | TEXT | oui | PK 1, → creature_attaque.id |  |
 | `rang` | INTEGER | oui | PK 2 |  |
-| `type` | TEXT | oui |  |  |
-| `libelle` | TEXT | oui |  | écriture d'origine du mot |
-| `magie_id` | TEXT | non | → magie.id | magie du même nom pour feu / eau / glace |
+| `type` | TEXT | oui | → type_degats.id | migration 0170 : le vocabulaire est celui de type_degats ; sa magie (feu, eau, glace) se lit par type_degats.magie_id, son mot par type_degats |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
@@ -1726,7 +1677,7 @@ Résistances / vulnérabilités / immunités déclarées par le texte d'une capa
 | `cible_type` | TEXT | oui |  |  |
 | `cible_magie_id` | TEXT | non | → magie.id |  |
 | `cible_etat_id` | TEXT | non | → etat.id |  |
-| `cible_degat` | TEXT | non |  |  |
+| `cible_degat` | TEXT | non | → type_degats.id | migration 0170 : tout type de dégâts (type_degats), plus de CHECK de vocabulaire |
 | `cible_brut` | TEXT | oui |  |  |
 | `extrait` | TEXT | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
@@ -1808,6 +1759,24 @@ GROUPE D'ESPÈCES (décision R64, migration 0042) : des espèces du doc qui n'en
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
+### `monstre_type`
+
+Types de créature (« Vermine », « Non-mort », « Mécanique ») : le vocabulaire des espèces (migration 0170, D8). `id` : l'écriture en minuscules sans accent, espaces en tirets ; `nom` : l'écriture la plus fréquente. Une espèce qui l'écrit autrement garde son écriture dans monstre_espece.type_ecriture.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `id` | TEXT | oui | PK |  |
+| `nom` | TEXT | oui | unique |  |
+
+### `alignement`
+
+Alignements des espèces (« Neutre », « Chaotique Mauvais »), même forme que monstre_type ; « Chaotique Mauvaise » est une valeur à part, telle qu'écrite par la source.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `id` | TEXT | oui | PK |  |
+| `nom` | TEXT | oui | unique |  |
+
 ### `monstre_espece`
 
 ESPÈCE : un titre « Nom (EPx) » du doc, rangé sous sa lettre ; sa description, son lieu de rencontre, puis ses cartes (de 0 à 3 : ennemi simple, mini-boss, boss), les blocs qui suivent les cartes et le tableau du butin ; son groupe éventuel (« Ottar »).
@@ -1832,17 +1801,31 @@ ESPÈCE : un titre « Nom (EPx) » du doc, rangé sous sa lettre ; sa descriptio
 | `portrait_y` | REAL | non |  |  |
 | `portrait_zoom` | REAL | non |  |  |
 | `groupe_id` | TEXT | non | → monstre_groupe.id | son groupe (décision R64, migration 0042) ; NULL = aucun |
+| `variable` | INTEGER | non |  | 1 : « Ses stats varient selon son échelle de puissance. » |
+| `type_id` | TEXT | non | → monstre_type.id |  |
+| `type_ecriture` | TEXT | non |  |  |
+| `alignement_id` | TEXT | non | → alignement.id |  |
+| `alignement_ecriture` | TEXT | non |  |  |
+
+### `lieu`
+
+Lieux de rencontre (migration 0171, R366) : un vocabulaire, comme monstre_type. L'id est la clé de l'écriture (minuscules, sans accent), `nom` l'écriture la plus fréquente : « Champs » et « champs » sont un seul lieu.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `id` | TEXT | oui | PK |  |
+| `nom` | TEXT | oui | unique |  |
 
 ### `monstre_espece_lieu`
 
-Lieux de rencontre : `lieu_brut` découpé aux virgules, tel qu'écrit (« Ruines », « ruines » et « Ruines brûlées » restent distincts).
+Lieux de rencontre d'une espèce : `lieu_brut` découpé aux virgules. `lieu_id` cite le vocabulaire ; l'écriture d'origine n'est gardée dans `lieu_ecriture` que si elle diffère du nom (casse), et se retrouve par `coalesce(lieu_ecriture, nom)`. « ??? » (Golem de maverium, R389) est accepté : `lieu_id` NULL, `lieu_ecriture` seule.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `espece_id` | TEXT | oui | PK 1, → monstre_espece.id |  |
 | `rang` | INTEGER | oui | PK 2 |  |
-| `lieu` | TEXT | oui |  |  |
-| `lieu_cle` | TEXT | oui |  |  |
+| `lieu_id` | TEXT | non | → lieu.id |  |
+| `lieu_ecriture` | TEXT | non |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
@@ -1859,6 +1842,16 @@ Blocs qui suivent les cartes d'une espèce, ouverts par un titre en capitales (a
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
+### `monstre_butin_tranche`
+
+Les tranches de score du butin (« 3-15 », « 16-60 »…), une ligne par rang : les mêmes pour toutes les espèces (migration 0150, D2 ; l'écriture « 3-15 » se recompose).
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `rang` | INTEGER | oui | PK | rang de la tranche dans le tableau |
+| `score_min` | INTEGER | oui |  |  |
+| `score_max` | INTEGER | oui |  |  |
+
 ### `monstre_butin`
 
 Butin d'une espèce : le tableau « Score (3d100) | Butin possible », une ligne par (tranche de score, catégorie) ; une cellule vide n'a pas de ligne.
@@ -1866,11 +1859,8 @@ Butin d'une espèce : le tableau « Score (3d100) | Butin possible », une ligne
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `espece_id` | TEXT | oui | PK 1, → monstre_espece.id |  |
-| `rang` | INTEGER | oui | PK 2 | rang de la tranche dans le tableau |
+| `rang` | INTEGER | oui | PK 2, → monstre_butin_tranche.rang | rang de la tranche dans le tableau |
 | `categorie` | TEXT | oui | PK 3 |  |
-| `score_min` | INTEGER | oui |  |  |
-| `score_max` | INTEGER | oui |  |  |
-| `score_brut` | TEXT | oui |  | « 3-15 » |
 | `texte` | TEXT | oui |  | « Petite chitine x 2d8 », « RIEN ! » |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
@@ -1885,16 +1875,8 @@ MONSTRE : une carte « NOM Créature échelle N » ; « Type | Alignement | Cat�
 | `espece_id` | TEXT | oui | → monstre_espece.id |  |
 | `rang` | INTEGER | oui |  | rang de la carte dans l'espèce |
 | `nom` | TEXT | oui |  | nom de la carte remis en minuscules (voir tools/bestiaire/extraire.mjs) : « Amblypyge de brai » |
-| `nom_brut` | TEXT | oui |  | tel qu'écrit, en capitales : « AMBLYPYGE DE BRAI » |
 | `nom_cle` | TEXT | oui |  |  |
-| `echelle_brut` | TEXT | oui |  | après « Créature échelle » : « 2 », « 1-10 » |
-| `ep_min` | INTEGER | non |  |  |
-| `ep_max` | INTEGER | non |  |  |
-| `type_brut` | TEXT | non |  | « Vermine », « Non-mort », « Mécanique » |
-| `alignement_brut` | TEXT | non |  | « Neutre », « Chaotique Mauvais » |
-| `categorie_brut` | TEXT | oui |  | « Ennemi simple », « Mini boss », « Mini-Boss », « Boss » |
 | `categorie` | TEXT | oui |  |  |
-| `variable` | INTEGER | oui |  | 1 : « Ses stats varient selon son échelle de puissance. » |
 | `sante` | INTEGER | non |  |  |
 | `chakra` | INTEGER | non |  |  |
 | `barriere` | INTEGER | non |  |  |
@@ -1909,6 +1891,7 @@ MONSTRE : une carte « NOM Créature échelle N » ; « Type | Alignement | Cat�
 | `portrait_y` | REAL | non |  |  |
 | `portrait_zoom` | REAL | non |  |  |
 | `description` | TEXT | non |  |  |
+| `categorie_ecriture` | TEXT | non |  |  |
 
 ### `monstre_rubrique`
 
@@ -1926,25 +1909,25 @@ Rubriques d'une carte, dans l'ordre du doc, TOUT leur texte (rien de la carte n'
 
 ### `monstre_caracteristique`
 
-F.P.V.S.I.A. d'une carte quand la rubrique est UNE ligne « F : 6 / P : 4 / V : 6 / S : 2 / I : 3 / A : 6 » (le sigle est écrit en clair sur la carte ; même ordre que creature_caracteristique). Une carte qui varie selon l'échelle n'a pas de ligne ici.
+F.P.V.S.I.A. d'une carte quand la rubrique est UNE ligne « F : 6 / P : 4 / V : 6 / S : 2 / I : 3 / A : 6 » (le sigle est écrit en clair sur la carte ; même ordre que creature_caracteristique : caracteristique.ordre_carte). Une carte qui varie selon l'échelle n'a pas de ligne ici.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `monstre_id` | TEXT | oui | PK 1, → monstre.id |  |
 | `caracteristique_id` | TEXT | oui | PK 2, → caracteristique.id |  |
-| `rang` | INTEGER | oui |  |  |
 | `valeur` | INTEGER | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
 ### `monstre_attaque`
 
-Attaques : les lignes « Nom - texte » (ou « Nom: texte ») de la rubrique Dégâts dont le texte porte un nombre (« Pince - 2d10 + 2 dégâts d’estoc »).
+Attaques : les lignes « Nom - texte » (ou « Nom: texte ») de la rubrique Dégâts dont le texte porte un nombre (« Pince - 2d10 + 2 dégâts d’estoc »). id = '<monstre.id>#attaque:<rang>' (migration 0154, comme creature_attaque) : refaite depuis le texte de la carte, une attaque retrouve le même.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `monstre_id` | TEXT | oui | PK 1, → monstre.id |  |
-| `rang` | INTEGER | oui | PK 2 |  |
+| `id` | TEXT | oui | PK |  |
+| `monstre_id` | TEXT | oui | → monstre.id |  |
+| `rang` | INTEGER | oui |  |  |
 | `nom` | TEXT | oui |  |  |
 | `texte` | TEXT | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
@@ -1952,15 +1935,14 @@ Attaques : les lignes « Nom - texte » (ou « Nom: texte ») de la rubrique Dé
 
 ### `monstre_attaque_type`
 
-Types de dégâts d'une attaque de carte (migration 0130 ; R288, R295, R298 à R300) : zéro, un ou plusieurs par attaque, dans l'ordre où le texte de l'attaque les écrit (`rang` : « taille/estoc » = taille 1, estoc 2 ; R299). Un type n'est posé que si le texte copié du doc le nomme (R295) : aucune ligne pour une attaque qui n'en écrit pas, « neutre » ou « élémentaire » (R300) ; la ligne « Arme de la créature » reste du texte (R301). Le vocabulaire est celui de type_degats (clé étrangère, pas de CHECK recopié) ; son mot-clé ou sa magie s'y lisent (une information à un seul endroit). Pas de cascade : la carte qui supprime ou refait ses attaques retire d'abord leurs types (au journal), comme ses autres tables de détail. libelle : l'écriture d'origine du mot dans le texte de l'attaque (« Foudre », « tailles ») ; le nom affiché vient du mot-clé ou de la magie.
+Types de dégâts d'une attaque de carte (migration 0130 ; R288, R295, R298 à R300) : zéro, un ou plusieurs par attaque, dans l'ordre où le texte de l'attaque les écrit (`rang` : « taille/estoc » = taille 1, estoc 2 ; R299). Un type n'est posé que si le texte copié du doc le nomme (R295) : aucune ligne pour une attaque qui n'en écrit pas, « neutre » ou « élémentaire » (R300) ; la ligne « Arme de la créature » reste du texte (R301). Le vocabulaire est celui de type_degats (clé étrangère, pas de CHECK recopié) ; son mot-clé ou sa magie s'y lisent (une information à un seul endroit). Pas de cascade : la carte qui supprime ou refait ses attaques retire d'abord leurs types (au journal), comme ses autres tables de détail. libelle_ecriture : l'écriture d'origine du mot dans le texte de l'attaque (« Foudre », « tailles »), seulement si elle diffère de `type` (migration 0192, R366) ; le libellé se lit par coalesce(libelle_ecriture, type) ; le nom affiché vient du mot-clé ou de la magie.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `monstre_id` | TEXT | oui | PK 1, → monstre_attaque.monstre_id |  |
-| `attaque_rang` | INTEGER | oui | PK 2, → monstre_attaque.rang |  |
-| `rang` | INTEGER | oui | PK 3 |  |
+| `attaque_id` | TEXT | oui | PK 1, → monstre_attaque.id |  |
+| `rang` | INTEGER | oui | PK 2 |  |
 | `type` | TEXT | oui | → type_degats.id |  |
-| `libelle` | TEXT | oui |  |  |
+| `libelle_ecriture` | TEXT | non |  |  |
 
 ### `monstre_capacite_commune`
 
@@ -1978,12 +1960,13 @@ Capacités de monstre communes (décision R66 : « notées dans des tables à pa
 
 ### `monstre_capacite`
 
-Capacités d'une carte : la place d'une capacité commune sur la carte (ordre du doc, préfixe « [EP2] Nom. ») ; son nom et sa description sont ceux de monstre_capacite_commune (R66). Le bloc s'affiche à la place de la rubrique 'capacites' de la carte. `rang` n'est jamais renuméroté : une capacité retirée laisse un trou, une capacité ajoutée va à la fin.
+Capacités d'une carte : la place d'une capacité commune sur la carte (ordre du doc, préfixe « [EP2] Nom. ») ; son nom et sa description sont ceux de monstre_capacite_commune (R66). Le bloc s'affiche à la place de la rubrique 'capacites' de la carte. `rang` n'est jamais renuméroté : une capacité retirée laisse un trou, une capacité ajoutée va à la fin. id = '<monstre.id>#capacite:<rang>' (migration 0154, comme creature_capacite) : figé comme le rang.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `monstre_id` | TEXT | oui | PK 1, → monstre.id |  |
-| `rang` | INTEGER | oui | PK 2 |  |
+| `id` | TEXT | oui | PK |  |
+| `monstre_id` | TEXT | oui | → monstre.id |  |
+| `rang` | INTEGER | oui |  |  |
 | `prefixe` | TEXT | non |  | crochets et parenthèses avant le nom : « [EP2] », « [Gauche] », « (Neige) [EP3] » |
 | `ep_min` | INTEGER | non |  | N du premier « [EPN] » du préfixe (R56) ; recalculé, jamais saisi |
 | `capacite_commune_id` | TEXT | oui | → monstre_capacite_commune.id |  |
@@ -1997,9 +1980,8 @@ Valeur d'un emplacement « {N} » de la description pour une carte qui n'a pas l
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `monstre_id` | TEXT | oui | PK 1, → monstre_capacite.monstre_id |  |
-| `rang` | INTEGER | oui | PK 2, → monstre_capacite.rang |  |
-| `numero` | INTEGER | oui | PK 3 |  |
+| `capacite_id` | TEXT | oui | PK 1, → monstre_capacite.id |  |
+| `numero` | INTEGER | oui | PK 2 |  |
 | `valeur` | INTEGER | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
@@ -2014,7 +1996,7 @@ Cibles des vulnérabilités, résistances, immunités et réflexions : la rubriq
 | `sens` | TEXT | oui | PK 2 |  |
 | `rang` | INTEGER | oui | PK 3 |  |
 | `cible` | TEXT | oui |  | « Brûlure », « Terre », « Estoc » |
-| `cible_cle` | TEXT | oui |  |  |
+| `cible_cle` | TEXT | oui |  | migration 0173 (R406) : un id de type_degats, le slug d'une altération d'état (etat.id = '…#etat:<slug>') ou un id de cible_defense_generique ; gardée par les déclencheurs ci-dessous |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
@@ -2031,21 +2013,6 @@ Monnaies de l'onglet « Équipement inventaire » (MONNAIE A3:D7 et CONVERTISSEU
 | `abreviation` | TEXT | oui | unique | « RF », « RO », « PP » |
 | `valeur_rf` | INTEGER | oui |  | valeur en RF : 1 / 100 / 100 000. Le RF est l'unité du CONVERTISSEUR (valeur 1 par définition) |
 | `convertisseur_brut` | TEXT | non |  | ligne du CONVERTISSEUR telle qu'écrite (« 1 RO : 100 RF ») ; NULL pour le RF (aucune ligne) |
-| `origine` | TEXT | oui | → famille.id |  |
-| `source_ref` | TEXT | oui |  |  |
-| `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
-
-### `constante_equipement`
-
-Constantes chiffrées que la source écrit dans ses textes de règles et dont le modèle a besoin (« Toutes les armes ont de base 2 cran de solidité », « Chaque ingrédient indiqué dans une recette représente deux unités »…). Une ligne = une phrase de la source ; `valeur` est le nombre de cette phrase (le chargeur vérifie que la phrase est bien dans la cellule ou la page). Les autres règles restent du texte (corps_md des pages).
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `id` | TEXT | oui | PK | 'arme.solidite_base', 'alchimie.unites_par_ingredient'… |
-| `valeur` | INTEGER | oui |  |  |
-| `unite` | TEXT | non |  | 'crans', '%', 'unites', 'materiaux' ; NULL si le nombre n'a pas d'unité propre |
-| `texte` | TEXT | oui |  | la phrase de la source, telle qu'écrite |
-| `page_id` | TEXT | oui | → page.id |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
@@ -2070,11 +2037,12 @@ Affinités alchimiques (colonne « Affinité » des listes d'ingrédients et cel
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | oui | PK | composantes normalisées, triées, jointes par '+' : 'sante', 'chakra+sante', 'regeneration-chakra', '4eme-barre', 'espace-temps' |
-| `libelle` | TEXT | oui |  | première écriture rencontrée (ordre des listes d'ingrédients) : « Santé + Chakra » |
+| `libelle` | TEXT | non |  | première écriture rencontrée (ordre des listes d'ingrédients) : « Santé + Chakra » ; NULL = celui de sa magie (migration 0176) : voir v_affinite |
 | `nb_composantes` | INTEGER | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
+| `magie_id` | TEXT | non | → magie.id, unique | la magie de même nom, là où l'id de l'affinité est la clé du nom de la magie (migration 0158 : 'feu', 'arcane'…) ; NULL : pas de magie |
 
 ### `arme_famille`
 
@@ -2095,7 +2063,6 @@ Familles d'armes = bandeaux de l'onglet « Armes » (12 : ÉPÉES - D10, DAGUES 
 | `maitrisable` | INTEGER | oui |  | 1 = une maîtrise d'arme peut s'y mettre (personnage_maitrise_choix) ; 0 = ARME DE MONSTRES : des armes exclusives aux monstres, pas de maîtrise (décision R45 du propriétaire, migration 0030) |
 | `categorie` | TEXT | non |  | R127 (migration 0069) : 'distance' = ARC, ARBALÈTE, ARME DE JET, BOMBES ; 'contact' = les 7 autres familles maîtrisables (ÉPÉES, DAGUES, MASSE/MARTEAU, HACHE, LANCE/ARME D'HAST, PUGILAT, BÂTON DE COMBAT) ; NULL = ARME DE MONSTRES (maitrisable = 0) : la décision ne classe que les familles maîtrisables, et le bandeau renvoie chaque arme à sa propre catégorie (« Se référer à la catégorie d'arme ») ; le CHECK garantit « classée ⇒ maîtrisable », l'inverse est tenu par la garde de 0069 et par client/test/fiche-arme-choisie.test.mjs (pas de CHECK possible par ADD COLUMN) |
 | `nom_lecture` | TEXT | non |  | R159 (migration 0077) : nom de lecture, figé ; le `nom` du bandeau à l'import (les 12 familles), ou à la création sur le site de dev (une famille créée reçoit son nom de création), jamais modifié ensuite, même quand le site renomme la famille ; client/src/lib/maitrise-arme.mjs le lit en plus de `nom` pour que les « sauf » et les lignes nommées (« 1 maîtrise Épée », « (sauf épée) » : R138, R151) désignent toujours la même famille ; jamais NULL ni vide : garde de 0077 et client/test/db-arme-famille-nom-lecture.test.mjs (pas de NOT NULL sans DEFAULT par ADD COLUMN) |
-| `type_elementaire_id` | TEXT | non | → arme_elementaire_type.type_id |  |
 
 ### `arme_type`
 
@@ -2106,7 +2073,6 @@ Types d'armes = table BDD!AD2:AF14 de la fiche automatique (13 types) : dé de d
 | `id` | TEXT | oui | PK | slug : 'epee', 'arme-dhast', 'arme-dhast-baton', 'masse-hache', 'baton-de-combat' |
 | `nom` | TEXT | oui | unique | écriture de la fiche : « Épée », « Bâton de Combat », « Arme d'Hast/Baton » |
 | `de` | TEXT | non |  | « D10 » ; NULL pour le Pugilat |
-| `de_faces` | INTEGER | non |  | 10 |
 | `de_regle` | TEXT | non |  | règle du dé quand il n'est pas fixe (Pugilat), recopiée du bandeau |
 | `portee_min` | INTEGER | oui |  | portée par défaut (« 1-2 » -> 1) |
 | `portee_max` | INTEGER | oui |  |  |
@@ -2137,13 +2103,11 @@ Types d'armes = table BDD!AD2:AF14 de la fiche automatique (13 types) : dé de d
 
 ### `materiau_arme`
 
-Matériau d'arme : onglet Armes › MATERIAUX (14 matières ; effet = « Dégâts +N pour l'arme » puis lignes d'effets secondaires).
+Matériau d'arme : onglet Armes › MATERIAUX (14 matières ; effet = « Dégâts +N pour l'arme » puis lignes d'effets secondaires). Le prix d'un matériau (d'arme, d'armure ou de bouclier) est celui de sa `ressource` (prix_brut, prix_rf), seul endroit où il s'écrit (migration 0172, R366, R379, R397 : copies retirées).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `ressource_id` | TEXT | oui | PK, → ressource.id |  |
-| `prix_brut` | TEXT | oui |  | colonne « Prix matériaux » de CET onglet (peut différer de ressource.prix_brut : « 100 RF / 10 RO » ici, « 1 000 RF / 10 RO » dans Armures) |
-| `prix_rf` | INTEGER | non |  |  |
 | `effet_brut` | TEXT | oui |  | cellule « Effets » entière |
 | `bonus_degats` | INTEGER | non |  | N de « Dégâts +N pour l'arme » ; NULL pour « rien de particulier » (Fer) |
 | `cran_solidite` | INTEGER | non |  | ±N de « ±N cran de solidité » ; NULL si la ligne est absente |
@@ -2152,25 +2116,23 @@ Matériau d'arme : onglet Armes › MATERIAUX (14 matières ; effet = « Dégât
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `materiau_armure`
 
-Matériau d'armure : « Fiches des matières de la grille » (en-têtes de colonne de l'onglet Armures, 21 matières).
+Matériau d'armure : « Fiches des matières de la grille » (en-têtes de colonne de l'onglet Armures, 21 matières). Son type est celui de `materiau` et son ordre celui de sa `ressource` (colonnes retirées, migration 0151, E8 ; son prix en RO est ressource.prix_rf / 100 : migration 0172).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `ressource_id` | TEXT | oui | PK, → ressource.id |  |
-| `type` | TEXT | oui |  |  |
-| `prix` | REAL | non |  | « Prix : 1,5 » -> 1.5 ; l'unité n'est pas écrite dans la fiche : RO (R207 (2), « Il y a un tableau pour ça ») |
-| `prix_brut` | TEXT | non |  |  |
 | `stats_brut` | TEXT | oui |  | « +2AP +4AM » |
 | `ap` | INTEGER | non |  | N de « +NAP » ; NULL si « AP » n'est pas écrit (la fiche compte 0) |
 | `am` | INTEGER | non |  |  |
 | `solidite` | INTEGER | oui |  |  |
-| `ordre` | INTEGER | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `materiau_bouclier`
 
@@ -2179,8 +2141,6 @@ Matériau de bouclier : « Fiches des matières pour boucliers » (20 matières 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `ressource_id` | TEXT | oui | PK, → ressource.id |  |
-| `prix` | REAL | non |  |  |
-| `prix_brut` | TEXT | non |  |  |
 | `stats_brut` | TEXT | oui |  |  |
 | `ap` | INTEGER | non |  |  |
 | `am` | INTEGER | non |  |  |
@@ -2188,6 +2148,7 @@ Matériau de bouclier : « Fiches des matières pour boucliers » (20 matières 
 | `ordre` | INTEGER | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `materiau`
 
@@ -2199,6 +2160,7 @@ La fiche d'un matériau sur la page « Composants » (décision R62, migration 0
 | `type` | TEXT | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `gemme`
 
@@ -2222,6 +2184,7 @@ Gemmes précieuses (14, une par magie sauf le Potentiel Illimité : décision R1
 | `quart_parfaite_rf` | INTEGER | non |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `bois`
 
@@ -2233,22 +2196,21 @@ Bois pour bâton magique (14, un par magie) : onglet Bâton magique › MATERIAU
 | `magie_id` | TEXT | oui | → magie.id, unique |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `ingredient_alchimie`
 
-Ingrédients d'alchimie (Google Doc « Alchimie » › Liste d'ingrédient : 5 tables Solvant, Essence, Amplificateur, Catalyseur, Stabilisateur).
+Ingrédients d'alchimie (Google Doc « Alchimie » › Liste d'ingrédient : 5 tables Solvant, Essence, Amplificateur, Catalyseur, Stabilisateur). La catégorie est la rubrique de la ressource (`ressource.section`, en minuscules : solvant, essence, amplificateur, catalyseur, stabilisateur ; colonne retirée, migration 0151, E8).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `ressource_id` | TEXT | oui | PK, → ressource.id |  |
-| `categorie` | TEXT | oui |  |  |
-| `type_brut` | TEXT | oui |  | colonne « Type » : « Fruit (majeur) », « Minerai/Organe (majeur) », « Liquide » |
-| `type` | TEXT | oui |  | sans la mention « (majeur) » : « Fruit » |
+| `type` | TEXT | oui |  | colonne « Type » sans la mention « (majeur) » : « Fruit » ; l'écriture entière (« Fruit (majeur) ») se lit sur v_ingredient_alchimie (migration 0176) |
 | `majeur` | INTEGER | oui |  | 1 si « (majeur) » : « utiles pour faire les potions ultimes » (sixième emplacement « Amplificateur majeur ») |
-| `affinite_brut` | TEXT | oui |  | colonne « Affinité » : « Santé + Chakra » |
-| `affinite_id` | TEXT | oui | → affinite.id |  |
+| `affinite_id` | TEXT | oui | → affinite.id | colonne « Affinité » (« Santé + Chakra ») ; son libellé se lit sur v_ingredient_alchimie (migration 0176) |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `potion`
 
@@ -2263,6 +2225,7 @@ Potions (une ligne par palier : « Petite fiole rouge », « Grande huile givran
 | `effet` | TEXT | oui |  | colonne « Effet », lignes séparées par des retours à la ligne |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `potion_etat`
 
@@ -2289,6 +2252,7 @@ Kits d'alchimie du Doc (table « Kit d'alchimie | Prix | Permet … »). Les kit
 | `permet_brut` | TEXT | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
+| `genre` | TEXT | oui | → ressource.genre | migration 0148 : le genre constant de l'extension (jamais écrit : la valeur par défaut est la seule) ; clé étrangère composée ci-dessous |
 
 ### `fiole_verre`
 
@@ -2321,12 +2285,20 @@ Une recette = une façon d'obtenir un ou plusieurs produits. genre 'materiau' : 
 | `page_id` | TEXT | oui | → page.id |  |
 | `texte_brut` | TEXT | non |  | recette telle qu'écrite quand c'est une phrase (« 10 minerais de fer + 1 charbon + Bas Fourneau ») |
 | `produit_brut` | TEXT | non |  | produit tel qu'écrit quand il n'a pas de ligne ressource (« Bâton élémentaire vierge ») |
-| `test_brut` | TEXT | non |  | test d'artisanat écrit pour CETTE recette : « Test de Volonté + Intelligence » ; NULL si la source le rattache au métier |
-| `test_carac_1_id` | TEXT | non | → caracteristique.id |  |
-| `test_carac_2_id` | TEXT | non | → caracteristique.id |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
+
+### `recette_genre_test`
+
+Le test d'artisanat d'un genre de recette (migration 0151, E8 : il était recopié sur chaque recette du genre ; constant par genre). « Test de Perception + Volonté » pour les bâtons magiques, « jet de FORCE + INTELLIGENCE » pour les matériaux ; l'alchimie n'en a pas (son test est celui du métier : pas de ligne).
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `genre` | TEXT | oui | PK |  |
+| `test_brut` | TEXT | oui |  | le test tel qu'écrit dans la source |
+| `test_carac_1_id` | TEXT | oui | → caracteristique.id |  |
+| `test_carac_2_id` | TEXT | oui | → caracteristique.id |  |
 
 ### `recette_produit`
 
@@ -2400,7 +2372,7 @@ Métiers (Google Doc « MÉTIER » : une page par métier, 72). `bonus_brut`, `a
 
 ### `metier_bonus`
 
-Bonus d'un métier : le champ « Bonus » découpé sur les virgules suivies d'un signe (« +3% Esquive, +3% Réflexe » -> 2 rangs ; « Diplomatie OU Intimidation » -> 2 options du même rang). `valeur`/`unite`/`cible` ne sont renseignés que pour la forme « +N% Cible » ou « +N Cible » ; tout autre fragment garde son texte et valeur NULL. `cible_cle` = normalize(cible). Lien de règle (décision R33) : `competence_id` quand la cible est une compétence de la fiche (le bonus s'ajoute à son Acquis, au plus jusqu'au plafond : décision R38), `attribut` pour un attribut de la fiche : 'initiative' (« +N INI »), 'vitesse' (« +1 Vitesse au sol pour le sprint ») et 'vitesse_nage' (« +1 Vitesse nage ») (décision R37) ; « +N% dans une compétence sociale au choix » donne une option par compétence de la caractéristique Social. Un rang à plusieurs options liées est un choix, fait dans la fiche (personnage_metier_bonus).
+Bonus d'un métier : le champ « Bonus » découpé sur les virgules suivies d'un signe (« +3% Esquive, +3% Réflexe » -> 2 rangs ; « Diplomatie OU Intimidation » -> 2 options du même rang). `valeur`/`unite` ne sont renseignés que pour la forme « +N% Cible » ou « +N Cible » ; tout autre fragment garde son texte et valeur NULL. (0187, R366 : la cible et sa clé, redites de `competence_id` ou `attribut`, ne sont plus stockées.) Lien de règle (décision R33) : `competence_id` quand la cible est une compétence de la fiche (le bonus s'ajoute à son Acquis, au plus jusqu'au plafond : décision R38), `attribut` pour un attribut de la fiche : 'initiative' (« +N INI »), 'vitesse' (« +1 Vitesse au sol pour le sprint ») et 'vitesse_nage' (« +1 Vitesse nage ») (décision R37) ; « +N% dans une compétence sociale au choix » donne une option par compétence de la caractéristique Social. Un rang à plusieurs options liées est un choix, fait dans la fiche (personnage_metier_bonus).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -2410,8 +2382,6 @@ Bonus d'un métier : le champ « Bonus » découpé sur les virgules suivies d'u
 | `texte` | TEXT | oui |  | fragment exact |
 | `valeur` | INTEGER | non |  | 3 de « +3% Esquive » |
 | `unite` | TEXT | non |  | '%' si le nombre est suivi de « % » ; NULL sinon (« +1 INI ») |
-| `cible` | TEXT | non |  | « Esquive », « Arme lourde », « INI » |
-| `cible_cle` | TEXT | non |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `competence_id` | TEXT | non | → competence.id | compétence que le bonus augmente (Acquis), décision R33 |
@@ -2462,9 +2432,7 @@ Une ligne par arme listée (161 : 147 + 14 armes de monstres). Les colonnes typ�
 | `cout_ro` | INTEGER | non |  | N de « N Ro » |
 | `effet` | TEXT | non |  | colonne « Effet » entière ; NULL pour les armes de monstres |
 | `description` | TEXT | non |  | colonne « Description » |
-| `de` | TEXT | non |  | dé de l'arme : « D8 au lieu du D10 » / « tape dans le D6 » de l'effet, sinon dé du type ; NULL pour le Pugilat (selon la Force) |
-| `de_faces` | INTEGER | non |  |  |
-| `de_source` | TEXT | non |  |  |
+| `de` | TEXT | non |  | dé PROPRE de l'arme (surcharge) : « D8 au lieu du D10 » / « tape dans le D6 » de l'effet ; NULL = celui de son type (arme_type.de, Pugilat : aucun) ; le dé effectif se lit COALESCE(arme.de, arme_type.de), v_arme (migration 0174) |
 | `portee_min` | INTEGER | non |  | portée ÉCRITE dans l'effet (« 1 - 7 portée », « portée 1-2 », « la portée est de 2-3 ») ; NULL = non écrite : voir v_arme |
 | `portee_max` | INTEGER | non |  |  |
 | `bonus_degats` | INTEGER | non |  | clause « +N dégâts » / « -N dégâts » ; NULL si absente (la fiche compte 0) |
@@ -2507,61 +2475,42 @@ Minimums de caractéristique cités par l'effet : « 4 de Force minimum », « 3
 
 ### `arme_elementaire`
 
-Armes élémentaires (onglet Pièces élémentaires : 11 types d'armes x 14 éléments). La cellule contient 4 lignes : nom / « +8 Dégâts » / « Élément X » / capacité « Nom (mode) : texte ». Les 14 éléments sont les magies sauf le Potentiel Illimité, qui n'a ni élément propre ni pièce élémentaire (décision R160) : contrainte arme_elementaire_sans_potentiel_illimite, migration 0078. Décision R167 (migration 0081) : une pièce élémentaire TRANSFORME l'arme, quels que soient son matériau, son amélioration et son état : elle devient l'arme élémentaire du type élémentaire de sa famille (arme_famille.type_elementaire_id : la famille sous laquelle l'arme est listée) et de la magie, et perd tout ce qu'elle avait (bonus propre, dé, portée, matériau, amélioration, effets) ; dé et portée de son type (arme_type), dégâts = dé + bonus_degats + l'effet de la ligne d'amélioration (amelioration_equipement, cible 'arme'), solidité = piece_elementaire.solidite_base de constante_equipement (4 crans, celle de toute pièce élémentaire) + bonus_cran de la ligne d'amélioration fondue des armes (rien au +1…+4, 1 au +5…+9, 2 au +10). Les armures élémentaires relèvent de la décision R165 (migration 0080) et de leur propre tableau d'amélioration.
+Armes élémentaires (décision R401, migration 0165 : onglet « Pièces élémentaires », colonnes Q Magie, V Nom, AB Arme de base, AF Effet) : 42 armes, 3 par magie (les 14 magies sauf le Potentiel Illimité, décision R160 : contrainte arme_elementaire_sans_potentiel_illimite, migration 0078), chacune issue d'UNE arme de base du catalogue (arme_id) : « Il est nécessaire de posséder la bonne arme de base pour avoir sa version élémentaire » (contrôle de la fiche, pas de la base : l'inventaire est du texte libre). Remplace R167 côté armes (les armures restent sous R99, R165, R166 : armure_elementaire). Dégâts = dé de l'arme de base (arme.de) + bonus_degats + l'effet de la ligne d'amélioration (amelioration_equipement, cible 'arme') ; portée = celle du tableau (portee_min, portee_max) si elle y est écrite, sinon celle de l'arme de base ; solidité = piece_elementaire.solidite_base de regle_constante (4 crans) + bonus_cran de la ligne d'amélioration. Types de dégâts physiques : ceux du tableau (arme_elementaire_degats), puis celui de la magie. Compétence : arme_elementaire_type_competence, selon le type de l'arme de base (arme.type_id). Nom, magie, arme de base, mention « (deux mains) » et effet : tels que dans le tableau.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `id` | TEXT | oui | PK | 'ressources/pieces-elementaires#arme-elementaire:epee:sang' |
-| `type_id` | TEXT | oui | → arme_type.id |  |
-| `magie_id` | TEXT | oui | → magie.id | élément (en-tête de colonne SANG, ARCANE, … LUMIERE) |
-| `colonne_brut` | TEXT | oui |  | en-tête de colonne tel qu'écrit : « LUMIERE », « NÉCROMANCIE » |
-| `nom` | TEXT | oui |  | « Épée de Sang » |
-| `bonus_degats` | INTEGER | oui |  | 8 de « +8 Dégâts » |
-| `element_brut` | TEXT | oui |  | « Élément Sang », « Élément Nécomancie » (coquille conservée) |
-| `capacite_nom` | TEXT | non |  | « Sang explosif » |
-| `capacite_mode` | TEXT | non |  | mot entre parenthèses |
-| `capacite_texte` | TEXT | non |  |  |
-| `capacite_brut` | TEXT | oui |  | 4e ligne entière |
-| `ordre` | INTEGER | oui |  |  |
-| `origine` | TEXT | oui | → famille.id |  |
-| `source_ref` | TEXT | oui |  |  |
+| `id` | TEXT | oui | PK | 'ressources/pieces-elementaires#arme-elementaire:<arme de base>:<magie>' |
+| `arme_id` | TEXT | oui | → arme.id | l'arme de base (colonne « Arme de base ») : la seule qui se transforme en celle-ci |
+| `magie_id` | TEXT | oui | → magie.id | colonne « Magie » (SANG, ARCANE, … OMBRE) |
+| `nom` | TEXT | oui |  | « Pugilat de grenat », sans la mention « (deux mains) » |
+| `deux_mains` | INTEGER | oui |  | 1 : le nom du tableau porte « (deux mains) » ; 0 sinon (aucune mention) |
+| `bonus_degats` | INTEGER | oui |  | N de « +N dégâts » de l'effet : remplace le « +8 » de R167 |
+| `portee_min` | INTEGER | non |  | portée ÉCRITE dans l'effet (« 2 - 13 portée », « portée 1-2 ») ; NULL = celle de l'arme de base |
+| `portee_max` | INTEGER | non |  |  |
+| `effet_brut` | TEXT | oui |  | 1re ligne de la case Effet telle qu'écrite : « Dégâts frappe, +13 dégâts, … » |
+| `capacite_nom` | TEXT | non |  | 2e ligne : « Exanguination » de « Exanguination (passif) : … » |
+| `capacite_mode` | TEXT | non |  | le mot entre parenthèses, en minuscules |
+| `capacite_texte` | TEXT | non |  | ce qui suit « : » |
+| `ordre` | INTEGER | oui |  | rang dans le tableau |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
 
-### `arme_elementaire_type`
+### `arme_elementaire_degats`
 
-Types élémentaires (décision R167, migration 0081) : les 11 types d'arme qui ont des armes élémentaires, un par en-tête de l'onglet Pièces élémentaires (colonne Q, lignes 8 à 78 : « ÉPÉE », « ARBALETE⏎(Portée : 2-10, ignore 4 AP) », « ARME DE JET⏎(Ces armes sont que en un exemplaire… ») ; les deux types mixtes (« Arme d'Hast/Bâton », « Masse/Hache ») n'en ont pas. Ce que l'en-tête écrit pour toutes les armes élémentaires du type, en colonnes typées (la page des armes et la fiche les lisent sans relire le texte) ; les portées des en-têtes sont celles d'arme_type, rien d'autre n'en est tiré.
+Type(s) de dégâts physiques d'une arme élémentaire, ceux que le tableau écrit (« Dégâts frappe », « taille/estoc » : une ligne par type) ; celui de sa magie s'y ajoute (arme_elementaire.magie_id, qui n'est pas ici). Le porteur n'en choisit plus (R401 : les bombes perdent le choix).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `type_id` | TEXT | oui | PK, → arme_type.id |  |
-| `entete_brut` | TEXT | oui |  | l'en-tête tel qu'écrit (« que en », « revienne » de la source gardés) |
-| `ignore_ap` | INTEGER | non |  | « ignore N AP » de l'en-tête (Arbalète, Q64 : 4), comme arme.ignore_ap ; NULL sinon |
-| `exemplaire_unique` | INTEGER | oui |  | 1 : « Ces armes sont que en un exemplaire » (Arme de jet Q71, Bombe Q78 ; R167 : en un seul exemplaire, sans coût à l'unité) ; 0 : l'en-tête ne le dit pas |
-| `mention` | TEXT | non |  | la mention de l'en-tête que la page des armes affiche, dans la forme de la page « Pièces élémentaires » (orthographe corrigée par la migration 0005) : « Ces armes sont qu'en un exemplaire et reviennent toujours dans la main du lanceur (sauf EC) » (Arme de jet, Bombe) ; rien n'en est calculé ; NULL sinon |
-| `ordre` | INTEGER | oui | unique | rang de l'en-tête, de haut en bas |
-| `origine` | TEXT | oui | → famille.id |  |
-| `source_ref` | TEXT | oui |  | « Ressources et Craft › Pièces élémentaires › Q64 » |
-| `type_degats_au_choix` | INTEGER | oui |  |  |
+| `arme_elementaire_id` | TEXT | oui | PK 1, → arme_elementaire.id |  |
+| `type_degats` | TEXT | oui | PK 2 | comme arme_degats.type_degats |
 
 ### `arme_elementaire_type_competence`
 
-Compétence d'une arme élémentaire, au choix du porteur parmi celles de son type (décision R167 : « l'arme s'adapte au porteur » ; réponse du propriétaire, migration 0081 : « Mêlée / arme de jets / bombes => Légère / Lourde Arc => Arc / Légère Arbalète => Arbalète ») : les 7 types de mêlée, l'arme de jet et la bombe, Arme légère ou Arme lourde ; l'arc, Arc ou Arme légère ; l'arbalète, Arbalète seule. Une ligne par compétence possible ; rien n'est lu dans arme.competence_brut de l'arme d'origine (elle perd tout).
+Compétence d'une arme élémentaire, au choix du porteur parmi celles du TYPE de son arme de base (arme.type_id ; R401 : « la métamorphose s'adapte au porteur », R167, migration 0081 : « Mêlée / arme de jets / bombes => Légère / Lourde, Arc => Arc / Légère, Arbalète => Arbalète »). Une ligne par compétence possible ; depuis 0165, la clé est arme_type(id) (et non plus un type élémentaire, retiré).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `type_id` | TEXT | oui | PK 1, → arme_elementaire_type.type_id |  |
+| `type_id` | TEXT | oui | PK 1, → arme_type.id |  |
 | `competence_id` | TEXT | oui | PK 2, → competence.id |  |
-
-### `arme_elementaire_type_degats`
-
-Type physique d'une arme élémentaire (décision R167 : « Les deux. Exactement pour les sorts de "Fer". Estoc + Feu pour un arc de feu par exemple. » : le type physique de sa famille et celui de sa magie, arme_elementaire.magie_id, qui n'est pas ici). Le type physique de chaque type élémentaire est le plus fréquent dans les armes de sa famille (arme_degats ; réponse du propriétaire au choix « Le plus fréquent » : « Épée = Taille, Dague = Estoc+Taille, Masse = Frappe, Hache = Taille, Lance = Estoc, Pugilat = Frappe, Arme de jet = Estoc » ; Bâton de combat Frappe, Arc et Arbalète Estoc, le seul de leurs armes ; Bombe : « Au choix »), posé par la décision, jamais recalculé depuis arme_degats. Une ligne par type physique possible ; s'appliquent-ils tous (Dague) ou le porteur en choisit-il un (Bombe) : arme_elementaire_type.type_degats_au_choix.
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `type_id` | TEXT | oui | PK 1, → arme_elementaire_type.type_id |  |
-| `type_degats` | TEXT | oui | PK 2 | comme arme_degats.type_degats |
-| `origine` | TEXT | oui | → famille.id |  |
-| `source_ref` | TEXT | oui |  | « Décision R167 du propriétaire (2026-10-23) » |
 
 ### `armure_emplacement`
 
@@ -2580,7 +2529,7 @@ Emplacements d'armure = onglet Armures › FABRICATION (« Armure | Coût ») : 
 
 ### `armure`
 
-Armures : 231 combinaisons de deux matières (grille matière x matière de l'onglet Armures) + 11 armures particulières (vêtements, cottes de mailles, armure montagne, armures de familiers). Décision R207 (1), E6 (migration 0105) : le type, l'AP, l'AM et le prix d'une combinaison se calculent d'après ses deux matériaux : type = le plus lourd (materiau_armure.type) ; ap, am = la somme de ceux des deux matériaux (R75) ; prix = « Armure Complète » (armure_emplacement 'armure-complete') + constante_equipement 'armure.unites_par_materiau' (6) x le prix de chaque matériau (ressource, R62 ; R93). Une armure particulière garde ses valeurs écrites (R80). Registres : data/migrations/0105-r207-armures-boucliers-et-fabrication.json (AP, AM), 0108-r207-prix-des-armures.json (prix).
+Armures : 231 combinaisons de deux matières (grille matière x matière de l'onglet Armures) + 11 armures particulières (vêtements, cottes de mailles, armure montagne, armures de familiers). Décision R207 (1), E6 (migration 0105) : le type, l'AP, l'AM et le prix d'une combinaison se calculent d'après ses deux matériaux : type = le plus lourd (materiau_armure.type) ; ap, am = la somme de ceux des deux matériaux (R75) ; prix = « Armure Complète » (armure_emplacement 'armure-complete') + regle_constante 'armure.unites_par_materiau' (6) x le prix de chaque matériau (ressource, R62 ; R93). Une armure particulière garde ses valeurs écrites (R80). Registres : data/migrations/0105-r207-armures-boucliers-et-fabrication.json (AP, AM), 0108-r207-prix-des-armures.json (prix).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -2588,8 +2537,8 @@ Armures : 231 combinaisons de deux matières (grille matière x matière de l'on
 | `sorte` | TEXT | oui |  |  |
 | `nom` | TEXT | oui |  | « Armure Cuir/Peau », « Cotte de maille (Fer) » |
 | `nom_cle` | TEXT | oui |  |  |
-| `materiau_ligne_id` | TEXT | non | → ressource.id | combinaison : matière en tête de ligne de la grille |
-| `materiau_colonne_id` | TEXT | non | → ressource.id | combinaison : matière en tête de colonne |
+| `materiau_ligne_id` | TEXT | non | → materiau_armure.ressource_id | combinaison : matière en tête de ligne de la grille (migration 0148 : une matière d'armure, plus une ressource quelconque) |
+| `materiau_colonne_id` | TEXT | non | → materiau_armure.ressource_id | combinaison : matière en tête de colonne |
 | `type` | TEXT | oui |  |  |
 | `prix` | REAL | non |  | « Prix : 2 050 » -> 2050.0 ; « ???? » -> NULL ; en RO (R79, R207 (2)) |
 | `prix_brut` | TEXT | non |  |  |
@@ -2688,7 +2637,7 @@ Boucliers préfabriqués (100 : 5 classes x 20 matériaux). Le poids de chacun e
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | oui | PK | 'ressources/bouclier#bouclier:ecu:fer-noir' |
 | `classe_id` | TEXT | oui | → bouclier_classe.id |  |
-| `materiau_id` | TEXT | oui | → ressource.id |  |
+| `materiau_id` | TEXT | oui | → materiau_bouclier.ressource_id | migration 0148 : une matière de bouclier, plus une ressource quelconque |
 | `nom` | TEXT | oui |  | « Bocle Corne » (sic : la matière s'écrit Corne/Os ailleurs) |
 | `prix` | REAL | non |  | en RO (R79) ; « Prix : » vide du Bouclier Rond Argent : le prix calculé (R207, migration 0105) |
 | `prix_brut` | TEXT | non |  |  |
@@ -2700,6 +2649,16 @@ Boucliers préfabriqués (100 : 5 classes x 20 matériaux). Le poids de chacun e
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
 | `poids_id` | TEXT | non | → bouclier_poids.id | la couleur de fond de la case du bouclier dans l'onglet (décision R92) ; NULL = pas de couleur dans la source |
 
+### `amelioration_cible`
+
+Les quatre tableaux d'améliorations (migration 0155, constat E1 de la relecture du 2026-12-14) : la cible d'un niveau d'amélioration et la page qui porte son tableau (constante par cible : les niveaux de la cible 'arme' sont tous sur ressources/armes). `amelioration_equipement.cible` vise cette table ; la page d'un niveau se lit ici, plus sur chaque ligne. `ordre` : celui des tableaux (arme, armure, bouclier, armure élémentaire). Les totaux de chaque tableau ne s'écrivent plus (décision R380) : la vue v_amelioration_total les calcule.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `id` | TEXT | oui | PK | 'arme', 'armure', 'bouclier', 'armure_elementaire' |
+| `page_id` | TEXT | oui | → page.id |  |
+| `ordre` | INTEGER | oui | unique |  |
+
 ### `amelioration_equipement`
 
 Améliorations (+1 à +10) : armes (Armes et Pièces élémentaires), armures (Armures), boucliers (Bouclier), armures élémentaires (Pièces élémentaires). Les coûts sont écrits « 20 RO », « 1 Matériel + 50 RO », « 100 + 1 Matériau », « 100.0 », « 2 gemmes communes », « 1 pièce élémentaire », les effets « +2 dégâts », « +10 dégâts, +1 cran de solidité », « +4 AP/AM », « +2 AP, +1 cran de solidité ». Armes : UN tableau pour l'arme du catalogue et l'arme élémentaire (décision R167, migration 0081 : « il faudrai mélanger les deux tableaux d'amélioration (dans la DB uniquement) pour avoir "Niveau|Coût matériel|Coût élémentaire| effet" ») : une ligne par niveau, de cible 'arme', qui garde l'id de la ligne de l'onglet Armes ; son coût matériel (cout_brut, cout_ro, cout_materiaux : Armes › O35:T53), son coût élémentaire (cout_elementaire_brut, cout_gemmes, cout_gemmes_qualite, cout_pieces_elementaires : Pièces élémentaires › A60:F78, les deux plages dans source_ref) et son effet, le même dans les deux tableaux niveau par niveau (dégâts, crans ; épinglé par client/test/db-armes-elementaires.test.mjs). R167 : le coût est cumulatif (du 0 au +N, les lignes 1 à N), l'effet est celui de la ligne ; les gemmes sont celles de la magie de l'arme élémentaire (gemme.magie_id). Les dix lignes 'arme_elementaire' (ids '…/pieces-elementaires#amelioration:arme-elementaire:N') sont fondues ici.
@@ -2707,7 +2666,7 @@ Améliorations (+1 à +10) : armes (Armes et Pièces élémentaires), armures (A
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | oui | PK | '<page>#amelioration:<cible>:<niveau>' |
-| `cible` | TEXT | oui |  |  |
+| `cible` | TEXT | oui | → amelioration_cible.id |  |
 | `niveau` | INTEGER | oui |  |  |
 | `cout_brut` | TEXT | oui |  | le coût écrit ; d'une arme : le coût matériel (« 1 Matériel + 50 RO ») |
 | `cout_ro` | INTEGER | non |  | montant en RO écrit dans le coût ; NULL si le coût n'en contient pas |
@@ -2720,22 +2679,10 @@ Améliorations (+1 à +10) : armes (Armes et Pièces élémentaires), armures (A
 | `bonus_ap` | INTEGER | non |  |  |
 | `bonus_am` | INTEGER | non |  |  |
 | `bonus_cran` | INTEGER | non |  | crans de solidité gagnés (« +2 cran de solidité » -> 2) |
-| `page_id` | TEXT | oui | → page.id |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
 | `cout_elementaire_brut` | TEXT | non |  | d'une arme (et d'elle seule) : le coût élémentaire tel qu'écrit dans l'onglet Pièces élémentaires (« 2 gemmes communes », « 1 pièce élémentaire ») |
-
-### `amelioration_total`
-
-Ligne « TOTAL » de chaque tableau d'améliorations, telle qu'écrite (« 5 matériaux + 1520 RO ») ; celui des armures élémentaires est vide dans la source. Armes (R167, migration 0081) : 'arme' est le total du coût matériel des lignes de cible 'arme' (Armes › P55:T55) ; 'arme_elementaire' celui de leur coût élémentaire (Pièces élémentaires › B80:F80, « 6 communes + 6 raffinées + 6 parfaites + 1 pièce élémentaire » : le contrôle du coût cumulatif).
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `cible` | TEXT | oui | PK |  |
-| `total_brut` | TEXT | non |  |  |
-| `origine` | TEXT | oui | → famille.id |  |
-| `source_ref` | TEXT | oui |  |  |
 
 ### `accessoire_emplacement`
 
@@ -2767,7 +2714,7 @@ Ligne « TOTAL » de chaque tableau d'améliorations, telle qu'écrite (« 5 mat
 
 ### `accessoire_effet`
 
-Étape 3 : effets possibles, par propriété (« SI CARACTERISTIQUE / COMPETENCE / ATTRIBUTS / ATTAQUE / DÉFENSE / JET DE DÉS / AUTRE »). Caractéristique : 6 lignes (1d6). Compétence : 6 caractéristiques x 4 niveaux (1d6 puis 1d20 « bonus d'acquis » 1-5 %, 6-10 %…). Autres : 20 lignes (1d20), dont la ligne « MALÉDICTION » (jet 10) et quelques lignes vides.
+Étape 3 : effets possibles, par propriété (« SI CARACTERISTIQUE / COMPETENCE / ATTRIBUTS / ATTAQUE / DÉFENSE / JET DE DÉS / AUTRE »). Caractéristique : 6 lignes (1d6). Compétence : 6 caractéristiques x 4 niveaux (1d6 puis 1d20 « bonus d'acquis » 1-5 %, 6-10 %…). Autres : 20 lignes (1d20), dont la ligne « MALÉDICTION » (jet 10) et quelques lignes vides. Ce que l'effet change (la caractéristique tirée d'une propriété Caractéristique ou Compétence, la valeur et la cible d'un attribut « +N Santé ») est dans accessoire_effet_cible (colonnes caracteristique_id, bonus_cible et bonus_valeur retirées, migration 0151, E4).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -2775,7 +2722,6 @@ Ligne « TOTAL » de chaque tableau d'améliorations, telle qu'écrite (« 5 mat
 | `propriete_id` | TEXT | oui | → accessoire_propriete.id |  |
 | `jet` | INTEGER | oui |  | résultat du dé de la table (1d6 ou 1d20) |
 | `libelle` | TEXT | non |  | cellule « Effet » : « +25 Santé », « Force », « Compétence F » ; NULL si la ligne est vide dans la source |
-| `caracteristique_id` | TEXT | non | → caracteristique.id | propriétés Caractéristique et Compétence : caractéristique tirée au 1d6 |
 | `niveau` | INTEGER | non |  | « Niveau 4 » -> 4 ; NULL si « Niveau ? » ou vide |
 | `niveau_brut` | TEXT | non |  |  |
 | `bonus_min` | INTEGER | non |  | compétence : « 6% -10% » -> 6 |
@@ -2784,8 +2730,6 @@ Ligne « TOTAL » de chaque tableau d'améliorations, telle qu'écrite (« 5 mat
 | `prix_brut` | TEXT | non |  | « 189 Ro », « A calculer », « ? » |
 | `prix_ro` | INTEGER | non |  | N de « N Ro » ; NULL pour « A calculer » / « ? » |
 | `malediction` | INTEGER | oui |  | 1 pour la ligne « MALÉDICTION » |
-| `bonus_valeur` | INTEGER | non |  | Attributs : N de « +N Santé / Barrière / Chakra / Initiative / Vitesse » |
-| `bonus_cible` | TEXT | non |  |  |
 | `ordre` | INTEGER | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
@@ -2801,7 +2745,7 @@ Gemmes d'un effet d'accessoire (« Grenat + Malachite » : 2 rangs ; « Grenat/M
 | `effet_id` | TEXT | oui | PK 1, → accessoire_effet.id |  |
 | `rang` | INTEGER | oui | PK 2 |  |
 | `option` | INTEGER | oui | PK 3 |  |
-| `gemme_id` | TEXT | oui | → ressource.id |  |
+| `gemme_id` | TEXT | oui | → gemme.ressource_id | migration 0148 : une gemme, plus une ressource quelconque |
 | `nom_source` | TEXT | oui |  |  |
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
@@ -2828,7 +2772,7 @@ Montures d'accessoires (onglet Accessoires › Monture : 5 niveaux ; « Un lingo
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `niveau` | INTEGER | oui | PK |  |
-| `materiau_id` | TEXT | oui | → ressource.id | « Fer », « Argent », « Bronze », « Or », « Mythril » |
+| `materiau_id` | TEXT | oui | → materiau.ressource_id | « Fer », « Argent », « Bronze », « Or », « Mythril » ; migration 0148 : un matériau, plus une ressource quelconque |
 | `prix_brut` | TEXT | oui |  | « 5 Ro » |
 | `prix_ro` | INTEGER | non |  |  |
 | `effet_brut` | TEXT | oui |  | « Petit effet » … « Effet suprème » |
@@ -2930,6 +2874,7 @@ Maladies : onglet « Maladie » (une ligne par maladie) et gabarit « Maladie V2
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 | `remarque` | TEXT | non |  | remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne |
+| `page_id` | TEXT | non | → page.id | la page de la maladie : « ressources/maladie » (la liste) ou « ressources/fievre-des-marais » (migration 0157 ; lue par v_page_entite) |
 
 ### `maladie_methode`
 
@@ -2944,24 +2889,7 @@ Listes du champ « Méthode de contraction » et « Méthode de soin » (lignes 
 | `origine` | TEXT | oui | → famille.id |  |
 | `source_ref` | TEXT | oui |  |  |
 
-## 10. TRANSVERSAL : notes de cellule et écarts entre sources
-
-### `note_cellule`
-
-Notes et commentaires de cellule du classeur (lus dans le .xlsx : le dump JSON les porte dans `note` et `threads`) rattachés à l'entité qu'ils commentent. nature : 'note' = note héritée (xl/comments) ; 'commentaire' / 'commentaire_resolu' = fil de commentaires (non résolu / résolu) ; 'reponse' = réponse dans un fil (`repond_a` = rang du commentaire qui ouvre le fil, dans la même entité) ; 'evenement' = « Marquée comme fermée » / « Rouverte » (trace du fil, pas du contenu) ; NULL = la source ne le dit pas. `rang` = ordre dans l'entité (notes d'abord, puis fils, une réponse suit son commentaire) ; `champ` = colonne de la source qui porte la note (sort : 'effets', 'cout'…) ; `cellule` = adresse A1 de la cellule commentée quand elle est connue. Les noms d'auteurs et les dates ne sont pas lus. entite_table / entite_id : comme page_entite, sans clé étrangère (db:check).
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `entite_table` | TEXT | oui | PK 1, → note_cellule.entite_table |  |
-| `entite_id` | TEXT | oui | PK 2, → note_cellule.entite_id |  |
-| `rang` | INTEGER | oui | PK 3 |  |
-| `champ` | TEXT | non |  |  |
-| `cellule` | TEXT | non |  |  |
-| `nature` | TEXT | non |  |  |
-| `repond_a` | INTEGER | non | → note_cellule.rang | rang du commentaire parent (nature = 'reponse' / 'evenement') |
-| `texte` | TEXT | oui |  |  |
-| `origine` | TEXT | oui | → famille.id |  |
-| `source_ref` | TEXT | oui |  | « Magie Maverick V8 › Sang › BJ13 » |
+## 10. TRANSVERSAL : écarts entre sources
 
 ### `ecart_source`
 
@@ -3003,6 +2931,44 @@ Corrections de coquilles et de fautes d'orthographe : TRACE MIROIR du registre v
 
 ## 12. VUES (toujours à jour : rien à recalculer)
 
+### `v_page_entite`
+
+*vue*
+
+La page de chaque élément (migration 0157), sans la colonne `origine` : l'unique forme de la page d'un élément (la table page_entite est retirée, 0159), calculée de la structure des éléments par quatre voies. 1. id partagé : l'élément a l'id de sa page (capacite, classe, creature, invocation, magie, metier, race) ; principale = 1. 2. clé étrangère vers l'élément parent qui a sa page (sort.magie_id, specialite.classe_id, ethnie.race_id, race_don.race_id, creature_attaque / creature_capacite .creature_id, invocation_bloc / invocation_capacite_commune.invocation_id, magie_specialisation.magie_id) ; amelioration_equipement : la page de sa cible. 3. page constante de la table : page_table (cf. ci-dessus). 4. colonne page_id de la table (ressource, recette, regle_constante, mode_texte, maladie). principale : 1 pour la voie 1 et pour la maladie seule sur sa page, 0 ailleurs. Lecture par (entite_table, entite_id) : le branchement de la table seul répond ; par page_id : chaque voie lit sa clé (index), les tables à page constante ne sont lues que si leur page est celle demandée, et les 25 niveaux d'amélioration se parcourent (leur page est celle de leur cible). Une table qui n'est pas dans page_table n'a pas de ligne dans la vue (le filtre extérieur écarte la page NULL ; il laisse les lectures par table et par id aussi rapides que la table). Une table reconstruite par migration retire la vue avant et la recrée après (elle lit ses tables).
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `entite_table` | — | non |  |  |
+| `entite_id` | TEXT | non |  |  |
+| `page_id` | TEXT | non |  |  |
+| `principale` | — | non |  |  |
+
+### `v_affinite`
+
+*vue*
+
+Le libellé effectif d'une affinité alchimique (migration 0176, R366) : celui qu'elle écrit, sinon le nom de sa magie (affinite.libelle est NULL quand magie_id est posé).
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `id` | TEXT | non |  |  |
+| `libelle` | — | non |  |  |
+| `nb_composantes` | INTEGER | non |  |  |
+| `magie_id` | TEXT | non |  |  |
+
+### `v_ingredient_alchimie`
+
+*vue*
+
+Les colonnes « Type » et « Affinité » d'un ingrédient d'alchimie telles que la liste les écrit (migration 0176, R366 : rendues des colonnes typées) : le type suivi de « (majeur) » pour un amplificateur majeur, le libellé de son affinité. Lues par la page des composants, le corps de la « Liste d'ingrédients » et l'API.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `ressource_id` | TEXT | non |  |  |
+| `type_brut` | — | non |  |  |
+| `affinite_brut` | — | non |  |  |
+
 ### `cle_page`
 
 *vue*
@@ -3037,12 +3003,12 @@ Le vocabulaire des mots-clés et les pages qui les portent (page Glossaire du si
 
 *vue*
 
-Les synonymes avec leur mot-clé (migration 0137) : chacun rejoint le mot-clé de son élément (page.mot_cle_id, sort.mot_cle_id, ou repere_id, qui est le mot_cle_id du repère). Dans l'ordre du mot-clé : mot_cle_id, ordre, id. Le corps de la vue est sans commentaire : il reste identique à celui de la migration.
+Les synonymes avec leur mot-clé (migration 0137, réécrite par la 0161) : chacun rejoint le mot-clé de son élément (page.mot_cle_id, sort.mot_cle_id, ou repere_id, qui est le mot_cle_id du repère). UNION ALL des trois parents, sans ordre garanti (les lecteurs trient) : un filtre sur mot_cle_id passe par les index d'ancrage et par synonyme_repere. Le corps de la vue est sans commentaire : il reste identique à celui de la migration.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | INTEGER | non |  |  |
-| `mot_cle_id` | — | non |  |  |
+| `mot_cle_id` | INTEGER | non |  |  |
 | `libelle` | TEXT | non |  |  |
 | `libelle_cle` | TEXT | non |  |  |
 | `ordre` | INTEGER | non |  |  |
@@ -3057,25 +3023,6 @@ Relation d'incompatibilité symétrique : (a, b) est présent dans les deux sens
 | --- | --- | --- | --- | --- |
 | `a` | TEXT | non |  |  |
 | `b` | TEXT | non |  |  |
-
-### `v_sort_bonus_au_nm`
-
-*vue*
-
-Les bonus de maîtrise d'un sort À UN NIVEAU DE MAÎTRISE DONNÉ (nm = 0, 1, 2, 3) : une ligne par (bonus, nm). `applications` = combien de fois le bonus s'applique : par_nm : nm / pas_nm (arrondi vers le bas : « (+1/NM) » vaut 0, 1, 2, 3 fois ; « (+1d/3NM) » vaut 0 puis 1 à 3 NM), à multiplier par increment_brut ; palier : 1 si nm atteint seuil_nm, sinon 0 ; texte : NULL (rien de typé). C'est la lecture littérale de l'écriture « /NM », « /3NM », « 3NM = » : rien d'autre n'est calculé. « Quel est ce sort à N NM ? » : SELECT * FROM v_sort_bonus_au_nm WHERE sort_id = ? AND nm = ? AND applications <> 0.
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `sort_id` | TEXT | non |  |  |
-| `nm` | — | non |  |  |
-| `champ` | TEXT | non |  |  |
-| `rang` | INTEGER | non |  |  |
-| `nature` | TEXT | non |  |  |
-| `texte_brut` | TEXT | non |  |  |
-| `contexte` | TEXT | non |  |  |
-| `increment_brut` | TEXT | non |  |  |
-| `increment_entier` | INTEGER | non |  |  |
-| `applications` | — | non |  |  |
 
 ### `v_race_carac_borne`
 
@@ -3092,27 +3039,45 @@ Bornes de saisie d'une caractéristique selon la race, telles que la fiche les c
 | `minimum` | — | non |  |  |
 | `maximum` | — | non |  |  |
 
-### `v_race_classe_accessible`
+### `v_race_magie_innee`
 
 *vue*
 
-Vues « seulement les 1 » : évitent l'erreur classique d'oublier `accessible = 1` (les lignes à 0 existent aussi).
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `race_id` | TEXT | non |  |  |
-| `classe_id` | TEXT | non |  |  |
-| `ordre` | INTEGER | non |  |  |
-
-### `v_race_magie_accessible`
-
-*vue*
+Magies innées possibles d'une race (décisions R11, R31, R210) : la liste de l'onglet quand la race en a une (rang = son rang, dans_la_liste = 1), sinon les cases accessibles de la matrice (rang = leur ordre, dans_la_liste = 0). `ordre` est toujours l'ordre de la matrice (celui des magies). Une race « a une liste » quand l'une de ses cases porte un rang_onglet : la lecture passe par l'index partiel race_magie_rang_onglet.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `race_id` | TEXT | non |  |  |
 | `magie_id` | TEXT | non |  |  |
+| `rang` | — | non |  |  |
 | `ordre` | INTEGER | non |  |  |
+| `dans_la_liste` | — | non |  |  |
+
+### `v_ethnie_descriptif`
+
+*vue*
+
+Descriptif d'une ethnie, quel que soit l'endroit où il vit (migration 0166, décision R375) : le texte du don de l'ethnie (race_don.ethnie_id, `don_id`) quand elle en a un, sinon son propre descriptif (Drakos, Mort-vivant, Fongoïde, Gémidien). Une ligne par ethnie ; NULL = sans descriptif (Fongoïde, Gémidien).
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `ethnie_id` | TEXT | non |  |  |
+| `descriptif` | — | non |  |  |
+| `don_id` | TEXT | non |  |  |
+
+### `v_race_don_tableau_cellule`
+
+*vue*
+
+Cellules du tableau en panneaux d'une race (migration 0166, décision R402) : celles qui sont stockées (derivee = 0 : Mort-vivant, « Bonus compétence » du Drakos, et « Au choix parmi les autres » du Drakos orange, R124, qui n'a pas de résistance typée) et celles que la colonne `derive` fait rendre depuis l'ethnie de la ligne (derivee = 1 : magie innée, AP/AM, résistance du Drakos). La cellule stockée l'emporte ; une cellule dérivée sans valeur typée n'existe pas.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `race_id` | TEXT | non |  |  |
+| `ligne` | INTEGER | non |  |  |
+| `colonne` | INTEGER | non |  |  |
+| `valeur` | TEXT | non |  |  |
+| `derivee` | — | non |  |  |
 
 ### `v_regard_peuple`
 
@@ -3161,27 +3126,11 @@ Résistances, vulnérabilités, immunités et sensibilités d'une créature, tou
 | `npm_min` | INTEGER | non |  |  |
 | `via_magie_id` | TEXT | non |  |  |
 
-### `v_creature_sort`
-
-*vue*
-
-Sorts que peut lancer une créature (capacités « Lanceur de sorts » et « Sort supplémentaire »).
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `creature_id` | TEXT | non |  |  |
-| `capacite_id` | TEXT | non |  |  |
-| `capacite` | TEXT | non |  |  |
-| `npm_min` | INTEGER | non |  |  |
-| `rang` | INTEGER | non |  |  |
-| `sort_nom_brut` | TEXT | non |  |  |
-| `sort_id` | TEXT | non |  |  |
-
 ### `v_creature_cout_invocation`
 
 *vue*
 
-Coût d'invocation : il n'est PAS sur la carte, il est écrit sur le SORT qui invoque (colonnes « Coût » et « Coût secondaire », décisions R105 et R106 : « 6 » et « Par NPM de la créature invoquée », « 5 » et « Par NPM de la créature invoquée. +1 Âme par NPM de la créature invoquée. », « 5 » et « Par NPM de la créature invoquée. +10% Barrière » ; lus en une case par lib/bestiaire-db.mjs, lib/sort-cout.mjs#coutEnUneCase). Les commentaires du sort (table note_cellule, entité sort) précisent que « chaque niveau de puissance de la créature invoqué double de le coût précédent ».
+Coût d'invocation : il n'est PAS sur la carte, il est écrit sur le SORT qui invoque (colonnes « Coût » et « Coût secondaire », décisions R105 et R106 : « 6 » et « Par NPM de la créature invoquée », « 5 » et « Par NPM de la créature invoquée. +1 Âme par NPM de la créature invoquée. », « 5 » et « Par NPM de la créature invoquée. +10% Barrière » ; lus en une case par lib/bestiaire-db.mjs, lib/sort-cout.mjs#coutEnUneCase). Le commentaire du sort (sa colonne remarque) précise que « chaque niveau de puissance de la créature invoqué double de le coût précédent ».
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -3222,8 +3171,7 @@ Arme avec les valeurs « effectives » : portée écrite dans l'effet, sinon por
 | `competence_brut` | TEXT | non |  |  |
 | `mains` | TEXT | non |  |  |
 | `cout_ro` | INTEGER | non |  |  |
-| `de` | TEXT | non |  |  |
-| `de_faces` | INTEGER | non |  |  |
+| `de` | — | non |  |  |
 | `bonus_degats_ou_0` | — | non |  |  |
 | `bonus_degats` | INTEGER | non |  |  |
 | `portee_min_effective` | — | non |  |  |
@@ -3235,6 +3183,24 @@ Arme avec les valeurs « effectives » : portée écrite dans l'effet, sinon por
 | `provenance` | TEXT | non |  |  |
 | `depart_possible` | INTEGER | non |  |  |
 | `effet` | TEXT | non |  |  |
+
+### `v_amelioration_total`
+
+*vue*
+
+Le total de chaque tableau d'améliorations, calculé des niveaux (migration 0155, décision R380 : « ils se calculent » ; la ligne « TOTAL » des classeurs, texte recopié dans l'ancienne table amelioration_total, n'est plus stockée). Une ligne par cible (lire avec ORDER BY ordre) ; une somme sans valeur est NULL, non 0. cout_ro, cout_materiaux : le coût matériel des niveaux (R167 : cumulatif, la somme des lignes +1 à +10) ; gemmes_*, pieces_elementaires : le coût élémentaire (cible 'arme' : le « total d'arme élémentaire » de l'ancienne table, 6 communes + 6 raffinées + 6 parfaites + 1 pièce élémentaire ; cible 'armure_elementaire' : ses gemmes et sa pièce). La lecture du texte est au code (client/src/lib/arme-champs.mjs#totalDesAmeliorations, armure-champs.mjs).
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `cible` | TEXT | non |  |  |
+| `ordre` | INTEGER | non |  |  |
+| `niveaux` | — | non |  |  |
+| `cout_ro` | — | non |  |  |
+| `cout_materiaux` | — | non |  |  |
+| `gemmes_communes` | — | non |  |  |
+| `gemmes_raffinees` | — | non |  |  |
+| `gemmes_parfaites` | — | non |  |  |
+| `pieces_elementaires` | — | non |  |  |
 
 ### `v_objet_ceinture`
 
@@ -3252,7 +3218,7 @@ Objets à la ceinture (décision R81 ; page « Ceinture » /ressources/objets-a-
 
 *vue*
 
-Le moteur de la fiche, niveau par niveau : cumuls des dons du guide et valeurs par palier de la fiche. *_cumul : somme des dons des niveaux <= niveau (un don NULL compte 0 dans la SOMME : c'est un calcul, pas une donnée) caracteristiques_total / competence_naturel_max / puissance_magique_max_feuille : seuil_niveau (formules de la fiche) puissance_magique_max_guide : plus haute puissance écrite par le guide aux niveaux <= niveau de_attributs_min_cumul / de_attributs_max_cumul : bornes des dés bonus des niveaux <= niveau (santé + chakra, décision R73) ; avec points_attributs_cumul, la plage des gains de niveau à saisir (règle gains_niveau de v_personnage_controle)
+Le moteur de la fiche, niveau par niveau : cumuls des dons du guide et valeurs par palier de la fiche. *_cumul : somme des dons des niveaux <= niveau (un don NULL compte 0 dans la SOMME : c'est un calcul, pas une donnée) caracteristiques_total / competence_naturel_max : seuil_niveau (formules de la fiche) puissance_magique_max_guide : plus haute puissance écrite par le guide aux niveaux <= niveau de_attributs_min_cumul / de_attributs_max_cumul : bornes des dés bonus des niveaux <= niveau (santé + chakra, décision R73) ; avec points_attributs_cumul, la plage des gains de niveau à saisir (règle gains_niveau de v_personnage_controle)
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -3270,84 +3236,21 @@ Le moteur de la fiche, niveau par niveau : cumuls des dons du guide et valeurs p
 | `de_attributs_max_cumul` | — | non |  |  |
 | `caracteristiques_total` | INTEGER | non |  |  |
 | `competence_naturel_max` | INTEGER | non |  |  |
-| `puissance_magique_max_feuille` | INTEGER | non |  |  |
 | `puissance_magique_max_guide` | — | non |  |  |
 
-### `v_competence`
+### `v_classe_depart`
 
 *vue*
 
-Compétences avec leur caractéristique : le moteur n'a pas à joindre.
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `id` | TEXT | non |  |  |
-| `nom` | TEXT | non |  |  |
-| `ordre` | INTEGER | non |  |  |
-| `libelle_fiche` | TEXT | non |  |  |
-| `description` | TEXT | non |  |  |
-| `caracteristique_id` | TEXT | non |  |  |
-| `caracteristique` | TEXT | non |  |  |
-| `lettre` | TEXT | non |  |  |
-
-### `v_resistance_combinaison`
-
-*vue*
-
-Résistances et faiblesses d'une combinaison de deux magies (bi-magie ; décision R85 : « Les résistance/ faiblesses des deux magies se cumulent (ou s'annulent si opposées) », « Il en faut une liste ») : les listes des deux magies (magie_resistance, cibles de type magie : celles de leurs onglets de « Magie Maverick V8 ») s'additionnent cran par cran, résistance +1, faiblesse -1. Une ligne par couple et par magie cible dont la somme `valeur` n'est pas nulle, rangée dans le palier de resistance_palier dont les bornes la contiennent (+2 grande_resistance, +1 resistance, -1 vulnerabilite, -2 grande_vulnerabilite : la même table que la fiche de personnage) ; une résistance et une faiblesse à la même magie s'annulent (somme nulle : aucun palier, pas de ligne) ; aucune limite du nombre de magies par palier. Rien n'est stocké : l'onglet « Statistiques », qui les écrivait à la main (au plus 4 magies par palier), est ignoré (R86). Couple NON ORDONNÉ, une seule ligne : magie_a_id est celle des deux magies qui vient la première dans l'ordre des onglets du classeur (magie.ordre, 1 = Potentiel Illimité, puis Sang, Arcane…), magie_b_id l'autre (« Nécromancie + Feu », jamais « Feu + Nécromancie » ; l'ordre du tableau de l'onglet Statistiques). Un couple donné dans un ordre quelconque : WHERE magie_a_id IN (:x, :y) AND magie_b_id IN (:x, :y) (aucune ligne si x = y). Tous les couples de deux magies distinctes sont calculés, y compris ceux que les règles interdisent (magie.mono_magie, v_magie_incompatible : à joindre au besoin) ; un couple dont tous les crans s'annulent n'a aucune ligne (Lumière + Ombre, Espace/Temps + Vide).
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `magie_a_id` | TEXT | non |  |  |
-| `magie_b_id` | TEXT | non |  |  |
-| `cible_magie_id` | TEXT | non |  |  |
-| `valeur` | — | non |  |  |
-| `palier_id` | TEXT | non |  |  |
-
-### `v_mode_hyper_lectures`
-
-*vue*
-
-Les cinq LECTURES du mode hyper (mode_hyper_effet.version) sur une même ligne : une ligne par cible (magie, couple de magies ou race) et variante. Chaque colonne est le texte de la source, NULL quand cette source ne dit rien de cette cible ; `nb_textes` = nombre de textes distincts (1 = les sources concordent). Les effets « généraux » n'ont pas de clé commune entre les sources : ils restent dans mode_hyper_effet.
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `portee` | TEXT | non |  |  |
-| `cible_id` | — | non |  |  |
-| `magie2_id` | TEXT | non |  |  |
-| `variante` | TEXT | non |  |  |
-| `classeur_modes` | — | non |  |  |
-| `magie_masque` | — | non |  |  |
-| `onglet_magie` | — | non |  |  |
-| `fiche` | — | non |  |  |
-| `onglet_race` | — | non |  |  |
-| `nb_lectures` | — | non |  |  |
-| `nb_textes` | — | non |  |  |
-
-### `v_classe_capacite`
-
-*vue*
-
-Une capacité par ligne avec sa classe et sa spécialité à plat : la vue à interroger pour « toutes les capacités d'une classe au niveau N ». specialite / specialite_rang sont NULL pour les capacités de classe (nature 'classe') et pour les choix de l'Archimage.
+Les textes de départ d'une classe, calculés d'après ses lignes typées (migration 0168) : « - » + la ligne de classe_maitrise_arme ou de classe_maitrise_armure, jointes par un retour à la ligne ; l'inventaire : les objets d'un même rang joints par « OU », les rangs par une virgule ; le plafond de bouclier : le plus grand classe_max des lignes d'armure (NULL sans ligne de bouclier).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `classe_id` | TEXT | non |  |  |
-| `classe` | TEXT | non |  |  |
-| `specialite_id` | TEXT | non |  |  |
-| `specialite_rang` | INTEGER | non |  |  |
-| `specialite` | TEXT | non |  |  |
-| `niveau` | INTEGER | non |  |  |
-| `nature` | TEXT | non |  |  |
-| `ligne` | INTEGER | non |  |  |
-| `rang` | INTEGER | non |  |  |
-| `capacite_id` | TEXT | non |  |  |
-| `nom` | TEXT | non |  |  |
-| `type` | TEXT | non |  |  |
-| `type_brut` | TEXT | non |  |  |
-| `limite_nombre` | INTEGER | non |  |  |
-| `limite_periode` | TEXT | non |  |  |
-| `effet` | TEXT | non |  |  |
+| `maitrise_arme` | — | non |  |  |
+| `maitrise_armure` | — | non |  |  |
+| `inventaire_depart` | — | non |  |  |
+| `bouclier_classe_max` | — | non |  |  |
 
 ### `v_capacite_exclusive`
 
@@ -3360,19 +3263,16 @@ Choix exclusifs, lus dans la mise en page (règle du propriétaire, client/src/l
 | `capacite_id` | TEXT | non |  |  |
 | `autre_id` | TEXT | non |  |  |
 
-### `v_capacite_partagee`
+### `v_maitrise_arme_part_famille`
 
 *vue*
 
-Capacités écrites à l'identique (nom, type, effet, note de cellule) à plusieurs endroits : une ligne par contenu.
+Les familles proposées à chaque point d'une part 'choix' (R148 à R151), calculées (migration 0167 ; la table maitrise_arme_part_famille, 1 020 lignes pour 19 jeux de familles, est retirée) : la base de la part (`choix_base`) lue dans arme_famille (maîtrisable, et catégorie quand la base en est une : R127), moins `choix_sauf_arme_famille_id` (R138) ; pour `liste`, les lignes de maitrise_arme_part_liste. Une famille créée sur le site (R159) y entre d'office quand sa catégorie ou la base `toutes` le veut. Jamais ARME DE MONSTRES (maîtrisable = 0 : R45). Une famille hors de cette liste est signalée (règle maitrise_hors_choix de v_personnage_controle). Une seule requête, sans UNION : le lecteur la joint par (part, famille) en deux recherches par clé.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `nom` | TEXT | non |  |  |
-| `type_brut` | — | non |  |  |
-| `effet` | — | non |  |  |
-| `nb_emplacements` | — | non |  |  |
-| `premiere_id` | — | non |  |  |
+| `part_id` | INTEGER | non |  |  |
+| `arme_famille_id` | TEXT | non |  |  |
 
 ## 13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)
 
@@ -3391,6 +3291,7 @@ Personne qui s'est connectée au site, toujours par Discord (décision R310, mig
 | `banniere_url` | TEXT | non |  | de même ; NULL = pas de bannière |
 | `serveur_rejoint_le` | TEXT | non |  | `joined_at` du membre, tronqué à la seconde ; NULL hors du serveur |
 | `derniere_connexion_le` | TEXT | oui |  | date du niveau affiché |
+| `version_session` | INTEGER | oui |  | numéro de version des sessions du compte (R357) : le cookie de session le porte ; un cookie d'une autre version est refusé ; il monte pour retirer une personne seule |
 
 ### `utilisateur_role`
 
@@ -3403,13 +3304,13 @@ Rôles d'un utilisateur, cumulables : 'mj', 'editeur' (modifie les règles), 'ad
 
 ### `personnage`
 
-Une fiche de personnage : le haut de l'onglet Personnage (identité, magies, alignement, bourse, expérience) et les choix uniques. Deux natures (demande du propriétaire) : la fiche d'un JOUEUR, qu'il crée pour son personnage (visible de lui seul et des comptes Créateur, sauf ce qu'il ouvre : visibilité, partage, inscription dans un groupe), et le PRÉTIRÉ, qui n'appartient à personne et que tout le monde voit.
+Une fiche de personnage : le haut de l'onglet Personnage (identité, magies, alignement, bourse, expérience) et les choix uniques. Trois natures (demande du propriétaire ; R313 (2), migration 0190) : la fiche d'un JOUEUR, qu'il crée pour son personnage (visible de lui seul et des comptes Créateur, sauf ce qu'il ouvre : visibilité, partage, inscription dans un groupe) ; le PRÉTIRÉ, qui n'appartient à personne et que tout le monde voit ; la fiche DÉTACHÉE, celle d'un joueur dont le compte a été effacé : gardée, sans propriétaire, avec sa visibilité (« privée » : seuls les Créateurs la voient), et jamais inscrite dans un groupe (déclencheurs de groupe_membre).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | oui | PK | identifiant stable, jamais réutilisé (un personnage renommé le garde) |
 | `nature` | TEXT | oui |  |  |
-| `proprietaire_id` | TEXT | non | → utilisateur.id | joueur qui l'a créée ; NULL exactement pour un prétiré |
+| `proprietaire_id` | TEXT | non | → utilisateur.id | joueur qui l'a créée ; NULL pour un prétiré et une fiche détachée, jamais pour une fiche de joueur |
 | `visibilite` | TEXT | oui |  |  |
 | `nom` | TEXT | oui |  | « NOM » (F1) |
 | `surnom` | TEXT | non |  | « Surnom » (P1) |
@@ -3442,10 +3343,6 @@ Une fiche de personnage : le haut de l'onglet Personnage (identité, magies, ali
 | `cree_le` | TEXT | oui |  |  |
 | `modifie_le` | TEXT | oui |  |  |
 | `posture_id` | TEXT | non | → posture.id | posture du moment (sélecteur des 6 postures de la page /fiche/, demande du propriétaire ; migration 0027) ; NULL = aucune choisie |
-| `portrait` | TEXT | non |  |  |
-| `portrait_x` | REAL | non |  |  |
-| `portrait_y` | REAL | non |  |  |
-| `portrait_zoom` | REAL | non |  |  |
 | `gains_sante` | INTEGER | oui |  |  |
 | `gains_chakra` | INTEGER | oui |  |  |
 | `armure_id` | TEXT | non | → armure.id |  |
@@ -3460,6 +3357,18 @@ Une fiche de personnage : le haut de l'onglet Personnage (identité, magies, ali
 | `mode_hyper` | INTEGER | oui |  |  |
 | `mode_hyper_100` | INTEGER | oui |  |  |
 | `mode_hyper_semaine` | INTEGER | non |  |  |
+
+### `personnage_portrait`
+
+Portrait d'une fiche (demande du propriétaire, migration 0031 ; migration 0183, relecture du 2026-12-14, F12 : avant, quatre colonnes de personnage) : l'image choisie, réduite par la page /fiche/ (`image`, data URL WebP ou JPEG, 700 000 caractères au plus), et son cadrage, pour la recadrer plus tard : centre du cadre carré dans l'image (`x`, `y`, de 0 à 1) et `zoom` (de 1 à 4), NULL tant que l'image n'a pas été cadrée. Une ligne par fiche qui a une image ; sans ligne, le logo. Table à rowid : la ligne porte une grosse image. Le portrait du bestiaire (monstre, monstre_espece) reste dans sa table.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `personnage_id` | TEXT | oui | PK, → personnage.id |  |
+| `image` | TEXT | oui |  |  |
+| `x` | REAL | non |  |  |
+| `y` | REAL | non |  |  |
+| `zoom` | REAL | non |  |  |
 
 ### `personnage_partage`
 
@@ -3550,7 +3459,7 @@ Résistance à choisir (décision R124, migration 0069) : Drakos orange, tableau
 
 ### `personnage_metier_bonus`
 
-Bonus de métier choisis (décision R33 : « En cas de choix c'est à saisir dans la fiche de personnage ») : pour chaque rang de metier_bonus du métier de la fiche qui propose plusieurs compétences (« +3% Diplomatie OU Intimidation »), la compétence retenue. Un rang à une seule option ne se choisit pas ; le bonus de métier se calcule (v_personnage_metier_bonus), comme tout l'Acquis depuis la migration 0062 (décision R104).
+Bonus de métier choisis (décision R33 : « En cas de choix c'est à saisir dans la fiche de personnage ») : pour chaque rang de metier_bonus du métier de la fiche qui propose plusieurs compétences (« +3% Diplomatie OU Intimidation »), la compétence retenue. Un rang à une seule option ne se choisit pas ; le bonus de métier se calcule (lib/fiche-moteur.mjs), comme tout l'Acquis depuis la migration 0062 (décision R104).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -3587,12 +3496,20 @@ Don obtenu par un don « Variable » du Mage Bleu (décision R181, migration 008
 | `sort_id` | TEXT | oui | PK 2, → sort.id |  |
 | `rang` | INTEGER | oui |  | ligne de la liste sur la fiche |
 | `niveau_maitrise` | INTEGER | oui |  | NM du sort, toutes origines comprises, livre compris (un curseur de 0 à 3 sur la fiche : R118) |
-| `prepare` | INTEGER | oui |  | 1 = le sort préparé de la fiche (R115) |
-| `prepare_jet` | INTEGER | non |  | jet de magie (D100) |
-| `prepare_posture_id` | TEXT | non | → posture.id | posture du moment de la préparation |
-| `prepare_hyper` | INTEGER | oui |  |  |
-| `prepare_cent` | INTEGER | oui |  |  |
-| `prepare_critique` | INTEGER | non |  |  |
+
+### `personnage_sort_prepare`
+
+Sort préparé (décision R115, migration 0067 : « Le don niveau 1 (et son équivalent mage vert) permettrai de choisir le sort qui est préparé et de noter le résultat du jet de magie si réussi » ; pas de case dans la fiche auto V15.2.2 ; migration 0183, relecture du 2026-12-14, F5 : les colonnes `prepare*` de personnage_sort deviennent cette table) : un des sorts de la fiche, chargé par « Préparation » (Mage Rouge : « Permet de charger un sort d'attaque lvl1 ou lvl2 le premier tour… ») ou « Chargement » (Mage Vert). Une ligne par fiche qui en a un (clé primaire : un seul par fiche), jamais pour un sort qui ne serait pas de la fiche (clé étrangère composite vers personnage_sort) ; « Lâcher le sort » retire la ligne, un sort retiré des fiches (R42) l'emporte avec lui (ON DELETE CASCADE). Il se lance, même répété (un don de niveau 20 de Mage Rouge ou Mage Vert), avec la posture du moment où il a été préparé (« préparé en posture offensive, fera les dégâts maximals, même si l'attaque physique a lieu en posture défensive ») ; les sorts « non préparés » (« … ou rapide ») sont tous les autres. `jet` : le résultat du jet de magie (un D100, de 1 à 100 ; NULL tant qu'il n'est pas noté) ; `posture_id` : la posture au moment de la préparation (NULL quand aucune n'était choisie : personnage.posture_id NULL). Sort préparé en Mode Hyper (décision R172, migration 0086 : « un sort préparé pendant le Mode Hyper 100 % reste "préparé au 100 %", même après la sortie du 100 % », « Aussi le +15/+7 » ; réponse à Q82 pour le Mode Hyper normal : « Oui : 2d6+20 ») : la posture de préparation ne peut pas le dire, deux cases le disent, comme personnage.mode_hyper et mode_hyper_100 (migration 0084). hyper = 1 : préparé pendant le Mode Hyper, le sort garde le +15 (ou +7) du Mode Hyper ; cent = 1 : préparé pendant le Mode Hyper 100 %, il garde en plus le cumul des postures sans inconvénients et le +10 du 100 % (contrainte nommée personnage_sort_prepare_cent_avec_hyper). Dans les deux cas jusqu'au lancer, à « Lâcher le sort » ou à une nouvelle préparation (R115), même une fois le Mode Hyper (ou le 100 %) terminé ; une nouvelle préparation les réécrit selon le moment. Ce que vaut le sort se calcule (lib/fiche-moteur.mjs), rien n'en est stocké. Réussite critique du sort préparé (décision R182, migration 0089, Q91 : « c'est le critique au moment de la préparation qui va taper quand le sort est relaché ») : le jet se fait et se note à la préparation, la cible se défend contre ce nombre. critique = N de « Réussite critique : 1 à N (figée à la préparation) », la plage de critique de Concentration au moment de la préparation (posture, score du moment et sources permanentes de R180), enregistrée à la préparation, jamais recalculée ; NULL tant qu'elle n'est pas notée (une fiche d'avant 0089 la garde NULL). Bornes (personnage_sort_prepare_critique_bornes) : de 1, regle_constante 'critique.plancher' (décision R203, migration 0101 : la plage ne descend jamais sous « 1 à 1 » ; des accessoires maudits qui retirent de la réussite critique, R180 et R54, la ramènent au plus à 1 à 1, le moteur borne le bonus total : une plage calculée sous 1 n'existe plus, la préparation n'est donc jamais refusée pour elle), à 15, regle_constante 'critique.plafond' ; un CHECK ne lit pas une autre table, les bornes sont écrites ici et test/db-r182-critique-du-sort-prepare.test.mjs compare le plafond à regle_constante (une constante changée demande une migration). Le rappel « seul le premier relâchement peut être un critique » d'un ancien « Double coup » (R182 (5)) est abandonné (R346 (2)) : rien n'est stocké.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `personnage_id` | TEXT | oui | PK, → personnage_sort.personnage_id |  |
+| `sort_id` | TEXT | oui | → personnage_sort.sort_id |  |
+| `jet` | INTEGER | non |  | jet de magie (D100) |
+| `posture_id` | TEXT | non | → posture.id | posture du moment de la préparation |
+| `hyper` | INTEGER | oui |  | 1 = préparé en Mode Hyper (R172) |
+| `cent` | INTEGER | oui |  |  |
+| `critique` | INTEGER | non |  | N de « 1 à N », figé (R182) |
 
 ### `personnage_livre_sort`
 
@@ -3606,18 +3523,34 @@ Livres de sort lus (ligne « Livre de sort » de l'entraînement, décision R104
 
 ### `personnage_maitrise_choix`
 
-« Maîtrise d'armes » (AA2:AV7 de la fiche auto : des dés saisis par famille, jusqu'à la migration 0076, table personnage_maitrise_arme) : depuis la décision R148 (« la valeur ne sera plus des sliders mais une valeur calculée », migration 0076), plus rien ne se saisit par famille. Les points de chaque famille sont la somme de ses sources (lignes des classes prises, dons acquis, accessoire « Un point de maîtrise d'arme » : R32, R54, R148), au moins 0, au plus 4 comptés (R149 : 5 dés ; au-delà, signalé), calculés par v_personnage_maitrise_arme et par la page, jamais stockés. La fiche garde seulement le choix d'une famille pour chaque point à choisir : une ligne par point d'une part 'choix' (maitrise_arme_part) d'une source acquise — la source (`source` : maitrise_arme_part.source_id, l'id du don ou '<classe_id>#maitrise-arme:<rang>' ; pas de clé étrangère, comme personnage_acquis_choix.source : une source disparue ou perdue laisse un choix sans effet, signalé par maitrise_source_perdue), le numéro du point dans cette part (`rang`, de 1 à ses points ; une source a au plus une part à choisir) et la famille choisie, parmi les options de la part (maitrise_arme_part_famille ; R150 : la même famille peut revenir, sauf limite écrite ; jamais ARME DE MONSTRES, R45). La famille choisie pour la ligne `au_choix` d'une classe est aussi celle des dons qui la suivent (R151) et l'arme du bonus « de l'arme choisie » (R152). L'accessoire garde la sienne dans personnage_accessoire.arme_famille_id. Les fiches d'avant 0076 : tout est à rechoisir, l'ancien tableau noté dans les notes (R153 : base vivante).
+« Maîtrise d'armes » (AA2:AV7 de la fiche auto : des dés saisis par famille, jusqu'à la migration 0076, table personnage_maitrise_arme) : depuis la décision R148 (« la valeur ne sera plus des sliders mais une valeur calculée », migration 0076), plus rien ne se saisit par famille. Les points de chaque famille sont la somme de ses sources (lignes des classes prises, dons acquis, accessoire « Un point de maîtrise d'arme » : R32, R54, R148), au moins 0, au plus 4 comptés (R149 : 5 dés ; au-delà, signalé), calculés par v_personnage_maitrise_arme et par la page, jamais stockés. La fiche garde seulement le choix d'une famille pour chaque point à choisir : une ligne par point d'une part 'choix' (maitrise_arme_part) d'une source acquise — la source (un don : `capacite_id` ; une ligne de classe : `classe_id` + `classe_rang`, la ligne de classe_maitrise_arme ; ni l'une ni l'autre n'est une clé étrangère, comme personnage_acquis_choix.source : une source disparue ou perdue laisse un choix sans effet, signalé par maitrise_source_perdue ; la source ne passe pas par l'`id` de la part, qui change quand la ligne de classe est refaite), le numéro du point dans cette part (`rang`, de 1 à ses points ; une source a au plus une part à choisir) et la famille choisie, parmi les options de la part (v_maitrise_arme_part_famille ; R150 : la même famille peut revenir, sauf limite écrite ; jamais ARME DE MONSTRES, R45). La famille choisie pour la ligne `au_choix` d'une classe est aussi celle des dons qui la suivent (R151) et l'arme du bonus « de l'arme choisie » (R152). L'accessoire garde la sienne dans personnage_accessoire.arme_famille_id. Les fiches d'avant 0076 : tout est à rechoisir, l'ancien tableau noté dans les notes (R153 : base vivante).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `personnage_id` | TEXT | oui | PK 1, → personnage.id |  |
-| `source` | TEXT | oui | PK 2 | maitrise_arme_part.source_id (sans clé étrangère) |
-| `rang` | INTEGER | oui | PK 3 | le numéro du point dans la part à choisir de la source (de 1 à ses points) |
+| `id` | INTEGER | oui | PK | clé de substitution : l'identité d'un choix est son index unique (don ou ligne de classe) |
+| `personnage_id` | TEXT | oui | → personnage.id |  |
+| `capacite_id` | TEXT | non |  | la source est un don (capacite.id, sans clé étrangère) ; NULL pour une ligne de classe |
+| `classe_id` | TEXT | non |  | la source est une ligne de classe (classe_maitrise_arme (classe_id, classe_rang), sans clé étrangère) |
+| `classe_rang` | INTEGER | non |  |  |
+| `rang` | INTEGER | oui |  | le numéro du point dans la part à choisir de la source (de 1 à ses points) |
 | `arme_famille_id` | TEXT | oui | → arme_famille.id | la famille choisie pour ce point |
+
+### `v_personnage_maitrise_choix`
+
+*vue*
+
+Les choix de maîtrise d'une fiche avec leur source écrite comme le texte des règles de la fiche : l'id du don, ou '<classe_id>#maitrise-arme:<rang de la ligne>' (lib/maitrise-arme.mjs#idDeSourceDeClasse) ; calculée, jamais stockée (migration 0167).
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `personnage_id` | TEXT | non |  |  |
+| `source` | — | non |  |  |
+| `rang` | INTEGER | non |  |  |
+| `arme_famille_id` | TEXT | non |  |  |
 
 ### `personnage_arme`
 
-« ARMES » (AA9:AY18) : deux emplacements. Un seul modèle d'arme (décision R167, migration 0081, qui reconstruit la table) : une ligne porte SOIT une arme du catalogue (arme_id, avec sa composition), SOIT une arme élémentaire (arme_elementaire_id, sans matériau : une pièce élémentaire transforme l'arme, qui perd tout ce qu'elle avait), et UN seul niveau d'amélioration (amelioration_id, cible 'arme' : le tableau fondu de R167), qui ne sert dans la fiche qu'aux dégâts et à la solidité. Avant 0081, l'élément (arme_elementaire_id) se posait sur une arme du catalogue, avec sa propre amélioration (amelioration_elementaire_id, cible 'arme_elementaire') : la base vivante convertit ses fiches à sa reconstruction (serveur/base-vivante.mjs : la ligne refusée, LIGNES_ECARTEES, et la colonne retirée, COLONNES_CONVERTIES, réécrites par serveur/base-vivante.mjs#convertirLesArmesDAvant). Les cases de la fiche auto V15.2.2 (client/src/lib/fiche-tableur-cases.mjs) : arme 1 Nom AA10, Composition AE10, Amélioration AI13, Élément AI17 ; arme 2 AN10, AR10, AV13, AV17.
+« ARMES » (AA9:AY18) : deux emplacements. Un seul modèle d'arme (décision R167, migration 0081, qui reconstruit la table) : une ligne porte SOIT une arme du catalogue (arme_id, avec sa composition), SOIT une arme élémentaire (arme_elementaire_id, sans matériau : une pièce élémentaire transforme l'arme, qui perd tout ce qu'elle avait), et UN seul niveau d'amélioration (amelioration_id, cible 'arme' : le tableau fondu de R167), qui ne sert dans la fiche qu'aux dégâts et à la solidité (R401, migration 0165 : l'arme élémentaire est l'une des 42 du tableau, issue d'une arme de base). Avant 0081, l'élément (arme_elementaire_id) se posait sur une arme du catalogue, avec sa propre amélioration (amelioration_elementaire_id, cible 'arme_elementaire') : la base vivante convertit ses fiches à sa reconstruction (serveur/base-vivante.mjs : la ligne refusée, LIGNES_ECARTEES, et la colonne retirée, COLONNES_CONVERTIES, réécrites par serveur/base-vivante.mjs#convertirLesArmesDAvant). Les cases de la fiche auto V15.2.2 (client/src/lib/fiche-tableur-cases.mjs) : arme 1 Nom AA10, Composition AE10, Amélioration AI13, Élément AI17 ; arme 2 AN10, AR10, AV13, AV17.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -3633,7 +3566,7 @@ Livres de sort lus (ligne « Livre de sort » de l'entraînement, décision R104
 
 ### `personnage_armure_partie`
 
-« ARMURE / DÉFENSE » (AA19:AX23) : la solidité du moment des parties de l'armure portée, de base (personnage.armure_id) ou élémentaire (personnage.armure_elementaire_id, décision R165) ; décision R95, migration 0055 : « L'armure peut casser à certains endroits seulement. (sauf si comme pour les armures spéciales, elle disposent de durabilité unifiée) . Chaque partie est à réparer individuellement pour remonter (utilisation d'un kit de réparation ou métier adapté + matériau) » ; ligne « Sol. » de la grille T C BG BD JG JD du modèle ordinateur, AI24:AN24) : une ligne par partie abîmée (casque, torse, bras, jambes), de 0 (cassée) au maximum de l'armure, calculé par la page, pas ici : pour une armure de base, sa solidité et les crans de son amélioration ; pour une armure élémentaire, 4 crans (« Chaque pièce élémentaire possède 4 crans de solidité/durabilité », constante_equipement 'piece_elementaire.solidite_base') et les crans de son amélioration (+1 au +4 et au +5, R165). Une partie sans ligne est à son maximum. Une armure de base à solidité unifiée (armure.solidite_uni) n'a qu'une solidité, sous l'emplacement « armure-complete » ; une armure élémentaire a toujours ses six parties (R165). Avant 0055, personnage_armure portait une armure par emplacement : la base vivante la convertit à sa reconstruction (serveur/base-vivante.mjs, CONVERSIONS).
+« ARMURE / DÉFENSE » (AA19:AX23) : la solidité du moment des parties de l'armure portée, de base (personnage.armure_id) ou élémentaire (personnage.armure_elementaire_id, décision R165) ; décision R95, migration 0055 : « L'armure peut casser à certains endroits seulement. (sauf si comme pour les armures spéciales, elle disposent de durabilité unifiée) . Chaque partie est à réparer individuellement pour remonter (utilisation d'un kit de réparation ou métier adapté + matériau) » ; ligne « Sol. » de la grille T C BG BD JG JD du modèle ordinateur, AI24:AN24) : une ligne par partie abîmée (casque, torse, bras, jambes), de 0 (cassée) au maximum de l'armure, calculé par la page, pas ici : pour une armure de base, sa solidité et les crans de son amélioration ; pour une armure élémentaire, 4 crans (« Chaque pièce élémentaire possède 4 crans de solidité/durabilité », regle_constante 'piece_elementaire.solidite_base') et les crans de son amélioration (+1 au +4 et au +5, R165). Une partie sans ligne est à son maximum. Une armure de base à solidité unifiée (armure.solidite_uni) n'a qu'une solidité, sous l'emplacement « armure-complete » ; une armure élémentaire a toujours ses six parties (R165). Avant 0055, personnage_armure portait une armure par emplacement : la base vivante la convertit à sa reconstruction (serveur/base-vivante.mjs, CONVERSIONS).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -3655,29 +3588,18 @@ Livres de sort lus (ligne « Livre de sort » de l'entraînement, décision R104
 | `competence_id` | TEXT | non | → competence.id | effet « Compétence X » : la compétence choisie, de cette caractéristique (décision R54, migration 0037) |
 | `arme_famille_id` | TEXT | non | → arme_famille.id | effet « +5 dégâts avec une catégorie d'arme » : la famille choisie (migration 0037) ; effet « Un point de maîtrise d'arme » : la famille du point (R151, migration 0076 ; « ne peut changer une fois décidé » n'est qu'un rappel), +1, −1 maudit (R54) : v_personnage_maitrise_arme |
 
-### `personnage_inventaire`
+### `personnage_objet`
 
-« INVENTAIRE | SAC » (AA39:AY…) : une ligne par objet ; `ressource_id` quand l'objet est au catalogue, sinon le nom seul.
+Les objets du personnage (migration 0183, relecture du 2026-12-14, F11 ; avant, personnage_inventaire et personnage_ceinture, deux tables du même dessin), un par emplacement : `lieu` 'sac' (« INVENTAIRE | SAC », AA39:AY… : une ligne par objet, `rang` de la ligne, quantité d'au moins 1) ou 'ceinture' (demande du propriétaire, migration 0031 : ses 3 emplacements d'objets rapides, utilisables en IC ; guide « Fiche de personnage : Accessoires et Ceinture » : « La ceinture […] possède 3 emplacements d'objets rapides », « Les objets dans la ceinture ne peuvent pas dépasser le nombre de 3 » ; section Ceinture dans la page « Inventaire/Sac à dos » depuis la migration 0124, décision R272 ; `rang` de 1 à 3 = l'emplacement, un objet par emplacement ; quantité de 0 : un carquois ou un sac de projectiles vide, décision R89, migration 0052). `ressource_id` : l'objet du catalogue ; `nom` : le nom écrit sur la fiche, toujours écrit (doublon voulu de ressource.nom : un carquois renommé sur le site de dev se reconnaît à son identifiant et la fiche garde l'ancien nom, R89 ; il ne suit jamais le catalogue). Quand le catalogue retire la ressource (R42), l'objet reste sous son nom : le service détache seulement `ressource_id`.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `personnage_id` | TEXT | oui | PK 1, → personnage.id |  |
-| `rang` | INTEGER | oui | PK 2 |  |
+| `lieu` | TEXT | oui | PK 2 |  |
+| `rang` | INTEGER | oui | PK 3 |  |
+| `ressource_id` | TEXT | non | → ressource.id |  |
 | `nom` | TEXT | oui |  |  |
 | `quantite` | INTEGER | oui |  |  |
-| `ressource_id` | TEXT | non | → ressource.id |  |
-
-### `personnage_ceinture`
-
-La ceinture (demande du propriétaire, migration 0031) : ses 3 emplacements d'objets rapides, utilisables en IC (guide « Fiche de personnage : Accessoires et Ceinture » : « La ceinture […] possède 3 emplacements d'objets rapides », « Les objets dans la ceinture ne peuvent pas dépasser le nombre de 3 » ; section Ceinture dans la page « Inventaire/Sac à dos » depuis la migration 0124, décision R272) ; un objet par emplacement, au catalogue (`ressource_id`) ou non, et sa quantité (les flèches d'un carquois…).
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `personnage_id` | TEXT | oui | PK 1, → personnage.id |  |
-| `rang` | INTEGER | oui | PK 2 | l'emplacement |
-| `nom` | TEXT | oui |  |  |
-| `quantite` | INTEGER | oui |  | 0 : un carquois ou un sac de projectiles vide (décision R89, migration 0052) |
-| `ressource_id` | TEXT | non | → ressource.id |  |
 
 ### `personnage_action_usage`
 
@@ -3702,7 +3624,7 @@ Groupe de jeu : la table d'un one-shot (« OS ») ou d'une campagne. Ses membres
 
 ### `groupe_membre`
 
-Membres d'un groupe et fiche inscrite (demande du propriétaire) : un joueur peut être dans plusieurs groupes et avoir plusieurs fiches, mais n'inscrit qu'UNE fiche par groupe : une ligne par (groupe, membre), et inscrire une autre fiche remplace `personnage_id` (la précédente est désinscrite). La fiche inscrite devient visible de tous les membres du groupe, et d'eux seuls : ses autres fiches restent cachées (v_personnage_visible). On inscrit sa propre fiche ou un prétiré (v_groupe_controle).
+Membres d'un groupe et fiche inscrite (demande du propriétaire) : un joueur peut être dans plusieurs groupes et avoir plusieurs fiches, mais n'inscrit qu'UNE fiche par groupe : une ligne par (groupe, membre), et inscrire une autre fiche remplace `personnage_id` (la précédente est désinscrite). La fiche inscrite devient visible de tous les membres du groupe, et d'eux seuls : ses autres fiches restent cachées (v_personnage_visible). On inscrit sa propre fiche ou un prétiré (décision R410) : les déclencheurs groupe_membre_fiche_d_un_autre_ajout et _maj, ci-dessous, refusent la fiche d'un autre joueur.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -3711,6 +3633,51 @@ Membres d'un groupe et fiche inscrite (demande du propriétaire) : un joueur peu
 | `role` | TEXT | oui |  | MJ de la table ou joueur |
 | `personnage_id` | TEXT | non | → personnage.id | fiche inscrite ; NULL = aucune (membre qui n'a pas encore inscrit de fiche, MJ) |
 | `rejoint_le` | TEXT | oui |  |  |
+
+### `galerie_image`
+
+Image de la galerie : qui l'a faite, qui l'a mise en ligne, si elle est floutée, retirée ou supprimée ; jamais le fichier. L'identifiant dit l'image, et les deux sites parlent de la même ligne : portrait:<empreinte> (un prétiré ou le bestiaire la porte, ou l'a portée : une seule ligne, où qu'elle serve), fiche:<fiche>:<empreinte> (portrait d'une autre fiche), illustration:<empreinte>, site:<clé>. Une ligne dont l'image n'est plus en place est sans effet. Deux dates, une par groupe de champs, départagent les deux sites : le tag d'un côté (`modifiee_le` : titre, genre, nom, proprietaire et les liens), ce qu'un Créateur décide de l'autre (`moderee_le` : floutee, retiree_le, supprimee_le).
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `id` | TEXT | oui | PK |  |
+| `source` | TEXT | oui |  | 'site' : le logo et les écus, des fichiers du code |
+| `personnage_id` | TEXT | non | → personnage.id | source 'fiche' : la fiche dont c'est (ou c'était) le portrait |
+| `empreinte` | TEXT | non |  | portrait et fiche : lib/portrait.mjs#empreinte de la data URL ; illustration : début du sha256 des octets reçus ; NULL : image du code |
+| `titre` | TEXT | non |  | d'une illustration ; NULL : sans titre |
+| `genre` | TEXT | non |  | NULL : aucun tag écrit, le service le calcule |
+| `nom` | TEXT | non |  | de l'artiste ou de l'outil ; NULL : inconnu |
+| `proprietaire` | TEXT | non |  | d'une image faite par une IA |
+| `modifiee_le` | TEXT | non |  | du tag |
+| `floutee` | INTEGER | oui |  |  |
+| `retiree_le` | TEXT | non |  | hors de la galerie, toujours où elle sert |
+| `supprimee_le` | TEXT | non |  | trace d'une image effacée du site |
+| `moderee_le` | TEXT | non |  | des trois précédents |
+| `mise_en_ligne_par` | TEXT | non | → utilisateur.id | NULL : inconnu, compte effacé ou absent de ce site |
+| `mise_en_ligne_le` | TEXT | non |  | NULL : inconnu |
+
+### `galerie_lien`
+
+Liens du tag d'une image, dans l'ordre où ils s'affichent : l'adresse seule, http ou https.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `image_id` | TEXT | oui | PK 1, → galerie_image.id |  |
+| `rang` | INTEGER | oui | PK 2 |  |
+| `url` | TEXT | oui |  |  |
+
+### `galerie_fichier`
+
+Fichier d'une illustration (déposée dans la galerie) : l'image et sa vignette, les seuls BLOB de la base ; à part, pour que la liste ne les lise jamais. Une illustration supprimée n'a plus de ligne ici (la trace reste dans galerie_image) ; les images des fiches et du bestiaire restent dans leurs tables.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `image_id` | TEXT | oui | PK, → galerie_image.id |  |
+| `type` | TEXT | oui |  | de l'image et de sa vignette |
+| `largeur` | INTEGER | oui |  |  |
+| `hauteur` | INTEGER | oui |  |  |
+| `vignette` | BLOB | oui |  | avant `contenu` : la lire ne parcourt pas l'image entière |
+| `contenu` | BLOB | oui |  | octets : la limite des portraits (700 000 caractères de data URL) |
 
 ### `v_personnage_niveau`
 
@@ -3724,20 +3691,6 @@ Niveau global et niveaux de classe d'un personnage. Niveau global = plus haut ni
 | `niveau_global` | INTEGER | non |  |  |
 | `niveau_classe_1` | — | non |  |  |
 | `niveau_classe_2` | — | non |  |  |
-
-### `v_personnage_metier_bonus`
-
-*vue*
-
-Bonus que le métier d'une fiche apporte (décision R33) : une ligne par rang lié de metier_bonus (compétence ou attribut) — l'option seule du rang, ou, quand le rang en propose plusieurs, celle que la fiche a choisie (personnage_metier_bonus). `valeur` s'ajoute à l'Acquis de la compétence (`competence_id`, sans dépasser son plafond : décision R38) ou à l'attribut (`attribut` : initiative, vitesse, vitesse de nage ; R33, R37).
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `personnage_id` | TEXT | non |  |  |
-| `rang` | INTEGER | non |  |  |
-| `competence_id` | TEXT | non |  |  |
-| `attribut` | TEXT | non |  |  |
-| `valeur` | INTEGER | non |  |  |
 
 ### `v_personnage_don_acquis`
 
@@ -3756,12 +3709,12 @@ Dons acquis d'une fiche (décision R32, migration 0076) : le miroir de lib/fiche
 
 *vue*
 
-Sources de maîtrise d'arme acquises par une fiche (décisions R32, R148) : les parts (maitrise_arme_part) des lignes de classe_maitrise_arme des classes prises, dès le niveau de classe 1, et des dons acquis (v_personnage_don_acquis). `classe_id` : la classe de la source (celle du don pour un don) ; `classe_rang` : son rang sur la fiche (1 ou 2). Une ligne par part ; ce que chaque part donne, avec les choix de la fiche : v_personnage_maitrise_arme. `sauf_arme_famille_id` (migration 0141, R346 (6)) : la famille pour laquelle une part 'suit' ne retire rien ; NULL = aucune exception.
+Sources de maîtrise d'arme acquises par une fiche (décisions R32, R148) : les parts (maitrise_arme_part) des lignes de classe_maitrise_arme des classes prises, dès le niveau de classe 1, et des dons acquis (v_personnage_don_acquis). `classe_id` : la classe de la source (celle du don pour un don) ; `classe_rang` : son rang sur la fiche (1 ou 2). Une ligne par part ; ce que chaque part donne, avec les choix de la fiche : v_personnage_maitrise_arme. `sauf_arme_famille_id` (migration 0141, R346 (6)) : la famille pour laquelle une part 'suit' ne retire rien ; NULL = aucune exception. `source_id` (calculé, migration 0167) : l'id du don, ou '<classe_id>#maitrise-arme:<rang de la ligne>' ; `part_id` : maitrise_arme_part.id.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `personnage_id` | TEXT | non |  |  |
-| `source_id` | TEXT | non |  |  |
+| `source_id` | BLOB | non |  |  |
 | `rang` | INTEGER | non |  |  |
 | `classe_rang` | INTEGER | non |  |  |
 | `classe_id` | TEXT | non |  |  |
@@ -3771,12 +3724,13 @@ Sources de maîtrise d'arme acquises par une fiche (décisions R32, R148) : les 
 | `arme_famille_id` | TEXT | non |  |  |
 | `limite_famille` | INTEGER | non |  |  |
 | `sauf_arme_famille_id` | TEXT | non |  |  |
+| `part_id` | INTEGER | non |  |  |
 
 ### `v_personnage_maitrise_arme`
 
 *vue*
 
-Points de maîtrise d'arme d'une fiche, par famille (décisions R148, R149, R151, R54, migration 0076) : le pendant SQL du calcul de la page /fiche/. Une ligne par famille qui reçoit au moins une source : * les parts imposées des sources acquises (v_personnage_maitrise_part) ; * chaque point choisi (personnage_maitrise_choix) d'une part à choisir acquise, de rang au plus ses points, sur une de ses options (maitrise_arme_part_famille) ; un choix hors de la liste ou d'une source perdue ne compte pas (règles maitrise_hors_choix, maitrise_source_perdue) ; * les parts qui suivent (« avec l'arme déterminée avant », le −1 de l'Épéiste : R151) : leurs points sur la famille choisie pour le point 1 de la ligne `au_choix` de la classe du don ; rien tant qu'elle n'est pas choisie, ni quand c'est la famille exceptée de la part (sauf_arme_famille_id : « -1 point de maîtrise de l'autre arme (sauf si c'est dague) » de l'Épéiste, R346 (6), migration 0141) ; * l'accessoire « Un point de maîtrise d'arme » (accessoire_effet_cible 'maitrise_arme') : sa valeur sur sa famille (personnage_accessoire.arme_famille_id), de signe contraire s'il est maudit (R54) ; jamais ARME DE MONSTRES (R45). `points` : leur somme, au moins 0 (« sans descendre sous 0 », R151), sans plafond ; `points_comptes` : au plus le plafond (maitrise_arme.des_max − maitrise_arme.des_sans_maitrise = 4 points, R149 ; au-delà, règle maitrise_plafond de v_personnage_controle) ; `des` : maitrise_arme.des_sans_maitrise + points_comptes (5 dés au plus). Une limite écrite dépassée (maitrise_meme_famille, R150) ne retire aucun point : la vue compte, le contrôle signale.
+Points de maîtrise d'arme d'une fiche, par famille (décisions R148, R149, R151, R54, migration 0076) : le pendant SQL du calcul de la page /fiche/. Une ligne par famille qui reçoit au moins une source : * les parts imposées des sources acquises (v_personnage_maitrise_part) ; * chaque point choisi (personnage_maitrise_choix) d'une part à choisir acquise, de rang au plus ses points, sur une de ses options (v_maitrise_arme_part_famille) ; un choix hors de la liste ou d'une source perdue ne compte pas (règles maitrise_hors_choix, maitrise_source_perdue) ; * les parts qui suivent (« avec l'arme déterminée avant », le −1 de l'Épéiste : R151) : leurs points sur la famille choisie pour le point 1 de la ligne `au_choix` de la classe du don ; rien tant qu'elle n'est pas choisie, ni quand c'est la famille exceptée de la part (sauf_arme_famille_id : « -1 point de maîtrise de l'autre arme (sauf si c'est dague) » de l'Épéiste, R346 (6), migration 0141) ; * l'accessoire « Un point de maîtrise d'arme » (accessoire_effet_cible 'maitrise_arme') : sa valeur sur sa famille (personnage_accessoire.arme_famille_id), de signe contraire s'il est maudit (R54) ; jamais ARME DE MONSTRES (R45). `points` : leur somme, au moins 0 (« sans descendre sous 0 », R151), sans plafond ; `points_comptes` : au plus le plafond (maitrise_arme.des_max − maitrise_arme.des_sans_maitrise = 4 points, R149 ; au-delà, règle maitrise_plafond de v_personnage_controle) ; `des` : maitrise_arme.des_sans_maitrise + points_comptes (5 dés au plus). Une limite écrite dépassée (maitrise_meme_famille, R150) ne retire aucun point : la vue compte, le contrôle signale.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -3798,19 +3752,6 @@ Qui voit quelle fiche (demande du propriétaire) : une ligne par (fiche, utilisa
 | `utilisateur_id` | TEXT | non |  |  |
 | `motif` | — | non |  |  |
 | `groupe_id` | TEXT | non |  |  |
-
-### `v_groupe_controle`
-
-*vue*
-
-Contrôle des inscriptions dans les groupes : une ligne par anomalie (vide = conforme). Un membre inscrit sa propre fiche ou un prétiré.
-
-| Colonne | Type | Obligatoire | Clé | Description |
-| --- | --- | --- | --- | --- |
-| `groupe_id` | TEXT | non |  |  |
-| `utilisateur_id` | TEXT | non |  |  |
-| `regle` | — | non |  |  |
-| `detail` | TEXT | non |  |  |
 
 ### `v_personnage_controle`
 
@@ -3842,10 +3783,11 @@ Un enregistrement fait depuis une page (le bouton de confirmation) : toutes ses 
 | `resolution` | TEXT | non |  |  |
 | `nature` | TEXT | oui |  |  |
 | `decision` | TEXT | non |  |  |
+| `auteur_nom` | TEXT | non |  |  |
 
 ### `modification`
 
-Une ligne de table touchée par un lot. `cle` = la clé primaire de la ligne ({"id": "metiers/forgeron"}) ; `avant` / `apres` = les colonnes modifiées (toute la ligne pour une insertion ou une suppression). État : 'en_attente' (dans la base vivante, pas encore dans data/rows), 'integree' (les règles livrées la contiennent déjà : elle est revenue par git), 'conflit' (les règles livrées ont changé la ligne autrement : elle n'est pas rejouée, `detail` dit pourquoi). Un lot en conflit le reste en entier jusqu'à sa résolution (modification_lot.resolu_le), qui écrit un nouveau lot ; ses lignes restent alors 'conflit', comme trace.
+Une ligne de table touchée par un lot. `cle` = la clé primaire de la ligne ({"id": "metiers/forgeron"}) ; `avant` / `apres` = les colonnes modifiées (toute la ligne pour une insertion ou une suppression). État : 'en_attente' (dans la base vivante, pas encore dans les règles livrées), 'integree' (les règles contiennent déjà la ligne, sans qu'une livraison l'ait apportée : le rejeu l'a trouvée faite), 'conflit' (les règles livrées ont changé la ligne autrement : elle n'est pas rejouée, `detail` dit pourquoi). Un lot en conflit le reste en entier jusqu'à sa résolution (modification_lot.resolu_le), qui écrit un nouveau lot ; ses lignes restent alors 'conflit', comme trace. Une ligne LIVRÉE (sa clé (lot_id, rang) est dans historique_modification, section 15) quitte ce journal : elle ne vit plus que dans l'historique (migration 0182, serveur/base-vivante.mjs#integrerLivrees) ; l'en-tête du lot (modification_lot) reste.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -3868,7 +3810,7 @@ Un lot de changements déposé par une session de Claude (lot 6 du chantier « l
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | oui | PK | UUID tiré par le service |
 | `depose_le` | TEXT | oui |  |  |
-| `titre` | TEXT | oui |  | l'en-tête du lot (`contenu`), recopié au dépôt : le résumé au journal |
+| `titre` | TEXT | oui |  | l'en-tête du lot, tiré du dépôt (titre, nature, decision, auteur : les colonnes font foi, 0181) |
 | `nature` | TEXT | oui |  |  |
 | `decision` | TEXT | non |  |  |
 | `auteur` | TEXT | non |  | texte libre de l'en-tête ; NULL : non dit |
@@ -3895,19 +3837,19 @@ Le plus haut numéro jamais donné, par table et colonne de clé entière (lot 6
 
 ### `note_version_brouillon`
 
-La note de version en préparation sur le site de dev (page /mise-a-jour/ : le champ libre que les admins remplissent, en plus de la liste calculée ; migration 0023). Une seule ligne. `lot` : le lot figé quand « Effectuer la mise à jour » est lancé (son texte part avec lui) ; la ligne est vidée quand une livraison apporte la note de version de ce lot (client/serveur/base-vivante.mjs).
+La note de version en préparation sur le site de dev (page /mise-a-jour/ : le champ libre que les admins remplissent, en plus de la liste calculée ; migration 0023). Une seule ligne. `livraison_id` : la livraison figée quand « Effectuer la mise à jour » est lancée (son texte part avec elle ; migration 0182, ex-`lot`) ; la ligne est vidée quand une livraison apporte la note de version de cette livraison (client/serveur/base-vivante.mjs).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | INTEGER | oui | PK |  |
 | `texte` | TEXT | non |  | Markdown ; NULL : rien d'écrit |
 | `modifie_le` | TEXT | non |  |  |
-| `lot` | TEXT | non |  |  |
+| `livraison_id` | TEXT | non |  |  |
 | `majeure` | INTEGER | non |  | la case « Version majeure » (migration 0070) : 1 = cochée, la prochaine mise à jour est la X+1.0 (PR de livraison avec [V: X+1]) ; NULL = décochée ; part avec le lot |
 
 ### `migration_recue`
 
-Ce que la base a reçu : une ligne par migration data/migrations/NNNN-<nom>.sql reçue par CETTE base (lot 7 du chantier « la base du site de dev devient la source de vérité », R274, R275 ; migration 0129). Propre à chaque base : data/rows la garde VIDE (la base du dépôt ne reçoit rien), le service remplit celle de sa base vivante, jamais dans un extrait ni un paquet (lib/tables-de-la-base.mjs#TABLES_DU_JOURNAL). Une ligne n'est jamais réécrite : une migration reçue l'est une fois, sur place ou par une reconstruction. Sans index : petite table, lue par numéro ou en entier.
+Ce que la base a reçu : une ligne par migration data/migrations/NNNN-<nom>.sql reçue par CETTE base (lot 7 du chantier « la base du site de dev devient la source de vérité », R274, R275 ; migration 0129). Propre à chaque base : un extrait la garde VIDE, le service remplit celle de sa base vivante, jamais dans un extrait ni un paquet (lib/tables-de-la-base.mjs#TABLES_DU_JOURNAL). Une ligne n'est jamais réécrite : une migration reçue l'est une fois, sur place ou par une reconstruction. Sans index : petite table, lue par numéro ou en entier.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -3930,12 +3872,12 @@ Une version livrée (dev → master) : « 0.2 » (X.Y : la production ne porte q
 | `publiee_le` | TEXT | oui |  |  |
 | `depuis` | TEXT | non |  |  |
 | `texte` | TEXT | non |  | champ libre des admins (Markdown) ; NULL : rien d'écrit |
-| `lot` | TEXT | non |  | lot figé sur le site de dev qui l'a produite |
+| `livraison_id` | TEXT | non | unique |  |
 | `exemple` | INTEGER | oui |  | 1 : donnée de démonstration (lorem ipsum, demande du propriétaire tant qu'aucune version n'a été livrée), retirée par la première vraie mise à jour |
 
 ### `note_version_ligne`
 
-Une ligne de la liste calculée : une modification d'un champ d'une entité entre la production et la nouvelle version. `domaine` range la ligne (sorts, magies, classes et leurs dons, races, métiers, guide, Codex, bestiaire : migration 0032 ; armes : 0034 ; composants : 0040 ; chronologie, mots-clés : 0043 ; armures et boucliers : 0046 ; équipement, les panneaux de règles des pages de l'équipement : 0056), `groupe` et `entite` la nomment (« Lumière » › « Flash »), au nom qu'elle porte dans la nouvelle version (l'ancien pour une entité retirée). `sens` : la couleur (vert, rouge, gris) d'après les critères du propriétaire (client/src/lib/notes-de-version.mjs) ; `parties` : le détail quand une case se lit en morceaux (valeur de base, expression de NM), chacun avec son sens. `table_nom`, `cle`, `colonne` : la trace de la ligne de la base d'où elle vient.
+Une ligne de la liste calculée : une modification d'un champ d'une entité entre la production et la nouvelle version. `domaine` range la ligne (sorts, magies, classes et leurs dons, races, métiers, guide, Codex, bestiaire : migration 0032 ; armes : 0034 ; composants : 0040 ; chronologie, mots-clés : 0043 ; armures et boucliers : 0046 ; équipement, les panneaux de règles des pages de l'équipement : 0056), `groupe` et `entite` la nomment (« Lumière » › « Flash »), au nom qu'elle porte dans la nouvelle version (l'ancien pour une entité retirée). `sens` : la couleur (vert, rouge, gris) d'après les critères du propriétaire (client/src/lib/notes-de-version.mjs) ; le détail d'une case qui se lit en morceaux (valeur de base, expression de NM), chacun avec son sens : note_version_ligne_partie (migration 0156 : c'était la colonne JSON `parties`). `table_nom`, `cle`, `colonne` : la trace de la ligne de la base d'où elle vient.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -3949,26 +3891,47 @@ Une ligne de la liste calculée : une modification d'un champ d'une entité entr
 | `avant` | TEXT | non |  |  |
 | `apres` | TEXT | non |  |  |
 | `sens` | TEXT | oui |  |  |
-| `parties` | TEXT | non |  |  |
 | `table_nom` | TEXT | non |  |  |
-| `cle` | TEXT | non |  |  |
+| `cle` | TEXT | non |  | clés dans l'ordre de la clé primaire de table_nom (0181, F10) ; NULL : ligne agrégée (F8) |
 | `colonne` | TEXT | non |  |  |
 
-### `historique_modification`
+### `note_version_ligne_partie`
 
-Le journal du site de dev une fois livré (une ligne par ligne de table touchée, comme `modification`) : qui a changé quoi, quand, avant et après (docs/feuille-de-route.md : modifications historisées). Les tests qui vérifient l'import (effectifs, textes cités, fidélité d'une page à son onglet) s'en servent pour ne plus contrôler ce que le site a modifié : le propriétaire a fait du site la source des règles.
+Un morceau du détail d'une ligne (migration 0156, constat F7 de la relecture du 2026-12-14) : `n` son rang dans la ligne (1, 2…), `partie` ce qu'il détaille ('valeur' : la valeur de base de la case ; 'nm' : l'expression de NM), avant et après tels qu'écrits (NULL : rien de ce côté), `sens` la couleur de ce morceau. Le `sens` de la ligne est calculé de ses morceaux (client/src/lib/notes-de-version-sens.mjs#sensDuChangement) et reste stocké sur la ligne. Une ligne sans détail n'a aucun morceau. Lire avec ORDER BY version, rang, n.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
-| `lot_id` | TEXT | oui | PK 1 |  |
-| `rang` | INTEGER | oui | PK 2 |  |
+| `version` | TEXT | oui | PK 1, → note_version_ligne.version |  |
+| `rang` | INTEGER | oui | PK 2, → note_version_ligne.rang |  |
+| `n` | INTEGER | oui | PK 3 |  |
+| `partie` | TEXT | oui |  |  |
+| `avant` | TEXT | non |  |  |
+| `apres` | TEXT | non |  |  |
+| `sens` | TEXT | oui |  |  |
+
+### `historique_lot`
+
+Le journal du site de dev une fois livré : qui a changé quoi, quand, avant et après (docs/feuille-de-route.md : modifications historisées). Les tests qui vérifient l'import (effectifs, textes cités, fidélité d'une page à son onglet) s'en servent pour ne plus contrôler ce que le site a modifié : le propriétaire a fait du site la source des règles. Deux tables (migration 0180, constat F1 de la relecture du 2026-12-14) : l'en-tête du lot, puis ses lignes. Un lot : son en-tête (comme modification_lot). `version` : la note de version qui le contient ; NULL : pas encore livré, rien d'autre (R381 : les lots d'avant la 0.7, « rapatriés à la main », sont rattachés à la version qui les contient, la mention n'est pas gardée).
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `lot_id` | TEXT | oui | PK |  |
 | `fait_le` | TEXT | oui |  |  |
 | `resume` | TEXT | oui |  | résumé du lot (modification_lot.resume) |
-| `version` | TEXT | non | → note_version.version | version qui l'a livrée ; NULL : rapatriée à la main (npm run db:appliquer-edition) |
+| `nature` | TEXT | oui |  |  |
+| `decision` | TEXT | non |  |  |
+| `version` | TEXT | non | → note_version.version | version qui l'a livré ; NULL : pas encore livré |
+
+### `historique_modification`
+
+Une ligne d'un lot (une ligne de table touchée, comme `modification`) : lue par rang dans son lot.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `lot_id` | TEXT | oui | PK 1, → historique_lot.lot_id |  |
+| `rang` | INTEGER | oui | PK 2 |  |
 | `table_nom` | TEXT | oui |  |  |
 | `cle` | TEXT | oui |  |  |
 | `operation` | TEXT | oui |  |  |
 | `avant` | TEXT | non |  |  |
 | `apres` | TEXT | non |  |  |
-| `nature` | TEXT | oui |  |  |
-| `decision` | TEXT | non |  |  |

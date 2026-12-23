@@ -4,7 +4,7 @@
 // garde autour de chaque changement un peu de contexte (`lignes` lignes entières de chaque côté, au plus `caracteres` caractères, coupés à un blanc),
 // et remplace le reste par un morceau { type: 'replie', texte, lignes } que la page montre fermé (on peut le déplier). Rien n'est perdu : les
 // morceaux, recollés, redonnent les deux textes (egal + replie + retire : le premier ; egal + replie + ajoute : le second).
-// Pur, sans import ni navigateur (skill site-version-portable) : seul lib/conflits-rendu.mjs l'importe.
+// Pur, sans import ni navigateur (skill site-version-portable) : seul lib/lots-rendu.mjs l'importe.
 
 /** Le contexte gardé par défaut autour d'un changement, et la taille sous laquelle un passage identique n'est pas replié. */
 export const CONTEXTE = Object.freeze({ lignes: 1, caracteres: 160, minimum: 80 });

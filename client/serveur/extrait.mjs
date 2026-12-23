@@ -11,7 +11,7 @@
 //   - les tables « propres au site » (fiches, comptes, groupes, journal, brouillon de la note) sont VIDES, et une table que le classement ne connaît pas
 //     aussi : un contrôle refuse le fichier si l'une contient une ligne ;
 //   - les modifications en attente du journal sont versées dans historique_modification, sans leur auteur (garde-fou 10 : sinon les tests prennent une
-//     saisie récente pour le texte d'origine ; la même règle que `npm run db:appliquer-edition`, serveur/historique.mjs) ;
+//     saisie récente pour le texte d'origine ; serveur/historique.mjs) ;
 //   - une vue `extrait_meta` (format, date UTC, version du site, empreinte globale) dit d'où vient le fichier ; à côté, extrait.json garde la même chose
 //     avec l'empreinte de chaque table (le même calcul que l'attestation de la production : serveur/empreintes.mjs).
 //
@@ -59,6 +59,17 @@ export function cleDeChangement(db, dossier) {
   const etat = lireEtat(dossier) ?? {};
   const hachage = createHash('sha256');
   hachage.update(`${etat.logique ?? etat.regles ?? ''}|${etat.schema ?? ''}|${etat.refaite_le ?? ''}|${db.prepare('PRAGMA user_version').get().user_version}\n`);
+  lignesDuJournal(db, hachage);
+  return hachage.digest('hex').slice(0, 32);
+}
+
+/**
+ * Ce que le journal dit de l'état du contenu : l'état de chaque modification et de chaque lot, le nombre de lignes de l'historique et des notes. Versé dans
+ * `hachage` ; la part de la clé qui ne dépend d'aucun fichier (serveur/regles-de-la-fiche.mjs la prend aussi : GET /api/fiche/regles/).
+ * @param {import('node:sqlite').DatabaseSync} db
+ * @param {import('node:crypto').Hash} hachage
+ */
+export function lignesDuJournal(db, hachage) {
   const lignes = (sql) => {
     for (const l of db.prepare(sql).iterate()) hachage.update(`${Object.values(l).join('|')}\n`);
     hachage.update('--\n');
@@ -66,7 +77,6 @@ export function cleDeChangement(db, dossier) {
   lignes('SELECT lot_id, rang, etat, length(avant), length(apres), length(detail) FROM modification ORDER BY lot_id, rang');
   lignes('SELECT id, fait_le, resolu_le, resolu_par, length(resolution) FROM modification_lot ORDER BY id');
   lignes('SELECT (SELECT count(*) FROM historique_modification), (SELECT count(*) FROM note_version), (SELECT count(*) FROM note_version_ligne)');
-  return hachage.digest('hex').slice(0, 32);
 }
 
 /**

@@ -6,8 +6,7 @@
 //     (v_personnage_niveau, le miroir de classesDe) ;
 //   - dons : capacite.effet des dons acquis (v_personnage_don_acquis, le miroir de donsAcquis) ;
 //   - dons de race : race_don.texte, forme 'unique' ou celle de l'ethnie de la fiche (donsDeRace) ; l'ethnie pas encore choisie, les dons de chaque
-//     ethnie de la race (table ethnie, race_don.ethnie_id : donsDesEthnies, « Oui, tout Nain ») ; avantages : race_onglet.avantages (une race sans
-//     onglet n'est pas dans les règles de la page : ni l'un ni l'autre) ;
+//     ethnie de la race (table ethnie, race_don.ethnie_id : donsDesEthnies, « Oui, tout Nain ») ; avantages : race.avantages (une fiche sans race : ni l'un ni l'autre) ;
 //   - explicationInnee : magie.explication de la magie innée.
 // Chaque texte sans balise du glossaire (texteSansBalises, sans définition : comme lib/fiche-regles.mjs), le vocabulaire relu à chaque lecteur (le site
 // de dev modifie les règles dans la base même qu'il sert : rien n'est gardé d'un lecteur à l'autre). Toutes les fiches, joueurs compris (pas seulement
@@ -26,8 +25,7 @@ export const COLONNES_LUES = Object.freeze({
   classe: ['id', 'nom'],
   classe_maitrise_armure: ['classe_id', 'rang', 'objet', 'poids_max'],
   capacite: ['id', 'nom', 'effet', 'niveau', 'ligne', 'rang'],
-  race: ['id', 'nom'],
-  race_onglet: ['race_id', 'avantages'],
+  race: ['id', 'nom', 'avantages'],
   race_don: ['race_id', 'rang', 'forme', 'etiquette', 'texte', 'ethnie_id'],
   ethnie: ['id', 'race_id', 'ordre'],
   magie: ['id', 'nom', 'explication'],
@@ -60,8 +58,8 @@ export function lecteurDuPoidsPortable(db) {
     return vocabulaire;
   };
   const lu = (t) => (typeof t === 'string' && t.includes('{{') ? texteSansBalises(t, lireVocabulaire(), { definitions: false }) : t);
-  const fiche = db.prepare(`SELECT p.id, p.ethnie_id, o.race_id AS onglet, r.nom AS race, o.avantages, m.nom AS magie, m.explication
-    FROM main.personnage p LEFT JOIN main.race r ON r.id = p.race_id LEFT JOIN main.race_onglet o ON o.race_id = r.id
+  const fiche = db.prepare(`SELECT p.id, p.ethnie_id, r.id AS onglet, r.nom AS race, r.avantages, m.nom AS magie, m.explication
+    FROM main.personnage p LEFT JOIN main.race r ON r.id = p.race_id
     LEFT JOIN main.magie m ON m.id = p.magie_innee_id WHERE p.id = ?`);
   const classes = db.prepare(`SELECT c.nom, a.poids_max FROM main.personnage_classe pc
     JOIN main.v_personnage_niveau n ON n.personnage_id = pc.personnage_id
@@ -72,12 +70,12 @@ export function lecteurDuPoidsPortable(db) {
   const dons = db.prepare(`SELECT k.nom, c.nom AS classe, k.effet FROM main.v_personnage_don_acquis d
     JOIN main.capacite k ON k.id = d.capacite_id JOIN main.classe c ON c.id = d.classe_id
     WHERE d.personnage_id = ? ORDER BY d.classe_rang, k.niveau, k.ligne, k.rang, k.id`);
-  const donsDeRace = db.prepare(`SELECT d.etiquette, d.texte FROM main.personnage p JOIN main.race_onglet o ON o.race_id = p.race_id
-    JOIN main.race_don d ON d.race_id = o.race_id
+  const donsDeRace = db.prepare(`SELECT d.etiquette, d.texte FROM main.personnage p
+    JOIN main.race_don d ON d.race_id = p.race_id
     WHERE p.id = ? AND (d.forme = 'unique' OR (d.ethnie_id IS NOT NULL AND d.ethnie_id IS p.ethnie_id)) ORDER BY d.rang`);
   // l'ethnie pas encore choisie : les dons de chaque ethnie de la race, une liste par ethnie (même vide), comme poidsPortableDe
-  const donsDesEthnies = db.prepare(`SELECT e.id AS ethnie, d.texte FROM main.personnage p JOIN main.race_onglet o ON o.race_id = p.race_id
-    JOIN main.ethnie e ON e.race_id = o.race_id LEFT JOIN main.race_don d ON d.race_id = o.race_id AND d.ethnie_id = e.id
+  const donsDesEthnies = db.prepare(`SELECT e.id AS ethnie, d.texte FROM main.personnage p
+    JOIN main.ethnie e ON e.race_id = p.race_id LEFT JOIN main.race_don d ON d.race_id = e.race_id AND d.ethnie_id = e.id
     WHERE p.id = ? AND p.ethnie_id IS NULL ORDER BY e.ordre, e.id, d.rang`);
   const ethniesSansChoix = (id) => {
     const parEthnie = new Map();
@@ -90,7 +88,7 @@ export function lecteurDuPoidsPortable(db) {
   return (id) => {
     const f = fiche.get(id);
     if (!f) return null;
-    // une race sans onglet n'est pas dans les règles de la page (race JOIN race_onglet) : ni dons de race, ni avantages
+    // une fiche sans race : ni dons de race, ni avantages
     const race = f.onglet ? lu(f.race) : null;
     const avecOnglet = race !== null;
     return poidsPortableDesTextes({

@@ -22,6 +22,7 @@ import { CLASS_COLORS } from '../src/lib/class-groups.mjs';
 import { cssDesFamilles } from '../src/lib/palette-css.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
 import { menuLateral } from './aide-menu-html.mjs';
+import { lirePageConstruite } from './aide-bestiaire.mjs';
 
 const dossier = fileURLToPath(new URL('../dist/classes/', import.meta.url));
 const present = existsSync(dossier);
@@ -310,7 +311,7 @@ test('« (classe) » supprimé de partout (migration 0009 ; R232 (4), qui rempla
       const chemin = join(d, e.name);
       const relatif = chemin.slice(wiki.length).replace(/^[\\/]+/, '').split(/[\\/]/).join('/');
       if (e.isDirectory()) parcourir(chemin);
-      else if (e.name.endsWith('.html') && ecritClasse(relatif, readFileSync(chemin, 'utf8'))) fautives.push(relatif);
+      else if (e.name.endsWith('.html') && ecritClasse(relatif, lirePageConstruite(wiki, chemin))) fautives.push(relatif);
     }
   };
   parcourir(wiki);
@@ -351,12 +352,12 @@ test('menu latéral d’une classe : « Les classes » du menu du site porte les
     assert.doesNotMatch(html, /classes-menu|classes-ouvrir|classes-voile|classe-cadre/, `${slug} : plus de menu ni de tiroir propres`);
     assert.ok(m.indexOf('<div class="classe couleur-classe-') >= 0, `${slug} : la page`);
     const menu = menuLateral(html);
-    const debut = menu.indexOf('<li class="menu-site__groupe" data-cle="jeu/classes"');
+    const debut = menu.indexOf('<li class="menu-site__groupe" data-cle="personnages/classes"');
     assert.ok(debut >= 0, `${slug} : l'entrée « Les classes »`);
     const groupeDesClasses = elementLi(menu, debut);
-    assert.match(groupeDesClasses, /^<li class="menu-site__groupe" data-cle="jeu\/classes" data-contient-la-page data-ferme-au-depart><div class="menu-site__ligne"><a [^>]*href="[^"]*\/classes\/"/, `${slug} : lien, ouverte d'office`);
+    assert.match(groupeDesClasses, /^<li class="menu-site__groupe" data-cle="personnages\/classes" data-contient-la-page data-ferme-au-depart><div class="menu-site__ligne"><a [^>]*href="[^"]*\/classes\/"/, `${slug} : lien, ouverte d'office`);
     // cinq catégories, dans l'ordre et la couleur des colonnes de /classes/, chacune un bouton sans lien ; celle de la classe affichée ouverte d'office, elle seule
-    const categories = [...groupeDesClasses.matchAll(/<li class="menu-site__groupe" data-cle="jeu\/classes-([a-z]+)"( data-contient-la-page)? data-ferme-au-depart data-accordeon="classes"><button type="button" class="menu-site__replier"[^>]*><span class="menu-site__etiquette"><span class="menu-site__point couleur-classe-([a-z]+)"/g)];
+    const categories = [...groupeDesClasses.matchAll(/<li class="menu-site__groupe" data-cle="personnages\/classes-([a-z]+)"( data-contient-la-page)? data-ferme-au-depart data-accordeon="classes"><button type="button" class="menu-site__replier"[^>]*><span class="menu-site__etiquette"><span class="menu-site__point couleur-classe-([a-z]+)"/g)];
     assert.deepEqual(categories.map((c) => c[1]), ordre, `${slug} : les cinq catégories`);
     // R321 (6) : les cinq catégories (elles seules : « Les classes » et les classes n'en ont pas) sont un accordéon, une seule ouverte à la fois (script du menu)
     assert.equal(groupeDesClasses.match(/data-accordeon="classes"/g).length, ordre.length, `${slug} : un accordéon, une marque par catégorie`);
@@ -367,11 +368,11 @@ test('menu latéral d’une classe : « Les classes » du menu du site porte les
     const liens = [...groupeDesClasses.matchAll(/<a class="menu-site__lien" href="[^"]*\/classes\/([^/"]+)\/"( aria-current="page")?>/g)];
     for (const p of pages) assert.equal(liens.filter(([, s]) => s === p.dossier).length, 1, `${slug} : ${p.slug} une fois dans le menu`);
     assert.deepEqual(liens.filter(([, , c]) => c).map(([, s]) => s), [dossier], `${slug} : la classe affichée marquée`);
-    const ouverte = elementLi(groupeDesClasses, groupeDesClasses.indexOf(`<li class="menu-site__groupe" data-cle="jeu/classes-${couleur}"`));
+    const ouverte = elementLi(groupeDesClasses, groupeDesClasses.indexOf(`<li class="menu-site__groupe" data-cle="personnages/classes-${couleur}"`));
     assert.ok(ouverte.includes('aria-current="page"'), `${slug} : marquée dans sa catégorie`);
   }
-  assert.match(menuLateral(page('parleur')), /data-cle="jeu\/classes-speciales" data-contient-la-page/, 'le Parleur : « Spéciales » ouvert');
-  assert.match(menuLateral(page('kitsune')), /data-cle="jeu\/classes-raciales" data-contient-la-page/);
+  assert.match(menuLateral(page('parleur')), /data-cle="personnages\/classes-speciales" data-contient-la-page/, 'le Parleur : « Spéciales » ouvert');
+  assert.match(menuLateral(page('kitsune')), /data-cle="personnages\/classes-raciales" data-contient-la-page/);
 });
 
 // R321 (6) : la barre de sections de la page de classe (`classe-nav`) disparaît ; ses sections sont des ancres sous la classe affichée, sur sa page seulement (comme les magies).
@@ -385,7 +386,7 @@ test('pages de classe : plus de barre de sections ; les sections de la classe so
     if (attendues.length) {
       // sous sa propre entrée, marquée : la classe est un groupe (lien + chevron) ouvert d'office
       const menu = menuLateral(html);
-      assert.match(menu, new RegExp(`<li class="menu-site__groupe" data-cle="jeu/classe-[a-z0-9-]+" data-contient-la-page data-ferme-au-depart><div class="menu-site__ligne"><a class="menu-site__lien" href="[^"]*/classes/${dossier}/" aria-current="page">`), `${slug} : la classe affichée porte ses ancres`);
+      assert.match(menu, new RegExp(`<li class="menu-site__groupe" data-cle="personnages/classe-[a-z0-9-]+" data-contient-la-page data-ferme-au-depart><div class="menu-site__ligne"><a class="menu-site__lien" href="[^"]*/classes/${dossier}/" aria-current="page">`), `${slug} : la classe affichée porte ses ancres`);
     }
   }
   // sur les autres pages (la liste, une autre classe) : seules les ancres de la page affichée

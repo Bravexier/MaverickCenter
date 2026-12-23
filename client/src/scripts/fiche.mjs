@@ -14,9 +14,12 @@
 // Script de page (navigateur) : il n'importe que des modules purs que seule cette page utilise (la version portable refuse un module partagé), et le
 // choix et le recadrage du portrait (src/scripts/portrait.mjs, lib/portrait.mjs), partagés avec le mode modification du bestiaire, absent de la version
 // portable.
-import { controlesParGravite, libelleDuControle } from '../lib/fiche-controles.mjs';
-import { adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, peutCreerUneFiche, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
-import { comptesRangeables, memeContenuHorsReglages, messageDeRangement, messageDuReglage, optionsDeVisibilite, peutRanger, peutRegler } from '../lib/fiche-visibilite.mjs';
+import { controlesDArmeDeBase, controlesParGravite, libelleDuControle } from '../lib/fiche-controles.mjs';
+import { titreDeLaFiche, adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, peutCreerUneFiche, ficheEnLectureSeule, nouveauPretireInterdit, sortsVerrouilles, modeSelonLeNiveau, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
+import {
+  MESSAGE_PARTAGE_SANS_GROUPE, comptesRangeables, lignesDuPartage, memeContenuHorsReglages, messageDeRangement, messageDuPartage, messageDuReglage,
+  optionsDeVisibilite, partageAEnvoyer, peutPartager, peutRanger, peutRegler,
+} from '../lib/fiche-visibilite.mjs';
 import {
   CHAMP_VERSION, COLONNES_DU_SERVICE, PARTIES_DE_FICHE, ajouterAuxNotes, ficheVide, ligneDeRetrait, nouveauxRetraits, resumeDesRetraits, sansPartiesRetirees,
 } from '../lib/fiche-format.mjs';
@@ -32,24 +35,27 @@ import { ecrireXlsx, zonesDuClasseur } from '../lib/tableur-ecriture.mjs';
 import { lireClasseur } from '../lib/tableur-lecture.mjs';
 import { lireZip } from '../lib/zip.mjs';
 import { dessinerVignette, ouvrirRecadrage, reduireImage } from './portrait.mjs';
+import { badgeDuTag } from './tag-image.mjs';
+import { apresLaBoite, apresLImport, corpsAvecLeTag, optionsDeLaBoite } from '../lib/fiche-tag.mjs';
 import {
   actionsDeLEmplacement, effetsDesAccessoires, EMPLACEMENTS_ACCESSOIRES, exemplairesParEmplacement, inventaireDe,
   mettreALaCeinture, objetChoisiDansLaListe, quantiteDuSac, rangerLEmplacement, remplirLEmplacement, suggestionsDeCeinture, utiliserLObjet, ajusterValeurDuMoment, alignementDe, cransDAlignement, armesApresChoix, armesApresReglage, armesValables, artisanatDe, attaqueADeuxArmes, attributsDe, bonusDuMetier, choixEnAttente, cleDeChoix, modeHyperDe, niveauDeSpecialite, borner, budgetCaracteristiques, budgetCompetences, caracteristiquesCompletes, caracteristiquesDe,
   choisirObjetDeMetier, choixDeMetierValables, classesDe, classesSelonLaMagieInnee, competencesDe, donsAChoisir, donsValables,
   durabiliteAEcrire, durabiliteDArme, emplacementsDeSorts, ethnieCompatible, ethnieImposee, ethniesDeLaRace, famillesMaitrisables, inventaireSelonLeMetier, lignesDeSorts, magieAcquiseValable,
-  magiesInneesPermises, maitriseDArme, maitriseDesSorts, gainsDeNiveau, niveauGlobal, bornesDuNm, nmDuSort, npmDesSorts, objetChoisi, objetsDuMetier, progressionXp,
-  bornesDuMultiplicateur, livreAuPlafond, livresAEnregistrer, livresApresAjout, livresApresChangement, livresApresRetrait, livresDe, multiplicateurDuCout, sortAuNm, sortPourUnLivre, sortsDesLivres, donDePreparation, jetDuSortPrepare, sortPrepare, sortsAEnregistrer, texteDuCritiquePrepare, sortsAPreparer, sortsApresLeJet,
-  sortsApresChoixDEmplacement, sortsApresPreparation, sortsApresLaSymbiose, nmDuMoment,
+  magiesInneesPermises, maitriseDArme, maitriseDesSorts, gainsDeNiveau, detailDesDesBonus, niveauGlobal, bornesDuNm, nmDuSort, npmDesSorts, objetChoisi, objetsDuMetier, progressionXp,
+  bornesDuMultiplicateur, livreAuPlafond, livresAEnregistrer, livresApresAjout, livresApresChangement, livresApresRetrait, livresDe, multiplicateurDuCout, sortAuNm, sortPourUnLivre, sortsDesLivres, donDePreparation, jetDuSortPrepare, sortPrepare, sortsAEnregistrer, texteDuCritiquePrepare, sortsApresLeJet,
+  sortsApresChoixDEmplacement, sortsApresPreparation, sortsApresLaSymbiose, nmDuMoment, magieInactiveDuSort,
   refusClasse, refusMagieAcquise, resistancesDe, sortsParNpm, trouver, ecrireValeurDuMoment, valeursDuMoment,
   armureApresChoix, armuresProposees, partiesApresReglage, partiesDeLArmure, partiesValables, poidsPortableDe, retraitsDeLArmureHorsListe,
   bouclierApresChoix, bouclierDe, catalogueDuSac, defenseDe, degatsRecus, effetDeCompetence, effetsDAccessoireProposes, PARTIE_PAR_DEFAUT, partiesDuCorps, valeurDeCompetenceBornee,
-  propositionsDuCatalogue, soliditeDuBouclierAEcrire, typesDeDegats, valeurDEffetDAccessoire,
-  appliquerDegatsRecus, CASES_DE_LA_BARRIERE, casesDeLaBarriereApres, coupDeDegats, elementsDeDegats, medusainDOffice, TYPES_DE_COUP,
+  propositionsDuCatalogue, soliditeDuBouclierAEcrire, valeurDEffetDAccessoire,
+  appliquerDegatsRecus, CASES_DE_LA_BARRIERE, coupDeDegats, elementsDeDegats, medusainDOffice, TYPES_DE_COUP,
   acquisApresChoix, acquisApresRepartition, acquisChoixValables, acquisDesDons, magieTireeParLeMj, resistanceApresChoix, resistanceChoixValables, entrainementDe, entrainementsAEnregistrer, batonDuSac, contexteDesSorts, degatsDArmeDuMoment, magiesDesBatons, nomDuBaton, postureDuMoment, sortDuMoment,
-  creaturesDuSort, sacrificeDuSort, lignesDuCritique,
+  creaturesDuSort, sacrificeDuSort, lignesDuCritique, critiqueAffichee,
   carteDeMaitrise, compteurDeMaitrise, infobulleDeClasse, infobulleDeSpecialite, infobulleDuDonAChoisir,
   infobulleDArme, infobulleDArmeElementaire, infobulleDArmure, infobulleDArmureElementaire, infobulleDeMetier, infobulleDeSort, TYPES_DE_DON, groupesDArmesParMaitrise, ligneDeMaitrise, maitriseApresChoix, maitriseChoixValables, maitrisesParFamille, presentationDuCompteurDeMaitrise, sourcesDeMaitrise,
   armeDeLaLigne, armesElementairesProposees, effetDeLArmeElementaire, sortsFerDAutreElement, typeDeDegatsAffiche,
+  motCleDeLaFiche, baseDansLesBornes, pisteDeCaracteristique, valeurDeCaracteristique,
   finDuModeHyperCent, modeHyperApres, modeHyperValable, SANTE_PAR_CHAKRA_MANQUANT, semaineDuModeHyperApres, tourDeModeHyper,
   actionsDeLaFiche, actionsUsageSansObjetRetire, actionsUsageValables, consommerLAction, finDeCombat, finDeCombatMontree, passifsDeLaFiche, REMONTEES, remonterLAction,
   donsObtenusApresChoix, donsObtenusValables, donsVariables, infobulleDEntree, refusDuDon, texteDuDonVariable,
@@ -57,6 +63,8 @@ import {
 } from '../lib/fiche-moteur.mjs';
 import { creatureAuNpm, FPVSIA, vautAuNpm } from '../lib/creature-npm.mjs';
 import { listeDeChoix } from './liste-choix.mjs';
+import { chargerLesReglesDeLaFiche } from '../lib/fiche-regles-source.mjs';
+import { chakraActuelDe, coutDuMoment, coutsAnnexes, gesteDuSort, phraseDeDepense, reglageLibre, sortsChargeables, sortsDesTuiles } from '../lib/fiche-tuiles-sorts.mjs';
 
 const racine = document.getElementById('fiche');
 const API = racine.dataset.api;
@@ -66,7 +74,7 @@ let regles = null;
 let fiche = ficheVide('');
 let id = null;
 let version = null;
-let controles = null;
+let controlesDeLaBase = null;
 let modifie = false;
 let serviceJoignable = true;
 /** Le niveau de la session (réponse de GET /api/moi/ que scripts/compte.mjs publie : aucune requête ici) : null tant qu'il n'est pas connu, et sans compte (R320). */
@@ -75,6 +83,8 @@ let niveauDeSession = null;
 let copieEnCours = false;
 /** R330 : la fiche est-elle à la session (`a_moi` de la réponse du service) ? Elle règle alors « Visible par ». */
 let aMoi = false;
+/** R355 : `peut_ecrire` de la réponse du service (faux : un prétiré hors session Créateur, la fiche s'ouvre en lecture seule). */
+let peutEcrire = true;
 /** R330 : la fiche telle que le service l'a rendue en dernier (`personnage`), pour reprendre la version après un réglage sans perdre une saisie (memeContenuHorsReglages). */
 let ficheChargee = null;
 /** R330 : un réglage (visibilité, rangement) en cours : les menus attendent. */
@@ -83,6 +93,10 @@ let reglageEnCours = false;
 let utilisateurs = null;
 /** Le mode « nouvelle fiche de joueur » (R322, `/fiche/?nouvelle=joueur`) : 'joueur' tant que la fiche n'est pas enregistrée, sinon null ; le premier « Enregistrer » crée la fiche au compte. */
 let nouvelleFiche = null;
+// le tag du portrait (lib/fiche-tag.mjs ; R447) : celui qu'on montre, et celui que le prochain enregistrement dépose ; jamais dans `fiche`
+let portraitTag = null;
+let tagDepose = null;
+let retourVenu = false;   // « Retour » mène à la liste d'où l'on vient (adresse de la page précédente)
 /**
  * Le service a refusé le dernier enregistrement de la fiche à l'écran (toute réponse non OK : version changée entre-temps 409, requête trop volumineuse
  * 413, fiche refusée 400…) : Télécharger et Exporter redeviennent actifs pour ne rien perdre (etatDesBoutons). Oublié quand une autre fiche est à
@@ -339,7 +353,7 @@ function construireRaces() {
     refus: ethnie.race_id !== fiche.race_id ? 'ethnie d’une autre race' : ethnieCompatible(ethnie, fiche.magie_innee_id) ? null : 'liée à une autre magie innée',
     verrou: imposee === ethnie.id ? pourquoi() : null,
   }]);
-  $('ethnies').dataset.choixCle = 'ethnie';   // sa tuile dans l'infobulle du tiroir des choix (choixEnAttente)
+  $('ethnies').dataset.choixCle = 'ethnie';   // sa tuile dans l'infobulle de la liste des choix à faire (choixEnAttente)
   reconstruire($('ethnies'), `${fiche.race_id}`, () => ethnies.map((e) => pastille({
     texte: e.nom, teinte: race, choisie: () => fiche.ethnie_id === e.id,
     refus: () => (ethnieCompatible(e, fiche.magie_innee_id) ? null : `seulement avec la ${trouver(regles.magies, e.magie_id)?.nom ?? 'magie de l’ethnie'} innée`),
@@ -432,7 +446,7 @@ function construireMagies() {
  * Frappe, Taille, cerclés de la couleur du palier), le détail des crans en infobulle (resistancesDe) ;
  * sous le tableau, les résistances à choisir — de la ligne du tableau de la race (« Au choix parmi les autres » du Drakos orange, décision R124 : une
  * liste des altérations des autres lignes), d'un don qui laisse une magie au choix ou tirée (décision R137 : Ocultomancien « Résilience », Anansi
- * d'Arcane : une liste des magies) ; personnage_resistance_choix ; surlignées et dans le tiroir des choix tant qu'elles ne sont pas faites —, puis les
+ * d'Arcane : une liste des magies) ; personnage_resistance_choix ; surlignées et dans la liste des choix à faire tant qu'elles ne sont pas faites —, puis les
  * dons qui laissent une autre résistance au choix (pas comptée).
  */
 function construireResistances() {
@@ -540,58 +554,78 @@ function etatBudget(badge, total, attendu, texte, exact = true) {
   badge.dataset.etat = total === attendu || (!exact && total < attendu) ? 'ok' : total < attendu ? 'manque' : 'trop';
 }
 
+/**
+ * Un nom de caractéristique ou de compétence comme un mot-clé du glossaire (motCleDeLaFiche, `regles.liens`) : en gras, sur la classe de couleur du mot-clé,
+ * sa définition en infobulle (motCleAffiche, sans lien) ; un mot-clé sans définition est en gras sans bulle, une valeur sans mot-clé un texte simple.
+ */
+function nomAffiche(famille, id, nom) {
+  const m = motCleDeLaFiche(regles, famille, id, nom);
+  return m.motCle ? motCleAffiche(m) : m.texte;
+}
+
+/**
+ * La première ligne du tableau des compétences d'une caractéristique, dans sa couleur : à gauche son nom ; au centre le curseur de la valeur de base, sur une
+ * piste toujours de 1 à 4 dont la partie hors des bornes de la race est hachurée (`pisteDeCaracteristique` ; le curseur s'y bloque : la valeur est ramenée
+ * dans [min, max], `baseDansLesBornes`) ; à droite, empilés, le chiffre final (`valeurDeCaracteristique` : base + magie innée, coloré et cerclé à la couleur de la
+ * magie innée) et les deux cases de croix (R19 : cocher la seconde coche la première, décocher la première décoche la seconde).
+ */
+function enteteDeCaracteristique(k) {
+  const nouvelle = () => ({ caracteristique_id: k.id, base: 1, croix: 0 });
+  const bornes = () => calcul.caracs.find((x) => x.id === k.id);
+  const base = el('input', {
+    type: 'range', step: '1', class: 'curseur', 'aria-label': `${k.nom} : valeur de base`,
+    oninput: (ev) => {
+      const c = bornes();
+      const v = baseDansLesBornes(entier(ev.target.value, 1), c.min, c.max);
+      ev.target.value = String(v);
+      ligne('caracteristiques', (x) => x.caracteristique_id === k.id, nouvelle).base = v;
+      changer();
+    },
+  });
+  const zone = el('span', { class: 'piste__zone' });
+  const caseDeCroix = (n, titre) => el('input', {
+    type: 'checkbox', class: 'croix__case', 'aria-label': `${k.nom} : ${titre}`, title: titre,
+    onchange: (ev) => {
+      ligne('caracteristiques', (x) => x.caracteristique_id === k.id, nouvelle).croix = ev.target.checked ? n : n - 1;
+      changer();
+    },
+  });
+  const croix1 = caseDeCroix(1, '1ʳᵉ croix : −20 % aux compétences');
+  const croix2 = caseDeCroix(2, '2ᵉ croix : compétences inutilisables');
+  const valeur = el('span', { class: 'carac-ligne__valeur' });
+  synchro(() => {
+    const c = bornes();
+    const piste = pisteDeCaracteristique(regles, c);
+    base.min = String(piste.min);
+    base.max = String(piste.max);
+    poser(base, c.base ?? c.min);
+    base.setAttribute('aria-invalid', c.base !== null && (c.base < c.min || c.base > c.max) ? 'true' : 'false');
+    base.title = `De ${c.min} à ${c.max} pour cette race`;
+    for (const [nom, part] of [['--bas', piste.bas], ['--haut', piste.haut]]) if (zone.style.getPropertyValue(nom) !== `${part}%`) zone.style.setProperty(nom, `${part}%`);
+    poser(croix1, c.croix >= 1);
+    poser(croix2, c.croix >= 2);
+    const v = valeurDeCaracteristique(c, regles.constantes['accessoire.caracteristique_max']);
+    if (valeur.textContent !== v.texte) valeur.textContent = v.texte;
+    valeur.toggleAttribute('data-hors', c.base !== null && (c.base < c.min || c.base > c.max));
+    valeur.toggleAttribute('data-magie', v.magie);
+    poserTeinte(valeur, v.magie ? teinteDe(trouver(regles.magies, fiche.magie_innee_id)) : []);
+    infobulle(valeur, v.infobulle);
+  });
+  return el('tr', { class: 'carac-ligne' }, el('td', { colspan: '4' }, el('div', { class: 'carac-ligne__corps' },
+    el('span', { class: 'carac-ligne__nom' }, nomAffiche('caracteristiques', k.id, k.nom)),
+    el('span', { class: 'piste' }, zone, base),
+    el('span', { class: 'carac-ligne__droite' }, valeur, el('span', { class: 'croix', role: 'group', 'aria-label': `${k.nom} : croix` }, croix1, croix2)))));
+}
+
 function construireCaracteristiques() {
   const budget = budgetCaracteristiques(regles, fiche);
-  etatBudget($('budget-caracs'), budget.total, budget.attendu, 'Points répartis');
-  // curseurs (demande du propriétaire) : de la borne basse à la borne haute de la race, jamais vides ni à 0 (caracteristiquesCompletes)
-  reconstruire($('caracs'), 'fixe', () => regles.caracteristiques.map((k) => {
-    const nouvelle = () => ({ caracteristique_id: k.id, base: 1, croix: 0 });
-    const base = el('input', {
-      type: 'range', step: '1', class: 'curseur', 'aria-label': `${k.nom} : valeur de base`,
-      oninput: (ev) => {
-        ligne('caracteristiques', (x) => x.caracteristique_id === k.id, nouvelle).base = entier(ev.target.value, 1);
-        changer();
-      },
-    });
-    // les croix : deux cases à cocher (demande du propriétaire), comme sur la feuille ; cochées = le nombre de croix (R19). Cocher la seconde coche
-    // la première, décocher la première décoche la seconde.
-    const caseDeCroix = (n, titre) => el('input', {
-      type: 'checkbox', class: 'croix__case', 'aria-label': `${k.nom} : ${titre}`, title: titre,
-      onchange: (ev) => {
-        ligne('caracteristiques', (x) => x.caracteristique_id === k.id, nouvelle).croix = ev.target.checked ? n : n - 1;
-        changer();
-      },
-    });
-    const croix1 = caseDeCroix(1, '1ʳᵉ croix : −20 % aux compétences');
-    const croix2 = caseDeCroix(2, '2ᵉ croix : compétences inutilisables');
-    const croix = el('span', { class: 'croix', role: 'group', 'aria-label': `${k.nom} : croix` }, el('span', { class: 'croix__titre', 'aria-hidden': 'true' }, 'Croix'), croix1, croix2);
-    const valeur = el('span', { class: 'carac__valeur' });
-    const bonus = el('span', { class: 'carac__bonus' });
-    synchro(() => {
-      const c = calcul.caracs.find((x) => x.id === k.id);
-      base.min = String(c.min);
-      base.max = String(c.max);
-      poser(base, c.base ?? c.min);
-      base.setAttribute('aria-invalid', c.base !== null && (c.base < c.min || c.base > c.max) ? 'true' : 'false');
-      base.title = `De ${c.min} à ${c.max} pour cette race`;
-      poser(croix1, c.croix >= 1);
-      poser(croix2, c.croix >= 2);
-      valeur.textContent = c.base === null ? '—' : String(c.valeur);
-      valeur.toggleAttribute('data-hors', c.base !== null && (c.base < c.min || c.base > c.max));
-      // +1 de la magie innée, ± l'accessoire (décision R54 : rogné à 4 et à la borne de la race)
-      const plus = [c.bonus ? `+${c.bonus} (magie)` : null, c.accessoire ? `${signe(c.accessoire)} (accessoire)` : null].filter(Boolean);
-      bonus.textContent = plus.length ? `base ${c.base} ${plus.join(' ')}` : `de ${c.min} à ${c.max}`;
-      bonus.title = c.accessoireBrut > c.accessoire ? `Accessoire : ${signe(c.accessoireBrut)}, rogné à ${Math.min(regles.constantes['accessoire.caracteristique_max'], c.max)} (« Ne peut dépasser 4 » ni les limites de la race)` : '';
-    });
-    return el('div', { class: ['carac', ...teinteDe(k)].join(' ') }, el('span', { class: 'carac__nom', title: k.nom }, k.nom), valeur, bonus, base, croix);
-  }));
-
+  etatBudget($('budget-caracs'), budget.total, budget.attendu, 'Caractéristiques');
   const budgetC = budgetCompetences(regles, fiche);
-  etatBudget($('budget-competences'), budgetC.total, budgetC.attendu, 'Points naturels');
-  // un tableau par caractéristique, dans sa couleur (la classe de la caractéristique)
+  etatBudget($('budget-competences'), budgetC.total, budgetC.attendu, 'Compétences naturelles');
+  // un tableau par caractéristique, dans sa couleur (la classe de la caractéristique) : sa ligne de caractéristique, puis les titres des colonnes
   reconstruire($('competences'), 'fixe', () => regles.caracteristiques.map((k) => el('div', { class: ['competences__groupe', ...teinteDe(k)].join(' ') },
     el('table', { class: 'fiche-table' },
-      el('thead', {}, el('tr', {}, el('th', {}, k.nom), el('th', {}, 'Naturel'), el('th', {}, 'Acquis'), el('th', { class: 'nombre' }, 'Score'))),
+      el('thead', {}, enteteDeCaracteristique(k), el('tr', { class: 'titres' }, el('th', {}, 'Compétence'), el('th', {}, 'Naturel'), el('th', {}, 'Acquis'), el('th', { class: 'nombre' }, 'Score'))),
       el('tbody', {}, regles.competences.filter((x) => x.caracteristique_id === k.id).map((comp) => {
         const ecrire = (cle, valeur) => {
           const l = ligne('competences', (x) => x.competence_id === comp.id, () => ({ competence_id: comp.id, naturel: 0 }));
@@ -608,6 +642,8 @@ function construireCaracteristiques() {
         // par tous les autres bonus. ») : la valeur, son détail en infobulle (focalisable)
         const valeurAcquis = el('output', { class: 'acquis-calcule', tabindex: '0' });
         const score = el('span', { class: 'score' });
+        // la réussite critique à côté du score, quand elle dépasse la base (critiqueAffichee) ; son détail reste dans l'infobulle du score
+        const critique = el('span', { class: 'score-critique', hidden: true });
         synchro(() => {
           const c = calcul.competences.find((x) => x.id === comp.id);
           naturel.max = String(c.maxNaturel);
@@ -639,9 +675,13 @@ function construireCaracteristiques() {
             ...lignesDuCritique(c.critique),
           ];
           infobulle(score, c.score === null ? 'Deux croix : compétence inutilisable' : detail.join('\n'));
+          const plage = critiqueAffichee(c.critique);
+          const texteCritique = plage === null ? '' : `crit. ${plage} %`;
+          if (critique.textContent !== texteCritique) critique.textContent = texteCritique;
+          critique.hidden = plage === null;
         });
-        return el('tr', {}, el('td', {}, comp.nom), el('td', { class: 'curseur-td' }, el('span', { class: 'curseur-cellule' }, naturel, valeurNaturel)),
-          el('td', { class: 'nombre' }, valeurAcquis), el('td', { class: 'nombre' }, score));
+        return el('tr', {}, el('td', {}, nomAffiche('competences', comp.id, comp.nom)), el('td', { class: 'curseur-td' }, el('span', { class: 'curseur-cellule' }, naturel, valeurNaturel)),
+          el('td', { class: 'nombre' }, valeurAcquis), el('td', { class: 'nombre' }, score, critique));
       }))))));
 }
 
@@ -731,7 +771,7 @@ function construireMetier() {
 
 // ------------------------------------------------------------------ maîtrises d'armes
 /**
- * Maîtrises d'armes, dans leur bloc du panneau « Choix » de la zone IV, donc aussi dans son tiroir (demande du propriétaire du 2026-10-23) ; décision
+ * Maîtrises d'armes, dans leur bloc du cadre « Choix » de l'onglet « Progression », donc aussi dans la liste des choix à faire (demande du propriétaire du 2026-10-23) ; décision
  * R148, variante A de la maquette retenue par le propriétaire, « Bloc des sources » : « tous les choix dans le bloc Maîtrises, une carte par source, à
  * côté du tableau calculé par famille ». Une carte par source (lignes des classes prises, dons acquis, accessoire
  * « Un point de maîtrise d'arme » : sourcesDeMaitrise) : son titre, son texte tel qu'écrit, la famille imposée, la famille suivie ou retirée (R151), un
@@ -739,7 +779,7 @@ function construireMetier() {
  * la même que sous les accessoires) et son état, en mots (carteDeMaitrise). À côté, le tableau calculé des familles maîtrisables (maitrisesParFamille :
  * points, dés, d'où ils viennent ; l'excédent au-delà du plafond signalé sur sa ligne, R149 ; jamais ARME DE MONSTRES, R45 ; le Pugilat au dé de la Force,
  * deDeLaFamille) : rien ne s'y saisit. Dans le coin, « N points · M à choisir » (compteurDeMaitrise). Pas de points du MJ (R148) ; rien de calculé
- * n'est enregistré. Un point à choisir est surligné et passe dans la liste du tiroir (nature `maitrise`, sa tuile par `data-choix-cle`).
+ * n'est enregistré. Un point à choisir est surligné et passe dans la liste de la liste des choix (nature `maitrise`, sa tuile par `data-choix-cle`).
  */
 function construireMaitrises() {
   const { sources } = calcul.maitrises;
@@ -882,8 +922,11 @@ const livresAuPlafond = new WeakSet();
  */
 const foisDesSorts = new Map();
 
+/** Le réglage libre d'un coût variable sans paramètre connu (« X », « N/A » : décision R352), par sort : un réglage du moment, jamais enregistré ; 0 au départ. */
+const reglagesLibres = new Map();
+
 /**
- * Tableau des sorts (demande du propriétaire) : une ligne par emplacement, chacune avec la liste des sorts possibles (magies du personnage, NPM
+ * « Préparer les sorts » (Équipement ; demande du propriétaire), valeurs de base seules : une ligne par emplacement, chacune avec la liste des sorts possibles (magies du personnage, NPM
  * des sorts : npmDesSorts, sous le plafond de la décision R188) moins ceux des autres lignes (lignesDeSorts) ; vider la liste libère l'emplacement ; pas d'emplacement en plus (décision R27). Le NM d'un
  * sort se règle à un seul curseur, de 0 à 3 (décision R118 : plus de cases « livre » ni « MJ ») ; de 1 à 3 quand l'entraînement note un livre de ce
  * sort, dont le NM ne compte pas dans le décompte. Les NM du MJ sont ceux de la fiche, notés à côté de la limite des NM (champ nm_mj du gabarit).
@@ -912,11 +955,13 @@ function construireSorts() {
   const lignes = lignesDeSorts(regles, fiche);
   // (les spécialisations choisies changent les sorts proposés : décision R236)
   const cle = JSON.stringify([lignes.length, (fiche.sorts ?? []).map((x) => x.sort_id), fiche.magie_innee_id, fiche.magie_acquise_id, max, specialisationsValables(regles, fiche)]);
+  // « Préparer les sorts » (Équipement) : les valeurs de BASE seules, au NM du curseur (valeurAuNm) ; ni posture, ni accessoire, ni bâton, ni don : le sort à son
+  // moment est dans la tuile de l'onglet Détails › Sorts (construireTuilesDeSorts)
   reconstruire($('sorts'), cle, () => [
     el('thead', {}, el('tr', {}, el('th', { class: 'nombre' }, '#'), el('th', {}, 'Sort'),
       el('th', { title: 'Instant Cast (IC), imparable, inesquivable, au NM du sort ; en grisé : pas encore atteint' }, 'IC'),
       el('th', { title: 'Chakra, puis le coût secondaire (âmes, Sang…)' }, 'Coût'), el('th', {}, 'Portée'), el('th', {}, 'Zone'),
-      el('th', { title: 'Dégâts, soins ou barrière' }, 'D/S/B'),
+      el('th', { title: 'Dégâts ou soins' }, 'D/S'),
       el('th', { title: `NM du sort, ${nm.plafond} au plus ; à partir de 1 quand l’entraînement note un livre de ce sort, dont le NM ne compte pas dans le décompte` }, 'NM'))),
     el('tbody', {}, lignes.length === 0
       ? el('tr', {}, el('td', { colspan: '8', class: 'muted' }, 'Aucun emplacement de sort.'))
@@ -955,27 +1000,11 @@ function construireSorts() {
         const total = el('output', { class: 'curseur__valeur' });
         // le NM d'un livre se note dans l'entraînement (décision R104 : « déplacer la case [livre] du sort, sans changer le calcul ») : rappelé ici
         const livre = el('span', { class: 'nm-livre', tabindex: '0', title: 'Dont 1 NM d’un livre de sort (noté dans l’entraînement), qui ne compte pas dans le décompte' }, 'livre');
-        // coût, portée, zone, D/S/B et effet à la valeur du NM du sort, sans « (+1/NM) » (demande du propriétaire ; valeurAuNm) ; l'indication IC (et
+        // coût, portée, zone, D/S et effet à la valeur du NM du sort, sans « (+1/NM) » (demande du propriétaire ; valeurAuNm) ; l'indication IC (et
         // imparable, inesquivable) au NM du sort, une condition pas encore atteinte (« IC pour 3 NM ») en grisé (modesAuNm)
         const modes = el('td', { class: 'sort-modes' });
-        // le coût : le chakra, le coût secondaire dessous (âmes, Sang, « Par tour » : décisions R105, R106) et, pour un coût par unité, combien de fois
-        // (« × N » : décision R129, multiplié avant les réductions, borné par bornesDuMultiplicateur : le NPM accessible pour une créature)
         const coutTexte = el('span', { class: 'sort-cout' });
-        const multiplicateur = l.sort ? multiplicateurDuCout(l.sort) : null;
-        const fois = multiplicateur ? el('input', {
-          type: 'number', min: '1', step: '1', inputmode: 'numeric', class: 'sort-fois__nombre',
-          'aria-label': `${l.sort.nom} : combien de fois le coût (${multiplicateur.unite})`,
-          oninput: (ev) => {
-            const bornes = bornesDuMultiplicateur(regles, fiche, l.sort);
-            foisDesSorts.set(l.sort.id, Math.min(bornes.max, Math.max(bornes.min, entier(ev.target.value, 1))));
-            rafraichir();
-          },
-          // en quittant le champ, il montre le nombre compté (borné, jamais vide)
-          onchange: (ev) => poser(ev.target, foisDesSorts.get(l.sort.id) ?? 1),
-        }) : null;
-        const champFois = fois ? el('label', { class: 'sort-fois' }, el('span', { 'aria-hidden': 'true' }, '×'), fois) : null;
-        const cout = el('td', { class: 'sort-valeur' }, coutTexte,
-          l.sort?.cout_secondaire ? el('span', { class: 'sort-cout-secondaire' }, l.sort.cout_secondaire) : null, champFois);
+        const cout = el('td', { class: 'sort-valeur' }, coutTexte, l.sort?.cout_secondaire ? el('span', { class: 'sort-cout-secondaire' }, l.sort.cout_secondaire) : null);
         const portee = el('td', { class: 'sort-valeur' });
         const zone = el('td', { class: 'sort-valeur' });
         const dsb = el('td', { class: 'sort-valeur' });
@@ -983,88 +1012,32 @@ function construireSorts() {
         const remarque = l.sort?.remarque
           ? el('span', { class: 'sort-remarque', tabindex: '0', role: 'img', 'aria-label': `Remarque : ${l.sort.remarque}`, title: l.sort.remarque }, '★')
           : null;
-        // le sort préparé (décision R115) : marqué, sa posture enregistrée en infobulle (son bloc est sous le tableau)
-        const marquePrepare = el('span', { class: 'sort-prepare__marque', tabindex: '0', hidden: true }, 'préparé');
         const classe = [l.enTrop ? 'en-trop' : null, l.sort?.effets ? 'avec-effet' : null].filter(Boolean).join(' ') || null;
+        // l'effet secondaire du sort, sur sa propre ligne (demande du propriétaire)
+        const ligneEffet = l.sort?.effets ? el('tr', { class: `sort-effet${l.enTrop ? ' en-trop' : ''}` }, el('td', {}), el('td', { colspan: '7' }, effet)) : null;
         const tr = el('tr', { class: classe },
-          el('td', { class: 'nombre muted' }, String(l.index + 1)), el('td', {}, el('span', { class: 'sort-choix' }, listeDeChoix(liste, { cle: `sort-${l.index + 1}` }), remarque, marquePrepare)),
+          el('td', { class: 'nombre muted' }, String(l.index + 1)), el('td', {}, el('span', { class: 'sort-choix' }, listeDeChoix(liste, { cle: `sort-${l.index + 1}` }), remarque)),
           modes, cout, portee, zone, dsb,
           el('td', { class: 'nm-sort' }, el('span', { class: 'curseur-cellule' }, curseur, total), livre));
         synchro(() => {
           const nm = nmDuSort(fiche.sorts[l.index], fiche);
-          // le NM auquel les valeurs se lisent : celui du curseur, plus ceux que les dons donnent au sort préparé (« À l'aise », décision R134 ; au plus 3)
-          const nmLu = fiche.sorts[l.index] ? nmDuMoment(regles, fiche, fiche.sorts[l.index], calcul.contexteSorts) : { total: nm.total, detail: [] };
-          const auNm = (brut, champ) => (l.sort ? valeurAuNm(brut, l.sort.bonus ?? [], champ, nmLu.total) ?? '' : '');
-          // le sort à son moment (décision R102) : coût réduit (dons, bâton ; jamais moins de 1), portée et dégâts ou soins avec les bonus des dons, des
-          // accessoires, du bâton, de l'armure élémentaire et de la posture ; chaque valeur changée en gras, son détail en infobulle
-          const m = l.sort ? sortDuMoment(regles, fiche, l.sort, {
-            cout: auNm(l.sort.cout, 'cout'), portee: auNm(l.sort.portee, 'portee'), dsb: auNm(l.sort.dsb, 'dsb'), effets: auNm(l.sort.effets, 'effets'),
-          }, calcul.contexteSorts, { fois: foisDesSorts.get(l.sort.id) ?? 1 }) : null;
-          const detail = (base, lignes, fin = []) => [base, ...lignes.map((x) => (x.crans || x.des ? x.nom : x.maximum ? `${x.nom} (${x.valeur})` : `${x.nom} : ${signe(x.valeur)}`)), ...fin].join('\n');
-          // en gras la valeur que le moment change ; en infobulle son détail, et ce qui n'est pas compté (la case prend alors le focus : l'infobulle se lit
-          // aussi au clavier)
-          // (`cible` : ce qui porte le texte, la case elle-même sauf pour le coût, dont la case garde le coût secondaire et le multiplicateur)
-          const poserValeur = (td, texte, change, titre, aDire = change, cible = td) => {
-            if (cible.textContent !== texte) cible.textContent = texte;
-            td.toggleAttribute('data-calcule', Boolean(change));
-            infobulle(td, aDire ? titre : '');
-            if (aDire) td.tabIndex = 0;
-            else td.removeAttribute('tabindex');
-          };
-          const nonComptes = (colonne) => (m?.nonComptes ?? []).filter((x) => x.cible === colonne)
-            .map((x) => `Non compté (${RAISONS_DES_SORTS[x.raison] ?? x.raison}) : ${x.nom} ${signe(x.valeur)}`);
-          // un coût en pourcentage du chakra maximum : la valeur calculée (décision R106), son calcul en tête de l'infobulle ; un coût par unité : multiplié,
-          // puis réduit (décision R129)
-          const calcule = m?.cout.calcule;
-          const parUnite = m?.cout.fois;
-          // (un coût qui monte à chaque unité, décision R248 : « 4 + 5 + 6 », le premier au coût écrit, chacun des suivants plus cher du pas)
-          const suite = (u) => Array.from({ length: u.n }, (_, i) => u.base + u.progressif.pas * i).join(' + ');
-          const ecrit = parUnite && parUnite.n > 1 && parUnite.progressif
-            ? `Coût écrit : ${suite(parUnite)} (${parUnite.unite}) = ${parUnite.progressif.total}${m.cout.detail.length ? ', réduit ensuite' : ''}`
-            : parUnite && parUnite.n > 1
-            ? `Coût écrit : ${parUnite.base} × ${parUnite.n} (${parUnite.unite}) = ${parUnite.base * parUnite.n}${m.cout.detail.length ? ', réduit ensuite' : ''}${parUnite.economeAuNpm ? ` ; Économe : le NPM de la créature (${parUnite.n})` : ''}`
-            : `Coût écrit : ${auNm(l.sort?.cout, 'cout')}`;
-          poserValeur(cout, m ? (m.cout.corruption ? `${m.cout.texte} (ou ${m.cout.corruption.valeur} corruption)` : m.cout.texte) : '',
-            m && (calcule || parUnite?.n > 1 || m.cout.detail.length || m.cout.corruption?.detail.length > 1),
-            m && detail(calcule ? `${calcule.pourcent} % du chakra maximum (${calcule.chakra}) : ${calcule.valeur}${(calcule.chakra * calcule.pourcent) % 100 ? ', arrondi à l\'inférieur' : ''}` : ecrit,
-              m.cout.detail, [
-                m.cout.modeHyper ? 'Mode Hyper : les sorts coûtent 0 chakra (décision R18)' : 'Jamais moins de 1',
-                ...(m.cout.corruption ? [detail('Avec la corruption :', m.cout.corruption.detail, ['Jamais moins de 1'])] : []),
-                ...nonComptes('cout'),
-              ]), m && (calcule || parUnite?.n > 1 || m.cout.detail.length || m.cout.corruption || nonComptes('cout').length), coutTexte);
-          if (fois) {
-            // (le champ ne sert qu'à un coût chiffré : pas de « × N » pour un coût « 0 », « N/A » ou « X »)
-            champFois.hidden = !parUnite;
-            if (parUnite) fois.max = String(parUnite.max);
-            if (document.activeElement !== fois) poser(fois, parUnite?.n ?? 1);
-          }
-          poserValeur(portee, m?.portee.texte ?? '', m && m.portee.detail.length,
-            m && detail(`Portée écrite : ${auNm(l.sort.portee, 'portee')}`, m.portee.detail, nonComptes('portee')), m && (m.portee.detail.length || nonComptes('portee').length));
+          const auNm = (brut, champ) => (l.sort ? valeurAuNm(brut, l.sort.bonus ?? [], champ, nm.total) ?? '' : '');
+          coutTexte.textContent = auNm(l.sort?.cout, 'cout');
+          portee.textContent = auNm(l.sort?.portee, 'portee');
           zone.textContent = auNm(l.sort?.zone, 'zone');
-          modes.replaceChildren(...(l.sort ? modesAuNm(l.sort.modes, l.sort.bonus ?? [], nmLu.total) : []).map((m) => el('span', {
+          dsb.textContent = auNm(l.sort?.dsb, 'dsb');
+          modes.replaceChildren(...(l.sort ? modesAuNm(l.sort.modes, l.sort.bonus ?? [], nm.total) : []).map((m) => el('span', {
             class: 'sort-mode', dataset: { mode: m.mode ?? 'autre', ...(m.atteint ? {} : { attente: '' }) },
-            title: m.atteint ? null : `Pas encore : ${nmLu.total} NM sur ce sort`,
+            title: m.atteint ? null : `Pas encore : ${nm.total} NM sur ce sort`,
           }, m.texte)));
-          const autres = nonComptes('dsb');
-          const texteDsb = m ? `${m.dsb.texte}${m.dsb.diviseur > 1 ? ` ÷ ${m.dsb.diviseur}` : ''}` : '';
-          poserValeur(dsb, texteDsb, m && (m.dsb.detail.length || m.dsb.diviseur > 1),
-            m && detail(`Écrit : ${auNm(l.sort.dsb, 'dsb')}`, m.dsb.detail, [
-              ...(m.dsb.diviseur > 1 ? [`Posture ${m.posture?.nom} : dégâts infligés ÷ ${m.dsb.diviseur}, avant l’armure`] : []),
-              // le sort préparé : à la posture du moment de sa préparation (décision R115)
-              ...(m.prepare ? [`Sort préparé, figé à sa préparation (décisions R115, R179) : posture ${m.posture?.nom ?? 'aucune'}, ${m.prepareModeHyper
-                ? `préparé en ${m.prepareModeHyper}` : 'préparé hors Mode Hyper (rien du Mode Hyper du lancer)'}`] : []),
-              ...autres, ...m.rappels.map((r) => `${r.nom} : ${r.texte}`),
-            ]), m && (m.dsb.detail.length || m.dsb.diviseur > 1 || autres.length || m.rappels.length || m.prepare));
-          marquePrepare.hidden = !m?.prepare;
-          infobulle(marquePrepare, m?.prepare ? `Sort préparé, figé à sa préparation : posture ${m.posture?.nom ?? 'aucune'}${m.prepareModeHyper ? ` ; préparé en ${m.prepareModeHyper}` : ''}` : '');
-          // la magie que la Symbiose désactive (« Une seule magie active ») : ses sorts grisés
-          tr.toggleAttribute('data-inactif', Boolean(m?.inactif));
-          infobulle(tr, m?.inactif ? `Posture Symbiose : la magie ${m.inactif} est désactivée` : l.enTrop ? 'Au-delà des emplacements du personnage : à retirer' : '');
-          // les effets : ceux d'un sort de protection comptent les dégâts bloqués du bâton (« Bloque N dégâts »)
-          const texteEffet = m ? m.effets.texte : auNm(l.sort?.effets, 'effets');
+          // en posture Symbiose, le sort de la magie qu'elle désactive est grisé (demande du propriétaire ; décisions R100, R111 : magieInactiveDuSort)
+          const inactive = magieInactiveDuSort(calcul.posture, l.sort);
+          attribut(tr, 'data-inactif', Boolean(inactive));
+          if (ligneEffet) attribut(ligneEffet, 'data-inactif', Boolean(inactive));
+          infobulle(tr, [l.enTrop ? 'Au-delà des emplacements du personnage : à retirer' : null,
+            inactive ? `Inutilisable : la Symbiose désactive la magie ${inactive}` : null].filter(Boolean).join('\n'));
+          const texteEffet = auNm(l.sort?.effets, 'effets');
           if (effet.textContent !== texteEffet) effet.textContent = texteEffet;
-          effet.toggleAttribute('data-calcule', Boolean(m?.effets.detail.length));
-          infobulle(effet, m?.effets.detail.length ? detail(`Écrit : ${auNm(l.sort.effets, 'effets')}`, m.effets.detail) : '');
           const bornes = bornesDuNm(regles, fiche.sorts[l.index], fiche);
           curseur.min = String(bornes.min);
           curseur.max = String(bornes.max);
@@ -1076,19 +1049,11 @@ function construireSorts() {
           infobulle(curseur, [
             `${nm.total} NM sur ce sort${nm.livre ? `, dont 1 de livre : ${nm.comptes} compté${nm.comptes > 1 ? 's' : ''} dans le décompte` : ''} ; ${calcul.nm.plafond} au plus`,
             ...(tropCompte ? [`Au plus ${calcul.nm.maxParSort} NM de niveau sur un sort (niveau − 1)${calcul.nm.mj ? `, plus les ${calcul.nm.mj} du MJ` : ''}`] : []),
-            // les NM que les dons donnent au sort préparé (décision R134) : ses valeurs se lisent à ce NM, sans rien compter dans le décompte
-            ...nmLu.detail.map((d) => `Sort préparé : ${signe(d.valeur)} NM (${d.nom}), ses valeurs se lisent à ${nmLu.total} NM ; hors du décompte`),
           ].join('\n'));
-          total.textContent = nmLu.total > nm.total ? `${nm.total}+${nmLu.total - nm.total}` : String(nm.total);
+          total.textContent = String(nm.total);
           total.toggleAttribute('data-hors', nm.total > calcul.nm.plafond);
         });
-        return [
-          tr,
-          // l'effet secondaire du sort, sur sa propre ligne (demande du propriétaire)
-          l.sort?.effets ? el('tr', { class: `sort-effet${l.enTrop ? ' en-trop' : ''}` }, el('td', {}), el('td', { colspan: '7' }, effet)) : null,
-          // les créatures d'un sort qui invoque, ou ce que donne l'invocation sacrifiée (décision R130)
-          ligneDInvocation(l),
-        ];
+        return [tr, ligneEffet];
       })),
   ]);
 }
@@ -1132,10 +1097,10 @@ function carteDInvocation(c, npm) {
  * portée du personnage d'abord (creaturesDuSort), et la carte de la créature choisie au NPM du sort, le « × N » de son coût (décision R129 : borné au
  * NPM accessible) ; une marionnette est la créature d'un NPM : la choisir règle le « × N », le changer la change. Sous un sort qui sacrifie une
  * invocation (sacrificeDuSort) : l'effet de la marionnette sacrifiée au NPM du sort (« Manteau noir » ; le tableau « Amélioration cadavérique » est
- * retiré, R237 (7)). Repliée au départ ; null pour un autre sort.
+ * retiré, R237 (7)). Repliée au départ ; null pour un autre sort. Dans la tuile du sort (décision R352 (4) : « La créature d'un sort d'invocation se
+ * choisit dans la tuile » ; la logique de R130 est inchangée).
  */
-function ligneDInvocation(l) {
-  const sort = l.sort;
+function invocationDeSort(sort) {
   const invoque = sort ? creaturesDuSort(regles, fiche, sort) : null;
   const sacrifice = sort && !invoque ? sacrificeDuSort(regles, sort.id) : null;
   if (!invoque && !sacrifice) return null;
@@ -1206,89 +1171,290 @@ function ligneDInvocation(l) {
         : [carteDInvocation(c, c.npm ?? npm)]));
     });
   }
-  return el('tr', { class: `sort-invocations${l.enTrop ? ' en-trop' : ''}` }, el('td', {}),
-    el('td', { colspan: '7' }, el('details', { class: 'invocations' }, el('summary', {}, resume), contenu)));
+  return el('details', { class: 'invocations' }, el('summary', {}, resume), contenu);
 }
 
-// ------------------------------------------------------------------ sort préparé (décision R115)
+// ------------------------------------------------------------------ sort chargé (décision R115)
 /**
- * Le sort préparé (décision R115, présentation validée par le propriétaire le 2026-10-18 : « un bloc « Sort préparé » avec « Préparation » ou « Chargement »,
- * un seul sort d'attaque de niveau 1 ou 2, le jet de magie (le D100), la posture du moment enregistrée, « Lâcher le sort » ») : caché sans l'un de ces dons
- * (donDePreparation) ; l'aide dit qu'il n'y en a qu'un, pour tout type d'attaque (décision R136), perdu en Symbiose d'une autre magie (R135 :
- * sortsApresLaSymbiose, à chaque rafraîchissement) ; la liste ne propose que les sorts de la fiche que le don autorise (sortsAPreparer). Choisir un sort le prépare à la posture cochée à
- * cet instant, qu'on voit à côté (avec le Mode Hyper ou le Mode Hyper 100 % de cet instant, décision R172) ; le jet de magie se note ensuite (« si réussi » : il peut rester vide) ; « Lâcher le sort » remet tout à zéro. Ses dégâts,
- * dans le tableau des sorts, se calculent à la posture enregistrée (sortDuMoment).
+ * Le sort chargé (décision R115, présentation validée par le propriétaire le 2026-10-18 : « un bloc « Sort préparé » avec « Préparation » ou « Chargement »,
+ * un seul sort d'attaque de niveau 1 ou 2, le jet de magie (le D100), la posture du moment enregistrée, « Lâcher le sort » ») : en haut de l'onglet Sorts, sur
+ * une ligne (le nom du sort, la posture notée, le jet D100, « Lâcher »), seulement quand un sort est chargé (sortPrepare : le don, donDePreparation, le
+ * permet) ; ce qu'on charge se choisit par « Charger » sur la tuile du sort (construireTuilesDeSorts). Un seul sort à la fois, pour tout type d'attaque
+ * (décision R136), perdu en Symbiose d'une autre magie (R135 : sortsApresLaSymbiose, à chaque rafraîchissement). Charger le prépare à la posture cochée à
+ * cet instant, qu'on voit à côté (avec le Mode Hyper ou le Mode Hyper 100 % de cet instant, décision R172) ; le jet de magie se note ensuite (« si réussi » : il
+ * peut rester vide) ; « Lâcher » remet tout à zéro. Sous la ligne : la plage de réussite critique figée à la préparation (décision R182 (4)), sans verdict sur
+ * le jet noté. Ses dégâts, dans la tuile, se calculent à la posture enregistrée (sortDuMoment).
  */
 function construireSortPrepare() {
   const don = donDePreparation(regles, fiche);
-  $('sort-prepare-bloc').hidden = !don;
+  const prepare = don ? sortPrepare(regles, fiche) : null;
+  $('sort-prepare-bloc').hidden = !prepare;
   // la plage de réussite critique figée à la préparation (décision R182 (4) : « Réussite critique : 1 à N (figée à la préparation) », sans verdict sur
   // le jet noté ; une fiche d'avant, sans plage notée, n'a pas la ligne)
-  const critique = don ? texteDuCritiquePrepare(sortPrepare(regles, fiche)) : null;
+  const critique = prepare ? texteDuCritiquePrepare(prepare) : null;
   const ligneCritique = $('sort-prepare-critique');
   if (ligneCritique.textContent !== (critique ?? '')) ligneCritique.textContent = critique ?? '';
   ligneCritique.hidden = !critique;
-  if (!don) {
-    reconstruire($('sort-prepare'), '', () => []);
-    return;
-  }
-  const noms = don.dons.map((x) => `« ${x.don.nom} » (${x.classe.nom})`).join(' et ');
-  const aide = $('sort-prepare-aide');
-  // un seul sort préparé à la fois, pour n'importe quel type d'attaque (décision R136 : « Un seul sort préparé à la fois. Il comptera juste pour n'importe
-  // quel type d'attaque »), même avec les deux dons ; perdu en Symbiose avec une autre magie que la sienne (décision R135)
-  const texteAide = `${noms} : ${don.dons.map((x) => x.don.effet).join(' ')} Un seul sort préparé à la fois, utilisable pour n’importe quel type `
-    + 'd’attaque, de contact ou à distance ; en posture Symbiose avec une autre magie que la sienne, il est perdu ; « Fin de combat » le lâche.';
-  if (aide.textContent !== texteAide) aide.textContent = texteAide;
-  const choix = sortsAPreparer(regles, fiche, don);
-  const cle = JSON.stringify([choix.map((x) => x.sort.id), don.dons.map((x) => x.don.id)]);
-  reconstruire($('sort-prepare'), cle, () => {
-    const couleurDe = (s) => trouver(regles.magies, s?.magie_id);
-    const liste = el('select', {
-      'aria-label': 'Sort préparé', disabled: !choix.length,
-      onchange: (ev) => { fiche.sorts = sortsApresPreparation(regles, fiche, ev.target.value || null); changer(); },
-    }, el('option', { value: '', class: 'option-vide' }, choix.length ? '— aucun —' : `— aucun sort ${don.types.includes('attaque') ? 'd’attaque ' : ''}de NPM ${don.niveaux.join(' ou ')} dans la fiche —`),
-    choix.map((x) => {
-      const m = couleurDe(x.sort);
-      return el('option', { value: x.sort.id, class: teinteDe(m).join(' ') || null, title: infobulleDeSort(x.sort, m) }, `${x.sort.nom} (NPM ${x.sort.niveau})`);
-    }));
+  reconstruire($('sort-prepare'), JSON.stringify([prepare?.sort.id ?? null, don ? don.dons.map((x) => x.don.id) : []]), () => {
+    if (!prepare) return [];
+    const noms = don.dons.map((x) => `« ${x.don.nom} » (${x.classe.nom})`).join(' et ');
+    // un seul sort chargé à la fois, pour n'importe quel type d'attaque (décision R136 : « Un seul sort préparé à la fois. Il comptera juste pour n'importe
+    // quel type d'attaque »), même avec les deux dons ; perdu en Symbiose avec une autre magie que la sienne (décision R135)
+    const aide = `${noms} : ${don.dons.map((x) => x.don.effet).join(' ')} Un seul sort préparé à la fois, utilisable pour n’importe quel type `
+      + 'd’attaque, de contact ou à distance ; en posture Symbiose avec une autre magie que la sienne, il est perdu ; « Fin de combat » le lâche.';
+    const etiquette = el('span', { class: 'sort-prepare__etiquette', tabindex: '0', title: aide }, 'Sort chargé');
+    const nomDuSort = el('strong', { class: 'sort-prepare__nom' });
     const jet = el('input', {
       type: 'number', min: String(jetDuSortPrepare(regles).min), max: String(jetDuSortPrepare(regles).max), step: '1', inputmode: 'numeric', class: 'sort-prepare__jet',
-      'aria-label': 'Jet de magie du sort préparé (D100, facultatif)', placeholder: 'D100',
+      'aria-label': 'Jet de magie du sort chargé (D100, facultatif)', placeholder: 'D100',
       onchange: (ev) => { fiche.sorts = sortsApresLeJet(regles, fiche, ev.target.value); changer(); },
     });
     const posture = el('output', { class: 'sort-prepare__posture', 'aria-live': 'polite' });
-    const lacher = el('button', { type: 'button', class: 'retirer sort-prepare__lacher', onclick: () => { fiche.sorts = sortsApresPreparation(regles, fiche, null); changer(); } }, 'Lâcher le sort');
+    const lacher = el('button', { type: 'button', class: 'retirer sort-prepare__lacher', onclick: () => { fiche.sorts = sortsApresPreparation(regles, fiche, null); changer(); } }, 'Lâcher');
     synchro(() => {
       const p = sortPrepare(regles, fiche);
-      poser(liste, p?.sort.id ?? '');
-      // la couleur de la magie du sort, celle de la posture (comme le tableau des sorts et les cases des postures), posées seulement quand elles changent
-      const m = couleurDe(p?.sort);
-      attribut(liste, 'data-couleur', Boolean(m));
-      poserTeinte(liste, teinteDe(m));
-      jet.disabled = !p;
-      if (document.activeElement !== jet) poser(jet, p?.jet ?? '');
+      if (!p) return;
+      // la couleur de la magie du sort, celle de la posture (comme les tuiles des sorts et les cases des postures), posées seulement quand elles changent
+      const m = trouver(regles.magies, p.sort.magie_id);
+      if (nomDuSort.textContent !== p.sort.nom) nomDuSort.textContent = p.sort.nom;
+      attribut(nomDuSort, 'data-couleur', Boolean(m));
+      poserTeinte(nomDuSort, teinteDe(m));
+      if (document.activeElement !== jet) poser(jet, p.jet ?? '');
       // préparé en Mode Hyper ou au Mode Hyper 100 % (décision R172) : dit à côté de la posture, gardé jusqu'au lancer
       // (au 100 %, la posture cochée ne compte pas : toutes les postures)
-      const texte = !p ? '—' : p.cent ? 'Mode Hyper 100 % (toutes les postures)' : `${p.posture?.nom ?? 'aucune'}${p.hyper ? ' · Mode Hyper' : ''}`;
+      const texte = p.cent ? 'Mode Hyper 100 % (toutes les postures)' : `${p.posture?.nom ?? 'aucune'}${p.hyper ? ' · Mode Hyper' : ''}`;
       if (posture.textContent !== texte) posture.textContent = texte;
       // la couleur suit le texte : celle du Mode Hyper 100 % (regles.mode_hyper.cent, comme sa case), sinon celle de la posture de préparation
-      const couleur = p?.cent ? regles.mode_hyper?.cent : p?.posture;
+      const couleur = p.cent ? regles.mode_hyper?.cent : p.posture;
       attribut(posture, 'data-couleur', Boolean(couleur));
       poserTeinte(posture, teinteDe(couleur));
       // ce qui est figé à la préparation (décisions R115, R172, R179 : « le sort préparé est comme "figé" à un instant T près à être lancé plus tard »)
-      infobulle(posture, p ? `Le sort préparé est figé à sa préparation jusqu’à son lancer, « Lâcher le sort » ou « Fin de combat » (décisions R115, R179) : ${p.cent
+      infobulle(posture, `Le sort préparé est figé à sa préparation jusqu’à son lancer, « Lâcher » ou « Fin de combat » (décisions R115, R179) : ${p.cent
         ? 'préparé au Mode Hyper 100 %, il garde le cumul des postures, le +10, le bonus du Mode Hyper et son dé de race, même après leur fin'
         : p.hyper ? 'sa posture ; préparé en Mode Hyper, il garde le bonus du Mode Hyper et son dé de race, même après sa fin, sans le +10 ni le cumul du 100 %'
-          : 'sa posture ; préparé hors Mode Hyper, il ne reçoit rien du Mode Hyper du lancer'}. Le coût et les résistances sont ceux du moment.` : '');
-      lacher.disabled = !p;
+          : 'sa posture ; préparé hors Mode Hyper, il ne reçoit rien du Mode Hyper du lancer'}. Le coût et les résistances sont ceux du moment.`);
     });
     return [
-      el('label', { class: 'fiche-champ sort-prepare__sort' }, el('span', {}, 'Sort'), listeDeChoix(liste, { cle: 'sort-prepare' })),
-      el('label', { class: 'fiche-champ' }, el('span', {}, 'Jet de magie (D100)'), jet),
-      el('span', { class: 'fiche-champ' }, el('span', {}, 'Posture à la préparation'), posture),
+      etiquette, nomDuSort,
+      el('span', { class: 'sort-prepare__champ' }, el('span', { class: 'muted' }, 'Posture notée'), posture),
+      el('label', { class: 'sort-prepare__champ' }, el('span', { class: 'muted' }, 'Jet de magie (D100)'), jet),
       lacher,
     ];
   });
+}
+
+// ------------------------------------------------------------------ les tuiles de l'onglet Sorts
+/**
+ * Ce que la tuile d'un sort dit à son moment, en lignes de texte (l'infobulle) : les calculs de sortDuMoment (décision R102), ceux que « Préparer les sorts »
+ * montrait avant sur chaque case (coût réduit, portée, dégâts, effets : la valeur écrite, ce qui la change, ce qui n'est pas compté), repris tels quels.
+ * `m` : sortDuMoment ; `auNm` : la valeur écrite du sort au NM lu.
+ */
+function calculsDuSort(sort, m, auNm) {
+  const detail = (base, lignes, fin = []) => [base, ...lignes.map((x) => (x.crans || x.des ? x.nom : x.maximum ? `${x.nom} (${x.valeur})` : `${x.nom} : ${signe(x.valeur)}`)), ...fin].join('\n');
+  const nonComptes = (colonne) => (m.nonComptes ?? []).filter((x) => x.cible === colonne)
+    .map((x) => `Non compté (${RAISONS_DES_SORTS[x.raison] ?? x.raison}) : ${x.nom} ${signe(x.valeur)}`);
+  const calcule = m.cout.calcule;
+  const parUnite = m.cout.fois;
+  // (un coût qui monte à chaque unité, décision R248 : « 4 + 5 + 6 », le premier au coût écrit, chacun des suivants plus cher du pas)
+  const suite = (u) => Array.from({ length: u.n }, (_, i) => u.base + u.progressif.pas * i).join(' + ');
+  const ecrit = parUnite && parUnite.n > 1 && parUnite.progressif
+    ? `Coût écrit : ${suite(parUnite)} (${parUnite.unite}) = ${parUnite.progressif.total}${m.cout.detail.length ? ', réduit ensuite' : ''}`
+    : parUnite && parUnite.n > 1
+      ? `Coût écrit : ${parUnite.base} × ${parUnite.n} (${parUnite.unite}) = ${parUnite.base * parUnite.n}${m.cout.detail.length ? ', réduit ensuite' : ''}${parUnite.economeAuNpm ? ` ; Économe : le NPM de la créature (${parUnite.n})` : ''}`
+      : `Coût écrit : ${auNm(sort.cout, 'cout')}`;
+  const sections = [
+    detail(calcule ? `${calcule.pourcent} % du chakra maximum (${calcule.chakra}) : ${calcule.valeur}${(calcule.chakra * calcule.pourcent) % 100 ? ', arrondi à l\'inférieur' : ''}` : ecrit,
+      m.cout.detail, [
+        m.cout.modeHyper ? 'Mode Hyper : les sorts coûtent 0 chakra (décision R18)' : 'Jamais moins de 1',
+        ...(m.cout.corruption ? [detail(`Avec la corruption : ${m.cout.corruption.valeur}`, m.cout.corruption.detail, ['Jamais moins de 1'])] : []),
+        ...nonComptes('cout'),
+      ]),
+    detail(`Portée écrite : ${auNm(sort.portee, 'portee')}`, m.portee.detail, nonComptes('portee')),
+    detail(`D/S écrit : ${auNm(sort.dsb, 'dsb')}`, m.dsb.detail, [
+      ...(m.dsb.diviseur > 1 ? [`Posture ${m.posture?.nom} : dégâts infligés ÷ ${m.dsb.diviseur}, avant l’armure`] : []),
+      // le sort préparé : à la posture du moment de sa préparation (décision R115)
+      ...(m.prepare ? [`Sort préparé, figé à sa préparation (décisions R115, R179) : posture ${m.posture?.nom ?? 'aucune'}, ${m.prepareModeHyper
+        ? `préparé en ${m.prepareModeHyper}` : 'préparé hors Mode Hyper (rien du Mode Hyper du lancer)'}`] : []),
+      ...nonComptes('dsb'), ...m.rappels.map((r) => `${r.nom} : ${r.texte}`),
+    ]),
+    ...(m.effets.detail.length ? [detail(`Effets écrits : ${auNm(sort.effets, 'effets')}`, m.effets.detail)] : []),
+  ];
+  return sections;
+}
+
+/**
+ * La tuile d'un sort choisi (demande du propriétaire) : la bande de la couleur de sa magie, son nom et ses badges (chargé, IC…, ★ de la remarque), son effet en
+ * gros (les dégâts, soins ou barrière chiffrés, sinon sa description sur deux lignes), portée et zone, le réglage du coût par unité quand le sort en a un
+ * (décision R129 : multiplicateurDuCout, `foisDesSorts`), puis « Lancer » (le coût en pastille, retiré du chakra actuel du bandeau ; grisé quand il ne le couvre
+ * pas), « Échec » (la moitié du coût, arrondie à l'inférieur) et « Charger » (seulement pour ce que le don de préparation autorise : sortsChargeables, R115).
+ * Rien n'y est modifiable que le réglage du coût. Survol de la tuile ou focus sur « Lancer » : l'infobulle (description, valeurs calculées, mots-clés).
+ */
+function tuileDeSort(sort, chargeable) {
+  const magie = trouver(regles.magies, sort.magie_id);
+  const multiplicateur = multiplicateurDuCout(sort);
+  const nom = el('strong', { class: 'sort-tuile__nom' }, sort.nom);
+  const badges = el('span', { class: 'sort-tuile__badges' });
+  const effet = el('p', { class: 'sort-tuile__effet' });
+  const portee = el('span', {});
+  const zone = el('span', {});
+  const pastille = el('span', { class: 'sort-tuile__cout' });
+  let courant = { cout: null, secondaire: sort.cout_secondaire ?? null, corruption: null };
+  // la case de la décision R354 : un sort de la Corruption se lance « avec corruption » (2 × le coût en corruption, R102) ou sans ; réglage du moment, non enregistré
+  const caseCorruption = el('input', { type: 'checkbox', onchange: () => rafraichir() });
+  const avecCorruption = el('label', { class: 'sort-tuile__corruption', hidden: true }, caseCorruption, ' avec corruption');
+  const libre = () => reglagesLibres.get(sort.id) ?? 0;
+  // un geste (décision R352) : « Lancer » retire le coût, « Échec » sa moitié (fiche-tuiles-sorts.mjs#gesteDuSort), du chakra actuel du bandeau (le champ enregistré
+  // `chakra_actuel`, par le chemin des boutons + et −), et pour « Lancer » les coûts annexes (âmes, Sang, santé) chacun de sa jauge ; la ligne aria-live dit ce qui a été dépensé
+  const geste = (action) => () => {
+    if (sortsVerrouilles(fiche, peutEcrire) || !(fiche.sorts ?? []).some((l) => l?.sort_id === sort.id)) return;
+    const avant = chakraActuelDe(regles, fiche);
+    const d = gesteDuSort(regles, fiche, {
+      action, cout: courant.cout, libre: libre(), secondaire: courant.secondaire, corruption: courant.corruption, avecCorruption: caseCorruption.checked && !avecCorruption.hidden,
+    });
+    if (!d.permis) return;
+    Object.assign(fiche, d.ecriture);
+    const sansJauge = d.annexes.filter((a) => !a.champ).map((a) => `${a.quantite || 'X'} ${a.jauge}`).join(', ');
+    const phrase = phraseDeDepense({
+      nom: sort.nom, action, retrait: d.chakra, avant, apres: chakraActuelDe(regles, fiche), corruption: d.corruption,
+      annexes: d.annexes.filter((a) => a.champ && a.quantite > 0).map((a) => `${a.quantite} ${a.jauge === 'sante' ? 'santé' : a.jauge === 'ames' ? 'âmes' : 'Sang'}`),
+      secondaire: sansJauge || (action === 'echec' ? courant.secondaire : null),
+    });
+    changer();
+    $('sorts-annonce').textContent = phrase;
+  };
+  const lancer = el('button', { type: 'button', class: 'sort-tuile__lancer', onclick: geste('lancer') }, 'Lancer', pastille);
+  const echec = el('button', { type: 'button', class: 'sort-tuile__echec', onclick: geste('echec') }, 'Échec');
+  const charger = chargeable ? el('button', {
+    type: 'button', class: 'sort-tuile__charger',
+    onclick: () => {
+      if (sortsVerrouilles(fiche, peutEcrire) || sortPrepare(regles, fiche)?.sort.id === sort.id) return;
+      fiche.sorts = sortsApresPreparation(regles, fiche, sort.id);
+      changer();
+    },
+  }, 'Charger') : null;
+  // le coût par unité (décision R129 : le NPM de la créature invoquée, les dégâts en plus, les tailles, les personnes…) : le seul paramètre que les règles donnent ;
+  // un réglage du moment, jamais enregistré, borné par bornesDuMultiplicateur
+  const fois = multiplicateur ? el('output', { class: 'sort-tuile__fois' }) : null;
+  const regler = (pas) => () => {
+    const bornes = bornesDuMultiplicateur(regles, fiche, sort);
+    if (!bornes) return;
+    foisDesSorts.set(sort.id, Math.min(bornes.max, Math.max(bornes.min, (foisDesSorts.get(sort.id) ?? 1) + pas)));
+    rafraichir();
+  };
+  const moins = multiplicateur ? el('button', { type: 'button', class: 'ajuster', 'aria-label': `${sort.nom} : un de moins (${multiplicateur.unite})`, onclick: regler(-1) }, '−') : null;
+  const plus = multiplicateur ? el('button', { type: 'button', class: 'ajuster', 'aria-label': `${sort.nom} : un de plus (${multiplicateur.unite})`, onclick: regler(1) }, '+') : null;
+  const parametreDeFois = multiplicateur ? [el('span', { class: 'muted' }, '×'), moins, fois, plus] : null;
+  // le réglage libre (décision R352) : un coût variable sans paramètre connu (« X », « N/A »), réglé à la main ; montré seulement quand le coût en a besoin
+  const libreSortie = el('output', { class: 'sort-tuile__fois' });
+  const regleLibre = (pas) => () => { reglagesLibres.set(sort.id, Math.max(0, libre() + pas)); rafraichir(); };
+  const libreMoins = el('button', { type: 'button', class: 'ajuster', 'aria-label': `${sort.nom} : un de moins (coût variable)`, onclick: regleLibre(-1) }, '−');
+  const librePlus = el('button', { type: 'button', class: 'ajuster', 'aria-label': `${sort.nom} : un de plus (coût variable)`, onclick: regleLibre(1) }, '+');
+  const libreEtiquette = el('span', { class: 'muted' }, 'X');
+  const parametreLibre = el('span', { class: 'sort-tuile__parametre', hidden: true }, libreEtiquette, libreMoins, libreSortie, librePlus);
+  const parametre = parametreDeFois ? el('span', { class: 'sort-tuile__parametre' }, ...parametreDeFois) : parametreLibre;
+  const invocation = invocationDeSort(sort);
+  const remarque = sort.remarque
+    ? el('span', { class: 'sort-remarque', tabindex: '0', role: 'img', 'aria-label': `Remarque : ${sort.remarque}`, title: sort.remarque }, '★') : null;
+  const carte = el('div', { class: ['sort-tuile', ...teinteDe(magie)].join(' '), role: 'group', 'aria-label': sort.nom, tabindex: '0', dataset: magie ? { couleur: '' } : {} },
+    el('div', { class: 'sort-tuile__corps' },
+      el('p', { class: 'sort-tuile__tete' }, nom, badges, remarque),
+      effet,
+      el('p', { class: 'sort-tuile__infos' }, el('span', {}, 'Portée '), portee, el('span', { class: 'muted' }, ' · '), el('span', {}, 'Zone '), zone, parametre)),
+    invocation ? el('div', { class: 'sort-tuile__invocation' }, invocation) : null,
+    el('div', { class: 'sort-tuile__actions' }, avecCorruption, lancer, echec, charger));
+  synchro(() => {
+    const index = (fiche.sorts ?? []).findIndex((l) => l?.sort_id === sort.id);
+    const ligne = fiche.sorts?.[index];
+    if (!ligne) return;
+    // le NM auquel les valeurs se lisent : celui du curseur, plus ceux que les dons donnent au sort préparé (« À l'aise », décision R134 ; au plus 3)
+    const nmLu = nmDuMoment(regles, fiche, ligne, calcul.contexteSorts);
+    const auNm = (brut, champ) => valeurAuNm(brut, sort.bonus ?? [], champ, nmLu.total) ?? '';
+    const m = sortDuMoment(regles, fiche, sort, {
+      cout: auNm(sort.cout, 'cout'), portee: auNm(sort.portee, 'portee'), dsb: auNm(sort.dsb, 'dsb'), effets: auNm(sort.effets, 'effets'),
+    }, calcul.contexteSorts, { fois: foisDesSorts.get(sort.id) ?? 1 });
+    // le coût que le moteur calcule pour la configuration courante (réductions, Mode Hyper, coût par unité) : celui de la pastille et du retrait
+    courant = { cout: coutDuMoment(m.cout), secondaire: sort.cout_secondaire ?? null, corruption: m.cout.corruption };
+    const chakra = chakraActuelDe(regles, fiche);
+    // le coût variable sans paramètre connu : un réglage libre (sauf le « × N » que les règles donnent)
+    const reglage = reglageLibre(courant.cout, coutsAnnexes(courant.secondaire), { multiplicateur: Boolean(multiplicateur) });
+    if (!multiplicateur) {
+      parametreLibre.hidden = !reglage;
+      libreEtiquette.textContent = reglage === 'annexe' ? 'X ' : 'X chakra ';
+      if (libreSortie.textContent !== String(libre())) libreSortie.textContent = String(libre());
+    }
+    // la case « avec corruption » : seulement un sort de la Corruption dont le moteur donne le coût en corruption (R354)
+    avecCorruption.hidden = !m.cout.corruption;
+    const parCorruption = Boolean(m.cout.corruption) && caseCorruption.checked;
+    const charge = sortPrepare(regles, fiche)?.sort.id === sort.id;
+    const texteDeCout = m.cout.corruption ? `${m.cout.texte} (ou ${m.cout.corruption.valeur} corruption)` : m.cout.texte;
+    const texteDePastille = parCorruption ? `${m.cout.corruption.valeur} corruption` : reglage === 'chakra' ? String(libre()) : m.cout.texte;
+    if (pastille.textContent !== texteDePastille) pastille.textContent = texteDePastille;
+    const essai = (action) => gesteDuSort(regles, fiche, {
+      action, cout: courant.cout, libre: libre(), secondaire: courant.secondaire, corruption: courant.corruption, avecCorruption: parCorruption,
+    }).permis;
+    const manque = !essai('lancer');
+    const verrou = sortsVerrouilles(fiche, peutEcrire); // R361 : prétiré en lecture seule, sorts verrouillés
+    attribut(lancer, 'aria-disabled', manque || verrou ? 'true' : null);
+    // « Échec » grisé quand le chakra actuel est inférieur à la moitié du coût (décision R352)
+    echec.disabled = verrou || !essai('echec');
+    attribut(carte, 'data-charge', charge);
+    attribut(carte, 'data-inactif', Boolean(m.inactif));
+    if (charger) {
+      const texte = charge ? 'Chargé' : 'Charger';
+      if (charger.textContent !== texte) charger.textContent = texte;
+      attribut(charger, 'aria-disabled', charge || verrou ? 'true' : null);
+    }
+    // les badges : chargé, puis les modes atteints au NM (IC, imparable, inesquivable : modesAuNm)
+    const modes = modesAuNm(sort.modes, sort.bonus ?? [], nmLu.total).filter((x) => x.atteint);
+    const cleDesBadges = JSON.stringify([charge, modes.map((x) => x.texte)]);
+    if (badges.dataset.cle !== cleDesBadges) {
+      badges.dataset.cle = cleDesBadges;
+      badges.replaceChildren(...[charge ? el('span', { class: 'sort-tuile__badge sort-tuile__badge--charge' }, 'chargé') : null,
+        ...modes.map((x) => el('span', { class: 'sort-tuile__badge', dataset: { mode: x.mode ?? 'autre' } }, x.texte))].filter(Boolean));
+    }
+    // l'effet en gros : les dégâts, soins ou barrière chiffrés ; sans eux, la description (effets, sinon remarque) sur deux lignes
+    const texteDsb = m.dsb.texte ? `${m.dsb.texte}${m.dsb.diviseur > 1 ? ` ÷ ${m.dsb.diviseur}` : ''}` : '';
+    const chiffre = m.dsb.lu || /\d/.test(texteDsb);
+    const description = m.effets.texte || sort.remarque || '';
+    const gros = chiffre ? texteDsb : description;
+    if (effet.textContent !== gros) effet.textContent = gros;
+    attribut(effet, 'data-description', !chiffre);
+    if (portee.textContent !== (m.portee.texte || '—')) portee.textContent = m.portee.texte || '—';
+    const texteDeZone = auNm(sort.zone, 'zone') || '—';
+    if (zone.textContent !== texteDeZone) zone.textContent = texteDeZone;
+    if (fois) {
+      const bornes = bornesDuMultiplicateur(regles, fiche, sort);
+      const n = m.cout.fois?.n ?? foisDesSorts.get(sort.id) ?? 1;
+      if (fois.textContent !== String(n)) fois.textContent = String(n);
+      attribut(moins, 'aria-disabled', bornes && n <= bornes.min ? 'true' : null);
+      attribut(plus, 'aria-disabled', bornes && n >= bornes.max ? 'true' : null);
+    }
+    // l'infobulle de la tuile, aussi sur « Lancer » (le focus du clavier : components/Infobulles.astro lit le focus de l'élément même)
+    const mc = magie ? typeDeDegatsAffiche(regles, magie.id, magie.nom) : null;
+    const specialisation = sort.specialisation_id ? (magie?.specialisations ?? []).find((x) => x.id === sort.specialisation_id) : null;
+    const texte = [
+      `${sort.nom}${magie ? ` (${magie.nom}, NPM ${sort.niveau}${specialisation ? ` · ${nomDeSpecialisation(specialisation.nom)}` : ''})` : ''}`,
+      ...(description ? [`Description : ${description}`] : []),
+      ...(sort.remarque && sort.remarque !== description ? [`Remarque : ${sort.remarque}`] : []),
+      ...(manque ? [`Chakra insuffisant : ${texteDeCout} demandé, ${chakra} actuel`] : []),
+      `Coût : ${texteDeCout}${sort.cout_secondaire ? ` + ${sort.cout_secondaire}` : ''}`,
+      ...calculsDuSort(sort, m, auNm),
+      ...(mc?.motCle && mc.infobulle ? ['Mot-clé', mc.infobulle.replace('\n', ' : ')] : []),
+    ].join('\n');
+    infobulle(carte, texte);
+    infobulle(lancer, texte);
+  });
+  return el('li', { class: 'sort-tuiles__tuile' }, carte);
+}
+
+/** L'onglet Sorts : une tuile par sort choisi dans « Préparer les sorts » (sortsDesTuiles), reconstruites quand les sorts ou ceux que le don permet de charger changent. */
+function construireTuilesDeSorts() {
+  const tuiles = sortsDesTuiles(regles, fiche);
+  const chargeables = sortsChargeables(regles, fiche);
+  $('sorts-vide').hidden = tuiles.length > 0;
+  // (les créatures que le personnage peut invoquer changent avec ses magies et son niveau : elles sont dans la tuile du sort qui invoque)
+  const cle = JSON.stringify([tuiles.map((x) => x.sort.id), [...chargeables], tuiles.map((x) => creaturesDuSort(regles, fiche, x.sort)?.miennes.map((c) => c.id) ?? null)]);
+  reconstruire($('sorts-tuiles'), cle, () => tuiles.map((x) => tuileDeSort(x.sort, chargeables.has(x.sort.id))));
 }
 
 // ------------------------------------------------------------------ entraînement (décision R104)
@@ -1297,7 +1463,7 @@ function construireSortPrepare() {
  * "entrainement compétence : une compétence donnée avec un slider de 0 à 10, qui s'ajoute aux Aquis. […] Soit par un livre de compétence et lister le
  * sort associé (et du coup déplacer la case [livre] du sort, sans changer le calcul. Soit un texte libre pour les "dons évènementiels". ») : une ligne
  * par compétence entraînée (curseur de 0 à entrainement.bonus_max_pct), par livre lu (un livre par sort, fiche.livres_sorts : décision R169) et par
- * texte ; trois boutons en ajoutent. Dans son onglet « Entraînement » de la zone IV, à côté de « Choix » (demande du propriétaire du 2026-10-29).
+ * texte ; trois boutons en ajoutent. Dans son cadre « Entraînement » de l'onglet « Progression », à côté de « Choix » (demande du propriétaire du 2026-10-29).
  */
 function construireEntrainement() {
   const e = entrainementDe(regles, fiche);
@@ -1409,10 +1575,10 @@ function construireEntrainement() {
 }
 
 /**
- * Les bonus d'acquis « X ou Y » des dons débloqués (décision R104 : « un texte à choix devient un choix du tiroir ») : une liste par choix, la
+ * Les bonus d'acquis « X ou Y » des dons débloqués (décision R104 : « un texte à choix devient un choix de la liste des choix ») : une liste par choix, la
  * compétence retenue (personnage_acquis_choix) ; « pour les compétences d'arme » (R120) : une des quatre ; « choisir 2 sur les 3 » (R121) : une liste par
  * compétence, chacune sans celles que les autres ont prises ; « à répartir au choix » : les compétences et leurs points ; un choix à faire est surligné et
- * dans le tiroir des choix.
+ * dans la liste des choix à faire.
  */
 /** Pourquoi un bonus d'acquis écrit dans un don ou l'armure n'est pas compté (lib/acquis-texte.mjs, décision R104 ; questions de docs/sql/a-valider.md). */
 const RAISONS_DE_L_ACQUIS = {
@@ -1642,7 +1808,7 @@ function rendreLeFocusDesActions(place) {
 }
 
 /**
- * Les actions utilisables, juste sous la ceinture (décision R173 : actionsDeLaFiche), et le bouton « Fin de combat » (finDeCombat : les compteurs par
+ * Les actions utilisables, dans le sous-onglet « Actions » (avant la refonte du 2026-12-05 : sous la ceinture ; décision R173 : actionsDeLaFiche), et le bouton « Fin de combat » (finDeCombat : les compteurs par
  * combat remis au maximum ; ceux par jour, semaine… ne remontent qu'à la main ; le sort préparé lâché, R179), montré quand une action a un compteur par
  * combat ou qu'un sort est préparé (finDeCombatMontree).
  */
@@ -1672,6 +1838,16 @@ function finirLeCombat() {
  */
 function construirePassifs() {
   const p = passifsDeLaFiche(regles, fiche);
+  // « Posture actuelle », en tête (demande du propriétaire) : les effets de la posture du moment, ou le cumul des avantages de toutes les postures au
+  // Mode Hyper 100 % (postureDuMoment, décision R172) ; les inconvénients en rouge
+  const pm = calcul.posture;
+  reconstruire($('posture-actuelle'), JSON.stringify(pm ? [pm.libelle, pm.lignes.map((l) => [l.texte, l.inconvenient])] : null), () => [
+    el('li', { class: 'don' },
+      el('span', { class: 'don__tete' }, el('strong', { class: 'don__nom' }, 'Posture actuelle'), pm ? el('span', { class: 'don__source' }, pm.cent ? 'Mode Hyper 100 % : toutes les postures' : pm.posture.nom) : null),
+      pm ? el('ul', { class: 'posture-carte__effets' }, pm.lignes.map((l) => el('li', { class: l.inconvenient ? 'est-inconvenient' : 'est-avantage' },
+        el('span', { class: 'visuellement-cache' }, l.inconvenient ? 'Inconvénient : ' : 'Avantage : '), l.texte)))
+        : el('span', { class: 'don__texte' }, 'Aucune posture choisie.')),
+  ]);
   reconstruire($('dons-race'), JSON.stringify([fiche.race_id, fiche.ethnie_id, p.race.map((x) => x.nom)]), () => {
     if (!fiche.race_id) return el('li', { class: 'fiche-aide' }, 'Choisissez une race : ses dons apparaîtront ici.');
     return [
@@ -1689,7 +1865,7 @@ function construirePassifs() {
         ? el('ul', { class: 'dons-liste' }, c.dons.map((d) => elementDeDon({
           niveau: d.niveau, nom: d.nom, type: d.type, precision: d.precision, obtenu: d.obtenu ?? null,
           ...(d.origine === 'don_obtenu' ? { source: d.source, teinte: d.teinte } : {}), texte: d.texte, aide: [aideDuDon(d.don), aideDeChakra(d)].filter(Boolean).join(' ') || null })))
-        : el('p', { class: 'fiche-aide' }, 'Pas encore de don passif à ce niveau de classe (ses actions sont sous la ceinture).')))));
+        : el('p', { class: 'fiche-aide' }, 'Pas encore de don passif à ce niveau de classe (ses actions sont dans l’onglet « Actions »).')))));
   const cleEquipement = JSON.stringify(p.equipement.map((x) => [x.nom, x.source, x.texte, x.maudit, x.aide, x.teinte?.classe ?? null]));
   reconstruire($('passifs-equipement'), cleEquipement, () => (p.equipement.length
     ? p.equipement.map((x) => elementDeDon({ nom: x.nom, source: x.source, texte: texteMaudit(x), aide: x.aide, teinte: x.teinte }))
@@ -1856,10 +2032,9 @@ function construirePostures() {
           fiche.posture_id = fiche.posture_id === p.id ? null : p.id;
           changer();
         },
-      }, el('span', { class: 'posture-carte__nom' }, p.nom), el('ul', { class: 'posture-carte__effets' }, p.effets.map((e, i) => {
-        const inconvenient = (p.inconvenients ?? []).includes(i + 1);
-        return el('li', { class: inconvenient ? 'est-inconvenient' : 'est-avantage' }, el('span', { class: 'visuellement-cache' }, inconvenient ? 'Inconvénient : ' : 'Avantage : '), e);
-      })));
+      }, el('span', { class: 'posture-carte__nom' }, p.nom));
+      // les effets ne sont lus qu'en infobulle (demande du propriétaire) : « Avantage » ou « Inconvénient » devant chacun
+      bouton.title = p.effets.map((e, i) => `${(p.inconvenients ?? []).includes(i + 1) ? 'Inconvénient' : 'Avantage'} : ${e}`).join('\n');
       synchro(() => bouton.setAttribute('aria-pressed', String(fiche.posture_id === p.id)));
       return bouton;
     }).concat((() => {
@@ -1923,12 +2098,12 @@ function construirePostures() {
     if (!hyper?.debloque) return [];
     // leur couleur : la classe du mode (regles.mode_hyper.classe, .cent.classe : lib/palette-css.mjs, famille `mode`), comme une posture
     const nomHyper = bascule('mode_hyper', 'Mode Hyper', hyper.niveau);
-    const carteHyper = el('div', { class: ['posture-carte', 'posture-carte--hyper', ...teinteDe(regles.mode_hyper)].join(' ') }, nomHyper,
-      el('ul', { class: 'posture-carte__effets' }, hyper.effets.map((e) => el('li', {}, e)),
-        hyper.magies.map((m) => el('li', { class: `posture-carte__magie ${m.magie.classe}` }, el('strong', {}, `${m.magie.nom} : `), m.effet)),
-        hyper.race ? el('li', { class: 'posture-carte__race' }, el('strong', {}, `${hyper.race.nom ?? 'Race'} : `), hyper.race.effet) : null,
-        // accessoire « +1 tour de Mode Hyper (100% exclu) » (décision R54)
-        hyper.toursAccessoires ? el('li', {}, el('strong', {}, 'Accessoires : '), `${signe(hyper.toursAccessoires)} tour${Math.abs(hyper.toursAccessoires) > 1 ? 's' : ''} (pas le Mode Hyper 100 %)`) : null));
+    const carteHyper = el('div', { class: ['posture-carte', 'posture-carte--hyper', ...teinteDe(regles.mode_hyper)].join(' ') }, nomHyper);
+    // ses effets (de base, de la magie, de la race, accessoire « +1 tour de Mode Hyper (100% exclu) », décision R54) ne sont lus qu'en infobulle
+    const effetsHyper = [...hyper.effets,
+      ...hyper.magies.map((m) => `${m.magie.nom} : ${m.effet}`),
+      ...(hyper.race ? [`${hyper.race.nom ?? 'Race'} : ${hyper.race.effet}`] : []),
+      ...(hyper.toursAccessoires ? [`Accessoires : ${signe(hyper.toursAccessoires)} tour${Math.abs(hyper.toursAccessoires) > 1 ? 's' : ''} (pas le Mode Hyper 100 %)`] : [])].join('\n');
     // le compteur « une fois par semaine » (décision R172 : « Oui, compteur manuel ») : consommé à l'activation, remonté à la main
     const compte = el('output', { class: 'posture-carte__compte', 'aria-live': 'polite' });
     const ajusterSemaine = (ecart) => () => {
@@ -1948,8 +2123,8 @@ function construirePostures() {
       nomHyper.setAttribute('aria-pressed', String(h.actif));
       carteHyper.toggleAttribute('data-actif', h.actif);
       nomHyper.disabled = !h.activable;
-      nomHyper.title = h.actif ? 'Mode Hyper actif : un clic le décoche (et le Mode Hyper 100 %)'
-        : h.activable ? 'Activer le Mode Hyper (une utilisation de la semaine)' : 'Plus d’utilisation cette semaine : remonter le compteur à la main';
+      infobulle(nomHyper, `${effetsHyper}\n\n${h.actif ? 'Mode Hyper actif : un clic le décoche (et le Mode Hyper 100 %)'
+        : h.activable ? 'Activer le Mode Hyper (une utilisation de la semaine)' : 'Plus d’utilisation cette semaine : remonter le compteur à la main'}`);
       semaine.hidden = !h.semaine;
       if (h.semaine) {
         const texte = `${h.semaine.restantes} / ${h.semaine.max}`;
@@ -1961,16 +2136,15 @@ function construirePostures() {
     if (!hyper.cent.debloque) return [carteHyper];
     const nomCent = bascule('mode_hyper_100', 'Mode Hyper 100 %', hyper.cent.niveau);
     const carteCent = el('div', { class: ['posture-carte', 'posture-carte--hyper', 'posture-carte--cent', ...teinteDe(regles.mode_hyper.cent)].join(' ') }, nomCent,
-      el('ul', { class: 'posture-carte__effets' }, hyper.cent.effets.map((e) => el('li', {}, e)),
-        hyper.cent.suite ? el('li', { class: 'posture-carte__suite' }, `${hyper.cent.suite.charAt(0).toUpperCase()}${hyper.cent.suite.slice(1)}`) : null),
       el('div', { class: 'posture-carte__suivi' }, boutonDeJauges('Fin du Mode Hyper 100 %', () => finDuModeHyperCent(regles, fiche, calcul.attributs))));
+    const effetsCent = [...hyper.cent.effets, ...(hyper.cent.suite ? [`${hyper.cent.suite.charAt(0).toUpperCase()}${hyper.cent.suite.slice(1)}`] : [])].join('\n');
     synchro(() => {
       const h = modeHyperDe(regles, fiche);
       nomCent.setAttribute('aria-pressed', String(h.cent.actif));
       carteCent.toggleAttribute('data-actif', h.cent.actif);
       nomCent.disabled = !h.cent.actif && !h.cent.activable;
-      nomCent.title = h.cent.actif ? 'Mode Hyper 100 % actif : un clic le décoche (sans coût ; « Fin du Mode Hyper 100 % » consomme le chakra)'
-        : h.cent.activable ? 'Activer le Mode Hyper 100 %' : 'Seulement avec le Mode Hyper actif';
+      infobulle(nomCent, `${effetsCent}\n\n${h.cent.actif ? 'Mode Hyper 100 % actif : un clic le décoche (sans coût ; « Fin du Mode Hyper 100 % » consomme le chakra)'
+        : h.cent.activable ? 'Activer le Mode Hyper 100 %' : 'Seulement avec le Mode Hyper actif'}`);
     });
     return [carteHyper, carteCent];
   });
@@ -1979,7 +2153,7 @@ function construirePostures() {
 /** La posture du moment, nommée dans un détail : « posture Offensif », ou le Mode Hyper 100 % qui les cumule toutes (décision R172). */
 const nomDeLaPosture = () => (calcul.posture?.cent ? 'Mode Hyper 100 % : toutes les postures' : `posture ${calcul.posture?.posture.nom ?? ''}`);
 
-// ------------------------------------------------------------------ les choix qui restent à faire, en tiroir (demande du propriétaire)
+// ------------------------------------------------------------------ les choix qui restent à faire, en liste (demande du propriétaire)
 /** Le choix `nature` (et de la classe `rang`) reste à faire (choixEnAttente, refait à chaque rafraîchissement) : son champ est surligné. */
 const aChoisir = (nature, rang = null) => (calcul?.attente ?? []).some((c) => c.nature === nature && (rang === null || c.rang === rang));
 
@@ -2067,31 +2241,23 @@ function construireSpecialisationsDeLIdentite() {
 }
 
 /**
- * Tant qu'il reste des choix à faire (choixEnAttente), le panneau « Choix » de la zone IV sort en tiroir en bas de l'écran, par-dessus la fiche, avec la
- * liste de ce qui manque ; il ne se range que quand la zone IV est à l'écran (son onglet « Choix » compte alors ce qui manque). « Réduire » le replie sur sa
- * poignée (le survol le rouvre), « Aller aux choix » descend à la zone IV, ouvre l'onglet et lui donne le focus (allerAuxChoix). Réduit, son corps est en
- * `display: none` (fiche.css) : le focus clavier n'y entre pas ; le focus déjà dans le corps le garde ouvert. Au clavier, on passe par « Déplier »,
- * « Aller aux choix » ou la bulle d'un choix du tiroir (bulleDeChoix) : le focus sur le choix montre sa tuile, Entrée met le focus dans la bulle (sauf
- * l'ethnie, un bouton qui ouvre son menu, sans bulle). Un choix gardé d'un calcul à l'autre garde son élément (le déclencheur de sa bulle ouverte),
- * seul son texte suit. Le tiroir rangé au défilement alors que le focus y est : le focus va sur l'onglet « Choix » (focusApresRangement).
+ * Les choix à faire (choixEnAttente) : la pastille « N choix » de l'onglet « Progression », montrée seulement s'il en reste (refonte visuelle du
+ * 2026-12-05, qui remplace le tiroir « Choix à faire » fixé en bas de l'écran, avec ses boutons « Réduire » et « Aller aux choix »), et, en tête du cadre
+ * « Choix » de cet onglet, la liste de ce qui manque, chaque choix avec sa bulle (bulleDeChoix) : le focus sur le choix montre sa tuile, Entrée met le
+ * focus dans la bulle (sauf l'ethnie, un bouton qui ouvre son menu, sans bulle). Un choix gardé d'un calcul à l'autre garde son élément (le déclencheur de
+ * sa bulle ouverte), seul son texte suit. Les champs à choisir gardent leur surlignage (`data-a-choisir`).
  */
-let zoneParametresVisible = false;
-/**
- * La zone IV est-elle à l'écran, d'après un lot d'entrées de l'IntersectionObserver ? La dernière fait foi : deux changements rapprochés (un Tab qui fait
- * remonter puis redescendre la page en quelques millisecondes) arrivent dans un même lot, du plus ancien au plus récent ; lire la première laissait le
- * tiroir sorti sur une zone IV à l'écran (arbitrage, carte blanche du propriétaire).
- */
-function zoneAEcran(entrees) {
-  return entrees[entrees.length - 1].isIntersecting;
+/** La pastille de l'onglet « Progression » pour `n` choix à faire : cachée sans choix ; `texte` « N choix », `titre` pour l'infobulle. */
+function pastilleDesChoix(n) {
+  return { hidden: n === 0, texte: n === 0 ? '' : `${n} choix`, titre: n === 0 ? '' : `${n} choix à faire` };
 }
-let tiroirReduit = false;
 function construireChoixEnAttente() {
   const attente = calcul?.attente ?? choixEnAttente(regles, fiche);
-  const panneau = $('etape-choix');
   const compte = $('choix-compte');
-  compte.hidden = attente.length === 0;
-  compte.textContent = String(attente.length);
-  compte.title = attente.length ? `${attente.length} choix à faire` : '';
+  const pastille = pastilleDesChoix(attente.length);
+  compte.hidden = pastille.hidden;
+  compte.textContent = pastille.texte;
+  compte.title = pastille.titre;
   $('choix-tete').hidden = attente.length === 0;
   $('choix-titre').textContent = attente.length > 1 ? `${attente.length} choix à faire` : 'Un choix à faire';
   const liste = $('choix-attente');
@@ -2100,11 +2266,6 @@ function construireChoixEnAttente() {
   const bulle = document.getElementById('bulle-choix');
   const auClavier = bulleAuClavier && bulle && !bulle.hidden && bulle.contains(document.activeElement) ? bulle.dataset.choix : null;
   const champ = auClavier ? [...bulle.querySelectorAll(CHAMPS_DE_TUILE)].indexOf(document.activeElement) : -1;
-  // le focus dans le tiroir (un choix, « Réduire », « Aller aux choix ») ou dans la bulle d'un choix, avant que le tiroir ne se range (focusApresRangement)
-  const focusAvant = document.activeElement;
-  const etaitTiroir = panneau.classList.contains('est-tiroir');
-  const focusDansLaBulle = Boolean(bulle && !bulle.hidden && bulle.contains(focusAvant));
-  const focusDansLeTiroir = etaitTiroir && (panneau.contains(focusAvant) || focusDansLaBulle);
   // au survol (ou au focus) d'un choix, sa tuile dans une infobulle (demande du propriétaire ; bulleDeChoix)
   const elements = new Map([...liste.children].map((li) => [li.dataset.choix, li]));
   const voulus = identitesDesChoix(attente).map((choix, i) => {
@@ -2118,38 +2279,11 @@ function construireChoixEnAttente() {
     const li = auClavier ? voulus.find((x) => x.dataset.choix === auClavier) : null;
     remplirBulleDeChoix(li?.dataset.cle ?? bulle.dataset.cle, li?.textContent ?? attente.find((c) => c.cle === bulle.dataset.cle)?.libelle, li?.dataset.choix);
   }
-  const tiroir = attente.length > 0 && !zoneParametresVisible;
-  panneau.classList.toggle('est-tiroir', tiroir);
-  panneau.toggleAttribute('data-reduit', tiroir && tiroirReduit);
-  $('choix-aller').hidden = !tiroir;
-  $('choix-reduire').hidden = !tiroir;
-  $('choix-reduire').textContent = tiroirReduit ? 'Déplier' : 'Réduire';
-  $('choix-reduire').setAttribute('aria-expanded', String(!tiroirReduit));
-  if (focusDansLeTiroir) {
-    // ce qui tient le focus : le choix d'une bulle (qui se ferme quand il disparaît), sinon l'élément du tiroir lui-même
-    const tenu = focusDansLaBulle ? boutonDuChoix(voulus.find((x) => x.dataset.choix === bulle.dataset.choix)) : focusAvant;
-    const visible = Boolean(tenu?.isConnected && tenu.getClientRects().length > 0);
-    if (focusApresRangement({ focusDansLeTiroir, range: !tiroir, parLeDefilement: attente.length > 0 && zoneParametresVisible, visible }) === 'onglet') {
-      $('onglet-choix').focus({ preventScroll: true });
-      return;
-    }
-  }
   if (auClavier) suivreLeChoixAuClavier(auClavier, champ, avant, voulus.map((li) => li.dataset.choix));
 }
 
 /**
- * Le tiroir se range au défilement (la zone IV à l'écran) alors que le focus y est (un choix, « Réduire », « Aller aux choix », un champ de la bulle d'un
- * choix) : le focus tomberait sur la page. Arbitrage (carte blanche du propriétaire) : il va sur l'onglet « Choix » (`#onglet-choix`, sans défilement ni
- * changement de l'onglet actif), sauf si ce qui le tient reste à l'écran (le panneau « Choix » ouvert : le choix y est encore). Jamais quand il n'était
- * pas dans le tiroir, ni quand le tiroir disparaît parce qu'il n'y a plus de choix (suivreLeChoixAuClavier, ou la souris : comme avant). Rend 'onglet'
- * ou null.
- */
-function focusApresRangement({ focusDansLeTiroir, range, parLeDefilement, visible }) {
-  return focusDansLeTiroir && range && parLeDefilement && !visible ? 'onglet' : null;
-}
-
-/**
- * L'identité de chaque choix du tiroir, d'un calcul à l'autre : sa nature et sa clé ; pour une maîtrise, sa source seulement (ses points à choisir, l'un
+ * L'identité de chaque choix de la liste des choix, d'un calcul à l'autre : sa nature et sa clé ; pour une maîtrise, sa source seulement (ses points à choisir, l'un
  * après l'autre, sont un même choix en plusieurs parts : « Maîtrise à choisir : <source> (N points) ») ; numérotée quand elle revient (deux lignes d'une
  * même source).
  */
@@ -2163,7 +2297,7 @@ function identitesDesChoix(attente) {
 }
 
 /**
- * Un choix du tiroir, un `li` et son bouton (qui porte le focus et, sa tuile dans la page, la bulle : `data-bulle` et les rôles ARIA, qu'un `listitem`
+ * Un choix de la liste des choix, un `li` et son bouton (qui porte le focus et, sa tuile dans la page, la bulle : `data-bulle` et les rôles ARIA, qu'un `listitem`
  * ne prend pas) : l'ethnie, un bouton qui ouvre son menu, sans bulle ; les autres, un bouton qui montre sa tuile en bulle, où Entrée met le focus.
  */
 function elementDeChoix(c, choix) {
@@ -2214,10 +2348,10 @@ function appuiSurUnAutreChoix(bouton, ev, retenue) {
   bouton.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: ev.pointerType, clientX: ev.clientX, clientY: ev.clientY }));
 }
 
-/** Le bouton d'un choix du tiroir (celui qui reçoit le focus). */
+/** Le bouton d'un choix de la liste des choix (celui qui reçoit le focus). */
 const boutonDuChoix = (li) => li?.querySelector('button') ?? null;
 
-/** Le texte d'un choix du tiroir, la clé de sa tuile, et sa bulle (`data-bulle`, rôles ARIA) quand sa tuile est dans la page. */
+/** Le texte d'un choix de la liste des choix, la clé de sa tuile, et sa bulle (`data-bulle`, rôles ARIA) quand sa tuile est dans la page. */
 function mettreAJourLeChoix(li, c) {
   li.dataset.cle = c.cle;
   if (c.nature === 'ethnie') {
@@ -2242,8 +2376,8 @@ function mettreAJourLeChoix(li, c) {
 }
 
 /**
- * Le choix que le focus rejoint quand le choix `choix`, fait depuis sa bulle au clavier, quitte le tiroir (demande du propriétaire : « Le focus va au
- * choix suivant du tiroir ») : dans `apres` (les identités du tiroir recalculé), le premier choix qui n'était pas avant lui dans `avant` (celui qui
+ * Le choix que le focus rejoint quand le choix `choix`, fait depuis sa bulle au clavier, quitte la liste des choix (demande du propriétaire : « Le focus va au
+ * choix suivant de la liste des choix ») : dans `apres` (les identités de la liste des choix recalculé), le premier choix qui n'était pas avant lui dans `avant` (celui qui
  * prend sa place : un choix suivant, ou un choix nouveau à sa place, comme les dons d'une spécialité choisie) ; sinon le dernier (il était le dernier) ;
  * null quand il n'en reste plus.
  */
@@ -2255,8 +2389,8 @@ function choixSuivant(choix, avant, apres) {
 
 /**
  * Après un changement fait depuis la bulle d'un choix, le focus y étant venu au clavier (demandes du propriétaire) : un choix qui reste (en plusieurs
- * parts) garde le focus dans sa bulle, sur le même champ ou celui de même rang (`champ`) ; un choix terminé quitte le tiroir et le focus va au choix
- * suivant (choixSuivant) ; s'il n'en reste plus, le tiroir disparaît et le focus va sur la tuile de la page où le choix vient d'être fait (son champ de
+ * parts) garde le focus dans sa bulle, sur le même champ ou celui de même rang (`champ`) ; un choix terminé quitte la liste des choix et le focus va au choix
+ * suivant (choixSuivant) ; s'il n'en reste plus, la liste des choix disparaît et le focus va sur la tuile de la page où le choix vient d'être fait (son champ de
  * même rang), dans son onglet ouvert.
  */
 function suivreLeChoixAuClavier(choix, champ, avant, apres) {
@@ -2276,14 +2410,14 @@ function suivreLeChoixAuClavier(choix, champ, avant, apres) {
 }
 
 /**
- * L'infobulle d'un choix du tiroir (demande du propriétaire : « la tuile correspondant au choix qui apparaît dans la tooltip au survol ») : une copie de
+ * L'infobulle d'un choix de la liste des choix (demande du propriétaire : « la tuile correspondant au choix qui apparaît dans la tooltip au survol ») : une copie de
  * la tuile du choix (`data-choix-cle` = la clé de choixEnAttente : pastilles de la spécialité, groupe de dons, choix du métier, +1 de la magie innée,
  * maîtrise, acquis, accessoire, résistance, symbiose), dans une bulle à champs de components/Infobulles.astro (`data-bulle-champs`, `role="dialog"`
  * nommé par le choix), remplie juste avant qu'elle s'ouvre. Ses boutons, cases et listes renvoient leur clic ou leur valeur à la tuile de la page : le
  * choix se fait aussi depuis la bulle. À la souris et au toucher, comme les autres bulles. Au clavier (demandes du propriétaire) : le focus sur le choix
  * montre la bulle, Entrée y met le focus (sur son premier champ) ; Tab passe d'un choix à l'autre sans entrer dans les bulles. Dans la bulle, Échap la
  * ferme et rend le focus au choix (Infobulles.astro) ; Tab après le dernier champ la ferme et va au choix suivant, Maj+Tab avant le premier revient au
- * choix ; un choix terminé : suivreLeChoixAuClavier ; une liste ou un groupe de dons parcouru aux flèches : regleDuParcours. Une seule bulle, posée dans la zone IV hors du tiroir (son `transform` fausserait la position fixe).
+ * choix ; un choix terminé : suivreLeChoixAuClavier ; une liste ou un groupe de dons parcouru aux flèches : regleDuParcours. Une seule bulle, posée dans l'onglet « Progression » hors de la liste des choix (son `transform` fausserait la position fixe).
  */
 const tuileDeChoix = (cle) => (cle ? [...racine.querySelectorAll('[data-choix-cle]')].find((t) => t.dataset.choixCle === cle && !t.closest('#bulle-choix')) ?? null : null);
 const CHAMPS_DE_TUILE = 'button, input, select';
@@ -2324,7 +2458,7 @@ const PARCOURS = { majTabValide: true, ailleursAnnule: true };
  *     (la souris, une valeur prise dans la liste ouverte) : elle se relaie aussitôt ; un champ nombre (`saisie` à chaque frappe ou flèche, `change`) :
  *     elle attend toujours ;
  *   - une touche : Entrée, Tab (Maj+Tab : PARCOURS.majTabValide) la relaient ; Espace aussi pour un groupe de boutons radio ;
- *   - `quitte` : vers le choix du tiroir (Échap, qui ferme la bulle et lui rend le focus), elle est annulée ; ailleurs (un clic), annulée aussi
+ *   - `quitte` : vers le choix de la liste des choix (Échap, qui ferme la bulle et lui rend le focus), elle est annulée ; ailleurs (un clic), annulée aussi
  *     (PARCOURS.ailleursAnnule), sinon relayée. Annulée, la bulle reprend l'état de la tuile de la page.
  * Seulement au clavier (`auClavier` : on est entré dans la bulle par Entrée sur le choix, bulleAuClavier) : les questions du propriétaire étaient posées
  * « au clavier », et « la souris ne change pas » ; entré à la souris, un champ de la bulle se relaie à son `change`, un bouton radio à son clic.
@@ -2449,7 +2583,7 @@ function bulleDeChoix() {
     // jugé après coup, comme Infobulles.astro : un champ retiré quand la bulle est refaite perd le focus, que suivreLeChoixAuClavier lui rend
     setTimeout(() => { if (!bulle.contains(document.activeElement)) bulleAuClavier = false; });
   });
-  ($('etape-choix').closest('.fiche-zone') ?? racine).append(bulle);   // les couleurs de la zone IV, hors du tiroir
+  ($('etape-choix').closest('.fiche-zone') ?? racine).append(bulle);   // les couleurs de l'onglet « Progression », hors de la liste
   return bulle;
 }
 
@@ -2514,21 +2648,11 @@ function remplirBulleDeChoix(cle, libelle, choix) {
   });
 }
 
-/**
- * « Aller aux choix » : ouvre l'onglet « Choix » de la zone IV, y met le focus (le tiroir rangé, ce bouton passe en `hidden` et le focus serait perdu)
- * sans faire défiler, puis descend à la zone IV (sans animation sous `prefers-reduced-motion`).
- */
-function allerAuxChoix() {
-  const onglet = $('onglet-choix');
-  onglet.click();
-  onglet.focus({ preventScroll: true });
-  $('zone-parametres').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-}
-
-/** Ouvre un menu déroulant de la fiche (la spécialité d'une classe, depuis le tiroir des choix) et l'amène à l'écran. */
+/** Ouvre un menu déroulant de la fiche (la spécialité d'une classe, depuis la liste des choix à faire), ouvre l'onglet qui le contient et l'amène à l'écran. */
 function ouvrirMenu(id) {
   const menu = $(id);
   if (!menu || menu.hidden) return;
+  menu.dispatchEvent(new CustomEvent('onglets:ouvrir', { bubbles: true }));   // le menu est dans l'onglet « Identité » (components/Onglets.astro)
   menu.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   menu.open = true;
   menu.querySelector('summary')?.focus({ preventScroll: true });
@@ -2575,30 +2699,17 @@ function ouvrirSaisie(curseur) {
 }
 
 // ------------------------------------------------------------------ progression et dons à choix
-/** « 5 », « 5 et 10 », « 5, 10 et 15 ». */
-const enListe = (mots) => (mots.length > 1 ? `${mots.slice(0, -1).join(', ')} et ${mots.at(-1)}` : mots.join(''));
 
 /**
  * D'où vient le total à saisir des gains de niveau (gainsDeNiveau : tout est lu dans les règles) : les points d'attributs par niveau, à répartir entre la
- * santé et le chakra, et les dés bonus atteints, avec leur texte (niveau_global.de_attributs_bonus), leurs niveaux et ce que chacun ajoute au total.
+ * santé et le chakra. Les dés bonus sont dits à côté (« Dé bonus en Santé et / ou Chakra »), leur détail en infobulle (detailDesDesBonus).
  */
 function aideDesGains(g) {
   const repartir = 'à répartir entre la santé (case rouge) et le chakra (case bleue)';
   const points = g.parNiveau !== null && g.depuis !== null
     ? `${g.parNiveau} points d’attributs par niveau à partir du ${g.depuis}, ${repartir}`
     : `Les points d’attributs des niveaux atteints, ${repartir}`;
-  const parTexte = new Map();
-  for (const d of g.des) {
-    const cle = JSON.stringify([d.texte, d.min, d.max]);
-    if (!parTexte.has(cle)) parTexte.set(cle, { ...d, niveaux: [] });
-    parTexte.get(cle).niveaux.push(d.niveau);
-  }
-  const des = [...parTexte.values()].map((d) => {
-    const plusieurs = d.niveaux.length > 1;
-    const ajoute = d.min === d.max ? `${d.min}` : `de ${d.min} à ${d.max}`;
-    return ` Dé bonus au${plusieurs ? 'x' : ''} niveau${plusieurs ? 'x' : ''} ${enListe(d.niveaux.map(String))}${d.texte ? ` (${d.texte})` : ''} : ${plusieurs ? 'chacun ajoute' : 'il ajoute'} ${ajoute} au total.`;
-  });
-  return `${points} : ${g.points ? `${g.points} au niveau ${g.niveau}` : `rien à saisir au niveau ${g.niveau}`}.${des.join('')}`;
+  return `${points} : ${g.points ? `${g.points} au niveau ${g.niveau}` : `rien à saisir au niveau ${g.niveau}`}.`;
 }
 
 /**
@@ -2614,6 +2725,9 @@ function construireProgression() {
   total.toggleAttribute('data-hors', g.hors);
   total.title = g.hors ? `Hors du total à saisir au niveau ${g.niveau} : santé ${g.sante} + chakra ${g.chakra} = ${g.total}` : '';
   $('progression-aide').textContent = aideDesGains(g);
+  const detailDesDes = detailDesDesBonus(g.des);
+  $('progression-des').hidden = !detailDesDes;
+  $('bulle-des-gains').textContent = detailDesDes;
   // décision R225 : un Potentiel Illimité inné a un plafond de santé (gainsDeNiveau().potentiel, calculé depuis la donnée et les niveaux, le même que la
   // règle gains_sante_potentiel de la base, qui le signale à l'enregistrement) ; en rouge au-delà, sans rien bloquer. Caché pour toute autre magie innée
   const potentiel = $('gains-sante-potentiel');
@@ -2687,7 +2801,7 @@ function construireProgression() {
 
 /**
  * L'entrée qu'obtient chaque don « Variable » acquis du Mage Bleu (décision R181 : donsVariables), dans le panneau « Choix », sous les dons à choisir :
- * un groupe par don, comme un groupe de dons à choisir (des boutons radio, la tuile du tiroir, nature `don_obtenu`), qui ne propose que les entrées
+ * un groupe par don, comme un groupe de dons à choisir (des boutons radio, la tuile de la liste des choix, nature `don_obtenu`), qui ne propose que les entrées
  * libres de la magie visée (« chaque entrée ne se prend qu'une fois »), chacune avec son en-tête et son effet tels qu'écrits en infobulle
  * (infobulleDEntree). « (Ne peut pas être changé une fois choisi) » est seulement rappelé (Q95) : le choix reste modifiable. Un don sans entrée libre
  * (Q96), ou Secondaire sans magie acquise, le dit (texteDuDonVariable) ; un choix hors de la liste aussi. Les choix gardés sans effet d'un don qui
@@ -2942,13 +3056,13 @@ function construireEquipement() {
     // une arme élémentaire : ce qu'elle apporte en infobulle (sa magie, sa capacité : infobulleDArmeElementaire, dans la liste dessinée par le site,
     // listeDeChoix) ; une arme du catalogue : son effet tel qu'écrit (infobulleDArme), aucune infobulle sans effet
     const optionDElement = (a) => el('option', { value: a.id, class: teinteDe(a).join(' ') || null,
-      title: infobulleDArmeElementaire(a, trouver(regles.types_elementaires ?? [], a.type_id), trouver(regles.magies, a.magie_id)) }, a.nom);
+      title: infobulleDArmeElementaire(a, trouver(regles.magies, a.magie_id)) }, a.nom);
     // les groupes du catalogue, la maîtrise la plus haute d'abord (groupesDArmesParMaitrise, demande du propriétaire du 2026-10-23 : puis par ordre
     // alphabétique à maîtrise égale ; « Autres » à la fin) ; les armes élémentaires proposées à la fin du groupe de leur famille (celle de leur type élémentaire)
     const groupesDuCatalogue = () => groupesDArmesParMaitrise(regles, fiche, calcul.maitrises.familles).map((g) => g.famille);
     const parFamille = new Map(groupesDArmesParMaitrise(regles, fiche, calcul.maitrises.familles).map((g) => [g.famille, el('optgroup', { label: g.nom }, g.armes.map((a) => el('option', { value: a.id, title: infobulleDArme(a) }, a.nom)))]));
     for (const a of armesProposees) {
-      const f = regles.familles_armes.find((x) => x.type_elementaire_id === a.type_id);
+      const f = trouver(regles.familles_armes, trouver(regles.armes, a.arme_id)?.famille_id);
       if (!f) continue;
       if (!parFamille.has(f.id)) parFamille.set(f.id, el('optgroup', { label: f.nom }));
       parFamille.get(f.id).append(optionDElement(a));
@@ -2981,11 +3095,6 @@ function construireEquipement() {
       return label;
     };
     const composition = selecteur(() => l()?.materiau_id, regles.materiaux_armes.map((m) => option(m.id, m.nom)), poserChamp('materiau_id'), { etiquette: `Arme ${rang} : composition` });
-    // le type physique d'une arme élémentaire dont le type se choisit (décision R167, la bombe : « Estoc, Frappe ou Taille au choix », un seul) : ses options,
-    // les types de son type élémentaire (types_offerts) ; tant qu'il n'est pas choisi, seul le type de la magie compte (armeDeLaLigne), rien n'est deviné
-    const nomsDesTypes = new Map(typesDeDegats(regles).filter((t) => t.physique).map((t) => [t.id, t.nom]));
-    const typeDegats = el('select', { 'aria-label': `Arme ${rang} : type de dégâts physique`, onchange: (ev) => poserChamp('type_degats_choisi')(ev.target.value || null) });
-    const typeLigne = el('label', { class: 'fiche-champ' }, el('span', {}, 'Type de dégâts'), typeDegats);
     // l'effet d'une arme élémentaire (décision R167) : sa capacité « Nom (mode) : texte », « Ignore 4 AP » de l'arbalète, la mention de l'arme de jet et de
     // la bombe (effetDeLArmeElementaire, comme la page des armes) ; puis le rappel des sorts « Fer » d'un autre élément (sortsFerDAutreElement)
     const effetDeLArme = el('p', { class: 'objet__effet' });
@@ -3023,14 +3132,7 @@ function construireEquipement() {
       infobulle(choixDArme, element ? `${element.nom} (arme élémentaire, ${trouver(regles.magies, element.magie_id)?.nom ?? element.magie_id})` : '');
       attribut(choixDArme, 'aria-invalid', element && !armesProposees.some((a) => a.id === element.id) ? 'true' : null);
       composition.disabled = !x || Boolean(element);
-      typeLigne.hidden = !arme?.type_degats_au_choix;
-      const offerts = arme?.type_degats_au_choix ? arme.types_offerts : [];
-      if (typeDegats.dataset.cle !== offerts.join()) {
-        typeDegats.dataset.cle = offerts.join();
-        typeDegats.replaceChildren(option('', '— au choix —'), ...offerts.map((t) => option(t, nomsDesTypes.get(t) ?? t)));
-      }
-      poser(typeDegats, x?.type_degats_choisi ?? '');
-      const lignesDEffet = element ? effetDeLArmeElementaire(element, trouver(regles.types_elementaires ?? [], element.type_id)) : [];
+      const lignesDEffet = element ? effetDeLArmeElementaire(element) : [];
       if (effetDeLArme.dataset.texte !== lignesDEffet.join('\n')) {
         effetDeLArme.dataset.texte = lignesDEffet.join('\n');
         effetDeLArme.replaceChildren(...lignesDEffet.map((t) => el('span', {}, t)));
@@ -3086,10 +3188,7 @@ function construireEquipement() {
         etoile.title = `${texte} (main ${main.main}${pourquoi.length ? ` ; moitié : ${pourquoi.join(', ')}` : ''})${deux.aPreciser.length ? `\nÀ appliquer à la main : ${deux.aPreciser.join(', ')}` : ''}`;
         etoile.setAttribute('aria-label', texte);
       }
-      // le type choisi est en gras avec l'infobulle de son mot-clé du glossaire (typeDeDegatsAffiche ; les commandes, elles, restent sans lien) ; le résumé n'est
-      // refait que s'il change (une bulle ouverte ne se referme pas à chaque rafraîchissement)
-      const typeChoisi = arme?.type_degats_au_choix && nomsDesTypes.has(x?.type_degats_choisi) ? typeDeDegatsAffiche(regles, x.type_degats_choisi, nomsDesTypes.get(x.type_degats_choisi)) : null;
-      const choisis = [!element && trouver(regles.materiaux_armes, x?.materiau_id)?.nom, typeChoisi, x?.amelioration_id && 'amélioration', x?.effet_en_plus && 'effet en plus'].filter(Boolean);
+      const choisis = [!element && trouver(regles.materiaux_armes, x?.materiau_id)?.nom, x?.amelioration_id && 'amélioration', x?.effet_en_plus && 'effet en plus'].filter(Boolean);
       const cleDuResume = JSON.stringify(choisis.length ? choisis : element ? 'amélioration, effet en plus…' : 'composition, amélioration…');
       if (resume.dataset.cle !== cleDuResume) {
         resume.dataset.cle = cleDuResume;
@@ -3105,7 +3204,6 @@ function construireEquipement() {
       soliditeLigne,
       el('details', { class: 'objet__details' }, el('summary', {}, resume), el('div', { class: 'fiche-champs' },
       champ('Composition', composition),
-      typeLigne,
       champ('Amélioration', selecteur(() => l()?.amelioration_id, ameliorations('arme'), poserChamp('amelioration_id'), { etiquette: `Arme ${rang} : amélioration` })),
       el('label', { class: 'fiche-champ' }, el('span', {}, 'Effet en plus'), effet))));
   }));
@@ -3234,8 +3332,11 @@ function construireEquipement() {
     });
     const valeur = el('output', { class: 'curseur__valeur' });
     const soliditeLigne = el('div', { class: 'objet__solidite' }, el('span', { class: 'objet__solidite-nom' }, 'Solidité'), curseur, valeur);
+    // aucune classe prise n'a de bouclier (décision R469 (2)) : signalé, rien n'est retiré
+    const interdit = el('p', { class: 'bouclier__interdit', role: 'status' }, 'La classe du personnage n’a pas de bouclier.');
     synchro(() => {
       const b = bouclierDe(regles, fiche);
+      interdit.hidden = !b?.interdit;
       matiere.disabled = !b;
       amelioration.disabled = !b?.matiere;
       // une forme sans sa matière : la matière est à choisir (règle bouclier_matiere_manquante)
@@ -3280,6 +3381,7 @@ function construireEquipement() {
         el('label', { class: 'fiche-champ' }, el('span', {}, 'Forme'), forme),
         labelMatiere,
         el('label', { class: 'fiche-champ' }, el('span', {}, 'Amélioration'), amelioration)),
+      interdit,
       tuiles, soliditeLigne);
   });
 
@@ -3367,7 +3469,7 @@ function construireEquipement() {
           choixFamille.value = x?.arme_famille_id ?? '';
           choixFamille.toggleAttribute('data-a-choisir', !choixFamille.value);
         }
-        // la tuile du choix dans le tiroir (choixEnAttente) : la liste affichée
+        // la tuile du choix dans la liste des choix à faire (choixEnAttente) : la liste affichée
         for (const liste of [choixCompetence, choixFamille]) {
           if (liste.hidden) delete liste.dataset.choixCle;
           else liste.dataset.choixCle = cleDeChoix.accessoire(cle);
@@ -3489,13 +3591,13 @@ function construireEquipement() {
 // ------------------------------------------------------------------ défense et dégâts reçus (décisions R98, R171)
 /**
  * Les dégâts reçus en cours de calcul : rien n'en est enregistré (un calcul du moment, pas un choix du joueur), la partie touchée comprise (R108). Le
- * coup en type et élément (décision R171 : l'élément facultatif, '' sans élément ; obligatoire avec « Magique ») ; les cases d'attaque contre la barrière
- * (`cases` : Passe, Casse, Laiton, une seule à la fois, casesDeLaBarriereApres) ; `medusain` : null tant qu'on n'a pas touché à « Deux fois moins »
+ * coup en type et élément (décision R171 : l'élément facultatif, '' sans élément ; obligatoire avec « Magique ») ; la case « Deux fois moins » (R414 : plus de
+ * Passe, Casse ni Laiton) ; `medusain` : null tant qu'on n'a pas touché à « Deux fois moins »
  * (elle suit alors medusainDOffice), le geste du joueur sinon, oublié quand le coup change (type ou élément).
  */
 const degatsEnCours = {
   entrants: '', type: 'estoc', element: '', partie: PARTIE_PAR_DEFAUT, reduits: false, parade: false, don: false, ignoreArmure: false,
-  cases: { passe: false, casse: false, laiton: false }, medusain: null,
+  medusain: null,
 };
 
 /**
@@ -3563,14 +3665,13 @@ function construireDefense() {
     // « L'attaque ignore l'armure » (décision R172) : l'AP ou l'AM ne compte pas, sauf l'AP et l'AM naturels d'un Marcass en Mode Hyper
     const ignore = el('input', { type: 'checkbox', onchange: (ev) => { degatsEnCours.ignoreArmure = ev.target.checked; majDefense(); } });
     const recus = el('output', { class: 'defense__recus', 'aria-live': 'polite' });
-    // les cases de la barrière (décision R171) : Passe, Casse et Laiton une à la fois (Q74 : casesDeLaBarriereApres) ; « Deux fois moins » cochée
+    // la case de la barrière (décisions R171, R414) : « Deux fois moins » cochée
     // d'office selon le don et le coup (medusainDOffice), décochée à la main
     const cases = CASES_DE_LA_BARRIERE.map((c) => {
       const coche = el('input', {
         type: 'checkbox',
         onchange: (ev) => {
-          if (c.id === 'medusain') degatsEnCours.medusain = ev.target.checked;
-          else degatsEnCours.cases = casesDeLaBarriereApres(degatsEnCours.cases, c.id, ev.target.checked);
+          degatsEnCours.medusain = ev.target.checked;
           majDefense();
         },
       });
@@ -3584,7 +3685,7 @@ function construireDefense() {
         if (!r) return;
         const office = medusainDOffice(regles, fiche, coup);
         // l'écriture dans les jauges : celle du moteur (la barrière, puis la santé, sans plancher), telle quelle ; le coup appliqué, le champ se vide
-        Object.assign(fiche, appliquerDegatsRecus(regles, fiche, r.recus, { ...degatsEnCours.cases, medusain: degatsEnCours.medusain ?? office.coche }, calcul.attributs).ecrit);
+        Object.assign(fiche, appliquerDegatsRecus(regles, fiche, r.recus, { medusain: degatsEnCours.medusain ?? office.coche }, calcul.attributs).ecrit);
         degatsEnCours.entrants = '';
         changer();
       },
@@ -3629,7 +3730,7 @@ function construireDefense() {
         : sansElement ? 'Magique : choisir l’élément' : '');
       // les cases de la barrière : « Deux fois moins » suit le don tant qu'on n'y a pas touché
       const office = medusainDOffice(regles, fiche, coup);
-      const etat = { ...degatsEnCours.cases, medusain: degatsEnCours.medusain ?? office.coche };
+      const etat = { medusain: degatsEnCours.medusain ?? office.coche };
       for (const c of cases) {
         poser(c.coche, etat[c.id]);
         if (c.id === 'medusain') infobulle(c.label, office.coche ? `${c.aide}. Cochée d’office : ${office.dons.join(', ')} ; se décoche à la main` : c.aide);
@@ -3673,26 +3774,38 @@ function construirePortrait() {
   $('portrait-choisir').textContent = p ? 'Changer' : 'Choisir une image';
   $('portrait-recadrer').hidden = !p;
   $('portrait-retirer').hidden = !p;
+  // avant le retour d'une vignette inchangée : le tag change sans que l'image change
+  $('portrait-tag').replaceChildren(...(p && portraitTag ? [badgeDuTag(portraitTag)] : []));
   if (!p) {
     vignette = { cle: null };
-    if (image.getAttribute('src') !== image.dataset.defaut) image.src = image.dataset.defaut;
+    if (image.getAttribute('src') !== image.dataset.defaut) poserLeVisuel(image.dataset.defaut);
     return;
   }
   const cadrage = cadrageDuPortrait();
   const cle = `${p.length}:${p.slice(-48)}:${cadrage.x}:${cadrage.y}:${cadrage.zoom}`;
   if (vignette.cle === cle) return;
   vignette = { cle };
-  dessinerVignette(p, cadrage).then((url) => { if (vignette.cle === cle) image.src = url; }).catch(() => { image.src = image.dataset.defaut; });
+  dessinerVignette(p, cadrage).then((url) => { if (vignette.cle === cle) poserLeVisuel(url); }).catch(() => { poserLeVisuel(image.dataset.defaut); });
+}
+
+/** Le visuel du portrait, dans l'onglet « Identité » et dans le bandeau (le même carré cadré). */
+function poserLeVisuel(src) {
+  $('portrait-image').src = src;
+  $('bandeau-portrait').src = src;
 }
 
 /** Le cadrage enregistré (centré, sans zoom quand la fiche n'en a pas). */
 const cadrageDuPortrait = () => cadrageDe({ x: fiche.portrait_x, y: fiche.portrait_y, zoom: fiche.portrait_zoom });
 
-/** Le recadrage (src/scripts/portrait.mjs) : l'image d'origine et son cadrage validé entrent dans la fiche (annulé : rien ne change). */
-async function recadrerPortrait(source, cadrage) {
-  const c = await ouvrirRecadrage(source, cadrage);
+/**
+ * Le recadrage (src/scripts/portrait.mjs) : l'image d'origine et son cadrage validé entrent dans la fiche (annulé : rien ne change). La même boîte demande
+ * qui a fait une image `neuve` (qu'on vient de choisir), et laisse changer le tag d'une image en place quand on en a le droit.
+ */
+async function recadrerPortrait(source, cadrage, { neuve = false } = {}) {
+  const c = await ouvrirRecadrage(source, cadrage, optionsDeLaBoite({ neuve, portraitTag }));
   if (!c) return;
   Object.assign(fiche, { portrait: source, portrait_x: c.x, portrait_y: c.y, portrait_zoom: c.zoom });
+  ({ portraitTag, tagDepose } = apresLaBoite({ neuve, tag: c.tag, portraitTag, tagDepose }));
   changer();
 }
 
@@ -3835,9 +3948,14 @@ function construireCeinture() {
 /** Un détail de contrôle (« classes/guerrier », « force = 5 », « a / b ») avec les noms des règles à la place des identifiants. */
 const avecNoms = (texte) => String(texte).split(/( \/ | : | = |« | »)/).map((x) => noms.get(x) ?? x).join('');
 
+// le bouclier qu'aucune classe prise ne permet (décision R469 (2)) : une règle que la fiche seule sait, comme l'arme de base (controlesDArmeDeBase)
+const controlesDuBouclier = () => (bouclierDe(regles, fiche)?.interdit ? [{ regle: 'bouclier_sans_classe', detail: fiche.bouclier_classe_id }] : []);
+
 function construireControles() {
   const liste = $('controles');
-  // l'onglet « Contrôle » de la zone IV compte les règles à revoir, en rouge (vert quand il n'y en a aucune) ; les avertissements (décision R170 : le
+  // les règles que la base contrôle, et celles que la fiche seule sait
+  const controles = controlesDeLaBase === null ? null : [...controlesDeLaBase, ...controlesDArmeDeBase(fiche, regles), ...controlesDuBouclier()];
+  // la pastille du cadre « Contrôle des règles » (onglet « Progression ») compte les règles à revoir, en rouge (vert quand il n'y en a aucune) ; les avertissements (décision R170 : le
   // plafond de maîtrise, lib/fiche-controles.mjs#graviteDuControle) ne sont pas des erreurs : comptés à part, dans l'infobulle, et dans le compteur aux
   // couleurs d'un avertissement seulement quand il n'y a aucune erreur
   const compte = $('controles-compte');
@@ -3867,6 +3985,68 @@ function construireControles() {
     ...g.lignes.map((c) => el('li', { dataset: c.gravite === 'avertissement' ? { gravite: 'avertissement' } : {} },
       c.gravite === 'avertissement' ? el('span', { class: 'controles__gravite' }, 'Avertissement · ') : null,
       el('strong', {}, libelleDuControle(c.regle)), c.detail ? ` : ${avecNoms(c.detail)}` : '')));
+}
+
+// ------------------------------------------------------------------ bandeau
+/**
+ * Le bandeau, toujours visible quel que soit l'onglet (refonte visuelle du 2026-12-05) : le nom, le surnom, le lieu d'origine et le métier en petit, puis
+ * trois pastilles au plus et l'alignement (demande du propriétaire, 2026-12-05) :
+ * - la race seule, son ethnie dans l'infobulle ;
+ * - la ou les magies, sans leur spécialisation, sur une seule pastille : « Nécromancie » sur la couleur de sa magie, « Lumière / Espace-temps » en dégradé
+ *   de l'innée vers l'acquise ; chaque nom est le mot-clé du glossaire de sa magie (regles.liens, typeDeDegatsAffiche : gras et infobulle) ;
+ * - les classes, sur une seule pastille : le nom de la spécialité à la place de celui de sa classe, l'initiale seule en majuscule (nomDeSpecialisation),
+ *   « Ménestrel / Occultomancien », en dégradé quand les deux classes sont de catégories différentes.
+ * Les couleurs sont les classes de la palette lues dans regles.json (la seconde au second rang, `--couleur-2`), jamais une couleur écrite ; le niveau est
+ * posé par construireXp, le portrait par construirePortrait.
+ */
+/**
+ * Une pastille du bandeau : ses morceaux ({ contenu, teinte }, séparés par « / »), sur la couleur du premier ; deux couleurs différentes, un dégradé de la
+ * première vers la seconde (sa classe de second rang), chaque nom écrit dans la couleur de texte de la sienne, pour rester lisible sur sa moitié.
+ */
+function pastilleDuBandeau(morceaux, titre = null) {
+  const [premier, second] = morceaux.map((m) => m.teinte);
+  const duo = Boolean(second) && second.classe !== premier.classe;
+  return el('li', {}, el('span', {
+    class: ['choix__pastille', ...teinteDe(premier), ...(duo ? ['choix__pastille--duo', secondRang(second)] : [])].join(' '),
+    title: titre,
+  }, ...morceaux.flatMap((m, i) => [i ? ' / ' : null, duo ? el('span', { class: ['choix__morceau', m.teinte.classe].join(' ') }, m.contenu) : m.contenu])));
+}
+
+/**
+ * La classe de second rang (`--couleur-2`) d'un élément de couleur : `classe_2` pour une magie (regles.json) ; pour une classe, celle de sa catégorie au
+ * second rang (« couleur-classe-magiques » → « couleur-2-classe-magiques », lib/palette-css.mjs#cssDesSecondsRangs, émise par la page).
+ */
+const secondRang = (x) => x.classe_2 ?? x.classe.replace(/^couleur-/, 'couleur-2-');
+
+
+function construireBandeau() {
+  const nom = fiche.nom?.trim();
+  $('bandeau-nom').textContent = titreDeLaFiche(fiche, id, modeSelonLeNiveau(nouvelleFiche, niveauDeSession));
+  $('bandeau-nom').toggleAttribute('data-vide', !nom);
+  const metier = fiche.metier_id ? $('metiers').selectedOptions[0]?.textContent : '';
+  $('bandeau-sous').textContent = [fiche.surnom?.trim() && `« ${fiche.surnom.trim()} »`, fiche.lieu_origine?.trim(), metier].filter(Boolean).join(' · ');
+  const pastilles = [];
+  const race = trouver(regles.races, fiche.race_id);
+  const ethnie = trouver(regles.ethnies, fiche.ethnie_id);
+  if (race) pastilles.push(pastilleDuBandeau([{ contenu: race.nom, teinte: race }], ethnie ? `Ethnie : ${ethnie.nom}` : null));
+  const magies = [trouver(regles.magies, fiche.magie_innee_id), trouver(regles.magies, fiche.magie_acquise_id)].filter(Boolean);
+  if (magies.length) {
+    // le mot-clé dans la pastille : gras et infobulle, sur le texte de la pastille (sans la couleur du mot-clé, qui est déjà le fond)
+    pastilles.push(pastilleDuBandeau(magies.map((m) => {
+      const a = typeDeDegatsAffiche(regles, m.id, m.nom);
+      return { contenu: a.motCle ? motCleAffiche({ texte: a.texte, classe: null, infobulle: a.infobulle }) : a.texte, teinte: m };
+    })));
+  }
+  const classes = calcul.classes.filter((c) => c.classe && !$(`choix-classe-${c.rang}`).hidden).map((c) => {
+    const specialite = c.classe.specialites.find((s) => s.id === c.choix?.specialite_id);
+    return { classe: c.classe, nom: specialite ? nomDeSpecialisation(specialite.nom) : c.classe.nom, detail: specialite ? `${c.classe.nom}, spécialité ${nomDeSpecialisation(specialite.nom)}` : c.classe.nom };
+  });
+  if (classes.length) {
+    pastilles.push(pastilleDuBandeau(classes.map((c) => ({ contenu: c.nom, teinte: c.classe })), classes.map((c) => c.detail).join('\n')));
+  }
+  const alignement = $('alignement-resultat');
+  pastilles.push(el('li', {}, el('span', { class: ['choix__pastille', ...[...alignement.classList].filter((c) => c.startsWith('couleur-') || c === 'teinte-palette')].join(' ') }, alignement.textContent)));
+  $('bandeau-pastilles').replaceChildren(...pastilles);
 }
 
 // ------------------------------------------------------------------ rafraîchissement
@@ -3919,7 +4099,7 @@ function retirerLArmureHorsListe() {
  * Le contrôle d'un geste, pour le retrait différé de l'armure (armureEnSuspens) : le menu de pastilles (race, ethnie, magies, classe, spécialité : un
  * <details class="choix">, son résumé compris, pour retirer une classe puis en choisir une autre dans le même menu), sinon le groupe de boutons radio
  * (un <fieldset> : les dons à choisir, que les flèches parcourent en déclenchant « change » à chaque bouton), sinon le groupe de pastilles (les
- * spécialités du tiroir), sinon la liste dessinée par le site (listeDeChoix : son bouton et ses options), sinon l'élément même (une liste, que les
+ * spécialités de la liste des choix), sinon la liste dessinée par le site (listeDeChoix : son bouton et ses options), sinon l'élément même (une liste, que les
  * flèches parcourent de même sous Windows ; le champ de l'XP ; la case « Bi-classé »).
  */
 function groupeDuControle(cible) {
@@ -3986,7 +4166,7 @@ function rafraichir() {
   // (la classe de l'innée et la classe de second rang de l'acquise, ou de l'innée : --couleur, --couleur-2, lib/palette-css.mjs)
   racine.toggleAttribute('data-magie', Boolean(innee));
   poserTeinte(racine, innee ? [innee.classe, (acquise ?? innee).classe_2] : []);
-  const titre = fiche.nom || (id ? 'Prétiré sans nom' : 'Nouveau prétiré');
+  const titre = titreDeLaFiche(fiche, id, id === null ? modeSelonLeNiveau(nouvelleFiche, niveauDeSession) : null);   // « Nouveau personnage » pour une fiche de joueur vierge (R322)
   $('fiche-titre').textContent = titre;
   document.title = `${titre} — Fiche de personnage — Maverick Center`;
   construireXp();
@@ -4003,6 +4183,7 @@ function rafraichir() {
   construireMaitrises();
   construireSorts();
   construireSortPrepare();
+  construireTuilesDeSorts();
   construirePassifs();
   construireEntrainement();
   construireAcquisAChoisir();
@@ -4016,6 +4197,7 @@ function rafraichir() {
   construireActions();
   construirePortrait();
   for (const liste of synchros.values()) for (const s of liste) s();
+  construireBandeau();
   construireControles();
   construireRetraits();
   construireChoixEnAttente();
@@ -4045,8 +4227,18 @@ function infobulle(e, texte) {
  * identifiant client Google ; pendant un export : lib/fiche-tableur-export.mjs#etatDesExports). Recalculé par rafraichir et à la fin de chaque action.
  */
 function etatDesBoutons() {
+  // « Retour » d'un prétiré ouvert sans page d'origine lisible : la page des prétirés, sinon /personnages/ (2026-12-17)
+  if (!retourVenu && racine.dataset.pretires) $('fiche-retour').href = fiche?.nature === 'pretire' ? racine.dataset.pretires : racine.dataset.personnages;
+  // R322, R355 : hors Créateur, une fiche vierge s'enregistre en fiche de joueur au compte, jamais en prétiré
+  if (id === null) nouvelleFiche = modeSelonLeNiveau(nouvelleFiche, niveauDeSession);
+  // R355 : un prétiré lu hors session Créateur (ou un « nouveau prétiré » hors Créateur) : ni « Enregistrer » ni « Supprimer », champs non modifiables
+  const lecture = ficheEnLectureSeule(fiche, peutEcrire);
+  const sansEcriture = lecture || (id === null && nouveauPretireInterdit(niveauDeSession, nouvelleFiche));
+  racine.toggleAttribute('data-lecture-seule', lecture);
+  if (lecture) for (const c of racine.querySelectorAll('.fiche-zone input, .fiche-zone select, .fiche-zone textarea')) c.disabled = true;
+  $('fiche-enregistrer').hidden = sansEcriture;
   $('fiche-enregistrer').disabled = !modifie && id !== null;
-  $('fiche-supprimer').hidden = id === null;
+  $('fiche-supprimer').hidden = id === null || sansEcriture;
   // R320 : la copie reprend la fiche enregistrée, pas l'écran ; une fiche modifiée s'enregistre d'abord
   const boutonCopier = $('fiche-copier');
   boutonCopier.hidden = !peutCopier(niveauDeSession, id === null ? null : fiche);
@@ -4078,14 +4270,14 @@ function poserOptions(select, options) {
 }
 
 /**
- * R330 : « Visible par » à côté d'« Enregistrer » (fiche de joueur, à la session ou en Créateur ; une fiche de joueur neuve le montre grisé sur « Privé »,
- * sa visibilité à la création) et « Ranger au compte » (Créateur, fiche enregistrée). Cachés sans niveau connu (version portable, visiteur).
+ * R330 : « Visible par » à côté d'« Enregistrer » (fiche de joueur à la session, R351 ; une fiche de joueur neuve le montre grisé sur « Privé »,
+ * sa visibilité à la création) et « Ranger au compte » (Créateur, prétiré enregistré, R351). Cachés sans niveau connu (version portable, visiteur).
  */
 function etatDesReglages() {
   const champ = $('fiche-visibilite-champ');
   const menu = $('fiche-visibilite');
   const neuve = id === null && nouvelleFiche === 'joueur' && peutCreerUneFiche(niveauDeSession);
-  champ.hidden = !(neuve || (id !== null && peutRegler(fiche.nature, aMoi, niveauDeSession)));
+  champ.hidden = ficheEnLectureSeule(fiche, peutEcrire) || !(neuve || (id !== null && peutRegler(fiche.nature, aMoi)));
   if (!champ.hidden) {
     poserOptions(menu, optionsDeVisibilite(neuve ? 'privee' : fiche.visibilite, niveauDeSession));
     menu.value = neuve ? 'privee' : fiche.visibilite;
@@ -4095,12 +4287,97 @@ function etatDesReglages() {
   }
   const rangement = $('fiche-rangement-champ');
   const comptes = $('fiche-rangement');
-  rangement.hidden = id === null || !peutRanger(niveauDeSession);
+  rangement.hidden = id === null || ficheEnLectureSeule(fiche, peutEcrire) || !peutRanger(niveauDeSession, fiche.nature);
   if (!rangement.hidden) {
     const liste = comptesRangeables(utilisateurs, fiche.proprietaire_id ?? null);
     poserOptions(comptes, [{ valeur: '', libelle: utilisateurs === null || liste.length ? 'Choisir un utilisateur…' : 'Aucun utilisateur', selectionnee: true }, ...liste.map((c) => ({ valeur: c.id, libelle: c.libelle }))]);
     comptes.disabled = !liste.length || reglageEnCours;
   }
+  etatDuPartage();
+}
+
+// R432 : « Montrer à des membres de mes groupes », sous la barre : GET /api/personnages/<id>/partage/ à la première ouverture (et si la fiche change), cases à cocher des
+// membres des groupes du propriétaire ; un destinataire qui a quitté ses groupes est signalé et doit être décoché pour enregistrer (le service refuse sinon, 400).
+let partageLu = null; // { pour: id de la fiche, lignes, aucunGroupe } d'après le service ; null tant qu'il n'est pas lu
+let partageEnCours = false;
+
+/** Les identifiants des cases cochées de la zone de partage. */
+const partageCoche = () => new Set([...$('fiche-partage-liste').querySelectorAll('input:checked')].map((c) => c.value));
+
+/** Redessine la zone de partage d'après `partageLu` : les cases, la phrase (aucun groupe), l'état du bouton. */
+function dessinerLePartage() {
+  const liste = $('fiche-partage-liste');
+  const texte = $('fiche-partage-texte');
+  const bouton = $('fiche-partage-enregistrer');
+  if (!partageLu) {
+    liste.replaceChildren();
+    bouton.disabled = true;
+    return;
+  }
+  const { lignes, aucunGroupe } = partageLu;
+  if (!liste.dataset.pour || liste.dataset.pour !== `${partageLu.pour}:${partageLu.version}`) {
+    liste.dataset.pour = `${partageLu.pour}:${partageLu.version}`;
+    liste.replaceChildren(...lignes.map((l) => {
+      const li = document.createElement('li');
+      const label = document.createElement('label');
+      const c = document.createElement('input');
+      c.type = 'checkbox';
+      c.value = l.id;
+      c.checked = l.coche;
+      c.addEventListener('change', dessinerLePartage);
+      label.append(c, document.createTextNode(l.nom));
+      li.append(label);
+      return li;
+    }));
+  }
+  const change = JSON.stringify([...partageCoche()].sort()) !== JSON.stringify(lignes.filter((l) => l.coche).map((l) => l.id).sort());
+  texte.textContent = aucunGroupe && !lignes.length ? MESSAGE_PARTAGE_SANS_GROUPE : '';
+  bouton.disabled = partageEnCours || !change;
+}
+
+/** Garde la zone de partage d'accord avec la fiche : cachée hors d'une fiche de joueur à soi (R432), lue à l'ouverture. */
+function etatDuPartage() {
+  const champ = $('fiche-partage-champ');
+  champ.hidden = id === null || ficheEnLectureSeule(fiche, peutEcrire) || !peutPartager(fiche.nature, aMoi, niveauDeSession);
+  if (champ.hidden) {
+    partageLu = null;
+    champ.open = false;
+    return;
+  }
+  if (champ.open && partageLu?.pour !== id && !partageEnCours) lireLePartage();
+}
+
+async function lireLePartage() {
+  partageEnCours = true;
+  $('fiche-partage-texte').textContent = 'Lecture du partage…';
+  const pourId = id;
+  try {
+    const reponse = await fetch(`${API}personnages/${encodeURIComponent(pourId)}/partage/`, { headers: { Accept: 'application/json' } });
+    const corps = await reponse.json().catch(() => null);
+    if (!reponse.ok) throw Object.assign(new Error('refus'), { statut: reponse.status, corps });
+    partageLu = { pour: pourId, version: Date.now(), ...lignesDuPartage(corps) };
+  } catch (e) {
+    partageLu = null;
+    $('fiche-partage-texte').textContent = messageDuPartage('lecture', e.statut ?? null, e.corps ?? null);
+  }
+  partageEnCours = false;
+  dessinerLePartage();
+}
+
+async function enregistrerLePartage() {
+  if (!id || partageEnCours || !partageLu) return;
+  const envoi = partageAEnvoyer(partageLu.lignes, partageCoche());
+  partageEnCours = true;
+  dessinerLePartage();
+  const r = await ecrireUnReglage('partage/', { utilisateurs: envoi.utilisateurs });
+  partageEnCours = false;
+  if (r.ok) {
+    partageLu = { pour: id, version: Date.now(), ...lignesDuPartage(r.corps) };
+    message('Partage enregistré ✓', 'ok');
+  } else {
+    message(messageDuPartage('ecriture', r.statut, r.corps), 'erreur');
+  }
+  dessinerLePartage();
 }
 
 /** Une écriture d'un réglage (PUT, JSON) : `{ ok, statut, corps }`, jamais d'exception (`statut` null si le service ne répond pas). */
@@ -4246,11 +4523,11 @@ const nomsDesRetraits = () => ({
   arme: (x) => {
     const a = trouver(regles.armes ?? [], x);
     const f = a ? trouver(regles.familles_armes ?? [], a.famille_id) : null;
-    return a ? { nom: a.nom, famille: f?.nom ?? null, type_elementaire_id: f?.type_elementaire_id ?? null } : null;
+    return a ? { nom: a.nom, famille: f?.nom ?? null } : null;
   },
   armeElementaire: (x) => {
     const a = trouver(regles.armes_elementaires ?? [], x);
-    return a ? { nom: a.nom, type_id: a.type_id } : null;
+    return a ? { nom: a.nom } : null;
   },
   niveau: (x) => trouver(regles.ameliorations ?? [], x)?.niveau ?? null,
   ameliorationDArme: (n) => {
@@ -4285,13 +4562,16 @@ function appliquer(donnees) {
   const brute = donnees.personnage;
   ficheChargee = brute ?? null;
   if ('a_moi' in donnees) aMoi = donnees.a_moi === true;
+  portraitTag = donnees.portrait_tag ?? null;
+  tagDepose = null;
+  peutEcrire = donnees.peut_ecrire !== false;
   const convertie = sansPartiesRetirees(brute, { instant: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), noms: nomsDesRetraits() });
   fiche = { ...ficheVide(''), ...convertie };
   versionInventaire += 1;   // une autre fiche : ses lignes d'inventaire sont d'autres objets
   for (const cle of Object.keys(PARTIES_DE_FICHE)) fiche[cle] ??= [];
   id = fiche.id;
   version = fiche[CHAMP_VERSION];
-  controles = donnees.controles ?? null;
+  controlesDeLaBase = donnees.controles ?? null;
   modifie = convertie !== brute && (convertie?.notes ?? null) !== (brute?.notes ?? null);
   enregistrementRefuse = false;
   armureEnSuspens = null;   // une autre fiche (ou la fiche enregistrée) : son armure hors de la liste est retirée aussitôt (rafraichir)
@@ -4306,7 +4586,7 @@ async function enregistrer() {
   message('Enregistrement…', 'attente');
   try {
     const { methode, adresse } = requeteDEnregistrement(API, id, nouvelleFiche);
-    const reponse = await fetch(adresse, { method: methode, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...aEnvoyer(), [CHAMP_VERSION]: version }) });
+    const reponse = await fetch(adresse, { method: methode, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpsAvecLeTag({ ...aEnvoyer(), [CHAMP_VERSION]: version }, { portrait: fiche.portrait, tagDepose })) });
     const donnees = await reponse.json().catch(() => ({}));
     if (reponse.ok) {
       serviceJoignable = true;   // il répond de nouveau : Télécharger suit de nouveau l'enregistrement
@@ -4314,7 +4594,7 @@ async function enregistrer() {
       nouvelleFiche = null;   // R322 : la fiche existe au compte, les enregistrements suivants sont des PUT sur ?id=
       history.replaceState(null, '', `?id=${encodeURIComponent(id)}`);
       // les erreurs seules sont « à revoir » ; un avertissement (décision R170) est dit à part
-      const g = controlesParGravite(controles);
+      const g = controlesParGravite(controlesDeLaBase === null ? null : [...controlesDeLaBase, ...controlesDArmeDeBase(fiche, regles), ...controlesDuBouclier()]);
       const avertis = g.avertissements ? `${g.avertissements} avertissement${g.avertissements > 1 ? 's' : ''}` : '';
       message(g.erreurs ? `Enregistré : ${g.erreurs} règle${g.erreurs > 1 ? 's' : ''} à revoir${avertis ? `, ${avertis}` : ''} (onglet « Contrôle »).`
         : avertis ? `Enregistré ✓ (${avertis}, onglet « Contrôle »).` : 'Enregistré ✓', 'ok');
@@ -4326,7 +4606,7 @@ async function enregistrer() {
       const n = nouveauxRetraits(fiche.notes, donnees.personnage.notes).length;
       const avertissement = n ? `Les règles ont changé : ${n} élément(s) retiré(s) de cette fiche depuis son ouverture (voir les notes après rechargement). ` : '';
       message(`${avertissement}${donnees.erreur} `, 'erreur');
-      $('fiche-message').append(el('button', { type: 'button', onclick: () => { appliquer({ personnage: donnees.personnage }); message('Fiche rechargée : les modifications non enregistrées sont perdues.', 'attente'); } }, 'Recharger la fiche'));
+      $('fiche-message').append(el('button', { type: 'button', onclick: () => { appliquer({ personnage: donnees.personnage, portrait_tag: donnees.portrait_tag }); message('Fiche rechargée : les modifications non enregistrées sont perdues.', 'attente'); } }, 'Recharger la fiche'));
     } else if (nouvelleFiche && messageDeNouvelleFiche(reponse.status, donnees)) {
       // R322 : la porte ou le droit refuse la création ; la saisie reste à l'écran
       message(messageDeNouvelleFiche(reponse.status, donnees), 'erreur');
@@ -4360,7 +4640,7 @@ async function charger(identifiant) {
       return;
     }
     appliquer(donnees);
-    message('', '');
+    message(ficheEnLectureSeule(fiche, peutEcrire) ? (fiche.nature === 'detachee' ? 'Fiche détachée d’un compte effacé : en lecture seule.' : 'Prétiré en lecture seule : seul un Créateur le modifie. Vous pouvez en faire une copie.') : '', ficheEnLectureSeule(fiche, peutEcrire) ? 'attente' : '');
   } catch {
     serviceJoignable = false;
     afficherIndisponible('Le service des personnages ne répond pas : la fiche ne peut pas être chargée pour le moment.');
@@ -4399,7 +4679,7 @@ async function supprimer() {
     const donnees = await reponse.json().catch(() => ({}));
     if (reponse.ok) {
       modifie = false;
-      location.assign(racine.dataset.personnages);
+      location.assign(fiche?.nature === 'pretire' && racine.dataset.pretires ? racine.dataset.pretires : racine.dataset.personnages);
       return;
     }
     message(donnees.erreur ?? `Erreur ${reponse.status}`, 'erreur');
@@ -4679,7 +4959,7 @@ function remplacerLaFiche(nouvelle, cible) {
   fiche = { ...ficheVide(''), ...sansPartiesRetirees(nouvelle, { instant: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), noms: nomsDesRetraits() }) };
   versionInventaire += 1;   // une autre fiche : ses lignes d'inventaire sont d'autres objets
   for (const cle of Object.keys(PARTIES_DE_FICHE)) if (!Array.isArray(fiche[cle])) fiche[cle] = [];
-  controles = null;
+  controlesDeLaBase = null;
   if (cible === 'creer') {
     id = null;
     version = null;
@@ -4695,8 +4975,8 @@ function remplacerLaFiche(nouvelle, cible) {
  * ce que l'import a déduit (`remarques`) s'ajoutent à la fin des notes, sous une ligne datée qui nomme le fichier. Le message « Lecture du classeur… »
  * est retiré avant le dialogue « import-cible ». Portrait (portraitDeLImport) : celui de la fiche ouverte, avec son cadrage, quand le classeur porte son
  * empreinte (exporté par la page avec ce portrait), ou pour une mise à jour depuis un classeur sans image (fiche auto, .csv, export sans portrait) ;
- * sinon l'image ancrée en A1 qui n'est pas le logo du modèle, réduite comme une image choisie (cadrage par défaut) ; un nouveau prétiré tiré d'un
- * classeur sans image n'en a pas.
+ * sinon l'image ancrée en A1 qui n'est pas le logo du modèle, réduite comme une image choisie : la boîte demande qui l'a faite et son cadrage, et, fermée
+ * sans valider, elle laisse l'image de côté ; un nouveau prétiré tiré d'un classeur sans image n'en a pas.
  */
 async function importerClasseur(octets, nomFichier) {
   const date = aujourdhui();
@@ -4723,17 +5003,29 @@ async function importerClasseur(octets, nomFichier) {
   const ouverte = { portrait: fiche.portrait ?? null, cible };
   const portraitOuvert = { portrait: fiche.portrait, portrait_x: fiche.portrait_x ?? null, portrait_y: fiche.portrait_y ?? null, portrait_zoom: fiche.portrait_zoom ?? null };
   let portrait = portraitDeLImport(lu, ouverte);
+  let tagDuClasseur = null;
   if (portrait === 'image') {
+    // l'image du classeur arrive aussi dans la galerie : la boîte demande qui l'a faite, comme pour une image choisie (R447)
+    let refus;
     try {
-      Object.assign(nouvelle, { portrait: await reduireImage(new Blob([lu.image.octets], { type: lu.image.type })), portrait_x: null, portrait_y: null, portrait_zoom: null });
+      const image = await reduireImage(new Blob([lu.image.octets], { type: lu.image.type }));
+      const c = await ouvrirRecadrage(image, undefined, optionsDeLaBoite({ neuve: true, portraitTag }));
+      if (c) {
+        Object.assign(nouvelle, { portrait: image, portrait_x: c.x, portrait_y: c.y, portrait_zoom: c.zoom });
+        tagDuClasseur = c.tag;
+      } else refus = 'Portrait du classeur : laissé de côté (personne n’a dit qui a fait l’image)';
     } catch {
-      nonRepris.push(`Portrait du classeur (${lu.image.type || 'image'}) : illisible ou trop lourd pour la fiche`);
+      refus = `Portrait du classeur (${lu.image.type || 'image'}) : illisible ou trop lourd pour la fiche`;
+    }
+    if (refus) {
+      nonRepris.push(refus);
       portrait = portraitDeLImport({ ...lu, image: null }, ouverte);
     }
   }
   if (portrait === 'garder') Object.assign(nouvelle, portraitOuvert);
   const lignes = [...nonRepris, ...lu.remarques];
   if (lignes.length) nouvelle.notes = ajouterAuxNotes(nouvelle.notes, [`[${date}] Import du classeur « ${nomFichier} » :`, ...lignes]);
+  ({ portraitTag, tagDepose } = apresLImport({ portrait, cible, portraitTag, tagDepose, tag: tagDuClasseur }));   // avant le rendu de remplacerLaFiche
   remplacerLaFiche(nouvelle, cible);
   const debut = messageDImport({ disposition: lu.disposition, format: classeur.format, onglet: feuille.nom, nonRepris: nonRepris.length, remarques: lu.remarques.length });
   message(`${debut} ${suiteDeLImport(cible, nom, nouvelleFiche)}`, 'attente');
@@ -4857,11 +5149,50 @@ function remplirListesFixes() {
   racine.append(el('datalist', { id: 'liste-ceinture' }));
 }
 
+/* Le bandeau collé sous la barre d'enregistrement (demande du propriétaire, 2026-12-05) : fiche.css le place à `--fiche-hauteur-barre`, la hauteur de la
+   barre, et règle sur `--fiche-hauteur-bandeau` la marge de défilement des blocs, pour qu'une ancre ne les cache pas dessous ; les deux changent avec leur
+   contenu et la largeur de l'écran. Des variables de place, jamais une couleur. */
+function collerLeBandeau() {
+  const barre = racine.querySelector('.fiche-barre'), bandeau = $('zone-bandeau');
+  if (!barre || !bandeau || typeof ResizeObserver !== 'function') return;
+  const mesurer = () => {
+    racine.style.setProperty('--fiche-hauteur-barre', `${barre.offsetHeight}px`);
+    racine.style.setProperty('--fiche-hauteur-bandeau', `${bandeau.offsetHeight}px`);
+  };
+  const observateur = new ResizeObserver(mesurer);
+  observateur.observe(barre);
+  observateur.observe(bandeau);
+}
+
+/* Le sous-onglet d'« En jeu » ouvert en dernier (demande du propriétaire, 2026-12-05) : gardé dans le stockage local (`CLE_DU_SOUS_ONGLET`, déclarée sur la
+   page Confidentialité) à chaque changement, au clic comme au clavier, et rouvert au chargement ; une ancre dans l'adresse l'emporte. */
+const CLE_DU_SOUS_ONGLET = 'fiche:sous-onglet';
+function retenirLeSousOnglet() {
+  const barre = racine.querySelector('.jeu-onglets__barre');
+  if (!barre) return;
+  const garder = () => {
+    const cible = barre.querySelector('.onglet.is-active')?.hash.slice(1);
+    try { if (cible) globalThis.localStorage?.setItem(CLE_DU_SOUS_ONGLET, cible); } catch { /* stockage refusé : rien à garder */ }
+  };
+  barre.addEventListener('click', garder);
+  barre.addEventListener('keydown', garder);
+  if (location.hash) return;
+  let retenu = null;
+  try { retenu = globalThis.localStorage?.getItem(CLE_DU_SOUS_ONGLET) ?? null; } catch { retenu = null; }
+  const onglet = retenu ? [...barre.querySelectorAll('.onglet')].find((o) => o.hash === `#${retenu}`) : null;
+  if (!onglet) return;
+  // après tous les scripts de la page, pour que components/Onglets.astro écoute déjà `onglets:ouvrir`
+  const ouvrir = () => $(retenu)?.dispatchEvent(new CustomEvent('onglets:ouvrir', { bubbles: true }));
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ouvrir, { once: true });
+  else ouvrir();
+}
+
 async function demarrer() {
+  collerLeBandeau();
+  retenirLeSousOnglet();
   try {
-    const reponse = await fetch(racine.dataset.regles);
-    if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
-    regles = await reponse.json();
+    // les règles de la base vivante d'abord (une valeur du moteur modifiée sur le site de dev, R367), le regles.json du build sinon (version portable, hors ligne)
+    regles = (await chargerLesReglesDeLaFiche({ api: API, statique: racine.dataset.regles })).regles;
   } catch {
     afficherIndisponible('Les règles de la fiche n’ont pas pu être chargées : rechargez la page.');
     return;
@@ -4912,12 +5243,15 @@ async function demarrer() {
   $('fiche-supprimer').addEventListener('click', supprimer);
   $('fiche-copier').addEventListener('click', copier);
   $('fiche-visibilite').addEventListener('change', reglerLaVisibilite);
+  $('fiche-partage-champ').addEventListener('toggle', etatDuPartage); // R432
+  $('fiche-partage-enregistrer').addEventListener('click', enregistrerLePartage);
   $('fiche-rangement').addEventListener('change', rangerAuCompte);
   // R330 : « Retour » ramène à la liste d'où l'on vient (ses filtres compris), sinon à la liste
   const retour = $('fiche-retour');
   try {
     const venue = new URL(document.referrer);
-    if (venue.origin === location.origin && venue.pathname === new URL(retour.href).pathname) retour.href = venue.href;
+    const pages = [retour.href, racine.dataset.pretires].filter(Boolean).map((h) => new URL(h, location.href).pathname);   // /personnages/ ou /pretires/ (2026-12-17)
+    if (venue.origin === location.origin && pages.includes(venue.pathname)) { retour.href = venue.href; retourVenu = true; }
   } catch {
     // pas de page d'origine lisible : la liste
   }
@@ -4970,14 +5304,14 @@ async function demarrer() {
     }
     montrerAjoutXp(false);
   });
-  // portrait : choisir une image ouvre le recadrage ; « Recadrer » rouvre l'image d'origine avec son cadrage
+  // portrait : choisir une image ouvre le recadrage ; « Modifier » rouvre l'image d'origine avec son cadrage et, s'il peut changer, son tag
   const fichierPortrait = $('portrait-fichier');
   fichierPortrait.addEventListener('change', async () => {
     const f = fichierPortrait.files?.[0];
     fichierPortrait.value = '';
     if (!f) return;
     try {
-      recadrerPortrait(await reduireImage(f));
+      recadrerPortrait(await reduireImage(f), undefined, { neuve: true });
     } catch {
       message('Cette image n’a pas pu être lue (ou reste trop lourde une fois réduite).', 'erreur');
     }
@@ -4991,21 +5325,13 @@ async function demarrer() {
   $('portrait-recadrer').addEventListener('click', () => fiche.portrait && recadrerPortrait(fiche.portrait, cadrageDuPortrait()));
   $('portrait-retirer').addEventListener('click', () => {
     Object.assign(fiche, { portrait: null, portrait_x: null, portrait_y: null, portrait_zoom: null });
+    portraitTag = null;
+    tagDepose = null;
     changer();
   });
   $('bi-classe').addEventListener('change', (ev) => {
     fiche.mode_classe = ev.target.checked ? 'bi' : 'mono';
     changer();
-  });
-  // le tiroir des choix : il se range quand la zone IV est à l'écran (zoneAEcran) ; « Aller aux choix » y descend et ouvre l'onglet « Choix »
-  new IntersectionObserver((entrees) => {
-    zoneParametresVisible = zoneAEcran(entrees);
-    construireChoixEnAttente();
-  }, { rootMargin: '0px 0px -15% 0px' }).observe(racine.querySelector('.parametres'));
-  $('choix-aller').addEventListener('click', allerAuxChoix);
-  $('choix-reduire').addEventListener('click', () => {
-    tiroirReduit = !tiroirReduit;
-    construireChoixEnAttente();
   });
   window.addEventListener('beforeunload', (ev) => {
     if (modifie) ev.preventDefault();

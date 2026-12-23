@@ -103,7 +103,8 @@ html.js .armes-outils__boutons { display: flex; }
   }
   html.js .armes-cote { position: sticky; top: 0.75rem; max-height: calc(100vh - 1.5rem); overflow-y: auto; }
   /* le panneau prend de la place : les cases des tableaux se resserrent un peu sur les côtés */
-  html.js .armes-tableaux .armes-table :is(thead th, tbody > tr > *) { padding-left: 0.6rem; padding-right: 0.6rem; }
+  html.js .armes-tableaux .armes-table :is(thead th, tbody > tr > *) { padding-left: 0.45rem; padding-right: 0.45rem; }
+  html.js .armes-cote .armes-table :is(thead th, tbody > tr > *) { padding-left: 0.5rem; padding-right: 0.5rem; }
 }
 /* les tableaux des familles à la suite (sans JavaScript, à l'impression : l'espace entre deux tableaux) ; sous html.js, seul celui de la famille
    choisie (`is-active`, src/scripts/armes.mjs), et rien ne se cache sans lui */
@@ -141,7 +142,7 @@ html.js .armes-tableaux > .armes-famille:not(.is-active) { display: none; }
 /* Une arme */
 /* une arme et la ligne de ses effets se survolent, se sélectionnent et se colorent ensemble */
 html.js :is(.arme, .arme-suite, .materiau, .materiau-suite, .amelioration, .amelioration-suite) { cursor: pointer; }
-.arme__nom { min-width: 10rem; position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.arme__nom { min-width: 8rem; position: sticky; left: 0; z-index: 1; background: var(--surface); }
 html.js :is(.arme:hover, .arme:has(+ .arme-suite:hover)) > *, html.js .arme:hover + .arme-suite > *, html.js .arme-suite:hover > *,
 html.js .amelioration:hover > * { background: var(--arm-soft); }
 .arme--depart > *, .arme--depart + .arme-suite > * { background: var(--depart-fond); }
@@ -186,8 +187,22 @@ html.js .arme--elementaire.est-choisie > .arme__nom, html.js .arme--elementaire.
 .arme__choisir:focus-visible, .materiau__choisir:focus-visible, .amelioration__choisir:focus-visible { outline: 2px solid var(--arm); outline-offset: 2px; border-radius: var(--radius-xs); }
 .arme__mains { display: block; font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
 .arme__mains:empty { display: none; }
+
+/* Les armes élémentaires d'une arme de base (R401 ; demande du propriétaire, 2026-12-17) : repliées sous elle quand JavaScript est là (sans lui, elles se lisent
+   à la suite) ; un bouton par arme élémentaire dans la case du nom, avec l'écu de sa magie (`.icone--magie-<id>`, EcusDesMagies) ; `.est-depliee` montre
+   les deux lignes de l'arme élémentaire, `aria-expanded` du bouton le dit. Le bouton de l'arme de base ne choisit pas l'arme (script de la page). */
+html.js .armes .arme--elementaire:not(.est-depliee), html.js .armes .arme--elementaire:not(.est-depliee) + .arme-suite--elementaire { display: none; }
+.arme__elementaires { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.25rem; }
+.arme__elementaires:empty { display: none; }
+html:not(.js) .armes .arme__elementaires { display: none; }
+.arme__elementaire { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; height: 1.75rem; padding: 0 0.25rem;
+  border: 1px solid var(--border); border-radius: 0.4rem; background: var(--surface); cursor: pointer; font-size: var(--fs-xs); }
+.arme__elementaire .icone { width: 1.35rem; height: 1.35rem; margin: 0; vertical-align: 0; }
+.arme__elementaire:hover { border-color: var(--arm); }
+.arme__elementaire:focus-visible { outline: 2px solid var(--arm); outline-offset: 2px; }
+.arme__elementaire[aria-expanded="true"] { border-color: var(--arm); background: color-mix(in srgb, var(--arm) 16%, var(--surface)); }
 .arme__remarque { color: var(--arm); cursor: help; margin-left: 0.2rem; }
-.arme__competence { min-width: 7.5rem; }
+.arme__competence { min-width: 6.5rem; }
 .arme__degats, .arme__durabilite { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .arme-degats { font-weight: 700; }
 .arme__durabilite { text-align: center !important; }
@@ -271,6 +286,20 @@ body:not(.ed-mode) .materiau.est-choisie + .materiau-suite > :last-child { box-s
    grisera le "matériau" ») : la colonne du coût élémentaire (les gemmes de sa magie) au lieu du coût matériel quand une arme élémentaire est choisie
    (classe `armes--elementaire` sur `.armes`, src/scripts/armes.mjs), et les matériaux grisés ; sans JavaScript et en mode modification, les deux colonnes */
 .amelioration__cout-elementaire { white-space: nowrap; }
+/* le coût cumulé (R460) : une seule colonne, qui suit le coût montré (RO et matériaux, ou gemmes d'une arme élémentaire) */
+.amelioration__cumul { font-variant-numeric: tabular-nums; }
+.amelioration__cumul > span { display: block; }
+html.js .armes:not(.armes--elementaire) .amelioration__cumul-el,
+html.js .armes.armes--elementaire .amelioration__cumul-ro { display: none; }
+body.ed-mode .armes .amelioration__cumul-el { display: block !important; }
+/* panneau de côté étroit : quatre colonnes tiennent sans défiler (cases serrées, coûts sur plusieurs lignes) */
+@container (max-width: 26rem) {
+  html.js .armes-cote .armes-table--ameliorations :is(thead th, tbody > tr > *) { padding-left: 0.2rem; padding-right: 0.2rem; font-size: var(--fs-sm); }
+  html.js .armes-cote .armes-table--ameliorations thead th { white-space: normal; }
+  html.js .armes--elementaire .armes-cote .armes-table--ameliorations :is(thead th, tbody > tr > *) { padding-left: 0.1rem; padding-right: 0.1rem; font-size: var(--fs-xs); }
+  .armes-ameliorations :is(.amelioration__cout, .amelioration__cout-elementaire) { white-space: normal; }
+  .armes-ameliorations :is(.amelioration__cout, .amelioration__cumul) .montant__part { white-space: nowrap; }
+}
 html.js .armes:not(.armes--elementaire) .armes-ameliorations .amelioration__cout-elementaire,
 html.js .armes.armes--elementaire .armes-ameliorations .amelioration__cout { display: none; }
 html.js .armes:not(.armes--elementaire) :is(.armes-materiaux__note-elementaire, .armes-ameliorations__note-elementaire),
@@ -299,7 +328,7 @@ html.js .armes--elementaire .armes-materiaux :is(.materiau, .materiau-suite, .ma
   background: var(--bg); text-align: center; cursor: help; font: inherit; color: inherit; }
 .arme-fiche__tuile:is(:hover, [data-ouverte]) { border-color: var(--arm); }
 .arme-fiche__tuile:focus-visible { outline: 2px solid var(--arm); outline-offset: 2px; }
-.arme-fiche__tuile-nom { font-size: var(--fs-xxs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); }
+.arme-fiche__tuile-nom { font-size: var(--fs-xs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); }
 /* la valeur ne déborde pas de sa tuile : un coût en plusieurs monnaies passe à la ligne entre deux monnaies, jamais entre un nombre et sa monnaie
    (.montant__part), et la tuile grandit (comme la fiche des armures : demande du propriétaire, 2026-10-16) */
 .arme-fiche__tuile-val { font-size: 1.25rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; max-width: 100%; }

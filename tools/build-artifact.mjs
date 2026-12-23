@@ -30,7 +30,7 @@ const files = join(out, 'files');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(files, { recursive: true });
 
-// 0. Les pages du wiki sont fabriquées depuis la base (data/rows) : fichiers .md ignorés par git (client/scripts/db-export-pages.mjs)
+// 0. Les pages du wiki sont fabriquées depuis la base : fichiers .md ignorés par git (client/scripts/db-export-pages.mjs)
 const pagesMd = spawnSync(process.execPath, ['--no-warnings', join(root, 'client/scripts/db-export-pages.mjs')], { cwd: join(root, 'client'), encoding: 'utf8' });
 if (pagesMd.status !== 0) {
   console.error(pagesMd.stderr || pagesMd.stdout);
@@ -70,6 +70,8 @@ function convert(html, rel) {
   const prefix = depth === 0 ? './' : '../'.repeat(depth);
 
   html = html.replace(/<script type="module" src="([^"]+)"><\/script>/g, (_, src) => `<script type="module">${inlineScript(src)}</script>`);
+  // scripts classiques de client/public/js/ (CSP sans script en ligne : ils sont des fichiers sur le site servi) : remis en ligne, attributs gardés (data-*, lus par document.currentScript)
+  html = html.replace(/<script((?:\s+[\w:-]+(?:="[^"]*")?)*?) src="(\/__BASE__\/js\/[^"]+\.js)"><\/script>/g, (_, attrs, src) => `<script${attrs}>${inlineScript(src)}</script>`);
   html = html.replaceAll(MARK, prefix);
   // Lien de répertoire -> index.html (la racine du site reste « ./ » ou « ../ » : c'est la page principale)
   // (un lien de répertoire avec ancre ou paramètres, « …/liste-des-alterations-d-etat/#brûlure », suit la même règle : l'ancre est gardée)
@@ -82,16 +84,26 @@ function convert(html, rel) {
   return html;
 }
 
+// <fragment-accueil> (le test client/test/identite-theme.test.mjs lit ce bloc tel quel : il ne doit rien importer du reste du script)
+/**
+ * Le thème sombre pour tous (identité F, réponse du propriétaire du 2026-12-14 : « Sombre pour tous (Recommandé) ») s'écrit `:root[data-theme="dark"]`
+ * dans les feuilles ; le fragment n'a pas de <html> qui porte `data-theme`, donc ces sélecteurs ne s'appliqueraient jamais : ils deviennent `:root`.
+ */
+function themeSombreDuFragment(styles) {
+  return styles.replaceAll(':root[data-theme="dark"]', ':root');
+}
+
 /** Page d'accueil -> fragment : titre, meta description, icône, styles, puis contenu du <body>. */
 function toFragment(html) {
   const title = html.match(/<title>[\s\S]*?<\/title>/)?.[0];
   const description = html.match(/<meta name="description"[^>]*>/)?.[0] ?? '';
   const icon = html.match(/<link rel="icon"[^>]*>/)?.[0] ?? '';
-  const styles = [...html.matchAll(/<style[\s\S]*?<\/style>/g)].map((m) => m[0]).join('\n');
+  const styles = themeSombreDuFragment([...html.matchAll(/<style[\s\S]*?<\/style>/g)].map((m) => m[0]).join('\n'));
   const body = html.match(/<body[^>]*>([\s\S]*)<\/body>/)?.[1];
   if (!title || !body) throw new Error("Structure inattendue pour la page d'accueil");
   return [title, description, icon, styles, body.trim()].filter(Boolean).join('\n');
 }
+// </fragment-accueil>
 
 for (const file of walk(raw)) {
   const rel = relative(raw, file).split('\\').join('/');
@@ -99,6 +111,7 @@ for (const file of walk(raw)) {
   if (rel.endsWith('.db')) continue; // la base SQLite (téléchargement de /donnees/) n'a pas sa place dans la version portable
   if (rel.startsWith('_serveur/')) continue; // le service des personnages (client/serveur/) ne tourne que derrière nginx, pas dans une page statique
   if (rel.startsWith('profil/') || rel.startsWith('connexion/')) continue; // le profil et la connexion par Discord (R310) : rien à montrer sans service
+  if (rel.startsWith('parametres/')) continue; // la page Paramètres (site de dev seulement, Créateurs) : rien à montrer sans service
   if (rel.startsWith('debug/')) continue; // la page Debug (site de dev seulement : système, performances, journaux du service, schéma de la base) n'a rien à montrer sans service
   if (!rel.endsWith('.html')) {
     mkdirSync(dirname(join(files, rel)), { recursive: true });

@@ -1,28 +1,29 @@
 // Le corps des pages typées suit leurs tables quand le site de dev les modifie (défaut D4 ; docs/serveur.md, « Édition ») : de bout en bout, par l'API
-// du service (magies, sorts, races, classes, dons, métiers, créations), puis le journal rapatrié sur une copie de data/rows (db:appliquer-edition). Sur
-// la copie : la nouvelle valeur est écrite dans le corps et l'ancienne n'y est plus (hors des citations de la fiche V15.2.2, jamais réécrites) ;
-// chaque corps redit ses tables (rendus de lib/corps-*.mjs, ceux des importeurs) ; tools/db/races_onglet.py --verifier et tools/db/pages_md.py check
-// passent ; le texte des pages (corps_md, ce que la recherche du site indexe : lib/recherche-index.ts) contient la nouvelle valeur et plus l'ancienne (la recherche plein texte `page_fts` est retirée : 0139).
+// du service (magies, sorts, races, classes, dons, métiers, créations). Sur la base vivante modifiée (copie de travail, fermée) : la nouvelle valeur est écrite dans
+// le corps et l'ancienne n'y est plus (hors des citations de la fiche V15.2.2, jamais réécrites) ; chaque corps redit ses tables (rendus de lib/corps-*.mjs, ceux des
+// importeurs) ; tools/db/races_onglet.py --verifier et tools/db/pages_md.py check passent ; le texte des pages (corps_md, ce que la recherche du site indexe :
+// lib/recherche-index.ts) contient la nouvelle valeur et plus l'ancienne.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { appliquerJournal } from '../scripts/db-appliquer-edition.mjs';
 import { traiter } from '../serveur/api.mjs';
-import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
-import { journalExporte } from '../serveur/edition-journal.mjs';
+import { FICHIER_BASE, ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
+import { fabriquerExtrait } from '../serveur/extrait.mjs';
+import { rafraichirLesCorpsDerives } from './aide-corps-derives.mjs';
+import { journalExporte } from './aide-journal.mjs';
 import { choseASavoirSansTexte, corpsDeClasse, corpsDeDon, resumeDeDon } from '../src/lib/corps-classes.mjs';
+import { entreesDeLAnnexe, lignesDeLAnnexe } from '../src/lib/classe-annexe.mjs';
 import { donneesDeDon } from '../src/lib/dons-edition.mjs';
-import { jsonCommePython } from '../src/lib/json-python.mjs';
 import { corpsDeMagieApres, morceauxDuCorpsDeMagie } from '../src/lib/corps-magies.mjs';
 import { corpsDeMetier } from '../src/lib/corps-metiers.mjs';
 import { corpsDeRace, corpsDeRaceCreee, etatDeRace } from '../src/lib/corps-races.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
-import { emettrePage, lirePages } from '../src/lib/pages-db.mjs';
-import { copieDesRowsDeDepart } from './aide-base-de-depart.mjs';
+import { donneesDesPages, emettrePage, lirePages } from '../src/lib/pages-db.mjs';
+import { baseDeDepart } from './aide-base-de-depart.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const RACINE = fileURLToPath(new URL('../../', import.meta.url));
@@ -68,11 +69,11 @@ const avant = {
   feu: { ...lire('SELECT description, description_physique FROM magie WHERE id = ?', FEU) },
   hyperFeu: lire("SELECT id, effet FROM mode_hyper_effet WHERE version = 'onglet_magie' AND magie_id = ? AND variante_brut = 'Mono-Magie'", FEU),
   boule: { ...lire('SELECT nom, cout_brut, dsb_brut, ordre FROM sort WHERE id = ?', BOULE) },
-  drakos: { ...lire('SELECT histoire, sante_depart, avantages, don_base FROM race_onglet WHERE race_id = ?', DRAKOS) },
-  caseDrakos: { ...lire('SELECT ligne, colonne, valeur FROM race_don_tableau_cellule WHERE race_id = ? AND ligne = 2 AND colonne = 2', DRAKOS) },
+  drakos: { ...lire('SELECT histoire, sante_depart, avantages, don_base FROM race WHERE id = ?', DRAKOS) },
+  caseDrakos: { ...lire('SELECT ligne, colonne, valeur FROM race_don_tableau_cellule WHERE race_id = ? AND ligne = 2 AND colonne = 3', DRAKOS) },
   donElfe: { ...lire("SELECT id, etiquette, nom, texte FROM race_don WHERE race_id = ? AND forme = 'ethnie' ORDER BY rang LIMIT 1", ELFE_NOIR) },
   hyperElfe: { ...lire("SELECT id, nom, effet FROM mode_hyper_effet WHERE version = 'onglet_race' AND race_id = ?", ELFE_NOIR) },
-  guerrier: { ...lire('SELECT sante_depart, chakra_depart, barriere_depart, maitrise_arme, description, description_titre FROM classe WHERE id = ?', GUERRIER) },
+  guerrier: { ...lire('SELECT c.sante_depart, c.chakra_depart, c.barriere_depart, d.maitrise_arme, c.description, c.description_titre FROM classe c JOIN v_classe_depart d ON d.classe_id = c.id WHERE c.id = ?', GUERRIER) }, // 0168 : le texte des maîtrises se lit sur la vue
   maitre: MAITRE ? lire('SELECT nom FROM specialite WHERE id = ?', MAITRE).nom : null,
   brave: { ...lire('SELECT effet, remarque FROM capacite WHERE id = ?', BRAVE) },
   herboriste: corpsVivant(HERBORISTE),
@@ -110,8 +111,8 @@ lot([
 ], `${FEU}/`);
 lot([{ op: 'modifier', table: 'sort', cle: { id: MANTEAU }, valeurs: { nom: nouveau.manteau } }], `${OMBRE}/`);
 lot([
-  { op: 'modifier', table: 'race_onglet', cle: { race_id: DRAKOS }, valeurs: { histoire: nouveau.histoire, sante_depart: nouveau.sante, avantages: nouveau.avantages, don_base: nouveau.donBase } },
-  { op: 'modifier', table: 'race_don_tableau_cellule', cle: { race_id: DRAKOS, ligne: 2, colonne: 2 }, valeurs: { valeur: nouveau.case } },
+  { op: 'modifier', table: 'race', cle: { id: DRAKOS }, valeurs: { histoire: nouveau.histoire, sante_depart: nouveau.sante, avantages: nouveau.avantages, don_base: nouveau.donBase } },
+  { op: 'modifier', table: 'race_don_tableau_cellule', cle: { race_id: DRAKOS, ligne: 2, colonne: 3 }, valeurs: { valeur: nouveau.case } },
   { op: 'magies_innees', race: DRAKOS, magies: avant.innees.filter((m) => m !== avant.vide.id) },
 ], `${DRAKOS}/`);
 lot([
@@ -133,7 +134,7 @@ const crees = lot([
 ]).crees.map((c) => c.id);
 const [raceCreee, classeCreee] = crees;
 lot([
-  { op: 'modifier', table: 'race_onglet', cle: { race_id: raceCreee }, valeurs: { histoire: 'Histoire zorglubcreee de la race.', sante_depart: 12 } },
+  { op: 'modifier', table: 'race', cle: { id: raceCreee }, valeurs: { histoire: 'Histoire zorglubcreee de la race.', sante_depart: 12 } },
   { op: 'modifier', table: 'classe', cle: { id: classeCreee }, valeurs: { description: 'Une classe zorglubclassecreee. Elle lance des sorts.' } },
 ], `${raceCreee}/`);
 // Médusain : les trois dons dont l'onglet porte une note de cellule (O30, O34, O38) ; remarque modifiée, étiquette changée de graphie, remarque
@@ -154,7 +155,7 @@ const refus = [
   { op: 'modifier', table: 'race_don', cle: { id: donAnansi }, valeurs: { remarque: 'Une remarque.' } },
   { op: 'modifier', table: 'race_don', cle: { id: donUnique }, valeurs: { remarque: 'Une remarque.' } },
   { op: 'modifier', table: 'race_don', cle: { id: donAnansi }, valeurs: { nom: 'Un nom' } },
-  { op: 'modifier', table: 'race_onglet', cle: { race_id: 'races/mort-vivant' }, valeurs: { dons_tableau_titre: 'Un titre' } },
+  { op: 'modifier', table: 'race', cle: { id: 'races/mort-vivant' }, valeurs: { dons_tableau_titre: 'Un titre' } },
   { op: 'modifier', table: 'mode_hyper_effet', cle: { id: avant.hyperElfe.id }, valeurs: { nom: null } },
 ].map((op) => traiter({ methode: 'POST', chemin: '/api/edition/', entetes: { 'content-type': 'application/json' }, corps: JSON.stringify({ page: 'essai/', operations: [op] }) }, service));
 // D11 : une spécialité et ses dons créés dans la classe créée (une paire par « @i ») ; un don importé à note supprimé ; une spécialité importée
@@ -166,8 +167,8 @@ const D11 = {
     { op: 'creer', entite: 'capacite', valeurs: { classe_id: classeCreee, specialite_id: '@0', avec: '@1', nom: 'Zorglubdon deux', type: 'Réaction', effet: 'Effet zorglubdondeux.' } },
     { op: 'creer', entite: 'capacite', valeurs: { classe_id: classeCreee, niveau: '5', nom: 'Zorglubdon trois', type: 'Passif' } },
   ], `${classeCreee}/`).crees.map((c) => c.id),
-  // un don à note de cellule, dans un choix de deux d'une spécialité (lu avant d'écrire : le site a pu changer la base)
-  donANote: vivante.prepare(`SELECT k.id FROM capacite k JOIN note_cellule n ON n.entite_table = 'capacite' AND n.entite_id = k.id
+  // un don dans un choix de deux d'une spécialité (lu avant d'écrire : le site a pu changer la base)
+  donANote: vivante.prepare(`SELECT k.id FROM capacite k
     WHERE k.nature = 'choix' AND k.specialite_id IS NOT NULL ORDER BY k.id`).all().map((k) => k.id)
     .find((id) => vivante.prepare("SELECT count(*) AS n FROM capacite a JOIN capacite b ON b.classe_id = a.classe_id AND b.ligne = a.ligne AND b.specialite_id = a.specialite_id AND b.nature = a.nature WHERE a.id = ?").get(id).n === 2),
   mercenaire: lire("SELECT specialite_id FROM capacite WHERE id = 'capacites/mercenaire-chasseur-de-primes'")?.specialite_id ?? null,
@@ -178,21 +179,18 @@ if (D11.mercenaire) lot([{ op: 'supprimer', entite: 'specialite', cle: { id: D11
 
 const journal = journalExporte(vivante);
 vivante.close();
-
-// --- le journal rapatrié sur une copie de data/rows ------------------------------------------------------------------------------------------
-const rows = join(tmp, 'rows');
-copieDesRowsDeDepart(rows);
-const application = appliquerJournal(journal, { rows });
-// les règles livrées contiennent maintenant le journal : le site de dev le rejoue (base-vivante#transferer), tout doit y être « intégré »
-const lireRows = () => Object.fromEntries(readdirSync(rows).map((f) => [f, readFileSync(join(rows, f), 'utf8')]));
-const rowsAppliquees = lireRows();
-const seconde = appliquerJournal(journal, { rows });
-const chemin = join(tmp, 'appliquee.db');
-const construction = [
-  spawnSync(process.execPath, ['--no-warnings', join(RACINE, 'client', 'scripts', 'db-build.mjs'), '--out', chemin, '--rows', rows], { encoding: 'utf8' }),
-  spawnSync(process.execPath, ['--no-warnings', join(RACINE, 'client', 'scripts', 'db-derive.mjs'), chemin], { encoding: 'utf8' }),
-];
-const db = new DatabaseSync(chemin, { readOnly: true });
+// l'extrait de la base modifiée (le journal versé dans l'historique, comme le fait l'extrait du site de dev), préparé et dérivé comme la base du build
+const extrait = join(tmp, 'extrait.db');
+fabriquerExtrait({ source: join(tmp, 'db', FICHIER_BASE), destination: extrait, version: '0.0.0-essai' });
+const chemin = baseDeDepart(join(tmp, 'modifiee.db'), { contenu: extrait, deriver: true });
+// 0168 : un corps de classe enregistré avant la migration est refait comme le fait le recalcul R348 après l'installation (sur une copie)
+const cheminRafraichi = join(tmp, 'modifiee-rafraichie.db');
+copyFileSync(chemin, cheminRafraichi);
+{
+  const copie = new DatabaseSync(cheminRafraichi);
+  try { rafraichirLesCorpsDerives(copie); } finally { copie.close(); }
+}
+const db = new DatabaseSync(cheminRafraichi, { readOnly: true });
 after(() => db.close());
 const ligne = (sql, ...p) => db.prepare(sql).get(...p);
 const lignes = (sql, ...p) => db.prepare(sql).all(...p).map((l) => ({ ...l }));
@@ -211,23 +209,13 @@ function section(c, titre, niveau = '##') {
 const casesDe = (l) => l.slice(2, -2).split(/(?<!\\)\|/).map((c) => c.trim());
 const debut = (texte) => texte.split('\n')[0].slice(0, 40);
 
-test('le journal rapatrié s’applique sur la copie de data/rows ; chaque page réécrite y est une modification de la table page', () => {
+test('chaque page réécrite par le service est une modification de la table page', () => {
   assert.equal(nombreDeLots, D11.mercenaire ? 14 : 13);
   assert.equal(journal.lots.length, nombreDeLots);
-  assert.equal(application.ecrit, true, JSON.stringify(application.conflits));
-  assert.deepEqual(application.conflits, []);
-  for (const r of construction) assert.equal(r.status, 0, r.stderr);
-  const pagesModifiees = new Set(journal.lots.flatMap((l) => l.modifications).filter((m) => m.table === 'page' && m.operation === 'modifier' && 'corps_md' in m.apres).map((m) => m.cle.id));
+    const pagesModifiees = new Set(journal.lots.flatMap((l) => l.modifications).filter((m) => m.table === 'page' && m.operation === 'modifier' && 'corps_md' in m.apres).map((m) => m.cle.id));
   for (const id of [FEU, OMBRE, DRAKOS, ELFE_NOIR, GUERRIER, BRAVE, HERBORISTE, raceCreee, classeCreee, 'bestiaire/bete-de-lombre']) assert.ok(pagesModifiees.has(id), id);
   // une colonne de plus dans la matrice des classes : « Nombre : N sur M » de toutes les races
   for (const r of lignes('SELECT id FROM race')) assert.ok(pagesModifiees.has(r.id), r.id);
-});
-
-test('rejoué une seconde fois (règles livrées qui le contiennent) : tout est « intégré », aucun conflit, data/rows ne change plus', () => {
-  assert.deepEqual(seconde.conflits, []);
-  assert.equal(seconde.bilan.appliquees, 0, JSON.stringify(seconde.bilan));
-  assert.equal(seconde.bilan.integrees, journal.lots.reduce((n, l) => n + l.modifications.length, 0));
-  assert.deepEqual(lireRows(), rowsAppliquees);
 });
 
 test('magie : présentation (et résumé), description physique, Mode Hyper, ligne du sort (nom, coût, D/S/B) ; sort renommé dans les pages du bestiaire', () => {
@@ -239,7 +227,7 @@ test('magie : présentation (et résumé), description physique, Mode Hyper, lig
   assert.equal(ligne('SELECT resume FROM page WHERE id = ?', FEU).resume, 'La magie zorglubpresentation brûle sans fin.');
   assert.ok(section(c, 'Description physique').includes(nouveau.physique));
   assert.ok(!section(c, 'Description physique').includes(debut(avant.feu.description_physique)), 'ancienne description physique');
-  assert.deepEqual(m.roles, [], 'plus de rôles (R237 (7), migration 0117)');
+  assert.ok(!('roles' in m), 'plus de rôles (R237 (7), table retirée par la migration 0144)');
   assert.equal(m.hyper.find((h) => h.variante === 'Mono-Magie').effet, nouveau.hyperFeu);
   const cases = m.sorts[avant.boule.ordre - 1];
   assert.deepEqual([cases[1], cases[3], cases[6]], [nouveau.boule.nom, nouveau.boule.cout_brut, nouveau.boule.dsb_brut]);
@@ -254,12 +242,10 @@ test('magie : présentation (et résumé), description physique, Mode Hyper, lig
   }
 });
 
-test('Médusain : la note de cellule d’un don suit sa remarque (modifiée, vidée puis remise sur sa case) ; une étiquette change de graphie', () => {
-  const notes = Object.fromEntries(lignes("SELECT entite_id, cellule, texte FROM note_cellule WHERE entite_table = 'race_don'").map((n) => [n.entite_id, n]));
-  assert.deepEqual(notes[MEDUSAIN.eau], { entite_id: MEDUSAIN.eau, cellule: 'O30', texte: 'Jet de vigueur zorglubnote au tour suivant.' });
-  assert.equal(notes[MEDUSAIN.foudre].cellule, 'O34');
-  assert.deepEqual(notes[MEDUSAIN.lumiere], { entite_id: MEDUSAIN.lumiere, cellule: 'O38', texte: 'Remarque zorglubrevenue.' });
-  for (const [id, n] of Object.entries(notes)) assert.equal(ligne('SELECT remarque FROM race_don WHERE id = ?', id).remarque, n.texte, id);
+test('Médusain : la remarque d’un don (modifiée, vidée puis remise) se lit dans la page de la race ; une étiquette change de graphie', () => {
+  const remarque = (id) => ligne('SELECT remarque FROM race_don WHERE id = ?', id).remarque;
+  assert.equal(remarque(MEDUSAIN.eau), 'Jet de vigueur zorglubnote au tour suivant.');
+  assert.equal(remarque(MEDUSAIN.lumiere), 'Remarque zorglubrevenue.');
   const c = section(corps('races/medusain'), 'Ethnies et dons raciaux');
   assert.ok(c.includes('Jet de vigueur zorglubnote au tour suivant.') && c.includes('Remarque zorglubrevenue.'));
   assert.ok(c.split('\n').includes('### FOUDRE EN INNÉE'));
@@ -287,12 +273,12 @@ test('race : histoire, santé, avantages, don de base, case du tableau, magies i
   const eth = section(c, 'Ethnies et dons raciaux');
   // la ligne de la case modifiée, par son rang (sa première case, que le site de dev peut réécrire, ne la désigne pas) : en-tête, séparateur, puis les lignes
   const sang = eth.split('\n').filter((l) => l.startsWith('| '))[1 + avant.caseDrakos.ligne];
-  assert.equal(casesDe(sang)[1], nouveau.case);
+  assert.equal(casesDe(sang)[avant.caseDrakos.colonne - 1], nouveau.case);
   assert.ok(!sang.includes(avant.caseDrakos.valeur));
   const magies = section(c, 'Magies accessibles');
   assert.match(magies, new RegExp(`^Nombre : ${avant.innees.length - 1} sur 15\\.$`, 'm'));
   assert.ok(!magies.split('\n').find((l) => l.startsWith('Nombre :') === false && l.includes(', ')).split(', ').includes(avant.vide.nom));
-  assert.ok(!JSON.parse(ligne('SELECT donnees FROM page WHERE id = ?', DRAKOS).donnees).magies_innees.includes(avant.vide.nom));
+  assert.ok(!donneesDesPages(db).get(DRAKOS).magies_innees.includes(avant.vide.nom));
   const elfe = corps(ELFE_NOIR);
   const dons = section(elfe, 'Ethnies et dons raciaux');
   assert.ok(dons.includes(nouveau.donElfe.texte) && dons.includes(nouveau.donElfe.nom));
@@ -336,7 +322,7 @@ test('pages créées par le site : le corps est le rendu de leurs tables, et le 
   assert.equal(corpsDeRace(c, etat), c, 'recalculé avec les mêmes tables : inchangé');
   assert.ok(section(c, 'Histoire').includes('Histoire zorglubcreee de la race.'));
   assert.match(section(c, 'Classes accessibles'), /^Nombre : 0 sur \d+\.$/m);
-  const classe = ligne('SELECT * FROM classe WHERE id = ?', classeCreee);
+  const classe = ligne('SELECT c.*, d.maitrise_arme, d.maitrise_armure, d.inventaire_depart FROM classe c JOIN v_classe_depart d ON d.classe_id = c.id WHERE c.id = ?', classeCreee);
   const cc = corps(classeCreee);
   // sa spécialité créée ensuite (D11) a sa bannière
   assert.equal(cc, corpsDeClasse({
@@ -350,25 +336,24 @@ test('chaque corps redit ses tables sur la copie : magies, races, classes, dons,
   const pages = new Map(lignes('SELECT id, corps_md FROM page').map((p) => [p.id, p.corps_md]));
   const tables = {
     magie: lignes('SELECT * FROM magie'),
-    magie_role: lignes('SELECT * FROM magie_role'),
     mode_hyper_effet: lignes("SELECT * FROM mode_hyper_effet WHERE version = 'onglet_magie'"),
     sort: lignes('SELECT * FROM sort'),
   };
   for (const [table, ls] of Object.entries(tables)) {
     for (const l of ls) {
       const id = table === 'magie' ? l.id : l.magie_id;
-      assert.equal(corpsDeMagieApres(pages.get(id), table, l, l), pages.get(id), `${table} ${l.id ?? `${l.magie_id} ${l.rang}`}`);
+      assert.equal(corpsDeMagieApres(pages.get(id), table, l, l), pages.get(id), `${table} ${l.id ?? l.magie_id}`);
     }
   }
   for (const r of lignes('SELECT id FROM race')) assert.equal(corpsDeRace(pages.get(r.id), etatDeRace(executer, r.id)), pages.get(r.id), r.id);
-  for (const classe of lignes('SELECT * FROM classe')) {
+  for (const classe of lignes('SELECT c.*, d.maitrise_arme, d.maitrise_armure, d.inventaire_depart FROM classe c JOIN v_classe_depart d ON d.classe_id = c.id')) {
     const c = pages.get(classe.id);
     const L = {
       classe,
       categorie: ligne('SELECT * FROM categorie_classe WHERE id = ?', classe.categorie_id),
       specialites: lignes('SELECT * FROM specialite WHERE classe_id = ?', classe.id),
       dons: lignes('SELECT specialite_id FROM capacite WHERE classe_id = ?', classe.id),
-      annexe: lignes('SELECT * FROM classe_annexe WHERE classe_id = ?', classe.id),
+      annexe: lignesDeLAnnexe(entreesDeLAnnexe(db, classe.id)),
     };
     assert.equal(corpsDeClasse(L, { choseASavoirSansTexte: choseASavoirSansTexte(c) }), c, classe.id);
   }
@@ -377,7 +362,7 @@ test('chaque corps redit ses tables sur la copie : magies, races, classes, dons,
   for (const m of lignes('SELECT * FROM metier')) assert.equal(pages.get(m.id), corpsDeMetier(m), m.id);
 });
 
-test('D11 : spécialité et dons créés, don à note et spécialité importée supprimés, rapatriés : fiches (corps, résumé, donnees), corps de la classe, recherche', () => {
+test('D11 : spécialité et dons créés, don à note et spécialité importée supprimés, rapatriés : fiches (corps, résumé, frontmatter calculé), corps de la classe, recherche', () => {
   const [spe, un, deux, trois] = D11.crees;
   assert.equal(spe, `${classeCreee}#specialite:zorglubspe`);
   const cartouche = ligne("SELECT id FROM capacite WHERE specialite_id = ? AND nature = 'specialite'", spe).id;
@@ -388,22 +373,21 @@ test('D11 : spécialité et dons créés, don à note et spécialité importée 
     const page = ligne('SELECT * FROM page WHERE id = ?', don.id);
     assert.equal(page.corps_md, corpsDeDon(don), don.id);
     assert.equal(page.resume, resumeDeDon(don), don.id);
-    assert.equal(page.donnees, jsonCommePython(donneesDeDon(don, { specialites, donsDeLaClasse: dons })), don.id);
+    assert.deepEqual(donneesDesPages(db).get(don.id), donneesDeDon(don, { specialites, donsDeLaClasse: dons }), don.id);
     assert.deepEqual([page.origine, page.statut, page.type], ['classes', 'draft', 'capacites']);
     const sources = lignes('SELECT s.texte FROM page_source ps JOIN source s ON s.id = ps.source_id WHERE ps.page_id = ?', don.id);
     assert.equal(sources.length, 1, don.id);
     assert.ok(sources[0].texte.startsWith('Site de dev › '), don.id);
   }
-  assert.deepEqual(JSON.parse(ligne('SELECT donnees FROM page WHERE id = ?', un).donnees).choix_exclusif_avec, [deux]);
+  assert.deepEqual(donneesDesPages(db).get(un).choix_exclusif_avec, [deux]);
   assert.equal(ligne('SELECT nature FROM capacite WHERE id = ?', trois).nature, 'classe');
-  const classe = ligne('SELECT * FROM classe WHERE id = ?', classeCreee);
+  const classe = ligne('SELECT c.*, d.maitrise_arme, d.maitrise_armure, d.inventaire_depart FROM classe c JOIN v_classe_depart d ON d.classe_id = c.id WHERE c.id = ?', classeCreee);
   const categorie = ligne('SELECT * FROM categorie_classe WHERE id = ?', classe.categorie_id);
   assert.equal(corps(classeCreee), corpsDeClasse({ classe, categorie, specialites, dons, annexe: [] }));
   assert.ok(corps(classeCreee).split('\n').includes('### ZORGLUBSPE'));
   // supprimés : ni ligne, ni fiche, ni note ; dans sa spécialité, le survivant reste un choix sans alternative
   assert.equal(ligne('SELECT 1 FROM capacite WHERE id = ?', D11.donANote), undefined);
   assert.equal(ligne('SELECT 1 FROM page WHERE id = ?', D11.donANote), undefined);
-  assert.equal(ligne("SELECT 1 FROM note_cellule WHERE entite_table = 'capacite' AND entite_id = ?", D11.donANote), undefined);
   if (D11.mercenaire) {
     assert.equal(ligne('SELECT 1 FROM specialite WHERE id = ?', D11.mercenaire), undefined);
     for (const id of D11.donsDuMercenaire) assert.equal(ligne('SELECT 1 FROM page WHERE id = ?', id), undefined, id);
@@ -422,7 +406,7 @@ const pagesAvecLeMot = (mot) => {
   return lignes('SELECT id, corps_md FROM page ORDER BY id').filter((p) => motif.test(p.corps_md)).map((p) => p.id);
 };
 
-test('db:check passe sur la base construite depuis la copie', () => {
+test('db:check passe sur la base modifiée', () => {
   const r = spawnSync(process.execPath, ['--no-warnings', join(RACINE, 'client', 'scripts', 'db-check.mjs'), chemin], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   // la correction tracée de la cellule AC22 du Mercenaire (« Chasseur de primes ») : sa seule ligne supprimée par le site, elle est ignorée
@@ -444,16 +428,16 @@ test('texte des pages : la nouvelle valeur est trouvée dans sa page, l’ancien
   assert.deepEqual(trouve('zorglubcreee'), [raceCreee]);
 });
 
-test('tools/db/races_onglet.py --verifier (races importées ; une race créée par le site n’a pas d’onglet) et pages_md check passent sur la copie', { skip: sansPython }, () => {
-  const onglet = spawnSync('python3', ['-I', join(RACINE, 'tools', 'db', 'races_onglet.py'), '--verifier', '--rows', rows], { encoding: 'utf8' });
+test('tools/db/races_onglet.py --verifier (races importées ; une race créée par le site n’a pas d’onglet) et pages_md check passent sur la base modifiée', { skip: sansPython }, () => {
+  const onglet = spawnSync('python3', ['-I', join(RACINE, 'tools', 'db', 'races_onglet.py'), '--verifier', '--base', cheminRafraichi], { encoding: 'utf8' });
   assert.equal(onglet.status, 0, onglet.stdout + onglet.stderr);
-  assert.match(onglet.stdout, /conformes aux pages \(race_onglet 27,/);
+  assert.match(onglet.stdout, /conformes aux pages \(race 27,/);
   const wiki = join(tmp, 'wiki');
   for (const p of lirePages(db)) {
     mkdirSync(join(wiki, p.type), { recursive: true });
     writeFileSync(join(wiki, p.type, `${p.slug}.md`), emettrePage(p));
   }
-  const check = spawnSync('python3', ['-I', join(RACINE, 'tools', 'db', 'pages_md.py'), 'check', '--rows', rows, '--wiki', wiki], { encoding: 'utf8' });
+  const check = spawnSync('python3', ['-I', join(RACINE, 'tools', 'db', 'pages_md.py'), 'check', '--base', cheminRafraichi, '--wiki', wiki], { encoding: 'utf8' });
   assert.equal(check.status, 0, check.stdout + check.stderr);
   assert.match(check.stdout, /est à jour/);
 });

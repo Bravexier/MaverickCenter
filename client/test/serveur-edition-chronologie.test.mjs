@@ -5,19 +5,12 @@
 // de la base : les essais du site de dev peuvent l'avoir modifiée. Depuis la migration 0056 (glossaire), le vocabulaire importé n'est presque plus posé
 // sur les pages : les règles des tests ont leurs mots-clés d'essai (test/aide-mots-cles.mjs).
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { cpSync } from 'node:fs';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { appliquerJournal } from '../scripts/db-appliquer-edition.mjs';
-import { appliquerMiseAJour } from '../scripts/mise-a-jour-regles.mjs';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { FUSIONS_DE_MIGRATION, registreDes0113, rejouerLeJournal, tableDesLiensDeLa0098 } from '../serveur/edition.mjs';
-import { examinerLeLot, resoudreLeConflit } from '../serveur/edition-conflits.mjs';
-import { chargerJournal, journalExporte } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { SANS_CATEGORIE } from '../src/lib/chronologie.mjs';
 import { chargerChronologie } from '../src/lib/chronologie-db.mjs';
 import { attributEd, ENTITES, lireAttributEd, TABLES } from '../src/lib/edition-modele.mjs';
@@ -28,15 +21,11 @@ import { IDS_DES_MOTS_CLES_PROTEGES as ID } from '../src/lib/mots-cles-proteges.
 import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { lirePages } from '../src/lib/pages-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
-import { rowsDeDepart } from './aide-base-de-depart.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
-import { copieSansNoteEnAttente, versionALaRevision } from './aide-mise-a-jour.mjs';
 import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
-import { ajouterLesMotsClesDEssai, DEFINITION_D_ESSAI, ETIQUETTE_D_ESSAI, idDEssai, poserUnMotCle, reglesAvecDesMotsClesDEssai } from './aide-mots-cles.mjs';
+import { DEFINITION_D_ESSAI, ETIQUETTE_D_ESSAI, idDEssai, poserUnMotCle, reglesAvecDesMotsClesDEssai } from './aide-mots-cles.mjs';
 import { formesNonCanoniques, vocabulaireDesMotsCles } from '../src/lib/mots-cles-balises.mjs';
 
-const RACINE = fileURLToPath(new URL('../../', import.meta.url));
-const sansPython = spawnSync('python3', ['--version']).error ? 'python3 absent' : false;
 const racine = dossierTemporaire('edition-chronologie');
 let compteur = 0;
 // les règles des tests : celles de data/rows et des mots-clés d'essai posés sur des pages (avec ou sans les pages d'exemple, comme le site de dev)
@@ -914,101 +903,4 @@ test('rejeu (D3) : un texte réécrit hors journal (balises d’un mot-clé fusi
   assert.equal(livraison.prepare('SELECT effet FROM capacite WHERE id = ?').get(don.id).effet, `${effetLu} Précision du site.`);
   assert.deepEqual(livraison.prepare('PRAGMA foreign_key_check').all(), []);
   livraison.close();
-});
-
-test('R196, rejeu : la suppression d’un mot-clé que les règles livrées mentionnent depuis met son lot en conflit, rien n’en est écrit, choix 2 seul à la résolution ; sans mention, elle passe', () => {
-  // deux mots-clés des règles mentionnés nulle part : le site de dev les supprime ; les règles livrées ensuite citent le premier dans un bloc de panneau
-  const site = vivante();
-  const livraison = vivante();
-  const [cite, seul] = ['Essai R196 cité', 'Essai R196 seul'].map((libelle) => {
-    // le même id entier dans les deux bases (elles partent des mêmes règles)
-    const id = Math.max(...[site, livraison].map((db) => db.prepare('SELECT max(id) AS n FROM mot_cle').get().n)) + 1;
-    for (const db of [site, livraison]) poserUnMotCle(db, { id, libelle, description: 'Mot-clé d’essai (R196).' });
-    return id;
-  });
-  const cleCite = normalize('Essai R196 cité');
-  for (const id of [cite, seul]) serviceDe(site)([{ op: 'supprimer', entite: 'mot_cle', cle: { id } }]);
-  const bloc = livraison.prepare("SELECT panneau_id, rang, texte FROM panneau_regles_bloc WHERE instr(texte, '{{') = 0 ORDER BY panneau_id, rang LIMIT 1").get();
-  livraison.prepare('UPDATE panneau_regles_bloc SET texte = ? WHERE panneau_id = ? AND rang = ?').run(`${bloc.texte} Voir {{${cleCite}}}.`, bloc.panneau_id, bloc.rang);
-  const r = rejouerSur(livraison, site);
-  site.close();
-  const enConflit = r.conflits.filter((c) => c.table_nom === 'mot_cle');
-  assert.deepEqual(enConflit.map((c) => JSON.parse(c.cle).id), [cite], JSON.stringify(r.conflits));
-  assert.match(enConflit[0].detail, /encore mentionné .*R196/);
-  assert.ok(livraison.prepare('SELECT 1 FROM mot_cle WHERE id = ?').get(cite), 'le mot-clé cité reste');
-  assert.equal(livraison.prepare('SELECT 1 FROM mot_cle WHERE id = ?').get(seul), undefined, 'l’autre est supprimé');
-  // la page « Mise à jour » : cette suppression n'a que le choix 2 (sinon la résoudre referait la cascade), avec sa raison ; résolue, le mot-clé et sa
-  // balise restent
-  const lotId = livraison.prepare("SELECT DISTINCT lot_id FROM modification WHERE etat = 'conflit' AND table_nom = 'mot_cle'").get().lot_id;
-  const diag = examinerLeLot(livraison, lotId);
-  const conflit = diag.conflits.find((c) => c.table === 'mot_cle');
-  assert.deepEqual([conflit.operation, conflit.cle, conflit.choix_possibles], ['supprimer', { id: cite }, [2]], JSON.stringify(diag.conflits));
-  assert.match(conflit.raison, /encore mentionné .*R196/);
-  assert.ok(!diag.saines.some((x) => x.table === 'mot_cle'), 'pas une modification saine');
-  assert.throws(() => resoudreLeConflit(livraison, { lot: lotId, empreinte: diag.empreinte, choix: { [conflit.id]: { choix: 1 } } }), (e) => e.statut === 400);
-  resoudreLeConflit(livraison, { lot: lotId, empreinte: diag.empreinte, choix: { [conflit.id]: { choix: 2 } } });
-  assert.ok(livraison.prepare('SELECT 1 FROM mot_cle WHERE id = ?').get(cite), 'résolu au choix 2 : le mot-clé reste');
-  assert.ok(livraison.prepare('SELECT texte FROM panneau_regles_bloc WHERE panneau_id = ? AND rang = ?').get(bloc.panneau_id, bloc.rang).texte.includes(`{{${cleCite}}}`), 'sa balise aussi');
-  livraison.close();
-});
-
-test('rapatriement et mise à jour sur data/rows : les pages d’exemple (absentes du site de dev) perdent un mot-clé supprimé ou fusionné, rien ne bloque (R196 : elles n’arrêtent pas le rejeu)', { skip: sansPython }, () => {
-  // le site de dev est construit sans les pages d'exemple (HIDE_EXAMPLES=1) ; data/rows les garde, avec leurs mots-clés
-  const site = vivante({ sansExemples: true });
-  const servi = { base: () => site, etat: () => ({}), edition: true };
-  const lot = (operations) => {
-    const r = traiter({ methode: 'POST', chemin: '/api/edition/', entetes: { 'content-type': 'application/json' }, corps: JSON.stringify({ page: 'recherche/', operations }) }, servi);
-    assert.equal(r.statut, 200, JSON.stringify(r.corps));
-  };
-  const id = (cle) => site.prepare('SELECT id FROM mot_cle WHERE cle = ?').get(cle)?.id;
-  // mots-clés d'essai (test/aide-mots-cles.mjs) : « démo » seulement sur des exemples (0 page au site de dev) ; « personnage » : une vraie page et deux
-  // exemples ; « magie » : renommé ; « aide » : fusionné
-  const demo = id('essai-demo');
-  const personnage = id('essai-personnage');
-  const magie = id('essai-magie');
-  const aide = id('essai-aide');
-  assert.ok(demo && personnage && magie && aide, 'mots-clés d’exemple présents dans le vocabulaire');
-  assert.equal(site.prepare('SELECT count(*) AS n FROM page_tag WHERE tag_id = ?').get(demo).n, 0, '« démo » : aucune page au site de dev');
-  const cible = site.prepare('SELECT id FROM mot_cle WHERE cle = ?').get('essai-guide').id;
-  lot([{ op: 'supprimer', entite: 'mot_cle', cle: { id: demo } }]);
-  // « personnage » est porté par une vraie page : le service refuse sa suppression (décision R196)
-  const refus = traiter({ methode: 'POST', chemin: '/api/edition/', entetes: { 'content-type': 'application/json' }, corps: JSON.stringify({ page: 'recherche/', operations: [{ op: 'supprimer', entite: 'mot_cle', cle: { id: personnage } }] }) }, servi);
-  assert.equal(refus.statut, 409, JSON.stringify(refus.corps));
-  const renomme = `Magie (essai ${process.pid})`;
-  lot([{ op: 'modifier', table: 'mot_cle', cle: { id: magie }, valeurs: { libelle: renomme } }]);
-  lot([{ op: 'fusionner_mots_cles', mot_cle: aide, dans: cible }]);
-  const journal = journalExporte(site);
-  site.close();
-
-  const construire = (rows, nom) => {
-    const sortie = join(racine, `${nom}.db`);
-    const r = spawnSync(process.execPath, ['--no-warnings', join(RACINE, 'client', 'scripts', 'db-build.mjs'), '--out', sortie, '--rows', rows], { encoding: 'utf8' });
-    assert.equal(r.status, 0, r.stderr);
-    return new DatabaseSync(sortie, { readOnly: true });
-  };
-  const verifier = (base) => {
-    for (const m of [demo, aide]) assert.equal(base.prepare('SELECT count(*) AS n FROM page_tag WHERE tag_id = ?').get(m).n, 0, m);
-    assert.ok(base.prepare('SELECT count(*) AS n FROM page_tag WHERE tag_id = ?').get(personnage).n > 0, '« personnage » reste');
-    assert.equal(base.prepare('SELECT libelle FROM v_mot_cle WHERE id = ?').get(magie).libelle, renomme);
-    assert.ok(base.prepare("SELECT 1 FROM page_tag WHERE page_id = 'magies/exemple-magie' AND tag_id = ?").get(magie), 'l’exemple garde « magie » renommé');
-    assert.deepEqual(base.prepare('PRAGMA foreign_key_check').all(), []);
-  };
-  // db:appliquer-edition
-  const rows = join(racine, 'rapatriement', 'rows');
-  cpSync(reglesDe(false).rows, rows, { recursive: true });
-  const r = appliquerJournal(journal, { rows });
-  assert.deepEqual(r.conflits, []);
-  assert.equal(r.ecrit, true);
-  const appliquee = construire(rows, 'rapatriement');
-  verifier(appliquee);
-  appliquee.close();
-  // « Effectuer la mise à jour » : page_tag.sql change au-delà du journal (exemples) sans être refusé (code 4)
-  const rowsMaj = copieSansNoteEnAttente(join(racine, 'mise-a-jour', 'rows'), { rows: rowsDeDepart(), versionProduction: versionALaRevision('HEAD') }).rows;
-  ajouterLesMotsClesDEssai(rowsMaj);
-  const maj = appliquerMiseAJour({ format: 'maverick-mise-a-jour/1', id: '22222222-3333-4444-5555-666666666666', cree_le: '2026-10-14T08:00:00Z', version_dev: '0.2.39', version_cible: '0.3', texte: null, journal },
-    { rows: rowsMaj, reference: 'HEAD', date: '2026-10-14', versionDev: '0.2.39' });
-  assert.ok(maj.fichiers.includes('page_tag.sql') && maj.fichiers.includes('mot_cle.sql'), maj.fichiers.join(', '));
-  const majee = construire(rowsMaj, 'mise-a-jour');
-  verifier(majee);
-  majee.close();
 });

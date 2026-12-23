@@ -6,12 +6,12 @@
 //   - par une page qui le porte (page_tag) : `comment: 'etiquette'` ;
 //   - par une balise {{clé}} (lib/mots-cles-balises.mjs#lireBalises ; sa clé, son libellé, un synonyme ou une clé quittée : motCleDeLaRef) dans un texte de la base
 //     (lib/mots-cles-db.mjs#textesDeLaBase : corps d'une page, effet d'un don, description d'une compétence, définition d'un autre mot-clé, bloc d'un
-//     événement…) : `comment: 'balise'`, nommée par la page qui montre ce texte (la page elle-même ; la page de la ligne, page_entite ou l'id de la
+//     événement…) : `comment: 'balise'`, nommée par la page qui montre ce texte (la page elle-même ; la page de la ligne, v_page_entite ou l'id de la
 //     ligne ; « Chronologie › <événement> » ; « Mot-clé « <libellé> » » pour la définition d'un autre mot-clé), sinon par sa table et sa ligne.
 // Les pages d'exemple comptent (marquées `exemple`) ; la définition du mot-clé lui-même, son adresse et sa couleur ne sont pas des mentions ; un prix
 // (« 100 RO ») n'est pas une balise et ne mentionne pas le mot-clé `ro`.
 //   - par une référence de la base (migration 0125, `comment: 'reference'`) : le mot-clé d'un type de dégâts à valeur fermée (type_degats.mot_cle_id : taille,
-//     estoc, frappe) ou d'une magie (magie.mot_cle_id) ; la page de la magie nomme la mention. Ce n'est pas un texte : aucune suppression, même forcée,
+//     estoc, frappe) ou d'une magie (le mot-clé de sa page : page.mot_cle_id, migration 0150) ; la page de la magie nomme la mention. Ce n'est pas un texte : aucune suppression, même forcée,
 //     ne la remplace (serveur/edition-chronologie.mjs#verifierSansReference), la fusion la reporte sur la cible.
 // L'ancre d'une page, d'un sort ou d'un type de sort (migration 0131, décision R309) est une référence de la base, mais pas une mention : le mot-clé est
 // l'identité de cet élément, il n'y est pas cité (TABLES_DES_ANCRES).
@@ -26,7 +26,8 @@ const existe = (db, table) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WH
 /** Les colonnes de la base qui citent un mot-clé (migrations 0125 et 0131) : la table, sa clé primaire, la colonne. */
 export const REFERENCES_AUX_MOTS_CLES = Object.freeze([
   Object.freeze({ table: 'type_degats', cle: 'id', colonne: 'mot_cle_id' }),
-  Object.freeze({ table: 'magie', cle: 'id', colonne: 'mot_cle_id' }),
+  // le mot-clé d'une magie est celui de sa page (même id ; migration 0150, B1 : magie.mot_cle_id retirée) : la colonne citante est celle de la page, la ligne citante la magie
+  Object.freeze({ table: 'magie', cle: 'id', colonne: 'mot_cle_id', via: 'page' }),
   Object.freeze({ table: 'page', cle: 'id', colonne: 'mot_cle_id' }),
   Object.freeze({ table: 'sort', cle: 'id', colonne: 'mot_cle_id' }),
   Object.freeze({ table: 'type_sort', cle: 'id', colonne: 'mot_cle_id' }),
@@ -53,9 +54,12 @@ export function referencesDesMotsCles(db, ids) {
   const voulus = new Set(ids);
   const sortie = [];
   if (!voulus.size) return sortie;
-  for (const { table, cle, colonne } of REFERENCES_AUX_MOTS_CLES) {
-    if (!existe(db, table) || !aLaColonne(db, table, colonne)) continue;
-    for (const l of db.prepare(`SELECT "${cle}" AS id, "${colonne}" AS mot_cle_id FROM "${table}" WHERE "${colonne}" IS NOT NULL ORDER BY "${cle}"`).all()) {
+  for (const { table, cle, colonne, via } of REFERENCES_AUX_MOTS_CLES) {
+    if (!existe(db, table) || !aLaColonne(db, via ?? table, colonne) || (via && !existe(db, via))) continue;
+    const lignes = via
+      ? db.prepare(`SELECT t."${cle}" AS id, v."${colonne}" AS mot_cle_id FROM "${table}" t JOIN "${via}" v ON v."${cle}" = t."${cle}" WHERE v."${colonne}" IS NOT NULL ORDER BY t."${cle}"`).all()
+      : db.prepare(`SELECT "${cle}" AS id, "${colonne}" AS mot_cle_id FROM "${table}" WHERE "${colonne}" IS NOT NULL ORDER BY "${cle}"`).all();
+    for (const l of lignes) {
       if (voulus.has(l.mot_cle_id)) sortie.push({ table, colonne, id: l.id, mot_cle_id: l.mot_cle_id });
     }
   }
@@ -73,13 +77,12 @@ export function mentionsDesMotsCles(db, ids) {
   const sortie = new Map([...voulus].map((id) => [id, []]));
   if (!voulus.size || !existe(db, 'mot_cle')) return sortie;
   const pages = new Map(db.prepare('SELECT id, titre, statut FROM page').all().map((p) => [p.id, p]));
-  // la page d'une ligne : celle que page_entite désigne (la principale d'abord), sinon la page de même id (un don, un métier, une magie…)
+  // la page d'une ligne : celle que la vue v_page_entite désigne (la principale d'abord ; migration 0157, lue UNE fois pour toutes les lignes), sinon la
+  // page de même id (un don, un métier, une magie…)
   const pageDeLEntite = new Map();
-  if (existe(db, 'page_entite')) {
-    for (const e of db.prepare('SELECT entite_table, entite_id, page_id FROM page_entite ORDER BY principale DESC, page_id').all()) {
-      const k = `${e.entite_table}\u0000${e.entite_id}`;
-      if (!pageDeLEntite.has(k)) pageDeLEntite.set(k, e.page_id);
-    }
+  for (const e of db.prepare('SELECT entite_table, entite_id, page_id FROM v_page_entite ORDER BY principale DESC, page_id').all()) {
+    const k = `${e.entite_table}\u0000${e.entite_id}`;
+    if (!pageDeLEntite.has(k)) pageDeLEntite.set(k, e.page_id);
   }
   const evenements = existe(db, 'evenement') ? new Map(db.prepare('SELECT id, titre FROM evenement').all().map((e) => [e.id, e.titre])) : new Map();
   const vues = new Set();

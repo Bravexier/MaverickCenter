@@ -1,6 +1,6 @@
 // API REST /api/v1/ (demande du propriétaire : « une entrée pour TOUS les éléments possibles, avec une API REST et un CRUD » ; docs/serveur.md, « API
 // REST ») : chaque élément du jeu que décrit le registre lib/ressources.mjs, lu dans la base vivante, écrit par le service d'édition — un lot du journal
-// (serveur/edition.mjs#enregistrer), rejoué à chaque reconstruction et livré dans data/rows par la mise à jour —, jamais en SQL direct.
+// (serveur/edition.mjs#enregistrer), livré par la mise à jour —, jamais en SQL direct.
 //
 // Décision du propriétaire (2026-10-15) : « En prod la db doit rester fermée et ouverte par le front exclusivement pour le moment. Laisse le ouverte sur
 // la dev pour qu'on puisse tester des trucs. » → TOUT /api/v1/ (catalogue, description OpenAPI, lectures et écritures) répond 403 quand le service n'est
@@ -47,14 +47,16 @@
 // N'importe que node: et des modules de client/ (serveur/livraison.mjs#modulesDuServeur).
 import { CHAMPS_HORS_COLONNES, ENTITES, ErreurValeur, TABLES, TABLES_FIGEES, ligneSansImage, valeurDuChamp } from '../src/lib/edition-modele.mjs';
 import {
-  actionDe, capacitesDe, champFige, cleDuSegment, colonneFigee, enfantDe, MODULES, operationDe, RESSOURCES, ressourceDe, segmentDeCle, tablesDe,
+  actionDe, capacitesDe, COLONNES_CALCULEES, COLONNES_VIRTUELLES_SERVIES, champFige, cleDuSegment, colonneFigee, enfantDe, MODULES, operationDe, RESSOURCES, ressourceDe, segmentDeCle, tablesDe,
   tablesModifiables,
 } from '../src/lib/ressources.mjs';
 import { TABLES_DES_NOTES } from '../src/lib/tables-de-la-base.mjs';
 import { normalize } from '../src/lib/text.mjs';
+import { idDeSousLigneDeMonstre } from '../src/lib/lignes-d-avant-0154.mjs';
 import { ErreurEdition, enregistrer, listes, raisonDuGel } from './edition.mjs';
+import { auteurDeLEcriture } from './utilisateurs.mjs';
 import { ErreurHttp, empreinteCourte, entierDeLAdresse, etiquetteCorrespond, etiquettesDe, reponseVersionnee, segmentDecode } from './partage.mjs';
-import { cleDe, lireLigne, structure, TABLES_INTERDITES } from './edition-journal.mjs';
+import { cleDe, lireLigne, sansColonnesInternes, structure, TABLES_INTERDITES } from './edition-journal.mjs';
 import { descriptionOpenApi } from './openapi.mjs';
 import { lireUnMotCle, motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 
@@ -107,8 +109,8 @@ const lignesDesCategories = (db) => (typeEnColonne(db) ? selectionner(db, 'SELEC
 const lignesDesSynonymes = (db) => selectionner(db, `SELECT id, mot_cle_id, libelle, libelle_cle, ordre FROM ${existe(db, 'v_mot_cle_synonyme') ? 'v_mot_cle_synonyme' : 'mot_cle_synonyme'} ORDER BY mot_cle_id, ordre, id`);
 const categoriesDuMotCle = (db, id) => lignesDesCategories(db).filter((l) => l.mot_cle_id === id).map((l) => l.categorie_id);
 const synonymesDuMotCle = (db, id) => lignesDesSynonymes(db).filter((l) => l.mot_cle_id === id).map((l) => l.libelle);
-/** Les magies que l'onglet d'une race limite (race_magie_onglet, dans son ordre), vide s'il ne limite pas (la matrice de la fiche fait foi : R8). */
-const magiesDeLOnglet = (db, raceId) => selectionner(db, 'SELECT magie_id FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', raceId).map((l) => l.magie_id);
+/** Les magies que l'onglet d'une race limite (race_magie.rang_onglet, dans son ordre), vide s'il ne limite pas (la matrice de la fiche fait foi : R8). */
+const magiesDeLOnglet = (db, raceId) => selectionner(db, 'SELECT magie_id FROM race_magie WHERE race_id = ? AND rang_onglet IS NOT NULL ORDER BY rang_onglet', raceId).map((l) => l.magie_id);
 const nomDeRace = (db, raceId) => lireLigne(db, 'race', { id: raceId })?.nom ?? raceId;
 
 const OPERATEURS_DE_BORNE = ['<', '>', '='].map((o) => ({ valeur: o, libelle: o }));
@@ -160,26 +162,6 @@ export const TRADUCTIONS = {
     },
   },
   magies_innees: {
-    // la liste de l'onglet (décisions R11, R31) : une magie s'y ajoute (à la fin) ou s'en retire ; vide, la matrice de la fiche fait foi (R8)
-    POST: {
-      table: 'race_magie_onglet',
-      champs: { magie_id: { type: 'choix', libelle: 'Magie innée ajoutée à la liste de l’onglet', requis: true, liste: 'magies' } },
-      traduire({ db, parent, valeurs }) {
-        const race = parent.ligne.id;
-        const onglet = magiesDeLOnglet(db, race);
-        if (!onglet.length) {
-          throw new ErreurApi(409, `L’onglet de ${nomDeRace(db, race)} ne limite pas ses magies innées : la matrice de la fiche fait foi (décision R8) — modifiez-la par PATCH ${PREFIXE_V1}races/${parent.segment}/acces-aux-magies/<magie>/ { "accessible": 1 }.`);
-        }
-        if (onglet.includes(valeurs.magie_id)) throw new ErreurApi(409, `${nomDeRace(db, race)} : cette magie est déjà dans la liste de l’onglet.`);
-        return { operations: [{ op: 'magies_innees', race, magies: [...onglet, valeurs.magie_id] }], cle: { magie_id: valeurs.magie_id } };
-      },
-    },
-    DELETE: {
-      table: 'race_magie_onglet',
-      traduire({ db, parent, ligne }) {
-        return { operations: [{ op: 'magies_innees', race: parent.ligne.id, magies: magiesDeLOnglet(db, parent.ligne.id).filter((m) => m !== ligne.magie_id) }] };
-      },
-    },
     // la matrice de la fiche (R8), quand l'onglet ne limite pas : une case accessible ou non
     PATCH: {
       table: 'race_magie',
@@ -187,7 +169,7 @@ export const TRADUCTIONS = {
       traduire({ db, parent, ligne, valeurs }) {
         const race = parent.ligne.id;
         if (magiesDeLOnglet(db, race).length) {
-          throw new ErreurApi(409, `L’onglet de ${nomDeRace(db, race)} limite ses magies innées (décision R11) : la liste se change par ${PREFIXE_V1}races/${parent.segment}/magies-innees-de-l-onglet/ (POST, DELETE).`);
+          throw new ErreurApi(409, `L’onglet de ${nomDeRace(db, race)} limite ses magies innées (décision R11) : la liste se change sur le site de dev (opération « magies_innees »).`);
         }
         const accessibles = selectionner(db, 'SELECT magie_id FROM race_magie WHERE race_id = ? AND accessible = 1', race).map((l) => l.magie_id);
         const magies = valeurs.accessible ? [...new Set([...accessibles, ligne.magie_id])] : accessibles.filter((m) => m !== ligne.magie_id);
@@ -297,6 +279,7 @@ export const TRADUCTIONS = {
   },
   valeurs_de_capacite: {
     // décision R69 : seule une valeur qui n'est pas la valeur commune de l'emplacement s'écrit ; la valeur commune (ou rien) retire la ligne
+    // migration 0154 : une valeur cite sa capacité par son id (`capacite_id` = `<monstre_id>#capacite:<rang>`) ; le corps de la requête garde le `rang` de la capacité sur la carte
     POST: {
       table: 'monstre_capacite_valeur',
       champs: {
@@ -305,22 +288,23 @@ export const TRADUCTIONS = {
         valeur: { type: 'entier', libelle: 'Valeur propre de la carte (la valeur commune : rien ne s’écrit)', requis: true, min: 0 },
       },
       traduire({ db, parent, valeurs }) {
-        const cle = { rang: valeurs.rang, numero: valeurs.numero };
-        if (lireLigne(db, 'monstre_capacite_valeur', { monstre_id: parent.ligne.id, ...cle })) throw new ErreurApi(409, 'Cette valeur existe déjà : modifiez-la (PATCH).');
-        return { operations: [{ op: 'valeurs_de_capacite', monstre_id: parent.ligne.id, rang: valeurs.rang, valeurs: { [valeurs.numero]: valeurs.valeur } }], cle };
+        const capacite = idDeSousLigneDeMonstre(parent.ligne.id, 'capacite', valeurs.rang);
+        const cle = { capacite_id: capacite, numero: valeurs.numero };
+        if (lireLigne(db, 'monstre_capacite_valeur', cle)) throw new ErreurApi(409, 'Cette valeur existe déjà : modifiez-la (PATCH).');
+        return { operations: [{ op: 'valeurs_de_capacite', capacite_id: capacite, valeurs: { [valeurs.numero]: valeurs.valeur } }], cle };
       },
     },
     PATCH: {
       table: 'monstre_capacite_valeur',
       champs: { valeur: { type: 'entier', libelle: 'Valeur propre de la carte (la valeur commune, ou null : la carte suit de nouveau la valeur commune)', min: 0 } },
-      traduire({ parent, ligne, valeurs }) {
-        return { operations: [{ op: 'valeurs_de_capacite', monstre_id: parent.ligne.id, rang: ligne.rang, valeurs: { [ligne.numero]: valeurs.valeur ?? null } }] };
+      traduire({ ligne, valeurs }) {
+        return { operations: [{ op: 'valeurs_de_capacite', capacite_id: ligne.capacite_id, valeurs: { [ligne.numero]: valeurs.valeur ?? null } }] };
       },
     },
     DELETE: {
       table: 'monstre_capacite_valeur',
-      traduire({ parent, ligne }) {
-        return { operations: [{ op: 'valeurs_de_capacite', monstre_id: parent.ligne.id, rang: ligne.rang, valeurs: { [ligne.numero]: null } }] };
+      traduire({ ligne }) {
+        return { operations: [{ op: 'valeurs_de_capacite', capacite_id: ligne.capacite_id, valeurs: { [ligne.numero]: null } }] };
       },
     },
   },
@@ -408,6 +392,59 @@ const LECTURES_SUR_L_ELEMENT = {
  * La structure d'une table telle que l'API la sert (edition-journal.mjs#structure), plus les champs de LECTURES_SUR_L_ELEMENT que la table n'a pas en
  * colonnes (des textes) : { colonnes, types, cle, lusAilleurs } ; `lusAilleurs` est vide pour une base d'avant la migration 0136, où ils sont des colonnes.
  */
+/** Les colonnes calculées de `table` que la table n'a pas (ou plus) : { nom: { type, sql } }. */
+function calculeesDe(table, colonnesStockees) {
+  return Object.fromEntries(Object.entries({ ...COLONNES_CALCULEES[table], ...COLONNES_VIRTUELLES_SERVIES[table] }).filter(([c]) => !colonnesStockees.includes(c)));
+}
+
+/**
+ * La source d'une lecture : la table, ou la table et ses colonnes calculées (sous-requête qui garde le nom de la table). `remplacees` : les colonnes stockées que
+ * l'API lit ailleurs (LECTURES_REMPLACEES) ; elles prennent la place de la colonne dans la sous-requête, d'après la liste `stockees`.
+ */
+const sourceDe = (vue) => sourceDeLaTable(vue.table, vue.calculees, vue.lecteur, vue.stockees, vue.remplacees);
+function sourceDeLaTable(table, calculees, lecteur = table, stockees = [], remplacees = {}) {
+  const calcs = Object.entries(calculees ?? {}).map(([c, d]) => `${d.sql} AS "${c}"`);
+  const rempl = Object.entries(remplacees ?? {});
+  if (!calcs.length && !rempl.length) return lecteur === table ? `"${table}"` : `"${lecteur}" AS "${table}"`;
+  const colonnes = rempl.length
+    ? [...stockees.filter((c) => !remplacees[c]).map((c) => `t."${c}"`), ...rempl.map(([c, sql]) => `${sql} AS "${c}"`)]
+    : ['t.*'];
+  return `(SELECT ${[...colonnes, ...calcs].join(', ')} FROM "${lecteur}" t) AS "${table}"`;
+}
+
+/**
+ * Les tables que l'API lit par une vue de la même forme, plus sûre que les lignes stockées (0166, « un fait, un endroit ») : les cases du tableau des Drakos
+ * qu'une colonne `derive` lit sur l'ethnie (v_race_don_tableau_cellule : la cellule stockée l'emporte ; `derivee` = 1 pour une case lue sur l'ethnie, en lecture
+ * seule). La vue ne porte pas la provenance (origine, source_ref : retirée à la 1.0). Sur une base d'avant la 0166, la table se lit telle quelle.
+ */
+export const LECTEURS_DE_TABLE = Object.freeze({ race_don_tableau_cellule: 'v_race_don_tableau_cellule' });
+
+/**
+ * Les colonnes stockées que l'API sert d'après une vue (0166, R375) : le descriptif d'une ethnie qui a un don est celui du don (v_ethnie_descriptif) ; la
+ * colonne reste stockée, vide pour ces ethnies. Table → { colonne: { vue, sql } } ; `sql` s'écrit sur la ligne `t`.
+ */
+export const LECTURES_REMPLACEES = Object.freeze({
+  ethnie: Object.freeze({
+    descriptif: Object.freeze({ vue: 'v_ethnie_descriptif', sql: '(SELECT v.descriptif FROM v_ethnie_descriptif v WHERE v.ethnie_id = t.id)' }),
+  }),
+  // 0174 (R366) : `arme.de` ne garde que le dé propre de l'arme ; l'API sert le dé effectif, celui de v_arme (celui du type quand l'arme n'a pas de dé propre)
+  arme: Object.freeze({
+    de: Object.freeze({ vue: 'v_arme', sql: '(SELECT v.de FROM v_arme v WHERE v.id = t.id)' }),
+  }),
+  // 0176 (R366) : `affinite.libelle` n'est écrit que pour une affinité sans magie ; l'API sert le libellé effectif (celui de sa magie sinon, v_affinite)
+  affinite: Object.freeze({
+    libelle: Object.freeze({ vue: 'v_affinite', sql: '(SELECT v.libelle FROM v_affinite v WHERE v.id = t.id)' }),
+  }),
+});
+
+const vueExiste = (db, nom) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = ?").get(nom));
+
+/**
+ * Les ressources dont la « table » est une vue (chantier 6, 0157 ; la table page_entite est retirée, 0159) : une vue n'a pas de clé primaire, la clé
+ * d'adresse est dite ici.
+ */
+export const LECTURES_PAR_VUE = Object.freeze({ v_page_entite: Object.freeze({ cle: Object.freeze(['entite_table', 'entite_id']) }) });
+
 function structureServie(db, table) {
   // une table logique (`mot_cle_categorie`, `mot_cle_synonyme`) que la base n'a plus (migration 0137) : sa structure est celle qu'elle avait, ses lignes sont lues ailleurs
   const logique = TABLES_LOGIQUES_LUES[table];
@@ -415,10 +452,19 @@ function structureServie(db, table) {
     const colonnes = Object.keys(logique.types);
     return { colonnes, types: { ...logique.types }, cle: [...logique.cle], lusAilleurs: colonnes };
   }
-  const s = structure(db, table);
+  const lecteur = LECTEURS_DE_TABLE[table] && vueExiste(db, LECTEURS_DE_TABLE[table]) ? LECTEURS_DE_TABLE[table] : table;
+  const stockee = LECTURES_PAR_VUE[table] ? { ...structure(db, table), cle: [...LECTURES_PAR_VUE[table].cle] }
+    : lecteur !== table ? { ...structure(db, lecteur), cle: structure(db, table).cle } : structure(db, table);
+  const calculees = calculeesDe(table, stockee.colonnes);
+  const remplacees = Object.fromEntries(Object.entries(LECTURES_REMPLACEES[table] ?? {})
+    .filter(([c, r]) => stockee.colonnes.includes(c) && vueExiste(db, r.vue)).map(([c, r]) => [c, r.sql]));
+  const plus = { lecteur, stockees: stockee.colonnes, remplacees };
+  const s = Object.keys(calculees).length
+    ? { ...stockee, colonnes: [...stockee.colonnes, ...Object.keys(calculees)], types: { ...stockee.types, ...Object.fromEntries(Object.entries(calculees).map(([c, d]) => [c, d.type])) } }
+    : stockee;
   const lusAilleurs = (LECTURES_SUR_L_ELEMENT[table]?.champs ?? []).filter((c) => !s.colonnes.includes(c));
-  if (!lusAilleurs.length) return { ...s, lusAilleurs };
-  return { ...s, colonnes: [...s.colonnes, ...lusAilleurs], types: { ...s.types, ...Object.fromEntries(lusAilleurs.map((c) => [c, 'TEXT'])) }, lusAilleurs };
+  if (!lusAilleurs.length) return { ...s, lusAilleurs, calculees, ...plus };
+  return { ...s, colonnes: [...s.colonnes, ...lusAilleurs], types: { ...s.types, ...Object.fromEntries(lusAilleurs.map((c) => [c, 'TEXT'])) }, lusAilleurs, calculees, ...plus };
 }
 
 /**
@@ -427,7 +473,7 @@ function structureServie(db, table) {
  */
 export function vueDe(db, ressource, enfant = null) {
   const o = enfant ?? ressource;
-  const { colonnes, types, cle, lusAilleurs } = structureServie(db, o.table);
+  const { colonnes, types, cle, lusAilleurs, calculees, lecteur, stockees, remplacees } = structureServie(db, o.table);
   const parent = enfant?.parent ?? {};
   const cleAdresse = cle.filter((c) => !(c in parent));
   const libelle = o.libelle ?? ['nom', 'titre', 'libelle'].find((c) => colonnes.includes(c)) ?? null;
@@ -436,7 +482,7 @@ export function vueDe(db, ressource, enfant = null) {
   const textes = colonnes.filter((c) => types[c] === 'TEXT' && !COLONNES_D_IMAGE.test(c));
   const recherche = o.recherche ?? (libelle ? [libelle] : enfant ? textes : cleAdresse);
   const tri = o.tri ?? libelle ?? null;
-  return { ressource, enfant, objet: o, table: o.table, colonnes, types, clePrimaire: cle, cle: cleAdresse, parent, libelle, liste, recherche, tri, lusAilleurs };
+  return { ressource, enfant, objet: o, table: o.table, lecteur, stockees, remplacees, colonnes, types, clePrimaire: cle, cle: cleAdresse, parent, libelle, liste, recherche, tri, lusAilleurs, calculees };
 }
 
 /** La valeur d'une colonne lue dans l'adresse : nombre pour une colonne INTEGER ou REAL (sinon 400), texte sinon. */
@@ -564,7 +610,7 @@ function lignesDe(db, vue, filtres = {}, lues = null, autres = { morceaux: [], v
   // des champs lus sur une autre ligne (structureServie) : la table est remplacée, dans cette requête seule, par ses lignes lues (une table nommée
   // comme elle, WITH), et les filtres, conditions et colonnes s'écrivent comme sur une table
   const avec = vue.lusAilleurs?.length ? lignesLuesAilleurs(db, vue, filtres) : null;
-  const sql = `${avec ? avec.sql : ''}SELECT ${colonnes} FROM "${vue.table}"${ou.length ? ` WHERE ${ou.join(' AND ')}` : ''}`;
+  const sql = `${avec ? avec.sql : ''}SELECT ${colonnes} FROM ${sourceDe(vue)}${ou.length ? ` WHERE ${ou.join(' AND ')}` : ''}`;
   return db.prepare(sql).all(...(avec ? [avec.json] : []), ...valeurs).map((l) => ({ ...l }));
 }
 
@@ -636,11 +682,11 @@ function trouverParCle(db, vue, cle, parentLigne = null) {
 /** La ligne d'une extension (table 1:1) d'un élément, ou null. */
 function ligneDExtension(db, extension, ligne) {
   const filtres = Object.entries(extension.parent);
-  const sql = `SELECT * FROM "${extension.table}" WHERE ${filtres.map(([c]) => `"${c}" = ?`).join(' AND ')}`;
   const { colonnes } = structure(db, extension.table);
+  const sql = `SELECT * FROM ${sourceDeLaTable(extension.table, calculeesDe(extension.table, colonnes))} WHERE ${filtres.map(([c]) => `"${c}" = ?`).join(' AND ')}`;
   for (const [c] of filtres) if (!colonnes.includes(c)) throw new Error(`extension ${extension.table} : colonne inconnue ${c}`);
   const trouvee = db.prepare(sql).get(...filtres.map(([, cp]) => ligne[cp] ?? null));
-  return trouvee ? { ...trouvee } : null;
+  return trouvee ? sansColonnesInternes(extension.table, { ...trouvee }) : null;
 }
 
 /** Les lignes d'une table liée (enfant, dérivée) d'un élément, triées (tri de l'enfant, puis sa clé primaire). */
@@ -713,6 +759,7 @@ function champDecrit(nom, champ, lesListes) {
 function colonnesDecrites(db, table, ecrit, lesListes, { o = null, parOperation = null } = {}) {
   const { types, cle, lusAilleurs } = structureServie(db, table);
   const notNull = new Map(db.prepare(`PRAGMA table_info("${table}")`).all().map((c) => [c.name, Boolean(c.notnull)]));
+  for (const c of Object.keys(calculeesDe(table, [...notNull.keys()]))) notNull.set(c, true); // une colonne calculée n'est jamais vide, comme la colonne qu'elle remplace
   // un champ lu sur l'élément (structureServie) est obligatoire comme l'était sa colonne : celui que le modèle exige (le nom d'un mot-clé)
   for (const c of lusAilleurs) notNull.set(c, Boolean(TABLES[table]?.colonnes[c]?.requis));
   const principale = o && table === o.table;
@@ -855,7 +902,7 @@ function exempleDEnfant(db, vueParent, vueEnfant) {
 /** Le nombre de lignes d'une ressource (sa condition appliquée). */
 function nombreDeLignes(db, vue) {
   const c = conditionSql(vue, vue.ressource.condition);
-  return db.prepare(`SELECT count(*) AS n FROM "${vue.table}"${c.morceaux.length ? ` WHERE ${c.morceaux.join(' AND ')}` : ''}`).get(...c.valeurs).n;
+  return db.prepare(`SELECT count(*) AS n FROM ${sourceDe(vue)}${c.morceaux.length ? ` WHERE ${c.morceaux.join(' AND ')}` : ''}`).get(...c.valeurs).n;
 }
 
 /** Ce que fait une ressource, pour le catalogue (et la description OpenAPI, qui le reprend). */
@@ -957,7 +1004,7 @@ function ecrire(db, service, { methode, adresse, page, operations }) {
   let resultat;
   try {
     // une route du site : un mot-clé créé l'est avec sa page de notion (docs/chantier-pages-de-notion.md, §4)
-    resultat = enregistrer(db, { page, operations }, { voie: 'route' });
+    resultat = enregistrer(db, { page, operations }, { voie: 'route', auteurId: service.auteurId ?? null });
   } catch (e) {
     if (e instanceof ErreurEdition) throw new ErreurApi(e.statut, sansRang(e.message), e.details);
     throw e;
@@ -1214,8 +1261,11 @@ export function traiterApiV1(requete, service, { segments, params = new URLSearc
   }
 }
 
-function router(requete, service, segments, params, refusEcriture, methode) {
+function router(requete, service0, segments, params, refusEcriture, methode) {
   const entetes = requete.entetes ?? {};
+  // R416 : l'auteur d'une écriture est le compte de la session Créateur, lu seulement au moment d'écrire (`ecrire`) ; une clé n'en a pas. Une lecture garde le service tel quel.
+  const service = methode === 'GET' ? service0
+    : Object.create(service0, { auteurId: { get: () => auteurDeLEcriture(service0.connexion?.session(entetes) ?? null) } });
   const base = () => {
     const db = service.base();
     if (!db) throw new ErreurApi(503, 'La base n’est pas disponible pour le moment.', { etat: service.etat() });

@@ -45,20 +45,6 @@ export const RESSOURCES = [
     recherche: ['titre', 'note'],
     tri: 'ordre',
   },
-  {
-    cle: 'constantes-d-equipement',
-    nom: 'Constante d’équipement',
-    noms: 'Constantes d’équipement',
-    description:
-      'Les constantes chiffrées que la source écrit dans ses textes de règles d’équipement et de fabrication (« Toutes les armes ont de base 2 crans ' +
-      'de solidité », « Chaque ingrédient indiqué dans une recette représente deux unités de cet ingrédient »…) : une ligne par phrase, avec la ' +
-      'valeur, son unité, la phrase telle qu’écrite et la page qui la porte ; le code les lit par leur identifiant ; en lecture seule.',
-    table: 'constante_equipement',
-    libelle: 'id',
-    liste: ['id', 'valeur', 'unite', 'page_id'],
-    recherche: ['id', 'texte'],
-    tri: 'id',
-  },
 
   // ▸ Catalogue des ressources (table `ressource`, partagée par genre)
   {
@@ -258,7 +244,7 @@ export const RESSOURCES = [
     noms: 'Niveaux d’alchimie',
     description:
       'Les niveaux de difficulté des recettes d’alchimie, Novice < Apprenti < Avancé < Expert < Maître, dans l’ordre de la table des kits du Google ' +
-      'Doc « Alchimie » : la colonne « Niveau » des potions et le niveau qu’un kit permet ; en lecture seule.',
+      'Doc « Alchimie » : la colonne « Niveau » des potions et le niveau qu’un kit permet ; le nom et la remarque se modifient (R367 ; les tableaux des potions suivent), ni création ni suppression.',
     table: 'niveau_alchimie',
     liste: ['id', 'nom', 'rang'],
     recherche: ['nom'],
@@ -271,7 +257,7 @@ export const RESSOURCES = [
     description:
       'Les affinités alchimiques (colonne « Affinité » des listes d’ingrédients et cellules des tables « Recette » du Google Doc « Alchimie ») : une ' +
       'affinité composée (« Santé + Chakra ») est une seule affinité, identifiée par ses composantes triées, avec sa première écriture rencontrée ; ' +
-      'le service en ajoute une quand un ingrédient écrit une combinaison nouvelle et n’en retire jamais ; en lecture seule.',
+      'le service en ajoute une quand un ingrédient écrit une combinaison nouvelle et n’en retire jamais ; la remarque se modifie (R367 ; le reste est figé), ni création ni suppression.',
     table: 'affinite',
     liste: ['id', 'libelle', 'nb_composantes'],
     recherche: ['libelle'],
@@ -284,7 +270,7 @@ export const RESSOURCES = [
     description:
       'Les types de fioles de verre du Google Doc « Alchimie » (table « Type de fiole en verre | Niveau | Nombre d’ingrédient ») : nom, niveau tel ' +
       'qu’écrit (« Expert, Maître ») et nombre d’ingrédients (« 5 ou plus ingrédients »), avec le minimum et la marque « ou plus » qui en sont ' +
-      'tirés ; en lecture seule.',
+      'tirés ; le nom et la remarque se modifient (R367), ni création ni suppression.',
     table: 'fiole_verre',
     liste: ['id', 'nom', 'niveau_brut', 'nb_ingredients_brut', 'ordre'],
     recherche: ['nom'],
@@ -298,7 +284,7 @@ export const RESSOURCES = [
       'Les recettes, une façon d’obtenir un ou plusieurs produits : alchimie (table « Recette » d’une page de potions, une ligne par variante), ' +
       'fabrication d’un matériau (onglet Armures, « Fabrication ») et bâton magique (« 1 Gemme <qualité> + 1 bois [magie] » d’un niveau) : nom, ' +
       'page, recette et produit tels qu’écrits, test d’artisanat et ses deux caractéristiques ; dans le détail, les produits et les éléments (un ' +
-      'élément nommé, ou l’affinité exigée par un emplacement d’alchimie) ; en lecture seule.',
+      'élément nommé, ou l’affinité exigée par un emplacement d’alchimie) ; la remarque se modifie (R367 ; le texte et le produit, analysés, restent figés), ni création ni suppression.',
     table: 'recette',
     enfants: [
       {
@@ -326,6 +312,19 @@ export const RESSOURCES = [
     recherche: ['nom', 'texte_brut'],
     tri: 'nom',
   },
+  {
+    cle: 'tests-d-artisanat',
+    nom: 'Test d’artisanat d’un genre de recette',
+    noms: 'Tests d’artisanat par genre de recette',
+    description:
+      'Le test d’artisanat de chaque genre de recette, tel qu’écrit dans la source, et ses deux caractéristiques (migration 0151 : il ne se recopie plus sur ' +
+      'chaque recette ; l’alchimie n’en a pas) ; en lecture seule.',
+    table: 'recette_genre_test',
+    libelle: 'genre',
+    liste: ['genre', 'test_brut', 'test_carac_1_id', 'test_carac_2_id'],
+    recherche: ['genre', 'test_brut'],
+    tri: 'genre',
+  },
 
   // ▸ Familiers et maison
   {
@@ -334,7 +333,7 @@ export const RESSOURCES = [
     noms: 'Familiers',
     description:
       'Les familiers de l’onglet « Familiers » : petits familiers, gros familiers et montures, avec leur nom, leur description et, pour un petit ' +
-      'familier, son effet tel qu’écrit ; dans le détail, une ligne par effet « - … » de la cellule ; en lecture seule.',
+      'familier, son effet tel qu’écrit ; dans le détail, une ligne par effet « - … » de la cellule ; le nom, la description et la remarque se modifient (R367 ; l’effet écrit, dont le détail est tiré, reste figé), ni création ni suppression.',
     table: 'familier',
     derivees: [{ table: 'familier_effet', parent: { familier_id: 'id' } }],
     liste: ['id', 'nom', 'categorie', 'ordre'],
@@ -347,7 +346,7 @@ export const RESSOURCES = [
     noms: 'Bâtiments',
     description:
       'Les bâtiments standard de l’onglet « Maison » (BATIMENT STANDARD) : nom, description, surface, matériaux et prix tels qu’écrits (« 40 000 - ' +
-      '50 000 Ro »), et les nombres qui en sont tirés (m², kg, prix minimum et maximum en RO) ; en lecture seule.',
+      '50 000 Ro »), et les nombres qui en sont tirés (m², kg, prix minimum et maximum en RO) ; le nom, la description et la remarque se modifient (R367 ; surface, matériaux et prix restent figés), ni création ni suppression.',
     table: 'batiment',
     liste: ['id', 'nom', 'surface_m2', 'materiaux_kg', 'prix_brut', 'ordre'],
     recherche: ['nom', 'description'],

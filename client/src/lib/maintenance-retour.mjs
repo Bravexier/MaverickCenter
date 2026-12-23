@@ -16,3 +16,13 @@ export function adresseDeRetour(recherche, { origine, accueil = '/' }) {
     return accueil;
   }
 }
+
+/** Une adresse web (http ou https) à poser en `href`, ou null : le lien du run GitHub vient du service ; un autre schéma (javascript:, data:) n'est jamais un lien. */
+export function adresseWebSure(adresse) {
+  try {
+    const u = new URL(String(adresse ?? ''));
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
+  } catch {
+    return null;
+  }
+}

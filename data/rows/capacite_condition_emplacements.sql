@@ -1,1 +1,0 @@
--- data/rows/capacite_condition_emplacements.sql : export déterministe, une instruction par ligne, triée par (capacite_id). NE PAS ÉDITER À LA MAIN.

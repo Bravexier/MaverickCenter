@@ -1,5 +1,5 @@
 // Arborescence du menu du site : cinq rubriques sur une seule ligne d'en-tête, et à gauche de la page le menu latéral des entrées de la rubrique choisie
-// (R319, refonte du menu, lot 1). Module pur, sans dépendance Astro/navigateur, qui n'importe rien : le script de la page 404 l'importe.
+// (R319, refonte du menu, lot 1 ; R385 : Règles puis Personnages). Module pur, sans dépendance Astro/navigateur, qui n'importe rien : le script de la page 404 l'importe.
 //
 // Une rubrique : { key, label, items, autres?, niveau? } ; une entrée (la forme que lib/menu-db.mjs résout d'après la base) :
 //   { label, path?, motCle?, libelleArbo?, onglet?, enfants?, cle?, niveau?, devSeulement?, prodSeulement? }
@@ -9,6 +9,8 @@
 //   - `motCle`        l'id entier d'un mot-clé du glossaire : l'entrée en prend l'adresse, l'habillage et le libellé, sauf `libelleArbo` (le libellé écrit ici
 //                     l'emporte : « Les races », « Boucliers »…) ; lib/menu-db.mjs ;
 //   - `onglet`        l'id d'un onglet des Règles (regles_onglet.id) : son libellé est le titre de l'onglet dans la base (sauf `libelleArbo`), son adresse regles/<id>/ ;
+//   - `facultatif`    avec `onglet` : l'entrée n'existe au menu que si l'onglet est dans la base (R385 : « Créer son personnage » et « Progresser » n'y sont qu'une fois
+//                     déposés) ; sinon elle est retirée, ni lien mort ni « bientôt » (lib/menu-db.mjs#resoudreLesEntrees) ;
 //   - `enfants`       les sous-pages d'une entrée qui se déplie (Introduction : Découvrir, L'univers) ; une entrée à enfants n'a pas de lien. `cle` la nomme (l'état
 //                     replié ou déplié se garde par `cle`) ;
 //   - `repliee`       une entrée à enfants sans lien, repliée au départ sauf si la page courante est dedans (R321 (6) : Introduction, comme toutes les entrées) ;
@@ -23,9 +25,9 @@
 //   - `prodSeulement` une entrée de la production seulement ([Prod]), absente du menu du site de dev (entreesVisibles, `prod`) ;
 //   - `autres`        (rubrique) débuts d'adresse des pages de la rubrique qui ne sont pas dans le menu : une page ouvre la rubrique dont une entrée ou un début
 //                     d'adresse est le plus long début de la sienne (l'ancre d'une entrée ne compte pas).
-// Cinq rubriques (R319 (1)) : Le Jeu, Règles, Ressources, Le monde, Taverne. Le compte est à droite de l'en-tête (components/Compte.astro) ; le menu du profil
+// Cinq rubriques (R319 (1), ordre et noms de R385) : Règles, Personnages, Ressources, Le monde, Taverne. Le compte est à droite de l'en-tête (components/Compte.astro) ; le menu du profil
 // (MENU_DU_PROFIL) rassemble ce qui n'est pas dans une rubrique : Glossaire et Recherche y sont des pages du profil, pas d'une rubrique. Toujours pas de barre
-// de recherche. Pas d'entrée pour le générateur /fiche/ (R319 (6)) : on y arrive par « Personnages prétirés » (/personnages/) et par l'onglet des Règles.
+// de recherche. Pas d'entrée pour le générateur /fiche/ (R319 (6)) : on y arrive par « Personnages prétirés » (/pretires/) et par l'onglet des Règles.
 // Les chemins de Découvrir (decouvrir/…) et du Guide du MJ (mj/) sont ceux de lib/livres.mjs, ceux des onglets des Règles (regles/<onglet>/) ceux de la table
 // regles_onglet, écrits ici à part (nav.mjs n'importe rien) ; test/livres.test.mjs et test/nav.test.mjs vérifient qu'ils s'accordent.
 
@@ -37,12 +39,12 @@ export const ADRESSE_DU_SITE_DE_DEV = 'https://dev.maverick-jdr.com/';
 
 export const NAV = [
   {
-    key: 'jeu',
-    label: 'Le Jeu',
-    // `capacites/` : les dons de classe vont avec les classes ; `fiche/` : le générateur de fiche n'a pas d'entrée (R319 (6)), sa page est tout de même du Jeu.
-    // Familiers (la page `ressources/familiers`) : son adresse, plus longue que `ressources/` de
-    // la rubrique Ressources, fait ouvrir Le Jeu à sa page.
-    autres: ['capacites/', 'fiche/'],
+    key: 'regles',
+    label: 'Règles',
+    // La première rubrique (R385) : les règles de base et avancées, les mécanismes ; son menu est celui de l'accueil.
+    // toute page sous regles/ (les pages des onglets, à plat) ouvre les Règles ; l'onglet marqué sur ces pages (`entree` de layouts/Base.astro) vient du plan
+    // de la base, pas de l'adresse
+    autres: ['regles/'],
     items: [
       // Introduction n'est pas une page : elle se déplie sur Découvrir et L'univers ; repliée au départ comme toutes les entrées, ouverte d'office sur Découvrir et
       // L'univers (R321 (6))
@@ -55,24 +57,6 @@ export const NAV = [
           { label: 'L’univers', motCle: 201, path: 'decouvrir/l-univers/' },
         ],
       },
-      { label: 'Les races', motCle: 298, libelleArbo: true, path: 'races/', sous: 'races' },
-      { label: 'Les magies', motCle: 223, libelleArbo: true, path: 'magies/', sous: 'magies' },
-      { label: 'Les classes', motCle: 66, libelleArbo: true, path: 'classes/', sous: 'classes' },
-      { label: 'Les métiers', motCle: 240, libelleArbo: true, path: 'metiers/' },
-      { label: 'Les familiers', path: 'ressources/familiers/' },
-      // l'onglet des Règles (page d'ouverture : guide/creer-son-personnage) ; l'entrée garde le nom de l'arborescence (dix entrées en tout, R319 (4))
-      { label: 'La fiche de personnage', onglet: 'fiche-de-personnage', libelleArbo: true, path: 'regles/fiche-de-personnage/' },
-      // R320 (4) : l'entrée ouvre directement la section Prétirés de /personnages/ (`id="pretires"`, pages/personnages.astro)
-      { label: 'Personnages prétirés', path: 'personnages/#pretires' },
-    ],
-  },
-  {
-    key: 'regles',
-    label: 'Règles',
-    // toute page sous regles/ (les pages des onglets, à plat) ouvre les Règles ; l'onglet marqué sur ces pages (`entree` de layouts/Base.astro) vient du plan
-    // de la base, pas de l'adresse
-    autres: ['regles/'],
-    items: [
       // les libellés sont les titres des onglets dans la base (le propriétaire les renomme sur le site de dev : Mécaniques de bases, Combat, Avancées)
       { label: 'Mécaniques générales', onglet: 'mecaniques-generales', path: 'regles/mecaniques-generales/' },
       { label: 'Les combats', onglet: 'combats', path: 'regles/combats/' },
@@ -83,10 +67,35 @@ export const NAV = [
     ],
   },
   {
+    key: 'personnages',
+    label: 'Personnages',
+    // Tout ce qui sert à une fiche de personnage, hors ressources et équipement (R385). `capacites/` : les dons de classe vont avec les classes ; `fiche/` : le
+    // générateur de fiche n'a pas d'entrée (R319 (6)), sa page est tout de même des Personnages ; `personnages/` : « Mes personnages » n'a pas d'entrée de rubrique
+    // (le menu du profil y mène, R395), sa page est des Personnages comme /pretires/.
+    // Familiers (la page `ressources/familiers`) : son adresse, plus longue que `ressources/` de
+    // la rubrique Ressources, fait ouvrir Personnages à sa page.
+    autres: ['capacites/', 'fiche/', 'personnages/'],
+    items: [
+      // les deux onglets de R385 (le parcours du joueur) : leur titre est celui de l'onglet dans la base ; absents de la base, leurs entrées ne s'affichent pas
+      { label: 'Créer son personnage', onglet: 'creation-de-personnage', facultatif: true, path: 'regles/creation-de-personnage/' },
+      { label: 'Les races', motCle: 298, libelleArbo: true, path: 'races/', sous: 'races' },
+      { label: 'Les magies', motCle: 223, libelleArbo: true, path: 'magies/', sous: 'magies' },
+      { label: 'Les classes', motCle: 66, libelleArbo: true, path: 'classes/', sous: 'classes' },
+      { label: 'Les métiers', motCle: 240, libelleArbo: true, path: 'metiers/' },
+      { label: 'Les familiers', path: 'ressources/familiers/' },
+      // l'onglet des Règles (son adresse, `regles/fiche-de-personnage/`, plus longue que `regles/` de la rubrique Règles, fait ouvrir Personnages à sa page) ;
+      // l'entrée garde le nom de l'arborescence (dix entrées en tout, R319 (4))
+      { label: 'La fiche de personnage', onglet: 'fiche-de-personnage', libelleArbo: true, path: 'regles/fiche-de-personnage/' },
+      { label: 'Progresser', onglet: 'progresser', facultatif: true, path: 'regles/progresser/' },
+      // R320 (4), modifiée le 2026-12-17 : l'entrée ouvre la page des prétirés (pages/pretires.astro), séparée de « Mes personnages » (/personnages/)
+      { label: 'Personnages prétirés', path: 'pretires/' },
+    ],
+  },
+  {
     key: 'ressources',
     label: 'Ressources',
     niveau: 'joueur',
-    // toutes les pages /ressources/… (alchimie…) ouvrent cette rubrique, sauf Familiers (Le Jeu) ; « Autres » (/ressources/) liste toutes les pages de ressources
+    // toutes les pages /ressources/… (alchimie…) ouvrent cette rubrique, sauf Familiers (Personnages) ; « Autres » (/ressources/) liste toutes les pages de ressources
     autres: ['ressources/'],
     items: [
       { label: 'Armes', motCle: 20, path: 'ressources/armes/', page: 'armes' },
@@ -129,7 +138,9 @@ export const NAV = [
       { label: 'Archives', path: 'archives/' },
       // Debug (demande du propriétaire : « visible uniquement sur le serveur dev ») : système, performances, journaux du service et schéma de la base
       // (pages/debug.astro) ; `devSeulement` : hors du menu d'un build de production (SITE_MODE=prod) et de la version portable (entreesVisibles)
-      { label: 'Debug', path: 'debug/', devSeulement: true },
+      { label: 'Debug', path: 'debug/', devSeulement: true, niveau: 'createur' },
+      // Paramètres communs aux deux sites (pages/parametres.astro ; Créateurs) : à côté de Debug, site de dev seulement
+      { label: 'Paramètres', path: 'parametres/', devSeulement: true },
     ],
   },
 ];
@@ -225,7 +236,7 @@ function rubriqueDe(rel, nav, entree) {
 
 /**
  * Vrai si `pathname` (avec préfixe de déploiement `base`) est dans la section d'un groupe : une de ses entrées, ou une de ses `autres` pages, sans
- * qu'un autre groupe de `nav` en ait un début plus long (/ressources/familiers/ est au Jeu, pas aux Ressources de /ressources/). `entree` : l'entrée du menu
+ * qu'un autre groupe de `nav` en ait un début plus long (/ressources/familiers/ est aux Personnages, pas aux Ressources de /ressources/). `entree` : l'entrée du menu
  * (son `path`) par laquelle on atteint une page qui n'en est pas une (Base.astro, propriété `entree`).
  */
 export function groupIsCurrent(group, pathname, base = '/', nav = NAV, entree = undefined) {
@@ -239,7 +250,7 @@ export function rubriqueCourante(pathname, base = '/', nav = NAV, entree = undef
   return rubriqueDe(cheminRelatif(pathname, base), nav, entree);
 }
 
-/** Rubrique dont le menu latéral est montré au départ : celle de la page (rubriqueCourante), sinon la première, Le Jeu (accueil, page 404…). */
+/** Rubrique dont le menu latéral est montré au départ : celle de la page (rubriqueCourante), sinon la première, Règles (accueil, page 404…). */
 export function activeGroup(pathname, base = '/', nav = NAV, entree = undefined) {
   return rubriqueCourante(pathname, base, nav, entree) ?? nav[0];
 }

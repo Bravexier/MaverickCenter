@@ -92,7 +92,9 @@ export function chargerAccessoires(db) {
     (rangs[x.rang - 1] ??= []).push(parId.get(x.gemme_id));
     gemmesDe.set(x.effet_id, rangs);
   }
-  const effets = lignes(db, 'SELECT * FROM accessoire_effet ORDER BY ordre').map((e) => ({ ...e, gemmes: (gemmesDe.get(e.id) ?? []).filter(Boolean) }));
+  // la caractéristique d'un effet « Caractéristique » ou « Compétence » se lit sur sa cible (migration 0151 : plus de colonne accessoire_effet.caracteristique_id)
+  const effets = lignes(db, `SELECT e.*, (SELECT k.cible_id FROM accessoire_effet_cible k WHERE k.effet_id = e.id AND k.cible IN ('caracteristique', 'competence')
+                                          ORDER BY k.rang LIMIT 1) AS caracteristique_id FROM accessoire_effet e ORDER BY e.ordre`).map((e) => ({ ...e, gemmes: (gemmesDe.get(e.id) ?? []).filter(Boolean) }));
   const proprietes = lignes(db, 'SELECT id, nom, jet_min, jet_max FROM accessoire_propriete ORDER BY ordre').map((p) => ({
     ...p,
     effets: effets.filter((e) => e.propriete_id === p.id),

@@ -25,7 +25,7 @@ import { ADRESSES_DU_PLAN_PRECEDENT, adresseDeLaPageAbsorbee, adresseDeLaPageRet
 export const BLOCS = [
   'magie-bonus', 'initiative', 'competences', 'niveaux', 'types-de-don', 'entrainement', 'postures', 'relations-des-magies', 'mode-hyper', 'notion',
   // les personnages fil rouge (lib/guide-fil-rouge.mjs), étape par étape de la création
-  'fil-rouge', 'fil-rouge-race', 'fil-rouge-magie', 'fil-rouge-classe', 'fil-rouge-sorts', 'fil-rouge-attributs',
+  'fil-rouge', 'fil-rouge-race', 'fil-rouge-magie', 'fil-rouge-classe', 'fil-rouge-caracteristiques', 'fil-rouge-sorts', 'fil-rouge-attributs',
 ];
 
 /** Le bloc d'une page de notion (R309 (7)) et le texte, seule ligne, de cette page : le service l'écrit à la création de la page. */

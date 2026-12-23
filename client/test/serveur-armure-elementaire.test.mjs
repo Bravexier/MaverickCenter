@@ -19,11 +19,6 @@ import {
 } from '../src/lib/fiche-format.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
-import { rejouerLaMigration } from './aide-migration-rejouee.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
-
-/** Le test qui rejoue la migration 0080 (mixte) : il sort avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES). */
-const testDeLa0080 = testRetireAvecLesMixtes(import.meta.url);
 
 const dossier = dossierTemporaire('r165-service');
 // les règles dans leur état d'import (test/aide-base-d-import.mjs) : la migration 0080 rejouée écrit les noms de l'import, que le service doit
@@ -43,7 +38,6 @@ const FAMILIER = un('SELECT id FROM armure WHERE type = ? ORDER BY ordre LIMIT 1
 const EL_FEU = elementaire(FEU, 'Intermédiaire');
 const EL_VENT = elementaire(VENT, 'Léger');
 const EL_FEU_LOURD = elementaire(FEU, 'Lourd');
-const sansDate = (notes) => notes?.replace(/^\[\d{2}\/\d{2}\/\d{4}\] /gm, '[date] ') ?? null;
 const ARMURE = [...COLONNES_DE_L_ARMURE_DE_BASE, ...COLONNES_DE_L_ARMURE_ELEMENTAIRE];
 // une classe qui porte toute armure (« Maîtrise Armures » Lourde) : l'étape du poids portable (R165 (6), (7), test/serveur-poids-portable.test.mjs)
 // ne retire rien des fiches de ces tests
@@ -140,41 +134,6 @@ const etat = (db, id) => {
   return { ...p, parties: Object.fromEntries(parties.map((l) => [l.emplacement_id, l.solidite])) };
 };
 const IDS = ['transformee', 'autre-magie', 'familier', 'familier-ameliore', 'sans-magie', 'de-base', 'acquise'];
-
-testDeLa0080('R165 : retirerLesArmuresHorsRegle fait ce que fait la migration 0080, aux mêmes textes, sur les mêmes fiches', () => {
-  // la migration, rejouée sur une copie (comme test/personnages-armure-elementaire.test.mjs : sa constante retirée d'abord)
-  const parLaMigration = nouvelleCopie('migration.db');
-  fichesDAvant(parLaMigration);
-  parLaMigration.prepare("DELETE FROM constante_equipement WHERE id = 'piece_elementaire.solidite_base'").run();
-  // puis ses vues comme les définit data/schema.sql (test/aide-migration-rejouee.mjs : la vue de 0080 lisait une colonne retirée par 0081)
-  rejouerLaMigration(parLaMigration, '0080-armure-elementaire-de-la-fiche.sql');
-  // le service, sur une autre copie
-  const parLeService = nouvelleCopie('service.db');
-  fichesDAvant(parLeService);
-  const acc = retirerLesArmuresHorsRegle(parLeService, nouveauxRetraitsDeFiches());
-  const fiches = noterLesRetraits(parLeService, acc, '2026-10-23T08:00:00Z');
-  try {
-    for (const id of IDS) {
-      const m = etat(parLaMigration, id);
-      const s = etat(parLeService, id);
-      assert.deepEqual({ ...s, notes: sansDate(s.notes), modifie_le: undefined }, { ...m, notes: sansDate(m.notes), modifie_le: undefined }, id);
-    }
-    assert.deepEqual(fiches.map((f) => f.fiche).sort(), ['Fiche autre-magie', 'Fiche familier', 'Fiche familier-ameliore', 'Fiche sans-magie', 'Fiche transformee']);
-    assert.equal(etat(parLeService, 'de-base').modifie_le, INSTANT, 'une fiche conforme n’est pas touchée');
-    // deux cas de plus que test/personnages-armure-elementaire.test.mjs : une armure « Familier » améliorée, une fiche sans magie innée (« posséder la magie »)
-    assert.equal(sansDate(etat(parLeService, 'familier-ameliore').notes), `[date] Retrait (règles modifiées) : l’armure « ${nom('armure', FAMILIER)} » (amélioration +1) `
-      + 'n’est plus portée : une armure de familier ne se porte pas sur une fiche de personnage. Adaptez la fiche.');
-    assert.equal(sansDate(etat(parLeService, 'sans-magie').notes), `[date] Retrait (règles modifiées) : l’armure élémentaire « ${nom('armure_elementaire', EL_FEU)} » `
-      + '(amélioration +1, solidité Torse 2) n’est plus portée : le personnage n’a pas la magie de cette armure (Feu). Adaptez la fiche.');
-    assert.deepEqual(parLeService.prepare("SELECT personnage_id FROM v_personnage_controle WHERE regle LIKE 'armure%' OR regle = 'amelioration_cible'").all(), []);
-    assert.deepEqual(parLaMigration.prepare("SELECT personnage_id FROM v_personnage_controle WHERE regle LIKE 'armure%' OR regle = 'amelioration_cible'").all(), []);
-    // idempotente : une seconde passe ne fait rien
-    assert.equal(retirerLesArmuresHorsRegle(parLeService, nouveauxRetraitsDeFiches()).size, 0);
-  } finally {
-    parLaMigration.close();
-    parLeService.close();
-  }
-});
 
 test('R165 : étape 4, l’armure trop lourde, seulement avec le poids portable (point d’accroche du moteur) ; un poids inconnu ne retire rien', () => {
   const db = nouvelleCopie('poids.db');

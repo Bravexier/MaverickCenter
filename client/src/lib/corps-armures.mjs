@@ -12,13 +12,15 @@
 // ErreurCorpsArmures : le service refuse le lot plutôt que de laisser le corps en retard. Ni création ni suppression (les fiches de personnage citent
 // les armures, les pièces et les améliorations). Fonctions pures ; les identifiants des deux pages viennent de lib/corps-composants.mjs.
 
+import { totalDesAmeliorationsDeProtection } from './armure-champs.mjs';
+import { totalDeLArmureElementaire } from './armure-forge.mjs';
 import { PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS } from './corps-composants.mjs';
 import { casesDe, lignesDeDonnees, reecrireLesLignes, remplacerLesLignesDeDonnees, tableauxDe } from './corps-tableaux.mjs';
 
 export { PAGE_DES_ARMURES, PAGE_DES_BOUCLIERS };
 
 /** Tables dont une ligne a sa ligne dans le corps d'une des deux pages (dans l'ordre où le rejeu les applique). */
-export const TABLES_DES_PAGES_DES_ARMURES = ['armure', 'armure_emplacement', 'bouclier_classe', 'bouclier', 'bouclier_poids', 'amelioration_equipement', 'amelioration_total'];
+export const TABLES_DES_PAGES_DES_ARMURES = ['armure', 'armure_emplacement', 'bouclier_classe', 'bouclier', 'bouclier_poids', 'amelioration_equipement'];
 
 export class ErreurCorpsArmures extends Error {
   constructor(message) {
@@ -30,7 +32,7 @@ export class ErreurCorpsArmures extends Error {
 /** La page dont le corps écrit cette ligne ; null pour une amélioration d'une autre cible (arme, pièce élémentaire : pages des armes, des pièces). */
 export function pageDeLaLigne(table, ligne) {
   if (!ligne) return null;
-  if (table === 'amelioration_equipement' || table === 'amelioration_total') {
+  if (table === 'amelioration_equipement') {
     return ligne.cible === 'armure' ? PAGE_DES_ARMURES : ligne.cible === 'bouclier' ? PAGE_DES_BOUCLIERS : null;
   }
   if (table === 'armure' || table === 'armure_emplacement') return PAGE_DES_ARMURES;
@@ -117,9 +119,10 @@ function remplacerLaFin(lignes, titre, avant, apres, quoi) {
 /**
  * Le corps d'une des deux pages après la modification d'une ligne de `table` (`avant`, `apres` : la ligne avant et après ; ni création ni suppression :
  * les deux sont donnés ; une pièce d’armure se retrouve par son rang dans le tableau FABRICATION, armure_emplacement.ordre). Rend le corps (inchangé si la
- * ligne rendue ne change pas) ; ErreurCorpsArmures si la ligne d'avant n'est pas dans le corps.
+ * ligne rendue ne change pas) ; ErreurCorpsArmures si la ligne d'avant n'est pas dans le corps. `niveaux` : les lignes amelioration_equipement de la cible de
+ * l'amélioration, après la modification ; la ligne TOTAL se refait de leur somme (R380 : elle n'est plus une ligne de la base).
  */
-export function corpsDesArmuresApres(corps, table, avant, apres) {
+export function corpsDesArmuresApres(corps, table, avant, apres, niveaux = null) {
   if (!avant || !apres) throw new ErreurCorpsArmures(`${table} : ni création ni suppression dans les pages des armures et des boucliers`);
   const lignes = String(corps ?? '').split('\n');
   switch (table) {
@@ -157,14 +160,16 @@ export function corpsDesArmuresApres(corps, table, avant, apres) {
     }
     case 'amelioration_equipement': {
       // rien de visible n'a changé : la ligne reste telle que l'importeur l'a écrite (« 100.0 » quand la base écrit « 100 »)
-      if (ligneDAmelioration(avant) === ligneDAmelioration(apres)) return corps;
-      const k = uniqueDansSection(lignes, TITRES.ameliorations, (l) => l.startsWith(`| +${avant.niveau} | `), `amélioration +${avant.niveau}`);
-      lignes[k] = ligneDAmelioration(apres);
-      break;
-    }
-    case 'amelioration_total': {
-      const k = uniqueDansSection(lignes, TITRES.ameliorations, (l) => l.startsWith('**TOTAL** : '), `TOTAL (${avant.cible})`);
-      lignes[k] = ligneDuTotal(apres.total_brut);
+      if (ligneDAmelioration(avant) !== ligneDAmelioration(apres)) {
+        const k = uniqueDansSection(lignes, TITRES.ameliorations, (l) => l.startsWith(`| +${avant.niveau} | `), `amélioration +${avant.niveau}`);
+        lignes[k] = ligneDAmelioration(apres);
+      }
+      // le total ne change que si un coût change : une écriture qui ne change rien ne touche pas au corps (R380)
+      if (niveaux && (avant.cout_ro !== apres.cout_ro || avant.cout_materiaux !== apres.cout_materiaux)) {
+        const t = uniqueDansSection(lignes, TITRES.ameliorations, (l) => l.startsWith('**TOTAL** : '), `TOTAL (${apres.cible})`);
+        const total = ligneDuTotal(totalDesAmeliorationsDeProtection(apres.cible, niveaux));
+        if (lignes[t] !== total) lignes[t] = total;
+      }
       break;
     }
     default:
@@ -219,23 +224,22 @@ function memeAmelioration(ecrite, rendue) {
 }
 
 /** Le tableau des améliorations d'une cible et sa ligne TOTAL (section AMÉLIORATION). */
-function refaireLesAmeliorations(lignes, ameliorations, total) {
+function refaireLesAmeliorations(lignes, ameliorations, cible) {
   const t = premierTableauDe(lignes, TITRES.ameliorations);
   const anciennes = lignes.slice(t.debut + 2, t.fin);
   remplacerLesLignesDeDonnees(lignes, t, ameliorations.map((a, k) => {
     const rendue = ligneDAmelioration(a);
     return anciennes[k] !== undefined && memeAmelioration(anciennes[k], rendue) ? anciennes[k] : rendue;
   }));
-  if (!total) return;
   const [debut, fin] = section(lignes, TITRES.ameliorations);
   const k = lignes.findIndex((l, i) => i > debut && i < fin && l.startsWith('**TOTAL** : '));
-  if (k < 0) throw new ErreurCorpsArmures(`TOTAL introuvable : ${total.cible}`);
-  lignes[k] = ligneDuTotal(total.total_brut);
+  if (k < 0) throw new ErreurCorpsArmures(`TOTAL introuvable : ${cible}`);
+  lignes[k] = ligneDuTotal(totalDesAmeliorationsDeProtection(cible, ameliorations));
 }
 
 /**
  * Le corps entier de la page des armures (`PAGE_DES_ARMURES`) ou des boucliers (`PAGE_DES_BOUCLIERS`) refait depuis les tables. `etat` : { armures,
- * emplacements, classes, boucliers, poids, ameliorations (cible « armure » ou « bouclier »), totaux (amelioration_total des deux cibles) }, les lignes de
+ * emplacements, classes, boucliers, poids, ameliorations (cible « armure » ou « bouclier » ; leur total se calcule : R380) }, les lignes de
  * chaque table ; les tableaux sont lus dans l'ordre de leur colonne `ordre` (armure, armure_emplacement, bouclier_poids), de la classe (bouclier_classe,
  * puis ses boucliers dans l'ordre de la base) et du niveau (amélioration). Un nombre de lignes qui n'est plus celui de la base (une armure ou un bouclier ne
  * se crée pas depuis le site), une section ou un tableau introuvable lève ErreurCorpsArmures (la page reste telle quelle : « illisible »).
@@ -248,8 +252,7 @@ export function corpsDesArmuresEntier(pageId, corps, etat) {
     reecrireLaSection(lignes, TITRES.combinaisons, armures.filter((a) => a.sorte === 'combinaison'), 2, finDeLigneDArmure, 'armures par combinaison');
     reecrireLaSection(lignes, TITRES.particulieres, armures.filter((a) => a.sorte === 'particuliere'), 1, finDeLigneDArmure, 'armures particulières');
     remplacerLesLignesDeDonnees(lignes, premierTableauDe(lignes, TITRES.fabrication), parOrdre(etat.emplacements).map(ligneDePiece));
-    refaireLesAmeliorations(lignes, etat.ameliorations.filter((a) => a.cible === 'armure').sort((a, b) => a.niveau - b.niveau),
-      etat.totaux.find((t) => t.cible === 'armure'));
+    refaireLesAmeliorations(lignes, etat.ameliorations.filter((a) => a.cible === 'armure').sort((a, b) => a.niveau - b.niveau), 'armure');
     return lignes.join('\n');
   }
   if (pageId !== PAGE_DES_BOUCLIERS) throw new ErreurCorpsArmures(`page ${pageId} : ni celle des armures ni celle des boucliers`);
@@ -280,7 +283,32 @@ export function corpsDesArmuresEntier(pageId, corps, etat) {
   for (let k = d2 + 1; k < f2; k++) if (lignes[k].startsWith('- ')) puces.push(k);
   if (puces.length !== poids.length) throw new ErreurCorpsArmures(`poids : ${puces.length} puces dans le corps, ${poids.length} dans la base`);
   reecrireLesLignes(lignes, puces, (l, rang) => ligneDePoids(poids[rang]));
-  refaireLesAmeliorations(lignes, etat.ameliorations.filter((a) => a.cible === 'bouclier').sort((a, b) => a.niveau - b.niveau),
-    etat.totaux.find((t) => t.cible === 'bouclier'));
+  refaireLesAmeliorations(lignes, etat.ameliorations.filter((a) => a.cible === 'bouclier').sort((a, b) => a.niveau - b.niveau), 'bouclier');
+  return lignes.join('\n');
+}
+
+// --- La page « Pièces élémentaires » : le total de l'armure élémentaire (décision R398) ----------------------------------------------------------------
+export const PAGE_DES_PIECES_ELEMENTAIRES = 'ressources/pieces-elementaires';
+/** La cible des améliorations de l'armure élémentaire (amelioration_equipement.cible), dont la page « Pièces élémentaires » écrit le total (R398). */
+export const CIBLE_DE_L_ARMURE_ELEMENTAIRE = 'armure_elementaire';
+
+/**
+ * Le corps de la page « Pièces élémentaires » avec la ligne « **TOTAL** » du tableau « ### Armure » (section « ## AMÉLIORATION ») refaite depuis les niveaux de
+ * l'armure élémentaire (`niveaux` : les lignes amelioration_equipement de la cible 'armure_elementaire') : « **TOTAL** : 2 communes + 2 raffinées + 5 parfaites
+ * + 1 pièce élémentaire » (R398). Le total des armes élémentaires, sous « ### Armes », reste tel que la source l'écrit. ErreurCorpsArmures si la section, le
+ * sous-titre ou la ligne est introuvable (la page reste telle quelle : « illisible »).
+ */
+export function corpsDesPiecesElementairesEntier(corps, niveaux) {
+  const lignes = String(corps ?? '').split('\n');
+  const [debut, fin] = section(lignes, TITRES.ameliorations);
+  const sous = lignes.findIndex((l, i) => i > debut && i < fin && l === '### Armure');
+  if (sous < 0) throw new ErreurCorpsArmures('sous-titre introuvable : ### Armure');
+  let finSous = lignes.findIndex((l, i) => i > sous && i < fin && /^### /.test(l));
+  if (finSous < 0) finSous = fin;
+  const k = lignes.findIndex((l, i) => i > sous && i < finSous && (l === '**TOTAL**' || l.startsWith('**TOTAL** : ')));
+  if (k < 0) throw new ErreurCorpsArmures('TOTAL introuvable : armure élémentaire');
+  const total = totalDeLArmureElementaire(niveaux);
+  if (total === null) throw new ErreurCorpsArmures('total introuvable : l\'armure élémentaire n\'a aucun coût');
+  lignes[k] = ligneDuTotal(total);
   return lignes.join('\n');
 }

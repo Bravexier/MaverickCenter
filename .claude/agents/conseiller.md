@@ -22,7 +22,7 @@ Tu réponds à celui qui t'a lancé (`format-de-rapport`).
 
 ## Ce que tu rends
 
-En vingt-cinq lignes au plus, sans recopier de code :
+Seulement ceci, sans récit ni code recopié :
 - **Avis** : la voie que tu recommandes, en une phrase ;
 - **Raisons** : ce qui la fonde, avec `chemin:ligne` ou la décision `R…` ;
 - **Risques** : ce qui peut casser, et comment le voir (test, contrôle, requête) ;

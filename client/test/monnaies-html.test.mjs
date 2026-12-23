@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { lirePageConstruite } from './aide-bestiaire.mjs';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const present = existsSync(join(dist, 'index.html'));
@@ -21,7 +22,7 @@ const texteVisible = (html) =>
 test('plus aucune abréviation de monnaie dans le texte visible du site (hors onglet DB et code)', options, () => {
   const restes = [];
   for (const f of pages(dist)) {
-    for (const m of texteVisible(readFileSync(f, 'utf8')).matchAll(/.{0,30}(?<![\p{L}\p{N}])(R[Oo]|R[Ff]|PP)(?![\p{L}\p{N}]).{0,10}/gu)) restes.push(`${f.slice(dist.length)} : ${m[0].trim()}`);
+    for (const m of texteVisible(lirePageConstruite(dist, f)).matchAll(/.{0,30}(?<![\p{L}\p{N}])(R[Oo]|R[Ff]|PP)(?![\p{L}\p{N}]).{0,10}/gu)) restes.push(`${f.slice(dist.length)} : ${m[0].trim()}`);
   }
   assert.deepEqual(restes.slice(0, 20), []);
 });

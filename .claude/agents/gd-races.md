@@ -22,7 +22,7 @@ Ton chef est `game-design` : il t'envoie un brief, tu lui rends ton rapport (`fo
 Les skills de zone et de sources cités ici se lisent directement (`.claude/skills/<nom>/SKILL.md`) : ils ne sont proposés qu'après la lecture d'un fichier de leur zone.
 
 - **La base** (`interroger-la-base`) :
-  - schéma §7 : `race*`, `ethnie*`, `race_classe`, `race_magie`, `race_magie_onglet`, `race_don*`, `peuple`, `relation_peuple`, vues `v_race_classe_accessible`, `v_race_magie_accessible`, `v_race_carac_borne`, `v_regard_peuple` ;
+  - schéma §7 : `race*`, `ethnie*`, `race_classe`, `race_magie`, `race_magie_onglet`, `race_don*`, `peuple`, `relation_peuple`, vues `v_race_carac_borne`, `v_regard_peuple` ;
   - schéma §3 : `magie_ethnie_secondaire`, `magie.mono_magie` ;
   - schéma §6 : `classe.magie_innee_id`, `classe.magie_innee_exclue_id`.
 - **La documentation** : `docs/content-guide.md` (« Champs structurés », « Pages de race »), et le skill `zone-races` pour l'affichage.

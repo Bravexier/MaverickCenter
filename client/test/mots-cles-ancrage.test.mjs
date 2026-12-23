@@ -150,6 +150,8 @@ test('une ancre n’est pas une mention (R196) ; une magie reste une référence
   assert.equal(estAncre(db, m), true);
   assert.deepEqual(referencesDesMotsCles(db, [m]).map((r) => r.table), ['page']);
   assert.deepEqual(mentionsDe(db, m), [], 'la page ancrée ne bloque pas par une mention');
+  // le mot-clé d'une magie est celui de sa page (migration 0150) : un mot-clé n'a qu'une page, celle de la magie prend la place de l'autre
+  db.prepare('UPDATE page SET mot_cle_id = NULL WHERE id = ?').run(id);
   const magie = poserMagie(db, 'magies/magie-zephyr', 'Magie de Zéphyr', { mot_cle_id: m });
   assert.deepEqual(mentionsDe(db, m).map((x) => [x.table, x.comment, x.cle.id]), [['magie', 'reference', magie]]);
   const monnaie = poserMotCle(db, { libelle: 'Zéphyr de fer' });
@@ -162,22 +164,23 @@ test('une ancre n’est pas une mention (R196) ; une magie reste une référence
 test('les éléments d’un mot-clé : page, sort, type, magie, dégâts, monnaie, avec leur texte', () => {
   const db = baseComplete();
   const m = poserMotCle(db, { libelle: 'Zéphyr', categories: ['Magie'] });
-  const page = poserPage(db, 'guide/zephyr', 'Zéphyr écrit', { resume: 'Résumé du Zéphyr.' });
+  // la page du mot-clé est celle de la magie (même id, migration 0150) : la magie et la page se lisent ensemble
   const magie = poserMagie(db, 'magies/magie-zephyr', 'Magie de Zéphyr', { mot_cle_id: m });
+  const page = magie;
+  db.prepare('UPDATE page SET resume = ? WHERE id = ?').run('Résumé du Zéphyr.', page);
   const sort = poserSort(db, magie, 'Souffle', { effets: 'Effet du souffle.' });
-  db.prepare('UPDATE page SET mot_cle_id = ? WHERE id = ?').run(m, page);
   db.prepare('UPDATE sort SET mot_cle_id = ? WHERE id = ?').run(m, sort);
   db.prepare("UPDATE type_sort SET mot_cle_id = ? WHERE id = 'soin'").run(m);
   db.prepare("INSERT INTO type_degats (id, mot_cle_id) VALUES ('sonore', ?)").run(m);
   db.prepare("INSERT INTO monnaie (id, nom, abreviation, valeur_rf, origine, source_ref) VALUES ('zf', 'Zéphyr de fer', 'ZF', 1, 'equipement', 'essai')").run();
   db.prepare("UPDATE mot_cle SET monnaie_id = 'zf' WHERE id = ?").run(m);
   assert.deepEqual(elementsDesMotsCles(db).get(m), [
-    { table: 'page', id: page, nom: 'Zéphyr écrit', adresse: adresseDeLaPage(page), texte: 'Résumé du Zéphyr.' },
+    { table: 'page', id: page, nom: 'Magie de Zéphyr', adresse: adresseDeLaPage(page), texte: 'Résumé du Zéphyr.' },
     { table: 'sort', id: sort, nom: 'Souffle', adresse: adresseDuSort(sort), texte: 'Effet du souffle.' },
     // un type de sort ou de dégâts porte le nom du mot-clé, celui de son élément depuis la migration 0136 : le titre de sa page
-    { table: 'type_sort', id: 'soin', nom: 'Zéphyr écrit', adresse: null, texte: null },
+    { table: 'type_sort', id: 'soin', nom: 'Magie de Zéphyr', adresse: null, texte: null },
     { table: 'magie', id: magie, nom: 'Magie de Zéphyr', adresse: adresseDeLaPage(magie), texte: null },
-    { table: 'type_degats', id: 'sonore', nom: 'Zéphyr écrit', adresse: null, texte: null },
+    { table: 'type_degats', id: 'sonore', nom: 'Magie de Zéphyr', adresse: null, texte: null },
     { table: 'monnaie', id: 'zf', nom: 'Zéphyr de fer', adresse: null, texte: null },
   ]);
   assert.equal(elementsDesMotsCles(db).has(m + 1), false);
@@ -381,13 +384,14 @@ test('un type de sort ancré n’est pas renommé : écrit autrement par ses sor
   const attaque = poserMotCle(db, { libelle: 'Attaque', categories: ['Type de sort'] });
   const meteo = poserMotCle(db, { id: 239, libelle: 'Zéphyr météo', url: '/regles/zephyr-meteo/', categories: ['Type de sort'] });
   for (const [code, id] of [['soin', soin], ['attaque', attaque], ['meteo', meteo]]) db.prepare('UPDATE type_sort SET mot_cle_id = ? WHERE id = ?').run(id, code);
-  db.prepare("UPDATE sort_type SET libelle = 'Attaques' WHERE sort_id = ? AND type = 'attaque'").run(s2);
+  // le type écrit autrement (sort_type.libelle est retirée, 0178 : l'écriture se lit dans la colonne « Type » du sort)
+  db.prepare("UPDATE sort SET type_brut = 'attaque' WHERE id = ?").run(s2);
   const plan = planDeLAncrage(db);
   assert.equal(alignementDe(plan, soin), undefined, 'rien n’est renommé en silence');
   const deSoin = aTrancher(plan, 'type_sort', 'soin');
   assert.ok(deSoin?.raison.includes('Soin') && deSoin.raison.includes('Soin ancien'), JSON.stringify(plan.a_trancher));
   assert.equal(alignementDe(plan, attaque), undefined);
-  assert.match(aTrancher(plan, 'type_sort', 'attaque').raison, /Attaque, Attaques|Attaques, Attaque/);
+  assert.match(aTrancher(plan, 'type_sort', 'attaque').raison, /Attaque, attaque|attaque, Attaque/);
   assert.equal(alignementDe(plan, meteo), undefined, 'il reprend un mot-clé : son nom ne suit pas');
   assert.equal(aTrancher(plan, 'type_sort', 'meteo'), undefined);
   assert.deepEqual(lotsHorsNotions(plan), []);

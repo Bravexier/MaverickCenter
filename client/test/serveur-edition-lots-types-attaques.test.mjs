@@ -54,7 +54,7 @@ const nomLibre = (base) => `${base} ${process.pid} ${(n += 1)}`;
 /** Une carte d'essai (espèce et carte créées par le service) dont la rubrique des dégâts écrit `lignes`, une attaque par ligne : { id, attaques: [{ rang, nom, texte }] }. */
 function carteAvecDesAttaques(m, lignes) {
   const espece = ok(m.enregistrer({ op: 'creer', entite: 'monstre_espece', valeurs: { nom: nomLibre('Espèce d’essai'), ep_brut: 'EP1' } })).crees[0].id;
-  const id = ok(m.enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: espece, nom: nomLibre('Carte d’essai'), echelle_brut: '1', categorie: 'ennemi_simple' } })).crees[0].id;
+  const id = ok(m.enregistrer({ op: 'creer', entite: 'monstre', valeurs: { espece_id: espece, nom: nomLibre('Carte d’essai'), categorie: 'ennemi_simple' } })).crees[0].id;
   ecrireLesAttaques(m, id, lignes);
   return { id, attaques: attaquesDe(m, id) };
 }
@@ -62,13 +62,14 @@ const rubriqueDesDegats = (m, id) => m.un("SELECT rang FROM monstre_rubrique WHE
 const ecrireLesAttaques = (m, id, lignes) =>
   ok(m.enregistrer({ op: 'modifier', table: 'monstre_rubrique', cle: { monstre_id: id, rang: rubriqueDesDegats(m, id) }, valeurs: { texte: lignes.join('\n') } }));
 const attaquesDe = (m, id) => m.tous('SELECT rang, nom, texte FROM monstre_attaque WHERE monstre_id = ? ORDER BY rang', id);
-const typesDe = (m, id) => m.tous('SELECT attaque_rang, rang, type, libelle FROM monstre_attaque_type WHERE monstre_id = ? ORDER BY attaque_rang, rang', id);
+const typesDe = (m, id) => m.tous('SELECT a.rang AS attaque_rang, t.rang, t.type, coalesce(t.libelle_ecriture, t.type) AS libelle FROM monstre_attaque_type t JOIN monstre_attaque a ON a.id = t.attaque_id WHERE a.monstre_id = ? ORDER BY a.rang, t.rang', id);
+const nombreDeTypes = (m, id) => m.un('SELECT count(*) AS n FROM monstre_attaque_type t JOIN monstre_attaque a ON a.id = t.attaque_id WHERE a.monstre_id = ?', id).n;
 
 /**
  * Le lot du site de dev : les lignes de type_degats que la base n'a pas encore (R298 : id lié à sa magie) puis `types` ([attaque_rang, type, libelle] dans l'ordre
  * écrit de chaque attaque), nature « decision » R298.
  */
-function lotDesTypes(m, id, types) {
+function lotDesTypes(m, id, types, { ancienne = false } = {}) {
   const presents = new Set(m.tous('SELECT id FROM type_degats').map((t) => t.id));
   const operations = Object.entries(MAGIE_DU_TYPE).filter(([type]) => !presents.has(type)).map(([type, magie]) =>
     ({ table: 'type_degats', cle: { id: type }, operation: 'inserer', apres: { id: type, mot_cle_id: null, magie_id: magie } }));
@@ -76,8 +77,11 @@ function lotDesTypes(m, id, types) {
   for (const [attaque, type, libelle] of types) {
     const rang = (rangs.get(attaque) ?? 0) + 1;
     rangs.set(attaque, rang);
-    operations.push({ table: 'monstre_attaque_type', cle: { monstre_id: id, attaque_rang: attaque, rang }, operation: 'inserer',
-      apres: { monstre_id: id, attaque_rang: attaque, rang, type, libelle } });
+    // la clé d'aujourd'hui (migration 0154 : attaque_id = `<monstre>#attaque:<rang>`, 0192 : `libelle_ecriture` seulement si le libellé diffère du type), ou celle et le `libelle`
+    // d'avant, que le service traduit (lib/lignes-d-avant-0154.mjs)
+    operations.push(ancienne
+      ? { table: 'monstre_attaque_type', cle: { monstre_id: id, attaque_rang: attaque, rang }, operation: 'inserer', apres: { monstre_id: id, attaque_rang: attaque, rang, type, libelle } }
+      : { table: 'monstre_attaque_type', cle: { attaque_id: `${id}#attaque:${attaque}`, rang }, operation: 'inserer', apres: { attaque_id: `${id}#attaque:${attaque}`, rang, type, libelle_ecriture: libelle === type ? null : libelle } });
   }
   return { format: 'maverick-lot/1', titre: `Types des attaques d’essai ${(n += 1)}`, nature: 'decision', decision: 'R298', auteur: 'essai', operations };
 }
@@ -98,7 +102,8 @@ test('le lot de types : insère les lignes de type_degats absentes et celles de 
   const carte = carteAvecDesAttaques(m, ['Pince - 2d10 dégâts de taille/estoc', 'Éclair - 3d6 dégâts de foudre', 'Morsure - 1d6 dégâts neutres']);
   assert.equal(carte.attaques.length, 3);
   const absents = Object.keys(MAGIE_DU_TYPE).filter((t) => !m.un('SELECT 1 AS x FROM type_degats WHERE id = ?', t));
-  const lot = lotDesTypes(m, carte.id, [[1, 'taille', 'taille'], [1, 'estoc', 'estoc'], [2, 'foudre', 'foudre']]);
+  // un lot écrit avant la migration 0154 (clé { monstre_id, attaque_rang, rang }) reste déposable : le service le traduit
+  const lot = lotDesTypes(m, carte.id, [[1, 'taille', 'taille'], [1, 'estoc', 'estoc'], [2, 'foudre', 'foudre']], { ancienne: true });
   assert.equal(lot.operations.length, absents.length + 3);
 
   const applique = await appliquer(m, lot);
@@ -171,7 +176,7 @@ test('un type hors de la liste, ou une attaque qui n’existe pas, est à corrig
     const proposition = ok(await m.appel('POST', '/api/edition/lots/', lot), 201);
     assert.equal(proposition.verdict, 'a_corriger', `${type} : ${JSON.stringify(proposition.essai?.operations?.map((o) => o.message ?? o.etat))}`);
     assert.equal(proposition.etat, 'propose', 'jamais appliqué');
-    assert.equal(m.un('SELECT count(*) AS n FROM monstre_attaque_type WHERE monstre_id = ?', carte.id).n, 0, 'rien n’est écrit');
+    assert.equal(nombreDeTypes(m, carte.id), 0, 'rien n’est écrit');
   }
 });
 
@@ -217,7 +222,7 @@ test('une attaque retirée du texte emporte ses types ; la suppression de la car
   assert.deepEqual(typesDe(m, carte.id), [{ attaque_rang: 1, rang: 1, type: 'taille', libelle: 'taille' }], 'la seconde attaque est partie avec son type');
 
   ok(m.enregistrer({ op: 'supprimer', entite: 'monstre', cle: { id: carte.id } }));
-  assert.equal(m.un('SELECT count(*) AS n FROM monstre_attaque_type WHERE monstre_id = ?', carte.id).n, 0);
+  assert.equal(nombreDeTypes(m, carte.id), 0);
   assert.equal(m.un('SELECT count(*) AS n FROM monstre_attaque WHERE monstre_id = ?', carte.id).n, 0);
   assert.equal(m.un('SELECT 1 AS x FROM monstre WHERE id = ?', carte.id), undefined);
   assert.deepEqual(m.tous('PRAGMA foreign_key_check'), []);

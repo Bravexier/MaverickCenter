@@ -86,18 +86,19 @@ test('le plan écrit : Découvrir (Bienvenue, L’univers), la création du pers
 
 test('R184 : le plan des onglets vient de la base, installé ; sans lui, une fonction qui en a besoin le dit', () => {
   assert.equal(planInstalle(), true);
-  assert.deepEqual(ongletsDesRegles().map((o) => [o.id, o.titre, o.chemin, o.ouverture, o.rang]), [
-    ['fiche-de-personnage', 'Fiche de personnage', 'regles/fiche-de-personnage/', 'guide/creer-son-personnage', 1],
-    ['mecaniques-generales', 'Mécaniques générales', 'regles/mecaniques-generales/', 'guide/reussir-une-action', 2],
-    ['combats', 'Les combats', 'regles/combats/', 'guide/le-tour-de-jeu', 3],
-    ['exploration', 'Exploration', 'regles/exploration/', 'guide/equipement-et-butin', 4],
-  ]);
+  // le plan est celui de la base, dans ses deux états (R385 : quatre onglets, puis six une fois « Créer son personnage » et « Progresser » déposés) : la forme, et les onglets qui ne changent pas
+  const plan = ongletsDesRegles();
+  assert.deepEqual(plan.map((o) => o.rang), plan.map((_, k) => k + 1), 'les rangs se suivent de 1');
+  assert.ok(plan.every((o) => o.chemin === `regles/${o.id}/` && o.entrees.some((e) => e.page === o.ouverture)), 'adresse regles/<id>/ ; l’ouverture est une page de l’onglet');
+  const stables = [['mecaniques-generales', 'guide/reussir-une-action'], ['combats', 'guide/le-tour-de-jeu'], ['exploration', 'guide/equipement-et-butin']];
+  assert.deepEqual(plan.filter((o) => stables.some(([id]) => id === o.id)).map((o) => [o.id, o.ouverture]), stables, 'les trois onglets de toujours, dans leur ordre');
+  assert.ok(plan.some((o) => o.id === 'fiche-de-personnage'));
   assert.ok(ongletsDesRegles().every((o) => Object.isFrozen(o) && Object.isFrozen(o.entrees)));
   // l'Artisanat : une entrée lien d'Exploration (R184 (11)), juste après « Exercer un métier » ; aucune entrée « bientôt » aujourd'hui
   const exploration = ongletsDesRegles().find((o) => o.id === 'exploration');
   const i = exploration.entrees.findIndex((e) => e.adresse === ARTISANAT.chemin);
   assert.deepEqual(exploration.entrees[i], { id: 'lien:regles/artisanat', rang: exploration.entrees[i].rang, libelle: 'Artisanat', adresse: 'regles/artisanat/' });
-  assert.equal(exploration.entrees[i - 1].page, 'guide/exercer-un-metier');
+  assert.ok(i > 0 && exploration.entrees[i - 1].page, 'le lien suit une page d’Exploration (laquelle dépend de l’état de la base : R385 en déplace)');
   assert.equal(ongletDuLien(ARTISANAT.chemin), exploration);
   assert.equal(ongletDuLien('regles/inconnue/'), null);
   assert.ok(ongletsDesRegles().every((o) => o.entrees.every((e) => !e.bientot)), 'aucune entrée « bientôt » (R184, bilan)');
@@ -233,7 +234,7 @@ test('les adresses du plan n’entrent en conflit ni avec un type de page, ni av
   for (const r of ['decouvrir', 'regles', 'mj']) assert.ok(!TYPE_KEYS.includes(r), `${r} est un type de page`);
   // le Glossaire (pages/regles/glossaire.astro, migration 0098) : aucune page des onglets ne prend son adresse
   assert.deepEqual(NOMS_RESERVES, ['artisanat', 'avancees', 'glossaire']);
-  assert.deepEqual(nomsReserves(), ['artisanat', 'avancees', 'glossaire', 'fiche-de-personnage', 'mecaniques-generales', 'combats', 'exploration']);
+  assert.deepEqual(nomsReserves(), ['artisanat', 'avancees', 'glossaire', ...ongletsDesRegles().map((o) => o.id)], 'les noms réservés, puis les ids des onglets de la base (quatre ou six, R385)');
   const slugs = ids.filter((id) => cheminDePage(id).startsWith('regles/')).map((id) => cheminDePage(id).slice('regles/'.length, -1));
   for (const nom of nomsReserves()) assert.ok(!slugs.includes(nom), `${nom} : une page prendrait l’adresse réservée /regles/${nom}/`);
   // les pages Astro écrites à côté des pages du plan : les routes, l'Artisanat, le Glossaire, /regles/ (plus de Règles avancées) ; rien d'autre sous ces chemins
@@ -245,13 +246,15 @@ test('les adresses du plan n’entrent en conflit ni avec un type de page, ni av
   assert.equal(ARTISANAT.chemin, 'regles/artisanat/');
 });
 
-test('le plan est contrôlé au build : une page absente, d’exemple, nommée deux fois, absorbée, retirée ou supprimée revenue arrête tout ; une page rangée nulle part est admise (page de notion)', () => {
+test('le plan est contrôlé au build : une page d’exemple, nommée deux fois, absorbée, retirée ou supprimée revenue arrête tout ; une page rangée nulle part est admise (page de notion)', () => {
   assert.equal(verifierLePlan(pagesDuGuide), pagesDuGuide);
   const sans = (id) => pagesDuGuide.filter((p) => p.id !== id);
   const avec = (id, status = 'draft') => [...pagesDuGuide, { id, data: { title: id, status } }];
-  assert.throws(() => verifierLePlan(sans('guide/creer-son-personnage')), /guide\/creer-son-personnage \(« Fiche de personnage »\) n'existe pas/);
-  assert.throws(() => verifierLePlan(sans('guide/meteo')), /guide\/meteo \(« Mécaniques générales »\) n'existe pas/);
-  assert.throws(() => verifierLePlan(sans('guide/l-univers')), /guide\/l-univers \(« Découvrir »\) n'existe pas/);
+  // R424 (M1) : une page nommée du plan supprimée de force sur le site de dev est omise, le build ne s'arrête pas
+  for (const id of ['guide/creer-son-personnage', 'guide/meteo', 'guide/l-univers', 'guide/un-maitre-du-jeu']) {
+    const reste = sans(id);
+    assert.equal(verifierLePlan(reste), reste, `${id} absente : omise, sans erreur`);
+  }
   const exemple = pagesDuGuide.map((p) => (p.id === 'guide/un-maitre-du-jeu' ? { ...p, data: { ...p.data, status: 'example' } } : p));
   assert.throws(() => verifierLePlan(exemple), /guide\/un-maitre-du-jeu \(Guide du MJ\) est une page d'exemple/);
   // pas d'onglet « Autre » (R185 (7)) : une page du guide que le plan ne range pas est admise, c'est une page de notion (R309 (7) ; livres-pages-de-notion.test.mjs)
@@ -371,25 +374,28 @@ test('plus de livre : ni précédent ni suivant ; le fil d’Ariane mène à l�
   for (const nom of ['LIVRES', 'livreDe', 'pagesDuLivre', 'voisinsDansLeLivre', 'suiteDuLivre', 'estDansUnLivre']) assert.equal(nom in Livres, false, nom);
   assert.deepEqual(filDAriane('guide/bienvenue'), [{ titre: 'Découvrir', chemin: 'decouvrir/' }]);
   assert.deepEqual(filDAriane('guide/l-univers'), [{ titre: 'Découvrir', chemin: 'decouvrir/' }]);
-  assert.deepEqual(filDAriane('guide/creer-son-personnage'), [{ titre: 'Fiche de personnage', chemin: 'regles/fiche-de-personnage/' }]);
-  assert.deepEqual(filDAriane('guide/premiers-sorts'), [{ titre: 'Fiche de personnage', chemin: 'regles/fiche-de-personnage/' }]);
-  assert.deepEqual(filDAriane('guide/meteo'), [{ titre: 'Mécaniques générales', chemin: 'regles/mecaniques-generales/' }]);
+  // l'onglet de la page, quel que soit l'état de la base (R385 : la création a son onglet une fois déposé)
+  for (const id of ['guide/creer-son-personnage', 'guide/premiers-sorts']) assert.deepEqual(filDAriane(id), [{ titre: ongletDe(id).titre, chemin: ongletDe(id).chemin }], id);
+  assert.deepEqual(filDAriane('guide/meteo'), [{ titre: ongletDe('guide/meteo').titre, chemin: ongletDe('guide/meteo').chemin }], 'la météo : son onglet (R385 la range dans Exploration)');
+  assert.deepEqual(filDAriane('guide/reussir-une-action'), [{ titre: 'Mécaniques générales', chemin: 'regles/mecaniques-generales/' }]);
   assert.deepEqual(filDAriane('guide/l-embuscade'), [{ titre: 'Les combats', chemin: 'regles/combats/' }]);
   assert.deepEqual(filDAriane('guide/les-pieges'), [{ titre: 'Exploration', chemin: 'regles/exploration/' }]);
   assert.deepEqual(filDAriane('guide/campagne-ou-scenario-one-shot'), [{ titre: 'Guide du MJ', chemin: 'mj/' }]);
   assert.deepEqual(filDAriane(FIXTURE), [], 'la fixture : « Accueil » seul');
 });
 
-test('placeDansLeGuide : la rubrique et l’ordre d’une page (notes de version, panneau de la ceinture) ; rang Découvrir 0, onglets 1 à 4, Guide du MJ 5', () => {
+test('placeDansLeGuide : la rubrique et l’ordre d’une page (notes de version, panneau de la ceinture) ; rang Découvrir 0, onglets de 1 à leur nombre, Guide du MJ ensuite', () => {
   assert.deepEqual(placeDansLeGuide('guide/bienvenue'), { rubrique: 'Découvrir', rang: 0, ordre: 0 });
   assert.deepEqual(placeDansLeGuide('guide/l-univers'), { rubrique: 'Découvrir', rang: 0, ordre: 1 });
-  assert.deepEqual(placeDansLeGuide('guide/fiche-personnage'), { rubrique: 'Fiche de personnage', rang: 1, ordre: 0 });
-  assert.deepEqual(placeDansLeGuide('guide/reussir-une-action'), { rubrique: 'Mécaniques générales', rang: 2, ordre: 0 });
-  assert.deepEqual(placeDansLeGuide('guide/le-tour-de-jeu'), { rubrique: 'Les combats', rang: 3, ordre: 0 });
-  assert.deepEqual(placeDansLeGuide('guide/s-entrainer-et-exercer-un-metier'), { rubrique: 'Exploration', rang: 4, ordre: 0 }, 'première entrée d’Exploration depuis la 0122 (« La montée de niveau » supprimée)');
+  // la place d'une page est celle de son onglet dans le plan de la base (quatre ou six onglets, R385) ; la première entrée d'un onglet est à l'ordre 0
+  for (const id of ['guide/fiche-personnage', 'guide/reussir-une-action', 'guide/le-tour-de-jeu', 'guide/s-entrainer-et-exercer-un-metier']) {
+    const o = ongletDe(id);
+    assert.deepEqual(placeDansLeGuide(id), { rubrique: o.titre, rang: o.rang, ordre: o.entrees.findIndex((e) => e.page === id) }, id);
+  }
+  for (const [id, onglet] of [['guide/reussir-une-action', 'mecaniques-generales'], ['guide/le-tour-de-jeu', 'combats']]) assert.deepEqual(placeDansLeGuide(id).ordre, 0, `${onglet} : la première entrée`);
   // l'Artisanat compte dans l'ordre du menu : les-pieges vient après lui
   assert.equal(placeDansLeGuide('guide/les-pieges').ordre, PLAN.find((o) => o.id === 'exploration').entrees.findIndex((e) => e.page === 'guide/les-pieges'));
-  assert.deepEqual(placeDansLeGuide('guide/un-maitre-du-jeu'), { rubrique: 'Guide du MJ', rang: 5, ordre: null });
+  assert.deepEqual(placeDansLeGuide('guide/un-maitre-du-jeu'), { rubrique: 'Guide du MJ', rang: ongletsDesRegles().length + 1, ordre: null });
   assert.deepEqual(placeDansLeGuide('guide/aide-memoire'), { rubrique: null, rang: null, ordre: null }, 'une page supprimée : nulle part');
   assert.deepEqual(placeDansLeGuide(FIXTURE), { rubrique: null, rang: null, ordre: null });
 });
@@ -427,25 +433,29 @@ test('les pages nommées par le plan : « Par où commencer ? », L’univers et
 test('le menu s’accorde au plan (R319) : Découvrir et les onglets des Règles, Guide du MJ ; chaque page ouvre sa rubrique, l’onglet du plan faisant foi', () => {
   const rubrique = (cle) => NAV.find((g) => g.key === cle);
   const entrees = NAV.flatMap((g) => g.items.flatMap((i) => [i, ...(i.enfants ?? [])]));
-  // Découvrir et L'univers : les pages de DECOUVRIR, sous Introduction (Le Jeu)
-  assert.deepEqual(rubrique('jeu').items[0].enfants.map((i) => i.path), DECOUVRIR.groupes[0].pages.map((id) => cheminDePage(id)));
-  // les onglets : chacun une entrée (id et chemin de la table regles_onglet), la Fiche de personnage dans Le Jeu, les autres dans les Règles, dans l'ordre du plan
+  // Découvrir et L'univers : les pages de DECOUVRIR, sous Introduction (Règles, R385)
+  assert.deepEqual(rubrique('regles').items[0].enfants.map((i) => i.path), DECOUVRIR.groupes[0].pages.map((id) => cheminDePage(id)));
+  // les onglets : chacun une entrée (id et chemin de la table regles_onglet), la Fiche de personnage dans Personnages, les autres dans les Règles, dans l'ordre du plan
+  // R385 : trois onglets sont aux Personnages (le parcours du joueur) ; deux d'entre eux, `facultatif`, n'ont d'entrée que si la base les porte (deux états de la base)
   const onglets = ongletsDesRegles();
-  assert.deepEqual(entrees.filter((i) => i.onglet).map((i) => [i.onglet, i.path]).sort(), onglets.map((o) => [o.id, o.chemin]).sort());
-  assert.deepEqual(rubrique('regles').items.filter((i) => i.onglet).map((i) => i.path), onglets.filter((o) => o.id !== 'fiche-de-personnage').map((o) => o.chemin));
+  const duParcours = ['creation-de-personnage', 'fiche-de-personnage', 'progresser'];
+  const dansLaBase = (i) => i.onglet && (!i.facultatif || onglets.some((o) => o.id === i.onglet));
+  assert.deepEqual(entrees.filter(dansLaBase).map((i) => [i.onglet, i.path]).sort(), onglets.map((o) => [o.id, o.chemin]).sort());
+  assert.deepEqual(rubrique('regles').items.filter((i) => i.onglet).map((i) => i.path), onglets.filter((o) => !duParcours.includes(o.id)).map((o) => o.chemin));
   // le Glossaire n'est pas un onglet du plan : une page du menu du profil (R319)
   assert.ok(!entrees.some((i) => i.path === 'regles/glossaire/'), 'le Glossaire n’est pas une entrée d’une rubrique');
   // l'Artisanat (une page de l'onglet Exploration) est une entrée des Ressources (R319 : « Artisanat et composant dans ressources »)
   assert.ok(rubrique('ressources').items.some((i) => i.path === ARTISANAT.chemin), 'l’Artisanat est au menu des Ressources');
   assert.ok(rubrique('regles').items.some((i) => i.path === GUIDE_DU_MJ.chemin), 'le Guide du MJ est au menu des Règles');
-  assert.equal(activeGroup('/').key, 'jeu', 'l’accueil montre le menu du Jeu');
+  assert.equal(activeGroup('/').key, 'regles', 'l’accueil montre le menu des Règles (R385)');
   // une page du guide : la rubrique de son onglet (`entree` de Base.astro : le chemin de l'onglet du plan) ; le Guide du MJ et l'Artisanat sont des entrées
+  const DU_PARCOURS = ['creation-de-personnage', 'fiche-de-personnage', 'progresser']; // R385 : les onglets de la rubrique Personnages
   for (const id of ids) {
     const onglet = ongletDe(id);
-    if (onglet) assert.equal(activeGroup(`/${cheminDePage(id)}`, '/', NAV, onglet.chemin).key, onglet.id === 'fiche-de-personnage' ? 'jeu' : 'regles', id);
+    if (onglet) assert.equal(activeGroup(`/${cheminDePage(id)}`, '/', NAV, onglet.chemin).key, DU_PARCOURS.includes(onglet.id) ? 'personnages' : 'regles', id);
     else if (estDuGuideDuMj(id)) assert.equal(activeGroup(`/${cheminDePage(id)}`).key, 'regles', id);
   }
-  for (const o of onglets) assert.equal(activeGroup(`/${o.chemin}`).key, o.id === 'fiche-de-personnage' ? 'jeu' : 'regles', o.chemin);
+  for (const o of onglets) assert.equal(activeGroup(`/${o.chemin}`).key, DU_PARCOURS.includes(o.id) ? 'personnages' : 'regles', o.chemin);
   assert.equal(activeGroup(`/${ARTISANAT.chemin}`, '/', NAV, 'regles/exploration/').key, 'ressources', 'l’Artisanat ouvre les Ressources : sa page est une entrée');
 });
 
@@ -679,7 +689,8 @@ test('R184, R185 : les anciennes adresses figées mènent à la nouvelle adresse
   assert.equal(renvoi('/regles/avancees/fiche-attributs/'), '/regles/fiche-attributs/');
   // les pages absorbées : Résistance/Faiblesse Magie, Les situations avancées (chaque ancienne section à sa page ; le reste à la page de la tenaille, P11)
   for (const adresse of ['/regles/avancees/resistance-faiblesse-magie/', '/guide/resistance-faiblesse-magie/']) assert.equal(renvoi(adresse), '/regles/resistances-et-faiblesses/', adresse);
-  for (const adresse of ['/regles/avancees/situations-avancees/', '/guide/situations-avancees/']) {
+  // R419 (P11) : son adresse à plat aussi, /regles/situations-avancees/
+  for (const adresse of ['/regles/avancees/situations-avancees/', '/regles/situations-avancees/', '/guide/situations-avancees/']) {
     assert.equal(renvoi(adresse), '/regles/prise-en-tenaille-et-zone-d-influence/', adresse);
     assert.equal(renvoi(adresse, { hash: '#lembuscade' }), '/regles/l-embuscade/');
     assert.equal(renvoi(adresse, { hash: '#la-prise-en-tenaille' }), '/regles/prise-en-tenaille-et-zone-d-influence/#la-prise-en-tenaille');
@@ -687,6 +698,7 @@ test('R184, R185 : les anciennes adresses figées mènent à la nouvelle adresse
   }
   const situations = PAGES_ECLATEES_DU_GUIDE['regles/avancees/situations-avancees/'];
   assert.equal(PAGES_ECLATEES_DU_GUIDE['guide/situations-avancees/'], situations);
+  assert.equal(PAGES_ECLATEES_DU_GUIDE['regles/situations-avancees/'], situations);
   assert.equal(Object.keys(situations.anciennesAncres).length, 8, 'les huit sections');
   for (const [ancre, cible] of Object.entries(situations.anciennesAncres)) assert.ok(meneAUnIntertitre(cible), `#${ancre} → ${cible} : absente`);
   // le jeu de rôle (fusionné dans Bienvenue) ; la page du MJ, dernière de Découvrir avant le 2026-10-18

@@ -1,4 +1,4 @@
-/* Chargé uniquement depuis pages/personnages.astro (?raw) : la recherche des personnages. Filtres en tête, puis la liste : un en-tête dont chaque
+/* Chargé depuis pages/personnages.astro et pages/pretires.astro (?raw ; /pretires/ : cinq colonnes, sans niveau ni filtre) : la recherche des personnages. Filtres en tête, puis la liste : un en-tête dont chaque
    colonne, sauf le portrait, se trie (bouton, flèche du sens), et une ligne par personnage (portrait, nom, race, magies, classes, niveau :
    demandes du propriétaire), tout entière un lien vers la fiche (le nom n'a pas l'air d'un lien), bordée de la couleur de la magie innée, en dégradé vers l'acquise
    en bi-magie (--magie-1, --magie-2 de .perso--magie, lues dans les classes de la palette que pose src/scripts/personnages.mjs : la classe de
@@ -70,6 +70,8 @@
 .personnages-tete .col--portrait { color: var(--muted); font-weight: normal; }
 .personnages-tete [hidden] { display: none; }
 .personnages[data-mes] .personnages-liste { --derniere: 5.5rem; }
+/* /pretires/ : ni niveau ni dernière colonne */
+.personnages--pretires .personnages-liste { --colonnes: var(--portrait) minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 2fr); }
 .personnages-tete .col--visibilite { justify-self: center; }
 
 .personnages-lignes { display: grid; row-gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
@@ -152,6 +154,17 @@
 .personnages-section .personnages-vide { padding: 0.4rem 0.2rem; }
 .perso-reglages { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.2rem; padding: 0.25rem calc(var(--marge) + var(--bord)) 0; font-size: var(--fs-md); color: var(--muted); }
 .perso-reglages__copier { padding: 0.15rem 0.7rem; font-size: inherit; }
+/* /pretires/ : « Copier le prétiré » à droite de la ligne (demande du propriétaire, 2026-12-17), dans une case de largeur fixe ; l'en-tête garde
+   la même place à droite pour rester aligné sur les colonnes. Petit écran : le bouton repasse sous la ligne. */
+.personnages--pretires .personnages-liste { --copie: 9.5rem; }
+.personnages-lignes > li.perso-avec-copie { display: grid; grid-template-columns: minmax(0, 1fr) var(--copie); align-items: center; column-gap: 0.6rem; }
+.perso-avec-copie > .perso-reglages { padding: 0; justify-content: flex-end; }
+.personnages-liste:has(.perso-avec-copie) .personnages-tete { padding-right: calc(var(--marge) + var(--bord) + var(--copie) + 0.6rem); }
+@media (max-width: 40rem) {
+  .personnages-lignes > li.perso-avec-copie { display: block; }
+  .perso-avec-copie > .perso-reglages { padding: 0.25rem calc(var(--marge) + var(--bord)) 0; justify-content: flex-start; }
+  .personnages-liste:has(.perso-avec-copie) .personnages-tete { padding-right: 0; }
+}
 /* R322 : le « + » en bas de « Mes personnages » (lien vers le générateur vierge) */
 .personnages-nouvelle { display: inline-flex; align-items: center; justify-content: center; justify-self: start; inline-size: 2.4rem; block-size: 2.4rem; border-radius: 50%; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); font-size: 1.6rem; line-height: 1; font-weight: 700; text-decoration: none; }
 .personnages-nouvelle:hover, .personnages-nouvelle:focus-visible { background: var(--accent); color: var(--surface); }

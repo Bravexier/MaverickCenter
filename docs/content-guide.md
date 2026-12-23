@@ -296,8 +296,8 @@ site qui va avec la couleur de base, comme pour les magies. Si elle n'existe pas
   les deux blocs du thème sombre, 7,6:1 ; réponse du propriétaire du 2026-10-23 à « En thème sombre, le compteur rouge de l'onglet « Contrôle » de la fiche (le nombre de règles à revoir) a un texte blanc sur le rouge du site (#ef8a8a) : le blanc n'y atteint que 2,4:1, loin du contraste minimal de lisibilité (4,5:1). En thème clair, c'est lisible (7,7:1). Pour les boutons et le compteur verts, vous avez choisi « Texte foncé en sombre ». Faut-il le même choix ici ? » : « Texte foncé en sombre (Recommandé) » ; option : « En thème sombre seulement, le texte de ce compteur prend le fond sombre du site (#17130f, 7,6:1), comme sur le vert. Aucune couleur ajoutée ; le thème clair ne change pas. ». Les pages Debug gardent leurs copies du vert et du rouge (« Thème reste, Debug à part »). Un voile noir ou
   blanc translucide (le survol d'une ligne) s'écrit en noir ou blanc de mélange,
   `color-mix(in srgb, #fff 70%, transparent)`, le même rendu que `rgb(255 255 255 / 0.7)` : ainsi les voiles blancs des bannières (`classe/page.css`,
-  `classe/dons.css`, `race/page.css`, `magie/page.css`) et les ombres et voiles noirs du mode modification, du carrousel et du bestiaire
-  (`edition/edition.css`, `galerie/carrousel.css`, `bestiaire/bestiaire.css`), au lot des restes.
+  `classe/dons.css`, `race/page.css`, `magie/page.css`) et les ombres et voiles noirs du mode modification, de la galerie et du bestiaire
+  (`edition/edition.css`, `galerie/galeries.css`, `bestiaire/bestiaire.css`), au lot des restes.
 - **Les couleurs des cases de tableau** (lot 11) : famille `case` (`lib/cases-couleurs.mjs#COULEURS_DES_CASES`, sans import ; clés = les noms
   de `lib/markdown-edition.mjs#COULEURS_DE_CASE`, que l'éditeur écrit et relit, dans le même ordre : `couleur-case-rouge`, `-orange`, `-jaune`, `-vert`,
   `-bleu`, `-violet`, `-gris`, `classeDeCase` ; pas de `par-defaut` : une case sans couleur connue n'a pas de classe). Aucune source ne donne ces
@@ -440,7 +440,7 @@ pas un classement de règle. `test/magies-html.test.mjs` vérifie aussi qu'aucun
 `test/magie-fleches.test.mjs` teste les relations et leur géométrie.
 
 Les 15 pages de `/magies/<magie>/` ne sont **pas** rendues depuis leur Markdown : `components/magie/MagiePage.astro` (avec `MagieSorts`, `TableauNpm`, `LigneDeSort`, `SortDetail`, `MagieAffinites`) affiche les lignes
-des tables typées de la base, lues par `client/src/lib/magies-db.mjs` : `magie`, `magie_role`, `magie_resistance`, `etat`, `v_magie_incompatible`, `magie_ethnie_secondaire`, `mode_hyper_effet`,
+des tables typées de la base, lues par `client/src/lib/magies-db.mjs` : `magie`, `magie_resistance`, `etat`, `v_magie_incompatible`, `magie_ethnie_secondaire`, `mode_hyper_effet`,
 `sort`, `sort_type`, `sort_mode`, `sort_bonus_maitrise`, `sort_etat`, `etat`, `etat_magie`, `etat_stade`, `invocation`, `invocation_bloc`, `creature`, `caracteristique`, `creature_caracteristique`, `creature_bonus_npm`, `creature_attaque`, `creature_capacite`, `creature_effet`, `amelioration_cadaverique`, `regle_magie`.
 Le corps Markdown de la page (fabriqué depuis `data/rows`) ne sert plus qu'à la recherche plein texte et aux `[[liens]]`. Restent lus dans le front matter : le titre, les alias, le statut, et la
 section « Disponibilité par race » (`magies_innees` des pages de race, avec l'exception du Nain, voir plus haut) : **une seule liste**, les races qui peuvent l'avoir en magie innée, dans l'ordre figé
@@ -448,7 +448,7 @@ section « Disponibilité par race » (`magies_innees` des pages de race, avec l
 
 **Pour changer une magie ou un sort, on change la base, pas le `.md` fabriqué** (une modification du `.md` n'a plus d'effet sur ces pages). Aucun importeur ne réécrit encore ces lignes depuis les classeurs :
 le changement passe par une migration `data/migrations/NNNN-<nom>.sql` appliquée par `npm run db:migrate` (voir `docs/sql/remplissage.md`). Les notes de cellule d'un sort sont dans sa colonne `remarque`
-(la table `note_cellule` n'est qu'une trace : rien ne la lit). Le tableau des relations de `/magies/` lit aussi les résistances, vulnérabilités et incompatibilités dans la base
+(la table `note_cellule`, qui n'en était qu'une trace, est retirée : migration 0185, R370). Le tableau des relations de `/magies/` lit aussi les résistances, vulnérabilités et incompatibilités dans la base
 (`entriesAvecRelationsDeLaBase`) : les pages de magie et le tableau n'ont qu'une source.
 
 Mise en page (pure forme, jamais de règle ajoutée ; `lib/sort-format.mjs`, testé dans `test/magies-page.test.mjs`) :
@@ -464,7 +464,7 @@ Mise en page (pure forme, jamais de règle ajoutée ; `lib/sort-format.mjs`, tes
 - **Capacité Mode Hyper** : un (+) à côté du titre (titre et `aria-label` « Le Mode Hyper ») mène à la page « Le mode hyper » (`guide/le-mode-hyper`),
   qui porte le tableau des effets de toutes les magies (plus de lien en texte). Sur une page de race, le lien « Le Mode Hyper » sous le titre y mène
   aussi. Depuis R187, la « Liste des effets mode hyper » est supprimée et ses renvois visent cette page (`test/magies-html.test.mjs`, `test/races-html.test.mjs`).
-- **Aucune virgule dans les données** : une liste devient des pastilles (une par élément), les bonus du D/S/B (« +8 dégâts, +2AM ») sont un élément par ligne, « 4.0 » s'affiche « 4 », les précisions entre
+- **Aucune virgule dans les données** : une liste devient des pastilles (une par élément), les bonus du D/S (« +8 dégâts, +2AM ») sont un élément par ligne, « 4.0 » s'affiche « 4 », les précisions entre
   parenthèses passent en petit (parenthèses gardées), un coût qui écrirait encore deux coûts en une case (« 5 + 1 âme ») serait séparé en coût et supplément (il n'y en a plus : décisions R105, R106), les types et les marques (IC, imparable, inesquivable) sont des pastilles.
   Le texte des cellules n'est jamais réécrit.
 - **Coût et coût secondaire** (décisions R105 et R106, migrations `0063-cout-secondaire` et `0065-couts-des-sorts-tranches`) : « Coût » (`sort.cout_brut`) n'a que le chakra, un nombre
@@ -491,9 +491,9 @@ Mise en page (pure forme, jamais de règle ajoutée ; `lib/sort-format.mjs`, tes
   NPM 5 (`Info.astro`) ; les autres phrases ne s'affichent pas. **Chaque onglet du Potentiel Illimité** reprend la même disposition (R249) : deux spécialisations côte à côte dans
   `div.specialisations`, zone élargie, même infobulle sur chaque titre ; la règle du niveau 5 n'y paraît que s'il y a un tableau de niveau 5 (le plafond de la base n'en laisse pas).
   Le nombre de sorts n'est écrit nulle part dans le code : il vient de la base. Le Potentiel Illimité n'a pas de spécialisation à lui.
-- **Un tableau par niveau de puissance magique (NPM)** : Nom, Type, Coût (le coût secondaire dessous), Portée, Zone, D/S/B, une ligne par sort ; **pas de colonne Maîtrise**. Un seul gabarit pour tous les tableaux de sorts du site,
+- **Un tableau par niveau de puissance magique (NPM)** : Nom, Type, Coût (le coût secondaire dessous), Portée, Zone, D/S, une ligne par sort ; **pas de colonne Maîtrise**. Un seul gabarit pour tous les tableaux de sorts du site,
   `components/magie/TableauNpm.astro` (une magie, un NPM ; une ligne : `LigneDeSort.astro` ; le comportement au clic : `SortsInteractifs.astro`, une fois par page). Le bonus de niveau de maîtrise (NM, `sort_bonus_maitrise`, voir « Niveaux de maîtrise »
-  ci-dessous) qu'une cellule de Coût, Portée, Zone ou D/S/B écrit entre parenthèses est une **pastille à sa place, à côté de la valeur** (« 55 » puis la pastille « -5/NM », « 5d6 [+3/NM] dégâts sonores » ;
+  ci-dessous) qu'une cellule de Coût, Portée, Zone ou D/S écrit entre parenthèses est une **pastille à sa place, à côté de la valeur** (« 55 » puis la pastille « -5/NM », « 5d6 [+3/NM] dégâts sonores » ;
   `marquerBonus` de `lib/sort-maitrise.mjs`). La colonne Type montre les types (`sort_type`), le **mode** de base (`sort_mode` : IC, imparable, inesquivable) puis, en pastille, le mode qui dépend d'un NM (« IC pour 3 NM »).
   Les bonus écrits dans les effets ou la remarque restent dans leur texte, dans le panneau du sort.
   La **règle spéciale d'un niveau** (`regle_magie`, « Règle spéciale pour sort niveau 5 ») est dans l'infobulle de la pastille « i » du titre du tableau concerné, pas sous le tableau. Pas de légende sur la page.
@@ -512,7 +512,7 @@ Mise en page (pure forme, jamais de règle ajoutée ; `lib/sort-format.mjs`, tes
   curseur « Cartes au NPM » (caché sans JavaScript) pose `data-npm` sur toutes les cartes de la page qui changent avec lui (une bulle par créature et par
   page : tous les curseurs de la page vont ensemble, script de `SortsInteractifs.astro`) ; la carte montre alors ses valeurs à ce NPM (voir `docs/bestiaire.md`).
   **Amélioration cadavérique** : le tableau des améliorations, la table `amelioration_cadaverique` et la branche « tableau » du sacrifice sont retirés (R237 (7),
-  migration 0117) ; `invocation.tableau_titre` et `tableau_sort_id` sont vidés et ne sont plus lus. Reste l'effet « Manteau noir » (`creature_effet.sort_id`).
+  migration 0117) ; `invocation.tableau_titre` et `tableau_sort_id` sont retirés (migration 0144). Reste l'effet « Manteau noir » (`creature_effet.sort_id`).
   **Spécialisations** (R236 (1), migration 0117) : `chargerMagies` donne à chaque magie `specialisations` (`magie_specialisation`, ordre 1 puis 2, `nom` tel qu'écrit,
   `description` et `remarque` en blocs, `descriptionBrute`, `remarqueBrute` ; vide pour le Potentiel Illimité) et à chaque sort `specialisationId` (NPM 3 à 5, sinon `null`).
 - **Infobulles** (`components/Infobulles.astro`, commun à tout le site, `Info.astro`, `EtatPastille.astro` ; habillage `styles/global/infobulles.css`) : au survol (la bulle reste ouverte quand le pointeur passe dessus), au focus clavier (Échap ferme la bulle seule, pas le panneau du sort) ou au toucher (un premier appui ouvre la bulle,
@@ -547,12 +547,12 @@ Les 27 pages de `/races/<race>/` sont rendues comme les pages de magie : `compon
 typées lues par `client/src/lib/races-db.mjs`, jamais le Markdown. **Aucun tableau Markdown** : ce qui était un tableau dans la page (valeurs de départ, tableau du Drakos ou du Mort-vivant,
 écarts) est une table de la base, rendue en tuiles, en cartes ou en vrai tableau HTML.
 
-- **Contenu de l'onglet** (migration `0007-races-onglet`, décision R13) : `race_onglet` (description générale, histoire, description, valeurs de départ, avantages, inconvénients, don de base),
+- **Contenu de l'onglet** (migration `0007-races-onglet`, décision R13) : les colonnes de `race` (migration `0163` : l'ancienne table `race_onglet` y est fondue ; description générale, histoire, description, valeurs de départ, avantages, inconvénients, don de base),
   `race_don` (un don par ethnie du tableau de l'onglet, ou le don unique de la race ; la note de cellule d'un don est dans `remarque`), `race_don_tableau_colonne` / `_ligne` / `_cellule`
   (le tableau en panneaux du Drakos et du Mort-vivant), `mode_hyper_effet` version `onglet_race` (avec le nom de la capacité, colonne `nom`). Les lignes ont été tirées des pages par
   `tools/db/races_onglet.py`, qui réécrit chaque section avec le code de l'importeur et exige la page à l'identique (`--verifier` le refait ; `test/races-onglet.test.mjs` le lance).
 - **Matrice de la fiche** (décision R8) : magies innées (`race_magie`), sauf quand l'onglet limite lui-même la magie innée :
-  `race_magie_onglet` prime (« en inné uniquement » : le Nain, décision R11, et les 13 races hybrides, dont la liste est celle de la matrice). Le test vérifie que la liste affichée est celle de `magies_innees`
+  `race_magie.rang_onglet` prime (migration `0162` ; vue `v_race_magie_innee` ; « en inné uniquement » : le Nain, décision R11, et les 13 races hybrides, dont la liste est celle de la matrice). Le test vérifie que la liste affichée est celle de `magies_innees`
   (pages de magie, tableau de `/races/`).
 - **Race pure ou hybride** : la classe raciale est la classe « Hybride Animal » qui porte le nom de la race (même règle que `lib/race-kinds.mjs`, vérifiée par le test).
 - **Retirés** : la section « Écarts avec la fiche de personnage V15.2.2 », les « Sous-races et origines » et les valeurs de la fiche (AP, AM, « Divers », restrictions), la section « Sources », et la liste des
@@ -624,6 +624,8 @@ Les monstres du Google Doc « Bestiaire 2.0 » et, à part, les créatures invoq
 trié par en-tête pour les monstres, trois tableaux dépliables (un par invocation) pour les créatures invoquées ; la carte d'une ligne (ou d'une case) à
 côté ; rendus depuis les tables (`lib/bestiaire-db.mjs`), jamais depuis un Markdown. Les monstres n'ont pas de page.
 La page, l'extraction du doc et les questions en attente : [`bestiaire.md`](bestiaire.md).
+La carte d'une créature invoquée réunit en une seule liste les résistances de ses magies (« Élémentaire ») : deux résistances à la même magie font une grande résistance, deux
+vulnérabilités une grande vulnérabilité, une résistance et une vulnérabilité s'annulent (R471 (1), la règle R85 des personnages ; `defensesElementaires`).
 
 ## Chronologie (`/chronologie/`) : une page par événement daté
 
@@ -646,7 +648,7 @@ fusionner "Armes" et "Armures" dans un seule onglet : "Equipement" » ; « J'aim
 Au menu, la rubrique **Équipement** a une entrée par page (libellé et adresse de `lib/equipement.mjs#PAGES_DE_L_EQUIPEMENT`), puis Artisanat, Livres &
 Parchemins et **Autres** : la liste de toutes les pages de ressources, `/ressources/` (`pages/[type]/index.astro`). Réponse du propriétaire du 2026-10-29
 sur les pages `/ressources/…` hors menu : « Famillier devrai être dans Personnage, Le reste dans equipement (sous menu-autres pour commencer) » (sic) :
-Familiers (`/ressources/familiers/`) est une entrée de la rubrique Le Jeu et ouvre Le Jeu ; toute autre page `/ressources/…` ouvre
+Familiers (`/ressources/familiers/`) est une entrée de la rubrique Personnages (R385 ; « Le Jeu » avant) et ouvre Personnages ; toute autre page `/ressources/…` ouvre
 les Ressources (`lib/nav.mjs`, plus long début d'adresse ; R319). Chaque page est rendue depuis la base, sans page du wiki, dans le cadre commun
 `components/equipement/EquipementPage.astro` (titre `h1#titre-<id>`, `components/Onglets.astro` posé une fois, `styles/equipement/equipement.css`) ;
 ses règles sont rendues par `lib/equipement-rendu.ts` :
@@ -832,30 +834,24 @@ ne sert qu'à la recherche et aux `[[liens]]`, et suit les tables à chaque modi
   + un matériau pour forger et ceux des niveaux, payés en RO ou fournis ; l'effet du matériau en vert. État dans l'adresse (`?arme=…&materiau=…&amelioration=N`,
   avec `competence=…` et `depart=1` du filtre ; le matériau et l'amélioration y restent sans arme).
   Sans JavaScript, tous les tableaux s'affichent, l'un après l'autre, sans fiche.
-- **Armes élémentaires** (décision R167 ; design du propriétaire, 2026-10-23 : « Met juste directement l'arme élémentaire dans chaque tableau. » ;
+- **Armes élémentaires** (décision R401, qui remplace R167 côté armes ; R167 reste pour les armures ; design du propriétaire, 2026-10-23 : « Met juste directement l'arme élémentaire dans chaque tableau. » ;
   « en sélectionnant l'arme élémentaire en question ça affichera ou non la bonne colone du tableau "amélioration" et grisera le "matériau" ») : pas
-  d'option « Élément » ni de transformation d'une arme choisie. Les **14 armes élémentaires de chaque famille** (une par magie, sans le Potentiel
-  Illimité ; `familles[].armes_elementaires` de `chargerArmes`) suivent ses armes dans son tableau, dans l'ordre de `arme_elementaire.ordre` (place
-  choisie par l'équipe), **chacune dans la couleur de sa magie** (aucune pour une famille créée sur le site de dev, R167 ; ses deux lignes portent la classe `couleur-magie-<id>`, jamais un style) :
+  d'option « Élément » ni de transformation d'une arme choisie. Les **42 armes élémentaires** du tableau « Pièces élémentaires » (3 par magie, sans le Potentiel
+  Illimité), **chacune issue d'UNE arme de base**, sont rangées dans le tableau de la famille de cette arme (`familles[].armes_elementaires` de `chargerArmes`), **repliées sous leur arme de base** (demande du propriétaire, 2026-12-17 : « ajouter un bouton sur les armes qu'on peut améliorer avec une pièce élémentaire (tu y mettra l'icone de la magie concernée) En cliquant dessus ça affiche dessous l'arme élémentaire sur une nouvelle ligne » ; le tableau séparé : « Le retirer ») : un bouton par arme élémentaire dans la case du nom de l'arme de base (écu de sa magie, `aria-expanded`, `aria-controls`, libellé « Arme élémentaire de <magie> » ; `htmlDesBoutonsElementaires`), qui montre ou cache sa ligne ; les comptes de la page comptent les armes de base ; dans l'ordre de `arme_elementaire.ordre`, **chacune dans la couleur de sa magie** (aucune pour une famille créée sur le site de dev ; ses deux lignes portent la classe `couleur-magie-<id>`, jamais un style) :
   depuis le 2026-10-29 (« Je ne veux plus de ligne entièrement colorées de la couleur de la magie »), comme la ligne colorée du gabarit, le fond du
   thème teinté à 12 % de la magie (20 % survolée ou choisie), un filet de sa couleur au-dessus de l'arme et sous ses effets, un liseré de la couleur
   pleine à gauche des deux lignes (celui des armes choisies devant lui quand elle est choisie), le texte du thème, et la pastille de sa magie dans les
-  types de dégâts dans la couleur pleine (`styles/armes/armes.css`) : `lib/armes-rendu.mjs#htmlDeLigneDArmeElementaire`. Une famille dont le type est mixte montre celles du type où elle mène
-  (`arme_famille.type_elementaire_id` : « Lance de X » sous Lance/Arme d'hast). Colonnes : son nom (« Arc de Sang ») et ses mains (« une ou deux mains », écrites comme une arme `une_ou_deux` du catalogue, à la même place :
-  « l'arme s'adapte au porteur », choix du leader-technique), sa compétence au choix du porteur
-  (Lourde / Légère ; Arc / Légère pour l'arc ; Arbalète seule : `type_elementaire.competences`), son type, **le dé et la portée de son type** (rien de
-  l'arme d'origine ; Pugilat selon la Force) **+ 8** (`bonus_degats`), ses **types de dégâts** (réponse du propriétaire, « Les deux » : « Estoc + Feu pour un arc de feu par exemple » : les
-  types physiques de son type, `type_elementaire.types_degats`, en pastilles de la famille `degats` (`couleur-degats-<type>`), la dague « Estoc Taille », la bombe « Estoc,
-  Frappe ou Taille (au choix) » (`type_degats_au_choix`), puis « + » et le type de sa magie, son nom, `arme-dgt--magie` ;
+  types de dégâts dans la couleur pleine (`styles/armes/armes.css`) : `lib/armes-rendu.mjs#htmlDeLigneDArmeElementaire`. Colonnes : son nom (« Pugilat de grenat ») et ses mains (« deux mains » quand le tableau l'écrit, sinon « une ou deux mains » : « l'arme s'adapte au porteur »), sa compétence au choix du porteur
+  (celles du type de son arme de base), son type (**l'arme de base**, en infobulle « Arme de base »), **le dé de l'arme de base** (Pugilat selon la Force) et **la portée** (celle du tableau si elle y est écrite, sinon celle de l'arme de base) **+ le bonus du tableau** (`bonus_degats`, « +13 dégâts »), ses **types de dégâts** (réponse du propriétaire, « Les deux » : « Estoc + Feu pour un arc de feu par exemple » : les
+  types physiques que le tableau écrit, `types_degats`, tous, sans choix du porteur, en pastilles de la famille `degats` (`couleur-degats-<type>`), puis « + » et le type de sa magie, son nom, `arme-dgt--magie` ;
   `htmlDesTypesDeDegatsElementaires`), pas d'origine (« — »), solidité **4**
-  (`solidite_elementaire`) ; sur la ligne des effets, sa capacité (« Nom (mode) : texte »), « Ignore 4 AP » pour l'arbalète, la mention de l'arme de jet
-  et de la bombe (en un seul exemplaire, sans coût à l'unité) ; sa remarque en étoile. Jamais arme de départ ; le filtre Compétence la garde sous chacune
+  (`solidite_elementaire`) ; sur la ligne des effets, sa capacité (« Nom (mode) : texte »), puis l'effet du tableau tel qu'écrit (`effet`, « Ignore 8 AP » compris, rien n'en est déduit) ; sa remarque en étoile. Jamais arme de départ ; le filtre Compétence la garde sous chacune
   de ses compétences ; les comptes (menu, tableaux, page) comptent toutes les lignes, armes élémentaires comprises. **La choisir** pose
   `armes--elementaire` sur `.armes` : le tableau des améliorations montre sa colonne **« Coût élémentaire »** (le coût tel que la ligne l'écrit, suivi
   du nom de la gemme de sa magie, `[data-armes-gemme]` ; le cumul du +1 au +N en infobulle) au lieu du coût matériel, **les matériaux sont grisés**
   (boutons désactivés, aucun marqué, une note le dit), l'amélioration repart de « Aucune » (une adresse garde son niveau). Sa fiche
-  (`lib/arme-forge.mjs#forgerArmeElementaire`) : type, mains et « Arme élémentaire », ses types de dégâts et sa portée, sa magie en pastille (sa classe), Dégâts = dé du type + 8 + l'effet de la
-  ligne (Arc de Sang +5 : D8+18), Solidité = 4 + les crans de la ligne (4, 5 du +5 au +9, 6 au +10), Coût = les gemmes de sa magie cumulées
+  (`lib/arme-forge.mjs#forgerArmeElementaire`) : type, mains et « Arme élémentaire », ses types de dégâts et sa portée, sa magie en pastille (sa classe), Dégâts = dé de l'arme de base + le bonus du tableau + l'effet de la
+  ligne, Solidité = 4 + les crans de la ligne (4, 5 du +5 au +9, 6 au +10), Coût = les gemmes de sa magie cumulées
   (« 6 communes + 3 raffinées de Grenat » au +5), sans RO ; pas de fer (R49 ne s'applique pas). Le métier qui l'améliore est le **Forgeron**
   (décision R207 (4), Q58 : « Forgeron pour les armes, Armurier pour les armures ») : la note du tableau des améliorations le nomme par le mot-clé
   `forgeron` (lien vers sa section de `/metiers/`), comme celle du tableau des améliorations d'une armure élémentaire nomme l'**Armurier** (`armurier`) ;
@@ -1163,7 +1159,7 @@ utile. Il faudra un tooltip pour donner le lien vers l'objet de la gemme ou et d
 - **Niveau** : un curseur de 1 à 3 par ligne (`src/scripts/batons.mjs`, sans import) ; il pose `data-niveau` sur la ligne, et le CSS n'affiche que
   l'effet et le prix de ce niveau (chaque case les écrit tous, `data-niv`) et met sa qualité en avant dans l'infobulle de la gemme. Sans JavaScript : pas de curseur, chaque case écrit ses trois niveaux,
   chacun sous son nom.
-- **Effet** : le bonus passif du niveau, tel qu'écrit (`baton_magique.bonus_brut`).
+- **Effet** : le bonus passif du niveau, tel qu'écrit (`baton_magique.bonus_brut`), **modifiable sur le site de dev** (R367 : `data-ed` sur l'effet de chaque niveau, rendu `baton-effet` ; ni création ni suppression) ; la case du niveau dans le tableau « Bonus passifs » de la page « Bâton magique » suit (`lib/corps-composants.mjs`, aussi au rejeu). Un effet que la fiche ne reconnaît pas reste du texte, affiché sans être compté (`lib/ceinture-texte.mjs#effetsDeBaton`).
 - **Prix** : la source n'écrit pas de prix pour un bâton, seulement ceux de ses matériaux et la recette de chaque niveau (« 1 Gemme Commune + 1 bois
   [magie] ») ; le prix affiché est celui des **matériaux de la recette** : la gemme entière de la qualité du niveau + le bois (`lib/batons-db.mjs#prixDuBaton`,
   null si l'un des deux manque), en icônes de monnaie ; l'en-tête le dit en infobulle. Aucun coût de fabrication n'est ajouté.
@@ -1257,8 +1253,8 @@ Artisanat ok ») :
   « 10 minerais de fer + 1 charbon + Bas Fourneau » : table `recette` de genre `materiau`, en lecture) est la colonne du tableau MATÉRIAUX des onglets
   « Armures » et « Bouclier », qui a quitté la page « Équipement » (demande du propriétaire, 2026-10-16) ; l'Os, de la page des armes, n'en a pas ; la
   recherche de la page la lit aussi (« fer » trouve l'Acier, dont la recette en demande). Les
-  pages des armes et des armures les reprennent en lecture : le nom suit partout, le type la fiche d'armure (`materiau_armure.type`, « Autres » refusé
-  pour un matériau d'armure), le prix `materiau_arme`.
+  pages des armes et des armures les reprennent en lecture : le nom suit partout, le type la fiche d'armure (`materiau.type`, « Autres » refusé
+  pour un matériau d'armure) ; le prix d'un matériau d'arme est celui de sa ressource (migration 0172).
 - **Gemmes** (`gemme`) : magie, gemme, description, prix de la gemme entière (bâton magique) et d'un quart (accessoires), par qualité.
 - **Bois** (`bois`) des bâtons magiques : magie, bois, description, prix.
 - **Ingrédients d'alchimie** (`ingredient_alchimie`, doc « Alchimie » › Liste d'ingrédients) : la **table des fruits** (les ingrédients de type
@@ -1374,7 +1370,7 @@ la recherche n'y lit aucun texte. Le service la crée (`serveur/edition-notions.
   `guide/mode-super`). Chaque onglet est à `/regles/<onglet>/` (`pages/regles/[...page].astro`), qui montre sa page d'ouverture sous le titre de l'onglet, avec
   un `<link rel="canonical">` vers `/regles/<slug>/` ; `/regles/` (`pages/regles/index.astro`) montre celle du premier onglet. Les ids des onglets,
   `artisanat`, `avancees` et `glossaire` (la page du Glossaire) sont des noms réservés (`nomsReserves`) : aucune page ne les prend. Chaque page est une **sous-entrée de son onglet dans le menu latéral du site** (R321, étape 1 de l'imbrication des menus de page ; le menu qui était à côté de la page, sur le modèle de la chronologie — demande du propriétaire du 2026-11-05 pour Les bases —, n'existe plus : ni `MenuLateral.astro`, ni sa feuille, ni les classes `lateral*`). L'entrée de l'onglet garde son lien (le titre de l'onglet) et un petit chevron déplie ses pages (`lib/menu-sous-entrees.mjs`, d'après le plan : `lib/livres.mjs#menuLateralDe` ; une seule liste sans groupes, l'entrée affichée marquée `aria-current="page"`, une entrée « bientôt » grisée par `nav-soon`). Repliées partout, celles de l'onglet qui contient la page sont ouvertes d'office (comme Introduction) ; sous 56rem, c'est le tiroir du menu du site. Liens ordinaires, tout se lit sans JavaScript. La page (`PageDuGuide`, son pied de page compris) est seule dans `<main>`. **L'onglet marqué au menu du site** (`entree` de `layouts/Base.astro`) vient du plan, pas de l'adresse ; toute adresse sous `/regles/`
-  ouvre la rubrique Règles (`autres` de `lib/nav.mjs`), sauf l'onglet Fiche de personnage, entrée de la rubrique Le Jeu (R319 : la rubrique d'une page
+  ouvre la rubrique Règles (`autres` de `lib/nav.mjs`), sauf l'onglet Fiche de personnage, entrée de la rubrique Personnages (R385 ; R319 : la rubrique d'une page
   d'onglet suit son onglet du plan, `rubriqueCourante`). `lib/nav.mjs` n'importe rien : les chemins des onglets sont écrits à part (leur libellé est le
   titre de la table `regles_onglet`, lu par `lib/menu-db.mjs`), et `test/nav.test.mjs` les compare à la table. Fil d'Ariane « Accueil › <onglet> ». La page « Artisanat » (`/regles/artisanat/`) est
   une entrée lien d'Exploration : sa sous-entrée est marquée ; au menu du site, c'est une entrée des Ressources (R319), et l'onglet Exploration reste marqué dans les Règles. Le mode modification du site de
@@ -1399,7 +1395,7 @@ la recherche n'y lit aucun texte. Le service la crée (`serveur/edition-notions.
   avis « Page supprimée sur le site de dev » et un lien vers son onglet, et `/races/` (pastilles et tableau des magies innées) suit le nouvel ordre
   des races, comme leur menu ; le libellé d'une entrée de page suit le titre de
   la page modifié (demande du propriétaire : « Changer le titre avec l'édition devrai aussi changer le nom sur le menu lattéral »), même pendant sa
-  saisie. Les onglets eux-mêmes : le titre se modifie (R319 (5) ; il était fixe, réponse « Non, fixe »), l'ordre et la page d'ouverture restent fixes.
+  saisie. Les onglets eux-mêmes : le titre se modifie (R319 (5) ; il était fixe, réponse « Non, fixe »), l'ordre et la page d'ouverture se modifient et un onglet se crée (R385, sur le site de dev : `docs/serveur.md`, « Plan des Règles »), aucun ne se supprime.
   **Plan strict** (`verifierLePlan`, au build) : toute page `guide/…` qui n'est pas d'exemple est dans Découvrir, un onglet ou le Guide du MJ, sinon
   le build s'arrête en la nommant (l'ajouter à `regles_onglet_entree`) ; la cible d'un renvoi figé d'une ancienne adresse (ci-dessous) peut, elle,
   manquer (une page des Règles supprimée sur le site de dev : rien ne la protège pour cela) : son ancienne adresse donne alors la 404 (R185 (6)) ; une page d'exemple (la fixture `guide/utiliser-ce-wiki`) garde une adresse
@@ -1431,7 +1427,7 @@ la recherche n'y lit aucun texte. Le service la crée (`serveur/edition-notions.
 - **Artisanat** (`/regles/artisanat/`, `lib/livres.mjs#ARTISANAT`) : un sommaire de pages d'autres types — Composants (titre et description de la page,
   `lib/composants-db.mjs`, faute de ligne `page`), les pages d'alchimie et les règles des métiers —, entrée lien du menu latéral d'Exploration (R184 ;
   plus au menu Équipement). La page Composants reste dans l'Équipement (`ressources/`), son fil d'Ariane mène à l'Artisanat.
-- **Sur l'accueil**, sous la bienvenue et le carrousel, avant « Par où commencer ? » (`/`, `pages/index.astro` ;
+- **Sur l'accueil**, après « Par où commencer ? » depuis l'identité F (R390 (3)) (`/`, `pages/index.astro` ;
   `components/accueil/LiensEtRencontre.astro`, `LIENS_ET_RENCONTRE`, styles `styles/accueil/liens-et-rencontre.css` ; demandes du propriétaire du
   2026-10-23 : « Ces 3 blocs auraient plus leur place dans l'onglet d'acceuil. », puis, pour leur place, « Sous la bienvenue et le carrousel »).
   Leur rendu reste celui de Bienvenue (réponses du propriétaire du 2026-10-23 : à « Faut-il lever la limite de largeur de lecture (46rem) du texte
@@ -1572,9 +1568,18 @@ la recherche n'y lit aucun texte. Le service la crée (`serveur/edition-notions.
   dans la phrase des dés de maîtrise de « Étape 4 : répartir caractéristiques et compétences » et de « L'équipement », et dans la définition du
   mot-clé « Maîtrise d'arme » (`maitrise-darme`, qui reprend la phrase de l'ancien Lexique, migration `0090`), sans « et ainsi de suite » (R149,
   G40, `test/guide.test.mjs`) : les garder en modifiant ces pages et ce mot-clé.
-- **Les personnages fil rouge** (`lib/guide-fil-rouge.mjs`) : quatre pré-tirés (archer felfe Vide, mage rouge majin Feu, guerrier orios Sang, barde
-  kitsune Vent). Seuls leurs choix y sont écrits (race, ethnie, magie, classe ; `nom` à venir) ; santé, chakra, barrière, maîtrises, équipement et
-  emplacements de sorts sont lus dans la base et calculés comme la fiche automatique V15.2.2.
+- **Les personnages fil rouge** (`lib/guide-fil-rouge.mjs`, `components/guide/FilRouge.astro`) : quatre prétirés (R436, R437), Corbin Nonnel, Lazagna
+  Dokikoro, Strong Rivebois et Eleanor Lian, montrés à leur création (niveau 1). Seuls leurs choix sont écrits dans `FIL_ROUGE` (race, ethnie, magies,
+  dieu, métier, classe, caractéristiques, points de compétences, maîtrise au choix, sorts), parce que l'extrait qui fabrique les pages ne contient aucune
+  fiche ; tous les chiffres (attributs, scores, maîtrises, résistances, emplacements de sorts, dons) sont calculés par le moteur de la fiche
+  (`lib/fiche-moteur.mjs`) depuis la base. **Quand une fiche change**, relire la fiche par `/api/personnages/` du site de dev, reporter ses choix au
+  niveau 1 (ni gains de niveau, ni armes, ni matériaux, ni portrait, ni identifiant de fiche ; surnom sans guillemets), mettre à jour la date de la
+  copie en tête du module, puis les valeurs de `test/guide-fil-rouge.test.mjs`. Une carte par personnage à chaque étape : `fil-rouge` (introduction,
+  avec le lien vers `/pretires/`), `fil-rouge-race` (avec le don de race et son effet), `fil-rouge-magie`, `fil-rouge-classe` (avec le don de classe
+  et son effet), `fil-rouge-caracteristiques` (caractéristiques, métier et ses bonus, scores de compétences avec leur calcul, maîtrises d'armes ; posé
+  par un lot du site de dev), `fil-rouge-sorts` et `fil-rouge-attributs`. Ce que le site de dev supprime est omis (R424) : sans sa race, sa classe ou
+  sa magie innée, un personnage n'est pas rendu ; tout autre élément absent (ethnie, magie acquise, dieu, métier, sort, famille d'arme, ligne de
+  maîtrise) perd sa ligne, le reste est calculé sans lui.
 - **Modifier une page du guide sur le site de dev** (demande du propriétaire ; `docs/serveur.md`, « Édition ») : crayon, puis le texte se modifie en
   place, avec une barre d'outils (paragraphe, titres, citation, listes, gras, italique, barré, lien vers une page du wiki ou une adresse, retirer un
   lien, mot-clé et définition du glossaire, tableau, ajouter ou supprimer une ligne ou une colonne, couleur des cases), à gauche de l'écran, à la hauteur
@@ -1586,8 +1591,22 @@ la recherche n'y lit aucun texte. Le service la crée (`serveur/edition-notions.
   bleu, violet, gris (`COULEURS_DE_CASE`). Le plugin `lib/markdown-couleurs.mjs` en fait l'attribut `data-couleur` et la classe de la palette
   `couleur-case-<couleur>` (famille `case`, « Couleurs du site : la palette en classes ») ; tout autre texte entre accolades reste tel quel.
 
+## La galerie et l'accueil (R445 à R457)
+
+- **Page `/galeries/`** (`pages/galeries.astro`, `scripts/galeries.mjs`) : toutes les images du site, remplie par le service (`docs/serveur.md`, « L'API ») ; recherche, filtres
+  par genre, nom et provenance, image en grand au clavier et aux flèches, ajout par un Créateur (R454). Une image déposée sur une fiche ou au bestiaire y arrive (R447). La version
+  portable n'a qu'une phrase.
+- **Vers le bestiaire** (R457, site de dev) : « Ajouter au bestiaire », dans l'image en grand, pose une illustration comme portrait des cartes choisies d'une espèce, celle du
+  titre étant proposée ; l'image garde une seule carte et un seul tag. Une image floutée n'y va pas.
+- **Tag** : chaque image a son badge, vert pour un artiste, bleu pour une IA (R445, R446 ; `lib/galerie.mjs`, `scripts/tag-image.mjs`). Une image qui montre de la nudité est floutée
+  jusqu'au clic (R452). Le logo et les écus sont des fichiers du code (R453).
+- **Accueil** (`/`) : texte de bienvenue et cercle des quinze écus (R390 (2)), puis la partie « Galerie » (R455 : une image tirée au hasard avec son tag, 7 s par image,
+  pause au survol, au clavier, onglet caché ou hors écran, aucun geste du doigt ; absente sans service, sans script ou en version portable), puis « Par où commencer ? », puis les
+  liens Discord et Tipeee et l'encart.
+
 ## Menu du site : cinq rubriques et un menu latéral (R319)
 
+- **Les rubriques, dans l'ordre (R385, 2026-12-14)** : **Règles** (clé `regles` ; Introduction, qui se déplie sur Découvrir et L'univers, puis les onglets Mécaniques de bases, Combat et Avancées, puis Guide du MJ [MJ], Mise à jour [J], Statistiques [J]), **Personnages** (clé `personnages`, l'ancienne « Le Jeu » de R319 (1) : Les races, Les magies, Les classes, Les métiers, Les familiers, La fiche de personnage, Personnages prétirés ; ses pages hors menu `capacites/` et `fiche/`), **Ressources**, **Le monde**, **Taverne**. Règles est la première : son menu est celui de l'accueil et des pages sans rubrique. Les onglets « Créer son personnage » et « Progresser » de R385 viennent avec les lots suivants (création d'un onglet par le service d'édition, puis dépôt du contenu). Un état du menu gardé sous l'ancienne clé (`jeu/…`) est simplement ignoré.
 - **En-tête sur une seule ligne**, à sa place d'origine (R317 (3) : aligné sur le texte de la page, le compte déborde à droite ; l'en-tête garde la place du menu latéral à sa gauche, `padding-left: var(--menu-courante)` animé comme lui, et son contenu est centré dans le reste comme `<main>` : les rubriques restent alignées sur le texte, menu ouvert ou réduit). **Logo sur le côté, compte rapproché (R323, R329)** : le logo recule à gauche de la colonne (`--logo-recul`, `styles/global/site-shell.css` : au plus sa largeur et son écart) et les rubriques commencent alors au bord du texte ; la place à sa gauche est la marge de la colonne, puis la largeur du menu latéral : sur un écran étroit, le logo passe au-dessus du menu latéral (R329), la pointe de l'épée dans la place laissée en haut du menu (`--menu-haut`) ; menu réduit et sans marge, il recule de ce que la bande offre ; sous 60 rem (en-tête sur deux lignes), il ne recule pas ; la zone du compte commence juste après la colonne (`min-width`, `styles/global/compte.css`), son contenu rangé à gauche. Dans l'ordre : le logo (lien vers l'accueil), les cinq rubriques (Le Jeu, Règles, Ressources, Le monde, Taverne), puis le compte. La rubrique de la page est marquée (`aria-current`, accent) ; celle dont le menu est montré est enfoncée (`aria-pressed`). L'accueil et les pages du menu du profil (Glossaire, Recherche, profil) ne sont d'aucune rubrique : le menu du Jeu est montré.
 - **Menu latéral** (`components/MenuDuSite.astro`, `styles/global/menu-site.css`) : collé au bord gauche de l'écran, sous l'en-tête, la page à côté (centrée dans sa largeur maximale). Une liste par rubrique rendue côté serveur (la bonne montrée, sans JavaScript) ; cliquer une rubrique change la liste sans changer de page et rouvre un menu réduit. Une entrée à sous-pages (Introduction) se plie et se déplie (animée, `grid-template-rows`) ; repliée au départ, ouverte d'office si la page courante est dedans (R321 (6)). Le bouton en tête réduit le menu en une bande de 3,5 rem, à la mesure du bouton, qui ne bouge pas ouvert ou réduit ; largeur animée en 0,3 s, aucune animation sous `prefers-reduced-motion`. En haut du menu, la place de la pointe de l'épée du logo, qui dépasse sous l'en-tête.
 - **Écran étroit (<= 56 rem) : un tiroir** de 18,75 rem qui glisse depuis la gauche, sous l'en-tête, sur la page voilée (`--voile-tiroir`, `--ombre-tiroir`). Les rubriques restent en ligne défilante sous le logo ; le bouton à trois barres, à gauche du logo, ou le toucher d'une rubrique l'ouvre ; son bouton, le voile, Échap ou le choix d'une entrée le ferment. Le reste de la page est inerte, le focus est piégé dans l'en-tête et le tiroir et rendu au bouton qui l'a ouvert ; cibles de 44 px. Il se ferme quand le menu du profil s'ouvre (et inversement), et les tiroirs des classes et de la chronologie rendent aussi le menu inerte (`.menu-site`). Sans JavaScript, c'est un bloc ouvert au-dessus de la page.
@@ -1606,11 +1625,11 @@ sort (fixe, propre au sort) ou par un cadeau du MJ (sur la fiche, pour tous les 
 en chakra qui baisse, portée, zone, dégâts / soins / barrière, effet secondaire en plus. Les cellules du classeur l'écrivent dans des notations variées (`(+1d6/NM)`, `(-5/NM)`, `3NM = …`, `IC pour 3 NM`, `à 3NM`, `au niveau 3 de maîtrise`).
 
 - **`sort_bonus_maitrise`** : une ligne par expression de NM, **exhaustive** (elle remplace l'index `sort_progression_nm` qui ne retenait que deux formes dans cinq colonnes). `champ` = la colonne où l'expression est écrite
-  (type, coût, portée, zone, D/S/B, effets, remarque) ; `texte_brut` = l'expression recopiée exactement ; `contexte` = le passage de la cellule qui dit ce qu'elle modifie (« Dure 2 tours (+1/NM) ») ; `nature` : `par_nm`
+  (type, coût, portée, zone, D/S, effets, remarque) ; `texte_brut` = l'expression recopiée exactement ; `contexte` = le passage de la cellule qui dit ce qu'elle modifie (« Dure 2 tours (+1/NM) ») ; `nature` : `par_nm`
   (un incrément à chaque NM ou chaque tranche de 3 NM : `increment_brut`, `pas_nm`), `palier` (à partir d'un NM : `seuil_nm`), `texte` (une mention de NM sans valeur typable). **Rien n'est calculé ni déduit** : une valeur n'est typée que si
   son écriture est sans ambiguïté. Un sort qui n'écrit aucun NM n'a aucune ligne.
-- **`sort.bonus_maitrise`** : la colonne « Bonus Maîtrise » de la table des sorts, la recopie lisible de ces lignes (une ligne « Coût : -5/NM » par bonus), accord contrôlé par `test/maitrise-sorts.test.mjs`.
-- **`v_sort_bonus_au_nm`** et `lib/sort-maitrise.mjs` (`applications`, `bonusAuNm`) : ce qui s'applique à un niveau de maîtrise donné (0 à 3), pour que la fiche de personnage détermine un sort d'après ses NM : `par_nm` = NM / `pas_nm`
+- **`sort.bonus_maitrise`** : la colonne « Bonus Maîtrise » de la table des sorts, la recopie lisible de ces lignes (une ligne « Coût : -5/NM » par bonus) ; plus stockée depuis la migration 0177, l'API la rend calculée (`lib/ressources.mjs#COLONNES_CALCULEES`), accord contrôlé par `test/maitrise-sorts.test.mjs`.
+- `lib/sort-maitrise.mjs` (`applications`, `bonusAuNm`) : ce qui s'applique à un niveau de maîtrise donné (0 à 3), pour que la fiche de personnage détermine un sort d'après ses NM : `par_nm` = NM / `pas_nm`
   fois, `palier` = 1 à partir de `seuil_nm`. La vue SQL et la fonction JavaScript disent la même chose (test d'accord sur tous les sorts).
 - **Valeur à N NM** (`lib/sort-maitrise.mjs#valeurAuNm`, tableau des sorts de la fiche de personnage ; demande du propriétaire : la valeur calculée plutôt que
   « (+1/NM) ») : un bonus par NM entre parenthèses s'ajoute au terme qui le précède dans sa phrase quand ce n'est qu'un calcul (« 45 (-5/NM) » à 2 NM → 35 ;
@@ -1646,8 +1665,8 @@ niveau (Élémentaliste / Occultiste ; Création vivante / Tempus Figus / Obédi
 **Dons et spécialités créés sur le site de dev** (D11, `docs/serveur.md`, « Édition ») : la fiche d'un don créé a pour seule source sa provenance
 « Site de dev › édition du AAAA-MM-JJ », son seul mot-clé « capacité de classe » (depuis la migration 0056 : ni la classe ni la spécialité), son corps et
 son résumé tirés de sa ligne ; ses champs structurés (`classe`, `specialite`, `niveau`, `nature`, `rang`, `ligne`, `type_capacite`,
-`choix_exclusif_avec`) sont **tirés des tables** (`lib/dons-edition.mjs#donneesDeDon`, qui redonne les 660 fiches de l'import à l'octet près) et refaits
-quand un voisin change : le `rang` d'un don reçu sans choix est sa place de haut en bas parmi ceux de sa classe, celui d'un cartouche le rang de sa
+`choix_exclusif_avec`) sont **calculés des tables** à l'export (`lib/pages-db.mjs#donneesDesPages`, par `lib/dons-edition.mjs#donneesDeDon` ; la colonne `page.donnees` est retirée, migration 0160), donc suivent
+un voisin qui change : le `rang` d'un don reçu sans choix est sa place de haut en bas parmi ceux de sa classe, celui d'un cartouche le rang de sa
 spécialité. La même règle des choix décide de la nature : une option fait d'un don reçu d'office un choix ; le dernier don d'un choix hors spécialité
 redevient reçu sans choix ; dans une spécialité, il reste un choix sans alternative (la page le montre seul, la fiche ne le propose pas).
 
@@ -1736,7 +1755,7 @@ désigner une page et un type de sort (Météo). Les mots-clés sans élément (
 - **Ce que montre un mot-clé** (bulle, mode complet, sous-ligne du Glossaire, vue de la Recherche) : **sa définition écrite s'il en a une, sinon le texte
   de son élément** (`page.resume`, `sort.effets`), lu à l'affichage et jamais recopié (`lib/mots-cles-balises.mjs#definitionDuMotCle`, `element.texte`).
   Une définition écrite reste prioritaire jusqu'au chantier 4.
-- **« Préparer l'ancrage »** (page Mise à jour, à côté de « Tout recalculer » ; `POST /api/edition/lots/ancrage/`, `docs/serveur.md`) lit la base vivante,
+- **« Préparer l'ancrage »** (fait seul par le service après chaque installation, R348, juste après le recalcul ; `POST /api/edition/lots/ancrage/`, `docs/serveur.md`) lit la base vivante,
   calcule ce qui manque et dépose **cinq lots** de nature `decision` (R309), enchaînés par un seul lancement : les catégories, le type unique, les noms et
   les pages déjà désignées ; les sorts et les types de sort ; les pages hors capacités ; les capacités ; les pages de notion. L'action est **rejouable** (elle ne prend que ce qui
   manque), ne devine rien (« à trancher »), arrête la suite au premier refus avec son motif, et **ne refait pas une ligne annulée** : seul « Reprendre les
@@ -1848,7 +1867,7 @@ modification : chaque mot-clé est créé avec sa définition (`mots.json` : `[{
 `motif` = les écritures du mot, « chakras? », avec la casse si `casse` (« CR » n'est pas « cr ») ; ceux des demandes : `tools/glossaire/chakra-barriere.json`,
 puis `tools/glossaire/corruption.json`, puis `tools/glossaire/sort-fer.json` (R164)),
 puis chaque texte que le site de dev modifie (champs « texte » et « markdown » de `lib/edition-modele.mjs#TABLES` : le guide et le Codex, les sorts, les
-dons, les races, les cartes de monstre, les potions…, plus quatre phrases d'une ligne : type d'un don, D/S/B d'un sort, artisanat d'un métier, case de
+dons, les races, les cartes de monstre, les potions…, plus quatre phrases d'une ligne : type d'un don, D/S d'un sort, artisanat d'un métier, case de
 butin) est réécrit dans sa forme canonique (« {{chakra}} » pour le libellé dans un texte mis en forme, « {{chakra|chakra}} » sinon) ; tout ce qui en
 dépend est refait par le service (un lot par colonne) ; une modification qui ne pose que des balises est neutre pour la note de version (R29 : les cases
 se lisent sans elles), mais elle y est listée. L'outil part d'une copie de l'extrait du jour du site de dev (`--base`, défaut `var/extrait/maverick-dev.db`) et
@@ -1856,7 +1875,7 @@ n'écrit jamais `data/rows` (bascule 1) : ce qui a changé devient un lot de cha
 appliqué par le clic du propriétaire (R275 (4)), puis versé dans `historique_modification` : l'état d'import des textes ne change pas. Nature du lot :
 `decision` avec son numéro quand le balisage applique une décision (`--decision R164` pour `sort-fer.json`), sinon `code`. Le lot porte les mots-clés créés
 en tête, jamais les colonnes que le service refait (corps des pages typées : `serveur/edition.mjs#colonneDerivee`) ; une remarque qui recopie la note d'une
-cellule (`note_cellule`) reste telle quelle. L'essai à blanc du site de dev peut encore demander des corrections (un texte modifié depuis l'extrait) :
+cellule reste telle quelle. L'essai à blanc du site de dev peut encore demander des corrections (un texte modifié depuis l'extrait) :
 refaire alors l'extrait et l'outil. Ne sont jamais balisés (`lib/glossaire-balisage.mjs`) : un mot collé (« Nanochakra »,
 « chakratique », « Anti-barrière »), le nom d'une chose (« Boule de Chakra », « Barrière rocheuse » : les noms de la base qui contiennent le mot), une
 écriture exclue de `mots.json` (`exclus` : un nom propre que la base ne range pas, « Académie de Chakra », « Forteresse de Chakra », « Barrières Crocs » ;
@@ -1992,8 +2011,19 @@ n'est pas reprise), `{{clé|texte}}` donne son texte (« les {{elfe|elfes}} » �
 puis le mot-clé est supprimé. **Jamais pour un mot-clé verrouillé** : ni bouton, ni envoi (R218 (3), R223 (4)). **Le service refuse le forçage** (`409`,
 avant toute écriture) quand le mot-clé étiquette un sort (R114, R164 : le forçage ne lève que le refus des mentions), quand la définition d'un mot-clé
 verrouillé le cite (elle n'est pas réécrite, R222 (1) : `mots_cles_verrouilles`), quand le site ne sait pas réécrire une de ses mentions
-(`mentions_bloquantes`), et quand son **adresse** mène à une page de la base sans ancre (`lib/adresses-db.mjs#pageDeLAdresse` ; `/ressources/armes/`, par
-exemple) : la page devrait être supprimée avec lui, ce qui attend une décision du propriétaire (R223 (7), lot 2). Une adresse **épargnée** disparaît
+(`mentions_bloquantes`), quand un mot-clé **verrouillé** mène à la page de son adresse ou en est le mot-clé propre (R221, R223 (4) : `mots_cles_verrouilles`),
+et quand la structure de la base interdit de vider ce qui cite la page (le type de dégâts d'une magie : `type_degats.magie_id`). Le mot-clé propre d'une page ou d'un sort emporté, non verrouillé mais cité ailleurs, ne refuse plus (R424 (5)) : ses mentions deviennent leur texte, comme celles du mot-clé forcé. **Son adresse mène à une page de
+la base sans ancre** (`lib/adresses-db.mjs#pageDeLAdresse` ; `/ressources/armes/`, par exemple) : le forçage ne la refuse plus (R424, qui lève R223 (7)) ; **la page est
+supprimée avec tout ce qui en dépend** (`serveur/edition-suppression-page.mjs`). Une race emporte sa classe raciale (la classe « Hybride Animal » de même nom) et ses
+ethnies ; une classe, ses spécialités, ses dons et leurs pages `/capacites/…` ; une page de ressources du **catalogue** (`/ressources/armes/`, `/armures/`,
+`/bouclier/`, `/accessoires/`), ses articles (les armes, les armures, les boucliers, les effets d'accessoire : les tables de classement restent) ; toute autre page,
+ses lignes de détail et ses pages dépendantes. Une clé facultative qui cite ce qui part est **vidée** (le peuple d'une race, l'affinité d'une magie) ; une constante du
+moteur (`regle_constante`) écrite dans la page garde sa valeur et devient un facteur de formule ; une page **dont le site a besoin** (page d'ouverture d'un onglet des
+Règles, page du guide protégée) est supprimée quand même (R424, M1) : l'onglet se rouvre sur une autre de ses pages, ou disparaît avec sa dernière page. Les **liens**
+vers la page deviennent leur texte (`[[Page]]`, `[texte](adresse)`), l'adresse d'un autre mot-clé qui y mène est vidée (le mot-clé reste : R223 (3)). Les **fiches de
+personnage** qui utilisaient un élément emporté (race, ethnie, classe, magie, don, spécialité, sort, métier, arme, armure, accessoire, matériau, amélioration…) le
+perdent, avec une **note datée** à la fin de leurs notes (comme R42 : `serveur/fiches-retraits-elements.mjs`) ; la confirmation avant l'envoi les nomme
+(`lib/edition-modele.mjs#annonceDeLaSuppressionForcee`, champ `emporte` de `GET /api/edition/mots-cles/`). Une adresse **épargnée** disparaît
 simplement avec le mot-clé : une adresse à **ancre** (`/metiers/#metier-mineur`) et une adresse qui ne mène à aucune page de la base (une route comme
 `/fiche/` ou `/recherche/`, une rubrique comme `/races/`). `GET /api/edition/mots-cles/` donne pour chaque mot-clé `refus_du_forcage` (`null` si le
 forçage passerait, sinon la raison) : le Glossaire n'offre pas le forçage quand il n'est pas `null`, et met à la place la note « Suppression forcée

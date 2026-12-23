@@ -327,7 +327,7 @@ sudo bash ~/vps/instances.sh
 ```
 
 Attendu : « Mots de passe internes déjà en place : conservés » puis « Terminé. Instances prêtes ». Sinon, arrête-toi et colle l'écran.
-Puis `sudo grep -H MAVERICK_DOSSIER_METRIQUES /srv/maverick-center/.env /srv/maverick-center-test/.env` doit montrer `=/srv/maverick-center/metriques` pour **les deux** (`instances.sh` le pose) : sans lui, le site de dev ne lit pas l'attestation de la production, et « Copier vers le dépôt », la Simulation et la mise à jour sont refusées (incident du 2026-11-19).
+Puis `sudo grep -H MAVERICK_DOSSIER_METRIQUES /srv/maverick-center/.env /srv/maverick-center-test/.env` doit montrer `=/srv/maverick-center/metriques` pour **les deux** (`instances.sh` le pose) : sans lui, le site de dev ne lit pas l'attestation de la production, et la Simulation et la mise à jour sont refusées (incident du 2026-11-19).
 
 **8e. Le bilan du nouveau** — [nouveau] :
 
@@ -366,6 +366,8 @@ Pour **tout autre écart** : **arrête-toi, ne démarre rien, colle l'écran** (
 **Retour arrière (avant le DNS) :** idem étape 5. Le nouveau serveur n'a servi à rien, l'ancien n'a pas bougé.
 
 ### 9. Démarrer le nouveau et l'essayer sans toucher au DNS
+
+Le service ne tourne pas en root (`deploy/installateur/README.md`, « Le service sous un utilisateur du système ») : sur le nouveau serveur, l'utilisateur `maverick-service` peut avoir un autre identifiant que sur l'ancien. Avant de démarrer : `sudo sh /srv/maverick-center/service-droits.sh poser --sans-relance` (une seule fois : il traite aussi le site de dev, qui partage des dossiers). Il crée l'utilisateur, lui donne les dossiers déballés et réécrit les deux variables du `.env`.
 
 ```
 cd /srv/maverick-center && sudo docker compose up -d

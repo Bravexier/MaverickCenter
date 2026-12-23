@@ -50,7 +50,7 @@ const arrondi = (n) => Math.round(n * 100) / 100;
  * FABRICATION, 10 RO) + `unites` unités de chacun de ses deux matériaux, à leur prix (celui de la page Composants : R62), en RO.
  * @param {number | null} fabrication  en RO
  * @param {(number | null)[]} prix  les prix en RO du matériau 1 et du matériau 2 (le même deux fois pour une armure d'un seul matériau)
- * @param {number} unites  les unités de chaque matériau : constante_equipement 'armure.unites_par_materiau' (R93 : « 6 unités d'un matériau 1, et 6 d'un
+ * @param {number} unites  les unités de chaque matériau : regle_constante 'armure.unites_par_materiau' (R93 : « 6 unités d'un matériau 1, et 6 d'un
  *   matériau 2 »), lue par lib/armures-db.mjs (`unitesParMateriau` de chargerArmures)
  * @returns {{ fabrication: number | null, materiaux: number | null, achetes: number | null, fournis: number | null }}  les RO des unités, le prix
  *   matériaux achetés (null si un prix manque), le prix matériaux fournis (la fabrication seule)
@@ -67,7 +67,7 @@ export function prixDeLArmure(fabrication, prix, unites) {
 // (serveur/edition-armures.mjs#suivreLesValeursCalculees) et les tests. Une armure particulière garde ses valeurs écrites (R80).
 // ------------------------------------------------------------------------------------------------------------------------------------------------
 
-/** Les types d'un matériau d'armure (materiau_armure.type), du plus léger au plus lourd. */
+/** Les types d'un matériau d'armure (materiau.type, ceux qu'une fiche d'armure admet : déclencheur de la migration 0151), du plus léger au plus lourd. */
 export const TYPES_DES_MATERIAUX = Object.freeze(['Léger', 'Intermédiaire', 'Lourd']);
 
 /** Le type d'une armure de la grille : le plus lourd de ses deux matériaux ; null si l'un n'a pas un type de TYPES_DES_MATERIAUX. */
@@ -134,6 +134,23 @@ export function ameliorationDeBouclier(ameliorations, niveau) {
     bonus_am: dernier?.bonus_am ?? 0,
     bonus_cran: faits.reduce((s, a) => s + (a.bonus_cran ?? 0), 0),
   };
+}
+
+/**
+ * Le coût cumulé d'une ligne d'un tableau d'amélioration (décision R460), écrit selon R397 : le prix d'abord, « 1 550 RO + 2 matériaux » (« 1 matériau » au
+ * singulier ; sans matériau, le prix seul ; sans prix, les matériaux seuls). `montant(ro)` écrit le prix (les monnaies en icônes).
+ */
+export function ecritureDuCumul({ ro, materiaux }, montant) {
+  const parts = [];
+  if (ro || !materiaux) parts.push(montant(ro));
+  if (materiaux) parts.push(`${nombre(materiaux)} matériau${materiaux > 1 ? 'x' : ''}`);
+  return parts.join(' + ');
+}
+
+/** Les sommes d'un tableau d'amélioration du +1 au +N (armure ordinaire ou bouclier : RO et matériaux). */
+export function cumulDesLignes(ameliorations, niveau) {
+  const faits = ameliorations.filter((a) => a.niveau <= niveau);
+  return { ro: faits.reduce((t, a) => t + (a.cout_ro ?? 0), 0), materiaux: faits.reduce((t, a) => t + (a.cout_materiaux ?? 0), 0) };
 }
 
 /**
@@ -256,6 +273,23 @@ export function ameliorationElementaire(ameliorations, niveau) {
     bonus_am: dernier?.bonus_am ?? 0,
     bonus_cran: dernier?.bonus_cran ?? 0,
   };
+}
+
+/**
+ * Le total du tableau des améliorations de l'armure élémentaire, calculé de ses niveaux (décision R398 : « L'afficher ») : l'écriture du total des armes
+ * élémentaires de la même page (« 6 communes + 6 raffinées + 6 parfaites + 1 pièce élémentaire »), soit ici « 2 communes + 2 raffinées + 5 parfaites + 1 pièce
+ * élémentaire » : une part par qualité de gemme (dans l'ordre commune, raffinée, parfaite ; sans valeur : omise), puis les pièces élémentaires accordées.
+ * Chaque gemme garde sa qualité (une gemme sans qualité n'est pas comptée). Sans aucun coût : null.
+ */
+export function totalDeLArmureElementaire(niveaux) {
+  const cumul = ameliorationElementaire(niveaux, Math.max(0, ...niveaux.map((n) => n.niveau)));
+  const parts = Object.entries(QUALITES_DES_GEMMES).flatMap(([qualite, [singulier, pluriel]]) => {
+    const nombre = cumul.gemmes.filter((g) => g.qualite === qualite).reduce((s, g) => s + g.nombre, 0);
+    return nombre > 0 ? [`${nombre} ${nombre > 1 ? pluriel : singulier}`] : [];
+  });
+  const p = cumul.pieces_elementaires;
+  if (p > 0) parts.push(`${p} ${p > 1 ? 'pièces élémentaires' : 'pièce élémentaire'}`);
+  return parts.length ? parts.join(' + ') : null;
 }
 
 /** « de Rubis », « d’Ambre », « d’Émeraude » : le complément du nom d'une gemme (table gemme). */

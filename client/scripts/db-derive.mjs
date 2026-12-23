@@ -1,11 +1,11 @@
-// `npm run db:build` l'enchaîne après db-build.mjs : les gardes de la base fabriquée (clés normalisées des pages, des alias et des colonnes `X_cle`,
+// Lancé par lib/donnees.mjs#ouvrirBase après la préparation de la copie du contenu fourni : les gardes de la base fabriquée (clés normalisées des pages, des alias et des colonnes `X_cle`,
 // vue `cle_page` alignée sur buildIndex()) et, avec --sans-exemples, le retrait des pages d'exemple. Depuis la migration 0139 (décision R326), la base ne
 // porte plus de table dérivée (recherche plein texte et table des liens retirées) : rien n'est recalculé. Réutilise le code du site (wikilinks.mjs, text.mjs).
 //
 //   node scripts/db-derive.mjs [<base.db>] [--sans-exemples]     (défaut : var/maverick.db)
 //
 //   --sans-exemples   équivalent de HIDE_EXAMPLES=1 : supprime les pages `statut = 'example'` AVANT les gardes (cascade sur alias, mots-clés, sources,
-//                     page_entite…), puis les sources orphelines. Les deux endroits du site qui filtraient (scanContent et loadWiki) n'en font plus qu'un.
+//                     …), puis les sources orphelines. Les deux endroits du site qui filtraient (scanContent et loadWiki) n'en font plus qu'un.
 //
 // Sortie : un JSON de comptes sur stdout. Code de sortie 1 si une garde échoue (clé normalisée incohérente…).
 import { DatabaseSync } from 'node:sqlite';

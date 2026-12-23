@@ -56,6 +56,19 @@ test('15 pages de magie construites, 14 avec une table de sorts', options, () =>
   assert.equal(avecSorts.length, 14);
 });
 
+// Identité F (accord du propriétaire, 2026-12-14 : maquette F retenue, « Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la
+// maquette. ») : la bannière porte le sceau, l'écu en relief de la magie (avant : aucune image) ; les données de la bannière restent.
+test('bannière de chaque page de magie : le sceau (écu en relief, fabriqué) avant le titre, et les ressources de la base toujours là', options, () => {
+  for (const p of pages) {
+    const sceau = p.html.match(/<header class="magie-hero">\s*<img class="magie-hero__sceau" src="([^"]+)" alt=""/);
+    assert.ok(sceau, `${p.slug} : le sceau`);
+    assert.match(sceau[1], /^\/ecus\/[a-z-]+-relief\.svg$/);
+    assert.ok(existsSync(fileURLToPath(new URL(`../dist${sceau[1]}`, import.meta.url))), `${p.slug} : ${sceau[1]} fabriqué`);
+    assert.ok(p.html.indexOf('magie-hero__sceau') < p.html.indexOf('<h1'), `${p.slug} : le sceau précède le titre`);
+    assert.ok(p.html.includes('class="magie-stats"'), `${p.slug} : les ressources`);
+  }
+});
+
 test('index des magies : 15 noms courts, sans infobulle (demande du propriétaire), version au footer', options, () => {
   assert.equal([...indexMagies.matchAll(/class="magies-orbite__noeud"/g)].length, 15);
   const nomsVisibles = [...indexMagies.matchAll(/<span class="magies-orbite__nom"[^>]*>([^<]+)<\/span>/g)].map((m) => m[1]);
@@ -320,14 +333,14 @@ test('coût (décisions R105, R106) : pas de colonne « Coût secondaire » ; le
   for (const p of avecSorts) {
     const id = `magies/${p.slug}`;
     const siens = sorts.filter((s) => s.magie_id === id);
-    const tableaux = [...p.html.matchAll(/<table class="sorts\b[^"]*">\s*<thead>([\s\S]*?)<\/thead>/g)];
+    const tableaux = [...p.html.matchAll(/<table class="sorts\b[^"]*">\s*(?:<colgroup>[\s\S]*?<\/colgroup>\s*)?<thead>([\s\S]*?)<\/thead>/g)];
     // un tableau par NPM du tableau commun, puis un par NPM de chaque spécialisation (R236)
     const magie = chargerMagies(ouvrirBase()).magies.get(id);
     const { communs, specialisations } = sortsParSpecialisation(magie.sorts, magie.specialisations);
     assert.equal(tableaux.length, communs.length + specialisations.reduce((n, x) => n + x.groupes.length, 0), `${p.slug} : un tableau par NPM, commun puis par spécialisation`);
     for (const m of tableaux) {
       const colonnes = [...m[1].matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((t) => t[1]);
-      assert.deepEqual(colonnes, ['Nom', 'Type', 'Coût', 'Portée', 'Zone', 'D/S/B'], p.slug);
+      assert.deepEqual(colonnes, ['Nom', 'Type', 'Coût', 'Portée', 'Zone', 'D/S'], p.slug);
     }
     assert.doesNotMatch(p.html, /data-label="Coût secondaire"/, `${p.slug} : plus de case à part`);
     // chaque case « Coût » : le coût (son champ) puis le coût secondaire (son champ, caché s'il est vide)
@@ -444,11 +457,10 @@ test('pages de magie : curseur du NPM des cartes ; plus de tableau d’« Améli
   }
 });
 
-// R237 (7) : les rôles des magies sont supprimés ; la liste des rôles de la bannière ne s'affiche que si la magie en a (la base, modifiable sur le site de dev)
-test('pages de magie : la liste des rôles n’est affichée que pour une magie qui en a', options, () => {
-  const { magies: toutes } = chargerMagies(ouvrirBase());
+// R237 (7) : les rôles des magies sont supprimés (table magie_role retirée, migration 0144) : aucune page n'en affiche la liste
+test('pages de magie : aucune liste des rôles', options, () => {
   for (const { slug, html } of pages) {
-    assert.equal(html.includes('class="magie-hero__roles"'), toutes.get(`magies/${slug}`).roles.length > 0, slug);
+    assert.ok(!html.includes('class="magie-hero__roles"'), slug);
   }
 });
 
@@ -572,8 +584,8 @@ test('/magies/ : le tableau des relations suit la carte, lignes et colonnes dans
   assert.ok(!tableau.includes('Potentiel Illimité'), 'ni ligne ni colonne pour le Potentiel Illimité');
   assert.ok(!tableau.includes('Une case « – »'), 'plus d’explication des cases « – »');
   // Résistance = bouclier, vulnérabilité = épée (demande du propriétaire), plus de triangles.
-  assert.match(tableau, /<td title="Feu vulnérable face à Eau"><span class="tableau-magies__marque tableau-magies__marque--faible" aria-hidden="true"><svg class="icone-relation icone-relation--epee"/);
-  assert.match(tableau, /<td title="Nécromancie résiste face à Sang ; Nécromancie incompatible avec Sang"><span class="tableau-magies__marque tableau-magies__marque--fort" aria-hidden="true"><svg class="icone-relation icone-relation--bouclier"/, 'deux marques dans une case');
+  assert.match(tableau, /<td title="Feu vulnérable face à Eau"><span class="tableau-magies__marques"><span class="tableau-magies__marque tableau-magies__marque--faible" aria-hidden="true"><svg class="icone-relation icone-relation--epee"/);
+  assert.match(tableau, /<td title="Nécromancie résiste face à Sang ; Nécromancie incompatible avec Sang"><span class="tableau-magies__marques"><span class="tableau-magies__marque tableau-magies__marque--fort" aria-hidden="true"><svg class="icone-relation icone-relation--bouclier"/, 'deux marques dans une case');
   assert.ok(!/[▲▼]|fort contre|faible contre/.test(tableau), 'plus de triangles ni de « fort / faible contre »');
 });
 
@@ -785,10 +797,10 @@ test('pages de magie : « Les magies » du menu du site porte les 15 magies (poi
   for (const { slug, html } of pages) {
     assert.doesNotMatch(html, /magies-panneau|data-magies-repli|class="magie-nav/, `${slug} : plus de panneau ni de barre de sections`);
     const menu = menuLateral(html);
-    const debut = menu.indexOf('<li class="menu-site__groupe" data-cle="jeu/magies"');
+    const debut = menu.indexOf('<li class="menu-site__groupe" data-cle="personnages/magies"');
     assert.ok(debut >= 0, `${slug} : l'entrée « Les magies » et ses sous-entrées`);
     const groupe = contenu(menu, debut, 'li');
-    assert.match(groupe, /^<li class="menu-site__groupe" data-cle="jeu\/magies" data-contient-la-page data-ferme-au-depart>/, `${slug} : ouverte d'office`);
+    assert.match(groupe, /^<li class="menu-site__groupe" data-cle="personnages\/magies" data-contient-la-page data-ferme-au-depart>/, `${slug} : ouverte d'office`);
     const liens = [...groupe.matchAll(/<a class="menu-site__lien menu-site__lien--point ([^"]+)" href="([^"]+)"( aria-current="page")?><span class="menu-site__point" aria-hidden="true"><\/span><span>([^<]+)<\/span><\/a>/g)]
       .map((x) => ({ classe: x[1], href: x[2], courant: Boolean(x[3]), nom: x[4] }));
     assert.deepEqual(liens.map((l) => l.nom), magies.map((x) => x.nom), `${slug} : toutes les magies, dans l'ordre du classeur`);

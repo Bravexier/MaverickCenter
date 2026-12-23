@@ -17,7 +17,7 @@ const RACINE = fileURLToPath(new URL('../../', import.meta.url));
 const MODULE = join(RACINE, 'tools', 'flux-git', 'bascule-2.mjs');
 const yml = readFileSync(join(RACINE, '.github', 'workflows', 'livraison.yml'), 'utf8');
 const wf = YAML.parse(yml);
-const installateur = YAML.parse(readFileSync(join(RACINE, '.github', 'workflows', 'livraison-installateur.yml'), 'utf8')).jobs.publication;
+const wfInstallateur = YAML.parse(readFileSync(join(RACINE, '.github', 'workflows', 'livraison-installateur.yml'), 'utf8'));
 
 test('l’interrupteur du dépôt : même fichier que le gel des fusions, mais une clé à lui ; `actif` et `gel_des_fusions` sont indépendantes (jour J, étapes 8 et 11 : toutes deux allumées)', () => {
   assert.equal(INTERRUPTEUR, INTERRUPTEUR_DU_GEL);
@@ -90,7 +90,7 @@ test('la ligne de commande : lire l’interrupteur sur une référence git (jama
   assert.equal(lancer('decider', '--mode', 'x', '--actif', 'true').status, 2);
 });
 
-test('livraison.yml et livraison-installateur.yml : l’interrupteur se lit dans origin/dev sans bloquer la version ; le job Site est sauté allumé ; le kit seul n’est demandé que sur décision du module, test et production', () => {
+test('livraison.yml et livraison-installateur.yml : l’interrupteur se lit dans origin/dev sans bloquer la version ; le job Site est sauté allumé ; l’installateur est toujours un kit seul (test et production, lot 12)', () => {
   const { version, site } = wf.jobs;
   const lecture = version.steps.find((s) => s.id === 'bascule');
   assert.ok(lecture, 'le job version lit l’interrupteur');
@@ -101,24 +101,16 @@ test('livraison.yml et livraison-installateur.yml : l’interrupteur se lit dans
   // le job Site (branche NAS) : sauté allumé, inchangé sinon
   assert.match(site.if, /needs\.version\.outputs\.site != ''/);
   assert.match(site.if, /needs\.version\.outputs\.bascule_2 != 'true'/);
-  // l'installateur : décision, construction du site seulement si elle le dit, kit seul seulement si elle le dit
-  const decision = installateur.steps.find((s) => s.id === 'decision');
-  assert.match(decision.run, /bascule-2\.mjs decider --mode "\$MODE" --actif "\$BASCULE_2"/);
-  assert.match(decision.run, /if \[ -f tools\/flux-git\/bascule-2\.mjs \]/, 'un commit d’avant la bascule 2 (hotfix de master) n’a pas le module : livraison d’avant');
-  assert.match(decision.run, /kit_seul=false\\nconstruire_le_site=true/);
-  assert.equal(wf.jobs.installateur.with.bascule_2, '${{ needs.version.outputs.bascule_2 }}');
-  assert.equal(installateur.env.BASCULE_2, '${{ inputs.bascule_2 }}');
-  const construire = installateur.steps.find((s) => /Construire le site/.test(s.name ?? ''));
-  assert.equal(construire.if, "steps.decision.outputs.construire_le_site == 'true'");
-  assert.ok(installateur.steps.indexOf(decision) < installateur.steps.indexOf(construire));
+  // l'installateur (lot 12) : plus de décision ni d'entrée `bascule_2`, le dépôt ne porte plus de contenu ni de pages — toujours le kit seul, pour le test comme pour la production
+  const installateur = wfInstallateur.jobs.publication;
+  assert.ok(!installateur.steps.some((s) => s.id === 'decision'), 'plus de décision du module');
+  assert.ok(!('bascule_2' in wfInstallateur.on.workflow_call.inputs));
+  assert.ok(!('bascule_2' in wf.jobs.installateur.with));
+  assert.ok(!installateur.steps.some((s) => /Construire le site/.test(s.name ?? '')), 'aucune construction du site : le kit seul ne porte pas de pages');
   const fabrication = installateur.steps.find((s) => s.id === 'fabrication');
-  assert.equal(fabrication.env.KIT_SEUL, '${{ steps.decision.outputs.kit_seul }}');
-  assert.match(fabrication.run, /if \[ "\$MODE" = test \] \|\| \[ "\$KIT_SEUL" = true \]; then kit="--kit \."; fi/, 'le kit complet reste réservé au test, comme avant ; la production n’en porte que dans sa forme « kit seul »');
-  assert.match(fabrication.run, /if \[ "\$KIT_SEUL" = true \]; then kit="\$kit --kit-seul"; site=""; fi/);
+  assert.match(fabrication.run, /kit="--kit \. --kit-seul"/);
+  assert.match(fabrication.run, /fabriquer\.mjs --mode "\$MODE" --tag "\$TAG" .* \$kit\)/);
   // la note de la livraison de production dit ce qu'est un kit seul et le geste qui l'autorise
   const publication = installateur.steps.find((s) => /Publier la livraison/.test(s.name ?? ''));
-  assert.equal(publication.env.KIT_SEUL, '${{ steps.decision.outputs.kit_seul }}');
-  assert.match(publication.run, /if \[ "\$KIT_SEUL" = true \]; then[\s\S]*activation-par-paquet/);
-  assert.match(fabrication.run, /site="--site client\/dist"/);
-  assert.match(fabrication.run, /fabriquer\.mjs --mode "\$MODE" \$site --tag "\$TAG" .* \$kit\)/);
+  assert.match(publication.run, /activation-par-paquet/);
 });

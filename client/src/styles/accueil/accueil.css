@@ -1,43 +1,96 @@
-/* Accueil (pages/index.astro, qui l'insère ?raw) : le texte de bienvenue à côté du défilement de la galerie ; l'un sous l'autre sur un écran étroit. */
-.accueil { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1.5rem 2.5rem; align-items: center; margin-top: 0.5rem; }
-.accueil__texte h1 { margin-top: 0; font-size: 2rem; }
-.accueil__texte p { margin: 0 0 0.9rem; }
-.accueil__accroche { font-size: 1.15rem; }
-.accueil__actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.3rem !important; }
-.accueil__bouton { display: inline-block; padding: 0.5rem 1.1rem; border: 1px solid var(--accent); border-radius: var(--radius); text-decoration: none; font-weight: bold; }
-.accueil__bouton:hover { background: var(--accent-soft); }
-.accueil__bouton--principal { background: var(--accent); color: var(--surface); }
-.accueil__bouton--principal:hover { background: var(--accent); filter: brightness(1.1); }
-@media (max-width: 52rem) {
+/* Accueil (pages/index.astro, qui l'insère ?raw). Identité F « Braise et blason » : accord du propriétaire (2026-12-14), il a retenu et validé la maquette F ;
+   « Le cercle le remplace (Recommandé) » (le cercle des quinze écus prend la place du carrousel) ; « Tout ce qui est en contradiction avec le site, et la
+   maquette soit se faire comme la maquette. » Le héros : le texte de bienvenue à gauche, à droite le cercle des quinze écus
+   (components/accueil/CercleDesEcus.astro) ; une colonne sous 860 px, et de 861 à 1180 px le cercle passe sous le texte (seuils de la maquette,
+   maquettes-identite/kits/ecus.css et base.css). Aucune couleur écrite : des jetons du thème (styles/global/base.css) et des color-mix. */
+.accueil { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 1.5rem 2.5rem; align-items: center; margin-top: 0.5rem; }
+.accueil__texte { display: grid; gap: 1rem; justify-items: start; }
+.accueil__texte h1 { margin: 0; font-size: clamp(2.3rem, 4.4vw, 3.5rem); line-height: 1.06; text-wrap: balance; }
+.accueil__texte p { margin: 0; }
+.accueil__accroche { font-size: 1.22rem; line-height: 1.5; }
+.accueil__actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.4rem !important; }
+.accueil__visuel { justify-self: center; width: 100%; }
+/* les deux boutons : le principal en braise hachurée, l'autre en bronze (.bouton et .bouton--principal de la maquette) */
+.accueil__bouton {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0.65rem 1.4rem;
+  border: 1px solid var(--filet-fort); border-radius: var(--radius-xxs);
+  background: linear-gradient(var(--surface-2), var(--surface));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 10%, transparent);
+  color: var(--text); font-weight: 600; font-size: 1rem; line-height: 1; text-decoration: none;
+}
+.accueil__bouton:hover { border-color: var(--bronze); background: linear-gradient(color-mix(in srgb, var(--surface-2) 85%, var(--bronze)), var(--surface)); }
+.accueil__bouton--principal {
+  border-color: var(--braise-claire);
+  background: var(--h-pal), linear-gradient(var(--braise-claire), var(--braise-sombre));
+  box-shadow: 0 0 26px color-mix(in srgb, var(--braise) 45%, transparent), inset 0 1px 0 color-mix(in srgb, #fff 50%, transparent);
+  color: var(--texte-sur-braise);
+}
+.accueil__bouton--principal:hover { background: var(--h-pal), linear-gradient(var(--braise-claire), var(--braise-sombre)); filter: brightness(1.1); }
+.accueil__bouton:focus-visible { outline: 2px solid var(--givre); outline-offset: 3px; }
+@media (min-width: 861px) and (max-width: 1180px) {
+  .accueil { grid-template-columns: minmax(0, 1fr); }
+  .accueil__visuel { max-width: 460px; }
+}
+@media (max-width: 860px) {
   .accueil { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* « Par où commencer ? » : trois cartes sous le texte et la galerie, les trois pages de Découvrir, chacune dans la couleur de son groupe (lib/livres.mjs) ; toute la carte est cliquable
-   (le lien couvre la carte) ; trois de front, puis une seule sur un écran étroit, jamais de défilement de côté. */
+/* Le cercle des quinze écus (CercleDesEcus.astro ; .cercle de kits/braise.css et .ecu-pose de kits/ecus.css) : un anneau de bronze, le logo au centre avec sa lueur
+   de braise, chaque écu en relief posé à sa place (left et top en pour cent, le seul style), sa lueur de la couleur de règle de la magie
+   (la classe `couleur-magie-<id>` de l'écu : `--couleur`). */
+.cercle { position: relative; width: 100%; max-width: 430px; aspect-ratio: 1; margin: 0 auto; }
+.cercle__anneau {
+  position: absolute; inset: 7%; border: 1px solid var(--bronze); border-radius: 50%;
+  box-shadow: inset 0 0 0 9px var(--bg), inset 0 0 0 10px color-mix(in srgb, var(--bronze) 40%, transparent), inset 0 0 90px color-mix(in srgb, var(--braise) 32%, transparent);
+}
+.cercle__logo { position: absolute; left: 25%; top: 25%; width: 50%; height: auto; filter: drop-shadow(0 0 30px color-mix(in srgb, var(--braise) 55%, transparent)); }
+.cercle__ecu {
+  position: absolute; display: block; width: 54px; margin: -31px 0 0 -27px;
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--couleur) 80%, transparent));
+}
+.cercle__ecu img { display: block; width: 100%; height: auto; overflow: visible; }
+.cercle__ecu:focus-visible { outline: 2px solid var(--givre); outline-offset: 3px; border-radius: var(--radius-xxs); }
+@media (max-width: 860px) {
+  .cercle__ecu { width: 38px; margin: -21px 0 0 -19px; }
+}
+
+/* « Par où commencer ? » : trois cartes, les trois pages de Découvrir, chacune dans la couleur de son groupe (lib/livres.mjs) ; toute la carte est cliquable
+   (le lien couvre la carte) ; de front tant que la place le permet (maquette : .cartes), sans défilement de côté. Le cadre : un fond de bronze aux coins
+   coupés (::before) et un panneau posé à un pixel du bord (::after), jamais un clip-path sur la carte (le contour de focus reste entier). Le titre est dans
+   le chef : hachuré en bandes, teinté de la couleur de la carte (.k-ecus .carte__titre). */
 .accueil-debut { margin-top: 2rem; }
 .accueil-debut h2 { margin: 0 0 0.8rem; }
-.accueil-debut__cartes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; margin: 0; padding: 0; list-style: none; }
-@media (max-width: 40rem) {
-  .accueil-debut__cartes { grid-template-columns: minmax(0, 1fr); }
-}
+.accueil-debut__cartes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
 /* une carte dans la couleur de son groupe : --c tiré de la classe de sa partie (`.couleur-partie-…`, lib/palette-css.mjs#classeDePartie), posée sur
    la carte ; jamais un style */
 .accueil-debut__carte[class*='couleur-partie-'] { --c: var(--couleur); }
 .accueil-debut__carte {
   position: relative;
+  isolation: isolate;
   display: grid;
-  gap: 0.35rem;
+  gap: 0.5rem;
   align-content: start;
-  padding: 0.8rem 1rem;
-  border: 1px solid color-mix(in srgb, var(--c) 40%, var(--border));
-  border-left: 4px solid var(--c);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--c) 7%, var(--surface));
+  padding: 1px 1px 1.25rem;
 }
-.accueil-debut__lien { color: var(--text); font-size: 1.1rem; font-weight: 700; text-decoration: none; }
-.accueil-debut__lien::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
-.accueil-debut__carte:hover { border-color: var(--c); }
+.accueil-debut__carte::before, .accueil-debut__carte::after { content: ''; position: absolute; clip-path: var(--coupe); }
+.accueil-debut__carte::before { inset: 0; z-index: -2; background: linear-gradient(135deg, var(--bronze), var(--bronze-ombre) 45%, var(--bronze)); }
+.accueil-debut__carte::after { inset: 1px; z-index: -1; background: var(--surface); }
+.accueil-debut__carte:hover::before { background: linear-gradient(135deg, var(--bronze-clair), var(--bronze) 45%, var(--bronze-clair)); }
+.accueil-debut__chef {
+  margin: 0;
+  padding: 1rem 1.25rem 0.8rem;
+  background: var(--h-bande), linear-gradient(color-mix(in srgb, var(--c) 52%, var(--surface)), color-mix(in srgb, var(--c) 22%, var(--surface)));
+  border-bottom: 1px solid var(--bronze);
+  /* la découpe descend bien plus bas que le chef : le lien couvre toute la carte (::after plus bas) et n'est pas rogné avec lui */
+  clip-path: polygon(11.5px 0, 100% 0, 100% 100vh, 0 100vh, 0 11.5px);
+  font-family: var(--police-titre);
+  font-size: 1.35rem;
+  font-weight: 400;
+  line-height: 1.2;
+}
+.accueil-debut__lien { color: var(--text); text-decoration: none; }
+.accueil-debut__lien::after { content: ''; position: absolute; inset: 0; }
 .accueil-debut__carte:hover .accueil-debut__lien { text-decoration: underline; }
 .accueil-debut__lien:focus-visible { outline: none; }
-.accueil-debut__carte:has(.accueil-debut__lien:focus-visible) { outline: 2px solid var(--c); outline-offset: 2px; }
-.accueil-debut__resume { margin: 0; color: var(--muted); font-size: var(--fs-md, 0.95rem); line-height: 1.45; }
+.accueil-debut__carte:has(.accueil-debut__lien:focus-visible) { outline: 2px solid var(--givre); outline-offset: 2px; }
+.accueil-debut__resume { margin: 0.2rem 1.25rem 0; color: var(--muted); font-size: 0.94rem; line-height: 1.45; }

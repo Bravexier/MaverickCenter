@@ -9,9 +9,10 @@
 //     (test/markdown-rendu.test.mjs lit leurs sources) ;
 //   - `creerLeRendu({ pages, base })` : le rendu d'un morceau de texte d'une page du guide ou du Codex, sur les pages de la base vivante
 //     (GET /api/edition/pages/ : { id, titre }), y compris celles créées depuis la construction, que l'index du build ne connaît pas. Écarts voulus avec
-//     le build : un [[alias]] qui n'est ni un titre ni un slug ne mène à rien (la route ne donne pas les alias), pas de coloration du code, et la sûreté
-//     de remarkTexteSur (le HTML brut n'est rendu que pour un saut <br>, un lien ou une image seulement vers une adresse http(s), du site,
-//     une #ancre ou une adresse relative ./ ../, comme htmlSur).
+//     le build : un [[alias]] qui n'est ni un titre ni un slug ne mène à rien (la route ne donne pas les alias), pas de coloration du code.
+//     remarkTexteSur (le HTML brut n'est rendu que pour un saut <br>, un lien ou une image seulement vers une adresse http(s), du site,
+//     une #ancre ou une adresse relative ./ ../, comme htmlSur) sert ici ET au build : premier plugin d'astro.config.mjs et de lib/guide-rendu.ts
+//     (décision du propriétaire, 2026-12-09 ; test/html-filtre-au-build.test.mjs).
 // Le HTML rendu passe ensuite par lib/markdown-edition.mjs#htmlSur (guide.mjs#assainir) avant d'entrer dans la page.
 import GithubSlugger from 'github-slugger';
 import rehypeStringify from 'rehype-stringify';

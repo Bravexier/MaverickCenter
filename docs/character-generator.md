@@ -8,37 +8,50 @@ Deux pages (demande du propriétaire), branchées sur le service des personnages
 | `/personnages/` | **Rechercher** les personnages : filtres, puis une liste (portrait, nom, race, magies, niveau) triée par la colonne choisie, chaque ligne étant le lien vers la fiche | `client/src/pages/personnages.astro`, `src/scripts/personnages.mjs`, `lib/personnages-liste.mjs` |
 
 L'ancienne adresse `/generateur/` mène à `/fiche/` (page 404, `lib/nav.mjs#nouvelleAdresse`). Le générateur n'a pas d'entrée au menu (R319 (6),
-jusqu'à E8) : on y arrive par « Personnages prétirés » (`/personnages/#pretires`, la section Prétirés, R320 (4) ; rubrique Le Jeu : chaque ligne mène à `/fiche/?id=…`) et par l'onglet « Fiche de personnage »
-des Règles ; sa page ouvre tout de même la rubrique Le Jeu (`autres` de `lib/nav.mjs`).
+jusqu'à E8) : on y arrive par « Personnages prétirés » (`/personnages/#pretires`, la section Prétirés, R320 (4) ; rubrique Personnages, R385 : chaque ligne mène à `/fiche/?id=…`) et par l'onglet « Fiche de personnage »
+des Règles ; sa page ouvre tout de même la rubrique Personnages (`autres` de `lib/nav.mjs`).
 
 ## La page `/fiche/`
 
-La fiche est rangée en **quatre zones** (demande du propriétaire, maquette validée le 2026-10-11), sans cadre, titre ni pastille visibles (les titres
-restent pour les lecteurs d'écran) ; chaque zone garde la couleur d'une partie du guide pour ses accents (la classe de sa partie, `.couleur-partie-<id>`,
+La fiche est rangée en un **bandeau** et **quatre onglets** (avant le 2026-12-05 : quatre zones empilées, maquette du 2026-10-11) ; le bandeau et chaque
+onglet gardent la couleur d'une partie du guide pour leurs accents (la classe de sa partie, `.couleur-partie-<id>`,
 posée par la page : `docs/content-guide.md`, « Couleurs du site : la palette en classes »), et chaque bloc le cadre aux couleurs des magies :
 
-1. **Identité** : le **portrait** (le logo en attendant une image), le **nom** en grand, le **niveau** seul (dans un médaillon ; l'XP est dans la zone 4),
-   surnom, lieu d'origine et **alignement**, puis trois colonnes de menus : race, ethnie et **métier** (facultatif, sous l'ethnie) · magies innée et acquise,
-   dieux · case **« Bi-classé »**, classe(s) et spécialités.
-2. **À portée de main** : les attributs et valeurs du moment, et sur leur 2ᵉ ligne l'AP, l'AM, l'initiative, les vitesses et les **dégâts reçus**
-   (demande du propriétaire du 2026-10-29 : « Dans la tuile des attributs, je veux que tu rajoute une 2em ligne où tu y déplacera : les AP / AM /
-   Vitesse et initiative , ainsi que l'interface pour les dégâts reçu. ») ; caractéristiques et compétences, à côté les **armes** (avec leur **solidité**) et,
-   dessous, la **ceinture** (choix du propriétaire du 2026-10-23 : « Il faudrai séparer les arme et les maitrises . Garder l'armes visibles à coté des
-   caractéristiques comme avant. », qui remplace « Caractéristiques d'abord » du même jour), puis, juste sous la ceinture, les **actions** (décision
-   R173) ; les sorts, à côté (sous la colonne des armes, de la ceinture et des actions) les **passifs** (l'**entraînement** est dans son onglet de la
-   zone 4). Plus étroit, les blocs se suivent : attributs, caractéristiques et compétences, armes, ceinture, actions, sorts, passifs ; c'est aussi
-   l'ordre du clavier sur grand écran. Les **maîtrises d'armes** sont dans l'onglet « Choix » de la zone 4 (même demande).
-3. **Selon la situation** : les **postures** (et le Mode Hyper) sur toute la largeur ; l'armure, les accessoires et, juste en dessous,
-   l'**inventaire** (sac et bourse ; demande du propriétaire du 2026-10-17) ; à côté les résistances et faiblesses, le bouclier.
-4. **Paramètres et suivi**, en **onglets** (`components/Onglets.astro`) : Progression (jauge d'XP, gains de niveau) · Choix (ce que donne le métier et ses
-   choix, le +1 d'une magie au choix, la spécialité, les dons de classe à choisir, ce que donnent la race et les magies ; dessous, sur toute la largeur du
-   panneau, les **maîtrises d'armes** : « La partie maitrise d'arme vont déscendre dans l'encart des "choix" », 2026-10-23) · Entraînement (juste
-   après « Choix » : « Le tableau d'entrainement devrait être dans un onglet à part à coté des choix. », 2026-10-29 ; `#etape-entrainement`) · Notes et
-   événements · Contrôle. L'onglet « Choix » compte les choix qui restent, l'onglet « Contrôle » les règles à revoir (les avertissements à part,
-   décision R170) ; sans JavaScript et à l'impression,
-   les panneaux se suivent.
+Depuis la **refonte visuelle du 2026-12-05** (maquette validée par le propriétaire ; aucun calcul, aucune règle, aucun format enregistré ni aucune API ne
+change), la page n'empile plus quatre zones : un **bandeau** toujours visible, puis **quatre onglets** (`components/Onglets.astro`, rôles ARIA et clavier ;
+l'ancre de l'onglet choisi s'écrit dans l'adresse, et un lien vers un élément d'un panneau fermé ouvre son onglet). Un panneau fermé reste dans la page : ses
+éléments se calculent comme avant ; sans JavaScript et à l'impression, les panneaux se suivent. Chaque onglet tient dans environ 1440×900 sans défilement de page
+pour un personnage courant.
 
-La page prend plus de largeur que les autres (100rem au plus) ; sur un écran étroit, les blocs passent l'un sous l'autre. Le panneau d'un menu déroulant
+- **Bandeau** : à gauche le **portrait** cerclé et le **médaillon du niveau**, le nom, le surnom, le lieu d'origine et le métier en petit, les pastilles de race,
+  d'ethnie, de magie, de classe et spécialité et d'alignement (copies de celles des menus de l'onglet « Identité » : `construireBandeau`, rien n'y est calculé) ;
+  à droite les **attributs** (santé, barrière, chakra, 4ᵉ barre, corruption) en cartes avec leur curseur ; sur sa **2ᵉ ligne** (demande du propriétaire du
+  2026-10-29 : « Dans la tuile des attributs, je veux que tu rajoute une 2em ligne où tu y déplacera : les AP / AM / Vitesse et initiative , ainsi que
+  l'interface pour les dégâts reçu. », gardée à la refonte) l'AP, l'AM, l'initiative, les vitesses et les **dégâts reçus**.
+  **Resserré** (demande du propriétaire du 2026-12-05 : « Le bandeau est trop haut ») : le portrait à gauche sur deux lignes ; en haut le nom, le sous-titre
+  et les pastilles sur la même ligne ; dessous les attributs, puis les cinq tuiles AP, AM, initiative, vitesse, nage à droite de la corruption (écran d'au
+  moins 88rem ; en deçà, sur leur propre ligne) ; les dégâts reçus sur toute la largeur.
+  Il reste **collé sous la barre d'enregistrement** quand on fait défiler (demande du propriétaire du 2026-12-05), sur un écran d'au moins 48rem de large et
+  40rem de haut, jamais à l'impression : `collerLeBandeau` mesure la barre et le bandeau (`--fiche-hauteur-barre`, `--fiche-hauteur-bandeau`), qui placent
+  le bandeau et règlent la marge de défilement des blocs.
+- **Sous-onglet retenu** (même demande) : « En jeu » rouvre le dernier sous-onglet choisi (Armes, Sorts, Actions, Passifs), gardé dans le stockage local
+  (`fiche:sous-onglet`, déclaré sur la page Confidentialité ; `retenirLeSousOnglet`) ; une ancre dans l'adresse l'emporte. Test : `fiche-onglets`.
+1. **En jeu** : trois colonnes. Les **caractéristiques et compétences** ; un cadre à **sous-onglets Armes · Sorts · Actions · Passifs** (les actions puis les
+   passifs : décision R173 ; les armes, avec leur **solidité**, ne sont plus à côté des caractéristiques mais dans leur sous-onglet : le choix du propriétaire du
+   2026-10-23 « Garder l'armes visibles à coté des caractéristiques comme avant » est remplacé par la maquette de la refonte) avec la **ceinture** dessous ; les
+   **postures** et le Mode Hyper. Les **maîtrises d'armes** sont dans le cadre « Choix » de l'onglet « Progression » (demande du 2026-10-23).
+2. **Équipement** : l'armure, le bouclier, les résistances et faiblesses · les accessoires, la bourse · le sac (**inventaire** ; demande du 2026-10-17), puis, sur
+   toute la largeur, **« Préparer les sorts »** (le tableau des emplacements, ci-dessous « Sorts »).
+3. **Identité** : le portrait (recadrable) et l'**alignement** · le nom, le surnom, le lieu d'origine, le métier et le dieu · race, ethnie, magies (et leurs
+   spécialisations), case **« Bi-classé »**, classe(s) et spécialités (menus déroulants et pastilles).
+4. **Progression** : la jauge d'XP et les gains de niveau, le **contrôle des règles** · **Choix** (ce que donne le métier et ses choix, le +1 d'une magie au choix,
+   la spécialité, les dons de classe à choisir, ce que donnent la race et les magies ; dessous, les **maîtrises d'armes** : « La partie maitrise d'arme vont
+   déscendre dans l'encart des "choix" », 2026-10-23) · l'**entraînement** (« Le tableau d'entrainement devrait être dans un onglet à part à coté des choix. »,
+   2026-10-29 ; `#etape-entrainement`), les notes et événements. L'onglet « Progression » porte la pastille **« N choix »**, visible seulement s'il reste des
+   choix à faire (`pastilleDesChoix`, même calcul que `choixEnAttente`) ; le compteur du contrôle (règles à revoir, avertissements à part, décision R170) est dans
+   le titre de son cadre.
+
+La page prend plus de largeur que les autres (100rem au plus) ; sur un écran étroit, les colonnes d'un onglet passent l'une sous l'autre. Le panneau d'un menu déroulant
 s'étend sur toute sa rangée de menus. **Compacte** (demandes du propriétaire) : pas de lien vers le guide ;
 race, ethnie, magies innée et acquise, classes et spécialités sont des **menus déroulants** (`<details class="choix">` : fermé, le choix fait ; ouvert, les
 **pastilles** dans les couleurs de `/races/`, `/magies/`, `/classes/` (leurs classes de la palette, ci-dessous), celles que les règles ferment grisées ; un choix, un clic ailleurs ou Échap le
@@ -63,7 +76,7 @@ du choix, `aria-invalid`, grisée quand il n'y a rien à choisir) ; ouverte, ses
 qu'écrits, une ligne par champ, un champ vide omis, aucune infobulle sans texte (`lib/fiche-moteur.mjs`) :
 - un métier, `infobulleDeMetier` : « Bonus », « Artisanat possible », « Équipement supplémentaire possible », « Avantage possible » (les colonnes de
   `/metiers/`, `regles.metiers[].apport`) ;
-- un sort, `infobulleDeSort` : « Feu, NPM 1 », puis « Type », « Coût », « Coût secondaire », « Portée », « Zone », « D/S/B », « Effets », « Remarque »
+- un sort, `infobulleDeSort` : « Feu, NPM 1 », puis « Type », « Coût », « Coût secondaire », « Portée », « Zone », « D/S », « Effets », « Remarque »
   tels qu'écrits, « (+1/NM) » compris ;
 - une arme élémentaire, `infobulleDArmeElementaire` : « Arme élémentaire : Feu », puis son effet tel que la fiche l'écrit sous la liste (capacité,
   « Ignore 4 AP », mention) ; une arme du catalogue, `infobulleDArme` : « Effet » tel qu'écrit (`regles.armes[].effet` ; réponse du propriétaire :
@@ -83,11 +96,12 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
 
 - **Portrait** (migration `0031-fiche-zones`) : « Choisir une image » ouvre le **recadrage** (un cadre carré où l'image se déplace au doigt, à la souris ou aux
   flèches ; un curseur ou la molette zoome de 1 à 4) ; la fiche garde l'image, réduite à 600 000 pixels et sous 700 000 caractères en data URL
-  (`personnage.portrait`), et son cadrage (`portrait_x`, `portrait_y`, `portrait_zoom`) : « Recadrer » rouvre l'image d'origine, « ✕ » revient au logo.
+  (`personnage_portrait.image` depuis la migration 0183, `portrait` dans le JSON), et son cadrage (`personnage_portrait.x`, `y`, `zoom` ; `portrait_x`, `portrait_y`, `portrait_zoom` dans le JSON) : « Modifier » rouvre l'image d'origine, « ✕ » revient au logo.
   Réduction et dialogue : `src/scripts/portrait.mjs` (CSS `styles/portrait/recadrage.css`, inséré à la première ouverture), partagé avec le portrait des
   monstres du bestiaire (mode modification, `docs/bestiaire.md`) ; bornes, formats et empreinte : `lib/portrait.mjs` (`test/portrait.test.mjs`).
+  Le dialogue demande aussi qui a fait l'image, artiste ou IA (R447, `scripts/tag-image.mjs`) : ce tag arrive dans la galerie, à côté de la fiche (`portrait_tag`), jamais dedans ; son badge est sous le cadre.
 - **Ceinture** (section « Ceinture » de la page « Inventaire/Sac à dos » du guide, R272 ; migration `0031-fiche-zones`, décision R89) : ses **3 emplacements** d'objets
-  rapides, chacun **[objet][quantité]** (`personnage_ceinture`, rang 1 à 3). Un emplacement **propose tous les objets du sac** (`suggestionsDeCeinture` :
+  rapides, chacun **[objet][quantité]** (`personnage_objet`, `lieu` = `ceinture`, rang 1 à 3). Un emplacement **propose tous les objets du sac** (`suggestionsDeCeinture` :
   « On peut assigner n'importe quel objet de l'inventaire », matériel et objets du MJ compris) et **n'accepte qu'eux** (réponse du propriétaire :
   « Sac seulement » ; un nom absent du sac est refusé, la raison dite sous la ceinture, `#ceinture-refus` : un objet du MJ s'ajoute d'abord à
   l'inventaire). **Assigner un objet le sort du sac** (`mettreALaCeinture`) : **3 exemplaires, ou tous s'il y en a moins** (4 avec le don « Organisé »
@@ -129,25 +143,21 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   choisir, chaque bonus ou objet de départ du métier à choisir, le +1 d'une magie qui le laisse au choix, chaque point de maîtrise d'arme à choisir (et
   l'acquis, l'accessoire, la résistance au choix), l'entrée qu'obtient chaque don « Variable » du Mage Bleu (nature `don_obtenu`, ci-dessous), la **spécialisation magique** de chaque magie d'un bi-magie (nature
   `specialisation_magie`, « Sorts » ci-dessous). Leur champ est **surligné** (ambre, `data-a-choisir`),
-  et tant qu'il en reste le panneau « Choix » sort en **tiroir** en bas de l'écran, par-dessus la fiche, avec la liste de ce qui manque ; il ne se range que
-  quand la zone 4 est à l'écran ; « Réduire » le replie sur sa poignée (le survol le rouvre), « Aller aux choix » y descend. Replié, son contenu est caché
-  (`display: none`) : le focus clavier n'y entre pas. Au clavier, on le rouvre par « Déplier », ou l'on passe par « Aller aux choix », qui met le focus sur
-  l'onglet « Choix ». La bulle d'un choix du tiroir montre sa tuile au focus ; **Entrée** met le focus dans la bulle, où le choix se fait aussi (Tab passe
+  et tant qu'il en reste l'onglet « Progression » porte la pastille **« N choix »** et le cadre « Choix » montre en tête la **liste** de ce qui manque. (Le tiroir
+  « Choix à faire » fixé en bas de l'écran, avec « Réduire » et « Aller aux choix », est supprimé depuis la refonte visuelle du 2026-12-05.) La bulle d'un choix de
+  la liste montre sa tuile au focus ; **Entrée** met le focus dans la bulle, où le choix se fait aussi (Tab passe
   d'un choix à l'autre sans entrer dans les bulles) ; dans la bulle, Échap la ferme et rend le focus au choix, Tab après le dernier champ va au choix
-  suivant, Maj+Tab avant le premier revient au choix. Un choix terminé depuis sa bulle quitte le tiroir et le focus va au choix suivant (un choix en
-  plusieurs parts, comme les points d'une maîtrise, garde le focus dans sa bulle jusqu'au bout) ; au dernier, le tiroir disparaît et le focus va sur la
-  tuile de la page ; quand le choix fait était le dernier du tiroir, le focus va au choix juste avant, et quand il fait apparaître de nouveaux choix à sa
+  suivant, Maj+Tab avant le premier revient au choix. Un choix terminé depuis sa bulle quitte la liste et le focus va au choix suivant (un choix en
+  plusieurs parts, comme les points d'une maîtrise, garde le focus dans sa bulle jusqu'au bout) ; au dernier, la liste disparaît et le focus va sur la
+  tuile de la page (son onglet est ouvert) ; quand le choix fait était le dernier de la liste, le focus va au choix juste avant, et quand il fait apparaître de nouveaux choix à sa
   place (les dons d'une spécialité), au premier d'entre eux. Ce qui se parcourt aux flèches dans la bulle n'est pris qu'à la validation : une liste
   déroulante ou un champ nombre (flèches et chiffres tapés), à Entrée ou en le quittant par Tab ou Maj+Tab ; un groupe de dons (boutons ronds), à Entrée,
   Espace, Tab ou Maj+Tab ; Échap l'annule, et un clic ailleurs aussi (réponses du propriétaire). Tout cela vaut quand on est entré dans la bulle
   au clavier, par Entrée : entré à la souris, un champ de la bulle prend sa valeur à son changement, comme avant (« la souris ne change pas »). Les mêmes
   champs sur la page, et la souris dans la bulle (un clic, une valeur prise dans la liste ouverte), prennent la valeur aussitôt ; au toucher, le second
   appui sur un choix laisse sa bulle ouverte. Le focus du clavier dans la bulle la garde ouverte quand le pointeur
-  passe dessus puis repart, et le survol d'un autre choix n'ouvre pas sa bulle à la place (la souris seule, comme avant). Quand le tiroir se range au
-  défilement alors que le focus y est (un choix, « Réduire », « Aller aux choix », la bulle), le focus va sur l'onglet « Choix », sans défiler ni changer
-  d'onglet, sauf quand le panneau « Choix » est ouvert : le focus reste sur le choix. L'ethnie est un bouton qui ouvre son menu, sans bulle. Le focus déjà dans
-  le contenu le garde ouvert. La spécialité s'y choisit aussi (demande du propriétaire : « le doubler dans le menu de
-  choix »), et les maîtrises d'armes, dont le bloc est dans ce panneau : le tiroir, haut de 48 % de l'écran au plus (30rem), défile en lui-même.
+  passe dessus puis repart, et le survol d'un autre choix n'ouvre pas sa bulle à la place (la souris seule, comme avant). L'ethnie est un bouton qui ouvre son menu, sans bulle.
+  La spécialité s'y choisit aussi (demande du propriétaire : « le doubler dans le menu de choix »), et les maîtrises d'armes, dont le bloc est dans ce cadre.
 - **Armes élémentaires** (décision R167, migration 0081) : la liste de chaque arme propose les armes du catalogue et, **directement, les armes
   élémentaires des magies du personnage** (innée puis acquise ; jamais le Potentiel Illimité : un personnage au Potentiel Illimité seul n'en a aucune ;
   `armesElementairesProposees`), chacune à la fin du groupe de sa famille (celle dont le type élémentaire est le sien, `familles_armes[].type_elementaire_id`)
@@ -193,7 +203,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   bouclier) ajoute toute l'AP et l'AM du bouclier, ses +2 compris, à la défense **à chaque attaque subie**, même sans parade partielle (exception à R96 : `defenseDe`,
   `ap.bouclier` ; `degatsRecus` n'ajoute plus le bouclier en parade partielle pour ce Boxeur) ; un bouclier cassé n'ajoute rien, ni Mur, ni Bouragé, ni Bouclier d'attaque (R108, R269 (3)). « Boucassant », « Posture
   inébranlable » (Réaction) et « Posture d'urgence » restent un texte. **Dés** (R257) : une montée et une baisse s'additionnent avant le plafond D12 (`deMonte`). **Barrière**
-  (R259) : les cases « Passe » et « Casse la barrière » ne citent ni Anti-barrière ni Pré-mythril. **Spécialisations** (R260) : l'infobulle d'un sort ajoute le nom de sa
+  **Spécialisations** (R260) : l'infobulle d'un sort ajoute le nom de sa
   spécialisation (« Arcane, NPM 3 · Construction », `infobulleDeSort`, initiale seule en majuscule à l'affichage : R270, `nomDeSpecialisation` ; la base garde ses capitales), le groupe « Hors des magies ou du niveau » garde son nom, et la pastille d'une spécialisation (même nom) montre sa
   description (`regles.magies[].specialisations[].description`).
 - **Dégâts des armes** (`degatsDArme`) : une pastille « XDY+Z » par arme — les dés de la maîtrise de sa famille, le dé de l'arme (son effet, sinon son type ;
@@ -255,7 +265,8 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   `armureParPartie`) ; le reste de la défense demeure (voir « Défense et dégâts reçus ») ; une armure à solidité unifiée à 0 : ses six parties sont cassées.
   **Une armure à solidité unifiée à 0 ne donne plus aucun de ses effets** jusqu'à sa réparation (décisions R157, R158 : `armureCassee`) : ni son acquis,
   listé « non compté » (raison `armure_cassee`, « armure cassée (R158) ») ; une armure à six parties ne l'est jamais, une armure élémentaire non plus
-  (R165 : ses bonus de sorts comptent toujours, R102 ; tant que la question Q57 est ouverte, aucun de ses effets n'est retiré pour une partie à 0). Une
+  (R165 : ses bonus de sorts comptent, R102, **sauf si elle est incomplète** : une partie à 0, R207 ; alors seuls son AP, son AM et sa solidité comptent, plus de
+  bonus de sorts, de cran de résistance ni d'action, décision R413 : `armureElementaireIncomplete`). Une
   armure élémentaire n'a plus rien de l'armure d'origine (R99) : la raison `element` des acquis n'existe plus. Le malus de la catégorie *Lourd* reste
   (« Non, elle pèse toujours ») ; la fiche ne lit ni l'initiative, ni la vitesse, ni les croix écrites dans l'effet d'une armure.
   Cassée n'est pas détruite : le curseur remonte (réparation). Une fiche d'avant la décision R165 (une armure et son « élément ») : **l'élément devient
@@ -335,7 +346,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   **+** qui ouvrent une case où saisir le nombre à retirer ou à ajouter (`ajusterValeurDuMoment`, borné comme le curseur ; Entrée ou OK l'applique, Échap
   abandonne). La posture du moment se choisit dans les cases des postures (zone 3 ; un second clic la retire) : la fiche la garde (`personnage.posture_id`,
   migration `0027-posture-du-moment`).
-- **Résistances et faiblesses**, dans la zone 3 (demande du propriétaire, sur le modèle du tableau « Résistance / Faiblesse (Magie et Altération
+- **Résistances et faiblesses**, dans l’onglet « Équipement » (demande du propriétaire, sur le modèle du tableau « Résistance / Faiblesse (Magie et Altération
   d'état) » de la fiche auto, `Personnage!BA2:BI12`) : les six paliers (`resistance_palier` : immunité, grande résistance, résistance, vulnérabilité, grande
   vulnérabilité, sensibilité, avec leur effet sur les dégâts ; le trait de chaque ligne dans la couleur de son palier : le champ `classe` de chaque
   palier de `regles.json`, posée par le script sur la ligne), chacun avec ses magies, dans leur couleur, puis ses altérations d'état, cerclées de la couleur
@@ -381,15 +392,25 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   rang 1 de chacune, « +1 cran de résistance au Feu… », l'Arcane et la Corruption tels qu'écrits (la colonne Arcane donne +1 à la Corruption, la colonne
   Corruption +1 à l'Arcane), et Vêtement Glace « +1 cran de résistance au Feu et immunité à la brûlure » (+1 au Feu, immunité à la Brûlure) ; rien des
   bonus de sorts ni des effets sur les ennemis, temporaires ou situationnels ; l'amélioration n'en donne aucune. L'origine de l'infobulle : « <nom>
-  (armure élémentaire) ». Ils comptent toujours : parties à 0 comprises (R158 ne vise pas une armure élémentaire, Q57 ouverte) et quand sa magie est
+  (armure élémentaire) ». Ils comptent armure complète (une partie à 0 : plus rien, R413) et quand sa magie est
   celle que la Symbiose désactive (un effet d'équipement, comme les accessoires) ; pour le Flagelleur (R163), ce sont des crans positifs, que
   « ... plus fort ! » garde et que « Punis-moi ... » complète (une immunité écrite prévaut toujours) ; `degatsRecus` et l'export en tableur suivent. Les immunités écrites
   dans des dons (« Immunité au saignement », « Immunité à la paralysie ») restent non comptées (un lot à part). Pas encore : les autres objets (armure
   de base, bouclier).
-  Les résistances et faiblesses des combinaisons de deux magies (R85, vue `v_resistance_combinaison`) ne sont pas affichées : « Il seront dans leur onglet
+  Les résistances et faiblesses des combinaisons de deux magies (R85 ; la vue `v_resistance_combinaison`, sans lecteur, est retirée à la 0186) ne sont pas affichées : « Il seront dans leur onglet
   statistiques après qu'on ai finalisé toute la fiche de personnages. » ; pas dans la fiche : « Non c'est pour la page du site plus tard » (le propriétaire, 2026-10-16) : la page
   Statistiques du site (E12, `feuille-de-route.md`).
-- **Caractéristiques** : les six sur une seule ligne, chacune avec **deux cases de croix** (cochées = le nombre de croix, R19) ; à deux croix, le score des
+- **Caractéristiques et compétences** : plus de bloc de six cartes. Sous le titre « Caractéristiques et compétences », deux pastilles de budget (gauche
+  « Caractéristiques : N / M », droite « Compétences naturelles : N / M », `etatBudget`) ; chaque tableau de compétences (un par caractéristique, dans sa
+  couleur) commence par la **ligne de la caractéristique** (`enteteDeCaracteristique`, `tr.carac-ligne`) : son nom, le curseur de la valeur de base, puis, empilés,
+  le chiffre final et les **deux cases de croix** (cochées = le nombre de croix, R19 ; infobulles « 1ʳᵉ croix : −20 % aux compétences », « 2ᵉ croix : compétences
+  inutilisables »), puis les titres Compétence, Naturel, Acquis, Score. La piste du curseur va toujours de `caracteristique.base_min` à `base_max` (1 à 4) sans
+  graduation ; la partie hors des bornes de la race est hachurée et le curseur s'y bloque (`pisteDeCaracteristique`, `baseDansLesBornes` : valeur rognée à
+  [min, max]). Le chiffre final est `calcul.caracs[].valeur` (base, magie innée, accessoire ; `valeurDeCaracteristique`) : avec la magie innée, il est coloré et
+  cerclé de la classe de palette de la magie, en infobulle « base + bonus (magie innée) » puis l'accessoire (R54). L'accessoire monte la base (4 au plus, et la
+  borne de la race), le +1 de la magie innée s'ajoute par-dessus (R469 (3)). Le nom d'une caractéristique et d'une
+  compétence est un mot-clé du glossaire (`regles.liens.caracteristiques` / `.competences`, migration 0142 ; `motCleDeLaFiche`, dessiné par `motCleAffiche` : gras,
+  classe de couleur, définition en infobulle ; sans définition, gras sans bulle ; sans mot-clé, texte simple). À deux croix, le score des
   compétences est « N/A ». L'**acquis** d'une compétence **se calcule** (décision R104) : l'entraînement, les dons débloqués (race, ethnie, classes) dont le
   texte écrit « +N% Compétence » sans ambiguïté (`lib/acquis-texte.mjs`, lu au build ; dons de classe passifs seulement, ligne de l'ethnie du tableau de
   la race comprise : « Bonus compétence » du Drakos), l'armure de base portée (« +25% Stabilité » ; une armure élémentaire n'a plus rien de l'armure d'origine, R99, R165 ; sauf à cran uni et
@@ -452,7 +473,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   `test/fiche-critique-sort-prepare.test.mjs`).
 - **Maîtrises d'armes** (décision R148, variante A de la maquette retenue par le propriétaire, « Bloc des sources » : « tous les choix dans le bloc
   Maîtrises, une carte par source, à côté du tableau calculé par famille ») : rien ne se saisit par famille, plus de curseur ni de quota. Le bloc est dans
-  l'onglet « Choix » de la zone 4, sur toute la largeur du panneau, sous ses deux colonnes (demande du propriétaire du 2026-10-23), donc aussi dans le
+  le cadre « Choix » de l’onglet « Progression », en bas du cadre, sous ses deux piles (demande du propriétaire du 2026-10-23), donc aussi dans le
   tiroir des choix.
   - **Une carte par source** (`sourcesDeMaitrise`, `carteDeMaitrise`), dans l'ordre de la fiche : chaque ligne de `classe_maitrise_arme` des classes prises
     (« Guerrier (maîtrise 2) », « Classe 1 · ligne de maîtrise 2 »), chaque don acquis qui en donne (« Épéiste (Guerrier) », « Spécialité · niveau de
@@ -479,7 +500,22 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
     points sans famille ; les points de chaque source en infobulle ; en rouge quand une limite écrite est dépassée).
   - Pas de « Points du MJ » (R148). Rien de calculé ne s'enregistre : la page envoie `maitrise_choix` (`maitriseChoixValables`), jamais `maitrises_armes`.
     Les contrôles `maitrise_*` du service nomment la source et la famille (« Mage Bleu (maîtrise 1) = 1 »).
-- **Sorts** : un tableau d'une ligne par emplacement, sans emplacement en plus (décision R27), chacune avec la liste des sorts possibles moins ceux des autres
+- **Sorts** : l'onglet Détails › Sorts est une grille de **tuiles** (2 colonnes ; `lib/fiche-tuiles-sorts.mjs`, `scripts/fiche.mjs#construireTuilesDeSorts`), une par
+  sort choisi dans Équipement › **« Préparer les sorts »** (demande du propriétaire, maquette validée) ; ce dernier est le tableau d'avant (choix des sorts, NM, décomptes
+  Sorts / NM / + MJ) aux **valeurs de base seules** (au NM du curseur : plus de posture, d'accessoire, de bâton ni de don dans ce tableau). Une tuile : la bande de
+  la couleur de la magie, le nom et ses badges (chargé, IC et autres modes atteints, ★ de la remarque), l'**effet en gros** (D/S chiffré, sinon la description sur
+  deux lignes), Portée et Zone, le réglage « × N » du coût par unité quand le sort en a un (R129 : `multiplicateurDuCout`, seul paramètre que les règles donnent ;
+  réglage du moment, non enregistré ; un coût variable **sans paramètre connu** (« X », « N/A ») a à la place un **réglage libre** − / +, R352), puis la barre d'actions :
+  **Lancer** (le coût que `sortDuMoment` calcule en pastille, retiré du **chakra actuel** du bandeau, et **chaque coût annexe de sa jauge** : âmes ou Sang de la 4ᵉ barre
+  quand c'est la sienne, santé ; `aria-disabled` quand le chakra actuel ne le couvre pas), **Échec** (la **moitié du coût arrondie à l'inférieur**, R175, **grisé** (`disabled`)
+  quand le chakra actuel est inférieur à cette moitié, R352 ; sans coût annexe) et **Charger** (seulement les sorts que le don de préparation autorise : `sortsAPreparer`,
+  R115 ; **le NPM 3 avec le don de niveau 20**, lu dans son effet « Permet de charger un sort offensif de niveau 3 » par `preparationEcrite`, même don pour le Mage Rouge et le
+  Mage Vert : R353). Un sort de la Corruption a la case **« avec corruption »** (R354, `m.cout.corruption`, R102) : cochée, Lancer paie la corruption (2 × le coût) au lieu du
+  chakra, et Échec en paie la moitié. La **créature d'une invocation** se choisit dans la tuile (R352 (4), `invocationDeSort`, logique de R130 inchangée). Les jauges s'écrivent par
+  `ajusterValeurDuMoment`, comme les boutons ± du bandeau ; une ligne `aria-live` (`#sorts-annonce`) dit ce qui a été dépensé et ce qui n'a pas de jauge. Survol de la tuile ou focus sur Lancer : l'infobulle (description, valeurs calculées de `sortDuMoment` : coût réduit, portée, dégâts,
+  posture, accessoires, NM ; mot-clé de la magie avec sa définition du glossaire). Rien n'est modifiable sur la tuile. Un sort **chargé** : sa tuile est bordée de
+  rouge, et une ligne en haut de l'onglet (« Sort préparé » ci-dessous) donne son nom, la posture notée, le jet D100 et « Lâcher ». Test :
+  `test/fiche-tuiles-sorts.test.mjs`. Le tableau de « Préparer les sorts » : un tableau d'une ligne par emplacement, sans emplacement en plus (décision R27), chacune avec la liste des sorts possibles moins ceux des autres
   lignes (`lignesDeSorts`). Les **emplacements** (`emplacementsDeSorts`) : conditions remplies (magie innée, magie acquise, chaque classe magique, et
   chaque don acquis marqué `capacite_condition_emplacements` : il compterait **exactement comme une magie acquise** sans en donner une ; aucun don ne
   l'écrit plus, « Grimoire » n'existe plus et R189 est abrogée par R345 (6)) × la puissance magique du niveau (`puissanceMagique`). **Super-magie** (décision R236 (4), (5)) : dès que la puissance
@@ -521,16 +557,15 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   maximum », Pluie de Chakra) s'affiche calculé, ce pourcentage du chakra du personnage arrondi à l'inférieur, puis réduit comme les autres (R106 : « sur la
   fiche de personnage, on donnera directement la valeur calculée » ; `fiche-moteur.mjs#sortDuMoment`, `cout.calcule`) ; pas de colonne NPM ; l'**effet secondaire** sur sa
   propre ligne, sous le sort (au NM aussi) ; une **étoile** quand le sort a une remarque, son texte en infobulle.
-- **Sort préparé** (décision R115, présentation validée par le propriétaire le 2026-10-18), sous le tableau des sorts : le bloc n'apparaît qu'avec un don
+- **Sort préparé** (décision R115, présentation validée par le propriétaire le 2026-10-18), en **ligne** en haut de l'onglet Sorts (`#sort-prepare-bloc`, visible seulement quand un sort est chargé ; il se charge par le bouton « Charger » de sa tuile) : il n'existe qu'avec un don
   qui permet de préparer un sort, « Préparation » du Mage Rouge (« Permet de charger un sort d'attaque lvl1 ou lvl2 le premier tour et de l'utiliser en
   même temps que l'attaque de contact le tour suivant. ») ou « Chargement » du Mage Vert (« Permet d'influer un sort d'attaque lvl1 ou 2 dans la main et
   de l'utiliser en même temps que l'attaque de distance le tour suivant. »), débloqués au niveau de classe 1 (`donDePreparation` ; le texte lu au build par
-  `lib/sort-bonus-texte.mjs#preparationEcrite` : un sort d'attaque, `sort_type` `attaque`, de NPM 1 ou 2, `regles.classes[].dons[].preparation`). La liste
-  ne propose que les sorts de la fiche qu'il autorise, en Symbiose ceux de sa magie seulement (R135 : un sort d'une autre magie y serait perdu ;
+  `lib/sort-bonus-texte.mjs#preparationEcrite` : un sort d'attaque, `sort_type` `attaque`, de NPM 1 ou 2, `regles.classes[].dons[].preparation`). « Charger »
+  ne se propose que pour les sorts de la fiche qu'il autorise, en Symbiose ceux de sa magie seulement (R135 : un sort d'une autre magie y serait perdu ;
   `sortsAPreparer`) ; en choisir un le **prépare à la posture cochée à cet instant** (affichée à
   côté, sur sa couleur ; aucune si rien n'est coché : `sortsApresPreparation`), un seul par fiche ; le **jet de magie** (D100, de 1 à 100, facultatif :
-  « si réussi ») se note ensuite (`sortsApresLeJet` ; les bornes du D100, valeurs de la décision, dans `regles.sort_prepare`) ; « **Lâcher le sort** » remet tout à zéro. Dans le tableau, le sort préparé porte la marque
-  « préparé » (dans la couleur de la zone, éclaircie en thème sombre : `docs/content-guide.md`, « Couleurs du site : la palette en classes ») et **se calcule à la posture de sa préparation**, même si une autre est cochée ensuite (« préparé en posture offensive, fera les dégâts
+  « si réussi ») se note ensuite (`sortsApresLeJet` ; les bornes du D100, valeurs de la décision, dans `regles.sort_prepare`) ; « **Lâcher** » remet tout à zéro. Sa tuile porte le badge « chargé » (bordure rouge) et **se calcule à la posture de sa préparation**, même si une autre est cochée ensuite (« préparé en posture offensive, fera les dégâts
   maximals, même si l'attaque physique a lieu en posture défensive » : `contexteDesSorts`, `prepare`) ; les autres sorts suivent la posture cochée.
   **Le sort préparé est figé à sa préparation** (décision R179 : « Dans l'idée le sort préparé est comme "figé" à un instant T près à être lancé plus
   tard ») : sa posture (R115) et ce qu'il tient du Mode Hyper (R172), jamais le Mode Hyper du lancer. **Préparé en Mode Hyper** (réponses aux questions
@@ -554,7 +589,8 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   du moment. « Lâcher le sort », « Fin de combat », un autre sort sur la ligne ou la Symbiose d'une autre magie l'effacent avec le reste ; une fiche
   d'avant (NULL) n'est jamais recalculée et n'a pas la ligne. Le rappel du critique du premier coup de « Double coup » (devenu « Super coup », Mage Rouge et
   Mage Vert, niveau 20) est abandonné (R182 (5), R345) : la remarque est supprimée, le bloc n'a plus de rappel.
-  Colonnes `personnage_sort.prepare`, `prepare_jet`, `prepare_posture_id` (migration 0067), `prepare_hyper` et `prepare_cent` (0/1, migration 0086 :
+  Depuis la migration 0183 le sort préparé est la table `personnage_sort_prepare` (une ligne, donc un seul sort préparé par fiche : clé primaire `personnage_id` ; colonnes `jet`, `posture_id`, `hyper`, `cent`,
+  `critique` ; « Lâcher le sort » retire la ligne) ; le JSON garde, par sort, `prepare` (0/1 : la ligne existe) et les cinq champs `prepare_*`. Champs `prepare`, `prepare_jet`, `prepare_posture_id` (migration 0067), `prepare_hyper` et `prepare_cent` (0/1, migration 0086 :
   `prepare_hyper` exige `prepare`, `prepare_cent` exige `prepare_hyper` ; « Lâcher le sort » les remet à 0 avec le reste), `prepare_critique` (R182,
   migration 0089 : le N de « Réussite critique : 1 à N », figé à la préparation, de 1 à 15 (sous la base de 5 avec un accessoire maudit, R180), seulement sur le sort préparé, NULL tant qu'il n'est pas
   noté ; une fiche d'avant le garde NULL ; « Lâcher le sort » la remet à NULL) ; une préparation que le don ne permet plus (classe changée,
@@ -625,7 +661,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   l'amélioration** de l'armure, des armes et du bouclier portés (`ameliorations[].effet`, de sa cible ; réponse du propriétaire : « Oui, dans ce lot D »). Sous « ... plus fort ! » du
   Flagelleur, l'aide de la décision R163 (« Oui, à appliquer par le MJ ») : « La fiche retire les faiblesses qu'elle connaît ; le MJ annule aussi en jeu
   celles qu'elle ne connaît pas (sorts ennemis, météo, armure, états en jeu). »
-- **Entraînement**, dans son **onglet « Entraînement »** de la zone 4, juste après « Choix » (demande du propriétaire du 2026-10-29 : « Le tableau
+- **Entraînement**, dans son **cadre « Entraînement »** de l’onglet « Progression », à côté de « Choix » (demande du propriétaire du 2026-10-29 : « Le tableau
   d'entrainement devrait être dans un onglet à part à coté des choix. » ; avant, entre les dons de la race et ceux des classes ; `#etape-entrainement`,
   hors du tiroir des choix) ; calculs inchangés (décision R104, table `personnage_entrainement` ; avant, un texte libre jamais compté : R71) : des
   **lignes** qu'on ajoute (« + Compétence », « + Livre de sort », « + Texte »), chacune une **compétence** et ses points (un curseur de 0 à 10, comptés
@@ -693,7 +729,7 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
 - **Règles** : `/fiche/regles.json`, tiré de la base au build par `lib/fiche-regles.mjs` (races et leurs bornes, ethnies, magies, dieux, métiers, classes,
   spécialités, dons à choix groupés comme sur la page de chaque classe, maîtrises d'armes des classes et points de maîtrise de leurs dons, sorts, tables
   de niveau, constantes, catalogues d'équipement et paliers du dé selon la Force, paliers de résistance, altérations d'état, résistances de chaque magie),
-  dont les **sources de maîtrise d'arme** (décisions R148 à R151) lues dans leurs tables (`maitrise_arme_part`, `maitrise_arme_part_famille`) : chaque
+  dont les **sources de maîtrise d'arme** (décisions R148 à R151) lues dans leurs tables (`maitrise_arme_part`, `maitrise_arme_part_liste` et la vue `v_maitrise_arme_part_famille`) : chaque
   ligne typée de `classes[].maitrises[]` reçoit sa `source` (`<classe>#maitrise-arme:<rang>`, l'identifiant que la fiche enregistre) et ses `parts`,
   chaque don qui en a, `maitrise: { parts }` ; une part est `{ rang, genre: 'imposee' | 'choix' | 'suit', points (signés), famille (imposée, sinon
   null), options (familles d'une part à choisir, dans l'ordre d'`arme_famille`), limite (par famille, R150 ; null) }` ; un don de `capacite_nm_gagne`
@@ -741,8 +777,11 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   liste) ; **un bouclier cassé** (solidité 0) : ses AP et AM ne comptent plus, même en parade partielle au bouclier (décision R108 : « Bouclier à 0 : ses
   AP/AM cessent-ils de compter, comme une arme cassée ? Oui »), ce que dit l'infobulle de la case « Au bouclier » des dégâts reçus ; ses tuiles AP et AM sont alors grisées
   à 0, comme la pastille d'une arme cassée, l'infobulle le dit et donne ses valeurs une fois réparé. Une forme et une matière que la liste n'écrit pas sont
-  signalées (règle `bouclier_inconnu`).
-- **Défense et dégâts reçus** (décisions R98, R171), dans la 2ᵉ ligne des attributs (zone 2, demande du propriétaire du 2026-10-29) : l'**AP** et l'**AM totaux** (`defenseDe` : base de la race, de l'ethnie et des
+  signalées (règle `bouclier_inconnu`). Un bouclier qu'**aucune classe prise** (niveau 1 ou plus) ne permet, faute de ligne de bouclier dans sa « Maîtrise
+  Armures » et de don débloqué qui en donne un (`donneUnBouclier`, `bouclierSansClasse`), est signalé sous le choix et dans « Contrôle des règles »
+  (`bouclier_sans_classe`, R469 (2)), sans rien retirer ; le Porte-étendard n'est pas visé. La santé, le chakra et la barrière de départ de la seconde classe
+  ne comptent qu'à partir de son niveau 1 (R469 (4), `attributsDe`).
+- **Défense et dégâts reçus** (décisions R98, R171), dans la 2ᵉ ligne des attributs (le bandeau, demande du propriétaire du 2026-10-29) : l'**AP** et l'**AM totaux** (`defenseDe` : base de la race, de l'ethnie et des
   classes magiques, accessoires, posture, armure portée et son amélioration, de base ou élémentaire : R99, R165)
   **sur la partie touchée** (décision R108 : un choix « Partie touchée » parmi les six parties, avec une armure seulement, **le torse par défaut** — « Une
   attaque "non ciblée" touche par défaut le torse, sauf indication contraire du MJ » —, une partie cassée marquée « (cassée) » ; l'armure d'une partie
@@ -778,21 +817,16 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   Mode Hyper 100 %, l'immunité de la Symbiose vaut pour ses deux magies. Un type physique sans élément et « Magique » + élément donnent exactement les
   dix-sept types d'avant (`typesDeDegats`, `typeDeDegatsDuCoup`, `test/fiche-degats-recus.test.mjs`). Les étapes en infobulle, rien d'enregistré (ni
   la partie touchée, ni le coup).
-- **« Appliquer »** (décision R171, `appliquerDegatsRecus`, `degatsALaBarriere`) : le résultat baisse d'abord la **barrière du moment** ; si elle passe
-  à 0, ou y est déjà, **le reste baisse la santé**, qui peut devenir négative (la barrière reste ≥ 0). Les **cases de la barrière**
-  (`CASES_DE_LA_BARRIERE`), pour les coups contre lesquels elle ne joue pas normalement : « Passe la barrière » (un sort ou une capacité de monstre
-  qui ignore la barrière : elle ne bouge pas, tout baisse la santé) ; « Casse la barrière » (qui la brise : elle tombe à 0 sans rien absorber, tout baisse
-  la santé ; elle ignore le Médusain) ; « Dégâts doublés contre la barrière » (chaque point retire 2 de barrière, ⌈B ÷ 2⌉ points la vident ; identifiant
-  `laiton`, l'ancien nom) ; « Deux fois moins » (Médusain : chaque point retire 0,5 de barrière, arrondi à l'inférieur, R175). **Une arme en Mythril, Maverium ou
-  Laiton ne les déclenche plus** (décision R241 (3) : leurs effets de matériau sont des passifs écrits, jamais calculés, R128 ; les cases restent pour les sorts
-  et les capacités de monstre). Dégâts doublés et Médusain cochés ensemble se compensent (1 de barrière par point) ; ce sont les seuls qui se neutralisent.
-  **Passe, Casse et Dégâts doublés : une seule à la fois**, à titre provisoire (question Q74 ouverte ; le
-  choix tient dans `CASES_EXCLUSIVES_DE_LA_BARRIERE`, appliqué par `casesDeLaBarriereApres`). « Deux fois moins » se **coche d'office**
+- **« Appliquer »** (décisions R171 et R414, `appliquerDegatsRecus`, `degatsALaBarriere`) : le résultat baisse d'abord la **barrière du moment** ; si elle passe
+  à 0, ou y est déjà, **le reste baisse la santé**, qui peut devenir négative (la barrière reste ≥ 0). **Une seule case de la barrière**
+  (`CASES_DE_LA_BARRIERE`) : « Deux fois moins » (Médusain : chaque point retire 0,5 de barrière, arrondi à l'inférieur, R175). Les cases « Passe la barrière »,
+  « Casse la barrière » et « Dégâts doublés contre la barrière » sont **supprimées** (décision R414 : elles dépendaient d'anciennes versions des matériaux, sans effet
+  de remplacement). « Deux fois moins » se **coche d'office**
   (`medusainDOffice`) quand le personnage a un don dont le texte écrit « La barrière prend deux fois moins de dégâts physiques » (« Barrière
   résistante ») et que le coup a un type physique, ou « … magiques » (« Barrière isolante ») et que le coup a un élément (`barriereMoinsToucheeEcrite`,
   lu dans le texte, jamais par le nom) ; elle se décoche à la main, et suit de nouveau le don quand le coup change. À côté du bouton, ce que deviendront
   la barrière et la santé (« Barrière 12 → 2 · Santé 40 → 40 ») ; le coup appliqué, le champ des dégâts entrants se vide. Exemple de R171 (20 reçus,
-  barrière 12, santé 40) : sans case, barrière 0 et santé 32 ; Passe, santé 20 ; Casse, barrière 0 et santé 20 ; Dégâts doublés, santé 26 ; Médusain,
+  barrière 12, santé 40) : sans case, barrière 0 et santé 32 ; Médusain,
   barrière 2 et santé 40 (30 reçus : santé 34).
 - **Arme à pièce élémentaire** : le volet arme de la décision R99 est remplacé par R167 (l'arme transformée est une arme élémentaire, voir plus haut) ;
   son volet armure ne change pas.
@@ -1184,6 +1218,11 @@ de chaque magie, `data-couleurs`, posées au build ; le script pose sur la ligne
 sans accents), race, magie (innée ou acquise), classe (1ʳᵉ ou 2ᵉ), niveaux, règles à revoir. Pas de phrase d'introduction ; le seul bouton de création est le « + » de « Mes personnages » (R322, plus bas). Filtres et tri vivent dans l'adresse de la page : une recherche se garde et se partage. Logique pure
 et testée : `lib/personnages-liste.mjs`.
 
+**Fiches sans joueur** (R433, R431) : une quatrième section, `#fiches-sans-joueur`, liste les fiches détachées (`nature: "detachee"`, compte effacé ; R313 (2)) que la session voit, cachée si vide
+(`sectionsDeLaListe(…).sans`) ; comme « Fiches des joueurs », elle disparaît avec « Mes personnages seulement ». Sous chaque carte, pour une session Créateur et si le service dit `peut_ranger`
+(`peutRangerUneFiche`), « Ranger au compte… » : un menu des comptes Joueur, MJ ou Créateur de `GET /api/utilisateurs/` (`comptesPourRanger`), une confirmation, `PUT /api/personnages/<id>/proprietaire/` ;
+la réponse met la liste à jour (`ficheRangee` : la fiche devient une fiche de joueur privée de ce compte et quitte la section).
+
 **« Mes personnages seulement »** (R330) : une case des filtres, cochée par défaut (`mes` dans l'adresse, `mes=0` décochée ; vers `#pretires` ou `#fiches-des-joueurs` elle part
 décochée). Cochée, la liste ne garde que les fiches de la session et sa dernière colonne, toute à droite, est **« Visibilité »** : un œil ouvert (Tous), mi-clos (MJ) ou fermé (Privé)
 (`TRACES_DE_L_OEIL`) ; décochée, cette colonne est **« Joueur »**, le nom d'affichage Discord du propriétaire (vide pour un prétiré). La case ne s'applique et ne se montre qu'à une
@@ -1199,6 +1238,10 @@ juge de chaque droit) :
   Une fiche de joueur neuve (`?nouvelle=joueur`) le montre grisé sur « Privé », sa visibilité à la création. Jamais montré sur un prétiré ni à qui ne peut pas s'en servir (`peutRegler`).
 - **« Assigner à »** (« Ranger au compte » jusqu'au 2026-12-04), dans la barre de la fiche enregistrée (prétiré compris) pour une session Créateur seulement (`peutRanger`) : un menu des comptes de `GET /api/utilisateurs/`
   (nom d'affichage et niveau, sans le propriétaire actuel : `comptesRangeables`), une confirmation, `PUT /api/personnages/<id>/proprietaire/`, puis la fiche est relue.
+- **« Montrer à des membres de mes groupes »** (R432, `<details>` sous la barre ; `peutPartager` : le propriétaire d'une fiche de joueur enregistrée, avec une session ; jamais sur un prétiré, une fiche détachée ni la version portable) :
+  `GET /api/personnages/<id>/partage/` à la première ouverture, une case par membre des groupes du propriétaire (`possibles`), cochée s'il est déjà destinataire ; un destinataire qui quitte ses groupes
+  est retiré par la base (R435) ; « Enregistrer le partage » envoie
+  `PUT` `{ utilisateurs }`. Sans membre de groupe : un message dit que le partage se fait entre membres d'un groupe de jeu (les groupes n'ont pas encore d'écran, E9). Logique : `lib/fiche-visibilite.mjs`.
 - **« Retour »** (R330), en tête de la barre : vers la liste d'où l'on vient (filtres compris), sinon `/personnages/` ; il remplace le surtitre « Fiche de personnage · prétiré · tous les personnages ».
 
 **Sous la ligne d'un prétiré**, dans la liste (hors du lien, qui est la ligne entière) :
@@ -1251,7 +1294,7 @@ pas, et la note datée est le seul signal.
   `utilisateur.niveau` (R310, migration 0134), pas dans les rôles. Le propriétaire pourra aussi la montrer à des **utilisateurs désignés** (`personnage_partage` : lot suivant).
 - **Groupes de jeu** (`groupe` : un one-shot ou une campagne ; `groupe_membre`) : un joueur peut avoir plusieurs fiches et être dans plusieurs groupes, mais
   n'inscrit **qu'une fiche par groupe** (une ligne par membre et par groupe) : en inscrire une autre **désinscrit** la précédente. La fiche inscrite devient
-  **visible de tous les membres de ce groupe**, et d'eux seuls : ses autres fiches restent cachées. On inscrit sa propre fiche ou un prétiré (`v_groupe_controle`).
+  **visible de tous les membres de ce groupe**, et d'eux seuls : ses autres fiches restent cachées. On inscrit sa propre fiche ou un prétiré.
 - **Niveaux** (`utilisateur.niveau`, R310 : `observateur`, `joueur`, `mj`, `createur`, donnés par les rôles du serveur Discord) : ce sont eux, et non plus `utilisateur_role`
   (`mj`, `editeur`, `admin`, jamais rempli), qui décident de la visibilité depuis la migration 0134 (R318) ; le niveau `createur` voit et règle toutes les fiches.
 - `v_personnage_visible` dit qui voit quelle fiche : une ligne par (fiche, utilisateur, motif), motif `proprietaire`, `admin` (niveau `createur`), `tous`, `mj`, `groupe`
@@ -1278,9 +1321,9 @@ pas, et la note datée est le seul signal.
 | `personnage_sort` | Sorts de la liste (AA55:AY74) et leur NM (toutes origines comprises), dont celui d'un livre quand le sort en a un (`personnage_livre_sort` ; décisions R118, R169 : la colonne `nm_livre` est retirée par la migration 0082) ; les NM du MJ, notés sort par sort jusqu'à la migration 0066 (`nm_cadeau`), sont ceux de la fiche ; le sort préparé (décision R115, migration 0067 : `prepare`, un seul par fiche), son jet de magie (`prepare_jet`, D100) et la posture du moment de sa préparation (`prepare_posture_id`), et s'il a été préparé en Mode Hyper ou au Mode Hyper 100 % (`prepare_hyper`, `prepare_cent`, 0/1, décision R172, migration 0086 : `prepare_hyper` exige `prepare`, `prepare_cent` exige `prepare_hyper`), que les autres sorts n'ont pas ; pas de case dans la fiche auto |
 | `personnage_specialisation_magie` | La spécialisation magique choisie par magie (décision R236, migration 0118) : `magie_id` et `specialisation_id` (clé étrangère composée vers `magie_specialisation`), une ligne par magie (clé `personnage_id`, `magie_id`) ; aucune ligne = pas encore choisie (choix à faire du bi-magie) ; la ligne d'un mono-magie ou du Potentiel Illimité est sans effet ; modifiable (R236 (6)) ; règles `sort_hors_specialisation` et `specialisation_hors_magie` de `v_personnage_controle` ; clé `specialisations_magie` du JSON ; « Spécialisation magique » de la note du tableur ; pas de case dans la fiche auto |
 | `personnage_livre_sort` | Les livres de sort de l'entraînement (décision R169, migration 0082) : un par sort (clé `personnage_id`, `sort_id`), sur un sort de la liste ou non, rangés (`rang`, unique par fiche) ; le NM d'un livre ne compte (hors du décompte) que si son sort est choisi avec au moins 1 NM ; clé `livres_sorts` du JSON ; « NM offerts » de la note du tableur |
-| `personnage_maitrise_choix` | Maîtrises d'armes (AA2:AV7) : plus rien ne se saisit par famille (décision R148, migration 0076, qui retire `personnage_maitrise_arme` et ses dés par famille) ; une ligne par point à choisir d'une source acquise : la source (`source` : l'id du don, ou `<classe>#maitrise-arme:<rang>` pour une ligne de `classe_maitrise_arme`, sans clé étrangère), le numéro du point dans sa part à choisir (`rang`) et la famille choisie, parmi les options de la part (`maitrise_arme_part_famille`) ; la même famille peut revenir sauf limite écrite (R150) ; jamais ARME DE MONSTRES (R45) ; la famille de la ligne `au_choix` d'une classe est aussi celle des dons qui la suivent (R151) et l'arme du bonus « de l'arme choisie » (R152). L'accessoire « Un point de maîtrise d'arme » garde sa famille dans `personnage_accessoire.arme_famille_id` (R151). Les points et les dés se calculent (`v_personnage_maitrise_arme`) |
-| `personnage_arme`, `personnage_armure_partie`, `personnage_accessoire`, `personnage_inventaire` | Équipement : catalogue de la base (armes, matériaux, améliorations, pièces élémentaires, effets d'accessoire et valeur tirée, case « Malédiction » : six emplacements, R97) et sac ; deux armes (`personnage_arme`, rangs 1 et 2), chacune **un seul modèle** (décision R167, migration 0081) : soit une arme du catalogue (`arme_id`) avec sa composition (`materiau_id`), soit une arme élémentaire (`arme_elementaire_id`, sans matériau : une pièce élémentaire transforme l'arme, qui perd tout), et un seul niveau d'amélioration (`amelioration_id`, une ligne du tableau fondu des armes, cible `arme`), qui ne sert qu'aux dégâts et à la solidité ; plus d'élément posé sur une arme du catalogue ni d'amélioration de l'élément (`amelioration_elementaire_id`, retirée ; la base vivante convertit ses fiches) ; le bouclier dans `personnage` (forme, matière, amélioration, solidité du moment : décision R96, migration 0060, qui remplace `personnage_bouclier_materiau`) ; durabilité du moment d'une arme (`personnage_arme.durabilite`, « Solidité » AK17, AX17 : NULL = à son maximum, 0 = cassée ; décision R74, migration 0045) ; l'armure portée dans `personnage` (une armure complète, son amélioration, son élément et l'amélioration de l'élément) et la solidité du moment de chacune de ses parties abîmées (`personnage_armure_partie` ; décision R95, migration 0055, qui remplace `personnage_armure`, une armure par emplacement) |
-| `personnage_ceinture` | Les 3 emplacements de la ceinture (section « Ceinture » de la page « Inventaire/Sac à dos » du guide, R272) : objet et quantité ; demande du propriétaire, migration 0031 |
+| `personnage_maitrise_choix` | Maîtrises d'armes (AA2:AV7) : plus rien ne se saisit par famille (décision R148, migration 0076, qui retire `personnage_maitrise_arme` et ses dés par famille) ; une ligne par point à choisir d'une source acquise : la source (`source` : l'id du don, ou `<classe>#maitrise-arme:<rang>` pour une ligne de `classe_maitrise_arme`, sans clé étrangère ; depuis la migration 0167 la table range cette source en `capacite_id` ou `classe_id` + `classe_rang`, la vue `v_personnage_maitrise_choix` la redonne, et le JSON de la fiche garde `source`), le numéro du point dans sa part à choisir (`rang`) et la famille choisie, parmi les options de la part (la vue `v_maitrise_arme_part_famille`) ; la même famille peut revenir sauf limite écrite (R150) ; jamais ARME DE MONSTRES (R45) ; la famille de la ligne `au_choix` d'une classe est aussi celle des dons qui la suivent (R151) et l'arme du bonus « de l'arme choisie » (R152). L'accessoire « Un point de maîtrise d'arme » garde sa famille dans `personnage_accessoire.arme_famille_id` (R151). Les points et les dés se calculent (`v_personnage_maitrise_arme`) |
+| `personnage_arme`, `personnage_armure_partie`, `personnage_accessoire`, `personnage_objet` (`lieu` = `sac`, migration 0183) | Équipement : catalogue de la base (armes, matériaux, améliorations, pièces élémentaires, effets d'accessoire et valeur tirée, case « Malédiction » : six emplacements, R97) et sac ; deux armes (`personnage_arme`, rangs 1 et 2), chacune **un seul modèle** (décision R167, migration 0081) : soit une arme du catalogue (`arme_id`) avec sa composition (`materiau_id`), soit une arme élémentaire (`arme_elementaire_id`, sans matériau : une pièce élémentaire transforme l'arme, qui perd tout), et un seul niveau d'amélioration (`amelioration_id`, une ligne du tableau fondu des armes, cible `arme`), qui ne sert qu'aux dégâts et à la solidité ; plus d'élément posé sur une arme du catalogue ni d'amélioration de l'élément (`amelioration_elementaire_id`, retirée ; la base vivante convertit ses fiches) ; le bouclier dans `personnage` (forme, matière, amélioration, solidité du moment : décision R96, migration 0060, qui remplace `personnage_bouclier_materiau`) ; durabilité du moment d'une arme (`personnage_arme.durabilite`, « Solidité » AK17, AX17 : NULL = à son maximum, 0 = cassée ; décision R74, migration 0045) ; l'armure portée dans `personnage` (une armure complète, son amélioration, son élément et l'amélioration de l'élément) et la solidité du moment de chacune de ses parties abîmées (`personnage_armure_partie` ; décision R95, migration 0055, qui remplace `personnage_armure`, une armure par emplacement) |
+| `personnage_objet` (`lieu` = `ceinture`) | Les 3 emplacements de la ceinture (section « Ceinture » de la page « Inventaire/Sac à dos » du guide, R272) : objet et quantité ; demande du propriétaire, migration 0031 |
 | `personnage_don_obtenu` | L'entrée du tableau du bas de la classe qu'obtient chaque don « Variable » du Mage Bleu (décision R181, migration 0088) : la source (`source`, l'id du don) et l'entrée (`entree_id`, `classe_annexe_entree`) ; un choix par don (clé), une entrée une seule fois par fiche (UNIQUE) ; un choix d'un don plus acquis ou hors de sa liste reste, signalé ; clé `dons_obtenus` du JSON ; « Don obtenu » de la note du tableur ; pas de case dans la fiche auto |
 | `personnage_action_usage` | Les compteurs entamés des actions de la fiche (décision R173, migration 0085) : la clé de l'action (`action_id`, fabriquée par le moteur, `lib/fiche-moteur.mjs#cleDAction`, sans clé étrangère : elle porte l'objet porté pour une action d'équipement) et les utilisations restantes (`restants` ≥ 0) ; une ligne absente = au maximum (le maximum est une règle, jamais stocké) : remettre au maximum, à la main ou par « Fin de combat », supprime la ligne ; clé `actions_usage` du JSON ; « Compteur d'action » de la note du tableur ; pas de case dans la fiche auto |
 | `groupe`, `groupe_membre` | Groupe de jeu (one-shot ou campagne), ses membres (MJ ou joueur) et la fiche que chacun y a inscrite |
@@ -1288,14 +1331,14 @@ pas, et la note datée est le seul signal.
 ### Les vues
 
 - `v_personnage_niveau` : niveau global (d'après l'XP) et niveaux de classe 1 et 2 (décision R2).
-- `v_personnage_metier_bonus` : ce que le métier apporte (décision R33), une ligne par rang lié — la compétence (Acquis) ou l'initiative, et la valeur ; un rang
-  à choix ne compte que par la compétence choisie.
-- `v_personnage_visible` et `v_groupe_controle` : voir plus haut.
+- Ce que le métier apporte (décision R33) se calcule dans `lib/fiche-moteur.mjs` : une ligne par rang lié, la compétence (Acquis) ou l'initiative, et la valeur ; un rang
+  à choix ne compte que par la compétence choisie (les vues `v_personnage_metier_bonus` et `v_groupe_controle`, sans lecteur, sont retirées à la 0186).
+- `v_personnage_visible` : voir plus haut.
 - `v_personnage_don_acquis` (`personnage_id`, `classe_rang`, `classe_id`, `capacite_id`) : les dons acquis, miroir de `donsAcquis` (classe prise à un niveau de
   classe d'au moins 1, dons jusqu'au niveau atteint, de la spécialité de la fiche, à choix seulement s'ils sont choisis : R32).
 - `v_personnage_maitrise_part` (`personnage_id`, `source_id`, `rang`, `classe_rang`, `classe_id`, `capacite_id`, `genre`, `points`, `arme_famille_id`,
   `limite_famille`) : les parts de maîtrise d'arme des sources acquises (lignes de `classe_maitrise_arme` des classes prises, dons acquis), lues dans
-  `maitrise_arme_part` (section 6, migration 0076 : ce que donne chaque ligne de classe et chaque don, en parts `imposee`, `choix` ou `suit`, écrites par
+  `maitrise_arme_part` (section 6, migrations 0076 et 0167 : ce que donne chaque ligne de classe et chaque don, en parts `imposee`, `choix` ou `suit`, avec la règle des options d'une part à choisir en `choix_base` et `choix_sauf_arme_famille_id` ; la liste écrite dans `maitrise_arme_part_liste` ; écrites par
   `lib/maitrise-arme.mjs` et rejouées par `test/maitrise-arme-sources.test.mjs`).
 - `v_personnage_maitrise_arme` (`personnage_id`, `arme_famille_id`, `points`, `points_comptes`, `des`) : les points de chaque famille (R148, R149, R151) —
   parts imposées, points choisis sur une option de leur part, parts qui suivent la maîtrise au choix de la classe (Mages, Épéiste), accessoire (±1, R54) —,

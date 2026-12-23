@@ -2,6 +2,7 @@
 // « leur » entrée, par étapes ; les anciens menus de page (components/guide/MenuLateral.astro, components/race/MenuDesRaces.astro) n'existent plus.
 // Le plan est lu dans l'état d'import de la base (test/aide-base-d-import.mjs : le site de dev le range, le renomme) ; les invariants se lisent sur lui, jamais un libellé.
 import assert from 'node:assert/strict';
+import { scriptPublic } from './aide-scripts-publics.mjs';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -99,7 +100,8 @@ test('R321 (1), (2) : poserLesSousEntrees pose les sous-entrées sur l’entrée
 });
 
 test('R321 : le menu du site posé sur les entrées du plan de nav.mjs : un chevron par onglet des Règles et par « Les races », la page courante ouvre son groupe, les listes sont modifiables', () => {
-  const ongletsDuMenu = entreesAPlat(NAV.flatMap((g) => g.items)).filter((e) => e.onglet);
+  // R385 : une entrée `facultatif` n'existe que si la base porte son onglet (deux états de la base)
+  const ongletsDuMenu = entreesAPlat(NAV.flatMap((g) => g.items)).filter((e) => e.onglet && (!e.facultatif || ongletsDesRegles().some((o) => o.id === e.onglet)));
   assert.deepEqual(ongletsDuMenu.map((e) => e.onglet).sort(), ongletsDesRegles().map((o) => o.id).sort(), 'chaque onglet du plan a son entrée dans le menu, et chaque entrée un onglet du plan');
   const sous = entreesAPlat(NAV.flatMap((g) => g.items)).filter((e) => e.sous).map((e) => e.sous);
   assert.deepEqual(sous.sort(), ['classes', 'magies', 'races'], 'les entrées qui portent des sous-entrées tirées de la base, hors onglets');
@@ -169,7 +171,7 @@ test('R321 (3) : l’ancien menu de page disparaît tout à fait : plus de compo
   for (const f of ['components/guide/PageDuPlan.astro', 'pages/regles/artisanat.astro', 'pages/[type]/[slug].astro']) assert.doesNotMatch(readFileSync(join(src, f), 'utf8'), /<MenuLateral|<MenuDesRaces/, f);
   // Base.astro pose les sous-entrées sur chaque page ; MenuDuSite ne fait plus démarrer le menu réduit pour les onglets ni les races, mais garde les autres (R321 (4) : la chronologie)
   assert.match(readFileSync(join(src, 'layouts/Base.astro'), 'utf8'), /avecLesSousEntrees\(entreesVisibles\(menuDuSite\(g\.items\)/);
-  const script = readFileSync(join(src, 'components/MenuDuSite.astro'), 'utf8').match(/<script is:inline>([\s\S]*?)<\/script>/)[1];
+  const script = scriptPublic('menu-du-site');
   const propre = script.match(/var MENU_PROPRE = '([^']+)'/)[1];
   assert.ok(!propre.split(',').map((x) => x.trim()).includes('main > .lateral'));
   assert.ok(propre.includes('main > .chrono'), 'R321 (4) : la chronologie garde son menu de gauche');
@@ -280,7 +282,7 @@ test('R321 (2) : les familles d’armes se posent sous l’entrée « Armes » s
   assert.equal(html.match(/<li class="armes-menu__entree">/g).length, 2);
   assert.equal(html.match(/aria-current="true"/g).length, 1, 'la première famille seule est marquée');
   assert.ok(html.indexOf('id="armes-menu-famille-epee"') < html.indexOf('id="armes-menu-famille-arc"') && html.includes('Arc &lt;1&gt;'), 'dans l’ordre, nom échappé');
-  assert.ok(html.includes('data-armes-menu-compte>3 armes<') && html.includes('data-armes-menu-compte>1 arme<'), 'les comptes');
+  assert.ok(html.includes('data-armes-menu-compte>2 armes<') && html.includes('data-armes-menu-compte>1 arme<'), 'les comptes : les armes du catalogue seules (R401)');
   // ailleurs : aucune ancre, ni groupe
   assert.doesNotMatch(rendre('/ressources/armes/', entrees), /menu-site__lien--ancre|armes-menu__entree/, 'sans ancres posées');
   assert.equal(poserLesAncres(entrees, 'autre-page', ancres)[0].enfants.length, 0, 'une autre page : rien');

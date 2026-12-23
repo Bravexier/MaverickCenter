@@ -749,6 +749,7 @@ def parse_sheet(sh, cfg):
 
     # Partie droite : en-têtes, sorts, cellules isolées, légende
     header = [(c, fmt(sh.take(3, c))) for (r, c), v in sorted(cells.items()) if r == 3 and c >= COL_SPELL_FIRST]
+    header = [(c, "D/S/B" if n == "D/S" else n) for c, n in header]   # décision R468 : la colonne s'écrit aussi « D/S »
     if header != [(c, n) for c, n in FIELDS] and header:
         raise ValueError("%s : en-têtes de la table des sorts inattendus : %r" % (sh.name, header))
     tops = sorted(r for (r, c), v in cells.items() if c == COL_SPELL_FIRST and isinstance(v, (int, float))

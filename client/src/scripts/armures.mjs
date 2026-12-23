@@ -33,7 +33,7 @@
 // une ancre `#armure-…` ou `#bouclier-…` choisit aussi cette armure ou ce bouclier, puis quitte l'adresse au premier choix. Un ancien `piece=<id>` (le tableau FABRICATION, retiré : décision R93) est ignoré, et quitte l'adresse au choix suivant.
 // Seuls imports : lib/armure-forge.mjs (le calcul) et lib/armures-tri.mjs (le tri de la liste des boucliers), qu'aucun autre script de page n'importe.
 import {
-  choixDArmureApres, coutDeLaLigneElementaire, coutElementaireEcrit, estElementaire, forgerArmure, forgerArmureElementaire, forgerBouclier, nombre,
+  choixDArmureApres, ecritureDuCumul, coutDeLaLigneElementaire, coutElementaireEcrit, cumulDesLignes, estElementaire, forgerArmure, forgerArmureElementaire, forgerBouclier, nombre,
   piecesDuMontant, prixDeLArmure, prixDuBouclier,
 } from '../lib/armure-forge.mjs';
 import { ordonner, triSuivant } from '../lib/armures-tri.mjs';
@@ -129,7 +129,7 @@ if (racine) {
   const ligneDeMateriau = (role, cle) => (cle ? racine.querySelector(`[data-choix="${role}"] tr.pmat[data-materiau="${CSS.escape(cle)}"]`) : null);
   const videDeLArmure = A.fiche?.innerHTML ?? '';
 
-  /** Les unités de chaque matériau d'une armure (constante_equipement 'armure.unites_par_materiau', posée par la page : R93, R207 (1)). */
+  /** Les unités de chaque matériau d'une armure (regle_constante 'armure.unites_par_materiau', posée par la page : R93, R207 (1)). */
   const unites = Number(racine.dataset.unitesParMateriau);
 
   /** La fabrication de l'armure complète (RO), telle qu'affichée (rendu « piece-cout ») : comptée dans le prix de chaque armure de la grille (R93). */
@@ -579,7 +579,20 @@ if (racine) {
     history.replaceState(history.state, '', `${location.pathname}${q ? `?${q}` : ''}`);
   }
 
+  /** Les coûts cumulés des tableaux d'amélioration d'armure et de bouclier (décision R460), sommés des cases affichées. */
+  function ecrireLesCumuls() {
+    for (const cible of ['armure', 'bouclier']) {
+      const lignes = ameliorations(cible);
+      for (const tr of lignesDAmelioration(cible)) {
+        const cellule = tr.querySelector('[data-cout-cumule]');
+        const html = ecritureDuCumul(cumulDesLignes(lignes, Number(tr.dataset.niveau)), ro);
+        if (cellule && cellule.innerHTML !== html) cellule.innerHTML = html;
+      }
+    }
+  }
+
   function rendre() {
+    ecrireLesCumuls();
     rendreArmure();
     rendreBouclier();
     marquer();

@@ -1,6 +1,6 @@
 // Champs de l'onglet « Armes » (lib/arme-champs.mjs) : les découpages que l'édition du site de dev applique quand une cellule change doivent redonner,
 // sur toutes les armes, tous les matériaux et toutes les améliorations d'arme de la base, exactement les colonnes typées et les tables de détail en
-// place (arme, arme_degats, arme_prerequis, materiau_arme, amelioration_equipement, amelioration_total). Invariants : ils tiennent aussi après une
+// place (arme, arme_degats, arme_prerequis, materiau_arme, amelioration_equipement ; le total se calcule des niveaux : R380). Invariants : ils tiennent aussi après une
 // modification depuis le site, que le service recalcule avec ces mêmes fonctions.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -23,7 +23,13 @@ test('chaque arme (hors armes de monstres, sans effet) : ses colonnes typées se
   assert.ok(baseDImport().prepare('SELECT count(*) AS n FROM arme WHERE effet IS NOT NULL').get().n > 100, 'à l’import');
   for (const a of armes) {
     const colonnes = colonnesDeLArme(a, types.get(a.type_id), caracteristiques, a);
-    for (const [c, v] of Object.entries(colonnes)) assert.equal(v, a[c] ?? null, `${a.id} › ${c}`);
+    const type = types.get(a.type_id);
+    // le dé : la surcharge seule est stockée (0174, R366) ; on compare le dé effectif (COALESCE(arme.de, arme_type.de)), qui vaut aussi pour une base d'avant la 0174
+    // (dé du type recopié)
+    const { de, ...autres } = colonnes;
+    assert.equal(de ?? type.de ?? null, a.de ?? type.de ?? null, `${a.id} › dé effectif`);
+    assert.ok(de === null || de !== type.de, `${a.id} › une surcharge diffère du dé du type`);
+    for (const [c, v] of Object.entries(autres)) assert.equal(v, a[c] ?? null, `${a.id} › ${c}`);
     assert.deepEqual(Object.keys(colonnes).filter((c) => c.endsWith('_brut')), [], 'cellules brutes gardées quand nom, mains, type et catégorie ne changent pas');
   }
 });
@@ -101,7 +107,7 @@ test('effets supplémentaires : l’effet sans les clauses montrées dans une au
 
 test('durabilité de l’arme nue : celle de la vue v_arme (2 crans de base, règle de l’onglet), jamais moins de 1 (R51, R74)', () => {
   const durabilites = (base) => {
-    const solidite = base.prepare("SELECT valeur FROM constante_equipement WHERE id = 'arme.solidite_base'").get().valeur;
+    const solidite = base.prepare("SELECT valeur FROM regle_constante WHERE id = 'arme.solidite_base'").get().valeur;
     const vue = new Map(base.prepare('SELECT id, solidite_sans_composition FROM v_arme').all().map((v) => [v.id, v.solidite_sans_composition]));
     const lignes = base.prepare('SELECT * FROM arme ORDER BY id').all();
     assert.equal(vue.size, lignes.length, 'une ligne de v_arme par arme');
@@ -117,12 +123,12 @@ test('durabilité de l’arme nue : celle de la vue v_arme (2 crans de base, rè
   }
 });
 
-// Le prix : la colonne materiau_arme.prix_rf est la lecture de sa cellule prix_brut par arme-champs.mjs#prixEnRf (aucune égalité avec le prix de la
-// ressource). Défaut du code hors lot : le service recopie le prix de la ressource (« 1 000 RF / 10 RO ») et le lit par composants-champs.mjs#prixEnRf,
-// qui comprend le séparateur de milliers que arme-champs.mjs#prixEnRf ignore.
-test('matériaux : bonus, cran de solidité, effet secondaire et prix se refont depuis les cellules ; le prix en RO ignore le RF', () => {
-  const lignes = db.prepare('SELECT * FROM materiau_arme ORDER BY ordre').all();
+// Le prix d'un matériau est celui de sa ressource (migration 0172, R366) : materiau_arme n'en porte plus ; R379 : les huit matériaux qui divergeaient valent
+// ceux de la ressource (1 000 à 9 000 RF).
+test('matériaux : bonus, cran de solidité et effet secondaire se refont depuis la cellule ; le prix vient de la ressource', () => {
+  const lignes = db.prepare('SELECT m.*, r.prix_brut, r.prix_rf FROM materiau_arme m JOIN ressource r ON r.id = m.ressource_id ORDER BY m.ordre').all();
   assert.ok(lignes.length >= 14);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM pragma_table_info('materiau_arme') WHERE name IN ('prix_brut', 'prix_rf')").get().n, 0);
   for (const m of lignes) {
     assert.deepEqual(analyserEffetDeMateriau(m.effet_brut), { bonus_degats: m.bonus_degats, cran_solidite: m.cran_solidite, effet_secondaire: m.effet_secondaire }, m.ressource_id);
     assert.equal(prixEnRf(m.prix_brut), m.prix_rf, m.ressource_id);
@@ -154,5 +160,7 @@ test('améliorations d’arme : coût (RO, matériaux) et effet (dégâts, crans
     assert.deepEqual(analyserCoutDAmelioration(a.cout_brut), { cout_ro: a.cout_ro, cout_materiaux: a.cout_materiaux }, a.id);
     assert.deepEqual(analyserEffetDAmelioration(a.effet_brut), { bonus_degats: a.bonus_degats, bonus_cran: a.bonus_cran }, a.id);
   }
-  assert.equal(totalDesAmeliorations(niveaux), db.prepare("SELECT total_brut FROM amelioration_total WHERE cible = 'arme'").get().total_brut);
+  // R380 : le total se calcule des niveaux ; la vue v_amelioration_total en donne la somme (coût matériel de l'arme), le code la compose
+  const somme = db.prepare("SELECT cout_ro AS ro, cout_materiaux AS mat FROM v_amelioration_total WHERE cible = 'arme'").get();
+  assert.equal(totalDesAmeliorations(niveaux), `${String(somme.ro).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} RO + ${somme.mat} matériau${somme.mat > 1 ? 'x' : ''}`);
 });

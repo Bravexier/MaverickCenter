@@ -19,7 +19,6 @@ export const RESSOURCES = [
       '0092 : menu latéral, /races/, tableau des magies innées ; pas l’ordre de la fiche) se modifie, une race créée la prend en fin de liste ; une race ' +
       'ne se supprime pas.',
     table: 'race',
-    extensions: [{ table: 'race_onglet', parent: { race_id: 'id' } }],
     enfants: [
       {
         cle: 'dons',
@@ -75,20 +74,6 @@ export const RESSOURCES = [
         operations: { POST: 'bornes_de_race', PATCH: 'bornes_de_race', DELETE: 'bornes_de_race' },
       },
       {
-        cle: 'magies-innees-de-l-onglet',
-        nom: 'Magie innée de l’onglet',
-        noms: 'Magies innées de l’onglet',
-        table: 'race_magie_onglet',
-        parent: { race_id: 'id' },
-        tri: 'rang',
-        description:
-          'Les magies innées que l’onglet de la race limite (le Nain et les races hybrides à classe raciale), dans l’ordre où il les cite ; la liste prime sur ' +
-          'la matrice de la fiche (décisions R11, R31) ; une magie s’y ajoute à la fin (POST) ou s’en retire (DELETE) par l’opération `magies_innees` du ' +
-          'site de dev, seulement pour une race dont l’onglet limite déjà ses magies (sinon : la matrice, acces-aux-magies) ; la dernière ne se retire pas ' +
-          '(400 : une race a au moins une magie innée possible, décision R210).',
-        operations: { POST: 'magies_innees', DELETE: 'magies_innees' },
-      },
-      {
         cle: 'acces-aux-magies',
         nom: 'Accès à une magie innée',
         noms: 'Accès aux magies innées',
@@ -98,8 +83,10 @@ export const RESSOURCES = [
         description:
           'La ligne de la race dans la matrice « Accessibilité Magie » de la fiche auto (une case par magie, 1 = accessible en magie innée), qui fait foi quand ' +
           'l’onglet ne limite pas (décision R8) : une case se modifie (PATCH { accessible: 0 | 1 }) par l’opération `magies_innees` du site de dev, ' +
-          'seulement pour une race dont l’onglet ne limite pas ses magies (sinon : magies-innees-de-l-onglet) — c’est ainsi qu’une race créée reçoit ses ' +
-          'magies innées ; la dernière case accessible ne se ferme pas (400 : une race a au moins une magie innée possible, décision R210).',
+          'seulement pour une race dont l’onglet ne limite pas ses magies — c’est ainsi qu’une race créée reçoit ses magies innées ; la dernière case ' +
+          'accessible ne se ferme pas (400 : une race a au moins une magie innée possible, décision R210). `rang_onglet` (lecture) : le rang de la magie dans la ' +
+          'liste que l’onglet de la race donne (le Nain et les races hybrides à classe raciale), qui prime sur la matrice (décisions R11, R31) ; vide si la case ' +
+          'n’est pas dans la liste. La liste se change sur le site de dev (opération `magies_innees`).',
         operations: { PATCH: 'magies_innees' },
       },
       {
@@ -123,7 +110,7 @@ export const RESSOURCES = [
     noms: 'Ethnies',
     description:
       'Les ethnies (sous-race, origine ou variété d’une race) de l’onglet « Bonus Race » de la fiche auto V15.2.2 : le nom choisi dans la fiche, la magie innée ' +
-      'liée, le descriptif et ses bonus chiffrés (valeurs des formules du classeur) ; leurs résistances en sous-ressource ; en lecture seule.',
+      'liée, le descriptif et ses bonus chiffrés (valeurs des formules du classeur) ; leurs résistances en sous-ressource ; la remarque se modifie (R367 ; le reste est figé, le descriptif suit le don de la race), ni création ni suppression.',
     table: 'ethnie',
     enfants: [
       {
@@ -148,7 +135,7 @@ export const RESSOURCES = [
     noms: 'Catégories de classe',
     description:
       'Les six catégories du Sommaire du classeur des classes (en-têtes de colonne, « Classe Physique Corps à Corps » … « Classe spéciale »), avec la note ' +
-      'posée sous la liste et les AM de base qu’elle écrit (« Classe Magique ») ; en lecture seule.',
+      'posée sous la liste et les AM de base qu’elle écrit (« Classe Magique ») ; le libellé se modifie (R367 ; les pages des classes de la catégorie suivent), la note et l’AM de base restent figés, ni création ni suppression.',
     table: 'categorie_classe',
     libelle: 'libelle',
     liste: ['id', 'libelle', 'ordre', 'am_base'],
@@ -167,24 +154,18 @@ export const RESSOURCES = [
     table: 'classe',
     enfants: [
       {
-        cle: 'tableau-annexe',
-        nom: 'Ligne du tableau de l’onglet',
-        noms: 'Lignes du tableau de l’onglet',
-        table: 'classe_annexe',
-        parent: { classe_id: 'id' },
-        tri: 'rang',
-        description: 'Le tableau sans titre sous les dons de l’onglet du Mage Bleu (une ligne par magie, son libellé et son texte) ; en lecture seule.',
-      },
-      {
         cle: 'entrees-du-tableau',
         nom: 'Entrée du tableau annexe de la classe',
         noms: 'Entrées du tableau annexe de la classe',
         table: 'classe_annexe_entree',
         parent: { classe_id: 'id' },
+        // migration 0153 : le tableau n'a plus de table à lui, une ligne du tableau est une magie de la classe (`magie_id`) ; `annexe_rang` (1…, dans l'ordre de
+        // magie.ordre) reste servi, calculé (COLONNES_CALCULEES), et donne l'ordre des lignes
         tri: 'annexe_rang',
         description:
           'Les entrées du tableau du bas de l’onglet du Mage Bleu, une par « (Type) Nom. Effet » d’une ligne, citées sans rien réécrire, avec leur type et ' +
-          'leur limite d’usage : la liste des dons « Variable » (décision R181, migration 0088) ; en lecture seule.',
+          'leur limite d’usage : la liste des dons « Variable » (décision R181, migration 0088). Une ligne du tableau est une magie de la classe (`magie_id`, ' +
+          'dans l’ordre des magies : `annexe_rang`) ; en lecture seule.',
       },
     ],
     derivees: [
@@ -246,7 +227,7 @@ export const RESSOURCES = [
     noms: 'Objets de départ',
     description:
       'Le glossaire « Objets des inventaires de départ » du Sommaire du classeur des classes (nom et description), auquel se relient l’inventaire de départ ' +
-      'des classes et l’équipement des métiers (décision R35) ; en lecture seule.',
+      'des classes et l’équipement des métiers (décision R35) ; la description et la remarque se modifient (R367 ; le nom, qui reconnaît l’objet dans l’inventaire d’une classe, reste figé), ni création ni suppression.',
     table: 'objet_depart',
     liste: ['id', 'nom', 'ordre'],
     recherche: ['nom', 'description'],
@@ -275,11 +256,11 @@ export const RESSOURCES = [
 
 const PARTS_DE_MAITRISE = 'découpée par le lecteur lib/maitrise-arme.mjs dans le texte des lignes de maîtrise d’armes des classes (classe_maitrise_arme, ' +
   'dérivée de la ressource classes) et des dons (capacite, ressource dons-de-classe) : une source est l’une ou l’autre, deux parents qu’une dérivée ne ' +
-  'sait pas porter ; refaite par le service d’édition, jamais écrite par l’API (décisions R148 à R151, migration 0076) ; lue par les vues ' +
+  'sait pas porter, identifiées par un id que le service attribue ; refaite par le service d’édition, jamais écrite par l’API (décisions R148 à R151, migration 0076) ; lue par les vues ' +
   'v_personnage_maitrise_part et v_personnage_maitrise_arme, lisible dans l’onglet DB (/donnees/)';
 
 /** Tables de ce module qui ne sont pas des éléments de l'API, avec la raison. */
 export const HORS_RESSOURCE = {
   maitrise_arme_part: `Ce que donne chaque source de points de maîtrise d’armes (une part imposée, à choisir ou qui suit la maîtrise au choix de la classe) : ${PARTS_DE_MAITRISE}.`,
-  maitrise_arme_part_famille: `Les familles d’armes proposées par chaque part à choisir d’une source de maîtrise d’armes : ${PARTS_DE_MAITRISE}.`,
+  maitrise_arme_part_liste: `Les familles de la liste écrite d’une part à choisir (« entre Masse, Pugilat, Bâton combat » : choix_base = liste ; les autres parts proposent une catégorie moins une famille, lues par la vue v_maitrise_arme_part_famille) : ${PARTS_DE_MAITRISE}.`,
 };

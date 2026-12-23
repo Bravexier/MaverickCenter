@@ -34,6 +34,7 @@ const INTERDITS = [
 
 /** Exceptions justifiées : fichier, ce qu'il garde, et pourquoi. */
 const EXCEPTIONS = [
+  { fichier: 'deploy-durcissement.test.mjs', quoi: 'chemin /tmp', raison: 'lit le point de montage tmpfs « /tmp » déclaré dans docker-compose.yml (durcissement des conteneurs) ; aucun fichier ni dossier n’y est créé par le test' },
   { fichier: 'deploy-volume.test.mjs', quoi: 'chemin /dev/shm', raison: 'un autre système de fichiers (tmpfs) pour une mesure « hors disque » ; le dossier y est créé par l’aide (option dans) et supprimé à la fin du test' },
   { fichier: 'deploy-atelier.test.mjs', quoi: 'chemin /dev/shm', raison: 'deux montages distincts (tmpfs contre disque) pour reproduire l’EXDEV d’Astro entre le travail et la sortie de l’atelier ; le dossier y est créé par l’aide (option dans) et supprimé à la fin du test' },
 ];
@@ -50,11 +51,11 @@ function appelsInterdits(source, extension = '.mjs') {
   return trouves;
 }
 
-/** Les fichiers de code de client/test/ (sous-dossiers compris, hors __pycache__). */
+/** Les fichiers de code de client/test/ (sous-dossiers compris, hors __pycache__ et node_modules : test/navigateur a son propre paquet). */
 function fichiersDesTests(dossier = ICI) {
   return readdirSync(dossier, { withFileTypes: true }).flatMap((e) => {
     const chemin = join(dossier, e.name);
-    if (e.isDirectory()) return e.name === '__pycache__' ? [] : fichiersDesTests(chemin);
+    if (e.isDirectory()) return ['__pycache__', 'node_modules'].includes(e.name) ? [] : fichiersDesTests(chemin);
     return /\.(mjs|cjs|js|py|sh)$/.test(e.name) ? [chemin] : [];
   });
 }

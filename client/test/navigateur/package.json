@@ -1,0 +1,9 @@
+{
+  "name": "maverick-center-navigateur",
+  "private": true,
+  "description": "Les tests dans un vrai navigateur (npm run test:navigateur) : leur seule dépendance, à part, pour n'alourdir ni le site ni son installateur.",
+  "type": "module",
+  "dependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

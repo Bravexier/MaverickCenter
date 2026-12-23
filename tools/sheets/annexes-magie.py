@@ -46,7 +46,7 @@ quatre cellules commentées sont : Sommaire!A1 (26 fils orphelins, onglet non pu
 compteurs, onglet ignoré), Mode Hyper (Magie)!M43 (fil résolu sur l'effet de « Vide + Nécromancie », onglet ignoré depuis la décision
 R184 (9)). Les pages sont donc inchangées par ce mécanisme. Une note d'un onglet ignoré dont la base garde les données (« Mode Hyper (Magie) »,
 « Mode Hyper ») est relevée par le rapprochement du classeur (tools/sources/rapprocher.mjs : « Note ou commentaire du classeur absent de
-note_cellule »), pas par ce script.
+la base »), pas par ce script.
 
 Option --verifier : n'écrit rien. Relit les dumps, recalcule les notes attendues directement dans le JSON brut (sans le code de
 rendu), les cherche dans les pages écrites (texte déséchappé, une occurrence par note, aucune de plus), compare chaque page à ce
@@ -77,7 +77,7 @@ Sources (classeurs Google, copies du Drive du propriétaire, migration 0014) et 
     - onglet « Statistiques » : IGNORÉ (décision R86 du propriétaire, 2026-10-15 : « tu peux ignorer l'onglet "Statistiques"
         c'est des données mise à la main il y a longtemps »). Ni ses compteurs ni son tableau « Résistance Faiblesse » (les
         résistances et faiblesses des couples de deux magies, au plus quatre magies par palier) ne sont lus : depuis la
-        décision R85, celles d'un couple se calculent depuis les listes de chaque magie (vue v_resistance_combinaison de
+        décision R85, celles d'un couple se calculent depuis les listes de chaque magie (ancienne vue v_resistance_combinaison, retirée à la 0186 de
         data/schema.sql, migration 0049, qui a retiré la page guide/statistiques-resistance-faiblesse que ce script en tirait).
         Une note ou un fil de commentaires de l'onglet n'arrête rien : il est compté et annoncé.
 
@@ -129,7 +129,7 @@ ONGLETS_D_UN_AUTRE_EXTRACTEUR = ("Fongoïde", "Gémidien", "Porte-étendard", "B
 
 # Onglets ignorés par décision du propriétaire, par classeur : rien n'en est lu ; leurs notes et leurs fils de commentaires n'arrêtent rien, ils sont
 # comptés et annoncés. « Statistiques » (décision R86) : des compteurs et le tableau « Résistance Faiblesse » des couples de magies, écrits à la main il
-# y a longtemps ; les résistances d'un couple se calculent depuis les listes de chaque magie (décision R85, vue v_resistance_combinaison).
+# y a longtemps ; les résistances d'un couple se calculent depuis les listes de chaque magie (décision R85, ancienne vue v_resistance_combinaison, retirée à la 0186).
 # « Mode Hyper (Magie) » (décision R184 (9)) : onglet masqué, une règle obsolète ; sa page guide/mode-hyper-magie est supprimée (la page seule : ses
 # effets restent dans mode_hyper_effet, version 'magie_masque', que ce script n'écrit pas : elle se met à jour par le rapprochement des classeurs).
 # « Mode Hyper » de « Mode hyper et co » (décision R187) : sa page guide/liste-des-effets-mode-hyper, un doublon de guide/le-mode-hyper, est supprimée (la
@@ -437,7 +437,7 @@ def same_letters(a, b):
 # table `etat` (que visent les liens : lib/magies-db.mjs#ancreDeLEtat). Aucun outil ne fabrique ces ids (ils viennent de la construction initiale
 # de la base) : la table est donc écrite ici, à la main, par nom tel que la cellule « Nom » de l'onglet l'écrit (one_line), et l'ancre n'est jamais
 # recalculée du nom (un nom corrigé ou renommé ne change pas l'id). « aggripe » et « folle-de-guerre » reprennent les fautes des ids : voulu.
-# Un nom absent de la table arrête le script (une ancre ne s'invente pas : la prendre dans l'id de la ligne `etat`, data/rows/etat.sql).
+# Un nom absent de la table arrête le script (une ancre ne s'invente pas : la prendre dans l'id de la ligne `etat` de l'extrait).
 ANCRES_DES_ETATS = {
     "Aveuglement": "aveuglement",
     "Brûlure": "brulure",

@@ -8,9 +8,11 @@
 import assert from 'node:assert/strict';
 import { copyFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
+import { rafraichirLesCorpsDerives } from './aide-corps-derives.mjs';
 import { creerJournalDuService } from '../serveur/journal-du-service.mjs';
 import { FERMEE_EN_PRODUCTION, LIMITE_MAX, TABLES_JAMAIS_SERVIES, TRADUCTIONS } from '../serveur/ressources.mjs';
 import { demarrerService } from '../serveur/service.mjs';
@@ -18,9 +20,11 @@ import { cheminBase } from '../src/lib/donnees.mjs';
 import { ENTITES, TABLES } from '../src/lib/edition-modele.mjs';
 import { ficheVide, TABLES_FICHES } from '../src/lib/fiche-format.mjs';
 import { emplacements } from '../src/lib/monstre-champs.mjs';
-import { capacitesDe, MODULES, RESSOURCES, segmentDeCle, tablesDe } from '../src/lib/ressources.mjs';
+import { capacitesDe, COLONNES_CALCULEES, COLONNES_VIRTUELLES_SERVIES, MODULES, RESSOURCES, segmentDeCle, tablesDe } from '../src/lib/ressources.mjs';
 import { normalize } from '../src/lib/text.mjs';
+import { poserUneArmeElementaire } from './aide-armes-elementaires.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { ecrireUneTrace, retirerUnLot } from './aide-historique.mjs';
 import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
 import { operationsDe, requeteDe } from './aide-openapi.mjs';
 
@@ -28,11 +32,19 @@ import { operationsDe, requeteDe } from './aide-openapi.mjs';
 const IMAGES = JSON.parse(readFileSync(new URL('./fixtures/portraits.json', import.meta.url), 'utf8'));
 
 const racine = dossierTemporaire('api-v1');
-const REGLES = cheminBase({ sansExemples: false });
+// l'extrait migré par ouvrirBase peut porter des corps d'avant une migration (0166) ; en service R348 les rattrape après l'installation ;
+// la copie des règles est rafraîchie ici par l'aide de test (aide-corps-derives.mjs) : un PATCH sans changement ne dépose alors aucun lot
+const REGLES = join(racine, 'regles.db');
+copyFileSync(cheminBase({ sansExemples: false }), REGLES);
+{
+  const copie = new DatabaseSync(REGLES);
+  rafraichirLesCorpsDerives(copie);
+  copie.close();
+}
 const { chemin } = preparerBaseVivante({ regles: REGLES, dossier: join(racine, 'db') });
 const db = ouvrirBaseVivante(chemin);
 const journal = [];
-const service = { base: () => db, etat: () => ({ service: 'essai', version: '0.0.0-essai' }), journal: (l, o) => journal.push({ l, o }), edition: true };
+const service = { base: () => db, etat: () => ({ service: 'essai', version: '0.0.0-essai' }), journal: (l, o) => journal.push({ l, o }), edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } };
 const JSON_ = { 'content-type': 'application/json' };
 const appel = (methode, chemin_, corps, entetes = {}, s = service) =>
   traiter({ methode, chemin: chemin_, entetes: { ...JSON_, ...entetes }, corps: corps === undefined ? undefined : typeof corps === 'string' ? corps : JSON.stringify(corps) }, s);
@@ -76,7 +88,10 @@ test('catalogue : chaque ressource du registre, ses capacités, ses colonnes (mo
     const registre = RESSOURCES.find((x) => x.cle === r.cle);
     assert.deepEqual(r.capacites, capacitesDe(registre), r.cle);
     assert.equal(r.adresse, `/api/v1/${r.cle}/`);
-    const colonnes = lignes(`PRAGMA table_info("${r.table}")`).map((x) => x.name);
+    const lue = r.table; // (v_page_entite est une vue : PRAGMA table_info la lit, 0157/0159)
+    const colonnes = lignes(`PRAGMA table_info("${lue}")`).map((x) => x.name);
+    // les colonnes que la base ne stocke plus et que l'API calcule (COLONNES_CALCULEES : migrations 0150 et 0151), après celles de la table
+    colonnes.push(...Object.keys({ ...COLONNES_CALCULEES[r.table], ...COLONNES_VIRTUELLES_SERVIES[r.table] }).filter((x) => !colonnes.includes(x))); // 0168 : et les textes de départ d'une classe, virtuels (lus sur la vue)
     // puis les champs lus sur l'élément de la ligne (migration 0136 : le nom, l'adresse… d'un mot-clé, `champsDeLElement` du registre)
     colonnes.push(...(registre.champsDeLElement?.champs ?? []).filter((x) => !colonnes.includes(x)));
     assert.deepEqual(r.colonnes.map((x) => x.nom), colonnes, `${r.cle} : colonnes`);
@@ -87,7 +102,7 @@ test('catalogue : chaque ressource du registre, ses capacités, ses colonnes (mo
       assert.equal(x.modifiable, attendu, `${r.cle}.${x.nom} : modifiable`);
     }
     const condition = Object.entries(registre.condition ?? {});
-    const toutes = lignes(`SELECT * FROM "${r.table}"`).filter((l) => condition.every(([col, v]) => (Array.isArray(v) ? v.includes(l[col]) : !v.sauf.includes(l[col]))));
+    const toutes = lignes(`SELECT * FROM "${lue}"`).filter((l) => condition.every(([col, v]) => (Array.isArray(v) ? v.includes(l[col]) : !v.sauf.includes(l[col]))));
     assert.equal(r.lignes, toutes.length, `${r.cle} : nombre de lignes`);
     if (r.capacites.creer && registre.ecriture?.creer) assert.deepEqual(r.creation.champs.map((x) => x.nom), Object.keys(ENTITES[registre.ecriture.creer].champs), r.cle);
     else if (r.capacites.creer) assert.deepEqual(r.creation.champs.map((x) => x.nom), Object.keys(TRADUCTIONS[registre.operations.POST].POST.champs), r.cle);
@@ -166,13 +181,13 @@ test('description OpenAPI 3.1 : chaque ressource a ses chemins, chaque méthode 
     }
   }
   for (const c of ['/etat/', '/maintenance/', '/maintenance/lever/', '/personnages/', '/personnages/{id}/', '/personnages/{id}/portrait/', '/edition/', '/edition/en-attente/',
-    '/edition/journal/', '/mise-a-jour/', '/mise-a-jour/lots/{lot}/', '/mise-a-jour/conflits/', '/debug/journal/', '/metriques/page/', '/classeur/', '/tipeee/', '/v1/',
+    '/mise-a-jour/', '/mise-a-jour/lots/{lot}/', '/debug/journal/', '/metriques/page/', '/classeur/', '/tipeee/', '/v1/',
     '/v1/openapi.json']) {
     assert.ok(spec.paths[c], c);
     assert.equal(spec.paths[c][Object.keys(spec.paths[c]).find((m) => m !== 'parameters')].tags[0], 'Service', c);
   }
-  // les lots en conflit : la lecture (GET) et la résolution (POST) ; le texte de Tipeee en lecture seule
-  assert.deepEqual(methodes('/mise-a-jour/conflits/'), ['get', 'post']);
+  // plus de lots en conflit ni de journal à rapatrier (lot 12) ; le texte de Tipeee en lecture seule
+  assert.ok(!spec.paths['/mise-a-jour/conflits/'] && !spec.paths['/edition/journal/']);
   assert.deepEqual(methodes('/tipeee/'), ['get']);
   // l'exemple d'une clé est une ligne qui existe (valeurs brutes jointes par « , »), posé sur le GET et le PATCH seulement ; l'exemple d'une
   // modification ne change rien
@@ -228,7 +243,11 @@ test('les exemples de la description servent tels quels (un client qui les enver
     const entetes = Object.fromEntries(Object.entries(r.entetes).map(([k, v]) => [k.toLowerCase(), v]));
     const reponse = traiter({ methode: r.methode, chemin: u.pathname, recherche: u.search, entetes, corps: r.corps ?? undefined }, service);
     assert.equal(reponse.statut, 200, `${op.id} ${r.url} : ${JSON.stringify(reponse.corps).slice(0, 300)}`);
-    if (op.methode === 'PATCH') assert.equal(reponse.corps.lot, null, `${op.id} : l’exemple ne change rien`);
+    if (op.methode === 'PATCH') {
+      // l'exemple ne change rien : aucun lot, ou un lot sans ligne (la copie des règles a ses corps dérivés à jour : aide-corps-derives.mjs)
+      const ecrites = reponse.corps.lot === null ? [] : db.prepare('SELECT table_nom, cle FROM modification WHERE lot_id = ?').all(reponse.corps.lot);
+      assert.deepEqual(ecrites, [], `${op.id} : l’exemple ne change rien`);
+    }
     else lectures += 1;
   }
   assert.ok(lectures > RESSOURCES.length * 2, `${lectures} lectures`);
@@ -367,28 +386,34 @@ test('condition d’une table partagée : une liste ne montre que ses lignes, un
   assert.equal(ok(appel('GET', `/api/v1/pages-du-guide/${seg(guide.id)}/`)).element.id, guide.id);
 });
 
-test('dérivée restreinte (décision R167, migration 0081) : une amélioration d’arme montre les deux lignes TOTAL de son tableau (coût matériel, coût élémentaire) ; les types d’armes élémentaires et leurs compétences au choix, en lecture seule', () => {
+test('R167, R380 : une amélioration d’arme porte le coût élémentaire sur sa ligne ; le total d’un tableau n’est plus une ligne (amelioration_total retirée) : les cibles d’amélioration le calculent ; les types d’armes élémentaires et leurs compétences au choix, en lecture seule', () => {
   const amelioration = ligne("SELECT * FROM amelioration_equipement WHERE cible = 'arme' ORDER BY niveau LIMIT 1");
   const d = ok(appel('GET', `/api/v1/ameliorations-d-arme/${seg(amelioration.id)}/`));
-  assert.deepEqual(d.element, amelioration);
+  // la page d'un niveau est celle de sa cible (0155) : la réponse garde `page_id`, calculé
+  assert.deepEqual(d.element, { ...amelioration, page_id: ligne('SELECT page_id FROM amelioration_cible WHERE id = ?', amelioration.cible).page_id });
   assert.ok(d.element.cout_elementaire_brut, 'le coût élémentaire sur la même ligne');
-  assert.deepEqual(d.derivees.amelioration_total.map((t) => t.cible), ['arme', 'arme_elementaire']);
-  assert.deepEqual(d.derivees.amelioration_total.map((t) => t.total_brut), ['arme', 'arme_elementaire'].map((c) => ligne('SELECT total_brut FROM amelioration_total WHERE cible = ?', c).total_brut));
-  // une amélioration d'armure élémentaire ne montre que la sienne ; plus aucune d'arme élémentaire dans « autres-ameliorations »
+  assert.equal(d.derivees.amelioration_total, undefined, 'plus de ligne TOTAL écrite');
+  // les cibles : leur page et leur total calculé des niveaux (v_amelioration_total), en lecture seule
+  const cibles = ok(appel('GET', '/api/v1/cibles-d-amelioration/?limite=100'));
+  assert.deepEqual(cibles.elements.map((c) => c.id), lignes('SELECT id FROM amelioration_cible ORDER BY ordre').map((c) => c.id));
+  for (const c of cibles.elements) {
+    const somme = ligne('SELECT * FROM v_amelioration_total WHERE cible = ?', c.id);
+    assert.deepEqual([c.niveaux, c.cout_ro, c.cout_materiaux, c.pieces_elementaires], [somme.niveaux, somme.cout_ro, somme.cout_materiaux, somme.pieces_elementaires], c.id);
+  }
+  assert.equal(appel('PATCH', `/api/v1/cibles-d-amelioration/${seg(cibles.elements[0].id)}/`, { ordre: 9 }, { 'if-match': '"x"' }).statut, 405);
+  // une amélioration d'armure élémentaire : en lecture seule, dans « autres-ameliorations » (plus aucune d'arme élémentaire)
   const autres = ok(appel('GET', '/api/v1/autres-ameliorations/?limite=100'));
   assert.ok(autres.total > 0 && autres.elements.every((x) => x.cible === 'armure_elementaire'));
-  const armure = ok(appel('GET', `/api/v1/autres-ameliorations/${seg(autres.elements[0].id)}/`));
-  assert.deepEqual(armure.derivees.amelioration_total.map((t) => t.cible), ['armure_elementaire']);
-  // les types d'armes élémentaires et leurs compétences (sous-ressource), en lecture seule
-  const types = ok(appel('GET', '/api/v1/types-d-armes-elementaires/?limite=100'));
-  assert.equal(types.total, ligne('SELECT count(*) AS n FROM arme_elementaire_type').n);
-  const arc = ok(appel('GET', `/api/v1/types-d-armes-elementaires/${seg('arc')}/`));
-  assert.deepEqual(arc.enfants.competences.map((c) => c.competence_id).sort(), lignes("SELECT competence_id FROM arme_elementaire_type_competence WHERE type_id = 'arc'").map((c) => c.competence_id).sort());
-  assert.equal(appel('PATCH', `/api/v1/types-d-armes-elementaires/${seg('arc')}/`, { mention: 'essai' }, { 'if-match': `"${arc.version}"` }).statut, 405);
-  // ses types de dégâts physiques (R167, sous-ressource) ; la Bombe, au choix
-  const bombe = ok(appel('GET', `/api/v1/types-d-armes-elementaires/${seg('bombe')}/`));
-  assert.equal(bombe.element.type_degats_au_choix, 1);
-  assert.deepEqual(bombe.enfants['types-de-degats'].map((d) => d.type_degats).sort(), lignes("SELECT type_degats FROM arme_elementaire_type_degats WHERE type_id = 'bombe'").map((d) => d.type_degats).sort());
+  // les armes élémentaires (R401 : les 42 du tableau, absentes de l'état d'import : une arme d'essai posée) et leurs types de dégâts (sous-ressource), en lecture seule
+  const posee = poserUneArmeElementaire(db, { arme_id: ligne('SELECT id FROM arme ORDER BY id LIMIT 1').id, magie_id: ligne("SELECT id FROM magie WHERE id <> 'magies/potentiel-illimite' ORDER BY ordre LIMIT 1").id,
+    types: ['estoc', 'taille'] });
+  const armes = ok(appel('GET', '/api/v1/armes-elementaires/?limite=100'));
+  assert.equal(armes.total, ligne('SELECT count(*) AS n FROM arme_elementaire').n);
+  assert.equal(ok(appel('GET', `/api/v1/armes-elementaires/${seg(posee.id)}/`)).element.arme_id, posee.arme_id);
+  const elementaire = ok(appel('GET', `/api/v1/armes-elementaires/${seg(posee.id)}/`));
+  assert.deepEqual(elementaire.enfants['types-de-degats'].map((d) => d.type_degats).sort(), lignes('SELECT type_degats FROM arme_elementaire_degats WHERE arme_elementaire_id = ?', posee.id).map((d) => d.type_degats).sort());
+  assert.equal(appel('PATCH', `/api/v1/armes-elementaires/${seg(posee.id)}/`, { nom: 'essai' }, { 'if-match': `"${elementaire.version}"` }).statut, 405);
+  assert.equal(appel('GET', '/api/v1/types-d-armes-elementaires/').statut, 404, 'R401 : plus de type d’arme élémentaire');
 });
 
 test('détail : toutes les colonnes, extensions, enfants et dérivées ; ETag et 304 ; 404 sur une clé inconnue ou illisible', () => {
@@ -404,10 +429,13 @@ test('détail : toutes les colonnes, extensions, enfants et dérivées ; ETag et
   const nonModifie = appel('GET', `/api/v1/metiers/${seg(metier.id)}/`, undefined, { 'if-none-match': `"autre", W/"${d.version}"` });
   assert.deepEqual([nonModifie.statut, nonModifie.corps, nonModifie.entetes.ETag], [304, null, `"${d.version}"`]);
   assert.equal(appel('GET', `/api/v1/metiers/${seg(metier.id)}/`, undefined, { 'if-none-match': '"autre"' }).statut, 200);
-  // extensions : la race et son onglet ; enfants : ses dons raciaux (chacun avec sa clé et son adresse)
+  // la race porte son onglet (0163 : plus d'extension) ; enfants : ses dons raciaux (chacun avec sa clé et son adresse)
   const race = ligne('SELECT * FROM race WHERE id IN (SELECT race_id FROM race_don) ORDER BY ordre LIMIT 1');
   const dr = ok(appel('GET', `/api/v1/races/${seg(race.id)}/`));
-  assert.deepEqual(dr.extensions.race_onglet, ligne('SELECT * FROM race_onglet WHERE race_id = ?', race.id));
+  assert.ok(!('race_onglet' in (dr.extensions ?? {})), 'l’extension de l’onglet est retirée');
+  for (const c of ['onglet', 'description_generale', 'histoire', 'sante_depart', 'chakra_depart', 'vitesse_sol', 'don_base']) assert.deepEqual(dr.element[c], race[c], `race.${c}`);
+  // les copies retirées de la fiche restent rendues, calculées : race.sante est la santé de départ, race.vitesse_terre la vitesse au sol
+  assert.deepEqual([dr.element.sante, dr.element.vitesse_terre], [race.sante_depart, race.vitesse_sol]);
   const dons = lignes('SELECT * FROM race_don WHERE race_id = ? ORDER BY rang', race.id);
   assert.deepEqual(dr.enfants.dons.map((x) => x.id), dons.map((x) => x.id));
   assert.equal(dr.enfants.dons[0].adresse, `/api/v1/races/${seg(race.id)}/dons/${seg(dons[0].id)}/`);
@@ -415,7 +443,9 @@ test('détail : toutes les colonnes, extensions, enfants et dérivées ; ETag et
   const caseDuTableau = ligne('SELECT * FROM race_don_tableau_cellule ORDER BY race_id, ligne, colonne LIMIT 1');
   if (caseDuTableau) {
     const dc = ok(appel('GET', `/api/v1/races/${seg(caseDuTableau.race_id)}/cases-du-tableau-de-dons/${caseDuTableau.ligne},${caseDuTableau.colonne}/`));
-    assert.deepEqual(dc.element, caseDuTableau);
+    // la lecture passe par la vue v_race_don_tableau_cellule (0166) : sans la provenance (retirée à la 1.0), avec `derivee` (1 : case lue sur l'ethnie, 0 : stockée)
+    const { origine, source_ref: sourceRef, ...stockee } = caseDuTableau;
+    assert.deepEqual(dc.element, { ...stockee, derivee: 0 });
     assert.equal(dc.cle, `${caseDuTableau.ligne},${caseDuTableau.colonne}`);
   }
   const relation = ligne('SELECT * FROM relation_peuple LIMIT 1');
@@ -468,11 +498,47 @@ test('sous-ressources : liste paginée sous un parent, une ligne ; une ligne d�
   assert.equal(ok(appel('GET', `/api/v1/races/${seg(a)}/dons/?forme=pas-une-forme`)).total, 0);
 });
 
+test('historique (0180) : un lot par ligne (en-tête sans valeur doublée), ses lignes sous historique/<lot>/modifications/<rang>, en lecture seule', () => {
+  const lot = 'essai-api-historique-0180';
+  const ligneDe = (rang, apres) => ({ lot, rang, faitLe: '2026-12-02T09:00:00Z', resume: 'Essai REST', table: 'metier', cle: { id: `essai-${rang}` }, operation: 'inserer', apres });
+  ecrireUneTrace(db, ligneDe(1, { id: 'essai-1', nom: 'Un' }));
+  ecrireUneTrace(db, ligneDe(2, { id: 'essai-2', nom: 'Deux' }));
+  try {
+    // la liste : un lot par ligne, avec son en-tête ; ses lignes ne la gonflent pas
+    const liste = ok(appel('GET', `/api/v1/historique/?q=${encodeURIComponent('Essai REST')}`));
+    assert.equal(liste.total, 1);
+    const [l] = liste.elements;
+    assert.deepEqual([l.lot_id, l.nature, l.version, l.fait_le, l.resume], [lot, 'saisie', null, '2026-12-02T09:00:00Z', 'Essai REST']);
+    assert.ok(!('table_nom' in l) && !('rang' in l), 'les lignes de table sont dans modifications, pas dans l’en-tête');
+    // le détail : l'en-tête et, en enfants, les lignes dans l'ordre du lot
+    const d = ok(appel('GET', `/api/v1/historique/${seg(lot)}/`));
+    assert.equal(d.element.lot_id, lot);
+    assert.deepEqual(d.enfants.modifications.map((m) => m.rang), [1, 2]);
+    // la sous-ressource : la liste du lot, puis une ligne par son rang (la clé est le rang seul sous le lot)
+    const modifs = ok(appel('GET', `/api/v1/historique/${seg(lot)}/modifications/`));
+    assert.deepEqual([modifs.ressource, modifs.enfant, modifs.total], ['historique', 'modifications', 2]);
+    const m2 = ok(appel('GET', `/api/v1/historique/${seg(lot)}/modifications/2/`));
+    assert.deepEqual([m2.element.lot_id, m2.element.rang, m2.element.table_nom, m2.element.operation], [lot, 2, 'metier', 'inserer']);
+    assert.deepEqual(JSON.parse(m2.element.apres), { id: 'essai-2', nom: 'Deux' });
+    // une ligne d'un autre lot, une ligne absente, un lot inconnu : introuvables
+    assert.equal(appel('GET', `/api/v1/historique/${seg(lot)}/modifications/3/`).statut, 404);
+    assert.equal(appel('GET', '/api/v1/historique/pas-un-lot/modifications/').statut, 404);
+    // lecture seule : ni création, ni modification, ni suppression, ni de l'en-tête ni d'une ligne
+    for (const [methode, chemin_] of [['POST', '/api/v1/historique/'], ['PATCH', `/api/v1/historique/${seg(lot)}/`], ['DELETE', `/api/v1/historique/${seg(lot)}/`],
+      ['POST', `/api/v1/historique/${seg(lot)}/modifications/`], ['PATCH', `/api/v1/historique/${seg(lot)}/modifications/1/`], ['DELETE', `/api/v1/historique/${seg(lot)}/modifications/1/`]]) {
+      assert.equal(appel(methode, chemin_, {}).statut, 405, `${methode} ${chemin_}`);
+    }
+    assert.equal(ligne('SELECT count(*) AS n FROM historique_modification WHERE lot_id = ?', lot).n, 2, 'rien n’a été écrit ni retiré');
+  } finally {
+    retirerUnLot(db, lot);
+  }
+});
+
 test('405 et Allow exacts : lecture seule, pas de création, pas de suppression, PUT', () => {
-  const lecture = appel('POST', '/api/v1/caracteristiques/', {});
+  const lecture = appel('POST', '/api/v1/types-de-page/', {});
   assert.deepEqual([lecture.statut, lecture.entetes.Allow], [405, 'GET']);
   assert.match(lecture.corps.erreur, /pas de création par l’API/);
-  const patch = appel('PATCH', '/api/v1/caracteristiques/force/', { nom: 'x' });
+  const patch = appel('PATCH', '/api/v1/types-de-page/bestiaire/', { libelle: 'x' });
   assert.deepEqual([patch.statut, patch.entetes.Allow], [405, 'GET']);
   assert.match(patch.corps.erreur, /pas de modification par l’API/);
   const pages = appel('PATCH', '/api/v1/pages/x/', {});
@@ -597,7 +663,7 @@ test('opérations du lot : une race créée par l’API reçoit ses magies inné
   const peuple = ligne('SELECT * FROM peuple WHERE race_id = ?', race.element.id);
   assert.equal(peuple?.nom, race.element.nom);
   assert.equal(ligne('SELECT echelle_id FROM relation_peuple WHERE ligne_peuple_id = ? AND colonne_peuple_id = ?', peuple.id, peuple.id)?.echelle_id, 'meme-peuple');
-  const magie = ligne('SELECT id FROM magie ORDER BY ordre LIMIT 1').id;
+  const magie = ligne("SELECT id FROM magie WHERE id <> 'magies/potentiel-illimite' ORDER BY ordre LIMIT 1").id;
   const caseDeLaMatrice = `${race.adresse}acces-aux-magies/${seg(magie)}/`;
   assert.equal(ok(appel('GET', caseDeLaMatrice)).element.accessible, 0);
   const p = ok(appel('PATCH', caseDeLaMatrice, { accessible: 1 }));
@@ -607,39 +673,31 @@ test('opérations du lot : une race créée par l’API reçoit ses magies inné
   assert.equal(ok(appel('PATCH', caseDeLaMatrice, { accessible: 1 })).lot, null, 'rien ne change : pas de lot');
   assert.equal(appel('PATCH', caseDeLaMatrice, { accessible: 2 }).statut, 400);
   assert.equal(appel('PATCH', caseDeLaMatrice, { valeur_brut: '1' }).statut, 400, 'seul « accessible »');
-  // la liste de l'onglet ne s'ouvre pas pour elle : la matrice fait foi (R8)
-  const refus = appel('POST', `${race.adresse}magies-innees-de-l-onglet/`, { magie_id: magie });
-  assert.equal(refus.statut, 409);
-  assert.match(refus.corps.erreur, /acces-aux-magies/);
+  // la sous-ressource de la liste de l'onglet est retirée (0162) : la liste est la colonne `rang_onglet` de la case de la matrice
+  assert.equal(appel('POST', `${race.adresse}magies-innees-de-l-onglet/`, { magie_id: magie }).statut, 404);
+  assert.equal(ok(appel('GET', caseDeLaMatrice)).element.rang_onglet, null, 'une race sans liste : aucune case n’a de rang');
   // décision R210 : une race a forcément des magies innées possibles ; retirer sa seule magie accessible est refusé (400), rien ne change
-  const matriceAvant = lignes('SELECT magie_id, accessible, valeur_brut FROM race_magie WHERE race_id = ? ORDER BY magie_id', race.element.id);
+  const matriceAvant = lignes('SELECT magie_id, accessible FROM race_magie WHERE race_id = ? ORDER BY magie_id', race.element.id);
   const vide = appel('PATCH', caseDeLaMatrice, { accessible: 0 });
   assert.equal(vide.statut, 400, JSON.stringify(vide.corps));
   assert.match(vide.corps.erreur, /au moins une magie innée/);
-  assert.deepEqual(lignes('SELECT magie_id, accessible, valeur_brut FROM race_magie WHERE race_id = ? ORDER BY magie_id', race.element.id), matriceAvant, 'rien d’écrit');
+  assert.deepEqual(lignes('SELECT magie_id, accessible FROM race_magie WHERE race_id = ? ORDER BY magie_id', race.element.id), matriceAvant, 'rien d’écrit');
   // avec une autre magie accessible, la première se retire
   const seconde = ligne('SELECT id FROM magie WHERE id <> ? ORDER BY ordre LIMIT 1', magie).id;
   ok(appel('PATCH', `${race.adresse}acces-aux-magies/${seg(seconde)}/`, { accessible: 1 }));
   ok(appel('PATCH', caseDeLaMatrice, { accessible: 0 }));
   assert.equal(ligne('SELECT accessible FROM race_magie WHERE race_id = ? AND magie_id = ?', race.element.id, magie).accessible, 0);
 
-  // une race dont l'onglet limite ses magies innées (R11) : une magie s'ajoute à la liste puis s'en retire ; la matrice refuse
-  const raceOnglet = ligne('SELECT race_id FROM race_magie_onglet GROUP BY race_id ORDER BY race_id LIMIT 1').race_id;
-  const avant = lignes('SELECT magie_id FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', raceOnglet).map((x) => x.magie_id);
-  const autre = ligne(`SELECT id FROM magie WHERE id NOT IN (${avant.map(() => '?').join(',')}) ORDER BY ordre LIMIT 1`, ...avant).id;
-  const liste = `/api/v1/races/${seg(raceOnglet)}/magies-innees-de-l-onglet/`;
-  const ajout = appel('POST', liste, { magie_id: autre });
-  ok(ajout, 201);
-  assert.equal(ajout.entetes.Location, `${liste}${seg(autre)}/`);
-  assert.deepEqual(lignes('SELECT magie_id FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', raceOnglet).map((x) => x.magie_id), [...avant, autre]);
-  assert.equal(appel('POST', liste, { magie_id: autre }).statut, 409, 'déjà dans la liste');
-  assert.equal(appel('PATCH', `/api/v1/races/${seg(raceOnglet)}/acces-aux-magies/${seg(autre)}/`, { accessible: 1 }).statut, 409, 'l’onglet limite : la matrice refuse');
-  ok(appel('DELETE', ajout.entetes.Location));
-  assert.deepEqual(lignes('SELECT magie_id FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', raceOnglet).map((x) => x.magie_id), avant);
-  // ni modification d'une ligne de la liste : la raison dit comment elle s'écrit
-  const patch = appel('PATCH', `${liste}${seg(avant[0])}/`, { rang: 9 });
-  assert.equal(patch.statut, 405);
-  assert.match(patch.corps.erreur, /POST par l’opération « magies_innees » du lot/);
+  // une race dont l'onglet limite ses magies innées (R11) : la liste se lit sur la matrice (`rang_onglet`), la matrice refuse d'y toucher
+  const raceOnglet = ligne('SELECT race_id FROM race_magie WHERE rang_onglet IS NOT NULL GROUP BY race_id ORDER BY race_id LIMIT 1').race_id;
+  const avant = lignes('SELECT magie_id FROM race_magie WHERE race_id = ? AND rang_onglet IS NOT NULL ORDER BY rang_onglet', raceOnglet).map((x) => x.magie_id);
+  const caseDeLaListe = `/api/v1/races/${seg(raceOnglet)}/acces-aux-magies/${seg(avant[0])}/`;
+  assert.equal(ok(appel('GET', caseDeLaListe)).element.rang_onglet, 1);
+  const refusee = appel('PATCH', caseDeLaListe, { accessible: 0 });
+  assert.equal(refusee.statut, 409);
+  assert.match(refusee.corps.erreur, /limite ses magies innées/);
+  assert.deepEqual(lignes('SELECT magie_id FROM race_magie WHERE race_id = ? AND rang_onglet IS NOT NULL ORDER BY rang_onglet', raceOnglet).map((x) => x.magie_id), avant, 'rien d’écrit');
+  assert.equal(appel('POST', `/api/v1/races/${seg(raceOnglet)}/magies-innees-de-l-onglet/`, { magie_id: avant[0] }).statut, 404);
 });
 
 test('opérations du lot : une case de la matrice des relations change de niveau, se retire et se repose ; la case « Même peuple » ne change pas', () => {
@@ -668,7 +726,7 @@ test('opérations du lot : une case de la matrice des relations change de niveau
 });
 
 test('opérations du lot : une valeur propre d’une capacité de monstre (R69) se modifie, revient à la valeur commune (retirée), se repose ; les catégories d’un événement se posent et se retirent', () => {
-  const premiere = () => ligne('SELECT * FROM monstre_capacite_valeur ORDER BY monstre_id, rang, numero LIMIT 1');
+  const premiere = () => ligne('SELECT v.*, c.monstre_id, c.rang FROM monstre_capacite_valeur v JOIN monstre_capacite c ON c.id = v.capacite_id ORDER BY c.monstre_id, c.rang, v.numero LIMIT 1');
   if (!premiere()) {
     // le site de dev a pu retirer toutes les valeurs propres (capacité ou description commune changée) : l'API en pose une, sur le premier emplacement
     const place = lignes('SELECT mc.monstre_id, mc.rang, c.description FROM monstre_capacite mc JOIN monstre_capacite_commune c ON c.id = mc.capacite_commune_id ORDER BY mc.monstre_id, mc.rang')
@@ -677,11 +735,12 @@ test('opérations du lot : une valeur propre d’une capacité de monstre (R69) 
   }
   const v = premiere();
   const valeurs = `/api/v1/monstres/${seg(v.monstre_id)}/valeurs-de-capacites/`;
-  const adresse = `${valeurs}${v.rang},${v.numero}/`;
+  // migration 0154 : l'adresse d'une valeur est « <id de la capacité encodé>,<numéro> »
+  const adresse = `${valeurs}${seg(v.capacite_id)},${v.numero}/`;
   assert.equal(ok(appel('PATCH', adresse, { valeur: v.valeur + 1 })).element.valeur, v.valeur + 1);
   const commune = appel('PATCH', adresse, { valeur: null });
   assert.deepEqual([commune.statut, commune.corps.element, Boolean(commune.corps.lot)], [200, null, true], 'null : la carte suit de nouveau la valeur commune');
-  assert.equal(ligne('SELECT 1 FROM monstre_capacite_valeur WHERE monstre_id = ? AND rang = ? AND numero = ?', v.monstre_id, v.rang, v.numero), null);
+  assert.equal(ligne('SELECT 1 FROM monstre_capacite_valeur WHERE capacite_id = ? AND numero = ?', v.capacite_id, v.numero), null);
   assert.equal(appel('GET', adresse).statut, 404);
   const repose = appel('POST', valeurs, { rang: v.rang, numero: v.numero, valeur: v.valeur });
   ok(repose, 201);
@@ -690,7 +749,10 @@ test('opérations du lot : une valeur propre d’une capacité de monstre (R69) 
   assert.equal(appel('POST', valeurs, { rang: v.rang, numero: 99, valeur: 1 }).statut, 400, 'pas d’emplacement 99');
   ok(appel('DELETE', adresse));
   ok(appel('POST', valeurs, { rang: v.rang, numero: v.numero, valeur: v.valeur }), 201);
-  assert.equal(ligne('SELECT valeur FROM monstre_capacite_valeur WHERE monstre_id = ? AND rang = ? AND numero = ?', v.monstre_id, v.rang, v.numero).valeur, v.valeur);
+  assert.equal(ligne('SELECT valeur FROM monstre_capacite_valeur WHERE capacite_id = ? AND numero = ?', v.capacite_id, v.numero).valeur, v.valeur);
+  // les colonnes calculées gardent la forme de la réponse (COLONNES_CALCULEES) : la carte et le rang de la capacité
+  const servie = ok(appel('GET', adresse)).element;
+  assert.deepEqual([servie.monstre_id, servie.rang, servie.capacite_id], [v.monstre_id, v.rang, v.capacite_id]);
 
   const e = ok(appel('POST', '/api/v1/evenements/', { epoque: 'inconnue', titre: `Événement catégorisé ${Date.now()}`, description: 'Bloc.' }), 201);
   const cat = ok(appel('POST', '/api/v1/categories-de-chronologie/', { libelle: `Catégorie de l’API ${Date.now()}` }), 201);
@@ -802,16 +864,14 @@ test('colonnes figées (registre `colonnesFigees`, `champsFiges`) : ce que la pa
   ok(appel('DELETE', cree.adresse));
 });
 
-test('écritures : tout passe par le journal de l’édition (en attente, journal exporté) et par le journal du service, catégorie edition', () => {
+test('écritures : tout passe par le journal de l’édition (en attente, lot du journal) et par le journal du service, catégorie edition', () => {
   const nom = nomLibre('Métier journalisé', 'metier', 'metiers');
   const cree = ok(appel('POST', '/api/v1/metiers/', { nom }), 201);
   const avant = journal.length;
   const p = ok(appel('PATCH', cree.adresse, { avantage_brut: 'Un avantage d’essai.' }));
   const attente = ok(appel('GET', '/api/edition/en-attente/')).lignes;
   assert.ok(attente.some((l) => l.table === 'metier' && l.cle.id === cree.element.id && l.ligne?.avantage_brut === 'Un avantage d’essai.'));
-  const lots = ok(appel('GET', '/api/edition/journal/')).lots;
-  const lot = lots.find((l) => l.id === p.lot);
-  assert.equal(lot.page_id, 'api/v1/metiers');
+  assert.equal(db.prepare('SELECT page_id FROM modification_lot WHERE id = ?').get(p.lot).page_id, 'api/v1/metiers');
   const notes = journal.slice(avant);
   assert.deepEqual(notes.map((n) => n.o), [{ categorie: 'edition' }]);
   assert.match(notes[0].l, new RegExp(`^api v1 : PATCH ${cree.adresse.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} → lot ${p.lot}`));
@@ -960,21 +1020,20 @@ test('segment de clé : chaque valeur encodée, jointes par « , »', () => {
   assert.equal(segmentDeCle({ a: 'x,y', b: 2 }, ['a', 'b']), 'x%2Cy,2');
 });
 
-test('DELETE d’un métier ou d’une arme qui a des écarts entre sources : ses traces (note_cellule, ecart_source) partent avec lui, dans le journal', () => {
+test('DELETE d’un métier ou d’une arme qui a des écarts entre sources : ses écarts entre sources (ecart_source) partent avec lui, dans le journal', () => {
   const orphelines = () => lignes(`SELECT entite_table, entite_id FROM ecart_source e WHERE (entite_table = 'metier' AND NOT EXISTS (SELECT 1 FROM metier WHERE id = e.entite_id))
-    OR (entite_table = 'arme' AND NOT EXISTS (SELECT 1 FROM arme WHERE id = e.entite_id))
-    UNION ALL SELECT entite_table, entite_id FROM note_cellule n WHERE (entite_table = 'metier' AND NOT EXISTS (SELECT 1 FROM metier WHERE id = n.entite_id))
-    OR (entite_table = 'arme' AND NOT EXISTS (SELECT 1 FROM arme WHERE id = n.entite_id))`);
+    OR (entite_table = 'arme' AND NOT EXISTS (SELECT 1 FROM arme WHERE id = e.entite_id))`);
   assert.deepEqual(orphelines(), []);
   const metier = ligne("SELECT entite_id AS id FROM ecart_source WHERE entite_table = 'metier' ORDER BY entite_id LIMIT 1");
-  const arme = ligne("SELECT entite_id AS id FROM ecart_source WHERE entite_table = 'arme' ORDER BY entite_id LIMIT 1");
+  // une arme de base portée par une arme élémentaire ne se supprime pas (R401) : le site peut en porter, on en prend une qui n'en porte pas
+  const arme = ligne("SELECT entite_id AS id FROM ecart_source WHERE entite_table = 'arme' AND entite_id NOT IN (SELECT arme_id FROM arme_elementaire) ORDER BY entite_id LIMIT 1");
   assert.ok(metier && arme, 'la base a des écarts sur un métier et sur une arme');
   for (const [res, id] of [['metiers', metier.id], ['armes', arme.id]]) {
     const r = ok(appel('DELETE', `/api/v1/${res}/${seg(id)}/`, {}));
     assert.ok(r, `${res} supprimé`);
   }
   assert.deepEqual(orphelines(), [], 'aucune trace orpheline');
-  const notees = lignes("SELECT DISTINCT table_nom FROM modification WHERE table_nom IN ('ecart_source', 'note_cellule') AND operation = 'supprimer'").map((l) => l.table_nom);
+  const notees = lignes("SELECT DISTINCT table_nom FROM modification WHERE table_nom = 'ecart_source' AND operation = 'supprimer'").map((l) => l.table_nom);
   assert.ok(notees.includes('ecart_source'), 'les retraits de traces sont dans le journal (ils voyagent jusqu’à data/rows)');
 });
 

@@ -7,14 +7,21 @@
 //                (`/api/etat/` : les contrôles de santé de l'activation et de la bascule le lisent dans le conteneur, sans la liste des fiches adaptées) et la relève de
 //                la maintenance ;
 //   lecture      une session MJ au moins, OU la clé de lecture (en-tête X-Maverick-Cle ou X-Maverick-Key) : tout le reste de la lecture (prétirés, ce que les
-//                pages lisent pour montrer la base vivante, le journal des modifications, la page Debug et ses tables (fiches, comptes et groupes compris),
-//                l'API /api/v1/ en lecture, les lots en conflit de la page « Mise à jour », les lots de changements déposés) ;
+//                pages lisent pour montrer la base vivante, le journal des modifications,
+//                l'API /api/v1/ en lecture, les lots de changements déposés) ;
+//   copie        une SESSION MJ au moins, jamais une clé : « Copier le prétiré » (R320, R360) ; elle écrit une fiche au compte de la session, rien du contenu ;
+//   sa_fiche     une SESSION de niveau Joueur, MJ ou Créateur, jamais une clé : modifier SA fiche de joueur, régler son « Visible par » et la liste des joueurs à qui elle
+//                est montrée (R430, qui amende R310 (3) et R322 (4) pour ces seules routes, R432). La porte ne juge pas à qui est la fiche : le service exige le propriétaire
+//                (R351 : 403, ou 404 d'une fiche non vue) et refuse toujours un prétiré à un non-Créateur (R355) et une fiche détachée à tous (R313 (2)). La création, la copie
+//                et la suppression d'une fiche ne bougent pas (R430) ; « ranger au compte » (prétiré, fiche détachée : R431) reste `ecriture` ;
 //   proposition  les routes de DÉPÔT : déposer un lot de changements, refaire son essai, « tout recalculer ». Tant que les clés ne posent pas de clé de dépôt
 //                (état sûr, R275 (4)), la porte est la clé de lecture OU une session Créateur, et un dépôt n'écrit que dans `lot_de_changements` (la proposition
 //                et son essai à blanc, sur une copie) : rien du contenu ne change avant le clic (« appliquer », classé `ecriture`). Une fois la clé de dépôt posée
 //                (R291, qui remplace R275 (4)), la porte demande la clé de dépôt OU une session Créateur : la clé de lecture, que détient aussi la CI, ne dépose
 //                plus, et le lot déposé est appliqué aussitôt (serveur/acces.mjs#controler, api.mjs#traiterLots) ;
-//   ecriture     une session Créateur seule : toute écriture (édition, prétirés, /api/v1/, appliquer, refuser ou annuler un lot de changements, ou une seule de
+//   pretire      CRÉER un prétiré (`POST /api/personnages/`, R400, qui amende R355) : une session Créateur OU la clé de dépôt, quand elle est posée (jamais la clé de lecture) ;
+//                ni la modification ni la suppression (classe `ecriture`) ; `?nature=joueur` passe la porte avec la clé mais le service le refuse (aucune session) ;
+//   ecriture     une session Créateur seule : la page Debug et ses tables (R356), toute écriture (édition, prétirés, /api/v1/, appliquer, refuser ou annuler un lot de changements, ou une seule de
 //                ses lignes), « Effectuer la mise à jour », la simulation, lever la maintenance.
 // Une route absente de cette table (inconnue) se classe `ecriture` : fermée par défaut.
 //
@@ -23,7 +30,7 @@
 // Aucune route ouverte ne montre une fiche de joueur, un compte ou un groupe : l'état masque la liste des fiches adaptées (`retraits`) quand l'appelant n'a pas
 // la lecture (api.mjs), et `/api/moi/` ne rend que le profil de la session de l'appelant.
 
-export const CLASSES = Object.freeze(['ouverte', 'lecture', 'proposition', 'ecriture']);
+export const CLASSES = Object.freeze(['ouverte', 'lecture', 'copie', 'sa_fiche', 'proposition', 'pretire', 'ecriture']);
 
 const LECTURE = ['GET'];
 const ECRITURE_V1 = ['POST', 'PUT', 'PATCH', 'DELETE'];
@@ -43,19 +50,35 @@ const TABLE = [
   [LECTURE, /^\/api\/personnages$/, 'lecture'],
   [LECTURE, /^\/api\/personnages\/[^/]+$/, 'lecture'],
   [LECTURE, /^\/api\/personnages\/[^/]+\/portrait$/, 'lecture'],
-  [['POST'], /^\/api\/personnages$/, 'ecriture'], // aussi `?nature=joueur` (R322 : la chaîne de requête est retirée avant le classement) : au site de dev, le Créateur seul
-  [['PUT', 'DELETE'], /^\/api\/personnages\/[^/]+$/, 'ecriture'],
-  // R318 : ranger une fiche à un compte et régler son « Visible par » (écritures : un Créateur à la porte ; le service exige en plus le Créateur pour le transfert,
-  // le propriétaire ou un Créateur pour la visibilité), et la liste des comptes du menu de transfert (la lecture à la porte ; le service exige une session Créateur)
-  [['PUT'], /^\/api\/personnages\/[^/]+\/(proprietaire|visibilite)$/, 'ecriture'],
+  [['POST'], /^\/api\/personnages$/, 'pretire'], // R400 ; aussi `?nature=joueur` (R322 : la chaîne de requête est retirée avant le classement) : le service exige alors une session, au site de dev le Créateur seul
+  [['PUT'], /^\/api\/personnages\/[^/]+$/, 'sa_fiche'], // R430 : le propriétaire modifie sa fiche au site de dev (le service garde R351, R355, R313 (2)) ; un prétiré reste au Créateur
+  [['DELETE'], /^\/api\/personnages\/[^/]+$/, 'ecriture'], // R430 ne touche pas la suppression
+  // R318 : ranger une fiche à un compte (un prétiré, R318 ; une fiche détachée, R431 : écriture, un Créateur à la porte et au service) ;
+  // le « Visible par » (R430 : `sa_fiche`, le service exige le propriétaire, R351) ; la liste des comptes du menu de transfert (la lecture à la porte ; le service exige une session Créateur)
+  [['PUT'], /^\/api\/personnages\/[^/]+\/proprietaire$/, 'ecriture'],
+  [['PUT'], /^\/api\/personnages\/[^/]+\/visibilite$/, 'sa_fiche'],
+  // R432 : les joueurs à qui le propriétaire montre sa fiche, et ceux qu'il peut choisir (les membres de ses groupes) ; le service exige le propriétaire
+  [['GET', 'PUT'], /^\/api\/personnages\/[^/]+\/partage$/, 'sa_fiche'],
   [LECTURE, /^\/api\/utilisateurs$/, 'lecture'],
-  // R320 et R310 (3) : « Copier le prétiré » est faite par un Joueur, un MJ ou un Créateur en production (sans porte : le service exige la session et son niveau, jamais une clé) ;
-  // sur le site de dev, seul le Créateur écrit, copie comprise (le MJ y lit seulement) : la porte la classe `ecriture`, comme toute écriture de fiche
-  [['POST'], /^\/api\/personnages\/[^/]+\/copie$/, 'ecriture'],
+  // la galerie des images, avec les fiches : se lit avec la lecture (le service montre à chacun ce qu'il peut voir, R451) ; son déposant ou le joueur en
+  // change le tag (R448, comme sa fiche) ; la suppression reste à un Créateur (le service l'exige)
+  [LECTURE, /^\/api\/galerie$/, 'lecture'],
+  [LECTURE, /^\/api\/galerie\/[^/]+\/(image|vignette)$/, 'lecture'],
+  // poser une image de la galerie au bestiaire (R457) : la liste des monstres se lit, l'ajout écrit du contenu (un Créateur, jamais une clé)
+  [LECTURE, /^\/api\/galerie\/monstres$/, 'lecture'],
+  [['POST'], /^\/api\/galerie\/[^/]+\/bestiaire$/, 'ecriture'],
+  [['PUT'], /^\/api\/galerie\/[^/]+$/, 'sa_fiche'],
+  [['DELETE'], /^\/api\/galerie\/[^/]+$/, 'ecriture'],
+  // ajouter une image, ou dire qui a fait une image du site sans tag : la classe `pretire` (un Créateur, ou la clé de dépôt : R400, R456)
+  [['POST'], /^\/api\/galerie$/, 'pretire'],
+  // les règles de la page /fiche/ lues dans la base vivante (serveur/regles-de-la-fiche.mjs, R367) : la lecture, comme les fiches que la page ouvre
+  [LECTURE, /^\/api\/fiche\/regles$/, 'lecture'],
+  // R320, R310 (3) et R360 : « Copier le prétiré » est faite par un Joueur, un MJ ou un Créateur en production (sans porte : le service exige la session et son niveau, jamais une clé) ;
+  // sur le site de dev, dès le MJ, jamais par une clé : la classe `copie` (écrire ou supprimer un prétiré reste au Créateur, R355)
+  [['POST'], /^\/api\/personnages\/[^/]+\/copie$/, 'copie'],
   // édition : ce que les pages lisent au chargement pour montrer la base vivante (surcouche), puis les écritures
   [LECTURE, /^\/api\/edition\/(en-attente|listes|pages|mots-cles|chronologie|plan|page-de-l-adresse)$/, 'lecture'],
   [['POST'], /^\/api\/edition\/(lignes|race|classe|bestiaire|portrait|evenement)$/, 'lecture'],
-  [LECTURE, /^\/api\/edition\/journal$/, 'lecture'],
   // l'extrait du contenu pour les sessions de Claude (serveur/extrait.mjs) : règles, notes et historique ; les tables des fiches, comptes, groupes et du journal y sont vides
   [LECTURE, /^\/api\/edition\/extrait(\/meta)?$/, 'lecture'],
   [['POST'], /^\/api\/edition$/, 'ecriture'],
@@ -77,10 +100,12 @@ const TABLE = [
   // l'état du lancement se lisent avec la lecture (la page /mise-a-jour/ est elle-même fermée)
   [LECTURE, /^\/api\/mise-a-jour\/lots\/[0-9a-f-]{36}$/, 'ouverte'],
   [LECTURE, /^\/api\/mise-a-jour(\/lancement)?$/, 'lecture'],
-  [LECTURE, /^\/api\/mise-a-jour\/conflits$/, 'lecture'],
-  [['POST'], /^\/api\/mise-a-jour\/(brouillon|majeure|lancer|liberer|conflits|copier)$/, 'ecriture'],
-  // page Debug : le contenu de toutes les tables, fiches, comptes et groupes compris
-  [LECTURE, /^\/api\/debug\/(journal|systeme|base|structure|atelier|metriques|metriques\/(requetes|export)|tables|tables\/[^/]+)$/, 'lecture'],
+  [['POST'], /^\/api\/mise-a-jour\/(brouillon|majeure|lancer|liberer)$/, 'ecriture'],
+  // page Debug : le contenu de toutes les tables, fiches, comptes et groupes compris. R356 : une session Créateur seule (classe `ecriture`, que ni la clé de
+  // lecture ni la clé de dépôt n'ouvrent) ; en production la route répond 403, la page n'existe pas
+  [LECTURE, /^\/api\/debug\/(journal|systeme|base|structure|atelier|metriques|metriques\/(requetes|export)|tables|tables\/[^/]+)$/, 'ecriture'],
+  // page Paramètres (paramètres communs aux deux sites, serveur/parametres.mjs) : un Créateur, en lecture comme en écriture
+  [['GET', 'POST'], /^\/api\/parametres$/, 'ecriture'],
   // API REST
   [LECTURE, /^\/api\/v1(\/.*)?$/, 'lecture'],
   [ECRITURE_V1, /^\/api\/v1(\/.*)?$/, 'ecriture'],

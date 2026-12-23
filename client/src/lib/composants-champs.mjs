@@ -23,7 +23,7 @@ export function montantEcrit(texte, abreviation) {
 }
 
 /**
- * Le prix en RF d'une écriture de prix (ressource.prix_rf, gemme.prix_*_rf, materiau_arme.prix_rf) : « 100 RF » → 100, « 2 RO » / « 2 Ro » → 200 (1 RO =
+ * Le prix en RF d'une écriture de prix (ressource.prix_rf, gemme.prix_*_rf) : « 100 RF » → 100, « 2 RO » / « 2 Ro » → 200 (1 RO =
  * 100 RF, CONVERTISSEUR de l'onglet « Équipement inventaire »), « 1 000 RF / 10 RO » → 1000 ; les deux écritures en désaccord → null ; rien de lisible → null.
  */
 export function prixEnRf(prixBrut) {
@@ -36,8 +36,32 @@ export function prixEnRf(prixBrut) {
   return v === null || !Number.isFinite(v) ? null : v;
 }
 
+/**
+ * Le prix écrit se contredit-il ? Vrai quand une écriture en RF et une en RO sont toutes deux lisibles et ne s'accordent pas (« 800 RF / 80 RO » : 1 RO = 100 RF) :
+ * c'est le seul cas où `prixEnRf` rend null alors que le prix est écrit des deux façons ; l'écart `prix_incoherent` de la ressource le signale (serveur/ecart-de-prix.mjs).
+ */
+export function prixContradictoire(prixBrut) {
+  if (prixBrut === null || prixBrut === undefined) return false;
+  const enRf = montantEcrit(prixBrut, 'RF');
+  const ro = montantEcrit(prixBrut, 'RO');
+  return enRf !== null && ro !== null && enRf !== Math.round(ro * 100);
+}
+
 /** Un entier écrit avec l'espace des milliers de l'onglet (« 100 000 »). */
 export const milliers = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+/**
+ * Le total d'un tableau d'améliorations d'arme, d'armure ou de bouclier, en une écriture unique, prix d'abord (décision R397) : « 1 550 RO + 2 matériaux »
+ * (espace des milliers, « RO » en majuscules, « matériaux » en minuscules, « 1 matériau » au singulier) ; sans matériau, le prix seul (« 1 300 RO »).
+ * Une somme sans valeur compte pour 0.
+ */
+export function totalDeCoutMateriel(ro, materiaux) {
+  const r = ro ?? 0;
+  const m = materiaux ?? 0;
+  if (!m) return `${milliers(r)} RO`;
+  const matieres = `${milliers(m)} matériau${m > 1 ? 'x' : ''}`;
+  return r ? `${milliers(r)} RO + ${matieres}` : matieres;
+}
 
 /**
  * La ligne du CONVERTISSEUR d'une monnaie (monnaie.convertisseur_brut) : « 1 RO : 100 RF », « 1 PP : 100 000 RF » ; null pour l'unité (la monnaie qui

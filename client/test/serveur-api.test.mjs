@@ -11,9 +11,10 @@ import { traiter } from '../serveur/api.mjs';
 import { TABLES_VIVANTES, ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { DEPART_DES_COLONNES_AJOUTEES, PAGE_D_AVANT, enregistrerFiche, expliquer, LIGNES_MAX, lireFiche, listerFiches, ordreDe } from '../serveur/fiches.mjs';
 import { demarrerService, guetteur } from '../serveur/service.mjs';
-import { COLONNES_DU_SERVICE, COLONNES_RETIREES, HORS_FICHE, PARTIES_DE_FICHE, PARTIES_RETIREES, TABLES_RETIREES, ficheVide, jourDuRetrait } from '../src/lib/fiche-format.mjs';
+import { COLONNES_DU_SERVICE, COLONNES_RETIREES, HORS_FICHE, PARTIES_DE_FICHE, PARTIES_RETIREES, SOUS_OBJETS_DE_LA_FICHE, CHAMPS_DU_SORT_PREPARE, TABLES_RETIREES, ficheVide, jourDuRetrait } from '../src/lib/fiche-format.mjs';
 import { adresseDuPortrait } from '../src/lib/personnages-liste.mjs';
 import { empreinte } from '../src/lib/portrait.mjs';
+import { poserUneArmeElementaire } from './aide-armes-elementaires.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { SEUL_LINUX } from './aide-plateforme.mjs';
@@ -32,7 +33,8 @@ const VERSION_DU_SCHEMA = new DatabaseSync(REGLES, { readOnly: true }).prepare('
 const { chemin } = preparerBaseVivante({ regles: REGLES, dossier: join(racine, 'db') });
 const db = ouvrirBaseVivante(chemin);
 const journal = [];
-const service = { base: () => db, etat: () => ({ service: 'essai' }), journal: (l) => journal.push(l) };
+// R355 : les prétirés ne s'écrivent que d'une session de niveau Créateur ; ce test écrit comme un Créateur (le refus des autres : serveur-fiches-de-joueur)
+const service = { base: () => db, etat: () => ({ service: 'essai' }), journal: (l) => journal.push(l), connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } };
 const JSON_ = { 'content-type': 'application/json' };
 
 /** Appel direct de l'API (sans réseau). */
@@ -59,7 +61,11 @@ function ficheConforme(nom = 'Aldric') {
 
 test('format : chaque table qui cite une fiche est une partie de la fiche ou explicitement hors de la fiche ; une fiche vide n’a que des champs connus', () => {
   const citent = TABLES_VIVANTES.filter((t) => db.prepare(`PRAGMA foreign_key_list("${t}")`).all().some((f) => f.table === 'personnage'));
-  assert.deepEqual([...citent].sort(), [...Object.values(PARTIES_DE_FICHE), ...HORS_FICHE].sort());
+  // le sac et la ceinture sont deux listes de la même table (personnage_objet, 0183) ; le portrait est un sous-objet 1:1 à la racine du JSON (SOUS_OBJETS_DE_LA_FICHE) ;
+  // le sort préparé, lui, cite personnage_sort et non personnage
+  const tablesDesParties = [...new Set(Object.values(PARTIES_DE_FICHE))];
+  assert.deepEqual([...citent].sort(), [...tablesDesParties, ...HORS_FICHE, ...Object.keys(SOUS_OBJETS_DE_LA_FICHE).filter((t) => t !== 'personnage_sort_prepare')].sort());
+  assert.ok(Object.keys(SOUS_OBJETS_DE_LA_FICHE).every((t) => TABLES_VIVANTES.includes(t)));
   const colonnes = db.prepare('PRAGMA table_info(personnage)').all();
   for (const cle of Object.keys(ficheVide())) {
     assert.ok(cle in PARTIES_DE_FICHE || colonnes.some((c) => c.name === cle && !COLONNES_DU_SERVICE.includes(cle)), cle);
@@ -373,8 +379,9 @@ test('GET /api/personnages/<id>/portrait/ : les octets de l’image, son type et
 test('fiche de joueur : ni listée, ni lue (ni son portrait), ni modifiable sans comptes', () => {
   poserUnCompte(db, 'alice', 'Alice', '2026-10-10T00:00:00Z');
   db.prepare(`INSERT INTO personnage (id, nature, proprietaire_id, visibilite, nom, mode_classe, xp, alignement_loyal, alignement_chaotique, alignement_bon,
-      alignement_mauvais, bourse_pp, bourse_ro, bourse_rf, ambidextrie, cree_le, modifie_le, portrait)
-    VALUES ('fiche-alice', 'joueur', 'alice', 'privee', 'Secret', 'mono', 0, 0, 0, 0, 0, 0, 0, 0, 0, '2026-10-10T00:00:00Z', '2026-10-10T00:00:00Z', ?)`).run(IMAGES.webp);
+      alignement_mauvais, bourse_pp, bourse_ro, bourse_rf, ambidextrie, cree_le, modifie_le)
+    VALUES ('fiche-alice', 'joueur', 'alice', 'privee', 'Secret', 'mono', 0, 0, 0, 0, 0, 0, 0, 0, 0, '2026-10-10T00:00:00Z', '2026-10-10T00:00:00Z')`).run();
+  db.prepare("INSERT INTO personnage_portrait (personnage_id, image) VALUES ('fiche-alice', ?)").run(IMAGES.webp);
   assert.ok(!appel('GET', '/api/personnages').corps.personnages.some((f) => f.id === 'fiche-alice'));
   assert.equal(appel('GET', '/api/personnages/fiche-alice').statut, 404);
   assert.equal(appel('GET', '/api/personnages/fiche-alice/portrait/').statut, 404, 'son portrait, une image lisible, n’est pas servi');
@@ -451,11 +458,16 @@ test('serveur HTTP : état, création, corps trop gros ; surveillance : nouvelle
     const lues = new DatabaseSync(REGLES, { readOnly: true });
     const metier = { ...lues.prepare('SELECT id, nom FROM metier ORDER BY id LIMIT 1').get() };
     lues.close();
-    const reponse = await fetch(`${s.url}/api/personnages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom: 'Hugo', metier_id: metier.id, portrait: IMAGES.jpeg }) });
-    assert.equal(reponse.status, 201);
+    // R355 : un visiteur sans session ne crée pas de prétiré (403) ; Hugo est donc écrit comme le ferait un Créateur, dans la base vivante du service
+    const sansSession = await fetch(`${s.url}/api/personnages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom: 'Visiteur', metier_id: metier.id }) });
+    assert.equal(sansSession.status, 403);
+    const vivante = ouvrirBaseVivante(join(dossier, 'vivante.db'));
+    const hugo = enregistrerFiche(vivante, { nom: 'Hugo', metier_id: metier.id, portrait: IMAGES.jpeg }).personnage;
+    vivante.close();
+    const reponse = await fetch(`${s.url}/api/personnages/${hugo.id}`);
+    assert.equal(reponse.status, 200);
     assert.equal(reponse.headers.get('cache-control'), 'no-store');
     assert.match(reponse.headers.get('content-type'), /^application\/json/);
-    const hugo = (await reponse.json()).personnage;
     // son portrait : des octets servis tels quels (`brut`), avec le type de l'image à la place de celui du JSON ; puis 304 sans corps
     let image = await fetch(`${s.url}/api/personnages/${hugo.id}/portrait/`);
     assert.deepEqual([image.status, image.headers.get('content-type'), image.headers.get('cache-control'), image.headers.get('x-content-type-options')],
@@ -667,10 +679,14 @@ test('colonnes ajoutées par les migrations 0045, 0055, 0060, 0061, 0066, 0067, 
     personnage_resistance_choix: { magie_id: null },
   });
   for (const [table, departs] of Object.entries(DEPART_DES_COLONNES_AJOUTEES)) {
-    const colonnes = new Map(db.prepare(`PRAGMA table_info("${table}")`).all().map((c) => [c.name, c.dflt_value]));
+    // le sort préparé n'est plus en colonnes de personnage_sort (0183) : ses champs du JSON sont ceux de personnage_sort_prepare (`prepare` : l'existence de la ligne)
+    const deLaTable = table === 'personnage_sort' ? 'personnage_sort_prepare' : table;
+    const colonnes = new Map(db.prepare(`PRAGMA table_info("${deLaTable}")`).all().map((c) => [c.name, c.dflt_value]));
     for (const [colonne, depart] of Object.entries(departs)) {
-      assert.ok(colonnes.has(colonne), `${table}.${colonne}`);
-      assert.equal(colonnes.get(colonne), depart === null ? null : String(depart), `${table}.${colonne} : défaut du schéma`);
+      const propre = table === 'personnage_sort' ? CHAMPS_DU_SORT_PREPARE[colonne] : colonne;
+      if (colonne === 'prepare') continue;
+      assert.ok(colonnes.has(propre), `${deLaTable}.${propre}`);
+      assert.equal(colonnes.get(propre), depart === null ? null : String(depart), `${table}.${colonne} : défaut du schéma`);
       if (table === 'personnage') assert.equal(ficheVide()[colonne] ?? null, depart, `${colonne} : fiche vide`);
     }
   }
@@ -961,9 +977,11 @@ test('sort préparé (décision R115, migration 0067) : marque, jet et posture e
   m = appel('PUT', `/api/personnages/${p.id}`, { version: avant.personnage.version, sorts: [{ sort_id: cau, rang: 1, niveau_maitrise: 0 }] });
   assert.equal(m.statut, 200, JSON.stringify(m.corps));
   assert.deepEqual(m.corps.personnage.sorts, [{ sort_id: cau, rang: 1, niveau_maitrise: 0, prepare: 0, prepare_jet: null, prepare_posture_id: null, prepare_hyper: 0, prepare_cent: 0, prepare_critique: null }]);
-  assert.equal(expliquer('UNIQUE constraint failed: personnage_sort.personnage_id'), 'un seul sort préparé par fiche (décision R115)');
+  assert.equal(expliquer('UNIQUE constraint failed: personnage_sort_prepare.personnage_id'), 'un seul sort préparé par fiche (décision R115)');
   // un autre index unique sur la seule fiche : sa table, jamais « en double () »
-  assert.equal(expliquer('UNIQUE constraint failed: personnage_ceinture.personnage_id'), 'une seule ligne par fiche (personnage_ceinture)');
+  assert.equal(expliquer('UNIQUE constraint failed: personnage_portrait.personnage_id'), 'une seule ligne par fiche (personnage_portrait)');
+  // le sac et la ceinture se rangent dans la même table (0183) : « en double (rang) » comme avant
+  assert.equal(expliquer('UNIQUE constraint failed: personnage_objet.personnage_id, personnage_objet.lieu, personnage_objet.rang'), 'en double (rang)');
   assert.equal(expliquer('UNIQUE constraint failed: personnage_sort.personnage_id, personnage_sort.rang'), 'en double (rang)');
 });
 
@@ -992,9 +1010,11 @@ test('l’arme choisie d’un choix d’acquis (décision R119) n’est plus enr
   assert.match(PAGE_D_AVANT, /les maîtrises d’armes se choisissent désormais par source/);
 });
 
-test('armes élémentaires (décision R167, migration 0081) : une arme du catalogue avec son matériau ou une arme élémentaire sans matériau, un seul niveau d’amélioration, enregistrées et relues ; les deux, aucune, un matériau sur une arme élémentaire : refusés en français ; une page d’avant (élément posé, amélioration de l’élément) convertie et notée', () => {
-  const ARC_DE_FEU = 'ressources/pieces-elementaires#arme-elementaire:arc:feu';
-  const ARC_DE_SANG = 'ressources/pieces-elementaires#arme-elementaire:arc:sang';
+test('armes élémentaires (décisions R167, R401) : une arme du catalogue avec son matériau ou une arme élémentaire sans matériau, un seul niveau d’amélioration, enregistrées et relues ; les deux, aucune, un matériau sur une arme élémentaire : refusés en français ; une page d’avant (élément posé, amélioration de l’élément) : l’élément est retiré et noté', () => {
+  // les 42 armes du tableau (R401) sont déposées par un lot du site de dev : la base d'essai pose les siennes, issues de l'arc (une par magie)
+  const ARC = 'ressources/armes#arme:arc:arc';
+  const ARC_DE_FEU = poserUneArmeElementaire(db, { arme_id: ARC, magie_id: 'magies/magie-du-feu', nom: 'Arc d’essai de Feu', types: ['estoc'] }).id;
+  const ARC_DE_SANG = poserUneArmeElementaire(db, { arme_id: ARC, magie_id: 'magies/magie-du-sang', nom: 'Arc d’essai de Sang', types: ['estoc'] }).id;
   const KATANA = 'ressources/armes#arme:epees:katana';
   const TITANE = 'ressources/armures#materiau:titane';
   const niveau = (n) => `ressources/armes#amelioration:arme:${n}`;
@@ -1006,14 +1026,12 @@ test('armes élémentaires (décision R167, migration 0081) : une arme du catalo
   assert.equal(r.statut, 201, JSON.stringify(r.corps));
   assert.deepEqual(r.corps.personnage.armes, armes, 'relues telles quelles');
   assert.ok(!r.corps.controles.some((c) => c.regle === 'arme_elementaire_hors_magie'), 'une arme élémentaire de sa magie (Feu)');
-  // le type de dégâts choisi d'une bombe élémentaire (type_degats_choisi, « Au choix ») : enregistré et relu ; sur un arc (tous ses types s'appliquent),
-  // signalé par la base (arme_type_degats_choisi), jamais refusé
-  const BOMBE_DE_FEU = 'ressources/pieces-elementaires#arme-elementaire:bombe:feu';
+  // le type de dégâts ne se choisit plus (R401) : une valeur laissée par une page d'avant est relue telle quelle, la base ne la signale plus
   const bombe = appel('PUT', `/api/personnages/${r.corps.personnage.id}`, { ...lire(r.corps.personnage.id).personnage,
-    armes: [{ ...armes[0], arme_elementaire_id: BOMBE_DE_FEU, type_degats_choisi: 'frappe' }, { ...armes[1], rang: 2, arme_id: null, materiau_id: null, effet_en_plus: null, arme_elementaire_id: ARC_DE_FEU, type_degats_choisi: 'taille' }] });
+    armes: [{ ...armes[0], type_degats_choisi: 'frappe' }, { ...armes[1], rang: 2, arme_id: null, materiau_id: null, effet_en_plus: null, arme_elementaire_id: ARC_DE_FEU, type_degats_choisi: 'taille' }] });
   assert.equal(bombe.statut, 200, JSON.stringify(bombe.corps));
   assert.deepEqual(bombe.corps.personnage.armes.map((a) => a.type_degats_choisi), ['frappe', 'taille']);
-  assert.deepEqual(bombe.corps.controles.filter((c) => c.regle === 'arme_type_degats_choisi'), [{ regle: 'arme_type_degats_choisi', detail: '2 : taille' }]);
+  assert.deepEqual(bombe.corps.controles.filter((c) => c.regle === 'arme_type_degats_choisi'), []);
   // une arme élémentaire d'une autre magie : signalée, jamais refusée
   const id = r.corps.personnage.id;
   const sang = appel('PUT', `/api/personnages/${id}`, { ...lire(id).personnage, armes: [{ ...armes[0], arme_elementaire_id: ARC_DE_SANG }] });
@@ -1033,7 +1051,6 @@ test('armes élémentaires (décision R167, migration 0081) : une arme du catalo
     assert.deepEqual(lire(id), avant, 'rien n’est écrit');
   }
   // une page d'avant : l'élément posé sur une arme du catalogue et son amélioration (`amelioration_elementaire_id`, colonne retirée)
-  const ARC = 'ressources/armes#arme:arc:arc';
   const dAvant = appel('POST', '/api/personnages', { ...ficheConforme('Arc d’avant'), notes: 'Mes notes', armes: [
     { rang: 1, arme_id: ARC, materiau_id: TITANE, amelioration_id: niveau(3), arme_elementaire_id: ARC_DE_FEU,
       amelioration_elementaire_id: 'ressources/pieces-elementaires#amelioration:arme-elementaire:2', effet_en_plus: null, durabilite: 9 },
@@ -1042,17 +1059,18 @@ test('armes élémentaires (décision R167, migration 0081) : une arme du catalo
   assert.equal(dAvant.statut, 201, JSON.stringify(dAvant.corps));
   const p = dAvant.corps.personnage;
   assert.deepEqual(p.armes, [
-    { rang: 1, arme_id: null, materiau_id: null, amelioration_id: niveau(2), arme_elementaire_id: ARC_DE_FEU, effet_en_plus: null, durabilite: null, type_degats_choisi: null },
+    { rang: 1, arme_id: ARC, materiau_id: TITANE, amelioration_id: niveau(3), arme_elementaire_id: null, effet_en_plus: null, durabilite: 9, type_degats_choisi: null },
     { rang: 2, arme_id: KATANA, materiau_id: null, amelioration_id: null, arme_elementaire_id: null, effet_en_plus: null, durabilite: null, type_degats_choisi: null },
-  ], 'l’arc devenu l’Arc de Feu +2, durabilité au maximum ; le katana tel quel');
+  ], 'R401 : plus d’arme élémentaire « du type de l’arme » : l’élément part, l’arc garde son matériau, son amélioration et sa solidité ; le katana tel quel');
   const [notes, ligne, ...reste] = p.notes.split('\n');
   assert.deepEqual([notes, reste], ['Mes notes', []], 'une seule ligne : rien n’est perdu du katana');
-  assert.equal(ligne, `[${jourDuRetrait(p.modifie_le)}] Retrait (règles modifiées) : l’arme « Arc » (ARC, arme 1, matériau « Titane », amélioration +3) est devenue l’arme élémentaire « Arc de Feu », avec l’amélioration +2 de son élément : une pièce élémentaire transforme l’arme, qui perd toutes ses caractéristiques d’avant. Adaptez la fiche.`);
-  // un élément d'un autre type sur une arme du catalogue (l'Arc de Feu sur un katana) : l'élément part, noté ; l'arme reste
+  assert.match(ligne, new RegExp(`^\\[${jourDuRetrait(p.modifie_le).replace(/[/]/g, '\\/')}\\] Retrait \\(règles modifiées\\) : l’élément « Arc d’essai de Feu » de l’arme « Arc » \\(ARC, arme 1`));
+  assert.ok(ligne.includes('n’est plus posé') && ligne.includes('R401') && ligne.includes('amélioration de l’élément +2'), ligne);
+  // un élément sur une autre arme du catalogue (l'arc de Feu sur un katana) : l'élément part, noté ; l'arme reste
   const k = appel('PUT', `/api/personnages/${p.id}`, { ...lire(p.id).personnage, armes: [{ rang: 2, arme_id: KATANA, materiau_id: TITANE, arme_elementaire_id: ARC_DE_FEU }] });
   assert.equal(k.statut, 200, JSON.stringify(k.corps));
   assert.deepEqual(k.corps.personnage.armes, [{ rang: 2, arme_id: KATANA, materiau_id: TITANE, amelioration_id: null, arme_elementaire_id: null, effet_en_plus: null, durabilite: null, type_degats_choisi: null }]);
-  assert.match(k.corps.personnage.notes.split('\n').at(-1), /l’élément « Arc de Feu » de l’arme « Katana » \(ÉPÉES, arme 2\) n’est plus posé/);
+  assert.match(k.corps.personnage.notes.split('\n').at(-1), /l’élément « Arc d’essai de Feu » de l’arme « Katana » \(ÉPÉES, arme 2\) n’est plus posé/);
 });
 
 test('choix de maîtrise d’armes (R148 à R150, R45) : enregistrés et relus tels quels ; hors de la liste de la source, au-delà d’une limite écrite ou du plafond, sur ARME DE MONSTRES : signalés par les contrôles, jamais refusés', () => {
@@ -1234,7 +1252,8 @@ test('ordre de lecture des listes : un ordre total — le rang, puis le reste de
     assert.equal(ordreDe(base, 'personnage_maitrise_choix'), '"rang", "source"');
     for (const table of Object.values(PARTIES_DE_FICHE)) {
       const cols = base.prepare(`PRAGMA table_info("${table}")`).all();
-      const cle = cols.filter((c) => c.pk && c.name !== 'personnage_id').map((c) => `"${c.name}"`);
+      // personnage_maitrise_choix (0167) : plus de clé primaire, la source (colonne de sa vue, `source` du JSON) départage les points d'un même rang
+      const cle = table === 'personnage_maitrise_choix' ? ['"source"'] : cols.filter((c) => c.pk && c.name !== 'personnage_id').map((c) => `"${c.name}"`);
       const rang = cols.some((c) => c.name === 'rang') ? ['"rang"'] : [];
       const ordre = ordreDe(base, table).split(', ');
       assert.deepEqual(ordre.slice(0, rang.length), rang, `${table} : le rang d'abord`);
@@ -1321,9 +1340,8 @@ test('repli sur une base vivante d’avant la migration 0067 (sa reconstruction 
   const ancienne = new DatabaseSync(avant);
   // les tables d'avant 0067 : personnage_sort sans prepare, prepare_jet, prepare_posture_id (personnage_acquis_choix n'avait pas encore l'arme choisie,
   // que la migration 0076 a retirée : comme aujourd'hui)
-  ancienne.exec(`DROP INDEX personnage_sort_prepare;
-    ALTER TABLE personnage_sort DROP COLUMN prepare_critique; ALTER TABLE personnage_sort DROP COLUMN prepare_cent; ALTER TABLE personnage_sort DROP COLUMN prepare_hyper;
-    ALTER TABLE personnage_sort DROP COLUMN prepare_jet; ALTER TABLE personnage_sort DROP COLUMN prepare_posture_id; ALTER TABLE personnage_sort DROP COLUMN prepare;`);
+  // (depuis la migration 0183 le sort préparé est la table personnage_sort_prepare : sans elle, ni colonnes, ni table)
+  ancienne.exec('DROP TABLE personnage_sort_prepare');
   ancienne.close();
   const base = ouvrirBaseVivante(avant);
   try {

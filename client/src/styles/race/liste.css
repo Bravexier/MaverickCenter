@@ -21,10 +21,10 @@
   margin-bottom: 1.5rem;
   scroll-margin-top: 1rem;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .races-groupe { --rac-readable: color-mix(in srgb, var(--rac) 45%, #fff); }
 }
-:root[data-theme="dark"] .races-groupe { --rac-readable: color-mix(in srgb, var(--rac) 45%, #fff); }
+@media screen { :root[data-theme="dark"] .races-groupe { --rac-readable: color-mix(in srgb, var(--rac) 45%, #fff); } }
 
 .races-groupe__titre {
   display: flex;

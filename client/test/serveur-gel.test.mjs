@@ -269,8 +269,9 @@ test('service réel : sans fichier rien ne change ; avec lui les écritures sont
     // le geste de root : retirer le fichier rouvre sans redémarrage
     rmSync(join(base.dossier, FICHIER_GEL));
     assert.equal((await (await appeler(s, 'GET', '/api/etat/')).json()).gel, null);
-    assert.equal((await appeler(s, 'DELETE', '/api/personnages/pretire-gel/', { version: fiche.version })).status, 200);
-    assert.equal(nombreDePretires(base.dossier), 0);
+    // R355 : le gel levé, la suppression d'un prétiré n'est plus arrêtée (503) mais demande une session Créateur, que cet essai n'a pas : 403
+    assert.equal((await appeler(s, 'DELETE', '/api/personnages/pretire-gel/', { version: fiche.version })).status, 403);
+    assert.equal(nombreDePretires(base.dossier), 1);
   } finally {
     await s.arreter();
   }

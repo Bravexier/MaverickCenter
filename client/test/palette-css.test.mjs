@@ -42,6 +42,9 @@ import { DECOUVRIR, PAGES_DE_LA_CREATION, PARTIES, partieDeLaPage, RUBRIQUES_SOU
 import { COULEUR_AUJOURDHUI, COULEUR_INCONNUE, couleursDesEvenements } from '../src/lib/chronologie-couleurs.mjs';
 import { chargerChronologie } from '../src/lib/chronologie-db.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { lirePageConstruite } from './aide-bestiaire.mjs';
 
 const lire = (chemin) => lireSansCrlf(new URL(`../${chemin}`, import.meta.url));
 const HEX = /(?<!&)#[0-9a-f]{6}\b|(?<!&)#[0-9a-f]{3}\b/gi;
@@ -398,12 +401,17 @@ test('la palette dans les pages construites', construit ? {} : { skip: 'site non
   for (const rel of ['index.html', 'magies/index.html', 'fiche/index.html', 'ressources/composants/index.html', 'ressources/armes/index.html']) assert.ok(!/\.couleur-niveau-/.test(page(rel)), `${rel} : pas des niveaux`);
   // les parties du guide : l'accueil, une page de Découvrir ou de la création du personnage (la fiche : avec ses familles, ci-dessus) ; ni les autres
   // pages des onglets des Règles (l'accent du site depuis le 2026-11-05 : « Accent du site »), ni le Guide du MJ, ni une autre page
-  for (const rel of ['index.html', 'decouvrir/index.html', 'regles/creer-son-personnage/index.html', 'regles/premiers-sorts/index.html', 'regles/index.html',
-    'regles/fiche-de-personnage/index.html']) {
+  // (l'adresse d'un onglet, et /regles/ pour le premier, montre sa page d'ouverture : elle émet les parties si cette page est de la création, et seulement
+  // alors ; le plan se lit dans la base, l'ordre et l'ouverture des onglets se changent sur le site de dev, R385)
+  const ongletsDuPlan = ouvrirBase().prepare('SELECT id, ouverture_page_id AS ouverture FROM regles_onglet ORDER BY ordre, id').all();
+  const adressesDOuverture = [['regles/index.html', ongletsDuPlan[0]], ...ongletsDuPlan.map((o) => [`regles/${o.id}/index.html`, o])];
+  const deLaCreation = (o) => PAGES_DE_LA_CREATION.pages.includes(o.ouverture);
+  for (const rel of ['index.html', 'decouvrir/index.html', 'regles/creer-son-personnage/index.html', 'regles/premiers-sorts/index.html',
+    ...adressesDOuverture.filter(([, o]) => deLaCreation(o)).map(([rel]) => rel)]) {
     assert.ok(page(rel).includes(`<style>${cssDesFamilles(['partie'])}</style>`), `les parties : ${rel}`);
   }
-  for (const rel of ['magies/index.html', 'ressources/armes/index.html', 'regles/les-postures/index.html', 'regles/combats/index.html', 'regles/meteo/index.html',
-    'mj/index.html']) assert.ok(!/\.couleur-partie-[a-z-]+\{/.test(page(rel)), `${rel} : pas des parties`);
+  for (const rel of ['magies/index.html', 'ressources/armes/index.html', 'regles/les-postures/index.html', 'regles/meteo/index.html',
+    'mj/index.html', ...adressesDOuverture.filter(([, o]) => !deLaCreation(o)).map(([rel]) => rel)]) assert.ok(!/\.couleur-partie-[a-z-]+\{/.test(page(rel)), `${rel} : pas des parties`);
 });
 
 /** Le corps de la règle CSS d'un sélecteur (écrit tel quel, au début d'une ligne), sans les retours à la ligne. */
@@ -636,8 +644,8 @@ test('les feuilles des caractéristiques, postures et alignements lisent les pro
   dans('src/styles/metier/tableau.css', '.metier-cible, .metier-carac', `background: var(${fond}, var(--met-soft)); color: var(${texte}, var(--text));`);
   // la fiche : teinte-palette fait lire la classe dans --c, --c-texte, --texte-sur-c, que lisent les cartes, tableaux, cases et l'alignement
   dans('src/styles/fiche/fiche.css', '.fiche .teinte-palette', `--c: var(${fond}); --c-texte: var(${texte}); --texte-sur-c: var(${texte});`);
-  dans('src/styles/fiche/fiche.css', '.carac__nom', ['background: var(--c);', 'color: var(--c-texte);']);
-  dans('src/styles/fiche/fiche.css', '.competences__groupe thead th', 'background: var(--c); color: var(--c-texte);');
+  dans('src/styles/fiche/fiche.css', '.competences__groupe thead .carac-ligne td', ['background: var(--c);', 'color: var(--c-texte);']);
+  dans('src/styles/fiche/fiche.css', '.carac-ligne__valeur[data-magie]', ['background: var(--c);', 'color: var(--c-texte);', '0 0 0 4px var(--c);']);
   dans('src/styles/fiche/fiche.css', '.alignement__resultat', ['background: var(--c, var(--etape));', 'color: var(--c-texte);']);
   dans('src/styles/fiche/fiche.css', '.fiche .posture-carte[aria-pressed=\'true\'] .posture-carte__nom', 'background: var(--c); color: var(--c-texte);');
   dans('src/styles/fiche/fiche.css', '.invocation-carte__carac', 'background: var(--c); color: var(--c-texte);');
@@ -666,7 +674,7 @@ test('les classes du lot posées par les rendus et la fiche : des noms de la pal
 const FICHIERS_DU_LOT_DES_MAGIES = [
   'src/components/magie/MagiePage.astro', 'src/components/magie/MagiesConstellation.astro', 'src/components/magie/SortDetail.astro',
   'src/components/magie/SortsDuPotentiel.astro', 'src/components/magie/TableauMagiesInnees.astro', 'src/components/magie/TableauRelationsMagies.astro',
-  'src/components/race/RacePage.astro', 'src/components/classes/ClassePage.astro', 'src/components/guide/GuideBloc.astro',
+  'src/components/race/RacePage.astro', 'src/components/classes/ClassePage.astro', 'src/components/guide/GuideBloc.astro', 'src/components/guide/FilRouge.astro',
   'src/components/bestiaire/CarteInvoquee.astro', 'src/components/bestiaire/TableauInvocations.astro',
   'src/components/accessoires/AccessoiresPage.astro', 'src/components/accessoires/GemmesDeLEffet.astro', 'src/pages/personnages.astro',
   'src/lib/monstre-rendu.mjs', 'src/lib/composants-rendu.mjs', 'src/lib/accessoires-db.mjs', 'src/lib/personnages-liste.mjs', 'src/lib/fiche-regles.mjs',
@@ -731,7 +739,7 @@ const FICHIERS_DU_LOT_DES_PARTIES = [
 const FICHIERS_DU_LOT_DES_ARCHIVES_ET_DE_LA_MISE_A_JOUR = [
   'src/styles/archives/archives.css', 'src/pages/archives.astro', 'src/lib/archives.mjs',
   'src/styles/mise-a-jour/mise-a-jour.css', 'src/pages/mise-a-jour.astro', 'src/scripts/mise-a-jour.mjs', 'src/lib/notes-de-version.mjs',
-  'src/lib/notes-de-version-sens.mjs', 'src/lib/notes-de-version-rendu.mjs', 'src/lib/conflits-rendu.mjs', 'src/lib/lots-rendu.mjs',
+  'src/lib/notes-de-version-sens.mjs', 'src/lib/notes-de-version-rendu.mjs', 'src/lib/lots-rendu.mjs',
   'src/styles/maintenance/maintenance.css', 'src/pages/maintenance.astro', 'src/scripts/maintenance.mjs', 'src/lib/maintenance-retour.mjs',
 ];
 /** Les feuilles où `--c`, `--c1`, `--c2`, `--c-texte` et `--texte-sur-c` sont les variables de la palette (tirées de la classe : `.fiche .teinte-palette`, `.guide-carac`…). */
@@ -775,8 +783,8 @@ test('aucune couleur écrite dans les fichiers des lots faits (ni dans les règl
     'src/styles/fiche/fiche.css .fiche .liste-choix__bouton[data-couleur]', 'src/styles/fiche/fiche.css .fiche .liste-choix__option.teinte-palette', 'src/styles/fiche/fiche.css .fiche .invocation-choix',
     'src/styles/fiche/fiche.css .resistance', 'src/styles/fiche/fiche.css .resistance--magie',
     // lot des caractéristiques, postures et alignements
-    'src/styles/fiche/fiche.css .carac', 'src/styles/fiche/fiche.css .carac__nom', 'src/styles/fiche/fiche.css .competences__groupe',
-    'src/styles/fiche/fiche.css .competences__groupe thead th', 'src/styles/fiche/fiche.css .alignement__resultat', 'src/styles/fiche/fiche.css .fiche .posture-carte',
+    'src/styles/fiche/fiche.css .competences__groupe thead .carac-ligne td', 'src/styles/fiche/fiche.css .carac-ligne__valeur[data-magie]', 'src/styles/fiche/fiche.css .competences__groupe',
+    'src/styles/fiche/fiche.css .competences__groupe .titres th', 'src/styles/fiche/fiche.css .alignement__resultat', 'src/styles/fiche/fiche.css .fiche .posture-carte',
     'src/styles/fiche/fiche.css .invocation-carte__carac', 'src/styles/fiche/fiche.css .sort-prepare__posture[data-couleur]',
     'src/styles/guide/blocs.css .guide-carac', 'src/styles/guide/blocs.css .guide-competences__groupe', 'src/styles/guide/blocs.css .guide-posture',
     'src/styles/guide/blocs.css .guide-posture__nom', 'src/styles/bestiaire/carte.css .bcarac', 'src/styles/armes/armes.css .arme-comp',
@@ -836,13 +844,13 @@ test('aucune couleur écrite dans les fichiers des lots faits (ni dans les règl
   assert.doesNotMatch(fiche, /\b(?:carac|posture|p\.posture|teinte|alignement)\??\.(?:couleur|texte)\b/, 'aucune couleur de caractéristique, de posture ou d’alignement lue');
   // `k` est aussi une classe (sa couleur reste lue jusqu'à son lot) : dans construireCaracteristiques et le tableau des compétences, où `k` est la
   // caractéristique, aucune couleur
-  const caracs = fiche.slice(fiche.indexOf("reconstruire($('caracs')"), fiche.indexOf("reconstruire($('competences')"));
+  const caracs = fiche.slice(fiche.indexOf('function enteteDeCaracteristique(k)'), fiche.indexOf("reconstruire($('competences')"));
   const competences = fiche.slice(fiche.indexOf("reconstruire($('competences')"), fiche.indexOf("el('tbody'", fiche.indexOf("reconstruire($('competences')")));
   assert.ok(caracs.length > 100 && competences.length > 50, 'les deux blocs trouvés');
   for (const bloc of [caracs, competences]) assert.doesNotMatch(bloc, /\bk\??\.(?:couleur|texte)\b|--c(?:-texte)?:/, 'aucune couleur de la caractéristique `k`');
   assert.doesNotMatch(fiche, /--c-texte: \$\{|setProperty\('--c-texte'|--texte-sur-c: \$\{p/, 'aucune variable de ces couleurs posée');
   for (const attendu of [
-    "el('div', { class: ['carac', ...teinteDe(k)].join(' ') }", "el('div', { class: ['competences__groupe', ...teinteDe(k)].join(' ') }",
+    "poserTeinte(valeur, v.magie ? teinteDe(trouver(regles.magies, fiche.magie_innee_id)) : [])", "el('div', { class: ['competences__groupe', ...teinteDe(k)].join(' ') }",
     "class: ['posture-carte', ...teinteDe(p)].join(' ')", 'poserTeinte(posture, teinteDe(couleur));',
     'poserTeinte(sortie, teinteDe(regles.alignements?.[a.nom] ?? regles.alignement_par_defaut));', 'teinte: caracDe(o.competence_id)',
     "class: ['invocation-carte__carac', ...teinteDe(carac ?? regles.caracteristique_par_defaut)].join(' ')",
@@ -1017,11 +1025,11 @@ test('les classes de ce lot posées par les rendus, les scripts des onglets et l
     [RENDUS_DES_ARMURES['armure-resistance']('x2 Frappe'), 'couleur-degats-frappe'],
     [RENDUS_DES_ARMURES['armure-faiblesse']('Estoc/Taille'), 'couleur-degats-estoc'],
     [RENDUS_DES_ARMURES['armure-faiblesse']('Estoc/Taille'), 'couleur-degats-taille'],
-    [htmlDesTypesDeDegatsElementaires({ magie_id: 'magies/magie-du-feu', magie: 'Feu' }, { types_degats: ['estoc', 'taille'] }), 'couleur-degats-estoc'],
-    [htmlDesTypesDeDegatsElementaires({ magie_id: 'magies/magie-du-feu', magie: 'Feu' }, { types_degats: ['estoc', 'taille'] }), 'couleur-degats-taille'],
+    [htmlDesTypesDeDegatsElementaires({ magie_id: 'magies/magie-du-feu', magie: 'Feu', types_degats: ['estoc', 'taille'] }), 'couleur-degats-estoc'],
+    [htmlDesTypesDeDegatsElementaires({ magie_id: 'magies/magie-du-feu', magie: 'Feu', types_degats: ['estoc', 'taille'] }), 'couleur-degats-taille'],
   ];
   // la pastille de la magie d'une arme élémentaire n'a pas de classe de dégâts : elle lit la couleur de la ligne, rien d'autre
-  assert.doesNotMatch(htmlDesTypesDeDegatsElementaires({ magie_id: 'magies/magie-du-feu', magie: 'Feu' }, { types_degats: [] }), /couleur-degats-/);
+  assert.doesNotMatch(htmlDesTypesDeDegatsElementaires({ magie_id: 'magies/magie-du-feu', magie: 'Feu', types_degats: [] }), /couleur-degats-/);
   for (const [html, classe] of rendus) {
     assert.ok(html.includes(` ${classe}"`) || html.includes(` ${classe} `), `${classe} dans ${html.slice(0, 120)}`);
     assert.doesNotMatch(html, /\bstyle="/, html.slice(0, 120));
@@ -1321,7 +1329,8 @@ test('les feuilles de la chronologie lisent les propriétés que posent les clas
 });
 
 /** Les valeurs d'un bloc du thème (`:root…` de styles/global/base.css). */
-const blocsDuTheme = () => [...lire('src/styles/global/base.css').matchAll(/(:root[^{]*)\{([^{}]*)\}/g)]
+// le bloc `@media print` de la fin de base.css redéclare les jetons du clair pour le papier : il n'est pas un bloc du thème
+const blocsDuTheme = () => [...lire('src/styles/global/base.css').split('@media print')[0].matchAll(/(:root[^{]*)\{([^{}]*)\}/g)]
   .map(([, sel, corps]) => ({ sel: sel.trim(), valeur: (nom) => corps.match(new RegExp(`\\n\\s*${nom}: ([^;]+);`))?.[1] }));
 
 test('lisibilité de la chronologie dans les deux thèmes, pour chaque événement de la base : le blanc sur sa couleur, le texte coloré sur la page et dans la frise (4,5:1)', () => {
@@ -1459,7 +1468,9 @@ test('les feuilles des parties du guide lisent les propriétés que pose la clas
   // l'accueil : la couleur lue sur la carte qui porte la classe, rien d'autre ; le sommaire n'en lit plus (Les bases sans groupes depuis le 2026-11-05)
   const accueil = 'src/styles/accueil/accueil.css';
   dans(accueil, `.accueil-debut__carte${PARTIE}`, `--c: var(${fond});`);
-  assert.deepEqual(lecteurs(accueil), [`.accueil-debut__carte${PARTIE}`]);
+  // (identité F, accord du propriétaire du 2026-12-14 : « Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la maquette. ») la lueur de l'écu du cercle
+  // lit aussi la couleur de sa magie : un `drop-shadow` sans texte, donc sans contraste à tenir
+  assert.deepEqual(lecteurs(accueil), ['.cercle__ecu', `.accueil-debut__carte${PARTIE}`]);
   const wiki = 'src/styles/global/wiki.css';
   assert.doesNotMatch(lire(wiki), /--sommaire-couleur|sommaire--couleur/, 'plus de couleur de groupe dans un sommaire');
   // (et, depuis le lot 11, la case de tableau, sur la case qui porte la classe de sa couleur)
@@ -1479,15 +1490,16 @@ test('les feuilles des parties du guide lisent les propriétés que pose la clas
   assert.deepEqual(Object.keys(regles(cssDesFamilles(['partie'])).get('couleur-partie-creer')), [fond, texte]);
   assert.ok(!/--couleur-2/.test(cssDesFamilles(['partie'])));
   // dans la fiche, en dehors de ces règles, toute règle qui lit la couleur d'une classe est sur un élément qui porte sa classe (teinte-palette, magie,
-  // palier, créature à deux magies) ou sur les cadres (la magie innée de .fiche)
+  // palier, créature à deux magies, pastille à deux couleurs du bandeau et chacun de ses noms) ou sur les cadres (la magie innée de .fiche)
   assert.deepEqual(lecteurs(fiche), ['.fiche', '.fiche[data-magie] .fiche-etape', '.fiche .teinte-palette', `.fiche-zone${PARTIE}`,
+    '.bandeau__pastilles .choix__pastille--duo', '.bandeau__pastilles .choix__morceau',
     ".attribut[data-a='barre4'][class*='couleur-magie-']", '.posture-carte__magie', ".resistances__table tr[class*='couleur-palier-']", '.fiche .invocation-choix--magie']);
   assert.deepEqual(lecteurs(blocs).filter((s) => s.includes('guide-reference')), [`.guide-reference${PAGE_COLOREE}`], 'le guide : la page seule');
   // les gabarits posent les classes, jamais un style : ni --couleur-partie, ni --sommaire-couleur, ni --c des cartes, ni --etape ; la page du guide, la
   // couleur du mot-clé coloré qui y mène, sinon celle de sa partie (migration 0098, réponse Q5 du propriétaire)
   const page = lire('src/components/guide/PageDuGuide.astro');
   assert.ok(page.includes('const couleur = classeDeLaPageDuSite(url(ici), classeDePartie(partieDeLaPage(entry.id)), { base: import.meta.env.BASE_URL });'));
-  assert.ok(page.includes("<div class:list={['guide-reference', couleur && ['guide-reference--couleur', couleur]]}>"));
+  assert.ok(page.includes("<div class:list={['guide-reference', couleur && ['guide-reference--couleur', couleur], large && 'guide-reference--large']}>"));
   const sommaire = lire('src/components/guide/Sommaire.astro');
   assert.ok(sommaire.includes('<section class="sommaire" id={g.id}'), 'un groupe de sommaire, sans classe de partie');
   assert.doesNotMatch(lire('src/pages/regles/index.astro'), /classeDePartie|cssDesParties/, '/regles/ : l’accent du site');
@@ -1495,7 +1507,7 @@ test('les feuilles des parties du guide lisent les propriétés que pose la clas
   assert.ok(accueilPage.includes("classe: classeDePartie(partieDeLaPage(e.id)),") && accueilPage.includes("<li class:list={['accueil-debut__carte', c.classe]}>"));
   const fichePage = lire('src/pages/fiche/index.astro');
   assert.ok(fichePage.includes('const classeDeZone = (id: string) => classeDePartie(ZONES.find((z) => z.id === id)!.partie);'));
-  assert.equal(fichePage.match(/<section class:list=\{\['fiche-zone(?: fiche-zone--identite)?', classeDeZone\('[a-z]+'\)\]\}/g)?.length, 4, 'les quatre zones');
+  assert.equal(fichePage.match(/<section class:list=\{\['fiche-zone(?: fiche-panneau)?(?: is-active)?', classeDeZone\('[a-z]+'\)\]\}/g)?.length, 5, 'le bandeau et les quatre onglets');
   for (const [f, source] of [['PageDuGuide.astro', page], ['Sommaire.astro', sommaire], ['index.astro', accueilPage], ['fiche/index.astro', fichePage]]) {
     assert.doesNotMatch(source, /--couleur-partie|--sommaire-couleur|--etape:|style=\{`--c:/, f);
   }
@@ -1514,7 +1526,7 @@ test('lisibilité des parties du guide dans les deux thèmes : le blanc sur leur
     assert.ok(m, `${fichier} : ${re}`);
     return Number(m[1]) / 100;
   };
-  const [blocs, tooltips, fiche, accueil] = ['src/styles/guide/blocs.css', 'src/styles/magie/tooltips.css', 'src/styles/fiche/fiche.css', 'src/styles/accueil/accueil.css'];
+  const [blocs, tooltips, fiche, accueil, base] = ['src/styles/guide/blocs.css', 'src/styles/magie/tooltips.css', 'src/styles/fiche/fiche.css', 'src/styles/accueil/accueil.css', 'src/styles/global/base.css'];
   const p = {
     guideTexteSombre: part(blocs, /:root\[data-theme="dark"\] \.guide-reference \{ --guide-texte: color-mix\(in srgb, var\(--guide\) (\d+)%, #fff\); \}/),
     soft: part(blocs, /--guide-soft: color-mix\(in srgb, var\(--guide\) (\d+)%, var\(--surface\)\);/),
@@ -1523,10 +1535,10 @@ test('lisibilité des parties du guide dans les deux thèmes : le blanc sur leur
     doux: part(fiche, /\.fiche-zone \{\n {2}--etape-doux: color-mix\(in srgb, var\(--etape\) (\d+)%, var\(--surface\)\);/),
     sousTitre: part(fiche, /\.fiche-sous-titre \{[^}]*color: color-mix\(in srgb, var\(--etape\) (\d+)%, var\(--text\)\); \}/),
     resume: part(fiche, /\.fiche-resume strong \{ color: color-mix\(in srgb, var\(--etape\) (\d+)%, var\(--text\)\); \}/),
-    ongletActif: part(fiche, /\.parametres \.onglet\.is-active \{[^}]*color: color-mix\(in srgb, var\(--etape\) (\d+)%, var\(--text\)\); \}/),
-    ongletSurvol: part(fiche, /\.parametres \.onglet:hover \{ background: color-mix\(in srgb, var\(--etape\) (\d+)%, var\(--surface\)\); \}/),
     marqueSombre: part(fiche, /:root\[data-theme='dark'\] \.sort-prepare__marque \{ --marque: color-mix\(in srgb, var\(--etape\) (\d+)%, #fff\); \}/),
-    carte: part(accueil, /background: color-mix\(in srgb, var\(--c\) (\d+)%, var\(--surface\)\);/),
+    // le chef de la carte (identité F : un bandeau hachuré en bandes dont le dégradé va de 52 % à 22 % de la couleur de la carte, `.accueil-debut__chef`) : la teinte la plus claire, en haut
+    carte: part(accueil, /\.accueil-debut__chef \{[^}]*linear-gradient\(color-mix\(in srgb, var\(--c\) (\d+)%, var\(--surface\)\)/),
+    hachure: part(base, /--h-bande: repeating-linear-gradient\(45deg, color-mix\(in srgb, #fff (\d+)%, transparent\)/),
   };
   // les mêmes réglages dans les deux blocs du thème sombre (préférence du système et choix du site)
   assert.ok(lire(blocs).includes(`:root:not([data-theme="light"]) .guide-reference { --guide-texte: color-mix(in srgb, var(--guide) ${p.guideTexteSombre * 100}%, #fff); }`));
@@ -1540,7 +1552,7 @@ test('lisibilité des parties du guide dans les deux thèmes : le blanc sur leur
   assert.doesNotMatch(lire(blocs), /\.guide-fil-rouge__nom \{ color:/, 'plus de règle à part pour le thème sombre');
   assert.ok(lire(blocs).indexOf(`.guide-reference${PAGE_COLOREE} {`) < lire(blocs).indexOf(':root[data-theme="dark"] .guide-reference {'));
   const marque = regleDe(lire(fiche), '.sort-prepare__marque');
-  assert.ok(marque.includes('--marque: var(--etape);') && marque.includes('color: var(--marque);'), 'le texte : en clair, la couleur de la zone');
+  assert.ok(marque.includes('--marque: var(--etape);') && marque.includes('color: var(--marque);'), 'le texte : en clair, la couleur du panneau');
   assert.ok(marque.includes('border: 1px solid var(--etape);'), 'la bordure (sans texte) garde la couleur de la zone, dans les deux thèmes');
   assert.equal((lire(fiche).match(/var\(--marque\)/g) ?? []).length, 1, '--marque ne sert qu’au texte');
   const blocsTheme = blocsDuTheme();
@@ -1548,9 +1560,10 @@ test('lisibilité des parties du guide dans les deux thèmes : le blanc sur leur
   const sombres = blocsTheme.filter((b) => b.sel !== ':root' && b.valeur('--bg'));
   assert.deepEqual(sombres.map((b) => b.sel), [':root:not([data-theme="light"])', ':root[data-theme="dark"]']);
   const [blanc, noir] = ['#ffffff', '#000000'];
-  // les parties de chaque zone de la fiche (pages/fiche/index.astro) ; la zone II (les sorts : la marque « préparé ») et la zone IV (ses onglets)
-  const zones = Object.fromEntries([...lire('src/pages/fiche/index.astro').matchAll(/\{ id: '([a-z]+)', numero: '[IV]+', [^}]*partie: '([a-z-]+)' \}/g)].map((m) => [m[1], m[2]]));
-  assert.deepEqual(zones, { identite: 'creer', portee: 'jouer', situation: 'decouvrir', parametres: 'progresser' });
+  // les parties du bandeau et de chaque onglet de la fiche (pages/fiche/index.astro ; refonte visuelle du 2026-12-05) ; l'onglet « En jeu » porte les sorts (la marque « préparé »).
+  // Les onglets eux-mêmes (barre des parties) sont neutres : des jetons du thème, aucune couleur de partie à mesurer
+  const zones = Object.fromEntries([...lire('src/pages/fiche/index.astro').matchAll(/\{ id: '([a-z]+)', titre: '[^']*', partie: '([a-z-]+)' \}/g)].map((m) => [m[1], m[2]]));
+  assert.deepEqual(zones, { bandeau: 'jouer', jeu: 'jouer', equipement: 'decouvrir', identite: 'creer', progression: 'progresser' });
   // les rubriques sous une page (la pastille d'un lien, texte coloré sur la teinte douce) : la partie des pages qui en ont
   const partiesDesRubriques = new Set(Object.keys(RUBRIQUES_SOUS_LA_PAGE).map(partieDeLaPage));
   assert.deepEqual([...partiesDesRubriques], ['decouvrir']);
@@ -1580,10 +1593,15 @@ test('lisibilité des parties du guide dans les deux thèmes : le blanc sur leur
       lisible(text, soft, q('texte sur la teinte douce'));
       lisible(muted, soft, q('texte adouci sur la teinte douce (en-têtes des tableaux)'));
       // l'accueil : le titre et le résumé d'une carte sur sa teinte
-      lisible(text, surFond(P, surface, p.carte), q('titre d’une carte de l’accueil'));
-      lisible(muted, surFond(P, surface, p.carte), q('résumé d’une carte de l’accueil'));
+      // le titre (`--text`, la couleur réelle de `.accueil-debut__lien` : le texte du thème, lisible sur le bandeau clair du thème clair comme sur le sombre) sur le bandeau hachuré teinté, au plus clair : la teinte de la carte, puis le trait de hachure (blanc de mélange)
+      assert.ok(regleDe(lire(accueil), '.accueil-debut__lien').includes('color: var(--text);'), 'le titre de la carte : le texte du thème');
+      const bandeau = surFond(P, surface, p.carte);
+      lisible(text, bandeau, q('titre d’une carte de l’accueil sur son bandeau teinté'));
+      lisible(text, surFond(blanc, bandeau, p.hachure), q('titre d’une carte de l’accueil sur un trait de hachure du bandeau'));
+      // le résumé : sous le bandeau, sur le panneau de la carte (la surface, non teintée)
+      lisible(muted, surface, q('résumé d’une carte de l’accueil'));
       // la fiche (les parties de ses zones) : sous-titres et mots en gras d'un résumé, sur la surface et la teinte douce de la zone ; texte sur la teinte
-      // douce ; la marque « préparé » (sur la surface d'un bloc) ; les onglets de la zone IV (l'actif, et le texte d'un onglet survolé)
+      // douce ; la marque « préparé » (sur la surface d'un bloc)
       if (!Object.values(zones).includes(c.cle)) continue;
       const doux = surFond(P, surface, p.doux);
       lisible(surFond(P, text, p.sousTitre), surface, q('sous-titre de la fiche sur la surface'));
@@ -1591,10 +1609,6 @@ test('lisibilité des parties du guide dans les deux thèmes : le blanc sur leur
       lisible(surFond(P, text, p.resume), doux, q('mot en gras d’un résumé de la fiche'));
       lisible(text, doux, q('texte sur la teinte de la zone'));
       lisible(sombre ? surFond(P, blanc, p.marqueSombre) : P, surface, q('marque « préparé » d’un sort'));
-      if (c.cle === zones.parametres) {
-        lisible(surFond(P, text, p.ongletActif), surface, q('onglet actif de la zone IV'));
-        lisible(text, surFond(P, surface, p.ongletSurvol), q('onglet survolé de la zone IV'));
-      }
     }
   }
   assert.ok(mesures.length >= 100, `${mesures.length} mesures`);
@@ -1663,22 +1677,21 @@ test('les archives et la mise à jour : aucune famille de la palette ; leurs cou
   for (const [f, css] of [['archives.css', archives], ['mise-a-jour.css', maj]]) {
     assert.doesNotMatch(css, /:root|prefers-color-scheme|--nv-(?:vert|rouge)/, `${f} : ni bloc du thème, ni variable locale de couleur`);
   }
-  // les boutons principaux sont couverts par la règle : ceux des boîtes et de la page dans le script, « Résoudre ce lot » du rendu des conflits ; la page et ses
-  // boîtes de dialogue sont dans .mise-a-jour (les boîtes y sont ajoutées), la section des conflits dans .nv-dev
+  // les boutons principaux sont couverts par la règle : ceux des boîtes et de la page dans le script ; la page et ses boîtes de dialogue sont dans .mise-a-jour
+  // (les boîtes y sont ajoutées), la section des lots dans .nv-dev
   const script = lire('src/scripts/mise-a-jour.mjs');
   const boutons = [...script.matchAll(/<button type="(?:button|submit)" class="nv-principal"[^>]*>([^<]+)<\/button>/g)].map((m) => m[1]);
-  // (« Copier vers le dépôt » : la confirmation de la copie, base source seulement, lot 8)
-  assert.deepEqual(boutons, ['Effectuer la mise à jour', 'Passer en version majeure', 'Lancer la simulation', 'Effectuer la mise à jour', 'Copier vers le dépôt']);
-  // « Résoudre ce lot » : grisé (`disabled`) quand le lot attend un lot plus ancien (`bloque`), la classe du bouton principal dans les deux cas
-  assert.match(lire('src/lib/conflits-rendu.mjs'), /<div class="nv-dev__actions"><button type="submit" class="nv-principal"(?:\$\{bloque \? ' disabled' : ''\})?>Résoudre ce lot<\/button><\/div>/);
+  // (plus de « Copier vers le dépôt » ni de « Résoudre ce lot » : lot 12, le dépôt ne porte plus le contenu et le rejeu ne fusionne plus)
+  assert.deepEqual(boutons, ['Effectuer la mise à jour', 'Passer en version majeure', 'Lancer la simulation', 'Effectuer la mise à jour']);
   // … et la confirmation d'un lot de changements (« Appliquer », « Refuser » : le bouton principal est dans lib/lots-rendu.mjs#htmlDeLaConfirmation)
-  // quatre boîtes du script : version majeure, mise à jour ou simulation, lot de changements, copie vers le dépôt (lot 8)
-  assert.equal((script.match(/dialogue\.className = 'nv-dialogue';/g) ?? []).length, 4);
-  assert.equal((script.match(/racine\.append\(dialogue\);/g) ?? []).length, 4);
+  // trois boîtes du script : version majeure, mise à jour ou simulation, lot de changements
+  const boites = (script.match(/dialogue\.className = 'nv-dialogue';/g) ?? []).length;
+  assert.equal(boites, 3);
+  assert.equal((script.match(/racine\.append\(dialogue\);/g) ?? []).length, boites);
   assert.match(lire('src/lib/lots-rendu.mjs'), /<button type="submit" class="nv-principal">\$\{action === 'refuser' \? 'Refuser le lot' : 'Appliquer le lot'\}<\/button>/);
   assert.match(lire('src/lib/lots-rendu.mjs'), /<button type="button" class="nv-principal" data-nv-appliquer /);
   assert.ok(script.includes("const racine = document.querySelector('[data-mise-a-jour]');") && script.includes("const zone = racine.querySelector('[data-nv-dev]');")
-    && script.includes('zone.append(sectionDesLots(), sectionDesConflits());'));
+    && script.includes('zone.append(sectionDesLots());'));
   const page = lire('src/pages/mise-a-jour.astro');
   assert.match(page, /<div class="mise-a-jour" data-mise-a-jour [^>]*>\s*<section class="nv-dev" data-nv-dev /);
   // aucune famille ajoutée : les pages n'émettent aucune feuille de la palette (celle de chaque page leur vient de Base.astro), le plafond de 4 ko tenu
@@ -1808,7 +1821,7 @@ test('les restes : aucune couleur écrite dans aucune feuille du site, hors les 
   }
   for (const r of REGLES_LAISSEES_DE_COTE) assert.ok(trouvees.has(r), `${r[0]} ${r[1]} : plus de couleur écrite, l’exception est à retirer`);
   // les feuilles de ce lot y sont, entières hors l'impression et la partie B
-  for (const f of ['src/styles/edition/edition.css', 'src/styles/global/site-shell.css', 'src/styles/global/infobulles.css', 'src/styles/galerie/carrousel.css',
+  for (const f of ['src/styles/edition/edition.css', 'src/styles/global/site-shell.css', 'src/styles/global/infobulles.css',
     'src/styles/bestiaire/bestiaire.css', 'src/styles/race/base.css', 'src/styles/magie/page.css']) {
     assert.ok(feuilles.includes(f), f);
     assert.deepEqual(couleursDuFichier(f), [], f);
@@ -1874,14 +1887,15 @@ test('les restes : le bandeau du site de dev, l’échelle des relations et l’
     ['src/styles/classe/dons.css', '.onglet__magique', ['background: color-mix(in srgb, #fff 16%, transparent);', 'border: 1px solid color-mix(in srgb, #fff 30%, transparent);']],
     ['src/styles/classe/dons.css', '.specialite__magique', ['background: color-mix(in srgb, #fff 16%, transparent);', 'border: 1px solid color-mix(in srgb, #fff 30%, transparent);']],
     ['src/styles/race/page.css', '.race-stat', ['background: color-mix(in srgb, #fff 12%, transparent);', 'border: 1px solid color-mix(in srgb, #fff 22%, transparent);']],
-    ['src/styles/magie/page.css', '.magie-hero__roles li', ['background: color-mix(in srgb, #fff 16%, transparent);', 'border: 1px solid color-mix(in srgb, #fff 28%, transparent);']],
-    ['src/styles/magie/page.css', '.magie-stat', ['background: color-mix(in srgb, #fff 12%, transparent);', 'border: 1px solid color-mix(in srgb, #fff 22%, transparent);']],
+    // identité F (accord du propriétaire du 2026-12-14 : « Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la maquette. ») : les faits de la bannière
+    // d'une magie sont en ligne, sans tuile ni voile (la maquette : « Chakra offert +5 »), posés sur le panneau sombre de la bannière ; ce que protégeait le voile (un texte lisible sur
+    // la bannière colorée) l'est par le panneau sombre (`.magie-hero::after`, `--surface` mêlée de `--bg`, le halo de la magie ne couvre qu'un coin) dont le texte est épinglé par le test des bannières (`.magie-hero` : `--texte-sur-fonce`)
+    ['src/styles/magie/page.css', '.magie-stat', ['background: none;', 'border: 0;']],
     ['src/styles/edition/edition.css', '.ed-crayon,\n.ed-confirmer', 'box-shadow: 0 4px 14px color-mix(in srgb, #000 22%, transparent);'],
     ['src/styles/edition/edition.css', '.ed-dialogue', 'box-shadow: 0 18px 50px color-mix(in srgb, #000 35%, transparent);'],
     ['src/styles/edition/edition.css', '.ed-dialogue::backdrop', 'background: color-mix(in srgb, #000 45%, transparent);'],
     ['src/styles/edition/edition.css', '.ed-annonce', 'box-shadow: 0 6px 20px color-mix(in srgb, #000 25%, transparent);'],
     ['src/styles/edition/edition.css', '.ed-barre-guide', 'box-shadow: 0 6px 20px color-mix(in srgb, #000 20%, transparent);'],
-    ['src/styles/galerie/carrousel.css', '.carrousel__diapo img', 'filter: drop-shadow(0 0.4rem 0.8rem color-mix(in srgb, #000 25%, transparent));'],
     ['src/styles/bestiaire/bestiaire.css', '.bfacette__panneau', 'box-shadow: 0 8px 24px color-mix(in srgb, #000 18%, transparent);'],
   ]) dans(fichier, selecteur, attendu);
   // rien d'ajouté à la feuille de chaque page, le plafond de 4 ko tenu
@@ -1954,7 +1968,10 @@ test('le bouton « Connexion via Discord » : le Blurple officiel (#5865f2), jet
   assert.ok(contraste('#ffffff', clair.valeur('--discord')) >= CONTRASTE_MINIMAL);
   const css = lire('src/styles/global/compte.css');
   const bouton = regleDe(css, '.site-compte__connexion, .bouton-connexion');
-  for (const attendu of ['background: var(--discord);', 'border: 1px solid var(--discord);', 'color: var(--texte-sur-fonce);']) assert.ok(bouton.includes(attendu), `« ${attendu} » dans « ${bouton} »`);
+  // maquette F (accord du propriétaire, 2026-12-14 : « Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la maquette. ») : le bouton est de bronze secondaire,
+  // il ne prend plus le Blurple ; le jeton `--discord` reste posé et lisible (ci-dessus), le symbole officiel aussi (ci-dessous)
+  for (const attendu of ['background: linear-gradient(var(--surface-2), var(--surface));', 'border: 1px solid var(--filet-fort);', 'color: var(--text);']) assert.ok(bouton.includes(attendu), `« ${attendu} » dans « ${bouton} »`);
+  assert.doesNotMatch(bouton, /--discord/, 'plus le Blurple sur le bouton (maquette F)');
   assert.doesNotMatch(bouton, /--good/, 'plus le vert du site');
   // le symbole : un masque, donc de la couleur du texte ; le même dessin dans le menu (un élément) et sur /connexion/ et /profil/ (un pseudo-élément)
   const symbole = regleDe(css, '.site-compte__icone, .bouton-connexion::before');
@@ -2187,8 +2204,9 @@ test('la liste ouverte d\'un select suit le thème : option et optgroup ont le f
 test('les cases de tableau dans les pages construites : jamais `data-couleur` sans sa classe, ni une couleur en style', construit ? {} : { skip: 'site non construit (npm run build)' }, () => {
   const fichiers = readdirSync(new URL('../dist/', import.meta.url), { recursive: true }).filter((n) => n.endsWith('.html') && !n.startsWith('_serveur'));
   assert.ok(fichiers.length > 300, `${fichiers.length} pages`);
+  const dist = fileURLToPath(new URL('../dist/', import.meta.url));
   for (const rel of fichiers) {
-    const html = readFileSync(new URL(`../dist/${rel}`, import.meta.url), 'utf8');
+    const html = lirePageConstruite(dist, join(dist, rel));
     for (const [balise] of html.matchAll(/<t[dh]\b[^>]*>/g)) {
       const couleur = balise.match(/\bdata-couleur="([^"]*)"/)?.[1];
       const classe = balise.match(/\bclass="[^"]*\b(couleur-case-[a-z]+)\b/)?.[1];

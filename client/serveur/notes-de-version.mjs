@@ -4,11 +4,10 @@
 //   - le brouillon de la note de version (champ libre des admins et case « Version majeure », table note_version_brouillon) ;
 //   - « Effectuer la mise à jour » : le service FIGE un lot (journal des modifications en attente + champ libre), le range dans db/mise-a-jour/
 //     avec son empreinte, puis déclenche le workflow GitHub .github/workflows/mise-a-jour.yml (workflow_dispatch : lot, empreinte, adresse du lot),
-//     qui télécharge le lot, l'applique à data/rows, écrit la note de version, ouvre et fusionne la PR vers dev puis livre dev → master.
+//     qui télécharge le lot, écrit la note de version, ouvre et fusionne la PR vers dev puis livre dev → master.
 //     Le jeton du serveur ne sert QU'À déclencher et suivre ce workflow (permission Actions) ; tout le reste se fait côté GitHub.
 // L'état du lancement est gardé dans db/mise-a-jour/etat.json : le service redémarre pendant le processus (nouvelle version livrée sur dev).
 // Node seulement (node:…), sans dépendance.
-import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -16,10 +15,10 @@ import { installerLePlan } from '../src/lib/livres.mjs';
 import { bilan, comparerBases, estUneTableAutre, TABLES_LUES, versionDeLivraison } from '../src/lib/notes-de-version.mjs';
 import { chargerPlanDesRegles } from '../src/lib/plan-des-regles-db.mjs';
 import { motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
+import { ecritureSql, VOCABULAIRES_DU_BESTIAIRE } from '../src/lib/vocabulaires-du-bestiaire.mjs';
+import { ETAPE_FUSION_DEV, jalonsDuRun, JOB_LIVRER } from './avancement.mjs';
 import { signature } from './base-vivante.mjs';
 import { ErreurHttp, sha256 } from './partage.mjs';
-import { defaireLesLotsEnSuspens, journalExporte, lotGardeEnSuspens, lotsRetenus } from './edition-journal.mjs';
-import { compterLesConflits } from './edition-conflits.mjs';
 
 const DOSSIER_LOTS = 'mise-a-jour';
 const FICHIER_LANCEMENT = 'etat.json';
@@ -47,6 +46,21 @@ export function lireTables(db, noms = TABLES_LUES, { autres = false } = {}) {
   const existantes = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name));
   const tables = {};
   for (const t of noms) if (existantes.has(t)) tables[t] = db.prepare(`SELECT * FROM "${t}"`).all().map((r) => ({ ...r }));
+  // une valeur propre d'une capacité de carte (migration 0154) cite sa capacité par son id ; la comparaison la lit, des deux côtés, par (monstre_id, rang, numero)
+  if (tables.monstre_capacite_valeur && db.prepare("SELECT 1 FROM pragma_table_info('monstre_capacite_valeur') WHERE name = 'capacite_id'").get()) {
+    tables.monstre_capacite_valeur = db.prepare('SELECT c.monstre_id, c.rang, v.numero, v.valeur, v.origine, v.source_ref FROM monstre_capacite_valeur v JOIN monstre_capacite c ON c.id = v.capacite_id '
+      + 'ORDER BY c.monstre_id, c.rang, v.numero').all().map((r) => ({ ...r }));
+  }
+  // les cases du tableau des dons se lisent rendues (migration 0166 : les cases que l'ethnie porte déjà ne sont plus stockées) : une base d'avant n'a que la table
+  if (tables.race_don_tableau_cellule && db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'v_race_don_tableau_cellule'").get()) {
+    tables.race_don_tableau_cellule = db.prepare('SELECT race_id, ligne, colonne, valeur FROM v_race_don_tableau_cellule ORDER BY race_id, ligne, colonne').all().map((r) => ({ ...r }));
+  }
+  // le type et l'alignement d'une espèce se lisent écrits (migration 0170 : clés vers monstre_type et alignement, écriture d'origine à part) : une base d'avant les a en colonnes
+  if (tables.monstre_espece && db.prepare("SELECT 1 FROM pragma_table_info('monstre_espece') WHERE name = 'type_id'").get()) {
+    const ecrits = new Map(db.prepare(`SELECT e.id, ${ecritureSql('type', 'e')} AS type_brut, ${ecritureSql('alignement', 'e')} AS alignement_brut FROM monstre_espece e`).all().map((r) => [r.id, r]));
+    const retirees = Object.values(VOCABULAIRES_DU_BESTIAIRE).flatMap((v) => [v.id, v.ecriture]);
+    tables.monstre_espece = tables.monstre_espece.map((r) => ({ ...Object.fromEntries(Object.entries(r).filter(([c]) => !retirees.includes(c))), type_brut: ecrits.get(r.id).type_brut, alignement_brut: ecrits.get(r.id).alignement_brut }));
+  }
   if (tables.mot_cle) tables.mot_cle = avecLesChampsDeLElement(db, tables.mot_cle);
   rendreLesTablesLogiquesDesMotsCles(db, tables);
   return autres ? { tables, autres: lireAutresTables(db, existantes) } : { tables };
@@ -145,13 +159,12 @@ export function productionPubliee(dossier, propre = null) {
 
 /**
  * La base de référence (production) et sa version : { disponible, chemin, version, commit, source, raison }.
- * `reference` : un chemin (base + reference.json à côté, tirée du dépôt : la copie de GitHub) ou { production, depot, propre } — le dossier de la
- * production monté en lecture seule (lot 3 du chantier de la base de dev ; R274) d'abord, puis la copie de GitHub tant que ce dossier n'est pas monté,
- * lisible, ni distinct de ce site (`propre` : la base des règles de ce site, que la production ne peut pas être).
- * `source` dit laquelle sert : 'production' ou 'depot' ; `raison`, pourquoi la production ne sert pas (quand elle est configurée).
+ * `reference` : { production, propre } — le dossier de la production monté en lecture seule (lot 3 du chantier de la base de dev ; R274), qui doit être
+ * monté, lisible et distinct de ce site (`propre` : la base des règles de ce site, que la production ne peut pas être). Sans lui, la référence manque.
+ * `source` vaut 'production' ; `raison` dit pourquoi la production ne sert pas (quand elle est configurée).
  */
 export function lireReference(reference) {
-  const { production = null, depot = null, propre = null } = reference && typeof reference === 'object' ? reference : { depot: reference };
+  const { production = null, propre = null } = reference && typeof reference === 'object' ? reference : {};
   let raison = null;
   if (production) {
     if (!existsSync(production)) raison = 'le dossier de la production n’est pas monté';
@@ -161,14 +174,7 @@ export function lireReference(reference) {
       raison = lue.raison;
     }
   }
-  if (!depot || !existsSync(depot)) return { disponible: false, chemin: depot ?? null, version: null, commit: null, source: null, raison };
-  let info = {};
-  try {
-    info = JSON.parse(readFileSync(depot.replace(/\.db$/, '.json'), 'utf8'));
-  } catch {
-    // version inconnue : la liste reste calculable
-  }
-  return { disponible: true, chemin: depot, version: info.version ?? null, commit: info.commit ?? null, source: 'depot', raison };
+  return { disponible: false, chemin: null, version: null, commit: null, source: null, raison };
 }
 
 const cacheReference = new Map(); // chemin -> { cle, tables } : la référence ne change qu'avec une nouvelle version du site
@@ -188,7 +194,7 @@ function tablesDeReference(chemin) {
 
 /** Le brouillon de la note (champ libre et case « Version majeure ») : { texte, modifie_le, lot, majeure }. */
 export function lireBrouillon(db) {
-  const b = db.prepare('SELECT texte, modifie_le, lot, majeure FROM note_version_brouillon WHERE id = 1').get();
+  const b = db.prepare('SELECT texte, modifie_le, livraison_id AS lot, majeure FROM note_version_brouillon WHERE id = 1').get();
   return { texte: b?.texte ?? null, modifie_le: b?.modifie_le ?? null, lot: b?.lot ?? null, majeure: b?.majeure === 1 };
 }
 
@@ -202,7 +208,7 @@ export function enregistrerBrouillon(db, { texte, avant }, { instant }) {
     throw new ErreurNotes(409, 'Le texte a été modifié entre-temps par quelqu’un d’autre. Rechargez la page.', { brouillon: actuel });
   }
   const propre = typeof texte === 'string' ? texte.replace(/\r\n?/g, '\n').replace(/\s+$/, '') || null : null;
-  db.prepare(`INSERT INTO note_version_brouillon (id, texte, modifie_le, lot) VALUES (1, ?, ?, NULL)
+  db.prepare(`INSERT INTO note_version_brouillon (id, texte, modifie_le, livraison_id) VALUES (1, ?, ?, NULL)
               ON CONFLICT (id) DO UPDATE SET texte = excluded.texte, modifie_le = excluded.modifie_le`).run(propre, instant);
   return lireBrouillon(db);
 }
@@ -217,14 +223,14 @@ export function enregistrerMajeure(db, { majeure } = {}) {
   if (lireBrouillon(db).lot) {
     throw new ErreurNotes(409, 'Une mise à jour est en cours : la version qu’elle livre ne se change plus jusqu’à la prochaine version du site.');
   }
-  db.prepare(`INSERT INTO note_version_brouillon (id, texte, modifie_le, lot, majeure) VALUES (1, NULL, NULL, NULL, ?)
+  db.prepare(`INSERT INTO note_version_brouillon (id, texte, modifie_le, livraison_id, majeure) VALUES (1, NULL, NULL, NULL, ?)
               ON CONFLICT (id) DO UPDATE SET majeure = excluded.majeure`).run(majeure ? 1 : null);
   return lireBrouillon(db);
 }
 
 /**
- * La référence et ses tables lues. Une base de production à moitié copiée (copie non atomique de l'installateur) peut s'ouvrir sans se lire : la copie
- * du dépôt sert alors, comme production absente (`raison` le dit) ; sans elle non plus, la référence est dite absente. Jamais une erreur de la page.
+ * La référence et ses tables lues. Une base de production à moitié copiée (copie non atomique de l'installateur) peut s'ouvrir sans se lire : la référence
+ * est alors dite absente (`raison` le dit). Jamais une erreur de la page.
  */
 function referenceEtTables(reference) {
   const ref = lireReference(reference);
@@ -233,16 +239,12 @@ function referenceEtTables(reference) {
     return { ref, tables: tablesDeReference(ref.chemin) };
   } catch (e) {
     const raison = `la base de la référence est illisible (${String(e.message).slice(0, 120)})`;
-    if (ref.source === 'production' && reference.depot) {
-      const repli = referenceEtTables({ production: null, depot: reference.depot });
-      return { ref: { ...repli.ref, raison }, tables: repli.tables };
-    }
     return { ref: { ...ref, disponible: false, version: null, commit: null, source: null, raison }, tables: null };
   }
 }
 
 /**
- * Le nombre de lignes de la note qui comptent pour « Rien à livrer » : celles que le workflow écrit dans la note (scripts/mise-a-jour-regles.mjs :
+ * Le nombre de lignes de la note qui comptent pour « Rien à livrer » : celles que le paquet écrit dans la note (serveur/paquet.mjs :
  * lireTables sans `autres`). Les lignes « Autres tables » restent affichées sur la page mais ne comptent pas, jusqu'à un lot ultérieur.
  */
 export const lignesALivrer = (lignes) => (lignes ? lignes.filter((l) => l.domaine !== 'autres-tables').length : null);
@@ -257,43 +259,17 @@ export function noteEnPreparation(db, { reference, versionDev }) {
   const brouillon = lireBrouillon(db);
   const versionMineure = versionDeLivraison(versionDev, ref.version);
   const versionMajeure = versionDeLivraison(versionDev, ref.version, { majeure: true });
-  // modifications du site en attente : ce que le lot emporterait (sans les lots retenus derrière un lot gardé : ils partent après sa résolution) ;
-  // sans lot gardé en suspens (le cas courant : la note est relue toutes les 15 s), rien n'est relu du journal entier
-  const enSuspens = lotGardeEnSuspens(db);
-  const retenus = enSuspens ? lotsRetenus(db) : new Map();
-  const enAttente = db.prepare(`SELECT count(*) AS n FROM modification WHERE etat = 'en_attente' AND lot_id NOT IN (SELECT value FROM json_each(?))`)
-    .get(JSON.stringify([...retenus.keys()])).n;
-  // les lots en conflit à résoudre ne partent pas avec la mise à jour (figerLot → journalExporte : en attente et intégrées seulement) ; ils restent sur le
-  // site de dev, non bloquants, et se résolvent sur la page (GET /api/mise-a-jour/conflits/) ; le compte est celui de /api/etat, écrit une seule fois
-  const enConflit = compterLesConflits(db);
+  const enAttente = db.prepare("SELECT count(*) AS n FROM modification WHERE etat = 'en_attente'").get().n;
   const commun = {
     reference: ref, version_dev: versionDev, version_cible: brouillon.majeure ? versionMajeure : versionMineure, version_mineure: versionMineure,
-    version_majeure: versionMajeure, en_attente: enAttente, en_conflit: enConflit, brouillon,
+    version_majeure: versionMajeure, en_attente: enAttente, brouillon,
   };
   if (!ref.disponible) return { ...commun, lignes: null, bilan: null };
   // les pages du guide se rangent par le plan des onglets des Règles de la base vivante (R184, R185 ; lib/livres.mjs#placeDansLeGuide), relu à chaque
   // calcul : une livraison refait la base vivante, et son plan avec elle
   installerLePlan(chargerPlanDesRegles(db));
-  const lignes = comparerBases(tablesDeLaReference, enSuspens ? tablesQuiPartiront(db, retenus) : lireTables(db, TABLES_LUES, { autres: true }));
+  const lignes = comparerBases(tablesDeLaReference, lireTables(db, TABLES_LUES, { autres: true }));
   return { ...commun, lignes, bilan: bilan(lignes) };
-}
-
-/**
- * Les tables de la base vivante telles que la mise à jour les livrerait : sans ce qu'ont écrit les lots gardés pas encore résolus ni les lots retenus
- * derrière eux (edition-journal.mjs#defaireLesLotsEnSuspens), défaits dans un savepoint toujours annulé (exception assumée à la lecture seule, comme le
- * diagnostic des conflits). Réponse du propriétaire (note en préparation) : « Les retirer » — la note ne montre que ce qui partira vraiment ; ces
- * modifications y apparaissent après la résolution du conflit.
- */
-function tablesQuiPartiront(db, retenus) {
-  db.exec('SAVEPOINT note_sans_les_lots_en_suspens');
-  try {
-    db.exec('PRAGMA defer_foreign_keys = ON');
-    defaireLesLotsEnSuspens(db, retenus);
-    return lireTables(db, TABLES_LUES, { autres: true });
-  } finally {
-    db.exec('ROLLBACK TO note_sans_les_lots_en_suspens');
-    db.exec('RELEASE note_sans_les_lots_en_suspens');
-  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -315,9 +291,8 @@ function tablesQuiPartiront(db, retenus) {
 
 const dossierLots = (dossier) => join(dossier, DOSSIER_LOTS);
 const ID_LOT = /^[0-9a-f-]{36}$/;
-/** Le nom des étapes du job « livrer » du workflow (le service les lit pour savoir si le lot est entré dans dev). */
-export const JOB_LIVRER = 'livrer';
-export const ETAPE_FUSION_DEV = 'Fusion dans dev';
+/** Le job « livrer » du workflow et son étape de fusion (le service les lit pour savoir si le lot est entré dans dev). */
+export { ETAPE_FUSION_DEV, JOB_LIVRER };
 /** États où un run peut encore changer quelque chose : le service le suit (une relance « Re-run » d'un échec est vue aussi). */
 export const SUIVIS = ['lance', 'en_cours', 'fusionne', 'echec', 'echec_livraison'];
 /** États qui empêchent un nouveau lancement (le lot occupe la place ou attend sa livraison). */
@@ -383,28 +358,25 @@ export function estLiberable(l, instant) {
   return ['lance', 'en_cours', 'fusionne', 'echec_livraison', 'termine'].includes(l.etat) && sansNouvelles(l, instant);
 }
 
-const fichierLot = (dossier, id, suffixe = '') => join(dossierLots(dossier), `${id}${suffixe}.json`);
 /**
- * Le paquet d'un lancement depuis la base source (lot 8 : serveur/paquet.mjs) : un fichier SQLite, `<id>.db`, à côté des lots figés. `suffixe` : celui
- * d'un paquet retiré (`.annule`, `.simulation`).
+ * Le paquet d'un lancement depuis la base source (serveur/paquet.mjs) : un fichier SQLite, `<id>.db`. `suffixe` : celui d'un paquet retiré (`.annule`,
+ * `.simulation`).
  */
 export const fichierPaquet = (dossier, id, suffixe = '') => join(dossierLots(dossier), `${id}${suffixe}.db`);
-/** Le dossier des lots figés et des paquets (db/mise-a-jour/). */
+/** Le dossier des paquets (db/mise-a-jour/). */
 export const dossierDesLots = (dossier) => dossierLots(dossier);
 
-/** Retire le lot du service (il n'est plus téléchargeable) : renommé, gardé pour l'enquête ; le paquet d'un lancement depuis la base source aussi. */
+/** Retire le paquet du service (il n'est plus téléchargeable) : renommé, gardé pour l'enquête. */
 function retirerLot(dossier, id, suffixe) {
-  for (const [de, vers] of [[fichierLot(dossier, id), fichierLot(dossier, id, suffixe)], [fichierPaquet(dossier, id), fichierPaquet(dossier, id, suffixe)]]) {
-    try {
-      renameSync(de, vers);
-    } catch {
-      // déjà retiré, ou absent (un lot figé n'a pas de paquet, un paquet n'a pas de lot figé)
-    }
+  try {
+    renameSync(fichierPaquet(dossier, id), fichierPaquet(dossier, id, suffixe));
+  } catch {
+    // déjà retiré, ou absent
   }
 }
 
 /**
- * Le lot figé d'id donné, tel qu'enregistré (pour que son empreinte se vérifie), SEULEMENT s'il est celui du lancement actuel et toujours en jeu :
+ * Le paquet d'id donné, tel qu'enregistré (pour que son empreinte se vérifie), SEULEMENT s'il est celui du lancement actuel et toujours en jeu :
  * un lot annulé, remplacé ou de simulation finie n'est plus servi (un « Re-run » ou un lancement à la main ne peut pas le livrer). null sinon.
  */
 export function lireLot(dossier, id) {
@@ -412,55 +384,23 @@ export function lireLot(dossier, id) {
   const l = lireLancement(dossier);
   if (!l || l.lot !== id || LOT_RETIRE.includes(l.etat)) return null;
   try {
-    // le paquet d'un lancement depuis la base source (serveur/paquet.mjs) : ses octets tels quels (un Buffer), que son empreinte couvre
-    return l.paquet ? readFileSync(fichierPaquet(dossier, id)) : readFileSync(fichierLot(dossier, id), 'utf8');
+    // le paquet (serveur/paquet.mjs) : ses octets tels quels (un Buffer), que son empreinte couvre
+    return l.paquet ? readFileSync(fichierPaquet(dossier, id)) : null;
   } catch {
     return null;
   }
 }
 
-/**
- * Fige le lot de la mise à jour : journal en attente (sans l'aperçu HTML des pages du guide, inutile à data/rows), champ libre, versions, s'il
- * s'agit d'une simulation (couvert par l'empreinte : le workflow refuse un lot lancé dans l'autre mode) et la case « Version majeure » du brouillon
- * (`majeure`, couverte aussi : le workflow en tire la version de la note et le [V: X+1] de la PR de livraison) ; le range dans
- * db/mise-a-jour/<id>.json, marque le brouillon (il ne se modifie plus) et note l'état « envoi » (ou « manuel »). Rend l'état du lancement.
- * `versionCible` : celle de noteEnPreparation (elle suit la case). `aLivrer` : nombre de lignes de la note calculée (null si inconnu) — une vraie
- * mise à jour sans rien à livrer est refusée.
- */
-export function figerLot(db, dossier, { versionDev, versionCible, instant, confirmation, adresse, etat = 'envoi', simulation = false, aLivrer = null,
-  limites = LIMITES_DES_LANCEMENTS }) {
-  const { recents } = controlerLeLancement(db, dossier, { instant, confirmation, adresse, simulation, aLivrer, limites });
-  const id = randomUUID();
-  const journal = journalExporte(db);
-  for (const lot of journal.lots) for (const m of lot.modifications) delete m.apercu;
-  const brouillon = lireBrouillon(db);
-  const lot = {
-    format: 'maverick-mise-a-jour/1', id, cree_le: instant, version_dev: versionDev, version_cible: versionCible, simulation: Boolean(simulation),
-    majeure: brouillon.majeure, texte: brouillon.texte, journal,
-  };
-  const texte = `${JSON.stringify(lot)}\n`;
-  mkdirSync(dossierLots(dossier), { recursive: true });
-  writeFileSync(fichierLot(dossier, id), texte);
-  db.prepare(`INSERT INTO note_version_brouillon (id, texte, modifie_le, lot) VALUES (1, NULL, NULL, ?)
-              ON CONFLICT (id) DO UPDATE SET lot = excluded.lot`).run(id);
-  return ecrireLancement(dossier, {
-    lot: id, empreinte: sha256(texte), lance_le: instant, version_cible: versionCible, majeure: brouillon.majeure,
-    modifications: journal.lots.reduce((n, l) => n + l.modifications.length, 0), adresse: `${adresse}/api/mise-a-jour/lots/${id}/`,
-    etat, simulation: Boolean(simulation), run: null, erreur: null, suivi_le: null, lancements_recents: recents,
-  });
-}
-
-/** Le délai minimal entre deux lancements et le plafond par 24 h (le bouton n'a pas d'authentification) : figerLot et serveur/paquet.mjs#figerPaquet. */
+/** Le délai minimal entre deux lancements et le plafond par 24 h (le bouton n'a pas d'authentification) : serveur/paquet.mjs#figerPaquet. */
 export const LIMITES_DES_LANCEMENTS = Object.freeze({ delai: DELAI_ENTRE_LANCEMENTS, parJour: LANCEMENTS_PAR_JOUR });
 
 /**
- * Les contrôles d'un lancement, communs au lot figé (figerLot) et au paquet de la base source (serveur/paquet.mjs#figerPaquet) : le mot de confirmation
- * (`attendue`), la place libre, aucun lot déjà figé, la cadence (`limites`), « Rien à livrer » pour une vraie mise à jour (`rienARefuser` : faux pour une
- * copie vers le dépôt), l'adresse publique. Lève une ErreurNotes ; rend { precedent, recents } (les lancements des 24 dernières heures).
+ * Les contrôles d'un lancement, ceux du paquet de la base source (serveur/paquet.mjs#figerPaquet) : le mot de confirmation, la place libre, aucun lot déjà
+ * figé, la cadence (`limites`), « Rien à livrer » pour une vraie mise à jour, l'adresse publique. Lève une ErreurNotes ; rend { precedent, recents } (les lancements des 24 dernières heures).
  */
 export function controlerLeLancement(db, dossier, { instant, confirmation, adresse, simulation = false, aLivrer = null, limites = LIMITES_DES_LANCEMENTS,
-  attendue = CONFIRMATION, rienARefuser = true }) {
-  if (confirmation !== attendue) throw new ErreurNotes(400, `Confirmation attendue : tapez « ${attendue} ».`);
+}) {
+  if (confirmation !== CONFIRMATION) throw new ErreurNotes(400, `Confirmation attendue : tapez « ${CONFIRMATION} ».`);
   const precedent = lireLancement(dossier);
   if (occupe(precedent, instant)) {
     const message = precedent.etat === 'echec_livraison'
@@ -483,7 +423,7 @@ export function controlerLeLancement(db, dossier, { instant, confirmation, adres
     throw new ErreurNotes(429, `Déjà ${recents.length} lancements en 24 h (au plus ${limites.parJour}) : réessayez plus tard.`);
   }
   const enAttente = db.prepare("SELECT count(*) AS n FROM modification WHERE etat = 'en_attente'").get().n;
-  if (rienARefuser && !simulation && aLivrer === 0 && enAttente === 0 && !lireBrouillon(db).texte) {
+  if (!simulation && aLivrer === 0 && enAttente === 0 && !lireBrouillon(db).texte) {
     throw new ErreurNotes(400, 'Rien à livrer : aucune différence avec la production, aucune modification en attente, pas de texte.');
   }
   if (!adresse || !/^https?:\/\/[^/\s]+$/.test(adresse)) throw new ErreurNotes(500, 'Adresse publique du site de dev inconnue (MAVERICK_ADRESSE_PUBLIQUE).');
@@ -511,10 +451,10 @@ export function libererLot(db, dossier, { instant, lot, annulerRun = null }) {
   if (['fusionne', 'echec_livraison', 'termine'].includes(l.etat)) {
     // le lot est dans dev (ou livré) : il n'est pas annulé (un « Re-run » doit pouvoir le reprendre) ; son texte, déjà dans sa note, est retiré du
     // brouillon pour ne pas repartir dans la note suivante
-    db.prepare('DELETE FROM note_version_brouillon WHERE id = 1 AND lot = ?').run(l.lot);
+    db.prepare('DELETE FROM note_version_brouillon WHERE id = 1 AND livraison_id = ?').run(l.lot);
     return ecrireLancement(dossier, { ...l, libere_le: instant });
   }
-  db.prepare('UPDATE note_version_brouillon SET lot = NULL WHERE id = 1 AND lot = ?').run(l.lot);
+  db.prepare('UPDATE note_version_brouillon SET livraison_id = NULL WHERE id = 1 AND livraison_id = ?').run(l.lot);
   retirerLot(dossier, l.lot, '.annule');
   if (l.run?.id && annulerRun) annulerRun(l.run.id).catch(() => {});
   return ecrireLancement(dossier, { ...l, etat: 'annule', libere_le: instant });
@@ -532,14 +472,9 @@ export function leverMaintenance(dossier, { lot, instant }) {
 }
 
 /**
- * Ce que les règles du site (la base vivante, refaite à chaque version) et la référence disent du lancement : sa note est-elle arrivée (le lot est
- * dans dev), et livrée (la référence porte la version de sa note) ? Termine aussi les simulations. Rend l'état.
- * `reference` : lireReference(…). Sa version est celle de la production installée (`_serveur/version.json` de son site) : « terminé » par la
- * référence attend donc l'installation, après la livraison sur master ; sans production lisible, celle de la copie de master du dépôt (repli). En
- * lancement `manuel` (aucun jeton, donc aucun suivi du run : seule la référence peut le terminer), « fusionné » dure jusqu'à cette installation
- * (cron des installateurs) ou jusqu'à DUREE_MAX_RUN.
+ * Termine les simulations de mise à jour (le lancement d'un paquet de la base source se termine par serveur/paquet.mjs#actualiser). Rend l'état.
  */
-export function actualiserLancement(db, dossier, { reference = null } = {}) {
+export function actualiserLancement(db, dossier) {
   const l = lireLancement(dossier);
   if (!l?.lot) return l;
   if (l.simulation) {
@@ -547,29 +482,13 @@ export function actualiserLancement(db, dossier, { reference = null } = {}) {
     if (l.etat === 'echec') return terminerSimulation(db, dossier, l, 'simulation_echouee');
     return l;
   }
-  // un paquet de la base source (lot 8) : sa note n'entre dans la base qu'après la confirmation de la production (serveur/paquet.mjs#actualiser)
-  if (l.paquet) return l;
-  const aNote = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'note_version'").get();
-  const note = aNote ? db.prepare('SELECT version, texte FROM note_version WHERE lot = ? AND exemple = 0').get(l.lot) : null;
-  if (!note) return l;
-  // la note est dans les règles : le lot est dans dev. Un lancement annulé dont le lot y est entré quand même : le texte du brouillon, déjà publié
-  // dans cette note, ne doit pas repartir dans la suivante (vidé s'il est resté tel quel, case « Version majeure » comprise, partie avec le lot).
-  // Seulement à ce passage (« annule » → « fusionne ») : ensuite, le brouillon est celui de la mise à jour suivante (une case cochée sans texte
-  // après la livraison d'une note sans texte ne doit pas s'effacer).
-  if (l.etat === 'annule') {
-    db.prepare(`DELETE FROM note_version_brouillon WHERE id = 1 AND lot IS NULL AND coalesce(texte, '') = coalesce(?, '')
-                AND coalesce(majeure, 0) = ?`).run(note.texte, l.majeure ? 1 : 0);
-  }
-  const livree = reference?.version && auMoins(reference.version, note.version);
-  if (livree && l.etat !== 'termine') return ecrireLancement(dossier, { ...l, etat: 'termine', version_livree: note.version });
-  if (['lance', 'en_cours', 'manuel', 'erreur', 'annule', 'envoi'].includes(l.etat)) return ecrireLancement(dossier, { ...l, etat: 'fusionne', version_livree: note.version });
-  if (l.etat === 'echec') return ecrireLancement(dossier, { ...l, etat: 'echec_livraison', version_livree: note.version });
+  // un paquet de la base source : sa note n'entre dans la base qu'après la confirmation de la production (serveur/paquet.mjs#actualiser)
   return l;
 }
 
 /** Une simulation de mise à jour terminée : son lot libère le brouillon (s'il le tient encore), n'est plus servi, et l'état dit l'issue. */
 function terminerSimulation(db, dossier, l, etat) {
-  db.prepare('UPDATE note_version_brouillon SET lot = NULL WHERE id = 1 AND lot = ?').run(l.lot);
+  db.prepare('UPDATE note_version_brouillon SET livraison_id = NULL WHERE id = 1 AND livraison_id = ?').run(l.lot);
   retirerLot(dossier, l.lot, '.simulation');
   return ecrireLancement(dossier, { ...l, etat });
 }
@@ -590,13 +509,13 @@ export function creerGithub({ dossier, depot, lireJeton, fetch: f = globalThis.f
     });
   };
   const annulerRun = async (id) => [202, 204].includes((await api(`/actions/runs/${id}/cancel`, { method: 'POST' })).status);
-  /** L'étape « Fusion dans dev » du job « livrer » de ce run est-elle réussie (le lot est dans dev) ? */
-  const fusionDansDev = async (id) => {
+  /** Les jobs de ce run (dernière tentative), ou null si GitHub ne les donne pas. */
+  const lireLesJobs = async (id) => {
     const r = await api(`/actions/runs/${id}/jobs?filter=latest&per_page=50`);
-    if (r.status !== 200) return false;
-    const job = ((await r.json()).jobs ?? []).find((j) => j.name === JOB_LIVRER);
-    return Boolean(job?.steps?.some((e) => e.name === ETAPE_FUSION_DEV && e.conclusion === 'success'));
+    return r.status === 200 ? (await r.json()).jobs ?? [] : null;
   };
+  /** L'étape « Fusion dans dev » du job « livrer » est-elle réussie (le lot est dans dev) ? */
+  const fusionDansDev = (jobs) => Boolean(jobs?.find((j) => j.name === JOB_LIVRER)?.steps?.some((e) => e.name === ETAPE_FUSION_DEV && e.conclusion === 'success'));
   let dernierSuivi = 0;
   return {
     configure: () => Boolean(lireJeton()),
@@ -640,8 +559,7 @@ export function creerGithub({ dossier, depot, lireJeton, fetch: f = globalThis.f
           method: 'POST',
           // les entrées d'un workflow_dispatch sont des chaînes ; « essai » est l'entrée booléenne du workflow : la simulation de mise à jour,
           // qui applique et contrôle le lot sans rien pousser (le lot porte aussi `simulation` : le workflow refuse un désaccord)
-          // « copie » (lot 8 : « Copier vers le dépôt », un paquet de la base source) n'est envoyée que pour une copie : un lancement d'avant reste identique
-          body: JSON.stringify({ ref: 'dev', inputs: { lot: l.lot, empreinte: l.empreinte, adresse: l.adresse, essai: l.simulation ? 'true' : 'false', ...(l.copie ? { copie: 'true' } : {}) }, return_run_details: true }),
+          body: JSON.stringify({ ref: 'dev', inputs: { lot: l.lot, empreinte: l.empreinte, adresse: l.adresse, essai: l.simulation ? 'true' : 'false' }, return_run_details: true }),
         });
         if (r.status !== 200 && r.status !== 204) throw new Error(`GitHub a répondu ${r.status} : ${(await r.text()).slice(0, 300)}`);
         const details = r.status === 200 ? await r.json() : {};
@@ -689,11 +607,12 @@ export function creerGithub({ dossier, depot, lireJeton, fetch: f = globalThis.f
         }
         const fini = run.status === 'completed';
         const reussi = fini && run.conclusion === 'success';
-        // une vraie mise à jour qui tourne encore ou qui a échoué : son lot est-il déjà dans dev ?
-        const dansDev = !l.simulation && !reussi && (l.etat === 'fusionne' || l.etat === 'echec_livraison' || await fusionDansDev(run.id));
+        // les jobs d'un run qui n'a pas réussi : où il en est (avancement.mjs), et si le lot d'une vraie mise à jour est déjà dans dev
+        const jobs = reussi ? null : await lireLesJobs(run.id);
+        const dansDev = !l.simulation && !reussi && (l.etat === 'fusionne' || l.etat === 'echec_livraison' || fusionDansDev(jobs));
         const etat = reussi ? 'termine' : fini ? (dansDev ? 'echec_livraison' : 'echec') : (dansDev ? 'fusionne' : 'en_cours');
         return modifierLancement(dossier, l.lot, SUIVIS, () => ({
-          suivi_le: suiviLe, erreur: null, etat,
+          suivi_le: suiviLe, erreur: null, etat, ...(jobs ? { jalons: jalonsDuRun(jobs) } : {}), ...(reussi ? { livre_le: suiviLe } : {}),
           run: { ...(l.run ?? {}), id: l.run?.id ?? run.id, statut: run.status, conclusion: run.conclusion ?? null, url: run.html_url ?? l.run?.url ?? null, tentative: run.run_attempt ?? null },
         }));
       } catch (e) {

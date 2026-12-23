@@ -33,7 +33,7 @@ function baseDEssai() {
   p('guide/citee-par-une-cle');
   p('guide/ouvre-un-onglet');
   p('guide/chronologie');
-  db.prepare("INSERT INTO regle_constante (id, valeur, nature, texte, page_id, origine, source_ref) VALUES ('essai', 1, 'texte', 'x', 'guide/citee-par-une-cle', 'fiche', 'x')").run();
+  db.prepare("INSERT INTO regle_constante (id, valeur, nature, page_id, origine, source_ref) VALUES ('essai', 1, 'texte', 'guide/citee-par-une-cle', 'fiche', 'x')").run();
   db.prepare("INSERT INTO regles_onglet (id, titre, ordre, ouverture_page_id) VALUES ('combats', 'Les combats', 1, 'guide/ouvre-un-onglet')").run();
   db.prepare("INSERT INTO regles_onglet_entree (id, onglet_id, rang, page_id) VALUES ('page:guide/libre', 'combats', 2, 'guide/libre'), ('page:guide/ouvre-un-onglet', 'combats', 1, 'guide/ouvre-un-onglet')").run();
   db.prepare("INSERT INTO evenement (id, rang, titre, titre_cle, epoque, origine, source_ref) VALUES ('e', 1, 'E', 'e', 'debut', 'chronologie', 'x')").run();
@@ -97,11 +97,11 @@ test('base du dépôt : chaque raison suit sa source (ouverture des onglets, fam
     assert.equal(r.includes('famille'), p.origine !== 'docs', `${p.id} : famille`);
     assert.equal(r.includes('bloc'), /<!--\s*guide:/.test(p.corps_md), `${p.id} : bloc`);
     assert.equal(r.includes('code'), Object.hasOwn(PAGES_LUES_PAR_LE_CODE, p.id), `${p.id} : code`);
-    const citee = ['page_entite', 'regle_constante', 'mode_texte', 'panneau_regles'].some((t) => db.prepare(`SELECT 1 FROM "${t}" WHERE page_id = ?`).get(p.id));
+    const citee = ['regle_constante', 'mode_texte', 'panneau_regles'].some((t) => db.prepare(`SELECT 1 FROM "${t}" WHERE page_id = ?`).get(p.id));
     if (citee) assert.ok(r.includes('cle_etrangere'), `${p.id} : citée par une clé étrangère`);
     if (!r.length) libres += 1;
   }
-  assert.ok(ouvertures.size === 4 && [...ouvertures].every((id) => raisons(db, id).includes('ouverture')), 'les quatre pages d’ouverture');
+  assert.ok(ouvertures.size === db.prepare('SELECT count(*) AS n FROM regles_onglet').get().n && [...ouvertures].every((id) => raisons(db, id).includes('ouverture')), 'une page d’ouverture par onglet (R385), chacune protégée');
   assert.ok(libres > 0, 'une page des Règles au moins n’est pas protégée (sinon « Supprimer » ne servirait jamais)');
 });
 

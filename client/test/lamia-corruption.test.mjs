@@ -2,6 +2,8 @@
 // Lamia × Corruption de la matrice « Accessibilité Magie » (E24), à 0 dans la fiche, est corrigée partout où la liste des magies innées est écrite.
 // Le site de dev est la source des magies innées qu'il modifie (décision du propriétaire) : ce que la migration a écrit se lit dans
 // historique_modification (lib/historique-site.mjs), l'état courant est contrôlé par sa cohérence.
+import { baseDImport } from './aide-base-d-import.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
@@ -14,14 +16,14 @@ const db = ouvrirBase({ sansExemples: false });
 const historique = historiqueSite(db);
 const LAMIA = 'races/lamia';
 const CORRUPTION = 'magies/magie-de-la-corruption';
-const page = (id) => db.prepare('SELECT donnees, corps_md FROM page WHERE id = ?').get(id);
-const entree = (id) => ({ id, data: { title: id, ...JSON.parse(page(id).donnees ?? '{}') } });
+const page = (id) => db.prepare('SELECT corps_md FROM page WHERE id = ?').get(id);
+const entree = (id) => ({ id, data: { title: id, ...(donneesDesPages(db).get(id) ?? {}) } });
 
 test('matrice : la case Lamia × Corruption vaut 1, la trace de la fiche est dans source_ref ; les autres cases ne changent pas', () => {
   const cle = { race_id: LAMIA, magie_id: CORRUPTION };
-  const { accessible, valeur_brut, source_ref } = historique.ligneDImport('race_magie', cle);
-  assert.deepEqual({ accessible, valeur_brut, source_ref }, { accessible: 1, valeur_brut: '1', source_ref: 'Fiche auto V15.2.2 › Accessibilité Magie › E24 (0 dans la fiche ; 1 : décision R22 du propriétaire)' });
-  if (!historique.touchee('race_magie', cle)) assert.ok(db.prepare('SELECT 1 FROM v_race_magie_accessible WHERE race_id = ? AND magie_id = ?').get(LAMIA, CORRUPTION));
+  const { accessible, source_ref } = historique.ligneDImport('race_magie', cle);
+  assert.deepEqual({ accessible, source_ref }, { accessible: 1, source_ref: 'Fiche auto V15.2.2 › Accessibilité Magie › E24 (0 dans la fiche ; 1 : décision R22 du propriétaire)' });
+  if (!historique.touchee('race_magie', cle)) assert.ok(db.prepare('SELECT 1 FROM race_magie WHERE race_id = ? AND magie_id = ? AND accessible = 1').get(LAMIA, CORRUPTION));
   // la matrice est complète (une case par race et par magie) ; à l'import du classeur, 245 cases à 1 sur 405 (hors Fongoïde et Gémidien, migration 0120)
   const n = (table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n;
   assert.equal(n('race_magie'), n('race') * n('magie'));
@@ -33,9 +35,10 @@ test('matrice : la case Lamia × Corruption vaut 1, la trace de la fiche est dan
 
 test('page de la Lamia : magies innées du front matter et section « Magies accessibles », la citation de la fiche reste telle quelle', () => {
   // tels que la migration les a écrits (le site de dev peut changer les magies innées de la Lamia depuis)
-  const donnees = historique.valeurDImport('page', { id: LAMIA }, 'donnees');
+  // `page.donnees` est retirée (0160) : le frontmatter se calcule des tables de l'import
+  const donnees = donneesDesPages(baseDImport()).get(LAMIA);
   const corps_md = historique.valeurDImport('page', { id: LAMIA }, 'corps_md');
-  assert.deepEqual(JSON.parse(donnees).magies_innees, ['Sang', 'Arcane', 'Corruption', 'Espace/Temps', 'Vide', 'Nécromancie', 'Feu', 'Eau', 'Glace', 'Terre', 'Vent', 'Foudre', 'Lumière', 'Ombre']);
+  assert.deepEqual(donnees.magies_innees, ['Sang', 'Arcane', 'Corruption', 'Espace/Temps', 'Vide', 'Nécromancie', 'Feu', 'Eau', 'Glace', 'Terre', 'Vent', 'Foudre', 'Lumière', 'Ombre']);
   assert.ok(corps_md.includes('Nombre : 14 sur 15.'));
   assert.ok(corps_md.includes('Corruption : à 0 dans la matrice de la fiche, accessible d\'après le propriétaire du projet (décision R22).'));
   assert.ok(corps_md.includes('13 sur 15 (à 0 dans la matrice : Potentiel Illimité, Corruption)'), 'le tableau des écarts cite la fiche');

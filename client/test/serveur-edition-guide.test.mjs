@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
-import { journalExporte } from '../serveur/edition-journal.mjs';
+import { journalExporte } from './aide-journal.mjs';
 import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
 import { decouperCorps, recomposerCorps } from '../src/lib/markdown-edition.mjs';
 import { normalize } from '../src/lib/text.mjs';
@@ -67,8 +67,7 @@ test('titre changé : clé de titre recalculée, l’ancien titre devient un ali
 test('refus : page hors du guide et du Codex, bloc inconnu, texte vide, aperçu qui ne correspond pas au corps, conflit de modification', () => {
   const cas = [
     [{ table: 'page', cle: { id: 'races/humain' }, valeurs: { corps_md: 'x' } }, 400, /seules les pages du guide et du Codex/],
-    // du lore, mais tirée du classeur des races, pas du CODEX
-    [{ table: 'page', cle: { id: 'lore/relations-entre-les-races' }, valeurs: { corps_md: 'x' } }, 400, /seules les pages du guide et du Codex/],
+    // R369 : la page tirée du classeur des races (lore) se modifie comme une page du Codex : plus de refus (test/serveur-page-element-lecture.test.mjs)
     [{ table: 'page', cle: { id: 'guide/bienvenue' }, valeurs: { corps_md: 'Texte\n\n<!-- guide:inconnu -->\n' } }, 400, /bloc inconnu/],
     [{ table: 'page', cle: { id: 'guide/bienvenue' }, valeurs: { corps_md: '  \n' } }, 400, /obligatoire/],
     [{ table: 'page', cle: { id: 'guide/bienvenue' }, valeurs: { corps_md: 'Un seul morceau.\n' }, apercu: ['<p>a</p>', '<p>b</p>'] }, 400, /un texte HTML par morceau/],

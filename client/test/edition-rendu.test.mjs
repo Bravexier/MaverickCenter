@@ -19,12 +19,15 @@ import { CONTEXTE_PASTILLE, echapperHtml, htmlDeBlocs, rendreChamp, RENDUS } fro
 import { htmlAvecMotsCles } from '../src/lib/mots-cles-balises.mjs';
 import { chargerVocabulaire } from '../src/lib/mots-cles-db.mjs';
 import { liensDesValeursFermees } from '../src/lib/mots-cles-des-valeurs.mjs';
+import { ecritureSql } from '../src/lib/vocabulaires-du-bestiaire.mjs';
+import { lirePageConstruite } from './aide-bestiaire.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
 const vocabulaire = chargerVocabulaire(db);
 const competences = db.prepare('SELECT id, nom, caracteristique_id, ordre FROM competence ORDER BY ordre').all().map((c) => ({ ...c }));
 const caracteristiques = db.prepare('SELECT id, nom FROM caracteristique ORDER BY ordre').all().map((c) => ({ ...c }));
 const objets = db.prepare('SELECT id, nom, nom_cle, description FROM objet_depart').all();
+const liensDInventaire = db.prepare('SELECT classe_id, rang, option, texte, objet_depart_id FROM classe_objet_depart WHERE objet_depart_id IS NOT NULL').all();
 const typesDon = db.prepare('SELECT id, nom, definition FROM type_don ORDER BY ordre').all();
 // le bestiaire : le tableau de l'introduction (curseur d'échelle) et le glossaire du butin (infobulles des cases), comme serveur/edition.mjs#listes
 const echellesDePuissance = db.prepare('SELECT * FROM monstre_echelle ORDER BY ep').all();
@@ -106,6 +109,10 @@ const normal = (enfants) =>
     .trim();
 const fragment = (html) => normal(fromHtml(html, { fragment: true }).children);
 
+function* curseurs(noeud) {
+  if (noeud.type === 'element' && noeud.properties?.dataEchelleDe !== undefined) yield noeud;
+  for (const e of noeud.children ?? []) yield* curseurs(e);
+}
 function* champs(noeud) {
   if (noeud.type === 'element' && (noeud.properties?.dataEd || noeud.properties?.dataEdLecture) && noeud.properties?.dataEdEditeur !== 'aucun') yield noeud;
   for (const e of noeud.children ?? []) yield* champs(e);
@@ -155,7 +162,12 @@ const ligneDe = (table, cle) => {
   const k = `${table}:${JSON.stringify(cle)}`;
   if (!lignes.has(k)) {
     const ou = Object.keys(cle).map((c) => `"${c}" = ?`).join(' AND ');
-    lignes.set(k, db.prepare(`SELECT * FROM "${table}" WHERE ${ou}`).get(...Object.values(cle)));
+    const l = db.prepare(`SELECT * FROM "${table}" WHERE ${ou}`).get(...Object.values(cle));
+    // 0168 (R366) : les textes de départ d'une classe ne sont plus des colonnes, la vue v_classe_depart les rend (colonnes calculées du service)
+    if (l && table === 'classe') Object.assign(l, db.prepare('SELECT maitrise_arme, maitrise_armure, inventaire_depart FROM v_classe_depart WHERE classe_id = ?').get(l.id));
+    // 0170 (R366) : le type et l'alignement écrits d'une espèce ne sont plus des colonnes, le service les sert calculés (vocabulaires-du-bestiaire.mjs#ecritureSql)
+    if (l && table === 'monstre_espece') Object.assign(l, db.prepare(`SELECT ${ecritureSql('type', 'e')} AS type_brut, ${ecritureSql('alignement', 'e')} AS alignement_brut FROM monstre_espece e WHERE e.id = ?`).get(l.id));
+    lignes.set(k, l);
   }
   return lignes.get(k);
 };
@@ -166,7 +178,8 @@ test('site construit : chaque champ [data-ed] des métiers, des magies, des race
     'ressources/armes', 'ressources/armures', 'ressources/bouclier', 'ressources/objets-a-la-ceinture'];
   const parRendu = new Map();
   for (const p of pages) {
-    const arbre = fromHtml(readFileSync(join(dist, p, 'index.html'), 'utf8'));
+    // le bestiaire : ses cartes sont des fichiers à part, demandés à leur ouverture (lib/bestiaire-fragments.mjs)
+    const arbre = fromHtml(lirePageConstruite(dist, join(dist, p, 'index.html')));
     for (const el of champs(arbre)) {
       const info = lireAttributEd(el.properties.dataEd ?? el.properties.dataEdLecture);
       assert.ok(info, `${p} : data-ed illisible ${el.properties.dataEd}`);
@@ -179,9 +192,21 @@ test('site construit : chaque champ [data-ed] des métiers, des magies, des race
       // les pastilles d'état que la page montre dans le champ, comme le script les relève (src/scripts/edition/editeur.mjs#rendreElement)
       const pastilles = zones(cible).map((z) => ({ forme: texteDe(trouver(z, 'chip--etat')), avant: texteAvant(cible, z), html: toHtml(z) }));
       // les balises du glossaire, que la page construite montre rendues (le middleware ; dans l'éditeur, src/scripts/edition/mots-cles-vivants.mjs)
-      const obtenu = fragment(htmlAvecMotsCles(rendreChamp(rendu, ligne[info.colonne], ligne, { competences, caracteristiques, objets, typesDon, echellesDePuissance, objetsDuButin, magies, renvoisAuxDegatsMoyens, echellesDesCartes, attaquesDesCartes, magiesDesCibles, typesDArmes, soliditeDesArmes, poidsDeBouclier, niveauxDAlchimie, pastilles, liens }), vocabulaire).html);
+      const obtenu = fragment(htmlAvecMotsCles(rendreChamp(rendu, ligne[info.colonne], ligne, { competences, caracteristiques, objets, liensDInventaire, typesDon, echellesDePuissance, objetsDuButin, magies, renvoisAuxDegatsMoyens, echellesDesCartes, attaquesDesCartes, magiesDesCibles, typesDArmes, soliditeDesArmes, poidsDeBouclier, niveauxDAlchimie, pastilles, liens }), vocabulaire).html);
       assert.equal(obtenu, attendu, `${p} : ${info.table} ${JSON.stringify(info.cle)} ${info.colonne} (rendu ${rendu})`);
       parRendu.set(rendu, (parRendu.get(rendu) ?? 0) + 1);
+    }
+    // le curseur d'échelle d'une carte (R377 : échelle de son espèce, catégorie de la carte) n'est plus un champ [data-ed] : il porte data-echelle-de,
+    // data-ep-brut et data-categorie, que src/scripts/edition/bestiaire.mjs#refaireLEchelle relit ; ses attributs suivent la base et son HTML le rendu
+    for (const el of curseurs(arbre)) {
+      const id = el.properties.dataEchelleDe;
+      const carte = db.prepare('SELECT m.categorie, e.ep_brut FROM monstre m JOIN monstre_espece e ON e.id = m.espece_id WHERE m.id = ?').get(id);
+      assert.ok(carte, `${p} : carte ${id} absente de la base`);
+      assert.equal(el.properties.dataEpBrut, carte.ep_brut, `${p} : ${id} data-ep-brut = échelle de son espèce`);
+      assert.equal(el.properties.dataCategorie, carte.categorie, `${p} : ${id} data-categorie`);
+      const obtenu = fragment(rendreChamp('monstre-echelle', carte.ep_brut, { id, categorie: carte.categorie }, { echellesDePuissance, renvoisAuxDegatsMoyens, echellesDesCartes }));
+      assert.equal(obtenu, normal(el.children), `${p} : curseur d'échelle de ${id} (rendu monstre-echelle)`);
+      parRendu.set('monstre-echelle', (parRendu.get('monstre-echelle') ?? 0) + 1);
     }
   }
   for (const r of ['texte', 'blocs', 'metier-bonus', 'metier-artisanat', 'metier-carac', 'metier-equipement', 'metier-avantage', 'sort-type', 'sort-cout', 'sort-cout-secondaire', 'sort-portee', 'sort-zone', 'sort-dsb', 'liste', 'inventaire', 'don-type',
@@ -192,7 +217,7 @@ test('site construit : chaque champ [data-ed] des métiers, des magies, des race
     'bouclier-amelioration-ro', 'bouclier-amelioration-materiaux', 'bouclier-amelioration-ap', 'bouclier-amelioration-cran',
     'arme-competence', 'arme-cout', 'arme-degats', 'arme-depart', 'arme-durabilite', 'arme-effets', 'arme-mains', 'arme-origine', 'arme-portee',
     'arme-type', 'arme-types-degats', 'amelioration-cout', 'amelioration-effet', 'materiau-effet', 'materiau-prix',
-    'composant-prix', 'potion-niveau', 'potion-effet']) {
+    'composant-prix', 'potion-niveau', 'potion-effet', 'baton-effet']) {
     assert.ok(parRendu.get(r) > 0, `rendu ${r} vérifié au moins une fois`);
   }
 });

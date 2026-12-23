@@ -7,7 +7,7 @@
 //   - Caractéristique (« Force », « Agilité »…) : +1 à cette caractéristique (R54 ; l'exemple des règles : « +1 force devient -1 force ») ;
 //   - Compétence (« Compétence F », 1 % à 5 %…) : la valeur tirée (personnage_accessoire.valeur) en Acquis d'UNE compétence de cette caractéristique,
 //     choisie dans la fiche (R54) : `choix` ;
-//   - Attributs : « +N Santé / Barrière / Chakra / Initiative / Vitesse » (colonnes bonus_valeur, bonus_cible) ; « Augmente le maximum de sang ou d'âme de
+//   - Attributs : « +N Santé / Barrière / Chakra / Initiative / Vitesse » (lus sur l'effet écrit) ; « Augmente le maximum de sang ou d'âme de
 //     N » : la 4ᵉ barre ;
 //   - « Dégâts physiques +N » (toutes les armes) et « Dégâts magie +N » (les sorts d'attaque, R54) ; « +N dégâts avec une catégorie d'arme » : une famille
 //     d'armes choisie dans la fiche (`choix`) ; « Augmente la portée des armes à distance / des sorts de +N » ; « Un point de maîtrise d'arme » : sur
@@ -26,8 +26,12 @@ export const CIBLES = [
   'cran_des_sorts', 'de_maximum', 'des_soins',
 ];
 
-/** bonus_cible de la propriété « Attributs » → cible. */
+/** L'attribut écrit « +25 Santé » de la propriété « Attributs » → cible (migration 0151 : plus de colonnes bonus_cible ni bonus_valeur, la ligne se lit sur l'effet écrit). */
 const ATTRIBUTS = { Santé: 'sante', Chakra: 'chakra', Barrière: 'barriere', Initiative: 'initiative', Vitesse: 'vitesse' };
+const ATTRIBUT_ECRIT = /^\+(\d+) (Santé|Chakra|Barrière|Initiative|Vitesse)$/;
+
+/** La caractéristique d'un effet « Caractéristique » ou « Compétence » : le segment de son identifiant (« …#effet:competence:force:2 » : force ; migration 0151, plus de colonne). */
+const caracteristiqueDeLEffet = (id) => /#effet:(?:caracteristique|competence):([^:]+)/.exec(String(id ?? ''))?.[1] ?? null;
 
 const plier = (t) => String(t ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[’`]/g, "'").trim();
 
@@ -75,10 +79,12 @@ export function lecteurDEffets(cibles) {
     const usage = usageDeLEffet(effet.libelle);
     let bonus = [];
     if (effet.malediction || !effet.libelle) bonus = [];
-    else if (effet.propriete_id === 'caracteristique') bonus = [{ cible: 'caracteristique', cible_id: effet.caracteristique_id, valeur: 1 }];
-    else if (effet.propriete_id === 'competence') bonus = [{ cible: 'competence', cible_id: effet.caracteristique_id, valeur: null, choix: 1 }];
-    else if (effet.bonus_cible) bonus = [{ cible: ATTRIBUTS[effet.bonus_cible], valeur: effet.bonus_valeur }];
-    else {
+    else if (effet.propriete_id === 'caracteristique') bonus = [{ cible: 'caracteristique', cible_id: caracteristiqueDeLEffet(effet.id), valeur: 1 }];
+    else if (effet.propriete_id === 'competence') bonus = [{ cible: 'competence', cible_id: caracteristiqueDeLEffet(effet.id), valeur: null, choix: 1 }];
+    else if (effet.propriete_id === 'attributs' && ATTRIBUT_ECRIT.test(String(effet.libelle).trim())) {
+      const [, valeur, nom] = ATTRIBUT_ECRIT.exec(String(effet.libelle).trim());
+      bonus = [{ cible: ATTRIBUTS[nom], valeur: Number(valeur) }];
+    } else {
       const t = plier(effet.libelle);
       const r = /^resistance (.+)$/.exec(t);
       if (r) bonus = resistances(String(effet.libelle).trim().replace(/^Résistance\s+/i, ''));

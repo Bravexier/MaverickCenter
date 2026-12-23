@@ -228,7 +228,7 @@ test('purge : les anciennes archives (sans version) et les nouvelles se comptent
 
 test('l’historique, un index, une vue ou un déclencheur changés : la base est refaite (ils comptent dans ce que les règles apportent)', () => {
   const changements = {
-    'historique des modifications': "INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres) VALUES ('lot-essai', 1, '2026-11-01T00:00:00Z', 'Un lot', NULL, 'metier', '{\"id\":\"x\"}', 'inserer', NULL, '{\"nom\":\"x\"}')",
+    'historique des modifications': "INSERT INTO historique_lot (lot_id, fait_le, resume) VALUES ('lot-essai', '2026-11-01T00:00:00Z', 'Un lot'); INSERT INTO historique_modification (lot_id, rang, table_nom, cle, operation, avant, apres) VALUES ('lot-essai', 1, 'metier', '{\"id\":\"x\"}', 'inserer', NULL, '{\"nom\":\"x\"}')",
     'un index': 'CREATE INDEX essai_logique_idx ON race (nom)',
     'une vue': 'CREATE VIEW essai_logique_vue AS SELECT id FROM race',
     'un déclencheur': 'CREATE TRIGGER essai_logique_declencheur AFTER UPDATE ON race BEGIN SELECT 1; END',

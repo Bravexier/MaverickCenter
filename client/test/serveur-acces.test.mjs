@@ -158,20 +158,44 @@ test('le droit : session Créateur = ecriture, session MJ ou clé de lecture = l
 test('R275, R291 : la clé de lecture lit et, tant que la clé de dépôt n’est pas posée, dépose une proposition ; jamais une autre écriture ; la session MJ lit seulement', () => {
   const m = poser();
   const cle = { [ENTETE_CLE]: m.cle };
-  for (const chemin of ['/api/v1/', '/api/debug/tables/', '/api/edition/journal/', '/api/edition/extrait/', '/api/mise-a-jour/conflits/', `/api/edition/lots/${UUID}/`]) assert.equal(m.acces.controler(requete('GET', chemin, cle)), null, chemin);
+  for (const chemin of ['/api/v1/', '/api/edition/extrait/', `/api/edition/lots/${UUID}/`]) assert.equal(m.acces.controler(requete('GET', chemin, cle)), null, chemin);
   for (const chemin of ['/api/edition/lots/', `/api/edition/lots/${UUID}/essai/`, '/api/edition/lots/recalcul/']) assert.equal(m.acces.controler(requete('POST', chemin, cle)), null, `${chemin} : une proposition`);
   for (const [methode, chemin] of [['POST', '/api/edition/'], ['POST', `/api/edition/lots/${UUID}/appliquer/`], ['POST', `/api/edition/lots/${UUID}/annuler/`], ['POST', '/api/maintenance/lever/'],
-    ['POST', '/api/mise-a-jour/lancer/'], ['PUT', '/api/personnages/x/'], ['PATCH', '/api/v1/metiers/x/'], ['GET', `/api/edition/lots/${UUID}/lignes/1/annulation/`], ['GET', '/api/inconnue/']]) {
+    ['POST', '/api/mise-a-jour/lancer/'], ['PUT', '/api/personnages/x/'], ['PATCH', '/api/v1/metiers/x/'], ['GET', `/api/edition/lots/${UUID}/lignes/1/annulation/`], ['GET', '/api/inconnue/'], ['GET', '/api/edition/journal/']]) {
     assert.equal(m.acces.controler(requete(methode, chemin, cle)).statut, 403, `${methode} ${chemin}`);
   }
   assert.deepEqual(m.acces.depot(cle), { direct: false, par: null });
   assert.equal(m.acces.depotDirectPose(), false);
   // la session MJ : lit, ne dépose pas (une proposition est une écriture de lot_de_changements), n'écrit pas
   const mj = { 'x-session': 'mj' };
-  assert.equal(m.acces.controler(requete('GET', '/api/debug/tables/', mj)), null);
+  assert.equal(m.acces.controler(requete('GET', '/api/edition/extrait/', mj)), null);
+  // R356 : la page Debug est au Créateur seul, ni la clé de lecture ni la session MJ ne la lisent
+  assert.equal(m.acces.controler(requete('GET', '/api/debug/tables/', cle)).statut, 403);
+  assert.equal(m.acces.controler(requete('GET', '/api/debug/tables/', mj)).statut, 403);
+  assert.equal(m.acces.controler(requete('GET', '/api/debug/tables/', { 'x-session': 'createur' })), null);
   assert.equal(m.acces.controler(requete('POST', '/api/edition/lots/', mj)).corps.acces, 'niveau');
   assert.equal(m.acces.controler(requete('POST', '/api/edition/', mj)).corps.acces, 'niveau');
   assert.deepEqual(m.acces.depot(mj), { direct: false, par: null });
+});
+
+test('R360 : « Copier le prétiré » se fait dès une session MJ sur le site de dev, jamais par une clé, et ni le MJ ni la clé n’écrivent un prétiré (R355)', () => {
+  for (const depot of [false, true]) {
+    const m = poser({ depot });
+    const copie = (entetes) => m.acces.controler(requete('POST', '/api/personnages/essai/copie/', entetes));
+    assert.equal(copie({ 'x-session': 'mj' }), null);
+    assert.equal(copie({ 'x-session': 'createur' }), null);
+    assert.equal(copie({ 'x-session': 'joueur' }).corps.acces, 'niveau');
+    assert.equal(copie({ [ENTETE_CLE]: m.cle }).statut, 403, 'la clé de lecture ne copie pas');
+    if (m.cleDeDepot) assert.equal(copie({ [ENTETE_CLE]: m.cleDeDepot }).statut, 403, 'la clé de dépôt non plus');
+    assert.equal(copie({}).statut, 401);
+    for (const [methode, chemin] of [['POST', '/api/personnages/'], ['DELETE', '/api/personnages/essai/']]) {
+      assert.equal(m.acces.controler(requete(methode, chemin, { 'x-session': 'mj' })).statut, 403, `${methode} ${chemin} : le MJ n’écrit pas un prétiré`);
+    }
+    // R430 : modifier une fiche passe la porte d'une session Joueur au moins (le service exige le propriétaire, un prétiré reste au Créateur), jamais d'une clé
+    for (const session of ['joueur', 'mj', 'createur']) assert.equal(m.acces.controler(requete('PUT', '/api/personnages/essai/', { 'x-session': session })), null, `PUT ${session}`);
+    assert.equal(m.acces.controler(requete('PUT', '/api/personnages/essai/', { [ENTETE_CLE]: m.cle })).statut, 403, 'PUT : une clé ne suffit pas');
+    assert.equal(m.acces.controler(requete('PUT', '/api/personnages/essai/', {})).statut, 401);
+  }
 });
 
 test('R291 : la clé de dépôt posée, seule elle (ou une session Créateur) dépose, et le lot s’applique aussitôt ; la clé de lecture est refusée en 403, et la session MJ aussi ; sans rien : 401', () => {

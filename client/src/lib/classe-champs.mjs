@@ -1,5 +1,5 @@
 // Champs d'une classe et d'un don et ce que la base en tire (tables classe_maitrise_arme, classe_maitrise_armure, classe_objet_depart, colonnes
-// bouclier_classe_max de classe et type / limite de capacite) : les mêmes découpages que l'importeur du classeur des classes, réécrits pour l'édition
+// type / limite de capacite ; le plafond de bouclier se calcule : vue v_classe_depart) : les mêmes découpages que l'importeur du classeur des classes, réécrits pour l'édition
 // depuis le site de dev (client/serveur/edition.mjs). test/classe-champs.test.mjs les rejoue sur les 39 classes et les 660 dons de la base.
 // Une cellule se découpe sans les balises du glossaire des mots-clés (lib/mots-cles-balises.mjs : « {{id|texte}} » se lit « texte ») ; lignesDeListe, qui
 // sert aussi à l'affichage, les garde.
@@ -20,7 +20,7 @@ export const lignesDeListe = (texte) =>
  */
 export function decouperMaitriseArme(texte) {
   return lignesDeListe(texteSansBalises(texte)).map((brut, i) => {
-    const vide = { rang: i + 1, brut, forme: null, nombre: null, arme: null, arme_cle: null, categorie: null, sauf: null, sauf_cle: null };
+    const vide = { rang: i + 1, brut, forme: null, nombre: null, arme: null, categorie: null, sauf: null };
     const m = /^(\d+) maîtrises? (.*)$/.exec(brut);
     if (!m) return vide;
     const reste = m[2];
@@ -29,10 +29,10 @@ export function decouperMaitriseArme(texte) {
     if (/au choix/.test(reste)) {
       const sauf = /\(sauf ([^)]*?)\s*\)/.exec(reste)?.[1] ?? null;
       const categorie = /\bcontact\b/.test(reste) ? 'contact' : /\bdistance\b/.test(reste) ? 'distance' : null;
-      return { ...vide, forme: 'au_choix', nombre, categorie, sauf, sauf_cle: sauf === null ? null : normalize(sauf) };
+      return { ...vide, forme: 'au_choix', nombre, categorie, sauf };
     }
     const arme = reste.replace(/^de\s+/, '');
-    return { ...vide, forme: 'nommee', nombre, arme, arme_cle: normalize(arme) };
+    return { ...vide, forme: 'nommee', nombre, arme };
   });
 }
 
@@ -49,9 +49,6 @@ export function decouperMaitriseArmure(texte) {
     return ligne;
   });
 }
-
-/** classe.bouclier_classe_max : la plus haute classe de bouclier des lignes de maîtrise d'armure (NULL sans ligne bouclier). */
-export const bouclierMax = (lignes) => lignes.reduce((max, l) => (l.classe_max !== null && (max === null || l.classe_max > max) ? l.classe_max : max), null);
 
 /**
  * « Inventaire de départ » : un emplacement par objet séparé par « , », « A OU B » = deux options du même emplacement ; l'objet du glossaire

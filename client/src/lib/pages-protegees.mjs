@@ -3,11 +3,11 @@
 // besoin, et le service la refuse en disant pourquoi). La SEULE source de cette protection : le service d'édition la lit avant toute suppression
 // (serveur/edition-plan.mjs, et serveur/edition.mjs#supprimerPage pour toute page `guide/…`), la route GET /api/edition/plan/ la donne à la page.
 // Une page est protégée quand :
-//   - une ligne d'une autre table la cite par une clé étrangère sans cascade (lue par PRAGMA foreign_key_list : page_entite, regle_constante,
+//   - une ligne d'une autre table la cite par une clé étrangère sans cascade (lue par PRAGMA foreign_key_list : regle_constante,
 //     mode_texte, panneau_regles…) — sauf evenement_extrait.page_id, une citation (lib/citations-db.mjs), et regles_onglet_entree (son entrée de
 //     menu, ON DELETE CASCADE, que le service retire lui-même) ;
 //   - elle n'est pas de la famille `docs` (page.origine : une page tirée d'un classeur, famille « annexes », que l'import referait) ;
-//   - elle ouvre un onglet des Règles (regles_onglet.ouverture_page_id : l'ordre des onglets et leur ouverture sont fixes, réponse « Non, fixe ») ;
+//   - elle ouvre un onglet des Règles (regles_onglet.ouverture_page_id : l'ouverture d'un onglet ne se supprime pas avec sa page ; elle peut changer, R385, mais jamais par la suppression) ;
 //   - le plan du site la nomme (lib/livres.mjs) : la création du personnage (PAGES_DE_LA_CREATION), une carte « Par où commencer ? » de l'accueil
 //     (PAR_OU_COMMENCER), une page qui en absorbe une autre (PAGES_ABSORBEES), une page sous laquelle le gabarit pose des rubriques
 //     (RUBRIQUES_SOUS_LA_PAGE). La cible d'un renvoi d'une ancienne adresse (ADRESSES_DU_PLAN_PRECEDENT, PAGES_ECLATEES_DU_GUIDE) n'est PAS protégée
@@ -31,6 +31,7 @@ export const PAGES_LUES_PAR_LE_CODE = Object.freeze({
   'guide/fiche-inventaire-sac-a-dos': 'lib/ceinture-db.mjs lit sa section « Ceinture » (onglet Ceinture de l’équipement ; R272)',
   'guide/s-entrainer-et-exercer-un-metier': 'lib/fiche-regles.mjs y renvoie l’aide du champ « Entraînement » de la fiche (décision R71)',
   'guide/le-mode-hyper': 'les pages des magies et des races y renvoient sous « Capacité Mode Hyper » (décision R187)',
+  'guide/fiche-experience-niveau-global': 'components/guide/PageDuGuide.astro donne toute la largeur à son texte (tableau des niveaux)',
 });
 
 /** Les tables dont une clé étrangère vers `page` n'est pas une protection : une citation (lib/citations-db.mjs), l'entrée de menu de la page. */

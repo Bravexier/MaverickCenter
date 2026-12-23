@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 347 décisions, de R1 à R347, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 468 décisions, de R1 à R472, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -353,3 +353,124 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R345 | Omnittant remplace l'Archimage (classeur « Classe Mave… |
 | R346 | Autres classes de la mise à jour du classeur « Classe… |
 | R347 | Clore le chantier « base de dev » jusqu'au lot 12 incl… |
+| R348 | « Tout recalculer », « Préparer l'ancrage » et « Actua… |
+| R349 | Refonte visuelle de la fiche (2026-12-05). La disposit… |
+| R350 | Ordre et nom des onglets de la fiche (2026-12-05). Les… |
+| R351 | Seul le joueur qui a créé une fiche la modifie (2026-1… |
+| R352 | Fiche, onglet Détails › Sorts en tuiles : deux boutons… |
+| R353 | Fiche : bouton « charger » un sort pour les Mages Vert… |
+| R354 | Fiche : lancer un sort de corruption « avec corruption… |
+| R357 | Les rangs Discord s'appliquent à la seconde (2026-12-0… |
+| R358 | Page Paramètres commune aux deux sites ; plafond de 50… |
+| R359 | Limites de demandes par minute, comptées par le servic… |
+| R355 | Prétirés : création, modification et suppression au Cr… |
+| R356 | Page Debug : absente de la production, Créateur seul s… |
+| R360 | Copier un prétiré sur le site de dev : dès le niveau M… |
+| R361 | Prétiré en lecture seule : les boutons de jeu restent… |
+| R362 | Audit npm des dépendances : check requis pour `dev` et… |
+| R363 | Trois réglages de plus sur la page Paramètres : durée… |
+| R364 | Flagelleur : compétence de lancement des sorts (2026-1… |
+| R365 | Flagelleur : compétence de lancer, suite de R364 (2026… |
+| R366 | Texte tel qu'écrit ou valeur chiffrée (relecture du 20… |
+| R367 | Règles et listes à rendre modifiables sur le site (Q2… |
+| R368 | Synonymes du glossaire (Q3 ; constat A1) |
+| R369 | Page « Relations entre les races » (Q4 ; constat A4) |
+| R370 | Notes de cellule des classeurs (Q5 ; constat A7, 168 l… |
+| R371 | « IC » et « Action rapide » (Q6 ; constat A12) |
+| R372 | Sorts triables (Q7 ; constat B3, 12 colonnes typées de… |
+| R373 | Phrase des constantes de règle (Q8 ; constat B7 : 27 s… |
+| R374 | Peuple de la matrice et ethnie de la fiche (Q11 ; cons… |
+| R375 | Texte d'un don d'ethnie (Q12 ; constat C5) |
+| R376 | Cordes de départ des classes (Q13 ; aucune décision an… |
+| R377 | Carte et espèce de monstre (Q14 ; constat D3) |
+| R378 | Glossaire du butin et objets d'équipement (Q15, second… |
+| R379 | Acier d'arme et sept autres matériaux d'arme (Q17 ; co… |
+| R380 | Totaux d'amélioration (Q18 ; constat E1, cas de Q1) |
+| R381 | « Livré à la main » des 320 lots d'avant la version 0.… |
+| R382 | Rôles d'utilisateur (Q20 ; constat F6) |
+| R383 | Page « Action Rapides (IC) » (`guide/action-rapides-ic… |
+| R384 | Section « IC ou Action rapide » de la page « Actions e… |
+| R385 | Menu : « Règles » puis « Personnages », le parcours du… |
+| R386 | Texte propre à la page « Action Rapides (IC) » (suite… |
+| R387 | Terme « IC ou Action rapide » de « Actions et mouvemen… |
+| R388 | Créatures invoquées et capacités des monstres (Q15, pr… |
+| R389 | Lieu « ??? » du Golem de maverium (`monstre_espece_lie… |
+| R390 | Identité visuelle « Braise et blason » : la maquette l… |
+| R391 | En-tête : rubriques et compte au centre (2026-12-17, d… |
+| R392 | Logo au-dessus du milieu du menu latéral (2026-12-17,… |
+| R393 | Rubriques toujours collées au logo (2026-12-17, demand… |
+| R394 | Menu latéral : un seul sous-menu ouvert, celui de la p… |
+| R395 | Prétirés et « Mes personnages » sur deux pages (2026-1… |
+| R396 | Page de connexion sans menus, logo à sa place (2026-12… |
+| R397 | Écriture des totaux d'amélioration (questions d'affich… |
+| R398 | Total d'amélioration d'une armure élémentaire (chantie… |
+| R399 | « Tout recalculer » pour la page Bouclier (chantier 5… |
+| R400 | La clé de dépôt peut créer un prétiré, sur le site de… |
+| R401 | Armes élémentaires : 42 armes, 3 par magie, chacune is… |
+| R402 | Tableau en panneaux des Drakos rendu depuis les valeur… |
+| R403 | Deux décisions du registre qui se contredisent (consig… |
+| R404 | Anansi d'Arcane : R339 l'emporte sur R137 (chantier 9,… |
+| R405 | Synchronisation des fiches de personnages de la produc… |
+| R406 | Clé de `monstre_defense.cible_cle` : rangement des 11… |
+| R407 | Familiers (`/ressources/familiers/`) : puce « - » de t… |
+| R408 | Altération « Surcharge magique », liée à l'Arcane et à… |
+| R409 | Listes laissées en lecture seule par le chantier 14 (2… |
+| R410 | Inscription d'une fiche dans un groupe (2026-12-20 ; l… |
+| R411 | Solidité d'une pièce élémentaire : les améliorations s… |
+| R412 | Amélioration cadavérique supprimée (2026-12-20 ; Q39).… |
+| R413 | Armure élémentaire incomplète : l'« effet magique seco… |
+| R414 | Les trois cases de la barrière des dégâts reçus sont s… |
+| R415 | Bonus de métier « compétence OU attribut » (2026-12-20… |
+| R416 | Auteur des modifications et suppression d'un compte (2… |
+| R417 | Une altération d'état liée par magie (2026-12-20 ; B7… |
+| R418 | Coût des sorts : affichage de l'expression de NM, expl… |
+| R419 | Pages des Règles : P11, P12, P13 (2026-12-20 ; §8 de `… |
+| R420 | Suppression forcée d'un mot-clé qui mène à une page :… |
+| R421 | Bestiaire : R366 appliqué prudemment aux rubriques d'u… |
+| R422 | Vigilance : jet de Perception et « anticiper les actio… |
+| R423 | Exemples du retrait d'octobre : rien à remettre (2026-… |
+| R424 | Suppression forcée d'un mot-clé qui mène à une page :… |
+| R425 | Exemple « 9 chakra » de l'Arcane gardé (2026-12-21 ; S… |
+| R430 | Un MJ ou un Joueur écrit ses propres fiches sur le sit… |
+| R431 | Fiche d'un compte effacé : le Créateur la range au com… |
+| R432 | Partage d'une fiche : seulement les membres de ses gro… |
+| R433 | Fiches détachées : une section « Fiches sans joueur »… |
+| R434 | Auteur d'un lot de changements : une colonne « Auteur… |
+| R435 | Partage d'une fiche : retiré dès que le destinataire n… |
+| R436 | « Créer son personnage » : les exemples pris sur les p… |
+| R437 | « Créer son personnage » : le quatrième personnage d'e… |
+| R438 | Nom du prétiré Strong (2026-12-22). Sa fiche écrit « S… |
+| R439 | Armes de départ : une arme de son peuple est permise (… |
+| R440 | Bâton magique : plus de sort gravé (2026-12-22 ; quest… |
+| R441 | Exemples : l'origine de Corbin (2026-12-22 ; question… |
+| R442 | Arme de son peuple à la place de l'arme de la classe (… |
+| R443 | Bâtons légendaires à part (2026-12-22 ; question EX6 d… |
+| R444 | Prétirés : les fiches restent telles quelles (2026-12-… |
+| R445 | Un tag par image (2026-12-22, galerie des images). |
+| R446 | Champs du tag et liens (2026-12-22). |
+| R447 | Une image déposée arrive dans la galerie (2026-12-22). |
+| R448 | Qui modifie un tag (2026-12-22). |
+| R449 | Qui supprime, et comment (2026-12-22). Seule exception… |
+| R450 | Copie de la galerie entre les deux sites (2026-12-23).… |
+| R451 | Portrait d'une fiche privée (2026-12-23). |
+| R452 | Nudité floutée (2026-12-23). |
+| R453 | Auteurs des images déjà en place (2026-12-22). |
+| R454 | La page Galeries (2026-12-23). |
+| R455 | La galerie sur l'accueil (2026-12-23). Le cercle des é… |
+| R456 | La clé de dépôt ajoute une image (2026-12-23). Étend R… |
+| R457 | Une image de la galerie devient le portrait d'un monst… |
+| R458 | Avantage et désavantage sur un jet (2026-12-23 ; point… |
+| R459 | Armes « Elfe » au départ (2026-12-23 ; question EX7 de… |
+| R460 | Total sur les tableaux d'amélioration (2026-12-23 ; su… |
+| R461 | Premier Impact (questions 37 et 42 du 2026-11-08 ; `do… |
+| R462 | Trapèze de Ville-Œil (question 38 du 2026-11-08 ; `doc… |
+| R463 | Les six premiers « empereurs » (question 40 du 2026-11… |
+| R464 | Guerre des Elfes dorés (question 43 du 2026-11-08 ; `d… |
+| R465 | Calendrier du monde (question 45 du 2026-11-08 ; `docs… |
+| R466 | Postures (réponses du 2026-11-08 aux questions G1, G42… |
+| R467 | Réussite critique : soins et attaque discrète (questio… |
+| R468 | « D/S/B » devient « D/S » (question 19 ; suite de R140… |
+| R469 | Fiche et classes (questions « Classes », G29, plafond… |
+| R470 | Artisanat, métiers et kits (questions 23, 24 et 35 ; s… |
+| R471 | Créatures invoquées (questions 29 à 31 et 36). |
+| R472 | Noms d'états dans le bestiaire et les magies (question… |

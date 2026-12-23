@@ -12,9 +12,8 @@
 // modifiable ; le service refuse celles des armures élémentaires : en lecture seule à part ; depuis la décision R167, migration 0081, les améliorations
 // d'arme sont un seul tableau pour l'arme du catalogue et l'arme élémentaire, coût matériel et coût élémentaire sur la même ligne). Les tables tirées
 // d'un texte de la ligne (types de dégâts et minimums d'une arme, résistances d'une armure, effets d'une armure élémentaire, gemmes et cibles d'un effet
-// d'accessoire, ligne TOTAL des tableaux d'amélioration) sont des `derivees`, jamais écrites par l'API ; la ligne TOTAL (`amelioration_total`, une par
-// cible) est la dérivée des ressources d'amélioration, chacune pour ses cibles : celle des armes a les deux lignes TOTAL de son tableau, celle du coût
-// matériel (« arme ») et celle du coût élémentaire (« arme_elementaire », Pièces élémentaires › B80:F80).
+// d'accessoire) sont des `derivees`, jamais écrites par l'API. Le total d'un tableau d'amélioration n'est plus une ligne de la base (0155, décision R380 :
+// « Ils se calculent ») : la ressource des cibles d'amélioration (`amelioration_cible`) le sert, calculé des niveaux (vue v_amelioration_total).
 import { CASES_D_AMELIORATION_DE_BOUCLIER } from '../armure-champs.mjs';
 
 /** La famille des armes de monstres (arme_famille.maitrisable = 0, décision R45) : ses armes ne se créent, ne se modifient ni ne se suppriment. */
@@ -74,14 +73,12 @@ export const RESSOURCES = [
       'Les bandeaux de l’onglet « Armes » (« ÉPÉES - D10 », « PUGILAT », … « ARME DE MONSTRES »), sous lesquels chaque arme est listée : le bandeau tel ' +
       'qu’écrit, son nom, son ou ses dés, sa note (dé du Pugilat selon la Force…), l’en-tête de sa colonne de coût, si une maîtrise d’arme peut s’y ' +
       'mettre (décision R45), sa catégorie, arme de contact ou à distance (décision R127 ; aucune pour ARME DE MONSTRES), son nom de lecture, figé ' +
-      '(le nom sous lequel les maîtrises la désignent toujours, migration 0077), et le type de l’arme élémentaire que devient une arme de la famille ' +
-      'transformée par une pièce élémentaire (décision R167 ; aucun pour ARME DE MONSTRES ni pour une famille créée sur le site, jamais modifié) ; le ' +
+      '(le nom sous lequel les maîtrises la désignent toujours, migration 0077) ; le ' +
       'nom, le dé (« D10 », « D6/D8/D10 ») et l’en-tête de coût (un des trois de la base) se modifient, le service en refait le bandeau ; une famille se ' +
-      'crée (décision R159 : nom, dé, catégorie fixée à la création, en-tête de coût ; identifiant tiré du nom puis figé), maîtrisable, sans arme ' +
-      'élémentaire, et entre dans les maîtrises au choix de sa catégorie ; un nom déjà pris ou qui changerait une maîtrise existante est refusé (409) ; ' +
+      'crée (décision R159 : nom, dé, catégorie fixée à la création, en-tête de coût ; identifiant tiré du nom puis figé), maîtrisable, et entre dans les maîtrises au choix de sa catégorie ; un nom déjà pris ou qui changerait une maîtrise existante est refusé (409) ; ' +
       'aucune ne se supprime ; ARME DE MONSTRES ne se modifie pas (R45).',
     table: 'arme_famille',
-    liste: ['id', 'nom', 'de_brut', 'note_brut', 'maitrisable', 'categorie', 'type_elementaire_id', 'ordre', 'nom_lecture'],
+    liste: ['id', 'nom', 'de_brut', 'note_brut', 'maitrisable', 'categorie', 'ordre', 'nom_lecture'],
     recherche: ['nom', 'libelle_brut', 'nom_lecture'],
     tri: 'ordre',
     ecriture: { creer: 'arme_famille' },
@@ -95,8 +92,13 @@ export const RESSOURCES = [
     noms: 'Types d’armes',
     description:
       'Les types d’armes de la fiche auto V15.2.2 (table BDD!AD2:AF14) : le dé de dégâts et la portée par défaut (« 1-2 ») ; le Pugilat n’a pas de dé ' +
-      'fixe (règle selon la Force) ; le type d’une arme est la 1re ligne de sa case Catégorie ; en lecture seule.',
+      'fixe (règle selon la Force) ; le type d’une arme est la 1re ligne de sa case Catégorie ; la remarque se modifie (R367 ; le reste est figé), ni création ni suppression.',
     table: 'arme_type',
+    enfants: [{
+      cle: 'competences', nom: 'Compétence au choix', noms: 'Compétences au choix', table: 'arme_elementaire_type_competence', parent: { type_id: 'id' },
+      lectureSeule: true,
+      description: 'Les compétences entre lesquelles le porteur d’une arme élémentaire choisit, selon le type de son arme de base (« la métamorphose s’adapte au porteur », R401).',
+    }],
     liste: ['id', 'nom', 'de', 'de_regle', 'portee_brut'],
     recherche: ['nom'],
     tri: 'nom',
@@ -106,38 +108,18 @@ export const RESSOURCES = [
     nom: 'Arme élémentaire',
     noms: 'Armes élémentaires',
     description:
-      'Les armes élémentaires de l’onglet « Pièces élémentaires » (un type d’arme × un élément) : nom, bonus de dégâts (« +8 Dégâts »), élément tel ' +
-      'qu’écrit et capacité (nom, mode actif, passif ou action, texte) ; une pièce élémentaire transforme une arme en l’arme élémentaire du type de sa ' +
-      'famille et de la magie (décision R167), améliorée par le tableau des améliorations d’arme ; en lecture seule (sa source est la page « Pièces ' +
-      'élémentaires »).',
+      'Les 42 armes élémentaires de l’onglet « Pièces élémentaires » (décision R401 : 3 par magie, chacune issue d’UNE arme de base du catalogue) : nom, ' +
+      'magie, arme de base, mention « (deux mains) », bonus de dégâts (« +13 dégâts »), portée écrite (sinon celle de l’arme de base), effet tel qu’écrit et ' +
+      'capacité (nom, mode actif, passif ou action, texte), avec les types de dégâts physiques du tableau (sous-ressource) ; améliorée par le tableau ' +
+      'des améliorations d’arme ; en lecture seule (sa source est la page « Pièces élémentaires »).',
     table: 'arme_elementaire',
-    liste: ['id', 'nom', 'type_id', 'magie_id', 'bonus_degats', 'capacite_nom', 'capacite_mode'],
-    recherche: ['nom', 'capacite_nom'],
-    tri: 'ordre',
-  },
-  {
-    cle: 'types-d-armes-elementaires',
-    nom: 'Type d’arme élémentaire',
-    noms: 'Types d’armes élémentaires',
-    description:
-      'Les en-têtes de type de l’onglet « Pièces élémentaires » (« ÉPÉE », « ARBALETE (Portée : 2-10, ignore 4 AP) »…), un par type d’arme qui a ses ' +
-      'armes élémentaires (décision R167 : dé et portée du type d’arme) : l’en-tête tel qu’écrit, l’AP ignorée, l’exemplaire unique (Arme de jet, ' +
-      'Bombe) et sa mention, les compétences au choix du porteur et les types de dégâts physiques (sous-ressources ; « type_degats_au_choix » : le ' +
-      'porteur en choisit un, la Bombe, sinon tous s’appliquent ; le type de la magie s’y ajoute) ; en lecture seule.',
-    table: 'arme_elementaire_type',
-    libelle: 'entete_brut',
     enfants: [{
-      cle: 'competences', nom: 'Compétence au choix', noms: 'Compétences au choix', table: 'arme_elementaire_type_competence', parent: { type_id: 'type_id' },
+      cle: 'types-de-degats', nom: 'Type de dégâts', noms: 'Types de dégâts', table: 'arme_elementaire_degats', parent: { arme_elementaire_id: 'id' },
       lectureSeule: true,
-      description: 'Les compétences entre lesquelles le porteur choisit (« l’arme s’adapte au porteur », décision R167).',
-    }, {
-      cle: 'types-de-degats', nom: 'Type de dégâts', noms: 'Types de dégâts', table: 'arme_elementaire_type_degats', parent: { type_id: 'type_id' },
-      lectureSeule: true,
-      description: 'Les types de dégâts physiques du type d’arme élémentaire, le plus fréquent de sa famille (décision R167 : « Les deux », avec le type ' +
-        'de la magie) ; la Bombe : au choix du porteur.',
+      description: 'Les types de dégâts physiques que le tableau écrit pour l’arme (« Dégâts frappe », « taille/estoc » : un par ligne) ; le type de sa magie s’y ajoute.',
     }],
-    liste: ['type_id', 'entete_brut', 'ignore_ap', 'exemplaire_unique', 'type_degats_au_choix', 'ordre'],
-    recherche: ['entete_brut', 'mention'],
+    liste: ['id', 'nom', 'arme_id', 'magie_id', 'bonus_degats', 'deux_mains', 'capacite_nom', 'capacite_mode'],
+    recherche: ['nom', 'capacite_nom'],
     tri: 'ordre',
   },
 
@@ -249,13 +231,12 @@ export const RESSOURCES = [
       'tableau AMÉLIORATION de l’onglet « Armes » (« 1 Matériel + 50 RO » ; un « Matériel » est une unité du matériau de l’arme : décisions R49, R51), ' +
       'le coût élémentaire de l’onglet « Pièces élémentaires » (« 2 gemmes communes », les gemmes de la magie de l’arme ; cumulatif du 0 au +N) et ' +
       'l’effet (« +10 dégâts, +1 cran de solidité »), le même pour les deux. Le coût matériel et l’effet se modifient ; le service en tire le coût en ' +
-      'RO, le nombre de matériaux, le bonus de dégâts et les crans de solidité, et refait la ligne TOTAL du coût matériel ; le coût élémentaire est en ' +
-      'lecture seule ; les deux lignes TOTAL (coût matériel, coût élémentaire) sont dans le détail ; ni création ni suppression.',
+      'RO, le nombre de matériaux, le bonus de dégâts et les crans de solidité ; le coût élémentaire est en lecture seule ; les totaux (coût matériel, ' +
+      'coût élémentaire) sont calculés des niveaux (ressource des cibles d’amélioration) ; ni création ni suppression.',
     table: 'amelioration_equipement',
     libelle: 'effet_brut',
     condition: { cible: ['arme'] },
     colonnesFigees: casesDuBouclierFigees('d’arme'),
-    derivees: [{ table: 'amelioration_total', parent: {}, condition: { cible: ['arme', 'arme_elementaire'] } }],
     liste: ['id', 'niveau', 'cout_brut', 'cout_elementaire_brut', 'effet_brut', 'cout_ro', 'bonus_degats', 'bonus_cran'],
     recherche: ['effet_brut', 'cout_brut'],
     tri: 'niveau',
@@ -267,12 +248,11 @@ export const RESSOURCES = [
     description:
       'Les améliorations d’armure (+1 à +5) du tableau AMÉLIORATION de l’onglet « Armures » : le coût (« 100 + 1 Matériau ») et l’effet (« +4 AP/AM », ' +
       '« +8 AP/AM, +1 cran de solidité » : la ligne écrit le total au niveau choisi, décision R77) se modifient ; le service en tire le coût en RO, le ' +
-      'nombre de matériaux, l’AP, l’AM et les crans, et refait la ligne TOTAL du tableau (dans le détail) ; ni création ni suppression.',
+      'nombre de matériaux, l’AP, l’AM et les crans ; son total est calculé des niveaux (ressource des cibles d’amélioration) ; ni création ni suppression.',
     table: 'amelioration_equipement',
     libelle: 'effet_brut',
     condition: { cible: ['armure'] },
     colonnesFigees: casesDuBouclierFigees('d’armure'),
-    derivees: [{ table: 'amelioration_total', parent: { cible: 'cible' } }],
     liste: ['id', 'niveau', 'cout_brut', 'effet_brut', 'cout_ro', 'cout_materiaux', 'bonus_ap', 'bonus_am', 'bonus_cran'],
     recherche: ['effet_brut', 'cout_brut'],
     tri: 'niveau',
@@ -285,7 +265,7 @@ export const RESSOURCES = [
       'Les améliorations de bouclier (+1 à +5) du tableau AMÉLIORATION de l’onglet « Bouclier » : quatre cases se modifient (demande du ' +
       'propriétaire, 2026-10-17) — le coût en RO, le coût en matériaux (oui : 1 matériau de la matière du bouclier, décision R76 ; non : vide), l’AP ' +
       'supplémentaire et le cran de solidité (oui : +1 ; les crans se cumulent, R76) ; le service en refait le coût et l’effet écrits (« 100 + 1 ' +
-      'Matériau », « +2 AP, +1 cran de solidité ») et la ligne TOTAL du tableau (dans le détail) ; ni création ni suppression.',
+      'Matériau », « +2 AP, +1 cran de solidité ») ; son total est calculé des niveaux (ressource des cibles d’amélioration) ; ni création ni suppression.',
     table: 'amelioration_equipement',
     libelle: 'effet_brut',
     condition: { cible: ['bouclier'] },
@@ -293,7 +273,6 @@ export const RESSOURCES = [
       cout_brut: 'refait depuis le coût en RO et le coût en matériaux (demande du propriétaire, 2026-10-17)',
       effet_brut: 'refait depuis l’AP supplémentaire et le cran de solidité (demande du propriétaire, 2026-10-17)',
     },
-    derivees: [{ table: 'amelioration_total', parent: { cible: 'cible' } }],
     liste: ['id', 'niveau', 'cout_ro', 'cout_materiaux', 'bonus_ap', 'bonus_cran', 'cout_brut', 'effet_brut'],
     recherche: ['effet_brut', 'cout_brut'],
     tri: 'niveau',
@@ -304,16 +283,31 @@ export const RESSOURCES = [
     noms: 'Améliorations d’armure élémentaire',
     description:
       'Les améliorations des armures élémentaires (onglet « Pièces élémentaires »), une ligne par niveau : coût (« 2 gemmes communes », « 1 pièce ' +
-      'élémentaire ») et effet tels qu’écrits, avec leurs valeurs typées, et la ligne TOTAL de leur tableau (dans le détail) ; celles des armes ' +
+      'élémentaire ») et effet tels qu’écrits, avec leurs valeurs typées ; celles des armes ' +
       'élémentaires sont dans le tableau des améliorations d’arme (décision R167) ; le site de dev ne les modifie pas : en lecture seule.',
     table: 'amelioration_equipement',
     libelle: 'effet_brut',
     condition: { cible: ['armure_elementaire'] },
     lectureSeule: true,
-    derivees: [{ table: 'amelioration_total', parent: { cible: 'cible' } }],
     liste: ['id', 'cible', 'niveau', 'cout_brut', 'effet_brut', 'bonus_ap', 'bonus_am', 'bonus_cran'],
     recherche: ['effet_brut', 'cout_brut'],
     tri: 'niveau',
+  },
+  {
+    cle: 'cibles-d-amelioration',
+    nom: 'Cible d’amélioration',
+    noms: 'Cibles d’amélioration',
+    description:
+      'Les quatre genres d’équipement qui s’améliorent (arme, armure, bouclier, armure élémentaire), dans l’ordre de leurs tableaux : la page du tableau ' +
+      'et le total de ses niveaux, calculé et jamais écrit (décision R380 : « Ils se calculent » ; vue v_amelioration_total) — nombre de niveaux, coût en ' +
+      'RO, en matériaux, en gemmes de chaque qualité et en pièces élémentaires (vide quand aucun niveau n’en a) ; celui d’une arme est aussi son coût ' +
+      'élémentaire. En lecture seule.',
+    table: 'amelioration_cible',
+    libelle: 'id',
+    lectureSeule: true,
+    liste: ['id', 'page_id', 'ordre', 'niveaux', 'cout_ro', 'cout_materiaux', 'gemmes_communes', 'gemmes_raffinees', 'gemmes_parfaites', 'pieces_elementaires'],
+    recherche: ['id'],
+    tri: 'ordre',
   },
 
   // ▸ Accessoires (générateur de la page « Accessoires », /ressources/accessoires/, non modifiable sur le site de dev)
@@ -323,7 +317,7 @@ export const RESSOURCES = [
     noms: 'Emplacements d’accessoire',
     description:
       'Étape 1 du générateur d’accessoire de l’onglet « Accessoires » (1d4) : l’emplacement (Tête, Collier, Anneau, Bracelet) et son résultat au dé ; ' +
-      'en lecture seule.',
+      'le nom et la remarque se modifient (R367), ni création ni suppression.',
     table: 'accessoire_emplacement',
     liste: ['id', 'nom', 'jet'],
     recherche: ['nom'],
@@ -335,7 +329,7 @@ export const RESSOURCES = [
     noms: 'Propriétés d’accessoire',
     description:
       'Étape 2 du générateur d’accessoire (1d100) : les propriétés (Caractéristique, Compétence, Attributs, Attaque, Défense, Jet de dé, Autre, ' +
-      'Malédiction) et leur plage au dé ; en lecture seule.',
+      'Malédiction) et leur plage au dé ; le nom et la remarque se modifient (R367 ; la plage reste figée), ni création ni suppression.',
     table: 'accessoire_propriete',
     liste: ['id', 'nom', 'jet_min', 'jet_max', 'ordre'],
     recherche: ['nom'],
@@ -381,7 +375,7 @@ export const RESSOURCES = [
     noms: 'Bâtons magiques',
     description:
       'Les bonus passifs des bâtons magiques de l’onglet « Bâton magique » (une magie × un niveau de 1 à 3, sans nom propre dans la source) : le bonus ' +
-      'tel qu’écrit (« Dégâts sort +6 ») et la recette du niveau (gemme et bois de la magie) ; en lecture seule.',
+      'tel qu’écrit (« Dégâts sort +6 ») et la recette du niveau (gemme et bois de la magie) ; l’effet et la remarque se modifient (R367 ; le reste est figé ; la page « Bâton magique » suit), ni création ni suppression.',
     table: 'baton_magique',
     libelle: 'bonus_brut',
     liste: ['id', 'magie_id', 'niveau', 'bonus_brut', 'recette_id'],
@@ -427,7 +421,7 @@ export const RESSOURCES = [
     noms: 'Machines de guerre',
     description:
       'Les machines de guerre et de siège de l’onglet « Machine de GuerreSiège » (attaque au sol, attaque au mur, défense au sol) : description, effet, ' +
-      'les dégâts (quand l’effet n’en cite qu’un) et les points de vie qu’il écrit ; en lecture seule.',
+      'les dégâts (quand l’effet n’en cite qu’un) et les points de vie qu’il écrit ; le nom, la description et la remarque se modifient (R367 ; l’effet, les dégâts et les points de vie restent figés), ni création ni suppression.',
     table: 'machine_guerre',
     liste: ['id', 'nom', 'categorie', 'degats', 'points_de_vie', 'ordre'],
     recherche: ['nom', 'effet'],

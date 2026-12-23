@@ -1,10 +1,10 @@
 // Notes de cellule de la famille « annexes-magie » (tools/sheets/annexes-magie.py : altérations d'état, météo, liste des effets du mode super).
-// L'onglet « Statistiques » est ignoré (décision R86 : ni ses compteurs ni son tableau des couples de magies, que la vue v_resistance_combinaison
+// L'onglet « Statistiques » est ignoré (décision R86 : ni ses compteurs ni son tableau des couples de magies, que la vue v_resistance_combinaison (retirée, 0186)
 // remplace depuis la migration 0049), l'onglet masqué « Mode Hyper (Magie) » aussi (décision R184 (9) : « règle obsolète », sa page
 // guide/mode-hyper-magie est supprimée, la page seule), et l'onglet « Mode Hyper » de « Mode hyper et co » aussi (décision R187 : sa page
 // guide/liste-des-effets-mode-hyper, un doublon de guide/le-mode-hyper, est supprimée, la page seule ; ses textes, constantes et effets restent en
 // base) : leurs notes et leurs fils n'arrêtent rien, ils sont annoncés. Une note de l'onglet « Mode Hyper » ne va plus dans une page : elle est
-// relevée par le rapprochement du classeur (tools/sources/rapprocher.mjs, « Note ou commentaire du classeur absent de note_cellule »).
+// relevée par le rapprochement du classeur (tools/sources/rapprocher.mjs, « Note ou commentaire du classeur absent de la base (remarque ou commentaire orphelin) »).
 //
 // État des sources (contrôlé dans le .xlsx de « Magie Maverick V8 » et dans celui de « Mode hyper et co ») : AUCUN de ces onglets ne porte
 // de note (le petit commentaire jaune, champ `note` du dump). Quatre cellules y portent un commentaire, toutes des FILS de commentaires
@@ -20,7 +20,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { dossierDesExports } from '../../tools/sources/dossier-des-exports.mjs';
+import { dossierDesExportsDonne } from '../../tools/sources/dossier-des-exports.mjs';
 import { instantanesDuRegistre, lireRegistre, rapprocher } from '../../tools/sources/rapprocher.mjs';
 import { ANCRE_FIGEE, ancreDuTitre } from '../src/lib/ancres-figees.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
@@ -30,7 +30,7 @@ import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 const script = fileURLToPath(new URL('../../tools/sheets/annexes-magie.py', import.meta.url));
 const wikiGuide = fileURLToPath(new URL('../src/content/wiki/guide', import.meta.url));
 // Les instantanés des classeurs : le dossier des exports (sources/raw, ou MAVERICK_SOURCES_RAW : l'archive restaurée après le lot 12, R296).
-const classeurs = join(dossierDesExports(fileURLToPath(new URL('../..', import.meta.url))), 'classeurs');
+const classeurs = join(dossierDesExportsDonne(), 'classeurs');
 const python = spawnSync('python3', ['-I', '-c', 'pass']);
 const sansPython = python.status !== 0 && 'python3 absent';
 
@@ -478,9 +478,9 @@ test('onglet ignoré (« Mode Hyper », décision R187) : ses notes, qui allaien
   assert.equal(lancer(ctx, ['--verifier']).status, 0);
 });
 
-test('R187 : une note de l’onglet « Mode Hyper » va désormais au rapprochement du classeur, qui la relève tant qu’elle n’est pas dans note_cellule', () => {
+test('R187 : une note de l’onglet « Mode Hyper » va désormais au rapprochement du classeur, qui la relève tant qu’elle n’est pas dans une remarque', () => {
   // Les textes, constantes et effets de l'onglet restent en base (mode_texte, regle_constante, mode_hyper_effet) : une note de l'une de leurs cellules
-  // n'a plus de page ; tools/sources/rapprocher.mjs la compare à note_cellule (instantané réel, notes synthétiques sur AA1 et sur un effet de race).
+  // n'a plus de page ; tools/sources/rapprocher.mjs la cherche dans les remarques et les commentaires orphelins (instantané réel, notes synthétiques sur AA1 et sur un effet de race).
   const titre = 'Mode hyper et co';
   const registre = lireRegistre(fileURLToPath(new URL('../../tools/sources/ignorer/mode-hyper-et-co.json', import.meta.url)));
   const instantanes = instantanesDuRegistre();

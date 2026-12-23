@@ -191,3 +191,20 @@ test('sur la base construite : menuDuSite lit la base du build, une fois par lis
   assert.equal(menu[0].enfants[0].href, adresseDeLOnglet({ id: onglet.id }));
   assert.deepEqual([menu[1].href, menu[1].motCle], ['repli/', null]);
 });
+
+test('R385 : une entrée `facultatif` d’onglet n’existe que si l’onglet est dans la base ; ni lien mort ni « bientôt » sans lui, ses enfants de même', () => {
+  const entrees = [
+    { label: 'Créer', onglet: 'creation-de-personnage', facultatif: true, path: 'regles/creation-de-personnage/' },
+    { label: 'Fiche', onglet: 'fiche-de-personnage', path: 'regles/fiche-de-personnage/' },
+    { label: 'Dossier', enfants: [{ label: 'Progresser', onglet: 'progresser', facultatif: true, path: 'regles/progresser/' }, { label: 'Autre', path: 'autre/' }] },
+  ];
+  const sans = resoudreLesEntrees(entrees, { onglets: [{ id: 'fiche-de-personnage', titre: 'La fiche' }] });
+  assert.deepEqual(sans.map((e) => e.libelle), ['La fiche', 'Dossier'], 'l’onglet absent : l’entrée retirée');
+  assert.deepEqual(sans[1].enfants.map((e) => e.libelle), ['Autre']);
+  assert.ok(!('facultatif' in sans[0]), 'le drapeau ne passe pas au rendu');
+  const avec = resoudreLesEntrees(entrees, { onglets: [{ id: 'creation-de-personnage', titre: 'Créer son personnage' }, { id: 'fiche-de-personnage', titre: 'La fiche' }, { id: 'progresser', titre: 'Progresser' }] });
+  assert.deepEqual(avec.map((e) => [e.libelle, e.href, e.bientot]), [['Créer son personnage', 'regles/creation-de-personnage/', false], ['La fiche', 'regles/fiche-de-personnage/', false], ['Dossier', null, true]]);
+  assert.deepEqual(avec[2].enfants.map((e) => e.libelle), ['Progresser', 'Autre']);
+  // un onglet obligatoire absent garde son repli (comportement d'avant)
+  assert.equal(resoudreLesEntrees([entrees[1]], { onglets: [] })[0].href, 'regles/fiche-de-personnage/');
+});

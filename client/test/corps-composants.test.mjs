@@ -62,7 +62,8 @@ test('chaque matériau des armures retrouve sa ligne des tableaux MATÉRIAUX des
 });
 
 test('chaque ingrédient d’alchimie retrouve sa ligne de la liste d’ingrédients (nom, type, affinité)', () => {
-  for (const i of db.prepare('SELECT * FROM ingredient_alchimie').all()) {
+  // le type et l'affinité écrits se rendent des colonnes typées (migration 0176 : v_ingredient_alchimie)
+  for (const i of db.prepare('SELECT i.*, v.type_brut, v.affinite_brut FROM ingredient_alchimie i JOIN v_ingredient_alchimie v ON v.ressource_id = i.ressource_id').all()) {
     allerRetour(PAGE_DES_INGREDIENTS, 'ingredient_alchimie', i, { type_brut: 'zz', affinite_brut: 'zz' });
     allerRetour(PAGE_DES_INGREDIENTS, 'ressource', contexte.ressource(i.ressource_id), { nom: 'zz' });
   }

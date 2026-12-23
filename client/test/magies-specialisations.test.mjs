@@ -121,7 +121,7 @@ test('db:check : un sort de NPM 3 à 5 sans spécialisation est signalé (le CHE
   assert.ok(r.specialisations.some((p) => p.includes(`magie ${magie} : 1 spécialisation(s) au lieu de 2`)), JSON.stringify(r.specialisations));
 });
 
-test('db:check : le Potentiel Illimité n’a pas de spécialisation (une ligne posée par SQL est signalée) ; le schéma garde le sens du CHECK (NPM 1 ou 2, ou autre magie : refusé)', (t) => {
+test('db:check : le Potentiel Illimité n’a pas de spécialisation (une ligne posée par SQL est signalée) ; le schéma garde le sens du CHECK (NPM 1 ou 2 : refusé) et de la clé composée (autre magie : refusée)', (t) => {
   const r = copieEtControle(t, (base) => {
     base.prepare("INSERT INTO magie_specialisation (id, magie_id, ordre, nom, nom_cle, origine, source_ref) VALUES (?, ?, 1, 'X', 'x', 'magies', 's')")
       .run(`${POTENTIEL_ILLIMITE}#specialisation:x`, POTENTIEL_ILLIMITE);
@@ -137,7 +137,8 @@ test('db:check : le Potentiel Illimité n’a pas de spécialisation (une ligne 
   const commun = base.prepare('SELECT s.id, p.id AS specialisation FROM sort s JOIN magie_specialisation p ON p.magie_id = s.magie_id WHERE s.niveau <= 2 ORDER BY s.id LIMIT 1').get();
   assert.throws(() => base.prepare('UPDATE sort SET specialisation_id = ? WHERE id = ?').run(commun.specialisation, commun.id), /CHECK/);
   const autreMagie = base.prepare('SELECT s.id, p.id AS specialisation FROM sort s JOIN magie_specialisation p ON p.magie_id <> s.magie_id WHERE s.niveau >= 3 ORDER BY s.id LIMIT 1').get();
-  assert.throws(() => base.prepare('UPDATE sort SET specialisation_id = ? WHERE id = ?').run(autreMagie.specialisation, autreMagie.id), /CHECK/);
+  // la magie de la spécialisation est gardée par la clé étrangère composée (specialisation_id, magie_id) depuis la 0146 (à la place du CHECK de préfixe)
+  assert.throws(() => base.prepare('UPDATE sort SET specialisation_id = ? WHERE id = ?').run(autreMagie.specialisation, autreMagie.id), /FOREIGN KEY/);
 });
 
 // --- R42 : les sorts supprimés partent des fiches, sans liste -----------------------------------------------------------------------------------
@@ -156,7 +157,7 @@ test('R42 : les sorts que la mise à jour de Décembre supprime (registre de la 
   assert.equal(reels.length, supprimes.length);
   const cree = traiter({ methode: 'POST', chemin: '/api/personnages/', entetes: { 'content-type': 'application/json' },
     corps: JSON.stringify({ ...ficheVide(`Témoin ${process.pid}`), magie_innee_id: POTENTIEL_ILLIMITE, sorts: reels.map((id, i) => ({ sort_id: id, rang: i + 1, niveau_maitrise: 0 })) }) },
-  { base: () => base, etat: () => ({}), edition: true });
+  { base: () => base, etat: () => ({}), edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } });
   assert.equal(cree.statut, 201, JSON.stringify(cree.corps));
   const fiche = cree.corps.personnage.id;
   base.exec('PRAGMA foreign_keys = OFF');
@@ -207,7 +208,7 @@ test('R330 : GET /api/personnages/ rend la spécialisation choisie de la magie i
   const base = ouvrirBaseVivante(preparerBaseVivante({ regles: cheminDImport(), dossier: join(dossier, 'vivante') }).chemin);
   t.after(() => base.close());
   const [innee, acquise] = [...modele.magies.entries()].filter(([, m]) => m.specialisations?.length === 2).map(([id, m]) => ({ ...m, id }));
-  const contexte = { base: () => base, etat: () => ({}), edition: true };
+  const contexte = { base: () => base, etat: () => ({}), edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } };
   const creer = (nom, specialisations) => traiter({ methode: 'POST', chemin: '/api/personnages/', entetes: { 'content-type': 'application/json' },
     corps: JSON.stringify({ ...ficheVide(nom), magie_innee_id: innee.id, magie_acquise_id: acquise.id, specialisations_magie: specialisations }) }, contexte);
   const bi = creer(`Bi ${process.pid}`, [{ magie_id: innee.id, specialisation_id: innee.specialisations[1].id }, { magie_id: acquise.id, specialisation_id: acquise.specialisations[0].id }]);

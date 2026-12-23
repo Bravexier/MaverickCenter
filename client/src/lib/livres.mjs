@@ -112,9 +112,9 @@ export const ARTISANAT = gele({
 });
 
 /**
- * Sur l'accueil, sous la bienvenue et le carrousel, avant « Par où commencer ? » (components/accueil/LiensEtRencontre.astro, posé par pages/index.astro ;
- * demandes du propriétaire du 2026-10-23 : « Ces 3 blocs auraient plus leur place dans l'onglet d'acceuil. », puis « Sous la bienvenue et le
- * carrousel ») : les deux liens externes, chacun sous un titre avec sa présentation,
+ * Sur l'accueil, en dernier, sous « Par où commencer ? » (components/accueil/LiensEtRencontre.astro, posé par pages/index.astro ; demande du
+ * propriétaire du 2026-10-23 : « Ces 3 blocs auraient plus leur place dans l'onglet d'acceuil. » ; leur place d'avant, « Sous la bienvenue et le
+ * carrousel », a cédé à la maquette F) : les deux liens externes, chacun sous un titre avec sa présentation,
  * puis l'encart « Notre prochaine rencontre IRL » (`rencontre`). Avant : sur la page Liens, puis sous le texte de Bienvenue (réponse du propriétaire du
  * 2026-10-22 à « L'encart IRL et les présentations Discord / Tipeee sont sur la page Liens. Les voulez-vous plutôt sur Bienvenue ? » : « Bonne idée. »,
  * puis, pour la page Liens, « Supprimer la page » : « Plus d'entrée Liens au menu : tout est sur Bienvenue. L'ancienne adresse renverrait vers
@@ -395,13 +395,14 @@ const situationsAvancees = eclatee(adresseDuGuide(PAGES_ABSORBEES['guide/situati
  * la page 404 les reçoit avec celles de l'équipement, data-eclatees ; un lien Markdown écrit vers elles mène au même endroit, lib/guide-rendu.ts) :
  * une ancienne ancre connue mène à sa page, toute autre adresse à `defaut`, l'ancre gardée.
  *   - /decouvrir/creer-son-personnage/ (R184) : les étapes à leur page (ANCRES_DE_LA_CREATION), le reste à /regles/creer-son-personnage/ ;
- *   - « Les situations avancées » (/regles/avancees/situations-avancees/, /guide/situations-avancees/ ; R185 (3)) : chaque section à sa page, le reste à
- *     la page de la tenaille (P11).
+ *   - « Les situations avancées » (/regles/avancees/situations-avancees/, /guide/situations-avancees/, et son adresse à plat /regles/situations-avancees/ ;
+ *     R185 (3)) : chaque section à sa page, le reste à la page de la tenaille (P11, R419).
  */
 export const PAGES_ECLATEES_DU_GUIDE = gele({
   'decouvrir/creer-son-personnage/': eclatee(adresseDuGuide('guide/creer-son-personnage'), Object.fromEntries(Object.entries(ANCRES_DE_LA_CREATION).flatMap(([id, ancres]) =>
     ancres.map((a, i) => [a, i === 0 ? adresseDuGuide(id) : `${adresseDuGuide(id)}#${a}`])))),
   'regles/avancees/situations-avancees/': situationsAvancees,
+  [`${CHEMIN_DES_REGLES}situations-avancees/`]: situationsAvancees,
   'guide/situations-avancees/': situationsAvancees,
 });
 
@@ -533,8 +534,7 @@ export const estHorsDuPlan = (id) => id.startsWith('guide/') && !estDansDecouvri
 export const estUnePageDeNotion = (entry) => estHorsDuPlan(entry.id) && entry.data?.status !== 'example';
 
 /**
- * Les pages d'une rubrique écrite ici (Découvrir), dans l'ordre : [{ id, groupe, ordre }] (`ordre` : 0…M − 1 dans la rubrique). Lu par
- * scripts/mise-a-jour-simulation.mjs (les deux premières pages de Découvrir).
+ * Les pages d'une rubrique écrite ici (Découvrir), dans l'ordre : [{ id, groupe, ordre }] (`ordre` : 0…M − 1 dans la rubrique).
  */
 export function pagesDeLaRubrique(rubrique) {
   let ordre = 0;
@@ -617,7 +617,7 @@ export function filDAriane(id, { notion = false } = {}) {
 /**
  * Contrôle du plan contre les pages chargées (`entries` : { id, data: { status } }), appelé au build par les routes (le plan installé). Arrête le build
  * (erreur qui nomme la page) plutôt que de montrer un plan faux :
- *   - chaque page nommée (Découvrir, les onglets, le Guide du MJ) existe, n'est pas une page d'exemple, est une page `guide/…`, n'est nommée qu'une fois ;
+ *   - chaque page nommée (Découvrir, les onglets, le Guide du MJ) n'est pas une page d'exemple ; une page absente (supprimée de force sur le site de dev, R424 (M1)) est omise sans erreur (`pagesDuPlan` filtre), est une page `guide/…`, n'est nommée qu'une fois ;
  *   - une page `guide/…` chargée, pas d'exemple, hors de tout menu (Découvrir, un onglet, le Guide du MJ) est une page de notion (R309 (7)) :
  *     elle est admise, sans onglet « Autre » (R185 (7)) — sauf si son segment d'adresse est un nom réservé ou l'id d'un onglet (nomsReserves) ;
  *   - aucune page des onglets ne prend un nom réservé (nomsReserves), aucune entrée lien ne mène sous /guide/ ;
@@ -640,7 +640,7 @@ export function verifierLePlan(entries) {
     if (vues.has(id)) throw new Error(`plan du guide : ${id} est nommée deux fois (${vues.get(id)}, ${ou})`);
     vues.set(id, ou);
     const e = parId.get(id);
-    if (!e) throw new Error(`plan du guide : ${id} (${ou}) n'existe pas`);
+    if (!e) continue; // R424 (M1) : une page nommée du plan supprimée sur le site de dev est omise, le build ne s'arrête pas
     if (e.data?.status === 'example') throw new Error(`plan du guide : ${id} (${ou}) est une page d'exemple`);
     if (!id.startsWith('guide/')) throw new Error(`plan du guide : ${id} (${ou}) n'est pas une page du guide`);
   }

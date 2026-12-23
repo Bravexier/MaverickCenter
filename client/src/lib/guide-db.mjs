@@ -2,6 +2,8 @@
 // fonction relit une table des règles de la fiche (famille `fiche`) ou des magies, dans l'ordre de la source. Node seulement : `db` est la base ouverte
 // par lib/donnees.mjs#ouvrirBase (au build, ou par les tests).
 
+import { bonusBrutDInitiative } from './valeurs-du-moteur.mjs';
+
 /** Les caractéristiques dans l'ordre de la fiche (Force, Volonté, Intelligence, Perception, Social, Agilité). */
 const chargerCaracteristiques = (db) => db.prepare('SELECT id, nom, lettre FROM caracteristique ORDER BY ordre').all().map((c) => ({ ...c }));
 
@@ -91,7 +93,7 @@ export function chargerMagiesDuGuide(db) {
 }
 
 /** Bonus d'initiative selon l'Agilité (table initiative_agilite). */
-export const chargerInitiative = (db) => db.prepare('SELECT agilite, bonus_brut, note FROM initiative_agilite ORDER BY agilite').all().map((i) => ({ ...i }));
+export const chargerInitiative = (db) => db.prepare('SELECT agilite, bonus, note FROM initiative_agilite ORDER BY agilite').all().map((i) => ({ ...i, bonus_brut: bonusBrutDInitiative(i.bonus) }));
 
 /** Paliers du jet d'entraînement (D100, table entrainement_palier). */
 export const chargerEntrainement = (db) =>
@@ -109,18 +111,18 @@ export const chargerTypesDeDon = (db) => db.prepare('SELECT nom, definition FROM
  *     (`variante = 'forme_complete'`) a une seule cellule sur les deux colonnes (`colonnes: 2`), avec son intitulé « Forme Complète » (`variante_brut`).
  *   - `races` : lecture `onglet_race` (l'onglet de la race fait foi, R13, R178), en-têtes « Race », « Capacité », « Effet » ; `capacite` = `nom`.
  * Le nom de la magie ou de la race est celui de sa table (`magie.nom`, `race.nom`), celui du site et de la page vers laquelle mène `id` : le site de dev
- * le renomme là (« Namazu », « Elfe noir ») ; `libelle` garde la cible telle que l'onglet l'écrit (« Namazus », « Elfe Noir »). Une forme que le tableau
+ * le renomme là (« Namazu », « Elfe noir ») (la cible n'est plus recopiée : migration 0186). Une forme que le tableau
  * ne sait pas montrer (variante inconnue, colonne sans effet, libellés de colonne qui varient) est une erreur : rien ne disparaît en silence.
- * @returns {{ magies: { entetes: string[], lignes: { id: string, nom: string, libelle: string, cellules: { id: string, effet: string, colonnes: 1 | 2, intitule?: string }[] }[] },
- *   races: { entetes: string[], lignes: { id: string, nom: string, libelle: string, capacite: string, effet: string, effet_id: string }[] } }}
+ * @returns {{ magies: { entetes: string[], lignes: { id: string, nom: string, cellules: { id: string, effet: string, colonnes: 1 | 2, intitule?: string }[] }[] },
+ *   races: { entetes: string[], lignes: { id: string, nom: string, capacite: string, effet: string, effet_id: string }[] } }}
  */
 export function chargerModeHyper(db) {
   const COLONNES = ['mono', 'bi'];
   const effetsDesMagies = db
     .prepare(
-      `SELECT e.id, e.rang, e.libelle, e.magie_id, m.nom, e.variante, e.variante_brut, e.effet
+      `SELECT e.id, e.rang, e.magie_id, m.nom, e.variante, e.variante_brut, e.effet
          FROM mode_hyper_effet e JOIN magie m ON m.id = e.magie_id
-        WHERE e.version = 'onglet_magie' AND e.portee = 'magie'
+        WHERE e.version = 'onglet_magie'
         ORDER BY e.rang, e.magie_id, e.variante`,
     )
     .all();
@@ -135,7 +137,7 @@ export function chargerModeHyper(db) {
   }
   const lignesDesMagies = new Map();
   for (const e of effetsDesMagies) {
-    if (!lignesDesMagies.has(e.magie_id)) lignesDesMagies.set(e.magie_id, { id: e.magie_id, nom: e.nom, libelle: e.libelle, effets: new Map() });
+    if (!lignesDesMagies.has(e.magie_id)) lignesDesMagies.set(e.magie_id, { id: e.magie_id, nom: e.nom, effets: new Map() });
     lignesDesMagies.get(e.magie_id).effets.set(e.variante, e);
   }
   const magies = [...lignesDesMagies.values()].map(({ effets, ...ligne }) => {
@@ -150,15 +152,15 @@ export function chargerModeHyper(db) {
   });
   const races = db
     .prepare(
-      `SELECT e.id AS effet_id, e.race_id AS id, r.nom, e.libelle, e.nom AS capacite, e.effet
+      `SELECT e.id AS effet_id, e.race_id AS id, r.nom, e.nom AS capacite, e.effet
          FROM mode_hyper_effet e JOIN race r ON r.id = e.race_id
-        WHERE e.version = 'onglet_race' AND e.portee = 'race'
+        WHERE e.version = 'onglet_race'
         ORDER BY e.rang, e.race_id`,
     )
     .all()
     .map((r) => {
       if (!r.capacite) throw new Error(`mode_hyper_effet « ${r.effet_id} » : nom de la capacité absent (lecture onglet_race)`);
-      return { id: r.id, nom: r.nom, libelle: r.libelle, capacite: r.capacite, effet: r.effet, effet_id: r.effet_id };
+      return { id: r.id, nom: r.nom, capacite: r.capacite, effet: r.effet, effet_id: r.effet_id };
     });
   return {
     magies: { entetes: ['Magie', ...COLONNES.map((v) => intitules.get(v) ?? '')], lignes: magies },

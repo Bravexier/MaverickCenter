@@ -1,7 +1,7 @@
 ---
 name: zone-mots-cles-liens
 description: "Liens et couleurs des mots-clés (migration 0098) : adresse et couleur lues sur l'élément du mot-clé (page, sort, repère ; 0136), liens [[…]] et Markdown convertis en balises, adresses permises, refus du service, fusion, db:check, couleur de la page où mène un mot-clé. À charger avant de lire, modifier ou relire ce code, la migration ou leurs tests."
-paths: ["client/src/lib/mots-cles-liens.mjs", "client/src/lib/liens-en-mots-cles.mjs", "client/src/lib/adresses-db.mjs", "client/src/lib/couleur-de-la-page.mjs", "client/scripts/liens-en-mots-cles.mjs", "data/migrations/0098-*", "client/test/db-liens-en-mots-cles.test.mjs", "client/test/mots-cles-liens.test.mjs", "client/test/adresses-db.test.mjs", "client/test/serveur-edition-mots-cles-liens.test.mjs", "client/test/serveur-edition-rejeu-liens.test.mjs", "client/test/fixtures/lots-avant-0098.json"]
+paths: ["client/src/lib/mots-cles-liens.mjs","client/src/lib/liens-en-mots-cles.mjs","client/src/lib/adresses-db.mjs","client/src/lib/couleur-de-la-page.mjs","client/scripts/liens-en-mots-cles.mjs","client/test/db-liens-en-mots-cles.test.mjs","client/test/mots-cles-liens.test.mjs","client/test/adresses-db.test.mjs","client/test/serveur-edition-mots-cles-liens.test.mjs","client/test/serveur-edition-rejeu-liens.test.mjs","client/test/fixtures/lots-avant-0098.json"]
 user-invocable: false
 ---
 # Liens et couleurs des mots-clés
@@ -9,7 +9,7 @@ user-invocable: false
 ## Fichiers
 - `lib/mots-cles-liens.mjs` : forme d'une adresse, lecture et classe d'une couleur, mot-clé d'une page, mots-clés d'une adresse, `LIENS_GARDES`. Sans aucun import : un script de page peut l'importer.
 - `lib/adresses-db.mjs` : `adressesDuSite` (où une adresse peut mener), `pageDeLAdresse` (la page où elle mène ; l'un et l'autre lisent l'adresse renommée, `page.slug_adresse`, R316 ; une ancienne adresse, `page_ancienne_adresse`, n'est connue que de `pageDeLAncienneAdresse`, lue par la page 404 du site de dev : un lien saisi vers elle est refusé, 400 `url` ; `slugsDAdresse` lit les segments posés), `indexDesAdresses(db, { exemples, enPlus })` (l'index des pages par adresse ; `enPlus` : des ids de pages absentes de la base, supprimées par un lot rejoué, que `citationsDesPages` y ajoute pour voir les citations des adresses de mots-clés), `ADRESSES_FIXES`.
-- `lib/liens-en-mots-cles.mjs#convertirLesLiens`, son générateur `scripts/liens-en-mots-cles.mjs` et le registre `data/migrations/0098-liens-en-mots-cles.json` (la référence que le code lit : `lib/references-des-migrations.mjs#REFERENCES.liens`, `data/references/liens-en-mots-cles-0098.json`).
+- `lib/liens-en-mots-cles.mjs#convertirLesLiens`, son générateur `scripts/liens-en-mots-cles.mjs` (la référence que le code lit : `lib/references-des-migrations.mjs#REFERENCES.liens`, `data/references/liens-en-mots-cles-0098.json`).
 - `lib/couleur-de-la-page.mjs` : la couleur d'une page et la feuille des mots-clés colorés.
 - Rendu d'une balise à adresse ou colorée : skill `zone-mots-cles`. Saisie du lien et de la couleur sur le Glossaire : skill `zone-glossaire`. Fonctions de la palette (`fauteDeLaCouleur`, `cssDesMotsCles`) : skill `ui-couleurs`.
 
@@ -56,4 +56,4 @@ user-invocable: false
 
 ## Tests
 - `db-liens-en-mots-cles`, `mots-cles-liens`, `adresses-db`, `serveur-edition-mots-cles-liens`, `serveur-edition-rejeu-liens`, `citations-db`, `serveur-edition-pages-regles`.
-- Rendu : `mots-cles-liens-rendu`, `mots-cles-vivants-liens`, `palette-css`, `glossaire-html` (site construit : les pages colorées gardent leur classe), `conflits-rendu` (`FORME_D_ADRESSE` recopie la règle de `fauteDeFormeDeLUrl` sans l'importer, le graphe de `mise-a-jour.mjs` étant épinglé : le test compare les deux).
+- Rendu : `mots-cles-liens-rendu`, `mots-cles-vivants-liens`, `palette-css`, `glossaire-html` (site construit : les pages colorées gardent leur classe).

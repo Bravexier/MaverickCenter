@@ -93,8 +93,8 @@ test('options : variante, dossier, sélection des tests, build seulement pour un
   assert.equal(avecBuild(lireLesOptions(['textes', '--sans-build', 'metiers-html'])), false);
   assert.equal(avecBuild(lireLesOptions(['textes', '--sans-tests'])), false);
   for (const v of VARIANTES) assert.equal(lireLesOptions([v]).variante, v);
-  assert.deepEqual(optionsDesVariantes(['valeurs', '--journal', 'j.json', '--exclure', 'sort,arme.prix_brut']).exclure, ['sort', 'arme.prix_brut']);
-  assert.throws(() => optionsDesVariantes(['suppressions', '--journal', 'j.json', '--une-sur', '0']), /entier/);
+  assert.deepEqual(optionsDesVariantes(['valeurs', '--base', 'b.db', '--exclure', 'sort,arme.prix_brut']).exclure, ['sort', 'arme.prix_brut']);
+  assert.throws(() => optionsDesVariantes(['suppressions', '--base', 'b.db', '--une-sur', '0']), /entier/);
   assert.equal(messageCourt({ statut: 409, message: 'operations[0] : « X » ne se supprime pas' }), '409 « X » ne se supprime pas');
 });
 

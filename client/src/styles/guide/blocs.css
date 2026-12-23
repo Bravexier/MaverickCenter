@@ -29,10 +29,10 @@
    valeur initiale, celle d'avant la classe : un bloc sans classe propre garde son repli, `var(--couleur, var(--guide))` ; une classe propre, d'un poids
    plus fort que :where(), l'emporte toujours) */
 :where(.guide-reference.guide-reference--couleur) > * { --couleur: initial; --couleur-texte: initial; }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .guide-reference { --guide-texte: color-mix(in srgb, var(--guide) 45%, #fff); }
 }
-:root[data-theme="dark"] .guide-reference { --guide-texte: color-mix(in srgb, var(--guide) 45%, #fff); }
+@media screen { :root[data-theme="dark"] .guide-reference { --guide-texte: color-mix(in srgb, var(--guide) 45%, #fff); } }
 /* Une page de Découvrir : le titre souligné et les intertitres dans la couleur de son groupe. */
 .guide-reference--couleur > h1 { padding-bottom: 0.45rem; border-bottom: 3px solid var(--guide); }
 .guide-reference--couleur .guide-corps .prose h2 { color: var(--guide-texte); }
@@ -61,6 +61,8 @@
 .guide-defile:focus-visible { outline: 2px solid var(--guide); outline-offset: 2px; }
 .guide-table { width: auto; }
 .guide-table tbody th { white-space: nowrap; }
+/* une ligne qui porte des pastilles (magie, caractéristique) : le texte voisin se centre sur la pastille au lieu de rester en haut de la case */
+.guide-table:has(.guide-magie, .guide-carac) > tbody > tr > * { vertical-align: middle; }
 .guide-table--niveaux { width: 100%; }
 .guide-table--niveaux thead th { white-space: normal; line-height: 1.3; }
 .guide-table--niveaux tbody th { text-align: center; color: var(--guide-texte); }
@@ -191,6 +193,9 @@
 .guide-fil-rouge dt { margin-top: 0.3rem; color: var(--muted); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.03em; }
 .guide-fil-rouge dd { margin: 0; }
 .guide-fil-rouge dd ul { margin: 0; padding-left: 1rem; }
+.guide-fil-rouge__rappel { margin: -0.3rem 0 0.2rem; color: var(--muted); font-size: var(--fs-sm); }
+/* la phrase sous la grille de l'introduction : collée à ses cartes */
+.guide-fil-rouge__fiches { margin-top: -0.5rem; font-size: var(--fs-md); }
 
 /* Le bloc d'une page de notion (bloc notion, R309 (7) : components/guide/BlocNotion.astro) : la définition, le type et les autres noms, puis les sorts et
    les pages du mot-clé ; couleurs par les variables du site et celles de la page (--guide-texte), listes longues sur plusieurs colonnes, sans script. */
@@ -204,3 +209,6 @@
 .guide-notion__liste { columns: 14rem; column-gap: 1.5rem; margin: 0; padding-left: 1.1rem; font-size: var(--fs-lg); line-height: 1.5; }
 .guide-notion__liste li { break-inside: avoid; }
 .guide-notion__recherche { margin: 1.25rem 0 0; }
+
+/* une page au texte large (PageDuGuide.astro) : sans la mesure de 46rem de .prose */
+.guide-reference--large .guide-corps .prose { max-width: none; }

@@ -74,7 +74,7 @@ html.js .bestiaire .bregles__curseur.js-seul, html.js .bestiaire .bechelle__curs
 .bregle__titre { margin: 0 0 0.4rem; font-size: 1rem; }
 .bregle__cases { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 0.6rem; }
 .bregle__case { padding: 0.45rem 0.7rem; border-radius: var(--radius-md); background: var(--bg); border: 1px solid var(--border); }
-.bregle__case h5 { margin: 0 0 0.3rem; font-size: var(--fs-xxs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); }
+.bregle__case h5 { margin: 0 0 0.3rem; font-size: var(--fs-xs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); }
 .bregle__case ul { margin: 0; padding-left: 1.1rem; }
 .bregle__case li + li { margin-top: 0.15rem; }
 .bregle__case b { font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--bes) 70%, var(--text)); }
@@ -116,6 +116,26 @@ html.js .bestiaire .bregles__curseur.js-seul, html.js .bestiaire .bechelle__curs
   :is(.bcarte, .bregles)[data-ep="9"] [data-eps]:not([data-eps~="9"]),
   :is(.bcarte, .bregles)[data-ep="10"] [data-eps]:not([data-eps~="10"]) { display: none; }
 }
+/* Fiche d'espèce (demande du propriétaire, 2026-12-19 : « 3 boutons pour changer la fiche d'une catégorie à l'autre ») : la carte choisie (data-variante de la
+   sous-fiche, posé par src/scripts/bestiaire.mjs ; sur la page d'un monstre, celle de la page), à l'écran comme à l'impression ; sans JavaScript, toutes
+   les cartes à la suite, chaque valeur annoncée par le nom de sa carte (.bfiche__variante), les noms du titre séparés */
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="1"] [data-variantes]:not([data-variantes~="1"]),
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="2"] [data-variantes]:not([data-variantes~="2"]),
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="3"] [data-variantes]:not([data-variantes~="3"]),
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="4"] [data-variantes]:not([data-variantes~="4"]),
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="5"] [data-variantes]:not([data-variantes~="5"]),
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="6"] [data-variantes]:not([data-variantes~="6"]),
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="7"] [data-variantes]:not([data-variantes~="7"]),
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="8"] [data-variantes]:not([data-variantes~="8"]),
+:is(html.js, .bcarte--seule) .bfiche__sous[data-variante="9"] [data-variantes]:not([data-variantes~="9"]) { display: none; }
+:is(html.js, .bcarte--seule) .bfiche__variante { display: none; }
+.bfiche__variante { display: block; font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }
+.bfiche__variante ~ .bfiche__variante { margin-top: 0.35rem; }
+html:not(.js) .bcarte:not(.bcarte--seule) .bfiche__titre > span + span::before { content: ' / '; }
+/* sans JavaScript, toutes les espèces d'un groupe (les Ottar) se suivent dans la fiche ouverte par son lien */
+html:not(.js) .bcartes .bfiche__sous[hidden] { display: block !important; }
+.bfiche__sous + .bfiche__sous { margin-top: 1.2rem; padding-top: 0.9rem; border-top: 1px solid var(--border); }
+html.js .bestiaire .bfiche__choix.js-seul { display: flex; }
 /* l'échelle choisie au curseur, la carte a l'apparence d'une carte à une seule échelle (demande du propriétaire : « l'apparence doit être la même que
    pour les monstres mono EP ») : sans l'étiquette « EP n » de chaque ligne ni de chaque tuile, qui décalait le texte d'une échelle à l'autre */
 @media screen {
@@ -136,7 +156,7 @@ html.js .bestiaire .bregles__curseur.js-seul, html.js .bestiaire .bechelle__curs
 .bfiltres[hidden] { display: none !important; }
 .bfiltres { display: grid; gap: 0.6rem; margin: 0 0 0.6rem; padding: 0.7rem 0.8rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .bfiltres__recherche { display: grid; gap: 0.2rem; }
-.bfiltres__recherche label { font-size: var(--fs-xxs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); }
+.bfiltres__recherche label { font-size: var(--fs-xs); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--muted); }
 .bfiltres input[type=search] { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.4rem 0.6rem; min-width: 0; }
 .bfiltres__recherche input { max-width: 36rem; font-size: 1rem; }
 .bfiltres__aide { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
@@ -149,7 +169,7 @@ html.js .bestiaire .bregles__curseur.js-seul, html.js .bestiaire .bechelle__curs
 .bfacette[open] > summary, .bfacette.est-active > summary { border-color: var(--bes); background: var(--bes-soft); }
 .bfacette > summary:focus-visible { outline: 2px solid var(--bes); outline-offset: 2px; }
 .bfacette__compte { display: inline-grid; place-items: center; min-width: 1.3rem; height: 1.3rem; padding: 0 0.3rem; border-radius: var(--radius-pill); background: var(--bes); color: var(--surface);
-  font-size: var(--fs-xxs); font-weight: 700; }
+  font-size: var(--fs-xs); font-weight: 700; }
 .bfacette__compte[hidden] { display: none; }
 .bfacette__panneau { position: absolute; z-index: 20; top: calc(100% + 0.3rem); left: 0; width: max-content; min-width: 14rem; max-width: min(24rem, 90vw);
   padding: 0.4rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: 0 8px 24px color-mix(in srgb, #000 18%, transparent); }
@@ -194,9 +214,15 @@ html.js .bestiaire .bregles__curseur.js-seul, html.js .bestiaire .bechelle__curs
   #monstres .bvue > .btableau__defile { max-height: calc(100vh - 1.5rem); max-height: calc(100dvh - 1.5rem); }
 }
 #monstres .bvue { scroll-margin-top: 0.75rem; }
+/* monstres, grand écran : le tableau prend un peu plus que la moitié (la carte garde 38 %) pour que ses six colonnes, EP et Lieux compris, tiennent sans défiler
+   en largeur à 1366 px ; sa police est celle des cartes serrées (--fs-sm) */
+@media screen and (min-width: 70.01rem) {
+  #monstres .bvue { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  #monstres .btable { font-size: var(--fs-sm); }
+}
 /* le gabarit commun des tableaux (styles/global/tableaux.css), serré ; ici, l'en-tête et la première colonne fixes (bordures séparées) */
 .btable { border-collapse: separate; border-spacing: 0; font-size: var(--fs-md); }
-.btable thead th { position: sticky; top: 0; z-index: 3; }
+.btable thead th { position: sticky; top: 0; z-index: 3; padding-inline: 0.4rem; }
 .btable thead th:first-child { left: 0; z-index: 4; }
 .btri { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem; }
 .btri::after { content: '↕'; opacity: 0.45; font-size: 0.85em; }
@@ -205,16 +231,18 @@ th[aria-sort="descending"] .btri::after { content: '↓'; opacity: 1; }
 .btri:focus-visible { outline: 2px solid var(--bes); outline-offset: 2px; border-radius: var(--radius-xxs); }
 /* Lignes : six colonnes (monstres : espèce, nom, type, catégorie, EP, lieux) ou trois (créatures invoquées) ; la ligne choisie est marquée, sa carte s'ouvre à côté */
 .btable tr.bligne[hidden] { display: none; }
-.bligne > * { padding: 0.4rem 0.6rem; vertical-align: top; border-top: 1px solid var(--border); background: var(--surface); }
+.bligne > * { padding: 0.4rem 0.4rem; vertical-align: top; line-height: 1.35; border-top: 1px solid var(--border); background: var(--surface); }
 .bligne { cursor: pointer; scroll-margin-top: 2.6rem; }
 .bligne:hover > * { background: var(--bes-soft); }
 /* est-montree : la ligne d'un monstre dont on revient de la page (petit écran : src/scripts/bestiaire.mjs#montrerLaLigne) */
 .bligne:is(.est-ouverte, .est-montree) > * { background: var(--bes-soft); }
 .bligne > :first-child { position: sticky; left: 0; z-index: 2; box-shadow: 1px 0 0 var(--border); }
 .bligne:is(.est-ouverte, .est-montree) > :first-child { box-shadow: inset 4px 0 0 var(--bes), 1px 0 0 var(--border); }
-.bligne__nom { text-align: left; min-width: 6.5rem; }
-.bligne__espece { color: var(--muted); }
-.bligne__ouvrir { color: var(--text); font-weight: 700; text-decoration: none; line-height: 1.3; }
+.bligne__nom { text-align: left; min-width: 5rem; }
+.bligne__categories { white-space: nowrap; }
+/* Lieux : une liste qui passe à la ligne, mais pas à raison d'un mot par ligne (les lignes d'Embrasé, de Blob beige…) */
+.bligne__lieux { min-width: 7.2rem; }
+.bligne__ouvrir { color: var(--text); font-weight: 700; text-decoration: none; line-height: 1.3; overflow-wrap: normal; } /* coupures aux espaces seulement (main a : anywhere, wiki.css) */
 .bligne__ouvrir:hover { text-decoration: underline dotted; }
 .bligne__ouvrir:focus-visible { outline: 2px solid var(--bes); outline-offset: 2px; border-radius: var(--radius-xs); }
 .btable td.nombre { text-align: right; white-space: nowrap; }
@@ -263,6 +291,14 @@ html.js .bcartes.est-ouverte .bcartes__invite { display: none; }
 html:not(.js) .bcarte:target { display: block; }
 html.js .bcarte.est-ouverte { display: block; }
 html:not(.js) .bcartes { position: static; max-height: none; }
+/* La coquille d'une carte pas encore chargée (lib/bestiaire-fragments.mjs) : sans JavaScript, le lien vers sa page ; avec, l'attente ou l'échec
+   (src/scripts/bestiaire.mjs). `data-attente` : ce qui est déjà posé ne se montre pas tant que la carte n'est pas prête */
+html.js .bcarte__sans-js { display: none; }
+.bcarte__sans-js { margin: 0; padding: 2rem 1.5rem; text-align: center; }
+.bcarte[data-attente] > :not(.bcarte__attente) { display: none; }
+.bcarte__attente { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; min-height: 20rem; margin: 0; padding: 1.5rem; text-align: center; color: var(--muted); }
+.breessayer { font: inherit; font-size: var(--fs-sm); padding: 0.15rem 0.7rem; color: inherit; background: none; border: 1px solid var(--border); border-radius: var(--radius-pill); cursor: pointer; }
+.breessayer:hover { border-color: var(--bes); }
 /* une carte ouverte : sa vue fait au moins un écran, sinon, à côté d'un tableau court, la carte donnerait elle-même sa hauteur à la vue et --bcartes-max
    ne pourrait plus que baisser */
 @media screen and (min-width: 70.01rem) {
@@ -275,12 +311,10 @@ html:not(.js) .bcartes { position: static; max-height: none; }
 .bmonstre { max-width: 46rem; margin-inline: auto; }
 .bcarte.bcarte--seule { display: block; max-width: none; margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .bmonstre__retour { margin: 0 0 0.7rem; }
-.bmonstre__retour a, .bmonstre__voisines a { display: inline-block; padding: 0.2rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface);
+.bmonstre__retour a { display: inline-block; padding: 0.2rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface);
   color: var(--text); font-weight: 600; text-decoration: none; }
-.bmonstre__retour a:hover, .bmonstre__voisines a:hover { border-color: var(--bes); }
-.bmonstre__retour a:focus-visible, .bmonstre__voisines a:focus-visible { outline: 2px solid var(--bes); outline-offset: 2px; }
-.bmonstre__voisines { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.6rem; margin-top: 0.9rem; }
-.bmonstre__voisines ul { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.bmonstre__retour a:hover { border-color: var(--bes); }
+.bmonstre__retour a:focus-visible { outline: 2px solid var(--bes); outline-offset: 2px; }
 
 @media (max-width: 70rem) {
   .bvue { grid-template-columns: minmax(0, 1fr); }
@@ -290,7 +324,7 @@ html:not(.js) .bcartes { position: static; max-height: none; }
 }
 
 @media print {
-  .bfiltres, .bcarte__fermer, .bonglets, .bcartes__invite, .bmonstre__retour, .bmonstre__voisines { display: none !important; }
+  .bfiltres, .bcarte__fermer, .bonglets, .bcartes__invite, .bmonstre__retour, .bfiche__choix, .bfiche__ottar { display: none !important; }
   /* toutes les échelles s'impriment : pas de curseur qui n'en annonce qu'une */
   .bechelle__curseur, .bregles__curseur { display: none !important; }
   html.js .bpanneau:not(.is-active) { display: block; }
@@ -304,10 +338,12 @@ html:not(.js) .bcartes { position: static; max-height: none; }
    texte ; le bouton « Supprimer » d'une ligne, petit, à côté du nom */
 .bcarte__espece .ed-saisie, .bcarte__badges .ed-saisie { display: inline-block; width: auto; min-width: 4rem; max-width: 100%; field-sizing: content; vertical-align: middle; }
 .bcarte__badges .bbadge:has(.ed-saisie) { padding: 0.1rem 0.2rem; }
-.bligne__nom .ed-supprimer { margin-left: 0.4rem; font-size: var(--fs-xxs); padding: 0 0.4rem; vertical-align: middle; }
+.bligne__nom .ed-supprimer { margin-left: 0.4rem; font-size: var(--fs-xs); padding: 0 0.4rem; vertical-align: middle; }
 /* les boutons du portrait de la carte ouverte (choisir, recadrer, retirer), sous le cadre, un peu plus large pour qu'ils tiennent sur une ligne ;
    « Portrait à venir » leur laisse sa place */
 .ed-mode .bcarte__portrait { width: 9.5rem; }
 .bcarte__portrait .ed-portrait { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.2rem; }
-.bcarte__portrait .ed-portrait .ed-outil { font-size: var(--fs-xxs); padding: 0.05rem 0.4rem; white-space: nowrap; }
+.bcarte__portrait .ed-portrait .ed-outil { font-size: var(--fs-xs); padding: 0.05rem 0.4rem; white-space: nowrap; }
+.bcarte__portrait .ed-portrait .ed-portrait__tag { display: flex; justify-content: center; width: 0; min-width: 100%; }   /* `width: 0` : un long nom n'élargit pas le portrait */
+.bcarte__portrait .ed-portrait .ed-portrait__tag:empty { display: none; }
 .bcarte__portrait:has(.ed-portrait) figcaption { display: none; }

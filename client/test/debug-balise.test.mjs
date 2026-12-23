@@ -7,16 +7,17 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import { scriptPublic } from './aide-scripts-publics.mjs';
 
 const base = readFileSync(new URL('../src/layouts/Base.astro', import.meta.url), 'utf8');
-const BALISE = /<script is:inline data-metriques-page=\{url\('api\/metriques\/page\/'\)\} data-metriques-chemin=\{pageMesuree\}>([\s\S]*?)<\/script>/;
+const BALISE = /<script is:inline data-metriques-page=\{url\('api\/metriques\/page\/'\)\} data-metriques-chemin=\{pageMesuree\} src=\{url\('js\/metriques\.js'\)\}><\/script>/;
 
 /**
  * Exécute le script de la balise dans un faux navigateur. `o` : { etat ('loading' | 'complete'), navigation (l'entrée PerformanceNavigationTiming,
  * ou null), lcp (les entrées LCP, ou null : pas de PerformanceObserver), sendBeacon (false : absent) }. Rend { envois, evenements, minuteries, lancer }.
  */
 function executer(o = {}) {
-  const code = base.match(BALISE)[1];
+  const code = scriptPublic('metriques');
   const vu = { envois: [], evenements: {}, documentEvenements: {}, minuteries: [] };
   const navigation = o.navigation === undefined
     ? { responseStart: 85.123, domContentLoadedEventEnd: 420.5, loadEventEnd: 980.257 }
@@ -52,15 +53,16 @@ function executer(o = {}) {
   return { ...vu, lancer, document: contexte.document };
 }
 
-test('Base.astro : la balise est un script en ligne (aucun import), sauf version portable, page de maintenance et SITE_METRIQUES_PAGES=0', () => {
+test('Base.astro : la balise est un script classique (fichier public/js/, aucun import), sauf version portable, page de maintenance et SITE_METRIQUES_PAGES=0', () => {
   assert.match(base, BALISE);
   assert.match(base, /const balise = !portable && !maintenance && process\.env\.SITE_METRIQUES_PAGES !== '0';/);
   assert.match(base, /\{\s*\/\*[\s\S]*?\*\/\s*balise && \(\s*<script is:inline data-metriques-page/, 'posée sous la condition `balise`');
   assert.match(base, /const pageMesuree = Astro\.url\.pathname;/, 'le chemin construit de la page');
-  const code = base.match(BALISE)[1];
+  const code = scriptPublic('metriques');
   assert.doesNotMatch(code, /\bimport\b|\bfetch\(/, 'aucun module, aucune autre requête');
   assert.doesNotMatch(code, /location\.(search|href|hash)|document\.cookie|userAgent/, 'ni paramètres, ni adresse complète, ni cookie, ni User-Agent');
-  assert.equal((base.match(/data-metriques-page/g) ?? []).length, 2, 'une seule balise (et son attribut lu par le script)');
+  assert.equal((base.match(/data-metriques-page/g) ?? []).length, 1, 'une seule balise');
+  assert.equal((code.match(/data-metriques-page/g) ?? []).length, 1, 'son attribut, lu par le script (fichier public/js/metriques.js)');
 });
 
 test('une seule mesure par page, 5 s après le chargement : TTFB, DOMContentLoaded, chargement, dernier LCP (précision 0,01 ms), en texte JSON', () => {

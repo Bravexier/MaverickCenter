@@ -22,11 +22,12 @@ import { ficheVide, jourDuRetrait, TABLES_FICHES } from '../src/lib/fiche-format
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 import { poserUnCompte } from './aide-compte-d-essai.mjs';
 import { lotHorsRoute } from './aide-mot-cle-nu.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 
 const racine = dossierTemporaire('edition-classes');
 const { chemin } = preparerBaseVivante({ regles: cheminBase({ sansExemples: false }), dossier: join(racine, 'db') });
 const db = ouvrirBaseVivante(chemin);
-const service = { base: () => db, etat: () => ({}), edition: true };
+const service = { base: () => db, etat: () => ({}), edition: true, connexion: { session: () => ({ u: 'u-createur', n: 'createur' }) } };
 const appel = (methode, chemin_, corps) => traiter({ methode, chemin: chemin_, entetes: { 'content-type': 'application/json' }, corps: corps && JSON.stringify(corps) }, service);
 const enregistrer = (operations) => appel('POST', '/api/edition/', { page: 'classes/x', operations });
 const ligne = (sql, ...p) => db.prepare(sql).get(...p);
@@ -48,10 +49,51 @@ test('classe : don de départ, maîtrises (tables de détail et bouclier_classe_
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.deepEqual(lignes("SELECT forme, arme, categorie FROM classe_maitrise_arme WHERE classe_id = 'classes/guerrier' ORDER BY rang").map((l) => ({ ...l })),
     [{ forme: 'nommee', arme: 'Hache', categorie: null }, { forme: 'au_choix', arme: null, categorie: null }]);
-  assert.equal(ligne("SELECT bouclier_classe_max FROM classe WHERE id = 'classes/guerrier'").bouclier_classe_max, 4);
+  assert.equal(ligne("SELECT bouclier_classe_max FROM v_classe_depart WHERE classe_id = 'classes/guerrier'").bouclier_classe_max, 4); // 0168 : calculé, plus stocké
+  assert.equal(ligne("SELECT count(*) AS n FROM pragma_table_info('classe') WHERE name IN ('maitrise_arme', 'maitrise_armure', 'inventaire_depart', 'bouclier_classe_max')").n, 0);
+  // les textes se lisent sur la vue, rendus des lignes typées
+  assert.equal(ligne("SELECT maitrise_armure FROM v_classe_depart WHERE classe_id = 'classes/guerrier'").maitrise_armure, '- Légère à Lourde\n- Bouclier classe 1 à 4');
   const inventaire = lignes("SELECT rang, option, texte, objet_depart_id FROM classe_objet_depart WHERE classe_id = 'classes/guerrier' ORDER BY rang, option");
   assert.deepEqual(inventaire.map((l) => [l.rang, l.option, l.objet_depart_id?.split(':').pop() ?? null]), [[1, 1, 'p-fiole-rouge'], [2, 1, 'bandage'], [2, 2, 'torche'], [3, 1, null]]);
   assert.equal(enregistrer([{ op: 'modifier', table: 'classe', cle: { id: 'classes/guerrier' }, valeurs: { sante_depart: -1 } }]).statut, 400);
+});
+
+test('R376 : une ligne d’inventaire dont le texte ne change pas garde son id et son objet_depart_id ; seuls les écarts sont écrits', () => {
+  const guerrier = { id: 'classes/guerrier' };
+  const lire = () => lignes("SELECT id, rang, option, texte, objet_depart_id FROM classe_objet_depart WHERE classe_id = 'classes/guerrier' ORDER BY rang, option").map((l) => ({ ...l }));
+  const ecrire = (texte) => enregistrer([{ op: 'modifier', table: 'classe', cle: guerrier, valeurs: { inventaire_depart: texte } }]);
+  assert.equal(ecrire('P fiole rouge, Bandage (x2) OU torche, Objet inconnu').statut, 200);
+  // l'objet lié de la première ligne diffère de celui que le glossaire donnerait : une écriture qui ne la touche pas ne le recalcule pas
+  db.prepare("UPDATE classe_objet_depart SET objet_depart_id = NULL WHERE classe_id = 'classes/guerrier' AND rang = 1 AND option = 1").run();
+  const avant = lire();
+  assert.equal(ecrire('P fiole rouge, Bandage (x2) OU torche, Corde').statut, 200);
+  const apres = lire();
+  assert.equal(apres.length, avant.length);
+  for (const i of [0, 1, 2]) assert.deepEqual(apres[i], avant[i], `la ligne ${i + 1} est inchangée`);
+  assert.equal(apres[0].objet_depart_id, null);
+  assert.equal(apres[3].id, avant[3].id, 'la ligne dont le texte change garde son id (même clé)');
+  assert.equal(apres[3].texte, 'Corde');
+  // une ligne de plus : un id neuf ; une ligne de moins : elle part, les autres gardent le leur
+  assert.equal(ecrire('P fiole rouge, Bandage (x2) OU torche, Corde, Lanterne').statut, 200);
+  const plus = lire();
+  assert.deepEqual(plus.slice(0, 4), apres);
+  assert.ok(plus[4].id > Math.max(...apres.map((l) => l.id)), 'id jamais redonné');
+  assert.equal(ecrire('P fiole rouge, Bandage (x2) OU torche').statut, 200);
+  assert.deepEqual(lire(), apres.slice(0, 3));
+  // le rendu de la vue est celui du texte écrit
+  assert.equal(ligne("SELECT inventaire_depart FROM v_classe_depart WHERE classe_id = 'classes/guerrier'").inventaire_depart, 'P fiole rouge, Bandage (x2) OU torche');
+});
+
+test('0168 : une ligne de maîtrise nommée ou au choix avec « sauf » cite sa famille d’armes (arme_famille_id, sauf_arme_famille_id)', () => {
+  const r = enregistrer([{ op: 'modifier', table: 'classe', cle: { id: 'classes/guerrier' }, valeurs: { maitrise_arme: '- 1 maîtrise Hache\n- 1 maîtrise arme contact au choix (sauf Épée)' } }]);
+  assert.equal(r.statut, 200, JSON.stringify(r.corps));
+  const l = lignes("SELECT rang, arme, arme_famille_id, sauf, sauf_arme_famille_id FROM classe_maitrise_arme WHERE classe_id = 'classes/guerrier' ORDER BY rang").map((x) => ({ ...x }));
+  assert.equal(l[0].arme_famille_id, ligne("SELECT id FROM arme_famille WHERE id IN (SELECT arme_famille_id FROM maitrise_arme_part WHERE classe_id = 'classes/guerrier' AND classe_rang = 1)").id);
+  assert.ok(l[0].arme_famille_id && l[1].sauf_arme_famille_id, JSON.stringify(l));
+  assert.equal(l[1].arme_famille_id, null);
+  assert.equal(ligne('SELECT choix_sauf_arme_famille_id AS f FROM maitrise_arme_part WHERE classe_id = ? AND classe_rang = 2', 'classes/guerrier').f, l[1].sauf_arme_famille_id);
+  // un « sauf » qui ne nomme aucune famille est refusé avant toute écriture
+  assert.equal(enregistrer([{ op: 'modifier', table: 'classe', cle: { id: 'classes/guerrier' }, valeurs: { maitrise_arme: '- 1 maîtrise arme au choix (sauf Truc)' } }]).statut, 409);
 });
 
 // Un don d'une spécialité (pas son don de spécialité), sans remarque, dont la fiche a le titre « Nom (Classe) » et le résumé tiré de l'effet : « Anti-corps »
@@ -67,7 +109,7 @@ test('spécialité renommée : clé du nom, fiches de ses dons (spécialité cit
   const r = enregistrer([{ op: 'modifier', table: 'specialite', cle: { id: s.id }, valeurs: { nom: nouveau } }]);
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.equal(ligne('SELECT nom_cle FROM specialite WHERE id = ?', s.id).nom_cle, normalize(nouveau));
-  assert.equal(JSON.parse(ligne('SELECT donnees FROM page WHERE id = ?', DON.id).donnees).specialite, nouveau);
+  assert.equal(donneesDesPages(db).get(DON.id).specialite, nouveau);
 });
 
 test('don modifié : type et limite recalculés ; sa fiche suit (titre « Nom (Classe) », résumé, corps, type)', () => {
@@ -77,11 +119,11 @@ test('don modifié : type et limite recalculés ; sa fiche suit (titre « Nom (C
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.deepEqual({ ...ligne('SELECT nom_cle, type, limite_nombre, limite_periode FROM capacite WHERE id = ?', DON.id) },
     { nom_cle: 'anticorps-puissants', type: 'actif', limite_nombre: 2, limite_periode: 'combat' });
-  const page = ligne('SELECT titre, resume, corps_md, donnees FROM page WHERE id = ?', DON.id);
+  const page = ligne('SELECT titre, resume, corps_md FROM page WHERE id = ?', DON.id);
   assert.equal(page.titre, `Anticorps puissants (${DON.classe_nom})`);
   assert.equal(page.resume, 'Immunisé aux poisons.');
   assert.equal(page.corps_md, 'Immunisé aux poisons.  \nEt aux fioles.\n', 'le rendu de l’importeur : retour à la ligne forcé (lib/corps-classes.mjs#corpsDeDon)');
-  assert.equal(JSON.parse(page.donnees).type_capacite, 'Actif (2 fois/combat)');
+  assert.equal(donneesDesPages(db).get(DON.id).type_capacite, 'Actif (2 fois/combat)');
 });
 
 test('créer une classe dans une catégorie : page (mot-clé de la catégorie : rangée dans sa colonne), colonne de la matrice de la fiche', () => {
@@ -177,7 +219,7 @@ test('classe raciale : seulement pour une race hybride sans classe raciale ; ell
 // D11 : créer et supprimer des spécialités et des dons (demande du propriétaire). Les classes d'essai sont créées ici (noms absents de la base) ;
 // l'Archimage et les dons importés sont lus avant d'écrire.
 // ---------------------------------------------------------------------------------------------------------------------------------------------
-const donneesDe = (id) => JSON.parse(ligne('SELECT donnees FROM page WHERE id = ?', id).donnees);
+const donneesDe = (id) => donneesDesPages(db).get(id);
 const donDe = (id) => ligne('SELECT * FROM capacite WHERE id = ?', id);
 const dernierResume = () => ligne('SELECT resume FROM modification_lot ORDER BY rowid DESC LIMIT 1').resume;
 const clesIntactes = () => assert.deepEqual(lignes('PRAGMA foreign_key_check'), []);
@@ -199,7 +241,7 @@ function nouvelleClasse(nom) {
 }
 const C1 = {};
 
-test('D11 — créer une spécialité : ligne, page_entite, don de spécialité (niveau 10, ligne des autres), choix symétriques, bannière de la page', () => {
+test('D11 — créer une spécialité : ligne, lien à sa page (vue), don de spécialité (niveau 10, ligne des autres), choix symétriques, bannière de la page', () => {
   Object.assign(C1, nouvelleClasse('Bretteur des dunes'));
   const r = creerSpecialite(C1.id, 'LAME COURBE', { description: 'Une lame.', don_nom: 'Lame courbe', don_type: 'Actif', don_precision: '1 fois/combat', don_effet: 'Frappe deux fois.' });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
@@ -209,7 +251,7 @@ test('D11 — créer une spécialité : ligne, page_entite, don de spécialité 
   const s = ligne('SELECT * FROM specialite WHERE id = ?', C1.spec1);
   assert.deepEqual([s.classe_id, s.rang, s.nom, s.nom_cle, s.description, s.description_titre, s.origine], [C1.id, 1, 'LAME COURBE', 'lame-courbe', 'Une lame.', null, 'classes']);
   assert.match(s.source_ref, /^Site de dev › édition du \d{4}-\d\d-\d\d › /);
-  assert.deepEqual({ ...ligne("SELECT page_id, principale FROM page_entite WHERE entite_table = 'specialite' AND entite_id = ?", C1.spec1) }, { page_id: C1.id, principale: 0 });
+  assert.deepEqual({ ...ligne("SELECT page_id, principale FROM v_page_entite WHERE entite_table = 'specialite' AND entite_id = ?", C1.spec1) }, { page_id: C1.id, principale: 0 });
   const k = ligne('SELECT * FROM capacite WHERE specialite_id = ?', C1.spec1);
   assert.deepEqual([k.id, k.nature, k.niveau, k.rang, k.ligne, k.type, k.limite_nombre, k.limite_periode, k.type_brut, k.effet],
     [`capacites/${C1.slug}-lame-courbe`, 'specialite', 10, 1, 7, 'actif', 1, 'combat', 'Actif (1 fois/combat)', 'Frappe deux fois.']);
@@ -221,7 +263,7 @@ test('D11 — créer une spécialité : ligne, page_entite, don de spécialité 
   const sources = lignes('SELECT s.texte FROM page_source ps JOIN source s ON s.id = ps.source_id WHERE ps.page_id = ?', k.id);
   assert.equal(sources.length, 1);
   assert.match(sources[0].texte, /^Site de dev › édition du /);
-  assert.deepEqual({ ...ligne("SELECT page_id, principale FROM page_entite WHERE entite_table = 'capacite' AND entite_id = ?", k.id) }, { page_id: k.id, principale: 1 });
+  assert.deepEqual({ ...ligne("SELECT page_id, principale FROM v_page_entite WHERE entite_table = 'capacite' AND entite_id = ?", k.id) }, { page_id: k.id, principale: 1 });
   assert.deepEqual(donneesDe(k.id), { classe: C1.id, specialite: 'LAME COURBE', niveau: 10, nature: 'specialite', rang: 1, ligne: 7, type_capacite: 'Actif (1 fois/combat)' });
   assert.match(ligne('SELECT corps_md FROM page WHERE id = ?', C1.id).corps_md, /## Sous-classes\n\n### LAME COURBE\n\n#### Description\n\nUne lame\.\n/);
   // la seconde : son don de spécialité sur la même ligne, au choix avec le premier (des deux côtés)
@@ -422,26 +464,19 @@ test('D11 — l’id d’un don supprimé n’est jamais repris', () => {
   assert.equal(again.corps.crees[0].id, `capacites/${C1.slug}-ephemere-20`, 'l’ancien id est dans le journal : il ne désigne qu’un seul don');
 });
 
-test('D11 — supprimer un don : note de cellule, fiche, mots-clés, sources, entité rattachée ; le survivant d’un choix (seul dans une spécialité, reçu sans choix hors spécialité)', () => {
-  // un don importé dans un choix de deux d'une spécialité, qu'aucune fiche ne cite : un qui a une note de cellule d'abord ; si le site de dev les a tous
-  // supprimés, le test en pose une sur le don choisi, dans sa copie (la note est toujours vérifiée)
+test('D11 — supprimer un don : fiche, mots-clés, sources, entité rattachée ; le survivant d’un choix (seul dans une spécialité, reçu sans choix hors spécialité)', () => {
+  // un don importé dans un choix de deux d'une spécialité, qu'aucune fiche ne cite
   const cible = lignes(`SELECT k.* FROM capacite k
     WHERE k.nature = 'choix' AND k.specialite_id IS NOT NULL AND k.id NOT IN (SELECT capacite_id FROM personnage_capacite)
-    ORDER BY EXISTS (SELECT 1 FROM note_cellule n WHERE n.entite_table = 'capacite' AND n.entite_id = k.id) DESC, k.id`)
+    ORDER BY k.id`)
     .find((k) => lignes("SELECT id FROM capacite WHERE classe_id = ? AND ligne = ? AND specialite_id = ? AND nature = 'choix'", k.classe_id, k.ligne, k.specialite_id).length === 2);
   assert.ok(cible, 'un don dans un choix de deux d’une spécialité');
-  if (!ligne("SELECT 1 FROM note_cellule WHERE entite_table = 'capacite' AND entite_id = ?", cible.id)) {
-    db.prepare(`INSERT INTO note_cellule (entite_table, entite_id, rang, champ, texte, origine, source_ref)
-      VALUES ('capacite', ?, 1, 'effet', 'Note d’essai.', 'classes', 'Essai › D11')`).run(cible.id);
-  }
-  assert.ok(ligne("SELECT 1 FROM note_cellule WHERE entite_table = 'capacite' AND entite_id = ?", cible.id), 'un don à note');
   const survivant = lignes("SELECT * FROM capacite WHERE classe_id = ? AND ligne = ? AND specialite_id = ? AND nature = 'choix' AND id <> ?", cible.classe_id, cible.ligne, cible.specialite_id, cible.id)[0];
   const r = supprimer('capacite', cible.id);
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   for (const [sql, ...p] of [
     ['SELECT 1 FROM capacite WHERE id = ?', cible.id], ['SELECT 1 FROM page WHERE id = ?', cible.id], ['SELECT 1 FROM page_tag WHERE page_id = ?', cible.id],
-    ['SELECT 1 FROM page_source WHERE page_id = ?', cible.id], ['SELECT 1 FROM page_entite WHERE page_id = ? OR entite_id = ?', cible.id, cible.id],
-    ["SELECT 1 FROM note_cellule WHERE entite_table = 'capacite' AND entite_id = ?", cible.id],
+    ['SELECT 1 FROM page_source WHERE page_id = ?', cible.id], ['SELECT 1 FROM v_page_entite WHERE page_id = ? OR entite_id = ?', cible.id, cible.id],
   ]) assert.equal(ligne(sql, ...p), undefined, sql);
   assert.equal(donDe(survivant.id).nature, 'choix', 'dans une spécialité, le survivant reste un choix (sans alternative)');
   assert.equal('choix_exclusif_avec' in donneesDe(survivant.id), false);
@@ -558,7 +593,7 @@ test('D11 / R42 — supprimer une spécialité : elle emporte son don de spécia
     retirerFicheDeJoueur('fiche-joueur-spec-d11');
   }
   assert.equal(ligne('SELECT 1 FROM specialite WHERE id = ?', C1.spec2), undefined);
-  assert.equal(ligne("SELECT 1 FROM page_entite WHERE entite_table = 'specialite' AND entite_id = ?", C1.spec2), undefined);
+  assert.equal(ligne("SELECT 1 FROM v_page_entite WHERE entite_table = 'specialite' AND entite_id = ?", C1.spec2), undefined);
   for (const id of siens) assert.equal(ligne('SELECT 1 FROM page WHERE id = ?', id), undefined, id);
   assert.equal('choix_exclusif_avec' in donneesDe(C1.cartouche1), false, 'le don de spécialité restant est seul');
   const corps = ligne('SELECT corps_md FROM page WHERE id = ?', C1.id).corps_md;
@@ -657,4 +692,16 @@ test('un don dont la fiche est citée (le mot-clé dont l’adresse y mène) ne 
   assert.equal(enregistrer([{ op: 'modifier', table: 'mot_cle', cle: { id: versLeDon }, valeurs: { url: '' } }]).statut, 200);
   assert.equal(supprimer('capacite', don.id).statut, 200);
   assert.equal(ligne('SELECT 1 FROM capacite WHERE id = ?', don.id), undefined);
+});
+
+test('API REST (0168) : le PATCH d’une classe écrit ses textes de départ dans les lignes typées, et la lecture les rend de la vue', () => {
+  const adresse = '/api/v1/classes/classes%2Fguerrier/';
+  const lu = appel('GET', adresse);
+  assert.equal(lu.statut, 200, JSON.stringify(lu.corps).slice(0, 300));
+  assert.equal(lu.corps.element.inventaire_depart, ligne("SELECT inventaire_depart FROM v_classe_depart WHERE classe_id = 'classes/guerrier'").inventaire_depart);
+  const r = traiter({ methode: 'PATCH', chemin: adresse, entetes: { 'content-type': 'application/json', 'if-match': `"${lu.corps.version ?? lu.corps.element.version}"` },
+    corps: JSON.stringify({ inventaire_depart: 'Corde (5m), torche' }) }, service);
+  assert.equal(r.statut, 200, JSON.stringify(r.corps).slice(0, 400));
+  assert.deepEqual(lignes("SELECT rang, option, texte FROM classe_objet_depart WHERE classe_id = 'classes/guerrier' ORDER BY rang, option").map((l) => [l.rang, l.option, l.texte]), [[1, 1, 'Corde (5m)'], [2, 1, 'torche']]);
+  assert.equal(appel('GET', adresse).corps.element.inventaire_depart, 'Corde (5m), torche');
 });

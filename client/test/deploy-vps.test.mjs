@@ -80,6 +80,8 @@ test('Caddyfile : HTTP/3 coupé, et Caddy redémarré, jamais rechargé (le Cadd
   const globales = c.match(/^\{\n([\s\S]*?)\n\}/m)[1];
   assert.match(globales, /^\tservers \{\n\t\tprotocols h1 h2\n\t\}$/m);
   assert.doesNotMatch(c, /^\s*protocols\b[^\n]*\bh3\b/m, 'jamais HTTP/3');
+  // HSTS couvre les sous-domaines (dev., www.), tous servis ici en HTTPS ; « preload » attend l'accord du propriétaire
+  assert.match(c, /^\s*Strict-Transport-Security "max-age=\d+; includeSubDomains"$/m);
   // une pose qui rechargerait Caddy laisserait ouverte l'écoute UDP d'un ancien serveur HTTP/3 : instances.sh et les procédures redémarrent
   const racineDepot = join(vps, '..', '..');
   const procedures = readdirSync(vps).filter((f) => f !== 'Caddyfile' && statSync(join(vps, f)).isFile()).map((f) => join('deploy', 'vps', f));
@@ -92,7 +94,7 @@ test('Caddyfile : HTTP/3 coupé, et Caddy redémarré, jamais rechargé (le Cadd
 test('durcir.sh : seuls 22, 80 et 443 sont ouverts, SSH par clé, jamais de coupure sans clé installée', () => {
   const d = lire('durcir.sh');
   const ouverts = [...d.matchAll(/^ufw (?:allow|limit) (\S+)/gm)].map((m) => m[1]).sort();
-  assert.deepEqual(ouverts, ['22/tcp', '443/tcp', '443/udp', '80/tcp']);
+  assert.deepEqual(ouverts, ['22/tcp', '443/tcp', '80/tcp']);
   assert.match(d, /PasswordAuthentication no/);
   assert.match(d, /PermitRootLogin no/);
   assert.ok(d.indexOf('authorized_keys') < d.indexOf('PasswordAuthentication no'), 'la clé est vérifiée avant de désactiver le mot de passe');
@@ -188,11 +190,12 @@ test('instances.sh : deux instances sur 127.0.0.1, base de test conservée, mots
 
   const normal = env(join(d.normal, '.env'));
   const metriques = join(d.normal, 'metriques');
-  assert.deepEqual(normal, { MAVERICK_CONTENEUR: 'maverick-center', MAVERICK_PORT: '127.0.0.1:8080', MAVERICK_INSTANCE: 'prod', MAVERICK_DOSSIER_METRIQUES: metriques });
+  const parametres = join(d.normal, 'parametres'); // paramètres communs (R358) : dossier du serveur normal, en écriture pour le dev, en lecture seule pour la prod
+  assert.deepEqual(normal, { MAVERICK_CONTENEUR: 'maverick-center', MAVERICK_PORT: '127.0.0.1:8080', MAVERICK_INSTANCE: 'prod', MAVERICK_DOSSIER_METRIQUES: metriques, MAVERICK_DOSSIER_PARAMETRES: parametres });
   const test_ = env(join(d.test, '.env'));
   assert.deepEqual(test_, { MAVERICK_CONTENEUR: 'maverick-center-test', MAVERICK_PORT: '127.0.0.1:8081', MAVERICK_BASE_TEST: 'conservee', MAVERICK_EDITION: '1',
     MAVERICK_ADRESSE_PUBLIQUE: 'https://dev.maverick-jdr.com', MAVERICK_DOSSIER_MAINTENANCE: join(d.normal, 'maintenance'),
-    MAVERICK_INSTANCE: 'dev', MAVERICK_DOSSIER_METRIQUES: metriques, MAVERICK_DOSSIER_PRODUCTION: join(d.normal, 'site') });
+    MAVERICK_INSTANCE: 'dev', MAVERICK_DOSSIER_METRIQUES: metriques, MAVERICK_DOSSIER_PARAMETRES: parametres, MAVERICK_PARAMETRES_OPTION: '', MAVERICK_DOSSIER_PRODUCTION: join(d.normal, 'site') });
   // métriques (docs/serveur.md, « Métriques et volume ») : un dossier partagé, celui du serveur normal, où chaque instance écrit SA base (prod.db,
   // dev.db : jamais mêlées) ; hors de db/ (db/ appartient au service et aux saisies du site de dev : un installateur n'y touche pas) ; écrit par le service, root dans son conteneur
   assert.ok(statSync(metriques).isDirectory());
@@ -247,7 +250,7 @@ test('instances.sh : deux instances sur 127.0.0.1, base de test conservée, mots
   assert.equal(r2.code, 0, r2.out);
   assert.equal(readFileSync(join(metriques, 'prod.db'), 'utf8'), 'mesures');
   assert.deepEqual(env(join(d.normal, '.env')), { MAVERICK_CONTENEUR: 'maverick-center', MAVERICK_PORT: '127.0.0.1:8080', MAVERICK_INSTANCE: 'prod',
-    MAVERICK_DOSSIER_METRIQUES: metriques }, 'réglages des métriques reposés sans doublon');
+    MAVERICK_DOSSIER_METRIQUES: metriques, MAVERICK_DOSSIER_PARAMETRES: parametres }, 'réglages des métriques et des paramètres reposés sans doublon');
   assert.deepEqual(env(join(d.test, '.env')), { ...test_, MAVERICK_ADRESSE_PUBLIQUE: 'https://dev.exemple.org' }, 'relancé, le .env du test ne change que par le domaine');
   const caddy2 = env(join(d.caddy, 'maverick.env'));
   assert.equal(caddy2.MAVERICK_ACCES_NORMAL, caddy.MAVERICK_ACCES_NORMAL);

@@ -1,7 +1,7 @@
 ---
 name: zone-metiers
 description: "Page /metiers/ (un tableau tiré des tables metier, metier_bonus, metier_objet_depart, pas de page par métier), règles des métiers R33 à R40, renvoi des liens par cheminDePage. À charger avant de lire, modifier ou relire ce code."
-paths: ["client/src/lib/metiers.mjs", "client/src/lib/metier-champs.mjs", "client/src/lib/metiers-tri.mjs", "client/src/lib/corps-metiers.mjs", "client/src/components/metier/**", "client/src/styles/metier/**", "client/test/metier*.test.mjs", "client/test/corps-metiers.test.mjs", "client/test/serveur-edition-rejeu-metiers.test.mjs", "data/migrations/0024-metiers-fiche*", "data/migrations/0025-metiers-precisions*"]
+paths: ["client/src/lib/metiers.mjs","client/src/lib/metier-champs.mjs","client/src/lib/metiers-tri.mjs","client/src/lib/corps-metiers.mjs","client/src/components/metier/**","client/src/styles/metier/**","client/test/metier*.test.mjs","client/test/corps-metiers.test.mjs","client/test/serveur-edition-rejeu-metiers.test.mjs"]
 user-invocable: false
 ---
 # Métiers
@@ -32,7 +32,7 @@ user-invocable: false
 ## Règles des métiers (R33 à R40)
 - Migrations `0024-metiers-fiche`, `0025-metiers-precisions`.
 - Un bonus vise une compétence (`metier_bonus.competence_id` : son Acquis, rogné au plafond, R38) ou un attribut (`attribut` : initiative, vitesse, vitesse de nage ; `ATTRIBUT_DE_CIBLE`, R37).
-- Un rang à plusieurs compétences se choisit dans la fiche (`personnage_metier_bonus`, `v_personnage_metier_bonus`).
+- Un rang à plusieurs compétences se choisit dans la fiche (`personnage_metier_bonus`).
 - L'artisanat = un texte + 2 caractéristiques (R34), 10 × chacune (constante `metier.artisanat_par_point_caracteristique`).
 - L'équipement = des objets de départ (`metier_objet_depart`) ajoutés à l'inventaire (R35 ; options d'un choix données en entier, R40).
 - Effets sur la fiche (Acquis, plafond R41, croix R39, `artisanatDe`, `bonusDuMetier`) : skill `zone-fiche-acquis`.

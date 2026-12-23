@@ -15,11 +15,11 @@
 // Les outils communs du service (refus, synchroniser…) sont donnés par serveur/edition.mjs (domainesDesArmures), sans import en retour.
 import {
   ameliorationDeBouclierExacte, analyserAmeliorationDeProtection, CASES_D_AMELIORATION_DE_BOUCLIER, colonnesDeLArmure, colonnesDuBouclier, coutDeLaPiece,
-  defenseEcrite, defenseExacte, degatsDeLArmure, forceDuPoids, prixDeLaForme, textesDeBouclierEcrits, totalDesAmeliorationsDeProtection, TYPES_D_ARMURE,
+  defenseEcrite, defenseExacte, degatsDeLArmure, forceDuPoids, prixDeLaForme, textesDeBouclierEcrits, TYPES_D_ARMURE,
 } from '../src/lib/armure-champs.mjs';
 import { nombre } from '../src/lib/armure-forge.mjs';
 import { valeursCalculees } from '../src/lib/armures-db.mjs';
-import { corpsDesArmuresApres, corpsDesArmuresEntier, ErreurCorpsArmures, pageDeLaLigne } from '../src/lib/corps-armures.mjs';
+import { corpsDesArmuresApres, corpsDesArmuresEntier, CIBLE_DE_L_ARMURE_ELEMENTAIRE, corpsDesPiecesElementairesEntier, ErreurCorpsArmures, pageDeLaLigne } from '../src/lib/corps-armures.mjs';
 import { TABLES } from '../src/lib/edition-modele.mjs';
 import { lireLigne } from './edition-journal.mjs';
 import { jsonOuNull } from './partage.mjs';
@@ -31,6 +31,9 @@ export const TEXTES_D_AMELIORATION = ['cout_brut', 'effet_brut'];
 /** Les cibles d'amélioration de la page des armures. */
 export const CIBLES_DES_ARMURES = ['armure', 'bouclier'];
 
+/** Les niveaux d'amélioration d'une cible, par niveau : de quoi se calcule le total de son tableau (R380). */
+export const niveauxDeLaCible = (db, cible) => db.prepare('SELECT * FROM amelioration_equipement WHERE cible = ? ORDER BY niveau').all(cible);
+
 /**
  * Le corps de la page (« Armures » ou « Bouclier ») qui écrit cette ligne, après sa modification (lib/corps-armures.mjs#corpsDesArmuresApres) ; un corps
  * sans la forme de l'importeur refuse le lot.
@@ -39,7 +42,8 @@ export function suivreLeCorpsDesArmures(ctx, table, avant, apres, ErreurEdition)
   const id = pageDeLaLigne(table, apres ?? avant);
   const page = id && lireLigne(ctx.db, 'page', { id });
   if (!page) return;
-  const corps = corpsOuRefus(ErreurEdition, ErreurCorpsArmures, id, () => corpsDesArmuresApres(page.corps_md, table, avant, apres));
+  const niveaux = table === 'amelioration_equipement' ? niveauxDeLaCible(ctx.db, (apres ?? avant).cible) : null; // la ligne TOTAL se calcule d'eux (R380)
+  const corps = corpsOuRefus(ErreurEdition, ErreurCorpsArmures, id, () => corpsDesArmuresApres(page.corps_md, table, avant, apres, niveaux));
   if (corps !== page.corps_md) ctx.w.modifier('page', { id }, { corps_md: corps });
 }
 
@@ -57,11 +61,14 @@ export function etatDuCorpsDesArmures(db) {
     boucliers: db.prepare('SELECT b.* FROM bouclier b LEFT JOIN ressource r ON r.id = b.materiau_id ORDER BY r.ordre, b.rowid').all(),
     poids: toutes('bouclier_poids'),
     ameliorations: db.prepare("SELECT * FROM amelioration_equipement WHERE cible IN ('armure', 'bouclier')").all(),
-    totaux: db.prepare("SELECT * FROM amelioration_total WHERE cible IN ('armure', 'bouclier')").all(),
   };
 }
 
 /** Le corps entier d'une des deux pages refait depuis les tables (ErreurCorpsArmures si le corps n'a plus la forme de l'importeur). */
+/** Le corps de la page « Pièces élémentaires » avec le total de l'armure élémentaire refait depuis ses niveaux (R398). */
+export const corpsEntierDesPiecesElementaires = (db, corps) =>
+  corpsDesPiecesElementairesEntier(corps, db.prepare('SELECT * FROM amelioration_equipement WHERE cible = ? ORDER BY niveau').all(CIBLE_DE_L_ARMURE_ELEMENTAIRE));
+
 export const corpsEntierDesArmures = (db, pageId, corps) => corpsDesArmuresEntier(pageId, corps, etatDuCorpsDesArmures(db));
 
 /**
@@ -123,7 +130,7 @@ export function suivreLesValeursCalculees(ctx, ErreurEdition) {
  * test/serveur-edition-armures.test.mjs).
  */
 export const TABLES_DES_ENTREES_DU_CALCUL = Object.freeze([
-  'ressource', 'materiau', 'materiau_armure', 'materiau_bouclier', 'armure_emplacement', 'bouclier_classe', 'constante_equipement',
+  'ressource', 'materiau', 'materiau_armure', 'materiau_bouclier', 'armure_emplacement', 'bouclier_classe', 'regle_constante',
 ]);
 /** Les tables que le recalcul écrit au rejeu, au-delà du journal : armure, bouclier, et page (le corps des pages Armures et Bouclier qui en suit). */
 export const TABLES_DES_VALEURS_CALCULEES = Object.freeze(['armure', 'bouclier', 'page']);
@@ -157,8 +164,7 @@ const ECRITES_AVANT_R203 = Object.freeze({ armure: ['type', 'ap', 'am', 'prix', 
  * Un lot noté avant la décision R207 (1) qui écrit directement une colonne calculée (adaptateur de edition-journal.mjs#rejouer, comme
  * serveur/edition.mjs#ecrituresFigees) : le type, l'AP, l'AM ou le prix d'une armure de la grille, l'AP, l'AM ou le prix d'un bouclier, à une valeur que
  * les règles n'ont pas, sans écrire aucune entrée du calcul (TABLES_DES_ENTREES_DU_CALCUL : un lot du service d'aujourd'hui note ces colonnes avec le
- * matériau ou le coût qui les change). Une forme ancienne sans équivalent : `conflit`, avec sa raison ; son lot entier est en conflit au rejeu (service,
- * mise à jour, db:appliquer-edition), et sur la page « Mise à jour » la modification n'a que le choix 2 (la règle livrée). Une valeur déjà dans les règles
+ * matériau ou le coût qui les change). Une forme ancienne sans équivalent : `conflit`, avec sa raison ; son lot entier est en conflit au rejeu. Une valeur déjà dans les règles
  * passe (« intégrée ») ; une armure particulière (R80) n'est pas visée. Le lot de chaque modification est lu une fois dans `modification` de `db`.
  */
 export function ecrituresDesValeursCalculees(db) {
@@ -323,17 +329,8 @@ export function domainesDesArmures({ refus, ErreurEdition, synchroniser }) {
       }
       return analyserAmeliorationDeProtection(ligne.cible, ligne.cout_brut, ligne.effet_brut);
     },
-    deriver(ctx, avant, apres) {
-      const { db, w } = ctx;
-      suivreLeCorps(ctx, 'amelioration_equipement', avant, apres);
-      // la ligne TOTAL de son tableau, refaite depuis les niveaux (« 1 300 Ro + 2 Matériaux », « 1550 »)
-      const total = totalDesAmeliorationsDeProtection(apres.cible, db.prepare('SELECT * FROM amelioration_equipement WHERE cible = ? ORDER BY niveau').all(apres.cible));
-      const ligne = lireLigne(db, 'amelioration_total', { cible: apres.cible });
-      if (ligne && ligne.total_brut !== total) {
-        const nouvelle = w.modifier('amelioration_total', { cible: apres.cible }, { total_brut: total });
-        suivreLeCorps(ctx, 'amelioration_total', ligne, nouvelle);
-      }
-    },
+    // la ligne TOTAL de son tableau n'est plus une ligne de la base (R380 : elle se calcule des niveaux) : le corps la refait avec la ligne du niveau
+    deriver: (ctx, avant, apres) => suivreLeCorps(ctx, 'amelioration_equipement', avant, apres),
   };
 
   return {

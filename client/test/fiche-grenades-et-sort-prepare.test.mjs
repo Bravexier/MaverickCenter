@@ -400,8 +400,9 @@ test('R134 : « À l’aise » (Mage Vert, Mage jade, niveau de classe 10), nouv
   const boule = sortDe(ATTAQUE_1);
   assert.notEqual(valeurAuNm(boule.dsb, boule.bonus, 'dsb', M.nmDuMoment(r, g, g.sorts[0]).total), valeurAuNm(boule.dsb, boule.bonus, 'dsb', 0));
   const script = readFileSync(new URL('../src/scripts/fiche.mjs', import.meta.url), 'utf8');
-  assert.match(script, /const nmLu = fiche\.sorts\[l\.index\] \? nmDuMoment\(regles, fiche, fiche\.sorts\[l\.index\], calcul\.contexteSorts\)/);
-  assert.match(script, /valeurAuNm\(brut, l\.sort\.bonus \?\? \[\], champ, nmLu\.total\)/);
+  // la tuile du sort (construireTuilesDeSorts#tuileDeSort) lit le NM du moment de la ligne de la fiche, +1 du don au sort préparé compris
+  assert.match(script, /const nmLu = nmDuMoment\(regles, fiche, ligne, calcul\.contexteSorts\)/);
+  assert.match(script, /valeurAuNm\(brut, sort\.bonus \?\? \[\], champ, nmLu\.total\)/);
 });
 
 test('R136 : un seul sort préparé à la fois, même bi-classé Mage Rouge et Mage Vert (« Préparation » et « Chargement ») ; le bloc le dit, pour tout type d’attaque', () => {
@@ -411,8 +412,9 @@ test('R136 : un seul sort préparé à la fois, même bi-classé Mage Rouge et M
   assert.deepEqual(M.donDePreparation(regles, bi).dons.map((x) => x.don.id).sort(), ['capacites/mage-rouge-preparation', 'capacites/mage-vert-chargement']);
   const premier = M.sortsApresPreparation(regles, bi, ATTAQUE_1);
   assert.deepEqual(M.sortsApresPreparation(regles, { ...bi, sorts: premier }, ATTAQUE_2).map((x) => x.prepare), [0, 1], 'préparer un second sort lâche le premier');
-  // la base : un sort préparé par fiche (index unique de personnage_sort, migration 0067)
-  assert.ok(lignes("SELECT sql FROM sqlite_master WHERE name = 'personnage_sort_prepare'")[0].sql.includes('WHERE prepare = 1'));
+  // la base : un sort préparé par fiche (migration 0067 : index unique ; depuis la 0183, personnage_id est la clé primaire de personnage_sort_prepare)
+  const cles = lignes("SELECT name FROM pragma_table_info('personnage_sort_prepare') WHERE pk > 0").map((c) => c.name);
+  assert.deepEqual(cles, ['personnage_id'], 'une ligne par fiche : un seul sort préparé');
   // le bloc « Sort préparé » (src/scripts/fiche.mjs, lu comme un texte)
   const script = readFileSync(new URL('../src/scripts/fiche.mjs', import.meta.url), 'utf8');
   assert.match(script, /Un seul sort préparé à la fois, utilisable pour n’importe quel type `\s*\+ 'd’attaque, de contact ou à distance/);

@@ -13,6 +13,7 @@
 //     lib/edition-modele.mjs#TABLES_FIGEES) avant ce domaine, qui ne sert plus qu'à la résolution d'un conflit d'un lot ancien (le rejeu, lui, recopie
 //     les lignes du journal : R220 (1)) et aux dérivations.
 // Les outils communs du service (refus, synchroniser…) sont donnés par serveur/edition.mjs (domainesDesComposants), sans import en retour.
+import { tenirEcartDePrix } from './ecart-de-prix.mjs';
 import { convertisseurDeMonnaie, PRIX_DE_GEMME, prixDeGemmeEnRf, prixEnRf } from '../src/lib/composants-champs.mjs';
 import {
   CATEGORIES_D_INGREDIENTS, corpsDeLaPageDesComposantsEntier, corpsDuComposantApres, ErreurCorpsComposants, PAGE_DE_L_INVENTAIRE, PAGE_DES_ARMURES, PAGE_DES_BATONS, PAGE_DES_INGREDIENTS,
@@ -34,6 +35,7 @@ const ORIGINE = 'equipement';
 export const contexteDuCorpsDesComposants = (db) => ({
   monnaies: () => db.prepare('SELECT * FROM monnaie').all(),
   ressource: (id) => db.prepare('SELECT * FROM ressource WHERE id = ?').get(id) ?? null,
+  magie: (id) => db.prepare('SELECT * FROM magie WHERE id = ?').get(id) ?? null,
 });
 
 /**
@@ -47,9 +49,25 @@ export function etatDuCorpsDesComposants(db) {
   return {
     monnaies: db.prepare('SELECT * FROM monnaie').all(),
     objets: db.prepare(`SELECT r.* FROM ressource r WHERE ${genres} ORDER BY r.ordre, r.rowid`).all(),
-    ingredients: db.prepare(`SELECT r.nom, i.categorie, i.type_brut, i.affinite_brut FROM ingredient_alchimie i JOIN ressource r ON r.id = i.ressource_id
-      ORDER BY r.ordre, r.rowid`).all(),
+    ingredients: db.prepare(`SELECT r.nom, lower(r.section) AS categorie, v.type_brut, v.affinite_brut FROM ingredient_alchimie i JOIN ressource r ON r.id = i.ressource_id
+      JOIN v_ingredient_alchimie v ON v.ressource_id = i.ressource_id ORDER BY r.ordre, r.rowid`).all(),
   };
+}
+
+/** Le type et l'affinité tels que la liste d'ingrédients les écrit (migration 0176, R366 : rendus de type, majeur, affinite_id) ; rien sur une base d'avant. */
+export function ecrituresDeLIngredient(db, ressourceId) {
+  if (db.prepare("SELECT 1 FROM pragma_table_info('ingredient_alchimie') WHERE name = 'type_brut'").get()) return {};
+  return db.prepare('SELECT type_brut, affinite_brut FROM v_ingredient_alchimie WHERE ressource_id = ?').get(ressourceId) ?? {};
+}
+
+/**
+ * Une ligne d'ingrédient (telle que le journal ou la base la donne) avec son type et son affinité écrits, rendus de SES colonnes typées (type, majeur, affinite_id ;
+ * migration 0176) : le rejeu refait le corps des pages depuis les lignes d'avant et d'après. Rien sur une base d'avant (les colonnes sont stockées), ni pour null.
+ */
+export function ingredientAvecSesEcritures(db, ligne) {
+  if (!ligne || 'type_brut' in ligne) return ligne;
+  const affinite = db.prepare('SELECT libelle FROM v_affinite WHERE id = ?').get(ligne.affinite_id ?? null);
+  return { ...ligne, type_brut: ligne.majeur === 1 ? `${ligne.type} (majeur)` : ligne.type, affinite_brut: affinite?.libelle ?? null };
 }
 
 /** Le corps entier de la page refait depuis les tables (ErreurCorpsComposants si le corps n'a plus la forme de l'importeur). */
@@ -61,7 +79,7 @@ export const corpsEntierDeLaPageDesComposants = (db, pageId, corps) => corpsDeLa
  */
 const estUnComposant = (r) => Boolean(r && (['materiau', 'gemme', 'bois', 'ingredient_alchimie'].includes(r.genre) || sectionDeLInventaire(r)));
 
-/** Les matériaux créés ont leur ligne dans la page des armures (page_entite, id), comme les autres. */
+/** Les matériaux créés ont leur ligne dans la page des armures (v_page_entite : `ressource.page_id`), comme les autres. */
 const PAGE_D_UN_MATERIAU = PAGE_DES_ARMURES;
 
 /**
@@ -99,10 +117,9 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
     return cle;
   };
 
-  /** Ce qui décrit une ressource ailleurs (lien à sa page, notes de cellule, écarts entre sources), retiré avec elle. */
+  /** Ce qui décrit une ressource ailleurs (lien à sa page, écarts entre sources), retiré avec elle. */
   function retirerLesTraces(ctx, table, id) {
-    synchroniser(ctx, 'page_entite', { entite_table: table, entite_id: id }, []);
-    for (const t of ['note_cellule', 'ecart_source']) synchroniser(ctx, t, { entite_table: table, entite_id: id }, []);
+    for (const t of ['ecart_source']) synchroniser(ctx, t, { entite_table: table, entite_id: id }, []);
   }
 
   /** Refus d'une suppression : la ressource est citée par d'autres règles. */
@@ -115,23 +132,21 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
     colonnes(ctx, ligne, valeurs, avant) {
       if (!estUnComposant(avant)) throw refus(`${avant.nom} : seuls les composants (matériaux, gemmes, objets de l’équipement) se modifient ici.`);
       if (avant.genre === 'gemme' && 'prix_brut' in valeurs) throw refus(`${avant.nom} : les prix d’une gemme sont ceux de la gemme entière et du quart de gemme.`);
-      // le prix d'un matériau d'arme est aussi celui de la page des armes (décision R62 : materiau_arme le recopie), qui en a besoin
+      // le prix d'un matériau d'arme est aussi celui de la page des armes (décision R62 : la ressource est sa seule source), qui en a besoin
       if ('prix_brut' in valeurs && !ligne.prix_brut && lireLigne(ctx.db, 'materiau_arme', { ressource_id: avant.id })) {
         throw refus(`${avant.nom} : un matériau d’arme a un prix (page des armes).`);
       }
       return 'prix_brut' in valeurs ? { prix_rf: prixEnRf(ligne.prix_brut) } : {};
     },
     deriver(ctx, avant, apres) {
+      // l'écart `prix_incoherent` suit le prix écrit (RF et RO qui se contredisent), jamais une autre colonne
+      if ((avant.prix_brut ?? null) !== (apres.prix_brut ?? null)) tenirEcartDePrix(ctx, synchroniser, apres);
       if (avant.genre === 'materiau') {
         suivreLeMateriauRenomme(ctx, avant, apres, ErreurEdition);
-        // décision R62 : la page « Composants » est la seule source ; le prix d'un matériau d'arme est recopié dans materiau_arme (et sa ligne du corps des
-        // armes) quand le prix de la ressource CHANGE, jamais pour une autre colonne (description, nom) : materiau_arme garde sinon sa propre écriture (les
-        // RO de l'onglet Armes sont ceux de la ressource, R49 ; seuls des RF diffèrent, un zéro oublié dans la source)
+        // décisions R62, R366 (migration 0172) : la page « Composants » est la seule source du prix d'un matériau, materiau_arme ne le recopie plus ; la ligne du
+        // corps de la page des armes suit quand le prix de la ressource CHANGE, jamais pour une autre colonne (description, nom)
         const ma = avant.prix_brut !== apres.prix_brut ? lireLigne(ctx.db, 'materiau_arme', { ressource_id: avant.id }) : null;
-        if (ma && (ma.prix_brut !== apres.prix_brut || ma.prix_rf !== apres.prix_rf)) {
-          const nouvelle = ctx.w.modifier('materiau_arme', { ressource_id: avant.id }, { prix_brut: apres.prix_brut, prix_rf: apres.prix_rf });
-          suivreLeCorpsDesArmes(ctx, 'materiau_arme', ma, nouvelle, ErreurEdition);
-        }
+        if (ma) suivreLeCorpsDesArmes(ctx, 'materiau_arme', { ...ma, prix_brut: avant.prix_brut }, { ...ma, prix_brut: apres.prix_brut }, ErreurEdition);
         // décision R207 (1), E6 : le prix des armures de la grille et des boucliers de ce matériau suit son prix (serveur/edition-armures.mjs)
         if ((avant.prix_rf ?? null) !== (apres.prix_rf ?? null)) suivreLesValeursCalculees(ctx, ErreurEdition);
       }
@@ -157,7 +172,7 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
         id, genre, section, nom: valeurs.nom, nom_cle: cle, description: valeurs.description ?? null, prix_brut: valeurs.prix_brut ?? null,
         prix_rf: prixEnRf(valeurs.prix_brut), page_id: page, ordre, origine: ORIGINE, source_ref: `${provenance(instant)} › ${valeurs.nom}`, remarque: null,
       });
-      w.inserer('page_entite', { entite_table: 'ressource', entite_id: id, page_id: page, principale: 0, origine: ORIGINE });
+      tenirEcartDePrix(ctx, synchroniser, r);
       suivreLesPages(ctx, 'ressource', null, r);
       return { id, resume: `Composant créé : ${valeurs.nom}` };
     },
@@ -187,7 +202,7 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
       if (avant.type === apres.type) return;
       const fiche = lireLigne(ctx.db, 'materiau_armure', { ressource_id: apres.ressource_id });
       if (fiche) {
-        ctx.w.modifier('materiau_armure', { ressource_id: apres.ressource_id }, { type: apres.type });
+        // le type d'un matériau d'armure est celui de son matériau (migration 0151 : materiau_armure.type retirée, rien à recopier)
         // décision R207 (1), E6 : le type des armures de la grille de ce matériau (le plus lourd des deux) suit (serveur/edition-armures.mjs)
         suivreLesValeursCalculees(ctx, ErreurEdition);
       }
@@ -206,7 +221,7 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
         prix_rf: prixEnRf(valeurs.prix_brut), page_id: PAGE_D_UN_MATERIAU, ordre, origine: ORIGINE, source_ref: source, remarque: null,
       });
       w.inserer('materiau', { ressource_id: id, type: valeurs.type, origine: ORIGINE, source_ref: source });
-      w.inserer('page_entite', { entite_table: 'ressource', entite_id: id, page_id: PAGE_D_UN_MATERIAU, principale: 0, origine: ORIGINE });
+      tenirEcartDePrix(ctx, synchroniser, lireLigne(db, 'ressource', { id }));
       return { id, resume: `Matériau créé : ${valeurs.nom} (${valeurs.type})` };
     },
     supprimer(ctx, cle) {
@@ -248,7 +263,7 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
           prix_rf: prixEnRf(valeurs.prix_brut), page_id: PAGE_DES_BATONS, ordre, origine: ORIGINE, source_ref: source, remarque: null,
         });
         w.inserer(table, { ressource_id: id, magie_id: magie.id, ...(detail ? detail(valeurs) : {}), origine: ORIGINE, source_ref: source });
-        w.inserer('page_entite', { entite_table: 'ressource', entite_id: id, page_id: PAGE_DES_BATONS, principale: 0, origine: ORIGINE });
+        tenirEcartDePrix(ctx, synchroniser, lireLigne(db, 'ressource', { id }));
         return { id, resume: `${libelle[0].toUpperCase()}${libelle.slice(1)} ${cree} : ${valeurs.nom} (${magie.nom})` };
       },
       supprimer(ctx, cle) {
@@ -285,6 +300,7 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
     if (!composantes.length) throw refus(`« ${ligne.affinite_brut} » : affinité attendue.`);
     const affinite = [...new Set(composantes)].sort().join('+');
     // une affinité nouvelle (une combinaison que la liste n'avait pas) : sa ligne, avec cette première écriture
+    // (une affinité de magie n'écrit pas de libellé : c'est le nom de sa magie, migration 0176 ; le service n'en crée pas : toutes existent)
     if (!lireLigne(ctx.db, 'affinite', { id: affinite })) {
       ctx.w.inserer('affinite', {
         id: affinite, libelle: ligne.affinite_brut, nb_composantes: new Set(composantes).size, origine: 'docs_typees',
@@ -295,8 +311,10 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
   }
 
   const INGREDIENT = {
-    colonnes: (ctx, ligne, _valeurs, avant) => colonnesDIngredient(ctx, ligne, avant.categorie),
-    deriver: (ctx, avant, apres) => suivreLesPages(ctx, 'ingredient_alchimie', avant, apres),
+    // la catégorie d'un ingrédient est la rubrique de sa ressource, en minuscules (migration 0151 : ingredient_alchimie.categorie retirée)
+    colonnes: (ctx, ligne, _valeurs, avant) => colonnesDIngredient(ctx, ligne, String(lireLigne(ctx.db, 'ressource', { id: avant.ressource_id })?.section ?? '').toLowerCase()),
+    // les pages suivent le type et l'affinité tels que la base les rend (migration 0176 : « Chakra + Santé » saisi s'écrit « Santé + Chakra », le libellé de l'affinité)
+    deriver: (ctx, avant, apres) => suivreLesPages(ctx, 'ingredient_alchimie', avant, { ...apres, ...ecrituresDeLIngredient(ctx.db, apres.ressource_id) }),
     /** Un ingrédient dans le tableau de sa catégorie (« ressources/alchimie-liste-ingredients#ingredient:<catégorie>:<nom> »), à la fin. */
     creer(ctx, valeurs) {
       const { db, w, instant } = ctx;
@@ -313,12 +331,12 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
         id, genre: 'ingredient_alchimie', section: c.section, nom: valeurs.nom, nom_cle: cle, description: null, prix_brut: null, prix_rf: null,
         page_id: PAGE_DES_INGREDIENTS, ordre, origine: 'docs_typees', source_ref: source, remarque: null,
       });
+      // le type et l'affinité saisis ne sont pas stockés (migration 0176, R366) : seules leurs colonnes typées le sont ; la ligne suivie par les pages les porte
       const ligne = { type_brut: valeurs.type_brut, affinite_brut: valeurs.affinite_brut };
       const i = w.inserer('ingredient_alchimie', {
-        ressource_id: id, categorie: c.categorie, ...ligne, ...colonnesDIngredient(ctx, ligne, c.categorie), origine: 'docs_typees', source_ref: source,
+        ressource_id: id, ...colonnesDIngredient(ctx, ligne, c.categorie), origine: 'docs_typees', source_ref: source,
       });
-      w.inserer('page_entite', { entite_table: 'ressource', entite_id: id, page_id: PAGE_DES_INGREDIENTS, principale: 0, origine: 'docs_typees' });
-      suivreLesPages(ctx, 'ingredient_alchimie', null, i);
+      suivreLesPages(ctx, 'ingredient_alchimie', null, { ...i, ...ecrituresDeLIngredient(db, id) });
       return { id, resume: `Ingrédient créé : ${valeurs.nom} (${c.section})` };
     },
     supprimer(ctx, cle) {
@@ -378,7 +396,6 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
         ...ligne, convertisseur_brut: convertisseurDeMonnaie(ligne, unite(db)?.abreviation ?? 'RF'), origine: ORIGINE,
         source_ref: `${provenance(instant)} › ${valeurs.nom}`, remarque: null,
       });
-      w.inserer('page_entite', { entite_table: 'monnaie', entite_id: id, page_id: PAGE_DE_L_INVENTAIRE, principale: 0, origine: ORIGINE });
       suivreLesPages(ctx, 'monnaie', null, m);
       return { id, resume: `Monnaie créée : ${valeurs.nom}` };
     },
@@ -394,7 +411,14 @@ export function domainesDesComposants({ refus, ErreurEdition, synchroniser, prov
     },
   };
 
-  return { ressource: RESSOURCE, materiau: MATERIAU, gemme: GEMME, bois: BOIS, ingredient_alchimie: INGREDIENT, monnaie: MONNAIE };
+  // l'effet d'un niveau de bâton (R367) : sa case du tableau « Bonus passifs » de la page « Bâton magique » ; ni création ni suppression
+  const BATON_MAGIQUE = {
+    deriver(ctx, avant, apres) {
+      if ((avant.bonus_brut ?? null) !== (apres.bonus_brut ?? null)) suivreLesPages(ctx, 'baton_magique', avant, apres);
+    },
+  };
+
+  return { ressource: RESSOURCE, materiau: MATERIAU, gemme: GEMME, bois: BOIS, ingredient_alchimie: INGREDIENT, monnaie: MONNAIE, baton_magique: BATON_MAGIQUE };
 }
 
 /**

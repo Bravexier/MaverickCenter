@@ -39,7 +39,7 @@ d'une source ou d'une décision de [`decisions-regles.md`](decisions-regles.md) 
 
 | Id | Évolution | Jalon · version visée | Dépend de | Ce qui existe déjà |
 | --- | --- | --- | --- | --- |
-| E1 | Galerie : créations humaines / images d'IA | A · V0.3 | — | `/galeries/`, carrousel de l'accueil, `lib/galerie.mjs` (le logo seul) |
+| E1 | Galerie : créations humaines / images d'IA | A · fait | — | `/galeries/`, partie « Galerie » de l'accueil, tags artiste ou IA, ajout au bestiaire (R445 à R457) |
 | E2 | Page du Bestiaire | A · V0.3, puis B · V0.5 | réponses du propriétaire (`docs/bestiaire.md`) | **premier jet en place** (2026-10-11) : `/bestiaire/`, monstres du « Bestiaire 2.0 » (section 8 bis) et créatures invoquées à part, tableaux filtrables |
 | E3 | Refonte de l'équipement et intégration à la fiche | A · V0.4 | la liste des ratés de l'intégration | catalogues de la section 9, bloc équipement de `/fiche/`, tables `personnage_arme`, `personnage_armure_partie`… |
 | E4 | Générateur d'accessoires magiques | A · V0.4 | E3 pour les accessoires | tables de tirage `accessoire_emplacement`, `accessoire_propriete`, `accessoire_effet` ; `personnage_accessoire` |
@@ -47,7 +47,7 @@ d'une source ou d'une décision de [`decisions-regles.md`](decisions-regles.md) 
 | E6 | Carte interactive et lieux | B · V0.5 | image de la carte, sources | type `cartes` (aucune page), entrée « bientôt » « Lieux » du menu Le monde (R319) |
 | E7 | Connexion par Discord seulement : Observateur, Joueur, MJ, Créateur (R310) | C · V0.6, éprouvée avant la V1.0 | application Discord du propriétaire | tables `utilisateur`, `utilisateur_role` ; « Authentification » plus bas |
 | E8 | Fiches de personnage assignées à un compte | C · V0.6 | E7 | `personnage.proprietaire_id`, `personnage_partage`, `v_personnage_visible` |
-| E9 | Groupes (OS, HC hors campagne, campagne) et planning des parties | D · V1.2 | E7, E8 | `groupe`, `groupe_membre`, `v_groupe_controle` ; entrées « bientôt » « Parties » et « Planning » (Taverne), « Mes groupes » et « Mes scénarios » (menu du profil) (R319) |
+| E9 | Groupes (OS, HC hors campagne, campagne) et planning des parties | D · V1.2 | E7, E8 | `groupe`, `groupe_membre` ; entrées « bientôt » « Parties » et « Planning » (Taverne), « Mes groupes » et « Mes scénarios » (menu du profil) (R319) |
 | E10 | Bot Discord : lien site ↔ serveur, notifications | A · V0.3 (annonces), D · V1.3 | E7 pour les notifications ciblées | — |
 | E11 | Boîte à idées, tickets, rapports de bugs | D · V1.1 | E7 | entrée « bientôt » « Suggestions » (Taverne, R319) |
 | E12 | Statistiques | E · V1.4 | E8 et des fiches réelles | `v_personnage_niveau`, base vivante du service |
@@ -70,7 +70,7 @@ propriétaire.
 
 | Version | Contenu visé |
 | --- | --- |
-| V0.3 | Galerie humaine / IA (E1), page du Bestiaire des invocations (E2), annonce des versions sur Discord par webhook (E10) |
+| V0.3 | Galerie humaine / IA (E1, faite), page du Bestiaire des invocations (E2), annonce des versions sur Discord par webhook (E10) |
 | V0.4 | Refonte visuelle de l'équipement et de son intégration à la fiche (E3), générateur d'accessoires magiques (E4) |
 | V0.5 | Codex, selon l'arrivée des sources : chronologie (E5), carte et lieux (E6), monstres du « Bestiaire 2.0 » (E2) |
 | V0.6 | Connexion par Discord : Observateur sans connexion ou sans rôle, Joueur, MJ et Créateur d'après les rôles Discord (E7, R310, R311), fiches liées au compte (E8) ; dernière version 0.x, le temps de corriger les bugs |
@@ -111,12 +111,10 @@ flowchart LR
 
 ### E1 — Galerie : distinguer créations humaines et images d'IA (jalon A)
 
-- **But** : chaque image dit clairement son origine, et aucune ne peut être publiée sans.
-- **Premier pas** : les entrées de `GALERIE` (`lib/galerie.mjs`) gagnent `origine` (`'humaine'` ou `'ia'`, obligatoire : `test/galerie.test.mjs` refuse
-  une entrée sans) et `auteur` (l'artiste, ou l'outil pour une image d'IA) ; une pastille sur chaque image de `/galeries/` et du carrousel de l'accueil
-  (« Création humaine » / « Image générée par IA ») et un filtre (toutes, humaines, IA) gardé dans l'adresse, comme sur `/personnages/`.
-- **Ensuite (après E7)** : les membres proposent des images (fichier, origine déclarée, auteur) qu'un administrateur valide ; les fichiers vivent dans le
-  dossier de données de l'instance (à côté de `db/`, jamais dans git) et une table de la base vivante les décrit (auteur, origine, statut proposée / publiée / refusée).
+**Faite** (R445 à R457) : chaque image a son tag artiste ou IA, demandé au dépôt ; détail : [`content-guide.md`](content-guide.md), « La galerie et l'accueil », et
+[`serveur.md`](serveur.md), « L'API » et « Copie de la galerie entre les deux sites ». L'ajout d'une image à la galerie est réservé aux Créateurs (R454).
+
+- **Idée laissée de côté (après E7)** : les membres proposent des images, qu'un administrateur valide.
 
 ### E2 — Page du Bestiaire (jalon A, puis B)
 
@@ -140,10 +138,9 @@ flowchart LR
 - **Portée** (réponse du propriétaire, 2026-10-11) : une refonte **visuelle** et de l'**intégration à la fiche**, où il y a aujourd'hui des ratés ; les
   règles de l'équipement ne changent pas.
 - **Étapes proposées** : (1) les pages des Ressources refaites et rendues depuis les tables (un tableau par catalogue, comme `/metiers/`), modifiables sur
-  le site de dev ; (2) la ceinture (en place : la page Ceinture, `/ressources/objets-a-la-ceinture/`, vue `v_objet_ceinture` ; restent la modification sur le site
-  de dev, qui doit faire suivre les pages des potions et du bâton ; dans la fiche, le sac selon la Force et la ceinture tirée du sac : décisions R88, R89) ; (3) dans la fiche, les ratés corrigés un par un (chacun relevé avec le propriétaire, chacun son test), le
+  le site de dev ; (2) la ceinture (**faite** : la page Ceinture, `/ressources/objets-a-la-ceinture/`, vue `v_objet_ceinture` ; potions et effet des bâtons modifiables sur le site de dev, les pages des potions et du bâton suivent ; dans la fiche, le sac selon la Force et la ceinture tirée du sac : décisions R88, R89, R131) ; (3) dans la fiche, les ratés corrigés un par un (chacun relevé avec le propriétaire, chacun son test), le
   choix dans le catalogue et les effets codés en données, un effet à la fois, cité et testé (`lib/fiche-moteur.mjs`) : un effet non codé reste affiché en
-  texte et n'est pas compté ; (4) poids, prix et bourse, si les sources les donnent.
+  texte et n'est pas compté (**reste à faire** : attend la question n° 2 au propriétaire) ; (4) poids, prix et bourse, si les sources les donnent (**faite dans la mesure des sources** : bourse PP/RO/RF, R197 et R212 ; prix lus dans `ressource` ; poids des armures, R165, et des boucliers, R92 ; les sources ne donnent aucun autre poids ni limite de charge, la Force donnant des emplacements, R88 ; le contrôle « Force ≥ force minimale du bouclier » n'est pas codé : la source le place sous la mention « A refaire »).
 
 ### E4 — Générateur d'accessoires magiques (jalon A, après E3 pour les accessoires)
 
@@ -197,8 +194,8 @@ La connexion est décidée plus bas (« Authentification : Discord ») ; la déc
 - **Déjà là** : tout le modèle (fiche de joueur ou prétiré, propriétaire, visibilité privée / MJ / tous, partage à des utilisateurs désignés,
   `v_personnage_visible`), voir « Fiches de personnages » plus bas.
 - **Entamé** (R318, lot `feature/fiches-de-joueur`) : `v_personnage_visible` suit `utilisateur.niveau` (migration 0134 ; `utilisateur_role` reste, vide) ; le
-  service lit les fiches de joueur selon la vue (prétirés ouverts à tout visiteur, R307) et ne les écrit que pour leur propriétaire ou un Créateur ; le
-  Créateur range une fiche à un compte ; menu « Visible par » (Tous, MJ, Privé) ; « Mes personnages » dans le menu du profil (R319), `/personnages/` ne liste que
+  service lit les fiches de joueur selon la vue (prétirés ouverts à tout visiteur, R307) et ne les écrit que pour leur propriétaire (R351 : plus pour un Créateur) ; le
+  Créateur range un prétiré à un compte ; menu « Visible par » (Tous, MJ, Privé) ; « Mes personnages » dans le menu du profil (R319), `/personnages/` ne liste que
   les fiches visibles ; « Copier le prétiré » crée une fiche de joueur privée au compte connecté (R320).
 - **À faire** : création d'une fiche à son nom par un joueur ; partage à des utilisateurs désignés ; écriture de sa fiche
   par un MJ propriétaire sur le site de dev (la porte demande aujourd'hui le Créateur).
@@ -243,7 +240,7 @@ La connexion est décidée plus bas (« Authentification : Discord ») ; la déc
   dieux ; niveau moyen et répartition des niveaux (`v_personnage_niveau`), en tout et par groupe ; calculées par le service, en agrégats seulement (aucune
   fiche privée n'est montrée), page Règles › Statistiques.
 - **Des règles** (sans comptes, dès le jalon A) : nombre de sorts par magie et par NPM, classes accessibles par race…, tirés de la base au build.
-  Les résistances et faiblesses des combinaisons de deux magies y vont (vue `v_resistance_combinaison`, R85, R86) : « Il seront dans leur onglet
+  Les résistances et faiblesses des combinaisons de deux magies y vont (vue `v_resistance_combinaison`, retirée à la 0186 ; R85, R86) : « Il seront dans leur onglet
   statistiques après qu'on ai finalisé toute la fiche de personnages. », puis « Non c'est pour la page du site plus tard » (le propriétaire, 2026-10-16).
 - **Ensuite** : les statistiques de la simulation de combats (étape 3).
 
@@ -310,6 +307,7 @@ de dev, table `annonce`).
    **Depuis le 2026-11-27 (R319), cinq rubriques sur une seule ligne d'en-tête** : **Le Jeu**, **Règles**, **Ressources**, **Le monde**, **Taverne**, avec un menu
    latéral par rubrique (réductible ; tiroir sur écran étroit) et un menu du profil à droite (Mon profil, Mes personnages, Mes groupes, Mes scénarios, Glossaire,
    Recherche, Site de dev, Voir le site en tant que…, Se déconnecter) ; détail : `docs/decisions-regles.md` (R319) et `docs/content-guide.md`, « Menu du site ».
+   **Depuis le 2026-12-14 (R385), les deux premières changent de place et de nom** : **Règles** (Introduction, les onglets des règles de base et avancées, Guide du MJ, Mise à jour, Statistiques), puis **Personnages** (l'ancienne « Le Jeu » : races, magies, classes, métiers, familiers, fiche de personnage, prétirés ; les onglets « Créer son personnage » et « Progresser » viennent avec les lots suivants), comme le menu du 2026-10-29 avait déjà « Règles » puis « Personnage » ; Ressources, Le monde et Taverne inchangées.
 2. **Visibilité** : « Pour l'instant comme les menus ne sont pas prêt rien n'est caché mais tout de même ils ne verront à terme que les 2 premiers
    onglets » ; « Tu fait comme si de rien n'était pour l'instant. On verra les caches. » (sic ; le site n'est utilisé que par deux personnes avant une
    version testable en petit comité). À terme, les non-membres (touristes, E7) ne verront que les deux premières rubriques : **Règles et Personnage**
@@ -356,7 +354,7 @@ en tête du sommaire `/regles/`), après Découvrir ; « Créer son personnage �
 2. **Ratés de l'équipement** : lesquels, dans la fiche (E3) ?
 3. **Fiches existantes** : les fiches Google des joueurs (V15.2.2) sont-elles importées automatiquement ou ressaisies dans `/fiche/` (E8) ?
 4. **Visibilité** : tickets (E11) et statistiques (E12) visibles de tous les membres, ou des administrateurs seulement ? Les prétirés et les fiches
-   inachevées (celles qui ont des règles à revoir) comptent-ils dans les statistiques ? Les images d'IA passent-elles dans le carrousel de l'accueil (E1) ?
+   inachevées (celles qui ont des règles à revoir) comptent-ils dans les statistiques ? Les images d'IA passent-elles dans le carrousel de l'accueil (E1) ? *Sans objet* : le carrousel est parti, et R455 tire une image de la galerie, d'un artiste ou d'une IA.
 5. **Discord** : un groupe a-t-il son salon ou son rôle, créé par le bot ? Quels salons pour les annonces ? « Parties » (Taverne) sert-il aux
    comptes rendus des parties jouées (E9, E10) ?
 6. **Ordre** : les jalons A à E et les versions visées vous conviennent-ils ?

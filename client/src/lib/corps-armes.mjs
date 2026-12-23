@@ -10,6 +10,7 @@
 // corps en retard. La remarque d'une arme (arme.remarque) suit aussi, sous le tableau de sa famille (corpsAvecRemarqueDArme). Fonctions pures, sans
 // dépendance.
 
+import { totalDesAmeliorations } from './arme-champs.mjs';
 import { remplacerLesLignesDeDonnees, tableauxDe } from './corps-tableaux.mjs';
 
 export const PAGE_DES_ARMES = 'ressources/armes';
@@ -35,7 +36,7 @@ export const ligneDeMateriau = (nom, m) => `| ${celluleDArmes(nom)} | ${celluleD
 /** La ligne d'une amélioration d'arme : Niveau | Coût | Effet. */
 export const ligneDAmelioration = (a) => `| +${a.niveau} | ${celluleDArmes(a.cout_brut)} | ${celluleDArmes(a.effet_brut)} |`;
 
-/** La ligne « TOTAL » du tableau des améliorations d'arme. */
+/** La ligne « TOTAL » du tableau des améliorations d'arme (le total se calcule depuis les niveaux : décision R380, lib/arme-champs.mjs#totalDesAmeliorations). */
 export const ligneDuTotal = (total) => `**TOTAL** : ${total ?? ''}`;
 
 /** Le nom d'une arme dans la liste des armes de départ : sa cellule Nom sur une ligne (« Dague (une main) »). */
@@ -210,9 +211,10 @@ export function corpsAvecArmesDeDepart(corps, familles, armes) {
 
 /**
  * Le corps après la modification d'une ligne d'une des tables de la page (ressource d'un matériau d'arme renommé, arme, materiau_arme,
- * amelioration_equipement de cible « arme », amelioration_total « arme », arme_famille : décision R159). `contexte` : { familles: [{ id, nom, libelle_brut }]
+ * amelioration_equipement de cible « arme », arme_famille : décision R159). `contexte` : { familles: [{ id, nom, libelle_brut }]
  * (ordre des bandeaux, tels qu'ils sont après la modification), armes: () => lignes arme (pour la liste des armes de départ),
- * nomDuMateriau: (ressource_id) => nom }.
+ * nomDuMateriau: (ressource_id) => nom, prixDuMateriau: (ressource_id) => prix_brut de la ressource, ameliorations: () => lignes amelioration_equipement de cible « arme » telles qu'elles sont après la modification
+ * (la ligne TOTAL se refait de leur somme, R380) }.
  */
 export function corpsDesArmesApres(corps, table, avant, apres, contexte) {
   if (table === 'ressource') {
@@ -231,6 +233,10 @@ export function corpsDesArmesApres(corps, table, avant, apres, contexte) {
     else if (!apres) sortie = remplacerDansSection(corps, bornes, ligneDArme(avant), null, `${famille.nom} › ${avant.nom}`); // supprimée : sa ligne part
     else sortie = remplacerDansSection(corps, bornes, ligneDArme(avant), ligneDArme(apres), `${famille.nom} › ${avant.nom}`);
     sortie = corpsAvecRemarqueDArme(sortie, bornes, avant, apres, `${famille.nom} › ${ligne.nom}`);
+    // une arme déplacée (arme.ordre changé) : le tableau de sa famille se refait dans l'ordre des tables, l'arme modifiée prise telle qu'elle est après
+    if (avant && apres && avant.ordre !== apres.ordre) {
+      sortie = corpsAvecLesArmesDeLaFamille(sortie, famille, contexte.armes().map((x) => (x.id === apres.id ? apres : x)));
+    }
     const depart = (x) => x?.depart_possible === 1;
     if (depart(avant) !== depart(apres) || (depart(apres) && avant.nom_brut !== apres.nom_brut)) {
       sortie = corpsAvecArmesDeDepart(sortie, contexte.familles, contexte.armes());
@@ -240,17 +246,27 @@ export function corpsDesArmesApres(corps, table, avant, apres, contexte) {
   if (table === 'materiau_arme') {
     const nom = contexte.nomDuMateriau(apres.ressource_id);
     const bornes = (lignes) => section(lignes, (l) => l === TITRE_DES_MATERIAUX, 'matériaux');
-    return remplacerDansSection(corps, bornes, ligneDeMateriau(nom, avant), ligneDeMateriau(nom, apres), `matériau ${nom}`);
+    // le prix n'est plus une colonne de materiau_arme (migration 0172) : celui de la ressource, sauf si l'appelant donne l'ancien et le nouveau (prix modifié)
+    const prix = contexte.prixDuMateriau?.(apres.ressource_id) ?? null;
+    // la ligne en place se retrouve par le nom du matériau : un corps d'avant la 0172 porte encore l'ancien prix de materiau_arme (ceux de R379), qui n'est plus lu
+    const lignes = corps.split('\n');
+    const [debut, fin] = bornes(lignes);
+    const prefixe = `| ${celluleDArmes(nom)} |`;
+    const enPlace = lignes.find((l, k) => k > debut && k < fin && l.startsWith(prefixe)) ?? ligneDeMateriau(nom, { prix_brut: prix, ...avant });
+    return remplacerDansSection(corps, bornes, enPlace, ligneDeMateriau(nom, { prix_brut: prix, ...apres }), `matériau ${nom}`);
   }
   if (table === 'amelioration_equipement') {
     if (apres.cible !== 'arme') return corps;
     const bornes = (lignes) => section(lignes, (l) => l === TITRE_DES_AMELIORATIONS, 'améliorations');
-    return remplacerDansSection(corps, bornes, ligneDAmelioration(avant), ligneDAmelioration(apres), `amélioration +${avant.niveau}`);
-  }
-  if (table === 'amelioration_total') {
-    if (apres.cible !== 'arme') return corps;
-    const bornes = (lignes) => section(lignes, (l) => l === TITRE_DES_AMELIORATIONS, 'améliorations');
-    return remplacerDansSection(corps, bornes, ligneDuTotal(avant.total_brut), ligneDuTotal(apres.total_brut), 'total des améliorations');
+    const sortie = remplacerDansSection(corps, bornes, ligneDAmelioration(avant), ligneDAmelioration(apres), `amélioration +${avant.niveau}`);
+    // la ligne TOTAL se calcule des niveaux (R380) : refaite quand un coût change, quelle que soit sa valeur écrite
+    if (avant.cout_ro === apres.cout_ro && avant.cout_materiaux === apres.cout_materiaux) return sortie;
+    const lignes = sortie.split('\n');
+    const [debut, fin] = bornes(lignes);
+    const k = lignes.findIndex((l, i) => i > debut && i < fin && l.startsWith('**TOTAL** : '));
+    if (k < 0) throw new ErreurCorpsArmes('ligne introuvable : total des améliorations');
+    lignes[k] = ligneDuTotal(totalDesAmeliorations(contexte.ameliorations()));
+    return lignes.join('\n');
   }
   return corps;
 }
@@ -300,7 +316,7 @@ function corpsAvecFamille(corps, avant, apres) {
  * Tables dont une ligne touche le corps de la page des armes (recalculerLesPages, dans cet ordre) : une famille avant ses armes (la section d'une famille
  * créée ou renommée doit exister sous son titre avant qu'une arme s'y écrive).
  */
-export const TABLES_DE_LA_PAGE_DES_ARMES = ['ressource', 'arme_famille', 'arme', 'materiau_arme', 'amelioration_equipement', 'amelioration_total'];
+export const TABLES_DE_LA_PAGE_DES_ARMES = ['ressource', 'arme_famille', 'arme', 'materiau_arme', 'amelioration_equipement'];
 
 /**
  * Pages qui écrivent les matériaux d'arme dans leurs tableaux, en plus de celle des armes : un matériau est une ressource partagée avec les armures et
@@ -340,6 +356,20 @@ export function corpsAvecMateriauRenomme(corps, ancien, nouveau, bornes = (ligne
 // d'avant ne se retrouve plus par son texte. Le corps entier se refait alors depuis l'état des tables : chaque tableau est repéré par sa SECTION (le bandeau
 // de sa famille, « MATÉRIAUX », « AMÉLIORATION »), ses lignes de données remplacées en bloc par celles de la table, dans leur ordre (arme.ordre,
 // materiau_arme.ordre, niveau) ; la liste des armes de départ, la ligne TOTAL et les remarques d'arme se refont de même. La prose du corps ne bouge pas.
+
+/**
+ * Le tableau et les remarques de la famille `famille` refaits dans l'ordre de arme.ordre (le changement d'`ordre` d'une arme ne change pas sa ligne : il
+ * déplace la ligne ; et « Tout recalculer » remet ainsi dans l'ordre un tableau qui ne l'est plus). `armes` : les armes de toutes les familles.
+ */
+export function corpsAvecLesArmesDeLaFamille(corps, famille, armes) {
+  const lignes = String(corps ?? '').split('\n');
+  const bornes = (l) => section(l, titreDeFamille(famille), famille.nom);
+  const t = premierTableau(lignes, bornes, famille.nom);
+  const siennes = armes.filter((a) => a.famille_id === famille.id).sort((a, b) => a.ordre - b.ordre);
+  remplacerLesLignesDeDonnees(lignes, t, siennes.map(ligneDArme));
+  refaireLesRemarques(lignes, bornes, siennes, famille.nom);
+  return lignes.join('\n');
+}
 
 /** Le tableau (en-tête, séparateur, lignes) de la section `bornes` : le premier ; ErreurCorpsArmes s'il n'y en a pas. */
 function premierTableau(lignes, bornes, quoi) {
@@ -429,7 +459,7 @@ function refaireLesRemarques(lignes, bornes, armes, quoi) {
 /**
  * Le corps entier de la page des armes refait depuis les tables. `etat` : { familles: [{ id, nom, libelle_brut, cout_libelle }] (ordre des bandeaux),
  * armes: lignes arme, materiaux: [{ nom, prix_brut, effet_brut }] (materiau_arme.ordre), ameliorations: lignes amelioration_equipement de cible « arme »,
- * total: ligne amelioration_total de cible « arme » ou null }. Le tableau de chaque famille (en-tête de coût et lignes), celui des matériaux et celui des
+ * }. Le tableau de chaque famille (en-tête de coût et lignes), celui des matériaux et celui des
  * améliorations, la ligne TOTAL, les remarques et la liste des armes de départ sont réécrits ; une section introuvable ou sans tableau lève ErreurCorpsArmes
  * (la page reste telle quelle : « illisible »).
  */
@@ -448,11 +478,12 @@ export function corpsDesArmesEntier(corps, etat) {
   remplacerLesLignesDeDonnees(lignes, premierTableau(lignes, materiaux, 'matériaux'), etat.materiaux.map((m) => ligneDeMateriau(m.nom, m)));
   const ameliorations = (l) => section(l, (x) => x === TITRE_DES_AMELIORATIONS, 'améliorations');
   remplacerLesLignesDeDonnees(lignes, premierTableau(lignes, ameliorations, 'améliorations'), etat.ameliorations.map(ligneDAmelioration));
-  if (etat.total) {
+  {
+    // la ligne TOTAL se calcule des niveaux (R380)
     const [debut, fin] = ameliorations(lignes);
     const k = lignes.findIndex((l, i) => i > debut && i < fin && l.startsWith('**TOTAL** : '));
     if (k < 0) throw new ErreurCorpsArmes('ligne introuvable : total des améliorations');
-    lignes[k] = ligneDuTotal(etat.total.total_brut);
+    lignes[k] = ligneDuTotal(totalDesAmeliorations(etat.ameliorations));
   }
   return corpsAvecArmesDeDepart(lignes.join('\n'), etat.familles, etat.armes);
 }

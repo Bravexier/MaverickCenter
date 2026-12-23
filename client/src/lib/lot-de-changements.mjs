@@ -29,6 +29,7 @@
 // lot écrit avant la migration reste valide, le service compare ces valeurs à celles de l'élément et les écrit sur lui (insérer un mot-clé nu crée son
 // repère ; le nom et l'adresse d'un mot-clé qui a une page ou un sort ne s'écrivent pas ; la définition, la couleur et l'icône d'un mot-clé de sort vont sur
 // son sort, R309 (17)).
+// `ancrage: { "redirige_vers": "<id de page>" }` sur la SUPPRESSION d'une `page` (R316) : son adresse et ses anciennes adresses mènent à cette page vivante.
 // `ancrage` (décision R309, sur une opération de `mot_cle`, ou sur l'insertion d'une page de notion) : à l'insertion d'un mot-clé, `{ "table": "page" | "sort" |
 // "type_sort", "id": …, "type": <id de catégorie> }` crée le mot-clé de cet élément, avec son type et son ancre (`apres` : id ; pour un type de sort, qui n'a
 // pas de nom à lui, aussi libelle, le nom de son repère ; un lot d'avant la migration 0136 y donne libelle et url, qui doivent valoir ceux du mot-clé créé) ; sur « modifier » d'un mot-clé, `{ "aligner": true }` (lots d'avant la migration 0136
@@ -44,7 +45,9 @@
 // Pur : aucune dépendance au navigateur, à Astro ni à node:… (skill site-version-portable). La structure d'une table (colonnes, clé) vient de l'appelant,
 // qui la lit dans sa base (PRAGMA table_info : serveur/edition-journal.mjs#structure) ; les valeurs actuelles aussi (comparerAvecLaBase).
 import { CLASSES_DE_TABLES, classeDeLaTable, TABLES_HORS_REGLES } from './tables-de-la-base.mjs';
-import { ENTITES, TABLES } from './edition-modele.mjs';
+import { COLONNES_VIRTUELLES, ENTITES, TABLES } from './edition-modele.mjs';
+import { operationDAujourdhui } from './lignes-d-avant-0154.mjs';
+import { sansLesOperationsRetirees0159 } from './lignes-d-avant-0159.mjs';
 
 /** Le format du fichier (un lot est refusé s'il en annonce un autre). */
 export const FORMAT_DU_LOT = 'maverick-lot/1';
@@ -52,7 +55,7 @@ export const FORMAT_DU_LOT = 'maverick-lot/1';
 /**
  * Les natures d'une trace, au journal et à l'historique (migration 0127) : « saisie » (faite sur le site de dev), « source » (réimport d'une source),
  * « decision » (application d'une décision du propriétaire, avec son numéro), « migration » (changement de données du dépôt), « code » (recalcul après un
- * changement de code). La même liste que le CHECK de `modification_lot.nature` et de `historique_modification.nature` (test `lot-de-changements`).
+ * changement de code). La même liste que le CHECK de `modification_lot.nature` et de `historique_lot.nature` (test `lot-de-changements`).
  */
 export const NATURES = Object.freeze(['saisie', 'source', 'decision', 'migration', 'code']);
 
@@ -119,8 +122,14 @@ export const COLONNES_VENUES_APRES = Object.freeze({ page: Object.freeze(['defin
 export const COLONNES_OBLIGATOIRES_VENUES_APRES = Object.freeze({ mot_cle: Object.freeze(['categorie_id']) });
 /** Les colonnes que l'`avant` de la suppression d'une ligne de `table` doit nommer : toutes, hors celles venues après (`COLONNES_VENUES_APRES`). */
 const colonnesDeLaSuppression = (table, s) => s.colonnes.filter((c) => !(COLONNES_VENUES_APRES[table] ?? []).includes(c) && !(COLONNES_OBLIGATOIRES_VENUES_APRES[table] ?? []).includes(c));
-/** Les colonnes d'une table telles qu'un lot peut les nommer : celles de la base, et pour `mot_cle` ses colonnes logiques. */
-const colonnesNommables = (table, s) => (table === 'mot_cle' ? [...new Set([...s.colonnes, ...COLONNES_LOGIQUES_DU_MOT_CLE])] : s.colonnes);
+/**
+ * Les colonnes d'une table telles qu'un lot peut les nommer : celles de la base, et pour `mot_cle` ses colonnes logiques ; pour une modification, les champs
+ * virtuels de la saisie (lib/edition-modele.mjs#COLONNES_VIRTUELLES : le service les découpe vers les colonnes typées, 0168, 0170, 0176).
+ */
+const colonnesNommables = (table, s, operation) => {
+  if (table === 'mot_cle') return [...new Set([...s.colonnes, ...COLONNES_LOGIQUES_DU_MOT_CLE])];
+  return operation === 'modifier' && COLONNES_VIRTUELLES[table] ? [...new Set([...s.colonnes, ...COLONNES_VIRTUELLES[table]])] : s.colonnes;
+};
 /** Les colonnes qu'un lot donne à une page de notion (`ancrage: { notion: true }`) : le service écrit les autres. */
 export const COLONNES_D_UNE_PAGE_DE_NOTION = Object.freeze(['id', 'titre', 'mot_cle_id']);
 
@@ -168,11 +177,47 @@ export function controlerLaNature({ nature, decision } = {}, { saisie = false } 
 
 /** Lit le texte d'un fichier de lot. Rend l'objet, ou lève une `Error` qui dit pourquoi le texte n'est pas du JSON. */
 export function lireUnLot(texte) {
+  let lot;
   try {
-    return JSON.parse(texte);
+    lot = JSON.parse(texte);
   } catch (e) {
     throw new Error(`lot illisible : ce n'est pas du JSON (${e.message})`);
   }
+  // un lot déposé avant les migrations 0153 et 0154 cite les capacités, attaques et types de carte de monstre par leur ancienne clé : traduite (lib/lignes-d-avant-0154.mjs) ; ses lignes sur une table retirée (page_entite, 0159) sont ôtées (lib/lignes-d-avant-0159.mjs)
+  if (Array.isArray(lot?.operations)) return { ...lot, operations: sansLesOperationsRetirees0159(lot.operations.map(operationDAujourdhui)) };
+  return lot;
+}
+
+/** Les clés de l'en-tête que `lot_de_changements` range en colonnes (migration 0181, constat F3 de la relecture du 2026-12-14) : elles font foi. */
+const EN_TETE_EN_COLONNES = Object.freeze(['titre', 'nature', 'decision', 'auteur']);
+
+/**
+ * Le texte de `lot_de_changements.contenu` pour le lot déposé `corps` : le lot sans les clés d'en-tête que disent déjà les `colonnes` (titre, nature,
+ * decision, auteur, telles qu'écrites dans la ligne). Une clé dont la valeur diffère de sa colonne au caractère près (un titre avec des blancs autour,
+ * un auteur vide) reste dans le contenu ; une clé absente vaut NULL.
+ */
+export function contenuADeposer(corps, colonnes) {
+  const contenu = { ...corps };
+  for (const k of EN_TETE_EN_COLONNES) if (k in contenu && (contenu[k] ?? null) === (colonnes[k] ?? null)) delete contenu[k];
+  return JSON.stringify(contenu);
+}
+
+/**
+ * Le lot déposé d'une ligne de `lot_de_changements`, en texte JSON : l'en-tête lu dans ses colonnes (decision et auteur seulement s'ils sont dits), puis
+ * `contenu`, qui l'emporte (une ligne d'avant la 0181 porte encore l'en-tête entier, identique ; une écriture qui diffère y est restée). Rend le contenu
+ * tel quel s'il n'est pas un objet JSON (lireUnLot dira pourquoi).
+ */
+export function texteDuLotDepose(ligne) {
+  let contenu;
+  try {
+    contenu = JSON.parse(ligne.contenu);
+  } catch {
+    return ligne.contenu;
+  }
+  if (!contenu || typeof contenu !== 'object' || Array.isArray(contenu)) return ligne.contenu;
+  const enTete = {};
+  for (const k of EN_TETE_EN_COLONNES) if (ligne[k] !== null && ligne[k] !== undefined) enTete[k] = ligne[k];
+  return JSON.stringify({ ...enTete, ...contenu });
 }
 
 /**
@@ -284,6 +329,13 @@ export function controlerLeLot(lot, { structure, tablesEdition = tablesDeLEditio
     if (!lignes.has(ligne)) lignes.set(ligne, []);
     lignes.get(ligne).push({ rang, operation: o.operation, colonnes: colonnesTouchees });
   });
+  // la cible d'une redirection ne part pas dans le même lot
+  lot.operations.forEach((o, i) => {
+    const cible = estUnObjet(o) && o.table === 'page' && o.operation === 'supprimer' && estUnObjet(o.ancrage) ? o.ancrage.redirige_vers : null;
+    if (typeof cible !== 'string') return;
+    const rang = lot.operations.findIndex((x) => estUnObjet(x) && x.table === 'page' && x.operation === 'supprimer' && x.cle?.id === cible);
+    if (rang >= 0) refuser(i + 1, `opération ${i + 1} : ancrage : la page « ${cible} », cible de la redirection, est supprimée par l'opération ${rang + 1}`);
+  });
   return termine();
 }
 
@@ -312,9 +364,22 @@ function controlerLAncrage(o, dit) {
   }
 }
 
+/**
+ * `ancrage` sur la SUPPRESSION d'une page (R316) : `{ "redirige_vers": "<id d'une page>" }` — l'adresse de la page supprimée, et celles qu'elle avait eues, mènent à cette
+ * page vivante (lignes de `page_ancienne_adresse` écrites par le service). La cible est une autre page ; le service refuse si elle n'existe pas (contrôlé à l'application).
+ */
+function controlerLaRedirection(o, dit) {
+  const a = o.ancrage;
+  if (!estUnObjet(a) || Object.keys(a).length !== 1 || typeof a.redirige_vers !== 'string' || !a.redirige_vers) {
+    return dit('ancrage : sur la suppression d\'une page, seul { "redirige_vers": "<id de la page vivante>" } est admis');
+  }
+  if (a.redirige_vers === o.cle?.id) dit('ancrage : une page ne se redirige pas vers elle-même');
+}
+
 /** `ancrage` sur une `page` : seule l'insertion d'une page de notion, `{ "notion": true }`, avec son id dans le guide, son titre et son mot-clé. Dit chaque faute. */
 function controlerLaPageDeNotion(o, dit, horsDe) {
   const a = o.ancrage;
+  if (o.operation === 'supprimer') return controlerLaRedirection(o, dit);
   if (o.operation !== 'inserer') return dit('ancrage : sur une page, seule l\'insertion d\'une page de notion est admise ({ "notion": true })');
   if (!estUnObjet(a) || Object.keys(a).length !== 1 || a.notion !== true) dit('ancrage : sur une page, seul { "notion": true } est admis');
   const autres = horsDe(COLONNES_D_UNE_PAGE_DE_NOTION);
@@ -342,7 +407,7 @@ function controlerLesValeurs(o, s, dit, numeros, rang) {
     }
     let bon = true;
     // les colonnes logiques d'un mot-clé sont admises : le service les traduit vers l'élément, un lot d'avant la migration 0136 n'est pas refusé avant
-    const nommables = colonnesNommables(o.table, s);
+    const nommables = colonnesNommables(o.table, s, operation);
     const inconnues = Object.keys(valeurs).filter((c) => !nommables.includes(c));
     if (inconnues.length) {
       dit(`${nom} : colonne ${liste(inconnues)} inexistante dans « ${o.table} »`);

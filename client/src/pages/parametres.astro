@@ -1,0 +1,46 @@
+---
+import Base from '../layouts/Base.astro';
+import packageInfo from '../../package.json';
+import { modeDuSite } from '../lib/mode-site.mjs';
+import { url } from '../lib/wiki';
+
+// Paramètres (rubrique Taverne, à côté de Debug ; site de dev seulement ; demande du propriétaire : « une page de paramètres à coté de debug sur le site de dev.
+// Ces paramètres seront communs aux deux sites de façon à ce que changer sur le site de dev l'applique instantanément sur le site de prod »). Réservée aux
+// Créateurs (GET et POST <base>api/parametres/, serveur/parametres.mjs : un fichier de l'hôte relu par les deux services). Le formulaire est construit par
+// scripts/parametres.mjs d'après la liste des réglages que rend le service (nom, bornes, défaut, aide) : un réglage de plus n'ajoute rien ici.
+// Build de production (SITE_MODE=prod) et version portable : une phrase, sans script.
+const site = modeDuSite(process.env, packageInfo.version);
+const portable = process.env.INLINE_CSS === '1';
+const actif = !site.prod && !portable;
+---
+
+<Base title="Paramètres" description="Réglages communs au site de dev et à la production">
+  <h1>Paramètres</h1>
+  {
+    actif ? (
+      <div class="parametres" data-parametres data-api={url('api/')}>
+        <p class="parametres__etat" data-parametres-etat role="status" aria-live="polite">Interrogation du service…</p>
+        <noscript><p>Cette page demande JavaScript.</p></noscript>
+        <p class="parametres__note" hidden data-parametres-note>
+          Ces réglages sont communs aux deux sites : un changement ici s’applique aussitôt à la production.
+        </p>
+        <form class="parametres__formulaire" data-parametres-formulaire hidden novalidate>
+          <div data-parametres-champs></div>
+          <p><button type="submit">Enregistrer</button></p>
+        </form>
+        <p class="parametres__trace" data-parametres-trace></p>
+      </div>
+    ) : (
+      <p>Cette page est réservée au serveur de dev.</p>
+    )
+  }
+  {actif && <script>import '../scripts/parametres.mjs';</script>}
+</Base>
+
+<style is:global>
+  .parametres__champ { margin: 0 0 1.25rem; max-width: 36rem; }
+  .parametres__champ label { display: block; font-weight: 600; }
+  .parametres__champ input { width: 8rem; margin: 0.25rem 0; }
+  .parametres__aide, .parametres__trace, .parametres__note { color: var(--color-text-muted, inherit); font-size: 0.9em; }
+  .parametres__erreur { color: var(--color-danger, #b00020); }
+</style>

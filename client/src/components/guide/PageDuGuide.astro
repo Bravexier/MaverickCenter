@@ -43,6 +43,9 @@ const couleur = classeDeLaPageDuSite(url(ici), classeDePartie(partieDeLaPage(ent
 // du 2026-11-05 : « Retirer, comme Les bases » ; « Les deux rubriques ont la même présentation : le titre, puis le texte, sans badge « Guide » ni ligne
 // « Aussi appelé ». »).
 const reference = estDuGuideDuMj(entry.id);
+// « centrer toutes les valeurs et élargir la zone de texte » (demande du propriétaire, 2026-11-13) : le texte de cette page seule prend toute la colonne
+// (styles/guide/blocs.css) ; le centrage est écrit dans le Markdown de son tableau
+const large = entry.id === 'guide/fiche-experience-niveau-global';
 // Les onglets d'une page (`::: onglets`, par exemple les quatre tendances et les neuf alignements de « Alignement ») et les couleurs écrites des cases et
 // des onglets sont rendus par la chaîne Markdown (lib/markdown-onglets.mjs, lib/markdown-couleurs.mjs, déclarées dans lib/guide-rendu.ts) ; la page n'en
 // pose que le script, la feuille et les classes de couleur (components/SupportDuMarkdown.astro). Le texte est celui de la base, tel qu'écrit.
@@ -61,7 +64,7 @@ const css = [blocsCss, magieTooltipsCss].join('\n');
 {couleur?.startsWith('couleur-partie-') && <style is:inline set:html={cssDesParties()}></style>}
 {/* ce que le texte demande : le script et la feuille des onglets (skill ui-onglets), les classes des couleurs écrites */}
 <SupportDuMarkdown textes={[entry.body]} />
-<div class:list={['guide-reference', couleur && ['guide-reference--couleur', couleur]]}>
+<div class:list={['guide-reference', couleur && ['guide-reference--couleur', couleur], large && 'guide-reference--large']}>
   <p class="muted guide-fil">
     <a href={url()}>Accueil</a>{
       fil.map((m) => (

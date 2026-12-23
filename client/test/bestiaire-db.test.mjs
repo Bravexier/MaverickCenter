@@ -2,13 +2,17 @@
 // Les monstres se modifient sur le site de dev : ces tests contrôlent la cohérence des lignes avec la base, pas les valeurs de l'import
 // (test/bestiaire-extraction.test.mjs les compare au doc).
 import { normalize } from '../src/lib/text.mjs';
+import { ecritureSql } from '../src/lib/vocabulaires-du-bestiaire.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CATEGORIES, chargerBestiaire, libelleDuBloc, optionsDeFacette, tableauDuButin } from '../src/lib/bestiaire-db.mjs';
-import { echellesEcrites, GABARIT_DE_CARTE, RUBRIQUES, SENS_DEFENSE } from '../src/lib/monstre-champs.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
+import { CATEGORIES, chargerBestiaire, chargerMonstres, echellesDesCartes, libelleDuBloc, optionsDeFacette, tableauDuButin } from '../src/lib/bestiaire-db.mjs';
+import { echelleSansEP, echellesEcrites, GABARIT_DE_CARTE, RUBRIQUES, SENS_DEFENSE } from '../src/lib/monstre-champs.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
+import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
 const { monstres, invocations } = chargerBestiaire(db);
@@ -36,7 +40,7 @@ test('monstres : une ligne par carte, et une par espèce sans carte ; ancres uni
 
 test('monstres : tri et filtres sur les colonnes du tableau seulement (espèce, nom, type, catégorie, EP, lieux), valeurs de la base, rien de calculé', () => {
   // la colonne Espèce : le nom du groupe d'une espèce qui en a un (« Ottar », décision R64), sinon le sien
-  const parId = new Map(db.prepare('SELECT m.*, coalesce(g.nom, e.nom) AS espece_nom FROM monstre m JOIN monstre_espece e ON e.id = m.espece_id LEFT JOIN monstre_groupe g ON g.id = e.groupe_id').all().map((m) => [m.id, m]));
+  const parId = new Map(db.prepare(`SELECT m.*, ${ecritureSql('type', 'e')} AS type_brut, e.ep_brut, e.ep_min, e.ep_max, coalesce(g.nom, e.nom) AS espece_nom FROM monstre m JOIN monstre_espece e ON e.id = m.espece_id LEFT JOIN monstre_groupe g ON g.id = e.groupe_id`).all().map((m) => [m.id, m]));
   for (const l of monstres.lignes.filter((x) => x.carte)) {
     const m = parId.get(l.id);
     assert.deepEqual(Object.keys(l.tri), ['espece', 'nom', 'type', 'categorie', 'ep', 'lieu'], l.id);
@@ -46,16 +50,64 @@ test('monstres : tri et filtres sur les colonnes du tableau seulement (espèce, 
     assert.deepEqual(l.facettes.espece, [normalize(m.espece_nom)]);
     // le filtre EP suit l'échelle écrite : une plage « 1-10 » donne ses dix échelles, une liste « 3, 5, 7 » seulement les siennes (ni 4 ni 6)
     // (une écriture sans échelle lisible : la plage de ses bornes, ou aucune ; le service l'accepte, le texte fait foi)
-    const ecrites = echellesEcrites(m.echelle_brut);
+    const ecrites = echellesEcrites(m.ep_brut);
     const plage = m.ep_min === null ? [] : Array.from({ length: m.ep_max - m.ep_min + 1 }, (_, k) => m.ep_min + k);
     assert.deepEqual(l.facettes.ep, (ecrites.length ? ecrites : plage).map(String), l.id);
   }
   // l'import du doc : les cartes « 3, 5, 7 »
-  const listes = historiqueSite(db).lignesDImport('monstre').filter((c) => /,/.test(c.echelle_brut));
-  assert.ok(listes.length > 0, 'des cartes « 3, 5, 7 » à l’import');
-  for (const c of listes) assert.deepEqual(echellesEcrites(c.echelle_brut), [3, 5, 7], c.id);
+  // (R377 : l'échelle d'une carte est celle de son espèce, `monstre_espece.ep_brut`)
+  const listes = historiqueSite(db).lignesDImport('monstre_espece').filter((e) => /,/.test(e.ep_brut));
+  assert.ok(listes.length > 0, 'des espèces « 3, 5, 7 » à l’import');
+  for (const e of listes) assert.deepEqual(echellesEcrites(e.ep_brut), [3, 5, 7], e.id);
   // une espèce sans carte : ni type ni catégorie (triée après les autres sur ces colonnes)
   for (const l of monstres.lignes.filter((x) => !x.carte)) assert.deepEqual(Object.keys(l.facettes), ['espece', 'ep', 'lieu'], l.id);
+});
+
+test('une carte lit son espèce (R377) : type, alignement, échelle de puissance et phrase « varie » sont ceux de monstre_espece, la carte n’en a pas d’autre source', () => {
+  // la table `monstre` n'a plus ces colonnes (migration 0169)
+  const colonnes = db.prepare('PRAGMA table_info(monstre)').all().map((c) => c.name);
+  for (const c of ['echelle_brut', 'ep_min', 'ep_max', 'type_brut', 'alignement_brut', 'variable']) assert.ok(!colonnes.includes(c), `monstre.${c} retirée`);
+  // 0170 : le type et l'alignement écrits d'une espèce se lisent sur leurs vocabulaires (écriture d'origine : coalesce(*_ecriture, nom))
+  const especes = new Map(db.prepare(`SELECT e.*, ${ecritureSql('type', 'e')} AS type_brut, ${ecritureSql('alignement', 'e')} AS alignement_brut FROM monstre_espece e`).all().map((e) => [e.id, e]));
+  const cartes = monstres.lignes.filter((l) => l.carte);
+  assert.ok(cartes.length > 0);
+  for (const l of cartes) {
+    const e = especes.get(l.espece.id);
+    assert.equal(l.carte.type, e.type_brut, `${l.id} : type`);
+    assert.equal(l.carte.alignement, e.alignement_brut, `${l.id} : alignement`);
+    assert.equal(l.carte.variable, e.variable === 1, `${l.id} : phrase « varie »`);
+    assert.equal(l.carte.echelle, echelleSansEP(e.ep_brut), `${l.id} : échelle écrite`);
+    assert.equal(l.tri.type, e.type_brut, `${l.id} : tri par type`);
+    assert.equal(l.tri.ep, e.ep_min, `${l.id} : tri par échelle`);
+    assert.deepEqual(l.facettes.ep, echellesEcrites(e.ep_brut).map(String), `${l.id} : filtre EP`);
+  }
+  // les échelles de chaque carte, lues par la jointure carte -> espèce (mode modification)
+  assert.deepEqual(echellesDesCartes(db), Object.fromEntries(db.prepare('SELECT id, espece_id FROM monstre ORDER BY id').all().map((m) => [m.id, especes.get(m.espece_id).ep_brut])));
+  // ce qui est écrit sur l'espèce suit sur toutes ses cartes, sans rien changer à la carte (copie jetable)
+  const dossier = dossierTemporaire('bestiaire-carte-espece');
+  const chemin = join(dossier, 'copie.db');
+  db.exec(`VACUUM INTO '${chemin.replaceAll("'", "''")}'`);
+  const copie = new DatabaseSync(chemin);
+  try {
+    const cible = cartes[0];
+    // un type et un alignement nouveaux (une ligne de vocabulaire chacun) : la carte les montre tels qu'écrits, avec l'écriture d'origine de l'espèce quand elle diffère du nom
+    copie.exec("INSERT INTO monstre_type (id, nom) VALUES ('type-essai', 'Type essai'); INSERT INTO alignement (id, nom) VALUES ('alignement-essai', 'Alignement essai')");
+    copie.prepare("UPDATE monstre_espece SET type_id = 'type-essai', alignement_id = 'alignement-essai', variable = 1, ep_brut = 'EP3, 5, 7', ep_min = 3, ep_max = 7 WHERE id = ?").run(cible.espece.id);
+    const apres = chargerMonstres(copie).lignes.filter((l) => l.carte && l.espece.id === cible.espece.id);
+    assert.ok(apres.length >= 1);
+    for (const l of apres) {
+      assert.deepEqual([l.carte.type, l.carte.alignement, l.carte.variable, l.carte.echelle], ['Type essai', 'Alignement essai', true, '3, 5, 7'], l.id);
+      assert.deepEqual(l.facettes.ep, ['3', '5', '7'], `${l.id} : ni 4 ni 6`);
+      assert.deepEqual([l.tri.type, l.tri.ep], ['Type essai', 3], l.id);
+    }
+    copie.prepare("UPDATE monstre_espece SET type_ecriture = 'TYPE ESSAI', alignement_ecriture = 'ALIGNEMENT ESSAI' WHERE id = ?").run(cible.espece.id);
+    for (const l of chargerMonstres(copie).lignes.filter((x) => x.carte && x.espece.id === cible.espece.id)) assert.deepEqual([l.carte.type, l.carte.alignement], ['TYPE ESSAI', 'ALIGNEMENT ESSAI'], `${l.id} : l’écriture d’origine de l’espèce l’emporte`);
+    // une espèce sans valeur (NULL permis) : la carte n'en invente aucune
+    copie.prepare('UPDATE monstre_espece SET type_ecriture = NULL, alignement_ecriture = NULL, type_id = NULL, alignement_id = NULL, variable = NULL WHERE id = ?').run(cible.espece.id);
+    for (const l of chargerMonstres(copie).lignes.filter((x) => x.carte && x.espece.id === cible.espece.id)) assert.deepEqual([l.carte.type, l.carte.alignement, l.carte.variable], [null, null, false], l.id);
+  } finally {
+    copie.close();
+  }
 });
 
 test('groupe d’espèces (décision R64) : le nom du groupe dans la colonne Espèce, son filtre et son tri ; chaque espèce garde sa description, ses blocs ; à l’import, « Ottar » et ses 22 espèces', () => {
@@ -87,7 +139,7 @@ test('groupe d’espèces (décision R64) : le nom du groupe dans la colonne Esp
   assert.deepEqual(historique.lignesDImport('monstre').filter((m) => m.description !== null).map((m) => m.id), []);
 });
 
-test('filtres des monstres : chaque option compte les lignes qui portent sa valeur ; libellé = l’écriture la plus fréquente', () => {
+test('filtres des monstres : chaque option compte les fiches (une par espèce) qui portent sa valeur ; libellé = l’écriture la plus fréquente', () => {
   // « Inutile de filtrer par les colonnes non affichées » (demande du propriétaire) : un filtre par colonne, dans leur ordre, sauf le nom (la recherche)
   assert.deepEqual(monstres.facettes.map((f) => f.cle), ['espece', 'type', 'categorie', 'ep', 'lieu']);
   // l'espèce : une option par nom d'espèce (« Golem de corail », écrit deux fois dans le doc, n'en fait qu'une)
@@ -97,21 +149,22 @@ test('filtres des monstres : chaque option compte les lignes qui portent sa vale
   );
   for (const f of monstres.facettes) {
     assert.ok(f.options.length > 0, f.cle);
-    for (const o of f.options) assert.equal(o.nombre, monstres.lignes.filter((l) => (l.facettes[f.cle] ?? []).includes(o.valeur)).length, `${f.cle} ${o.valeur}`);
+    // le tableau a une ligne par fiche (demande du propriétaire du 2026-12-19) : le compte d'une option est celui des fiches
+    for (const o of f.options) assert.equal(o.nombre, monstres.fiches.filter((x) => (x.facettes[f.cle] ?? []).includes(o.valeur)).length, `${f.cle} ${o.valeur}`);
   }
   const options = (cle) => monstres.facettes.find((f) => f.cle === cle).options;
   assert.deepEqual(options('categorie').map((o) => o.libelle), Object.values(CATEGORIES));
   const echelles = [...new Set(monstres.lignes.flatMap((l) => l.facettes.ep))].sort((a, b) => a - b);
   assert.deepEqual(options('ep').map((o) => o.valeur), echelles, 'les échelles dans l’ordre');
-  // un type écrit de plusieurs façons (« Non-mort », « Non-Mort ») : une seule option, l'écriture la plus fréquente, toutes ses lignes
-  const types = db.prepare('SELECT type_brut AS t, count(*) AS n FROM monstre WHERE type_brut IS NOT NULL GROUP BY type_brut').all();
+  // un type écrit de plusieurs façons (« Non-mort », « Non-Mort ») : une seule option, l'écriture la plus fréquente parmi les cartes ; son compte (les fiches
+  // qui portent le type) est contrôlé plus haut, comme celui de toute option
+  const types = db.prepare(`SELECT ${ecritureSql('type', 'e')} AS t, count(*) AS n FROM monstre m JOIN monstre_espece e ON e.id = m.espece_id WHERE e.type_id IS NOT NULL GROUP BY 1`).all();
   for (const o of options('type')) {
     const ecritures = types.filter((x) => normalize(x.t) === o.valeur).sort((a, b) => b.n - a.n || a.t.localeCompare(b.t, 'fr'));
     assert.equal(o.libelle, ecritures[0].t, o.valeur);
-    assert.equal(o.nombre, ecritures.reduce((k, x) => k + x.n, 0), o.valeur);
   }
   // à l'import, le doc écrit des types de plusieurs façons, que les options réunissent (le type d'un monstre est modifiable sur le site de dev)
-  const typesDImport = baseDImport().prepare('SELECT DISTINCT type_brut AS t FROM monstre WHERE type_brut IS NOT NULL').all().map((r) => r.t);
+  const typesDImport = baseDImport().prepare(`SELECT DISTINCT ${ecritureSql('type', 'e')} AS t FROM monstre_espece e WHERE e.type_id IS NOT NULL`).all().map((r) => r.t);
   assert.ok(new Set(typesDImport.map(normalize)).size < typesDImport.length, 'des écritures réunies');
 });
 
@@ -134,7 +187,9 @@ test('butin d’une espèce : une ligne par tranche, une colonne par catégorie,
   ]);
   // le butin d'une ligne : celui de son espèce dans la base, tranche par tranche
   for (const l of monstres.lignes) {
-    const lignes = db.prepare('SELECT * FROM monstre_butin WHERE espece_id = ? ORDER BY rang').all(l.espece.id);
+    // le score d'une tranche est « min-max » de monstre_butin_tranche (migration 0150)
+    const lignes = db.prepare(`SELECT b.*, t.score_min || '-' || t.score_max AS score_brut FROM monstre_butin b JOIN monstre_butin_tranche t ON t.rang = b.rang
+      WHERE b.espece_id = ? ORDER BY b.rang`).all(l.espece.id);
     assert.deepEqual(l.espece.butin, tableauDuButin(lignes), l.id);
   }
   assert.ok(monstres.lignes.some((l) => l.espece.butin.length));
@@ -161,7 +216,7 @@ test('créatures invoquées : à part, une carte par créature, dans l’ordre d
   assert.ok(!peur(magma), 'les golems ne sont pas des non-morts');
   const zombi = invocations.lignes.find((l) => l.ancre === 'invoquee-zombi');
   assert.ok(peur(zombi), 'capacité commune « Non-Mort »');
-  assert.deepEqual(zombi.defensesParMagie.map((d) => d.magie), ['Nécromancie']);
+  assert.deepEqual(zombi.defensesElementaires.magies, ['Nécromancie']);
 });
 
 test('créatures invoquées : trois tableaux (demande du propriétaire), une ligne par bloc du classeur — combinaison et ses deux créatures côte à côte, le mono d’abord ; NPM d’une marionnette et sa créature', () => {
@@ -256,4 +311,16 @@ test('décision R155 : les titres par défaut d’une rubrique (carte créée su
   assert.ok(SENS_DEFENSE.includes('double_resistance'), 'SENS_DEFENSE suit le CHECK de monstre_defense.sens');
   const check = db.prepare("SELECT sql FROM sqlite_schema WHERE name = 'monstre_defense'").get().sql;
   for (const sens of SENS_DEFENSE) assert.ok(check.includes(`'${sens}'`), `${sens} dans le CHECK`);
+});
+
+test('fiches (demande du propriétaire, 2026-12-19 : une ligne par espèce) : une par espèce ou groupe, chaque carte dans une seule variante, filtres comptés par fiche', () => {
+  assert.equal(monstres.fiches.length, monstres.especes);
+  const vues = monstres.fiches.flatMap((f) => f.sousFiches.flatMap((s) => s.variantes.map((v) => v.id)));
+  assert.deepEqual([...vues].sort(), monstres.lignes.filter((l) => l.carte).map((l) => l.id).sort());
+  for (const f of monstres.fiches) for (const s of f.sousFiches) assert.ok(s.variantes.length <= 3, s.espece.id);
+  assert.deepEqual(monstres.facettes.map((f) => f.cle), ['espece', 'type', 'categorie', 'ep', 'lieu']);
+  assert.equal(monstres.facettes[0].libelle, 'Nom');
+  for (const facette of monstres.facettes) {
+    for (const o of facette.options) assert.equal(o.nombre, monstres.fiches.filter((f) => (f.facettes[facette.cle] ?? []).includes(o.valeur)).length, `${facette.cle} ${o.valeur}`);
+  }
 });

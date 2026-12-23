@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { FICHIER_BASE, ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
-import { ErreurJournal, chargerJournal, journalExporte, lignesEnAttente, ouvrirLot, rejouer } from '../serveur/edition-journal.mjs';
+import { ErreurJournal, lignesEnAttente, ouvrirLot, rejouer } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
@@ -69,7 +70,7 @@ test('un lot note chaque ligne touchée : colonnes changées seulement, ligne en
     w.modifier('metier', FORGERON, { description: 'Nouvelle description.', equipement_brut: avant.equipement_brut });
     w.modifier('metier', FORGERON, { description: 'Nouvelle description.' }); // ne change rien : pas noté
     w.supprimer('metier_bonus', { metier_id: FORGERON.id, rang: 1, option: 2 });
-    w.inserer('metier_bonus', { metier_id: FORGERON.id, rang: 1, option: 2, texte: 'Arme légère', valeur: null, unite: null, cible: null, cible_cle: null,
+    w.inserer('metier_bonus', { metier_id: FORGERON.id, rang: 1, option: 2, texte: 'Arme légère', valeur: null, unite: null,
       origine: 'docs_typees', source_ref: 'Site de dev' });
   });
   assert.equal(l.nombre, 3);
@@ -101,7 +102,7 @@ test('état net : la ligne telle qu’elle est maintenant, null si supprimée, �
   });
   lot(chemin, 'L2', (w) => {
     w.modifier('metier', FORGERON, { description: 'D2' });
-    w.inserer('metier_bonus', { metier_id: FORGERON.id, rang: 1, option: 3, texte: 'Arc', valeur: null, unite: null, cible: null, cible_cle: null, origine: 'docs_typees', source_ref: 'Site de dev' });
+    w.inserer('metier_bonus', { metier_id: FORGERON.id, rang: 1, option: 3, texte: 'Arc', valeur: null, unite: null, origine: 'docs_typees', source_ref: 'Site de dev' });
   }, '2026-10-10T12:05:00Z');
   const db = new DatabaseSync(chemin, { readOnly: true });
   const net = lignesEnAttente(db);
@@ -140,7 +141,7 @@ test('livraison qui contient déjà la modification (revenue par git) : « integ
   db.close();
 });
 
-test('livraison qui contredit une modification : le lot entier est gardé, la valeur du site en place, et passe « conflit » (à résoudre)', () => {
+test('livraison qui contredit une modification : le lot entier est annulé (la livraison prime, plus de fusion à trois voies : lot 12), les autres lots passent', () => {
   const { dossier, chemin } = vivante();
   lot(chemin, 'L1', (w) => {
     w.modifier('metier', { id: 'metiers/acrobate' }, { equipement_brut: 'Corde' });
@@ -148,26 +149,12 @@ test('livraison qui contredit une modification : le lot entier est gardé, la va
   });
   lot(chemin, 'L2', (w) => w.modifier('metier', { id: 'metiers/agriculteur' }, { equipement_brut: 'Faux' }), '2026-10-10T12:05:00Z');
   const r = preparerBaseVivante({ regles: regles("UPDATE metier SET description = 'Autre version, venue de git.' WHERE id = 'metiers/forgeron'"), dossier });
-  // demande du propriétaire : « la page du site affiche LA MODIFICATION DU SITE » (fusion ambiguë : serveur/edition-journal.mjs#rejouer, `garder`)
-  assert.deepEqual(r.rejeu, { appliquees: 1, integrees: 0, conflits: 2, lots: 2, gardees: 2 });
-  assert.equal(lire(chemin, 'SELECT description FROM metier WHERE id = ?', FORGERON.id)[0].description, 'Version du site de dev.');
-  assert.equal(lire(chemin, 'SELECT equipement_brut FROM metier WHERE id = ?', 'metiers/acrobate')[0].equipement_brut, 'Corde', 'le lot entier reste en place');
+  assert.deepEqual(r.rejeu, { appliquees: 1, integrees: 0, conflits: 2, lots: 2 });
+  assert.equal(lire(chemin, 'SELECT description FROM metier WHERE id = ?', FORGERON.id)[0].description, 'Autre version, venue de git.', 'la valeur livrée prime');
+  assert.notEqual(lire(chemin, 'SELECT equipement_brut FROM metier WHERE id = ?', 'metiers/acrobate')[0].equipement_brut, 'Corde', 'lot annulé en entier');
   assert.equal(lire(chemin, 'SELECT equipement_brut FROM metier WHERE id = ?', 'metiers/agriculteur')[0].equipement_brut, 'Faux', 'l’autre lot passe');
   const conflits = lire(chemin, "SELECT detail FROM modification WHERE etat = 'conflit'");
   assert.equal(conflits.length, 2);
-  assert.match(conflits[0].detail, /metiers\/forgeron.*description autrement, la valeur du site reste en place/);
-});
-
-test('livraison qui contredit une modification, base vivante d’avant la fusion (garderLeSite faux) : le lot entier est annulé', () => {
-  const { dossier, chemin } = vivante();
-  lot(chemin, 'L1', (w) => {
-    w.modifier('metier', { id: 'metiers/acrobate' }, { equipement_brut: 'Corde' });
-    w.modifier('metier', FORGERON, { description: 'Version du site de dev.' });
-  });
-  const r = preparerBaseVivante({ regles: regles("UPDATE metier SET description = 'Autre version, venue de git.' WHERE id = 'metiers/forgeron'"), dossier, garderLeSite: false });
-  assert.deepEqual(r.rejeu, { appliquees: 0, integrees: 0, conflits: 2, lots: 1 });
-  assert.equal(lire(chemin, 'SELECT description FROM metier WHERE id = ?', FORGERON.id)[0].description, 'Autre version, venue de git.');
-  assert.notEqual(lire(chemin, 'SELECT equipement_brut FROM metier WHERE id = ?', 'metiers/acrobate')[0].equipement_brut, 'Corde', 'lot annulé en entier');
 });
 
 test('journal rejoué sur des règles qui le contiennent déjà : deux lots sur la même colonne, une ligne créée, modifiée puis supprimée, une autre supprimée puis recréée : « intégré »', () => {
@@ -175,7 +162,7 @@ test('journal rejoué sur des règles qui le contiennent déjà : deux lots sur 
   const BONUS = { metier_id: FORGERON.id, rang: 9, option: 1 };
   lot(chemin, 'L1', (w) => w.modifier('metier', FORGERON, { description: 'D1' }));
   lot(chemin, 'L2', (w) => w.modifier('metier', FORGERON, { description: 'D2', equipement_brut: 'Enclume' }), '2026-10-10T12:01:00Z');
-  lot(chemin, 'L3', (w) => w.inserer('metier_bonus', { ...BONUS, texte: 'X', valeur: null, unite: null, cible: null, cible_cle: null, origine: 'docs_typees', source_ref: 'Site de dev' }), '2026-10-10T12:02:00Z');
+  lot(chemin, 'L3', (w) => w.inserer('metier_bonus', { ...BONUS, texte: 'X', valeur: null, unite: null, origine: 'docs_typees', source_ref: 'Site de dev' }), '2026-10-10T12:02:00Z');
   lot(chemin, 'L4', (w) => w.modifier('metier_bonus', BONUS, { texte: 'Y' }), '2026-10-10T12:03:00Z');
   lot(chemin, 'L5', (w) => w.modifier('metier_bonus', BONUS, { texte: 'Z' }), '2026-10-10T12:04:00Z');
   lot(chemin, 'L6', (w) => w.supprimer('metier_bonus', BONUS), '2026-10-10T12:05:00Z');
@@ -183,11 +170,11 @@ test('journal rejoué sur des règles qui le contiennent déjà : deux lots sur 
   const RANG1 = { metier_id: FORGERON.id, rang: 1, option: 2 };
   const ancienne = lot(chemin, 'L7', (w) => w.supprimer('metier_bonus', RANG1), '2026-10-10T12:06:00Z');
   assert.equal(ancienne.nombre, 1);
-  lot(chemin, 'L8', (w) => w.inserer('metier_bonus', { ...RANG1, texte: 'Recréée', valeur: null, unite: null, cible: null, cible_cle: null, origine: 'docs_typees', source_ref: 'Site de dev' }), '2026-10-10T12:07:00Z');
+  lot(chemin, 'L8', (w) => w.inserer('metier_bonus', { ...RANG1, texte: 'Recréée', valeur: null, unite: null, origine: 'docs_typees', source_ref: 'Site de dev' }), '2026-10-10T12:07:00Z');
   const source = new DatabaseSync(chemin, { readOnly: true });
   const journal = journalExporte(source);
   source.close();
-  // les règles livrées : le journal y a été rejoué puis vidé (data/rows après db:appliquer-edition)
+  // les règles livrées : le journal y a été rejoué puis vidé (une livraison qui contient déjà les modifications)
   const livree = new DatabaseSync(regles());
   livree.exec('BEGIN');
   chargerJournal(livree, journal);
@@ -207,7 +194,7 @@ test('journal rejoué sur des règles qui le contiennent déjà : deux lots sur 
 test('rejouer : une insertion dont le parent a disparu des règles rompt une clé étrangère : conflit', () => {
   const { chemin } = vivante();
   lot(chemin, 'L1', (w) =>
-    w.inserer('metier_bonus', { metier_id: FORGERON.id, rang: 9, option: 1, texte: 'X', valeur: null, unite: null, cible: null, cible_cle: null, origine: 'docs_typees', source_ref: 'Site de dev' }));
+    w.inserer('metier_bonus', { metier_id: FORGERON.id, rang: 9, option: 1, texte: 'X', valeur: null, unite: null, origine: 'docs_typees', source_ref: 'Site de dev' }));
   const db = new DatabaseSync(chemin);
   db.exec('PRAGMA foreign_keys = OFF');
   db.exec('BEGIN');
@@ -221,7 +208,7 @@ test('rejouer : une insertion dont le parent a disparu des règles rompt une cl�
 
 test('rejouer : une ligne créée puis supprimée par le journal mais que les règles ont déjà (livrée) n’est pas « fantôme » : la référence des règles rompue par sa suppression est un conflit', () => {
   const { chemin } = vivante();
-  const PAGE = { id: 'lore/essai-journal-livree', type: 'lore', slug: 'essai-journal-livree', titre: 'Essai journal livrée', titre_cle: 'essai-journal-livree', resume: null, donnees: null, corps_md: 'Texte.', statut: 'draft', origine: 'docs', source_ref: null };
+  const PAGE = { id: 'lore/essai-journal-livree', type: 'lore', slug: 'essai-journal-livree', titre: 'Essai journal livrée', titre_cle: 'essai-journal-livree', resume: null, corps_md: 'Texte.', statut: 'draft', origine: 'docs', source_ref: null };
   lot(chemin, 'L1', (w) => w.inserer('page', PAGE));
   lot(chemin, 'L2', (w) => w.supprimer('page', { id: PAGE.id }), '2026-10-10T12:01:00Z');
   const source = new DatabaseSync(chemin, { readOnly: true });

@@ -1,15 +1,10 @@
 /* Le compte du visiteur (src/scripts/compte.mjs ; R310) : à droite de l'en-tête (avatar rond et nom, ou « Connexion via Discord »), et les pages /profil/ et
    /connexion/. Jetons du thème seulement (skill ui-couleurs-theme). */
 .site-compte {
-  --largeur-compte: 18rem; /* ce que la zone prend à droite de la colonne : l'avatar et le nom, ou « Connexion via Discord » et le petit bouton */
-  position: absolute;
-  top: 50%;
-  /* dans la marge à droite de la colonne (la place qui reste à droite de l'en-tête, une fois le menu latéral ôté) quand elle la loge, sinon au bord de l'écran */
-  right: max(0.75rem, calc((100% - var(--menu-courante, 0px) - var(--max)) / 2 - var(--largeur-compte) - 0.75rem));
-  /* rapproché des rubriques (R323) : la zone s'étend jusqu'au bord de la colonne (0,75 rem d'air), dans la limite de sa largeur, et son contenu s'y range à gauche : l'avatar
-     suit la colonne au lieu d'être repoussé au bout de la zone. Marge plus étroite que la zone : elle prend ce que la marge offre, jamais sur la colonne. */
-  min-width: clamp(0px, calc((100% - var(--menu-courante, 0px) - var(--max)) / 2 - 1.5rem), var(--largeur-compte));
-  transform: translateY(-50%);
+  /* dans le flux de l'en-tête (maquette F, accord du propriétaire du 2026-12-14 : la maquette gagne), contre le bord droit ; le panneau du menu, lui, se place sous la zone */
+  position: relative;
+  margin-left: auto;
+  align-self: center;
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -22,15 +17,19 @@
 .site-compte__avatar { flex: none; width: 2rem; height: 2rem; border-radius: 50%; object-fit: cover; background: var(--border); }
 .site-compte__avatar--vide { display: inline-grid; place-items: center; color: var(--text); text-transform: uppercase; }
 .site-compte__nom { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* le bouton de connexion (menu, profil, connexion) : la couleur et le symbole officiels de Discord, les mêmes dans les deux thèmes (demande du propriétaire du
-   2026-11-27 : « Le bouton "Connexion avec Discord" devrait reprendre exactement le logo et la couleur de discord officiel ») */
+/* le bouton de connexion (menu, profil, connexion) : un bouton de bronze secondaire (maquette F, accord du propriétaire du 2026-12-14 : « Tout ce qui est en contradiction avec
+   le site, et la maquette soit se faire comme la maquette. »), qui cède la couleur officielle de Discord demandée le 2026-11-27 (« Le bouton "Connexion avec Discord" devrait reprendre
+   exactement le logo et la couleur de discord officiel ») ; le symbole officiel, lui, reste (masque ci-dessous) */
 .site-compte__connexion, .bouton-connexion {
   display: inline-block;
-  padding: 0.4rem 0.9rem;
+  padding: 0.5rem 1rem;
+  min-height: 2.5rem;
+  box-sizing: border-box;
   border-radius: var(--radius);
-  border: 1px solid var(--discord);
-  background: var(--discord);
-  color: var(--texte-sur-fonce);
+  border: 1px solid var(--filet-fort);
+  background: linear-gradient(var(--surface-2), var(--surface));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 10%, transparent);
+  color: var(--text);
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
@@ -51,12 +50,8 @@
 .profil__infos dd { margin: 0; font-weight: 600; }
 .profil__erreur, .connexion__erreur { color: var(--danger); font-weight: 600; }
 .connexion__erreur { padding: 0.6rem 0.9rem; border: 1px solid var(--danger); border-radius: var(--radius); }
-/* Le compte ne fait JAMAIS passer le menu à la ligne (R317 (3)). Les rubriques restent alignées sur le texte de la page (la colonne centrée dans la place qui reste à
-   droite du menu latéral : styles/global/menu-site.css) ; c'est la zone du compte, hors du flux, qui déborde à droite : dans la marge à droite de la colonne quand elle la loge, sinon au
-   bord de l'écran (`right`, calculé sur `--menu-courante`, la largeur du menu latéral), son contenu rangé contre la colonne (`min-width`, R323). Seuils (mesurés au rendu avec le menu ouvert, le pire cas) :
-   - 76rem et plus : l'avatar et le nom (tronqué à 10rem), ou « Connexion via Discord » ; la zone ne rencontre pas les rubriques ;
-   - de 60rem à 76rem : seul l'avatar, ou l'icône Discord, avec le petit bouton ; le nom et le libellé restent dans la page, masqués à l'œil seulement (accessibles) ;
-   - sous 60rem : le menu des rubriques passe sous le logo, le compte reste en haut à droite de la ligne du logo (et du bouton du tiroir). Aucun défilement horizontal. */
+/* Le compte reste dans la ligne du logo, à droite, et ne fait jamais passer le menu à la ligne (R317 (3)). Sous 54 rem (l'écran étroit de la maquette), seul l'avatar, ou l'icône
+   Discord, reste visible ; le nom et le libellé sont masqués à l'œil seulement (accessibles). Aucun défilement horizontal. */
 .site-compte__nom { max-width: 10rem; }
 /* le symbole, à gauche du libellé : un élément dans le menu (scripts/compte.mjs), un pseudo-élément sur les pages /connexion/ et /profil/ */
 .bouton-connexion::before { content: ""; }
@@ -106,7 +101,7 @@
 .site-compte__niveau { display: block; box-sizing: border-box; width: 100%; margin-top: 0.2rem; padding: 0.25rem 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; }
 .site-compte__vue { flex: none; padding: 0 0.35rem; border: 1px solid var(--accent); border-radius: var(--radius); color: var(--accent); font-size: 0.7rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
 .site-compte__erreur { margin: 0 0 0.5rem; color: var(--danger); font-weight: 600; }
-@media (max-width: 75.99rem) {
+@media (max-width: 53.75rem) {
   .site-compte__nom, .site-compte__libelle {
     position: absolute;
     width: 1px;
@@ -118,15 +113,9 @@
   .site-compte__connexion { padding: 0.4rem 0.55rem; }
   .site-compte__icone { margin-right: 0; width: 1.5em; height: 1.5em; vertical-align: -0.4em; }
 }
-@media (max-width: 75.99rem) {
-  .site-compte { --largeur-compte: 6rem; }
-}
 @media (max-width: 56rem) {
   .site-compte__petit { width: 2.75rem; height: 2.75rem; }
   .site-compte__lien { min-height: 2.75rem; }
   .site-compte__entree, .site-compte__panneau .nav-soon { min-height: 2.75rem; display: flex; align-items: center; gap: 0.3em; }
-}
-@media (max-width: 60rem) {
-  .site-compte { position: relative; top: auto; right: auto; transform: none; grid-column: 3; grid-row: 1; justify-self: end; align-self: center; }
 }
 @media print { .site-compte { display: none !important; } }

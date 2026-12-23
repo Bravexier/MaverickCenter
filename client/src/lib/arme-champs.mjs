@@ -1,5 +1,5 @@
 // Champs de l'onglet « Armes » du classeur « Ressources et Craft » et ce que la base en tire (tables arme, arme_degats, arme_prerequis,
-// materiau_arme, amelioration_equipement, amelioration_total) : les découpages de l'importeur, réécrits ici pour l'édition depuis le site de dev
+// materiau_arme, amelioration_equipement ; le total se calcule des niveaux : R380) : les découpages de l'importeur, réécrits ici pour l'édition depuis le site de dev
 // (client/serveur/edition.mjs) et pour la page Armes (/ressources/armes/) (demande du propriétaire : un tableau par famille, les colonnes
 // Dégâts, Type de dégâts, Solidité, Effets supplémentaires et Origine tirées de l'effet). Un test les rejoue sur toutes les armes, tous les
 // matériaux et toutes les améliorations d'arme de la base : ils doivent redonner exactement les colonnes typées et les tables de détail en place
@@ -16,7 +16,7 @@
 // en gras dans le tableau) ; une virgule dans une balise ne coupe pas la clause.
 // Fonctions pures, sans dépendance (sauf text.mjs, mots-cles-balises.mjs et composants-champs.mjs, pour la lecture d'un prix) : partagées par le
 // service, les gabarits et le rendu du mode modification (lib/edition-rendu.mjs).
-import { montantEcrit, prixEnRf } from './composants-champs.mjs';
+import { montantEcrit, prixEnRf, totalDeCoutMateriel } from './composants-champs.mjs';
 import { texteSansBalises } from './mots-cles-balises.mjs';
 import { normalize } from './text.mjs';
 
@@ -241,10 +241,12 @@ export function analyserEffetDArme(effet, caracteristiques = CARACTERISTIQUES) {
   };
 }
 
-/** Le dé de l'arme et sa provenance : celui de l'effet (« D8 au lieu du D10 », « tape dans le D6 »), sinon celui de son type ; null pour le Pugilat. */
+/**
+ * Le dé PROPRE de l'arme (migration 0174, R366 : un fait, un endroit) : celui que son effet écrit (« D8 au lieu du D10 », « tape dans le D6 ») quand il diffère de
+ * celui de son type ; NULL sinon, l'arme prend alors celui du type (dé effectif : `COALESCE(arme.de, arme_type.de)`, vue `v_arme`). Le nombre de faces se tire de « D10 ».
+ */
 function deDeLArme(deDeLEffet, deDuType) {
-  const de = deDeLEffet ?? deDuType ?? null;
-  return { de, de_faces: de ? Number(de.slice(1)) : null, de_source: deDeLEffet ? 'effet' : de ? 'type' : null };
+  return { de: deDeLEffet && deDeLEffet !== deDuType ? deDeLEffet : null };
 }
 
 /**
@@ -285,7 +287,7 @@ export const porteeDeLArme = (arme) =>
 
 /**
  * Les crans propres d'une arme (décision R194), bruts, sans plancher : « 1 seul cran » de son effet (`solidite_fixee`), sinon la base de l'onglet
- * (`constante_equipement` « arme.solidite_base », 2) corrigée de « ±N cran » (`solidite_delta`).
+ * (`regle_constante` « arme.solidite_base », 2) corrigée de « ±N cran » (`solidite_delta`).
  */
 export const cransPropresDeLArme = (arme, base) => arme.solidite_fixee ?? base + (arme.solidite_delta ?? 0);
 
@@ -318,9 +320,9 @@ export const durabiliteDeLArme = (arme, base) => Math.max(1, cransPropresDeLArme
 export const prixEnRo = (prixBrut) => montantEcrit(prixBrut, 'RO');
 
 /**
- * materiau_arme.prix_rf, comme l'importeur : RO × 100 ; le RF seul s'il est le seul écrit ; null quand RF et RO sont écrits et se contredisent. La même
- * lecture que le prix de la ressource (lib/composants-champs.mjs#prixEnRf, séparateur des milliers compris) : la ressource est la source unique du prix
- * d'un matériau (décision R62), que le service recopie dans materiau_arme quand il change (serveur/edition-composants.mjs, RESSOURCE.deriver).
+ * ressource.prix_rf d'un matériau, comme l'importeur : RO × 100 ; le RF seul s'il est le seul écrit ; null quand RF et RO sont écrits et se contredisent
+ * (lib/composants-champs.mjs#prixEnRf, séparateur des milliers compris) : la ressource est la source unique du prix d'un matériau (décisions R62, R366 ; migration
+ * 0172 : materiau_arme ne le recopie plus).
  */
 export { prixEnRf };
 
@@ -357,9 +359,9 @@ export function analyserEffetDAmelioration(effetBrut) {
   return { bonus_degats: degats ? Number(degats[1]) : null, bonus_cran: cran ? Number(cran[1]) : null };
 }
 
-/** La ligne « TOTAL » du tableau des améliorations d'arme, refaite depuis les niveaux : « 5 matériaux + 1520 RO ». */
+/** La ligne « TOTAL » du tableau des améliorations d'arme, refaite depuis les niveaux : « 1 520 RO + 5 matériaux » (écriture unique, prix d'abord : R397). */
 export function totalDesAmeliorations(niveaux) {
   const ro = niveaux.reduce((s, n) => s + (n.cout_ro ?? 0), 0);
   const mat = niveaux.reduce((s, n) => s + (n.cout_materiaux ?? 0), 0);
-  return `${mat} matériau${mat > 1 ? 'x' : ''} + ${ro} RO`;
+  return totalDeCoutMateriel(ro, mat);
 }

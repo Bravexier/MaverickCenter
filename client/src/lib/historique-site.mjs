@@ -1,6 +1,5 @@
-// Ce que le site de dev a changé dans les règles (table historique_modification, section 15 de data/schema.sql ; docs/serveur.md, « Mise à jour »).
-// Le propriétaire a fait du site la source des données qu'il modifie : une modification rapatriée dans data/rows (bouton « Effectuer la mise à jour »,
-// scripts/mise-a-jour-regles.mjs, ou à la main, scripts/db-appliquer-edition.mjs) y est gardée, ligne par ligne, avec ses valeurs avant et après.
+// Ce que le site de dev a changé dans les règles (tables historique_lot et historique_modification, section 15 de data/schema.sql ; docs/serveur.md, « Mise à jour »).
+// Le propriétaire a fait du site la source des données qu'il modifie : une modification livrée par « Effectuer la mise à jour » (le paquet, serveur/paquet.mjs) y est gardée, ligne par ligne, avec ses valeurs avant et après.
 // Les tests et contrôles qui vérifient l'IMPORT (effectif d'une table, texte cité d'une cellule, fidélité d'une page à son onglet) lisent ici l'état
 // d'avant toute édition du site (« pin d'import ») ; l'état courant, libre, se contrôle par des invariants de cohérence.
 //
@@ -27,15 +26,40 @@
 // De même, un recalcul (« Tout recalculer », nature `code`, serveur/edition-lots.mjs#lotDuRecalcul) refait les colonnes dérivées des pages depuis les
 // tables du moment, qui portent les modifications du site : sa trace en porte aussi (ex. du 2026-12-04 : les 38 pages refaites après les lots de
 // l'Omnittant, dont les races qui nommaient encore l'Archimage), elle est défaite comme le site (`effetDAnnulation`). Une page qu'un changement de code
-// seul a refaite revient alors au rendu d'avant le recalcul.
+// seul a refaite revient alors au rendu d'avant le recalcul. Il en va de même du corps d'une page (`corps_md` seul) que réécrit un lot `source` qui change aussi
+// des lignes de table (2026-12-17, « Armes de base » : le corps de ressources/armes, refait sans le fil de QA6 que le site avait retiré, R91).
 //
 // Clé d'une ligne : l'objet des colonnes de clé primaire, dans l'ordre de la clé (comme cleDe de serveur/edition-journal.mjs, qui écrit le journal,
 // et comme `cle` des registres des migrations 0005 et 0006). Ordre de lecture : (fait_le, lot_id, rang).
 // Sans dépendance (ni node:, ni Astro) : le module reçoit une base node:sqlite ouverte. Utilisé par les tests, par scripts/db-check.mjs et par lib/fiche-regles.mjs (valeursDAvant).
 
+import { ligneDAujourdhui as ligneDAvant0154 } from './lignes-d-avant-0154.mjs';
+import { ecritureDAvant0163 } from './lignes-d-avant-0163.mjs';
+import { ecritureDAvant0178 } from './lignes-d-avant-0178.mjs';
+import { estUneLigneDAvant0167 } from './lignes-d-avant-0167.mjs';
+import { ligneDEspeceDAujourdhui } from './lignes-d-avant-0170.mjs';
+import { CLES_DE_LOT, cleDeLotDe } from './lignes-d-avant-0168.mjs';
+import { COLONNES_DE_CONTENU_RETIREES } from './tables-de-la-base.mjs';
+
 const structures = new WeakMap(); // db -> Map(table -> { colonnes, cle } | null)
 
 /** Colonnes et clé primaire d'une table (null pour une table absente de la base : une table renommée ou supprimée depuis). */
+/**
+ * Une ligne d'une trace à la forme d'aujourd'hui : la clé d'avant les migrations 0153 et 0154 traduite (lib/lignes-d-avant-0154.mjs), puis les colonnes que
+ * la base n'a plus (COLONNES_DE_CONTENU_RETIREES : `amelioration_equipement.page_id`, 0155…) ôtées : une trace d'avant les citait, rien ne les remet.
+ */
+function ligneDAujourdhui(db, table, ligne) {
+  const l0 = ligneDAvant0154(table, ligne);
+  // 0170 : le type et l'alignement écrits d'une espèce (type_brut, alignement_brut) d'une trace d'avant se lisent sur type_id, type_ecriture, alignement_id, alignement_ecriture
+  const l = table === 'monstre_espece' ? ligneDEspeceDAujourdhui(db, l0) : l0;
+  const retirees = COLONNES_DE_CONTENU_RETIREES[table];
+  if (!retirees || l === null || typeof l !== 'object' || Array.isArray(l)) return l;
+  const colonnes = structureDe(db, table)?.colonnes;
+  if (!colonnes) return l;
+  const sortie = Object.fromEntries(Object.entries(l).filter(([c]) => !retirees.includes(c) || colonnes.includes(c)));
+  return Object.keys(sortie).length === Object.keys(l).length ? l : sortie;
+}
+
 function structureDe(db, table) {
   let parBase = structures.get(db);
   if (!parBase) structures.set(db, (parBase = new Map()));
@@ -45,7 +69,8 @@ function structureDe(db, table) {
     const lignes = db.prepare(`PRAGMA table_info("${table}")`).all();
     if (lignes.length) {
       const cle = lignes.filter((c) => c.pk).sort((a, b) => a.pk - b.pk).map((c) => c.name);
-      s = { colonnes: lignes.map((c) => c.name), cle: cle.length ? cle : lignes.map((c) => c.name) };
+      const colonnes = lignes.map((c) => c.name);
+      s = { colonnes, cle: cleDeLotDe(table, cle.length ? cle : colonnes, colonnes) }; // 0168 : classe_objet_depart se cite par (classe_id, rang, option)
     }
   }
   parBase.set(table, s);
@@ -54,14 +79,34 @@ function structureDe(db, table) {
 
 /** La clé d'une ligne (ou d'un objet qui contient au moins ses colonnes de clé), colonnes dans l'ordre de la clé primaire. */
 export function cleDeLigne(db, table, ligne) {
+  ligne = ligneDAvant0154(table, ligne); // une trace d'avant les migrations 0153 et 0154 cite la clé d'alors : traduite (lib/lignes-d-avant-0154.mjs)
   const s = structureDe(db, table);
+  // une part de maîtrise d'arme d'avant la 0167 : sa clé (source_id, rang) ne se traduit pas en `id` (attribué par le service) ; la trace la garde, nommant sa source
+  if (table === 'maitrise_arme_part' && s && !s.colonnes.includes('source_id') && estUneLigneDAvant0167(table, ligne)) return { source_id: ligne.source_id, rang: ligne.rang };
   if (!s) return Object.fromEntries(Object.keys(ligne).sort().map((c) => [c, ligne[c]]));
+  // 0168 : une table dont la clé de lot n'est pas la clé primaire (lignes-d-avant-0168.mjs, `classe_objet_depart`) peut être citée par sa clé primaire `id`
+  // (lecteur qui ne connaît que la clé primaire : tools/sources/rapprocher.mjs#cleDe) : la ligne actuelle donne alors les colonnes de la clé de lot
+  if (s.cle.some((c) => ligne[c] === undefined) && ligne.id !== undefined && s.colonnes.includes('id')) {
+    const actuelle = db.prepare(`SELECT * FROM "${table}" WHERE id = ?`).get(ligne.id);
+    if (actuelle) ligne = { ...actuelle, ...ligne };
+  }
   const objet = {};
   for (const c of s.cle) {
     if (ligne[c] === undefined) throw new Error(`${table} : clé incomplète (${c} manque)`);
     objet[c] = ligne[c];
   }
   return objet;
+}
+
+/**
+ * La clé de la ligne d'une trace (historique ou journal). 0168 : une trace qui cite une ligne de `classe_objet_depart` par son `id` (ligne supprimée depuis :
+ * plus rien à relire dans la base) prend les colonnes de sa clé de lot dans sa propre ligne (`avant` ou `apres`).
+ */
+function cleDeTrace(db, m) {
+  const citee = JSON.parse(m.cle);
+  if (!CLES_DE_LOT[m.table_nom] || citee.id === undefined) return cleDeLigne(db, m.table_nom, citee);
+  const lue = (t) => (t === null || t === undefined ? {} : JSON.parse(t));
+  return cleDeLigne(db, m.table_nom, { ...lue(m.apres), ...lue(m.avant), ...citee });
 }
 
 /** Le texte JSON de la clé : la même ligne donne toujours le même texte. */
@@ -81,6 +126,9 @@ const estAnnulationDe = (resume, titre) => {
 
 /** `resume` est le titre d'un lot de recalcul (serveur/edition-lots.mjs#titreDuRecalcul). */
 const estUnRecalcul = (resume) => resume.startsWith('Recalcul après un changement de code');
+
+/** Une trace qui ne réécrit que le corps d'une page (colonne dérivée de sa table) : `corps_md` seul, avant et après. */
+const estUnCorpsRecalcule = (t) => t.table === 'page' && t.operation === 'modifier' && [t.avant, t.apres].every((v) => v && Object.keys(v).join() === 'corps_md');
 
 /**
  * Marque `effetDAnnulation` sur les traces d'une annulation (hors saisie et décision) dont la ligne n'a pas été écrite par le dernier lot annulé de ce titre,
@@ -102,6 +150,8 @@ function marquerLesEffetsDAnnulation(traces) {
         for (const t of lot.traces) if (!ecrites.has(`${t.table} ${t.texte}`)) t.effetDAnnulation = true;
       }
     }
+    // un lot source qui change des lignes de table refait aussi le corps des pages typées (colonne dérivée, `corps_md` seule) depuis les tables du moment, qui portent le site
+    if (lot.nature === 'source' && !estUnRecalcul(lot.resume) && lot.traces.some((t) => t.table !== 'page')) for (const t of lot.traces) if (estUnCorpsRecalcule(t)) t.effetDAnnulation = true;
     precedents.push(lot);
   }
 }
@@ -116,16 +166,22 @@ function marquerLesEffetsDAnnulation(traces) {
 export function lireHistorique(db, { natures = NATURES_DEFAITES } = {}) {
   const existe = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'historique_modification'").get();
   if (!existe) return [];
-  const avecNature = db.prepare('PRAGMA table_info("historique_modification")').all().some((c) => c.name === 'nature');
-  const colonnes = avecNature ? 'nature, decision' : "'saisie' AS nature, NULL AS decision";
+  // l'en-tête d'un lot vit dans historique_lot (0180) ; une base d'avant (colonnes recopiées sur chaque ligne) se lit encore, sans la nature avant la 0127
+  const avecLot = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'historique_lot'").get();
+  const sansNature = !avecLot && !db.prepare('PRAGMA table_info("historique_modification")').all().some((c) => c.name === 'nature');
+  const colonnes = sansNature ? "'saisie' AS nature, NULL AS decision" : avecLot ? 'l.nature, l.decision' : 'h.nature, h.decision';
+  const enTete = avecLot ? 'l.fait_le, l.resume, l.version' : 'h.fait_le, h.resume, h.version';
+  const jointure = avecLot ? 'JOIN historique_lot l ON l.lot_id = h.lot_id' : '';
   const traces = db
-    .prepare(`SELECT lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres, ${colonnes} FROM historique_modification ORDER BY fait_le, lot_id, rang`)
+    .prepare(`SELECT h.lot_id, h.rang, ${enTete}, h.table_nom, h.cle, h.operation, h.avant, h.apres, ${colonnes} FROM historique_modification h ${jointure} ORDER BY ${avecLot ? 'l' : 'h'}.fait_le, h.lot_id, h.rang`)
     .all()
+    .map(ecritureDAvant0178) // une trace d'avant la 0178 sur une lecture archivée du Mode Hyper : lue sur mode_hyper_lecture (lib/lignes-d-avant-0178.mjs)
+    .map(ecritureDAvant0163) // une trace d'avant la 0163 sur race_onglet ou race_magie_onglet : lue sur race, race_magie.rang_onglet (lib/lignes-d-avant-0163.mjs)
     .map((m) => {
-      const cle = cleDeLigne(db, m.table_nom, JSON.parse(m.cle));
+      const cle = cleDeTrace(db, m);
       return {
         lot: m.lot_id, rang: m.rang, faitLe: m.fait_le, resume: m.resume, version: m.version ?? null, table: m.table_nom, nature: m.nature, decision: m.decision ?? null,
-        cle, texte: JSON.stringify(cle), operation: m.operation, avant: lireJson(m.avant), apres: lireJson(m.apres),
+        cle, texte: JSON.stringify(cle), operation: m.operation, avant: ligneDAujourdhui(db, m.table_nom, lireJson(m.avant)), apres: ligneDAujourdhui(db, m.table_nom, lireJson(m.apres)),
       };
     });
   marquerLesEffetsDAnnulation(traces);
@@ -133,9 +189,9 @@ export function lireHistorique(db, { natures = NATURES_DEFAITES } = {}) {
 }
 
 /**
- * Les modifications du journal de la base vivante (table `modification`, section 14 de data/schema.sql) pas encore rapatriées dans data/rows
+ * Les modifications du journal de la base vivante (table `modification`, section 14 de data/schema.sql) pas encore livrées
  * (`etat` 'en_attente' : ni intégrées, donc absentes de historique_modification, ni en conflit, donc appliquées), dans l'ordre (fait_le du lot, lot,
- * rang), sous la forme de lireHistorique ; [] pour une base sans journal (data/rows le garde vide).
+ * rang), sous la forme de lireHistorique ; [] pour une base sans journal.
  */
 function lireJournalEnAttente(db) {
   const existe = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'modification'").get();
@@ -144,15 +200,17 @@ function lireJournalEnAttente(db) {
     .prepare(`SELECT m.lot_id, m.rang, l.fait_le, m.table_nom, m.cle, m.operation, m.avant, m.apres FROM modification m JOIN modification_lot l ON l.id = m.lot_id
               WHERE m.etat = 'en_attente' ORDER BY l.fait_le, m.lot_id, m.rang`)
     .all()
+    .map(ecritureDAvant0178)
+    .map(ecritureDAvant0163)
     .map((m) => {
-      const cle = cleDeLigne(db, m.table_nom, JSON.parse(m.cle));
-      return { lot: m.lot_id, rang: m.rang, faitLe: m.fait_le, table: m.table_nom, cle, texte: JSON.stringify(cle), operation: m.operation, avant: lireJson(m.avant), apres: lireJson(m.apres) };
+      const cle = cleDeTrace(db, m);
+      return { lot: m.lot_id, rang: m.rang, faitLe: m.fait_le, table: m.table_nom, cle, texte: JSON.stringify(cle), operation: m.operation, avant: ligneDAujourdhui(db, m.table_nom, lireJson(m.avant)), apres: ligneDAujourdhui(db, m.table_nom, lireJson(m.apres)) };
     });
 }
 
 /**
  * Les valeurs qu'une colonne a portées avant sa valeur actuelle, ligne par ligne, d'après historique_modification puis le journal de la base vivante pas
- * encore rapatrié (lireJournalEnAttente : le site de dev lui-même) : Map(texte de la clé (texteDeCle) → [valeurs, de la plus ancienne à la plus
+ * encore livré (lireJournalEnAttente : le site de dev lui-même) : Map(texte de la clé (texteDeCle) → [valeurs, de la plus ancienne à la plus
  * récente]), sans doublon, sans null, sans la dernière valeur écrite (l'actuelle). Une ligne que le site n'a jamais renommée n'y est pas. Pour retrouver
  * une ligne par un nom qu'elle a porté : une fiche écrite avant un renommage sur le site de dev (lib/fiche-regles.mjs, `noms_d_avant` ;
  * lib/fiche-tableur-import.mjs). L'identifiant, figé, ne change jamais ; seul le nom se cherche ainsi.
@@ -318,7 +376,7 @@ export function historiqueSite(db) {
   return {
     /** Toutes les modifications, dans l'ordre. */
     entrees,
-    /** Aucune modification rapatriée. */
+    /** Aucune modification livrée. */
     vide: entrees.length === 0,
     operations,
     /** Les tables que le site a touchées. */

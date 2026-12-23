@@ -17,10 +17,10 @@
   --mag: var(--chrono);
 }
 .chrono[class*='couleur-evenement-'] { --chrono: var(--couleur); --chrono-sur: var(--couleur-texte); }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .chrono { --chrono-texte: color-mix(in srgb, var(--chrono) 45%, #fff); }
 }
-:root[data-theme="dark"] .chrono { --chrono-texte: color-mix(in srgb, var(--chrono) 45%, #fff); }
+@media screen { :root[data-theme="dark"] .chrono { --chrono-texte: color-mix(in srgb, var(--chrono) 45%, #fff); } }
 
 /* Toute la largeur de l'écran : la frise sur le quart gauche, la page sur les trois quarts à droite (demande du propriétaire), la place des chevrons
    au bord droit. */
@@ -108,10 +108,10 @@ html.js .frise__filtre:not([hidden]) { display: flex; align-items: center; gap: 
   --y: 1.1rem;
 }
 .frise__evenement[class*='couleur-evenement-'] { --c: var(--couleur); }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .frise__evenement { --vif: 42%; --texte: color-mix(in srgb, var(--c) 45%, #fff); }
 }
-:root[data-theme="dark"] .frise__evenement { --vif: 42%; --texte: color-mix(in srgb, var(--c) 45%, #fff); }
+@media screen { :root[data-theme="dark"] .frise__evenement { --vif: 42%; --texte: color-mix(in srgb, var(--c) 45%, #fff); } }
 
 .frise__lien {
   display: grid;
@@ -399,7 +399,7 @@ html.frise-ouverte .chrono-page { view-transition-name: none; }
   .chrono-page { margin-top: 0; }
 
   /* La frise en grand (/chronologie/ et le tiroir) : des lignes d'au moins 44 px à toucher, le point au milieu de la première ligne du titre. */
-  .frise { --date: 4.6rem; --barre: 1.75rem; }
+  .frise { --date: 5.4rem; --barre: 1.75rem; }
   .frise__evenement { --y: 1.32rem; }
   .frise__lien { min-height: 2.75rem; }
   .frise__date { padding-block: 0.8rem 0.7rem; }

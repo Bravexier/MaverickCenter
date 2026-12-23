@@ -13,12 +13,13 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { codesDesModules } from './aide-scripts-publics.mjs';
 import { fileURLToPath } from 'node:url';
 import { classeDeLaPage } from '../src/lib/couleur-de-la-page.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { chargerVocabulaire } from '../src/lib/mots-cles-db.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
-import { morceauxDuChapitre } from '../src/lib/guide.mjs';
+import { BLOCS, morceauxDuChapitre } from '../src/lib/guide.mjs';
 import { decouperCorps } from '../src/lib/markdown-edition.mjs';
 import { classeDePartie, cssDesFamilles } from '../src/lib/palette-css.mjs';
 import {
@@ -28,6 +29,7 @@ import {
 import { chargerPlanDesRegles } from '../src/lib/plan-des-regles-db.mjs';
 import { cheminDePage } from '../src/lib/metiers.mjs';
 import { chargerModeHyper } from '../src/lib/guide-db.mjs';
+import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
 import { chargerFilRouge } from '../src/lib/guide-fil-rouge.mjs';
 import { baseDImport, texteDImport } from './aide-base-d-import.mjs';
 import { htmlParLignes, premiersMotsAffiches, texteAffiche } from './aide-texte-affiche.mjs';
@@ -46,7 +48,7 @@ const sansStyles = (main) => main.replace(/<style[\s\S]*?<\/style>|<script[\s\S]
  * flèches gauche et droite du clavier (motif « tabs » de l'ARIA), ce que les contrôles « plus de livre » (flèches, glissement) et « aucun script de page
  * importé » ne visent pas.
  */
-const sansLeScriptDesOnglets = (html) => html.replace(/<script type="module">(?:(?!<\/script>)[\s\S])*onglets:brancher[\s\S]*?<\/script>/g, '');
+const sansLeScriptDesOnglets = (html) => html.replace(/<script src="[^"]*\/js\/onglets-js\.js"><\/script>/g, '').replace(/<script type="module"(?: src="([^"]+)")?>((?:(?!<\/script>)[\s\S])*)<\/script>/g, (m, src, code) => ((src ? readFileSync(join(dist, src.replace(/^\/+/, '')), 'utf8') : code).includes('onglets:brancher') ? '' : m));
 const db = ouvrirBase({ sansExemples: false });
 installerLePlan(chargerPlanDesRegles(db));
 const pagesConstruites = db.prepare("SELECT id, titre, resume, corps_md, statut FROM page WHERE type = 'guide'").all()
@@ -116,7 +118,7 @@ test('le fil d’Ariane : Découvrir, l’onglet de la page, Guide du MJ ; la co
   assert.equal(fil('decouvrir'), '<a href="/">Accueil</a> › <a href="/decouvrir/" aria-current="page">Découvrir</a>');
   assert.equal(fil('decouvrir/l-univers'), '<a href="/">Accueil</a> › <a href="/decouvrir/">Découvrir</a>');
   // R184 : « Accueil › <onglet> », l'onglet de la page dans le plan de la base
-  assert.equal(fil('regles/creer-son-personnage'), '<a href="/">Accueil</a> › <a href="/regles/fiche-de-personnage/">Fiche de personnage</a>');
+  assert.equal(fil('regles/creer-son-personnage'), filDeLOnglet('guide/creer-son-personnage'));
   // une page du menu d'un onglet : l'onglet où la base la range (le site de dev la déplace)
   // (les deux dernières ne sont pas protégées : le site de dev peut les supprimer, entrée de menu comprise ; ce cas se vérifie, puis la page passe)
   for (const id of ['guide/premiers-sorts', 'guide/meteo', 'guide/les-degats', 'guide/les-pieges']) {
@@ -129,7 +131,9 @@ test('le fil d’Ariane : Découvrir, l’onglet de la page, Guide du MJ ; la co
   // le titre d'un onglet se modifie sur le site de dev (R319 (5)) : celui du plan de la base, jamais un texte figé
   const titreDeLOnglet = (id) => ongletsDesRegles().find((o) => o.id === id).titre;
   assert.equal(fil('regles/combats'), `<a href="/">Accueil</a> › <a href="/regles/combats/">${titreDeLOnglet('combats')}</a>`, '/regles/combats/ : le fil de sa page d’ouverture');
-  assert.equal(fil('regles'), `<a href="/">Accueil</a> › <a href="/regles/fiche-de-personnage/">${titreDeLOnglet('fiche-de-personnage')}</a>`, '/regles/ : le premier onglet');
+  // le premier onglet est celui du plan de la base (R385 : l'ordre des onglets se change sur le site de dev)
+  const premierOnglet = ongletsDesRegles()[0];
+  assert.equal(fil('regles'), `<a href="/">Accueil</a> › <a href="/${premierOnglet.chemin}">${echappe(premierOnglet.titre)}</a>`, '/regles/ : le premier onglet');
   assert.equal(fil('mj/campagne-ou-scenario-one-shot'), '<a href="/">Accueil</a> › <a href="/mj/">Guide du MJ</a>');
   const vocabulaire = chargerVocabulaire(db);
   for (const p of pagesConstruites) {
@@ -153,7 +157,9 @@ test('le fil d’Ariane : Découvrir, l’onglet de la page, Guide du MJ ; la co
       assert.ok(main.includes(`<div class="guide-reference guide-reference--couleur ${classe}">`), p.id);
       assert.equal(main.split(feuille).length - 1, 1, `${p.id} : la feuille des parties, une fois`);
     } else {
-      assert.match(main, /<div class="guide-reference">/, p.id);
+      // la page « Expérience et Niveau global » seule porte la classe du texte large (demande du propriétaire, 2026-11-13)
+      const large = p.id === 'guide/fiche-experience-niveau-global' ? ' guide-reference--large' : '';
+      assert.ok(main.includes(`<div class="guide-reference${large}">`), p.id);
       assert.doesNotMatch(main, /\.couleur-partie-[a-z-]+\{/, `${p.id} : sans la feuille des parties`);
     }
     assert.doesNotMatch(main, /--couleur-partie/, p.id);
@@ -215,7 +221,7 @@ const verifierLeMenuLateral = (chemin, page, rubrique, attendues) => {
   }
   // les sous-entrées se lisent sans JavaScript : dans le HTML construit, toutes ouvertes (le script du menu replie celles qui ne sont pas à ouvrir d'office)
   assert.match(menuDuSite(html), new RegExp(`<button type="button" class="menu-site__replier menu-site__replier--chevron" aria-expanded="true" aria-controls="menu-du-site-[a-z]+-${rubrique.id}"`), `${chemin} : le chevron de l’onglet`);
-  assert.doesNotMatch(sansLeScriptDesOnglets(main), /<script[^>]*\bsrc=|<script type="module"/, `${chemin} : aucun script de page importé (un script en ligne)`);
+  assert.doesNotMatch(sansLeScriptDesOnglets(main), /<script[^>]*\bsrc=|<script type="module"/, `${chemin} : aucun script de page importé (le script des onglets, un fichier de _astro/, est écarté)`);
   // l'entrée de l'onglet du menu latéral du site (R319), marquée sur chacune de ces pages, elle seule parmi les onglets (son libellé est le titre de l'onglet)
   const marquees = entreesDeLaListe(menuDuSite(html)).filter((e) => e.courant && e.href?.startsWith('/regles/') && ongletsDesRegles().some((o) => `/${o.chemin}` === e.href));
   assert.deepEqual(marquees.map((e) => e.href), [`/${rubrique.chemin}`], `${chemin} : l’entrée de l’onglet « ${rubrique.titre} » du menu du site, seule marquée`);
@@ -229,7 +235,8 @@ const verifierLeMenuLateral = (chemin, page, rubrique, attendues) => {
 // latéral sous le même modèle que la chronologie » ; réponses : « Comme la chronologie (Recommandé) », « Accent du site »)
 test('R184 : chaque onglet des Règles, à gauche le menu latéral de ses entrées dans l’ordre du plan (pages, lien Artisanat), à droite la page choisie ; /regles/<onglet>/ et /regles/ s’ouvrent sur la page d’ouverture', options, () => {
   const onglets = ongletsDesRegles();
-  assert.deepEqual(onglets.map((o) => o.id), ['fiche-de-personnage', 'mecaniques-generales', 'combats', 'exploration']);
+  // ni le nombre ni l'ordre des onglets ne sont figés (R385 : quatre onglets, puis six) : ceux du plan de la base
+  assert.ok(onglets.length > 0, 'le plan de la base a ses onglets');
   for (const onglet of onglets) {
     const entrees = entreesDuMenuLateral(onglet, pagesConstruites);
     const pages = entrees.filter((e) => e.id);
@@ -248,11 +255,11 @@ test('R184 : chaque onglet des Règles, à gauche le menu latéral de ses entré
     assert.deepEqual(marquee, [['page', onglet.id === 'fiche-de-personnage' ? null : onglet.titre]], `${onglet.chemin} : l’entrée du menu du site, la page elle-même (libellé : le titre de l’onglet, sauf la Fiche de personnage, au nom de l’arborescence)`);
     for (const p of pages) assert.doesNotMatch(lire(cheminDePage(p.id)).html, /rel="canonical"/, `${p.id} : à sa propre adresse, pas de canonique`);
   }
-  // /regles/ : le premier onglet, ouvert sur « Créer son personnage »
+  // /regles/ : le premier onglet du plan, ouvert sur sa page d'ouverture
   const regles = lire('regles').html;
-  assert.match(regles, /<link rel="canonical" href="\/regles\/creer-son-personnage\/">/);
-  assert.match(regles, /<title>Fiche de personnage — Maverick Center<\/title>/);
-  assert.deepEqual(entreesDeLaListe(menuDuSite(regles)).filter((e) => e.href === '/regles/fiche-de-personnage/').map((e) => e.courant), ['true'], 'R319 : l’entrée de l’onglet Fiche de personnage (au Jeu), marquée');
+  assert.match(regles, new RegExp(`<link rel="canonical" href="/${cheminDePage(onglets[0].ouverture)}">`));
+  assert.match(regles, new RegExp(`<title>${echappe(onglets[0].titre)} — Maverick Center</title>`));
+  assert.deepEqual(entreesDeLaListe(menuDuSite(regles)).filter((e) => e.href === `/${onglets[0].chemin}`).map((e) => e.courant), ['true'], 'R319 : l’entrée du premier onglet, marquée');
   // une entrée « bientôt » : aucune aujourd'hui (R184, bilan) ; son rendu (grisée, sans lien) est épinglé par test/livres.test.mjs et le composant
   for (const onglet of onglets) {
     const { liste } = menuLateral(lire(onglet.chemin.slice(0, -1)).html, onglet.id);
@@ -290,16 +297,55 @@ test('les tableaux viennent de la base : progression, postures, compétences, ma
   const feu = db.prepare("SELECT c.id, c.nom FROM magie m JOIN caracteristique c ON c.id = m.caracteristique_id WHERE m.id = 'magies/magie-du-feu'").get();
   assert.ok(lireBloc('magie-bonus').includes(`<span class="guide-carac couleur-caracteristique-${feu.id}">${echappe(feu.nom)}</span>`), `+1 en ${feu.nom} du Feu`);
   for (const html of [postures, competences]) assert.doesNotMatch(html, /class="guide-(?:posture|competences__groupe|carac)[^"]*" style=/, 'aucune couleur en style');
-  const attributs = lireBloc('fil-rouge-attributs');
-  assert.ok((attributs.match(/class="guide-fil-rouge__perso"/g) ?? []).length >= 4);
-  // la santé du guerrier orios, terme à terme (comme components/guide/GuideBloc.astro) : à l'import, 20 + 9 + 10 = 39 (test/aide-base-d-import.mjs) ; la
-  // page rend les valeurs de la base courante (le site de dev les modifie)
+  // les personnages d'exemple (R436, R437) : une carte chacun sur chaque bloc servi, ses valeurs celles de la base courante (lib/guide-fil-rouge.mjs) ;
+  // `fil-rouge-caracteristiques` arrive par un lot du site de dev : vérifié quand une page l'appelle
+  const fil = chargerFilRouge(db);
+  const servis = BLOCS.filter((b) => b.startsWith('fil-rouge') && pageDuBloc(b));
+  assert.ok(servis.length > 0, 'au moins un bloc d’exemple servi');
+  // la grille d'un bloc, à son rang parmi les blocs d'exemple de sa page : une page peut en appeler plusieurs
+  const comptes = {};
+  for (const bloc of servis) {
+    const rang = morceauxDuChapitre(pageDuBloc(bloc).corps_md).filter((m) => m.bloc?.startsWith('fil-rouge')).findIndex((m) => m.bloc === bloc);
+    comptes[bloc] = lireBloc(bloc).match(/<div class="guide-fil-rouge"[\s\S]*?<\/div>/g)?.[rang] ?? '';
+    assert.equal((comptes[bloc].match(/class="guide-fil-rouge__perso"/g) ?? []).length, fil.length, `${bloc} : une carte par personnage`);
+  }
+  // chaque valeur se cherche dans la carte de son personnage, avec sa ligne : la même chez un autre ne compte pas
+  const carte = (bloc, p) => comptes[bloc].split(/(?=<section )/).find((c) => c.slice(0, c.indexOf('>')).includes(`aria-label="${echappe(p.nom)}"`)) ?? '';
   const calcul = (termes, total) => `${termes.filter(([v], i) => i === 0 || v).map(([v, d]) => `${v ?? 0} ${d}`).join(' + ')} = ${total}`;
-  const santeDe = (p) => calcul([[p.race.sante, 'de la race'], [p.classe.sante, 'de la classe'], [p.magie?.sante, 'de la magie'], [p.ethnie?.sante, 'de l’ethnie']], p.attributs.sante);
-  const guerrierOrios = (base) => chargerFilRouge(base).find((p) => p.race.id === 'races/orios' && p.classe.id === 'classes/guerrier');
-  assert.equal(santeDe(guerrierOrios(baseDImport())), '20 de la race + 9 de la classe + 10 de la magie = 39', 'santé du guerrier orios, à l’import');
-  assert.ok(attributs.includes(echappe(santeDe(guerrierOrios(db)))), 'santé du guerrier orios');
-  assert.doesNotMatch(lireBloc('fil-rouge'), /<em>à préciser<\/em>/, 'les quatre magies innées sont connues');
+  for (const p of fil) {
+    for (const bloc of servis) assert.match(carte(bloc, p), new RegExp(`<h3 class="guide-fil-rouge__nom"[^>]*>${echappe(p.nom)}</h3>`), `${bloc} : ${p.id}`);
+    // sous le nom, la race et la classe ; une classe du même nom que la race se dit « classe … », jamais deux fois le même mot
+    for (const bloc of servis.filter((b) => b !== 'fil-rouge')) {
+      const rappel = carte(bloc, p).match(/<p class="guide-fil-rouge__rappel"[^>]*>([^<]*)<\/p>/)?.[1] ?? '';
+      assert.ok(rappel.includes(` · ${echappe(p.race.nom)}, `) && rappel.endsWith(echappe(p.classe.nom)), `${bloc} : ${p.id}, race et classe`);
+      assert.equal(rappel.endsWith(`, classe ${echappe(p.classe.nom)}`), p.classe.nom === p.race.nom, `${bloc} : ${p.id}, classe du nom de la race`);
+    }
+    if (comptes['fil-rouge-attributs']) {
+      for (const [libelle, cle] of [['Santé', 'sante'], ['Chakra', 'chakra'], ['Barrière', 'barriere']]) {
+        // la somme des termes affichés : une source oubliée (la magie acquise, l'ethnie) se verrait
+        const [, termes, total] = carte('fil-rouge-attributs', p).match(new RegExp(`<dt>${libelle}</dt>\\s*<dd>([^<]*) = (-?\\d+)</dd>`)) ?? [];
+        assert.deepEqual([termes?.match(/-?\d+/g).reduce((s, n) => s + Number(n), 0), Number(total)], [p.attributs[cle], p.attributs[cle]], `${p.id} : ${libelle}`);
+      }
+    }
+    for (const k of comptes['fil-rouge-caracteristiques'] ? p.competences : []) {
+      const ligne = `<li>${echappe(k.nom)} : ${echappe(calcul(k.termes, `${k.score}\u00a0%`))}</li>`;
+      assert.ok(carte('fil-rouge-caracteristiques', p).includes(ligne), `${p.id} : ${k.id}`);
+    }
+    for (const m of comptes['fil-rouge-caracteristiques'] ? p.maitrises : []) {
+      const ligne = `<li>${echappe(m.nom)} : ${m.points} point${m.points > 1 ? 's' : ''} ${m.provenances.join(', ')}</li>`;
+      assert.ok(carte('fil-rouge-caracteristiques', p).includes(ligne), `${p.id} : ${m.famille}`);
+    }
+    for (const sort of comptes['fil-rouge-sorts'] ? p.sorts : []) {
+      const adresse = adresseDeLaPageEnBase(db, sort.magie.id);
+      const ligne = `href="${adresse}#sort-${sort.slug}">${echappe(sort.nom)}</a> (${echappe(sort.magie.nom)}, ${sort.cout} chakra)`;
+      assert.ok(carte('fil-rouge-sorts', p).includes(ligne), `${p.id} : ${sort.id}`);
+      assert.ok(lire(adresse.replace(/^.*?(magies\/[^/]+\/)$/, '$1')).ids.includes(`sort-${sort.slug}`), `${sort.id} : son ancre`);
+    }
+  }
+  if (comptes['fil-rouge']) {
+    assert.match(lireBloc('fil-rouge'), /href="[^"]*\/pretires\/"/, 'le lien vers les prétirés');
+    assert.ok(existsSync(join(dist, 'pretires', 'index.html')), '/pretires/ est construite');
+  }
   // R184 : plus de bloc « documents » (sa page est supprimée) ; les blocs ont suivi leur texte dans les pages des étapes
   assert.equal(pageDuBloc('documents'), undefined);
   assert.deepEqual(['fil-rouge-race', 'magie-bonus', 'competences', 'initiative', 'types-de-don'].map((b) => pageDuBloc(b)?.id),
@@ -421,7 +467,7 @@ test('/mj/ et /regles/artisanat/ : le titre et le résumé de chaque page, liés
   assert.deepEqual(entrees.filter((e) => e[2]).map((e) => [e[0], e[1]]), [['/regles/artisanat/', 'Artisanat']]);
   assert.deepEqual(entrees.map((e) => e[0]), entreesDuMenuLateral(ongletsDesRegles().find((o) => o.id === 'exploration'), pagesConstruites).map((e) => `/${e.id ? cheminDePage(e.id) : e.adresse}`));
   assert.deepEqual(entreesDeLaListe(listeDeLaRubrique(html, 'regles')).filter((e) => e.courant).map((e) => [e.href, e.courant]), [['/regles/exploration/', 'true']], 'l’onglet Exploration, marqué au menu');
-  assert.deepEqual(rubriquesDeLEntete(html).filter((r) => r.montree || r.courante).map((r) => [r.cle, r.montree, r.courante]), [['jeu', true, false], ['ressources', false, true]], 'R319 : l’Artisanat est une entrée des Ressources [J] (menu d’un Observateur au build : Le Jeu montré)');
+  assert.deepEqual(rubriquesDeLEntete(html).filter((r) => r.montree || r.courante).map((r) => [r.cle, r.montree, r.courante]), [['regles', true, false], ['ressources', false, true]], 'R319 : l’Artisanat est une entrée des Ressources [J] (menu d’un Observateur au build : Règles montré)');
   // lot de l'édition des menus : l'Artisanat reçoit le mode modification du site de dev (son menu se réordonne, « + Ajouter une page »)
   assert.match(html, /<div data-edition data-api="\/api\/" data-page="regles\/artisanat"/, 'le mode modification');
   assert.match(html, /<ul class="menu-site__sous-liste" data-ed-menu="onglet:exploration">/);
@@ -450,7 +496,7 @@ test('Découvrir : une page par entrée du menu, dans l’ordre ; plus de « Rej
   assert.deepEqual(pagesDeLaRubrique(DECOUVRIR).map((p) => `/${cheminDePage(p.id)}`), ['/decouvrir/', '/decouvrir/l-univers/']);
   for (const { id } of pagesDeLaRubrique(DECOUVRIR)) assert.ok(pageDe(id), `${id} : construite`);
   const accueil = lire('decouvrir').html;
-  const menu = menuDuSite(accueil); // R319 : le menu latéral du site (Introduction : Découvrir et L'univers ; les onglets sont des entrées du Jeu et des Règles)
+  const menu = menuDuSite(accueil); // R319 : le menu latéral du site (Introduction : Découvrir et L'univers ; les onglets sont des entrées des Règles et des Personnages)
   for (const chemin of ['/decouvrir/', '/decouvrir/l-univers/', ...ongletsDesRegles().map((o) => `/${o.chemin}`)]) {
     assert.ok(menu.includes(`href="${chemin}"`), `menu : ${chemin}`);
   }
@@ -499,7 +545,7 @@ test('onglets du guide : un groupe `::: onglets` du texte donne une barre et un 
     const { html, main } = lire(cheminDePage(page.id));
     const ecrits = groupes(page.corps_md);
     assert.equal((main.match(/data-onglets-md/g) ?? []).length, ecrits.length, `${page.id} : un groupe rendu par groupe écrit`);
-    assert.equal((html.match(/onglets:brancher/g) ?? []).length, ecrits.length ? 1 : 0, `${page.id} : le script d’Onglets.astro, posé une fois s’il y a un groupe`);
+    assert.equal(codesDesModules(html, dist).filter((c) => c.includes('onglets:brancher')).length, ecrits.length ? 1 : 0, `${page.id} : le script d’Onglets.astro, posé une fois s’il y a un groupe`);
     assert.equal(/\.onglets-md__liste/.test(html), ecrits.length > 0, `${page.id} : la feuille des onglets avec le groupe seulement`);
     assert.doesNotMatch(main, /onglets-guide/, `${page.id} : plus de déclenchement par l’ancre d’un intertitre (ancienne classe)`);
     assert.doesNotMatch(main, /style="[^"]*(?:color|couleur|background)/, `${page.id} : aucune couleur écrite en style`);

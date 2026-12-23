@@ -105,27 +105,24 @@ les range.
 
 Les contradictions relevées entre les sources (le texte est gardé tel quel ; rien n'est tranché ici) :
 
-1. **Premier Impact : an 20 ou an -30 ?** La page « Temple de l'Espace/Temps » écrit les deux (« lors du Premier Impact, en l'an \-30 » dans sa présentation,
-   « Lorsque le Premier Impact survint en l'an 20 » dans son histoire) ; la liste des Impacts donne l'an 20 (« Guerre des Temples/Apparition de l'Ottar Monde »).
-   La chronologie le place en l'an 20, avec les deux extraits. Le Premier Impact est-il bien la « Guerre des Temples » de la liste ?
+1. **Premier Impact** : décidé (R461). C'est la « Guerre des Temples » de la liste des Impacts, de l'an 20 à l'an 40. Reste à confirmer : la page « Temple de l'Espace/Temps »
+   écrit aussi « lors du Premier Impact, en l'an \-30 » (texte copié) ; la corriger en « en l'an 20 » ?
 2. **Libération des Minotaures : an 200 ou 280 ?** « Londolor » dit l'an 200, « Nain » l'an 280. Placée en l'an 200.
 3. **Fin de l'Empire humain : 1138 ou 1141 ?** La liste des Impacts dit 1138 ; le tableau des empereurs fait régner Louis XVI jusqu'en 1139 et Xavier III
    « le dernier » de 1139 à 1141 (« Fin de l'Empire Humain »).
 4. **Âge de fer : an 150, ou après la fin de la chaîne de la magie (an 30) ?** L'Académie de l'Arcane dit que stopper la chaîne « va entraîner l'existence
    de l'Âge de Fer pour seulement 1 mois ».
-5. **Calendrier.** « Née en l'an 0 en même temps que le calendrier, l'Empire Humain » ; mais six empereurs règnent avant l'an 0. Et « entre l'an 60 et 80
-   après le Premier Impact » (Ville-Œil) : années 60 à 80 du calendrier, ou 60 à 80 ans après l'an 20 ? Placée en 60 à 80.
-6. **Les hybrides animaux.** Onze pages de race disent « Apparu avec tous les autres hybrides animaux (ou « animaux hybrides ») dans les ans -400 à -350 », mais les Drassah'thac
-   sont apparus en -450, les Orios en -430 et les Minotaures en -50.
+5. **Avant l'an 0 et Ville-Œil** : décidé. Les six premiers du tableau des empereurs sont des rois (R463) ; « entre l'an 60 et 80 après le Premier Impact » désigne
+   les années 60 à 80 du calendrier (R462).
+6. **Les hybrides animaux** (le propriétaire a précisé qu'« On parle bien des races hybrides animales. » ; choix sans réponse) : les onze pages qui disent « Apparu avec tous les autres hybrides animaux (ou « animaux hybrides ») dans les ans -400 à -350 » restent-elles telles quelles (A, les Drassah'thac, -450, et les Orios, -430, étant à part), ou que doivent-elles dire (B) ? Les Minotaures sont datés de -50.
 7. **Premier Drakos** : « un Dragon de la terre et une humaine » (page Drakos) ou « une dragonne de la Terre et un prêtre humain » (page Dragon) ?
-8. **Elfes dorés** : la révolte des Elfes argentés détruit l'Empire Doré « en 205 » (Empire Argenté), les elfes dorés sont « tous bannis » « en l'an 215 »
-   par Notox Casus (Elfe doré), que Notox scelle « dans une dimension figée » après le conflit « Dorés contre Argentés » de l'an 200 à 230 (Temple de
-   l'Espace/Temps) : trois événements ici (début du conflit, destruction de l'Empire Doré, bannissement). Est-ce une seule guerre à montrer d'un bloc ?
+8. **Elfes dorés** : décidé (R464). Un seul événement, « Dorés contre Argentés » (200 à 230), qui réunit la destruction de l'Empire Doré (205), le bannissement (215)
+   et la Mutinerie de Notox Casus (l'extrait garde « En l'An 50 », texte copié).
 9. **Ordre du Soleil** (créé « 5 Aurora 20 ») « Né après l'apparition des premiers vampires », alors que la maladie du Vampirisme naît « officiellement »
    en l'an 45 ; **Ordre de la Glace Rouge** créé « 20 Celsius 310 » mais existant « depuis la fin du Premier impact ».
 10. **Dreya (Joueur)**, quatrième porteur d'Excalibur en l'an 500 : un personnage de joueur dans le Codex ; à garder dans la chronologie ?
-11. **Les mois** : les dates de création écrivent un jour et un mois au nom d'un dieu (« 1 Séraphin, an \-30 », « 28 Evravonie 0 », « 10 Drassah 197 ») ;
-    l'ordre des mois n'est écrit nulle part. Un calendrier du monde permettrait de ranger les événements d'une même année.
+11. **Les mois** : décidé (R465), l'ordre des mois vient du document « Calendrier ». La chronologie n'a ni mois ni jour : ranger par mois les événements d'une même année
+    demanderait une colonne et du code (signalé, non demandé).
 12. **Les « ??? » de la liste des Impacts.** La liste des impacts mineurs semble rangée par date : « Apparition des Terres Grises (???) » vient avant
     l'an 30, « Bâton de la Destruction (???) (Golopa) » entre l'an 499 et l'an 808. Faut-il les placer là sur la frise (elles sont aujourd'hui sous
     « Date inconnue ») ? Et qu'est-ce que l'impact « Bâton de la Destruction » à Golopa : la page du bâton ne parle ni d'un impact ni de Golopa

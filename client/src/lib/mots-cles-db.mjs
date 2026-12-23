@@ -298,8 +298,9 @@ function nomsDesMotsCles(db, s) {
 /** elementsDesMotsCles, `nomDe` donnant le nom du mot-clé `id` (undefined : le mot-clé n'existe pas, son type de sort ou de dégâts est ignoré). */
 function lireLesElements(db, s, nomDe) {
   const sortie = new Map();
-  const ajouter = (table, sql, element) => {
-    if (!tableExiste(db, table) || !colonnesDe(db, table).includes(table === 'monnaie' ? 'id' : 'mot_cle_id')) return;
+  // `porteur` : la table qui porte la colonne du mot-clé (celle d'une magie est sa page, migration 0150)
+  const ajouter = (table, sql, element, porteur = table) => {
+    if (!tableExiste(db, table) || !tableExiste(db, porteur) || !colonnesDe(db, porteur).includes(table === 'monnaie' ? 'id' : 'mot_cle_id')) return;
     for (const l of db.prepare(sql).all()) (sortie.get(l.mot_cle_id) ?? sortie.set(l.mot_cle_id, []).get(l.mot_cle_id)).push({ table, id: l.id, nom: l.nom, ...element(l) });
   };
   const sansTexte = { adresse: null, texte: null };
@@ -321,7 +322,8 @@ function lireLesElements(db, s, nomDe) {
     }
   };
   typesNommes('type_sort');
-  ajouter('magie', 'SELECT id, mot_cle_id, nom FROM magie WHERE mot_cle_id IS NOT NULL ORDER BY id', (l) => ({ adresse: adresseDe(l.id), texte: null }));
+  ajouter('magie', 'SELECT m.id AS id, p.mot_cle_id AS mot_cle_id, m.nom AS nom FROM magie m JOIN page p ON p.id = m.id WHERE p.mot_cle_id IS NOT NULL ORDER BY m.id',
+    (l) => ({ adresse: adresseDe(l.id), texte: null }), 'page');
   typesNommes('type_degats');
   if (s.motCle.includes('monnaie_id')) {
     ajouter('monnaie', 'SELECT n.id, m.id AS mot_cle_id, n.nom FROM mot_cle m JOIN monnaie n ON n.id = m.monnaie_id ORDER BY n.id', () => sansTexte);

@@ -7,10 +7,10 @@ import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { scriptPublic } from './aide-scripts-publics.mjs';
 import { htmlDeLaBalise, htmlDeLaBulle, lireUneBalise } from '../src/lib/mots-cles-balises.mjs';
 
-const SCRIPT = /<script is:inline data-infobulles>([\s\S]*?)<\/script>/;
-const code = readFileSync(fileURLToPath(new URL('../src/components/Infobulles.astro', import.meta.url)), 'utf8').match(SCRIPT)[1];
+const code = scriptPublic('infobulles');
 
 /** Un faux navigateur, juste ce que le script emploie : un arbre d'éléments, des écouteurs, des minuteries qu'on fait avancer à la main.
  *  `page(Element, body)` : le contenu de la page, posé avant que le script ne tourne ; `tactile` : un écran sans survol (hover: none). */
@@ -578,22 +578,25 @@ const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const options = existsSync(join(dist, 'index.html')) ? {} : { skip: 'site non construit (npm run build)' };
 const walk = (dir) => readdirSync(dir).flatMap((nom) => (statSync(join(dir, nom)).isDirectory() ? walk(join(dir, nom)) : [join(dir, nom)]));
 
-test('site construit : le script des infobulles une fois sur chaque page, en ligne ; plus d’autre gestionnaire de bulles', options, () => {
+test('site construit : le script des infobulles une fois sur chaque page (fichier public/js/infobulles.js, CSP) ; plus d’autre gestionnaire de bulles', options, () => {
   const pages = walk(dist).filter((f) => f.endsWith('.html'));
   assert.ok(pages.length > 100);
   for (const f of pages) {
     const html = readFileSync(f, 'utf8');
     const rel = relative(dist, f);
-    assert.equal(html.match(/<script data-infobulles>/g)?.length, 1, `${rel} : une fois`);
-    assert.equal(html.split("querySelectorAll('body [title]')").length - 1, 1, `${rel} : un seul gestionnaire des infobulles`);
+    assert.equal(html.match(/<script data-infobulles src="[^"]*\/js\/infobulles\.js">/g)?.length, 1, `${rel} : une fois`);
+    assert.equal(html.split("querySelectorAll('body [title]')").length - 1, 0, `${rel} : aucun gestionnaire des infobulles en ligne`);
   }
+  assert.equal(code.split("querySelectorAll('body [title]')").length - 1, 1, 'un seul gestionnaire des infobulles, dans le fichier');
 });
 
 test('site construit : l’habillage des bulles est dans la feuille commune (toutes les pages), plus dans celle des pages de magie', options, () => {
   const css = readdirSync(join(dist, '_astro')).filter((f) => f.endsWith('.css')).map((f) => readFileSync(join(dist, '_astro', f), 'utf8')).join('\n');
   const regle = (sel) => css.match(new RegExp(`(?:^|\\})${sel.replace(/[.[\]()]/g, '\\$&')}\\{([^}]*)\\}`))?.[1] ?? '';
   assert.match(regle('.bulle'), /border-left:3px solid var\(--bulle-teinte\)/, 'filet de couleur à gauche, comme les cartes');
-  assert.match(regle('.bulle'), /font:[^;]*Georgia/, 'la police du site, pas celle du système');
+  // maquette F « Braise et blason » (retenue par le propriétaire le 2026-12-14) : la police du site est le jeton `--police-texte` (Proza Libre), plus Georgia
+  assert.match(regle('.bulle'), /font:[^;]*var\(--police-texte\)/, 'la police du site (jeton), pas celle du système');
+  assert.doesNotMatch(regle('.bulle'), /font:[^;]*(?:system-ui|-apple-system|sans-serif)/, 'jamais une police du système écrite dans la bulle');
   assert.match(regle('.bulle--simple'), /position:fixed/);
   assert.match(regle('.bulle-fleche'), /rotate\(45deg\)/);
   const magie = readFileSync(join(dist, 'magies', 'magie-de-la-glace', 'index.html'), 'utf8');

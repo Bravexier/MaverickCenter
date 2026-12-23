@@ -14,7 +14,7 @@ externes ; la page **Debug** du site de dev (rubrique Taverne, R319) n'a plus de
   l'onglet DB, fichier du site, n'est pas concerné). `npm run serveur` ouvre l'API par défaut (`MAVERICK_EDITION=0` la ferme).
 - **Toute écriture passe par le journal.** Un `POST`, un `PATCH` ou un `DELETE` devient un lot du service d'édition (`serveur/edition.mjs#enregistrer`),
   exactement comme le mode modification des pages : noté au journal (avant / après), rejoué à chaque reconstruction de la base vivante, listé dans la
-  note en préparation de la page « Mise à jour », livré dans `data/rows` par la mise à jour ([`serveur.md`](serveur.md), « Édition » et « Mise à
+  note en préparation de la page « Mise à jour », livré par la mise à jour ([`serveur.md`](serveur.md), « Édition » et « Mise à
   jour »). **Jamais de SQL direct** sur une table des règles : il serait perdu au rejeu. Mêmes refus, mêmes recalculs (colonnes `X_cle`, tables de
   détail, corps des pages), mêmes identifiants figés, mêmes retraits des fiches (R42, R52, R60) que le mode modification.
 - **Ce qu'une ressource sait faire vient du service d'édition**, pas de l'API : modifier = ses colonnes dans `TABLES` (`lib/edition-modele.mjs`),
@@ -34,7 +34,7 @@ externes ; la page **Debug** du site de dev (rubrique Taverne, R319) n'a plus de
   (en-tête `X-Maverick-Cle: mvk_…` ou `X-Maverick-Key: mvk_…`, jamais dans l'adresse), et **toute écriture** (`POST`, `PATCH`, `DELETE`) demande **une session de niveau Créateur**. La clé de lecture ne permet jamais
   d'écrire dans le contenu (une **clé de dépôt** facultative, `mvd_…`, mêmes en-têtes, lit comme elle et dépose un lot appliqué aussitôt, R291). Un refus est un `401` `{ erreur, acces: "connexion" }` sans session ni clé,
   un `403` `{ erreur, acces: "niveau", niveau, niveau_requis }` avec une session de niveau trop bas, un `403` `{ erreur, acces: "cle" }` avec une clé qui ne suffit pas.
-- **Les comptes sont ceux de Discord** (R310) : une écriture n'a pas d'auteur dans le lot (`auteur_id` reste vide : ni la clé ni le cookie ne le posent aujourd'hui). Les écritures exigent
+- **Les comptes sont ceux de Discord** (R310) : l'auteur d'un lot du journal est le compte de la session Créateur qui écrit (`auteur_id`, avec son nom gardé si le compte s'efface : R416) ; une écriture à une clé n'a pas d'auteur. Seul un Créateur le lit (`auteur_compte` de `GET /api/edition/lots/<id>/` et de chaque lot de `GET /api/edition/lots/`, R434) ; ni `/api/v1/`, ni l'extrait, ni l'historique ne le portent. Les écritures exigent
   `Content-Type: application/json` (`415` sinon, `DELETE` compris) et refusent une requête qu'un navigateur dit venir d'un autre site
   (`Sec-Fetch-Site`, `403`) ; corps de 1 Mio au plus (`413`).
 
@@ -79,8 +79,8 @@ Toutes finissent par « / », comme celles du site (en développement, Astro ref
 
 **La clé d'une ligne dans l'adresse** (`lib/ressources.mjs#segmentDeCle`) : les valeurs des colonnes de sa clé primaire (pour une ligne liée, sans
 celles que le parent donne), chacune encodée (`encodeURIComponent` : « / » → `%2F`, « # » → `%23`, « : » → `%3A`), jointes par « , ». Un
-métier : `/api/v1/metiers/metiers%2Facrobate/` ; une capacité de carte de monstre (clé `monstre_id`, `rang`, le monstre venant du parent) :
-`/api/v1/monstres/<monstre>/capacites/4/`. Chaque élément d'une liste et chaque détail donne déjà sa `cle` et son `adresse`.
+métier : `/api/v1/metiers/metiers%2Facrobate/` ; une capacité de carte de monstre (clé `id`, `<monstre_id>#capacite:<rang>`, depuis la migration 0154) :
+`/api/v1/monstres/<monstre>/capacites/<id encodé>/`. Chaque élément d'une liste et chaque détail donne déjà sa `cle` et son `adresse`.
 
 ## Lire
 
@@ -90,6 +90,14 @@ métier : `/api/v1/metiers/metiers%2Facrobate/` ; une capacité de carte de mons
 { "ressource": "metiers", "adresse": "/api/v1/metiers/", "total": 72, "limite": 50, "decalage": 0, "tri": "nom,id",
   "elements": [{ "cle": "metiers%2Facrobate", "adresse": "/api/v1/metiers/metiers%2Facrobate/", "id": "metiers/acrobate", "nom": "Acrobate", … }] }
 ```
+
+**Colonnes calculées** (`lib/ressources.mjs#COLONNES_CALCULEES`, migrations `0150` et `0151`) : une copie que la base ne stocke plus (`competence.libelle_fiche`, `magie.mot_cle_id` lu sur la page, `race_classe.valeur_brut`, `race_magie.valeur_brut`, `race.sante` (= `sante_depart`) et `race.vitesse_terre` (= `vitesse_sol`, migration `0163`), `ethnie_resistance.cible_type`, `creature_bonus_npm.texte_brut`, le rang `creature_caracteristique.rang` et `monstre_caracteristique.rang` lu sur `caracteristique.ordre_carte`, `monstre_butin.score_min`/`score_max`/`score_brut` lus sur la tranche, `accessoire_effet.caracteristique_id`/`bonus_cible`/`bonus_valeur` lus sur ses cibles, `materiau_armure.type`/`ordre`, `ingredient_alchimie.categorie`, `recette.test_brut`/`test_carac_*` lus sur le genre) est calculée à la lecture, avec la valeur et le nom qu'elle avait : la réponse garde sa forme, en liste, en détail, en filtre et en tri. Elle n'est jamais écrite (aucune n'est dans `TABLES`). Seule `ethnie_resistance.cible_brut` change : `null` pour une magie (son nom est celui de la magie), l'écriture de la cellule pour une altération d'état.
+
+**Migration `0178`** (chantier 12, B4, B5, B11). `effets-mode-hyper/` (58 lignes, `mode_hyper_effet`, versions `onglet_magie` et `onglet_race`, éditable : `nom`, `effet`) et `effets-mode-hyper-autres-lectures/` (217 lignes, table `mode_hyper_lecture`, versions `classeur_modes`, `magie_masque`, `fiche`, lecture seule) gardent leur adresse ; `portee`, `magie2_id` et `commentaire` des effets éditables restent servis, calculés (`COLONNES_CALCULEES`). Le plafond de NPM d'une magie innée est la colonne `magies/.npm_plafond` (NULL : aucun plafond), la dérivée `magie_npm_plafond` n'existe plus. `types-de-sort/` (lecture seule, `type_sort`) donne le mot-clé de chaque type et son `libelle` (celui du mot-clé) ; `libelle` de la dérivée `sort_type` d'un sort est lu de la même façon. Le mot-clé d'un type se pose par un lot d'ancrage (R309), jamais par une route. Un lot ou un journal d'avant qui nomme une lecture archivée sur `mode_hyper_effet` est traduit vers `mode_hyper_lecture` (`lib/lignes-d-avant-0178.mjs`) ; `sort_type.libelle` et les colonnes retirées de `mode_hyper_effet` sont ôtées (`COLONNES_DE_CONTENU_RETIREES`).
+
+**Lectures par vue** (migration `0166`, R375 et décision du 2026-12-17 « un fait, un endroit »). `ethnie.descriptif` est servi depuis `v_ethnie_descriptif` (le texte du don lié, sinon le descriptif propre ; la colonne stockée reste vide pour une ethnie à don : `serveur/ressources.mjs#LECTURES_REMPLACEES`). La sous-ressource `cases-du-tableau-de-dons` est lue par `v_race_don_tableau_cellule` (`LECTEURS_DE_TABLE` : la case stockée l'emporte, les autres sont lues sur l'ethnie de la ligne, `derivee` = 1, lecture seule ; la provenance `origine`/`source_ref` n'y est plus servie : retrait voulu, la provenance est retirée à la 1.0). Un lot qui vise le descriptif d'une ethnie à don ou une case dérivée est refusé (409) avec le chemin à suivre (`race_don.texte` ; `ethnie.libelle`, `bonus_ap` et `bonus_am`, `ethnie_resistance`) ; un journal ou un lot d'avant qui les nomme est traduit vers le don ou sauté (`lib/lignes-d-avant-0166.mjs`). Migration `0176` (R366) : `affinite.libelle` est servi depuis `v_affinite` (le nom de la magie pour une affinité liée à une magie, dont la colonne stockée est vide) ; `ingredient_alchimie.type_brut` et `affinite_brut` ne sont plus stockés : servis depuis `v_ingredient_alchimie` (`lib/ressources.mjs#COLONNES_VIRTUELLES_SERVIES`), ils restent modifiables (PATCH, lot de modification) et le service en tire `type`, `majeur` et `affinite_id`.
+
+**Classes** (migration `0168`, R366, R376). `maitrise_arme`, `maitrise_armure`, `inventaire_depart` et `bouclier_classe_max` ne sont plus stockés : l'API les sert, calculés, depuis `v_classe_depart` (les lignes typées sont la source) ; le PATCH des trois textes les découpe vers les sous-ressources `classe_maitrise_arme`, `classe_maitrise_armure` et `classe_objet_depart` (une ligne d'inventaire inchangée garde son `id` et son `objet_depart_id`). `classe_objet_depart` gagne un `id` entier ; sa clé dans les lots et le journal reste `(classe_id, rang, option)`. `classe_maitrise_arme` porte `arme_famille_id` et `sauf_arme_famille_id` (familles d'armes) au lieu de `arme_cle` et `sauf_cle`.
 
 | Paramètre | Effet |
 | --- | --- |
@@ -101,7 +109,7 @@ métier : `/api/v1/metiers/metiers%2Facrobate/` ; une capacité de carte de mons
 
 Une liste ne rend que les colonnes de liste de la ressource (`liste` du catalogue) ; une liste de lignes liées, toutes leurs colonnes. Une
 ressource qui ne prend qu'une partie d'une table (les armes sans celles des monstres, les pages du guide…) applique toujours sa condition.
-Une colonne de la table qui s'appelle `cle` ou `adresse` (`alias`, `invocation_bloc`, `note_version_ligne`, `historique_modification`) se lit
+Une colonne de la table qui s'appelle `cle` ou `adresse` (`alias`, `invocation_bloc`, `note_version_ligne`, `historique_modification` : `historique/<lot>/modifications/<rang>`) se lit
 `colonne_cle` / `colonne_adresse` dans une liste ou une ligne liée (le détail, `element`, la garde sous son nom).
 
 **Détail** (`GET /api/v1/<ressource>/<clé>/`) :
@@ -150,11 +158,10 @@ pour recommencer.
 | Adresse | Méthodes | Opération | Ce qu'elle fait |
 | --- | --- | --- | --- |
 | `relations-entre-peuples/` | Relations entre peuples | `relation_peuple` | créer, modifier, supprimer | — |
-| `races/<race>/magies-innees-de-l-onglet/` | `POST`, `DELETE` | `magies_innees` | Ajoute une magie à la fin de la liste de l'onglet (`magie_id`), l'en retire — seulement pour une race dont l'onglet limite ses magies (R11 ; sinon `409`) ; la dernière ne se retire pas (`400` : une race a au moins une magie innée possible, R210) |
-| `races/<race>/acces-aux-magies/<magie>/` | `PATCH` | `magies_innees` | Rend une magie accessible ou non en magie innée (`accessible` : 1 ou 0) dans la matrice de la fiche (R8), pour une race dont l'onglet ne limite pas ses magies (sinon `409`) : c'est ainsi qu'une race créée reçoit ses magies ; la dernière case accessible ne se ferme pas (`400`, R210) |
+| `races/<race>/acces-aux-magies/<magie>/` | `PATCH` | `magies_innees` | Rend une magie accessible ou non en magie innée (`accessible` : 1 ou 0) dans la matrice de la fiche (R8), pour une race dont l'onglet ne limite pas ses magies (sinon `409` : la liste se change sur le site de dev, opération `magies_innees`) : c'est ainsi qu'une race créée reçoit ses magies ; la dernière case accessible ne se ferme pas (`400`, R210). `rang_onglet` (lecture) : le rang de la magie dans la liste de l'onglet (R11, migration `0162` : l'ancienne sous-ressource `magies-innees-de-l-onglet` n'existe plus), vide hors de la liste |
 | `races/<race>/restrictions-de-caracteristique/` | `POST`, `PATCH`, `DELETE` | `bornes_de_race` | Pose la borne d'une caractéristique de la race (`caracteristique_id`, `operateur` `<`, `>` ou `=`, `valeur`), la change (`operateur` et `valeur`), la retire (R324) ; une borne qui ne laisse aucune valeur entre `caracteristique.base_min` et `caracteristique.base_max` est refusée (`400`) ; la fiche relit `v_race_carac_borne` |
 | `evenements/<événement>/categories/` | `POST`, `DELETE` | `categories` | Pose une catégorie sur l'événement (`categorie_id`), l'en retire |
-| `monstres/<carte>/valeurs-de-capacites/` | `POST`, `PATCH`, `DELETE` | `valeurs_de_capacite` | Pose une valeur propre (`rang`, `numero`, `valeur`), la change, l'efface (R69) ; la valeur commune (ou `null`) n'est jamais écrite : elle efface la valeur propre (`element: null` dans la réponse) |
+| `monstres/<carte>/valeurs-de-capacites/` | `POST`, `PATCH`, `DELETE` | `valeurs_de_capacite` | Pose une valeur propre (`rang` de la capacité, `numero`, `valeur`), la change, l'efface (R69) ; la valeur commune (ou `null`) n'est jamais écrite : elle efface la valeur propre (`element: null` dans la réponse). Depuis la migration 0154 une valeur cite sa capacité par `capacite_id` (`<monstre_id>#capacite:<rang>`, encodé dans l'adresse : `<capacite_id>,<numero>`) ; `monstre_id` et `rang` restent servis, calculés. L'opération du lot se donne par `capacite_id` (ou `monstre_id` et `rang`) |
 | `onglets-des-regles/<onglet>/ordre/` | `POST` | `ordonner` | L'ordre du menu latéral de l'onglet, d'un bloc : `ids`, tous les identifiants de ses entrées dans le nouvel ordre (`409` si la liste n'est pas exactement celle du menu) ; les rangs qu'occupait le menu sont redonnés, seules les entrées qui changent de place sont écrites |
 | `mots-cles/<mot-clé>/fusion/` | `POST` | `fusionner_mots_cles` | Verse les pages du mot-clé dans `dans` (l'id entier d'un autre), y recible ses balises (« {{cle}} » des textes), puis le retire du vocabulaire (`409` tant que la définition d'un mot-clé verrouillé le cite : R222) ; les clés sont recalculées (un homonyme disparu) ; `dans` reçoit ses synonymes (sauf ceux que R233 (4) refuse ; un mot-clé qui a des synonymes ne se fusionne pas dans un `dans` verrouillé : `409`, `champ: "synonymes"`) et sa clé et ses clés quittées deviennent des clés quittées de `dans` (R233 (11)) |
 
@@ -215,53 +222,68 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 
 | Adresse | Élément | Table | Écritures | Sous-ressources |
 | --- | --- | --- | --- | --- |
-| `races/` | Races | `race` | créer, modifier | `dons` (modifier), `colonnes-du-tableau-de-dons` (modifier), `lignes-du-tableau-de-dons`, `cases-du-tableau-de-dons` (modifier), `restrictions-de-caracteristique` (créer, modifier, supprimer), `magies-innees-de-l-onglet` (créer, supprimer), `acces-aux-magies` (modifier), `acces-aux-classes` |
-| `ethnies/` | Ethnies | `ethnie` | lecture seule | `resistances` |
-| `categories-de-classe/` | Catégories de classe | `categorie_classe` | lecture seule | — |
-| `classes/` | Classes | `classe` | créer, modifier | `tableau-annexe`, `entrees-du-tableau` |
+| `races/` | Races | `race` | créer, modifier | `dons` (modifier), `colonnes-du-tableau-de-dons` (modifier), `lignes-du-tableau-de-dons`, `cases-du-tableau-de-dons` (modifier), `restrictions-de-caracteristique` (créer, modifier, supprimer), `acces-aux-magies` (modifier), `acces-aux-classes` |
+| `ethnies/` | Ethnies | `ethnie` | modifier | `resistances` |
+| `categories-de-classe/` | Catégories de classe | `categorie_classe` | modifier | — |
+| `classes/` | Classes | `classe` | créer, modifier | `entrees-du-tableau` |
 | `specialites/` | Spécialités | `specialite` | créer, modifier, supprimer | — |
 | `dons-de-classe/` | Dons de classe | `capacite` | créer, modifier, supprimer | — |
-| `objets-de-depart/` | Objets de départ | `objet_depart` | lecture seule | — |
+| `objets-de-depart/` | Objets de départ | `objet_depart` | modifier | — |
 | `metiers/` | Métiers | `metier` | créer, modifier, supprimer | — |
 
 ### Règles de jeu (`regles`)
 
 | Adresse | Élément | Table | Écritures | Sous-ressources |
 | --- | --- | --- | --- | --- |
-| `caracteristiques/` | Caractéristiques | `caracteristique` | lecture seule | — |
-| `competences/` | Compétences | `competence` | lecture seule | — |
-| `niveaux/` | Niveaux globaux | `niveau_global` | lecture seule | `deblocages` |
-| `seuils-de-niveau/` | Seuils par niveau | `seuil_niveau` | lecture seule | — |
-| `constantes-de-regle/` | Constantes de règle | `regle_constante` | lecture seule | — |
-| `paliers-d-entrainement/` | Paliers d’entraînement | `entrainement_palier` | lecture seule | — |
-| `bonus-d-initiative/` | Bonus d’initiative | `initiative_agilite` | lecture seule | — |
-| `types-de-don/` | Types de don | `type_don` | lecture seule | — |
-| `postures/` | Postures | `posture` | lecture seule | `effets`, `competences-du-critique` |
-| `paliers-de-resistance/` | Paliers de résistance | `resistance_palier` | lecture seule | — |
+| `caracteristiques/` | Caractéristiques | `caracteristique` | modifier | — |
+| `competences/` | Compétences | `competence` | modifier | — |
+| `niveaux/` | Niveaux globaux | `niveau_global` | modifier | `deblocages` |
+| `seuils-de-niveau/` | Seuils par niveau | `seuil_niveau` | modifier | — |
+| `constantes-de-regle/` | Constantes de règle | `regle_constante` | modifier | — |
+| `paliers-d-entrainement/` | Paliers d’entraînement | `entrainement_palier` | modifier | — |
+| `bonus-d-initiative/` | Bonus d’initiative | `initiative_agilite` | modifier | — |
+| `types-de-don/` | Types de don | `type_don` | modifier | — |
+| `postures/` | Postures | `posture` | modifier | `effets`, `competences-du-critique` |
+| `paliers-de-resistance/` | Paliers de résistance | `resistance_palier` | modifier | — |
 | `alterations-d-etat/` | Altérations d’état | `etat` | lecture seule | `magies-liees`, `stades`, `effets-par-palier` |
-| `meteos/` | Météos | `meteo` | lecture seule | `effets` |
-| `textes-des-modes/` | Textes d’explication des modes | `mode_texte` | lecture seule | — |
+| `meteos/` | Météos | `meteo` | modifier | `effets` |
+| `textes-des-modes/` | Textes d’explication des modes | `mode_texte` | modifier | — |
 | `depassements-du-mode-hyper/` | Dépassements du Mode Hyper | `mode_hyper_depassement` | lecture seule | — |
-| `objets-mode-super/` | Objets du Mode Super | `mode_super_objet` | lecture seule | — |
-| `effets-mode-hyper/` | Capacités Mode Hyper | `mode_hyper_effet` (partie) | modifier | — |
-| `effets-mode-hyper-autres-lectures/` | Effets du Mode Hyper (autres lectures) | `mode_hyper_effet` (partie) | lecture seule | — |
-| `maladies/` | Maladies | `maladie` | lecture seule | `methodes` |
+| `objets-mode-super/` | Objets du Mode Super | `mode_super_objet` | modifier | — |
+| `effets-mode-hyper/` | Capacités Mode Hyper | `mode_hyper_effet` | modifier | — |
+| `effets-mode-hyper-autres-lectures/` | Effets du Mode Hyper (autres lectures) | `mode_hyper_lecture` | lecture seule | — |
+| `maladies/` | Maladies | `maladie` | modifier | `methodes` |
+
+**Valeurs chiffrées du moteur de la fiche** (R367, troisième lot : `niveaux/`, `seuils-de-niveau/`, `constantes-de-regle/`, `paliers-d-entrainement/`, `bonus-d-initiative/`,
+`paliers-de-resistance/`) : modifier seulement, ni création ni suppression ; les clés (niveau, règle et niveau minimal, identifiant, Agilité, plage du dé), le
+libellé, l'ordre, la nature, la page et l'unité d'une constante, la formule d'un seuil et la ligne « raté » de l'entraînement restent figés. Le service juge
+l'état **après le lot** (`serveur/edition-valeurs-du-moteur.mjs`, bornes et cohérences : `lib/valeurs-du-moteur.mjs`) : une valeur hors de sa plage est refusée
+en `400` (type entier, signe, 1 à 5 pour la puissance magique, 0 à 100 pour un pourcentage, au moins 1 pour un nombre d'emplacements ou un diviseur…), un désaccord
+entre lignes en `409` (XP strictement croissant, niveau 1 à 0, puissance magique et seuils qui ne décroissent pas, bonus d'initiative qui ne décroît pas avec
+l'Agilité, bonus d'entraînement au plus `entrainement.bonus_max_pct`, paliers de résistance sans recouvrement ni trou hors de la zone neutre autour de 0, bornes
+de constantes liées) ; rien n'est écrit. Les textes « bruts » qui redisent un nombre sont **refaits** par le service, jamais saisis : `resultat_brut` d'un palier
+d'entraînement (« 5% d'acquis »), `bonus_brut` d'un bonus d'initiative (« +2 initiative », rendu du bonus : colonne calculée depuis la 0187), `effet_brut` d'un palier de résistance (« dégâts subis ÷3 ») quand son
+multiplicateur a une écriture sûre (`=0`, `÷n`, `xn`) ; sinon l'effet s'écrit avec le multiplicateur, dans le même lot. La constante `armure.unites_par_materiau`
+refait aussi l'AP, l'AM et le prix des armures et boucliers enregistrés (R207 (1)). Le moteur relit ces valeurs : le service par les vues de la base vivante, le
+navigateur par `GET /api/fiche/regles/` (`docs/serveur.md`). Une fiche enregistrée ne garde que ses choix (XP, bases, naturels) : elle n'est jamais réécrite,
+son niveau et ses contrôles se recalculent (R42).
 
 ### Magie (`magie`)
 
 | Adresse | Élément | Table | Écritures | Sous-ressources |
 | --- | --- | --- | --- | --- |
-| `magies/` | Magies | `magie` | modifier | `roles` (modifier), `resistances`, `incompatibilites`, `ethnies-secondaires`, `dieux` |
+| `magies/` | Magies | `magie` | modifier | `resistances`, `incompatibilites`, `ethnies-secondaires`, `dieux` |
 | `sorts/` | Sorts | `sort` | modifier | `mots-cles` |
+| `types-de-sort/` | Types de sort | `type_sort` | lecture seule | — |
 | `specialisations-de-magie/` | Spécialisations magiques | `magie_specialisation` | modifier | — |
-| `regles-de-magie/` | Règles de magie | `regle_magie` | lecture seule | — |
-| `codes-de-la-legende-des-sorts/` | Codes de la légende des sorts | `legende_sort` | lecture seule | — |
-| `invocations/` | Invocations | `invocation` | lecture seule | — |
-| `capacites-communes-d-invocation/` | Capacités communes d’invocation | `invocation_capacite_commune` | lecture seule | `resistances` |
-| `blocs-d-invocation/` | Blocs d’invocation | `invocation_bloc` | lecture seule | `magies` |
+| `regles-de-magie/` | Règles de magie | `regle_magie` | modifier | — |
+| `codes-de-la-legende-des-sorts/` | Codes de la légende des sorts | `legende_sort` | modifier | — |
+| `invocations/` | Invocations | `invocation` | modifier | — |
+| `capacites-communes-d-invocation/` | Capacités communes d’invocation | `invocation_capacite_commune` | modifier | `resistances` |
+| `blocs-d-invocation/` | Blocs d’invocation | `invocation_bloc` | modifier | `magies` |
 | `creatures-invoquees/` | Créatures invoquées | `creature` | lecture seule | `ressources`, `caracteristiques`, `bonus-par-niveau-magique`, `effets` |
-| `attaques-de-creatures-invoquees/` | Attaques de créatures invoquées | `creature_attaque` | lecture seule | `types` |
-| `capacites-de-creatures-invoquees/` | Capacités de créatures invoquées | `creature_capacite` | lecture seule | `sorts`, `resistances` |
+| `attaques-de-creatures-invoquees/` | Attaques de créatures invoquées | `creature_attaque` | modifier | `types` |
+| `capacites-de-creatures-invoquees/` | Capacités de créatures invoquées | `creature_capacite` | modifier | `sorts`, `resistances` |
 
 ### Équipement (`equipement`)
 
@@ -270,9 +292,8 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `armes/` | Armes | `arme` (partie) | créer, modifier, supprimer | — |
 | `armes-de-monstres/` | Armes de monstres | `arme` (partie) | lecture seule | — |
 | `familles-d-armes/` | Familles d’armes | `arme_famille` | créer, modifier | — |
-| `types-d-armes/` | Types d’armes | `arme_type` | lecture seule | — |
-| `armes-elementaires/` | Armes élémentaires | `arme_elementaire` | lecture seule | — |
-| `types-d-armes-elementaires/` | Types d’armes élémentaires | `arme_elementaire_type` | lecture seule | `competences`, `types-de-degats` |
+| `types-d-armes/` | Types d’armes | `arme_type` | modifier | `competences` |
+| `armes-elementaires/` | Armes élémentaires | `arme_elementaire` | lecture seule | `types-de-degats` |
 | `emplacements-d-armure/` | Emplacements d’armure | `armure_emplacement` | modifier | — |
 | `armures/` | Armures | `armure` | modifier | — |
 | `armures-elementaires/` | Armures élémentaires | `armure_elementaire` | lecture seule | — |
@@ -283,13 +304,14 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `ameliorations-d-armure/` | Améliorations d’armure | `amelioration_equipement` (partie) | modifier | — |
 | `ameliorations-de-bouclier/` | Améliorations de bouclier | `amelioration_equipement` (partie) | modifier | — |
 | `autres-ameliorations/` | Améliorations d’armure élémentaire | `amelioration_equipement` (partie) | lecture seule | — |
-| `emplacements-d-accessoire/` | Emplacements d’accessoire | `accessoire_emplacement` | lecture seule | — |
-| `proprietes-d-accessoire/` | Propriétés d’accessoire | `accessoire_propriete` | lecture seule | — |
+| `cibles-d-amelioration/` | Cibles d’amélioration | `amelioration_cible` | lecture seule | — |
+| `emplacements-d-accessoire/` | Emplacements d’accessoire | `accessoire_emplacement` | modifier | — |
+| `proprietes-d-accessoire/` | Propriétés d’accessoire | `accessoire_propriete` | modifier | — |
 | `effets-d-accessoire/` | Effets d’accessoire | `accessoire_effet` | lecture seule | — |
 | `montures-d-accessoire/` | Montures d’accessoire | `accessoire_monture` | lecture seule | — |
-| `batons-magiques/` | Bâtons magiques | `baton_magique` | lecture seule | — |
+| `batons-magiques/` | Bâtons magiques | `baton_magique` | modifier | — |
 | `panneaux-de-regles/` | Panneaux de règles | `panneau_regles` | modifier | `blocs` (créer, modifier, supprimer) |
-| `machines-de-guerre/` | Machines de guerre | `machine_guerre` | lecture seule | — |
+| `machines-de-guerre/` | Machines de guerre | `machine_guerre` | modifier | — |
 
 ### Artisanat et ressources (`artisanat`)
 
@@ -297,7 +319,6 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | --- | --- | --- | --- | --- |
 | `monnaies/` | Monnaies | `monnaie` | créer, modifier, supprimer | — |
 | `onglets-des-composants/` | Onglets des composants | `composant_onglet` | modifier | — |
-| `constantes-d-equipement/` | Constantes d’équipement | `constante_equipement` | lecture seule | — |
 | `objets/` | Objets | `ressource` (partie) | créer, modifier, supprimer | — |
 | `materiaux/` | Matériaux | `ressource` (partie) | créer, modifier, supprimer | — |
 | `gemmes/` | Gemmes | `ressource` (partie) | créer, modifier, supprimer | — |
@@ -308,35 +329,37 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `livres-et-parchemins/` | Livres et parchemins | `ressource` (partie) | lecture seule | — |
 | `materiaux-de-construction/` | Matériaux de construction | `ressource` (partie) | lecture seule | — |
 | `ressources-mentionnees/` | Ressources mentionnées | `ressource` (partie) | lecture seule | — |
-| `niveaux-d-alchimie/` | Niveaux d’alchimie | `niveau_alchimie` | lecture seule | — |
-| `affinites/` | Affinités | `affinite` | lecture seule | — |
-| `fioles-de-verre/` | Fioles de verre | `fiole_verre` | lecture seule | — |
-| `recettes/` | Recettes | `recette` | lecture seule | `ingredients`, `produits` |
-| `familiers/` | Familiers | `familier` | lecture seule | — |
-| `batiments/` | Bâtiments | `batiment` | lecture seule | — |
+| `niveaux-d-alchimie/` | Niveaux d’alchimie | `niveau_alchimie` | modifier | — |
+| `affinites/` | Affinités | `affinite` | modifier | — |
+| `fioles-de-verre/` | Fioles de verre | `fiole_verre` | modifier | — |
+| `recettes/` | Recettes | `recette` | modifier | `ingredients`, `produits` |
+| `tests-d-artisanat/` | Tests d’artisanat par genre de recette | `recette_genre_test` | lecture seule | — |
+| `familiers/` | Familiers | `familier` | modifier | — |
+| `batiments/` | Bâtiments | `batiment` | modifier | — |
 
 ### Univers (`univers`)
 
 | Adresse | Élément | Table | Écritures | Sous-ressources |
 | --- | --- | --- | --- | --- |
-| `dieux/` | Dieux | `dieu` | lecture seule | — |
+| `dieux/` | Dieux | `dieu` | modifier | — |
 | `evenements/` | Événements de la chronologie | `evenement` | créer, modifier, supprimer | `descriptions` (créer, modifier, supprimer), `categories` (créer, supprimer) |
 | `categories-de-chronologie/` | Catégories de la chronologie | `categorie_chronologie` | créer, modifier, supprimer | — |
-| `niveaux-de-relation/` | Niveaux de relation | `echelle_relation` | lecture seule | — |
-| `peuples/` | Peuples | `peuple` | créer | — |
+| `niveaux-de-relation/` | Niveaux de relation | `echelle_relation` | modifier | — |
+| `peuples/` | Peuples | `peuple` | créer, modifier | — |
 | `relations-entre-peuples/` | Relations entre peuples | `relation_peuple` | créer, modifier, supprimer | — |
 
 ### Bestiaire (`bestiaire`)
 
 | Adresse | Élément | Table | Écritures | Sous-ressources |
 | --- | --- | --- | --- | --- |
-| `monstres/` | Monstres | `monstre` | créer, modifier, supprimer | `rubriques` (modifier), `capacites` (créer, modifier, supprimer), `valeurs-de-capacites` (créer, modifier, supprimer) |
+| `monstres/` | Monstres | `monstre` | créer, modifier, supprimer | `rubriques` (modifier), `caracteristiques` (modifier), `capacites` (créer, modifier, supprimer), `valeurs-de-capacites` (créer, modifier, supprimer) |
 | `especes-de-monstres/` | Espèces de monstres | `monstre_espece` | créer, modifier, supprimer | `blocs` (modifier), `cases-de-butin` (modifier) |
 | `groupes-d-especes/` | Groupes d’espèces | `monstre_groupe` | modifier | — |
 | `capacites-de-monstres/` | Capacités de monstres | `monstre_capacite_commune` | créer, modifier, supprimer | — |
 | `objets-de-butin/` | Objets de butin | `monstre_butin_objet` | lecture seule | — |
+| `tranches-de-butin/` | Tranches de score du butin | `monstre_butin_tranche` | lecture seule | — |
 | `echelles-de-puissance/` | Échelles de puissance | `monstre_echelle` | lecture seule | — |
-| `regles-du-bestiaire/` | Règles du bestiaire | `monstre_regle` | lecture seule | — |
+| `regles-du-bestiaire/` | Règles du bestiaire | `monstre_regle` | modifier | — |
 
 ### Wiki et administration (`wiki`)
 
@@ -350,21 +373,22 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `alias-des-pages/` | Alias des pages | `alias` | lecture seule | — |
 | `mots-cles/` | Mots-clés | `mot_cle` | créer, modifier, supprimer | `pages`, `categories` (créer, supprimer), `synonymes` (créer, supprimer), `anciennes-cles` |
 | `categories-de-mots-cles/` | Catégories de mots-clés | `categorie_mot_cle` | créer, modifier, supprimer | — |
-| `sources/` | Sources | `source` | lecture seule | `pages` |
-| `entites-des-pages/` | Entités des pages | `page_entite` | lecture seule | — |
+| `sources/` | Sources | `source` | lecture seule | `pages`, `onglets` |
+| `classeurs/` | Fichiers Google cités | `classeur` | lecture seule | — |
+| `entites-des-pages/` | Entités des pages | `v_page_entite` | lecture seule | — |
 | `types-de-page/` | Rubriques du wiki | `type_page` | lecture seule | — |
 | `familles/` | Familles d’import | `famille` | lecture seule | — |
-| `notes-de-cellule/` | Notes de cellule | `note_cellule` | lecture seule | — |
 | `ecarts-de-sources/` | Écarts entre sources | `ecart_source` | lecture seule | — |
 | `corrections/` | Corrections de coquilles | `correction` | lecture seule | — |
-| `notes-de-version/` | Notes de version | `note_version` | lecture seule | `lignes` |
-| `historique/` | Historique des modifications | `historique_modification` | lecture seule | — |
+| `notes-de-version/` | Notes de version | `note_version` | lecture seule | `lignes`, `parties` |
+| `historique/` | Historique des modifications | `historique_lot` | lecture seule | `modifications` |
 
 `onglets-des-regles/` est le plan de la rubrique Règles (migration 0091, décisions R184 et R185) : les quatre onglets qui suivent Découvrir et
 L'univers, chacun avec sa page d'ouverture, et leur menu latéral en sous-ressource `entrees` (une page du guide, un lien comme « Artisanat », ou une
 entrée « bientôt »), dans l'ordre de `rang`. Seul leur titre se modifie (`PATCH onglets-des-regles/<onglet>/` avec `titre` : obligatoire, d'une ligne, qui n'est pas celui d'un autre
-onglet, `409` ; décision R319 (5), « Ouvrir le titre, adresses renommées ») ; l'ordre, la page d'ouverture et l'adresse sont fixes (réponse « Non, fixe »,
-`400` pour une autre colonne), aucun onglet ne se crée ni ne se retire ;
+onglet, `409` ; décision R319 (5), « Ouvrir le titre, adresses renommées ») ; l'ordre (`ordre`) et la page d'ouverture (`ouverture_page_id`) se modifient aussi (R385, 2026-12-14, qui remplace « Non, fixe »), sous les invariants de fin
+d'écriture (un onglet jamais vide, son ouverture est une de ses pages, ordres sans doublon : `409`) ; l'identifiant et l'adresse sont fixes (`400` pour une
+autre colonne) ; la ressource ne crée ni ne supprime (`405`) : un onglet se crée par l'édition (`serveur/edition-plan.mjs`), aucun ne se retire ;
 leur menu se modifie sur le site de dev (lot de l'édition des menus, `serveur/edition-plan.mjs`), mais la sous-ressource `entrees` reste en lecture
 seule ici (choix du leader-technique ; `lib/ressources.mjs#TABLES_SANS_ECRITURE_DIRECTE`, bien que `regles_onglet_entree` soit dans `TABLES`) :
 l'ordre d'un menu passe par l'action `ordre` de l'onglet, et une entrée naît et part avec sa page des Règles, créée (`POST pages-du-guide/` :
@@ -422,9 +446,14 @@ fusionne s'il étiquette un sort (`409`) ; s'il est le mot-clé d'un type de dé
 mentions : dans le même lot, chaque balise qui le cite (toute forme, ref par id, écriture ou abréviation, pages d'exemple comprises) devient son
 texte affiché en texte simple, sans lien (le libellé pour `{{id}}` et `{{id:}}`, le texte écrit pour `{{id|texte}}`), chaque étiquette de page est retirée, puis le mot-clé est supprimé ; le résumé du lot compte les mentions
 remplacées. Elle reste refusée en `409`, avant toute écriture, pour un mot-clé verrouillé, qui étiquette un sort, cité par la définition d'un mot-clé
-verrouillé (`mots_cles_verrouilles`), dont le lien mène sans ancre à une page de la base (`url`, `page` ; décision R223 (7), ce cas attend une décision du
-propriétaire ; une ancre, une route sans page comme `/fiche/` ou une rubrique comme `/races/` sont épargnées), ou mentionné là où le site ne sait pas remplacer la balise (`mentions_bloquantes`, aussi quand une mention reste après le remplacement :
-le lot est alors annulé). Sans mention, forcer n'écrit rien de plus (la suppression est marquée forcée au résumé du lot, pour le rejeu). Détail : [`serveur.md`](serveur.md), « Édition des règles », ligne « Mots-clés ».
+verrouillé (`mots_cles_verrouilles`), ou mentionné là où le site ne sait pas remplacer la balise (`mentions_bloquantes`, aussi quand une mention reste après le remplacement :
+le lot est alors annulé). **Si son adresse mène à une page de la base** sans ancre (décision R424, qui lève R223 (7) ; une ancre, une route sans page comme `/fiche/` ou
+une rubrique comme `/races/` sont épargnées), forcer **supprime la page avec ce qui en dépend** (une race : sa classe raciale ; une classe : ses spécialités, ses dons et leurs
+pages ; une page du catalogue `/ressources/armes/`, `/armures/`, `/bouclier/`, `/accessoires/` : ses articles ; les liens vers la page deviennent leur texte, l'adresse des autres
+mots-clés qui y mènent est vidée) et retire des fiches de personnage ce qui part (note datée à la fin de leurs notes, R42) ; le refus reste `409` (`mots_cles_verrouilles`) quand un
+mot-clé verrouillé mène à cette page ou en est le mot-clé propre (R221, R223 (4)), quand un lien ne se réécrit pas (`citations`) ou que la structure de la base lie une clé à ce qui part
+(`table`, `cle`, `colonnes`). Le mot-clé propre d'une page (ou d'un sort) emportée, **non verrouillé** et cité ailleurs, ne bloque plus (R424 (5)) : ses mentions deviennent leur texte comme celles du mot-clé forcé (liens `[[Page]]` et `[texte](adresse)` : leur texte) ; seule une mention que le site ne réécrit pas (`mentions_bloquantes`) ou un mot-clé propre verrouillé refuse encore. `GET /api/edition/mots-cles/` donne alors, par mot-clé, `emporte` (`page`, `pages`, `lignes`, `fiches` : ce que le forçage emporterait) à côté de
+`refus_du_forcage`. Sans mention ni page, forcer n'écrit rien de plus (la suppression est marquée forcée au résumé du lot, pour le rejeu). Détail : [`serveur.md`](serveur.md), « Édition des règles », ligne « Mots-clés ».
 
 Les monnaies (`/api/v1/monnaies/`) sont en lecture seule de fait : l'onglet Monnaie est figé (décision R219), `POST`, `PATCH` (toute colonne) et
 `DELETE` rendent `409` avec la raison ; le catalogue le dit (`figee`), et la description OpenAPI ne leur donne ni corps de création ni clé de
@@ -432,8 +461,10 @@ modification d'exemple.
 
 Les tables qui ne sont pas des éléments (tables de détail refaites par le service, vues de recherche, fiches de personnages, journal) sont rangées
 dans `HORS_RESSOURCE` de leur module, avec la raison : `test/ressources-registre.test.mjs` exige que chaque table de `data/schema.sql` soit rangée une
-fois et une seule (ressource, sous-ressource, extension, dérivée ou hors ressource). Ainsi `maitrise_arme_part` et `maitrise_arme_part_famille` (ce que
-donne chaque source de points de maîtrise d'armes, migration 0076) : une source est une ligne de maîtrise d'une classe ou un don, deux parents qu'une
+fois et une seule (ressource, sous-ressource, extension, dérivée ou hors ressource). Ainsi `maitrise_arme_part` et `maitrise_arme_part_liste` (ce que
+donne chaque source de points de maîtrise d'armes, migrations 0076 et 0167 : une part a un `id` que le service attribue, sa règle d'options en colonnes
+`choix_base` et `choix_sauf_arme_famille_id`, et la liste écrite d'une part de base `liste` dans `maitrise_arme_part_liste` ; les familles proposées se lisent par la
+vue `v_maitrise_arme_part_famille`, jamais stockées) : une source est une ligne de maîtrise d'une classe ou un don, deux parents qu'une
 dérivée ne sait pas porter ; `capacite_nm_gagne` (les NM de sorts gagnés d'un don, R154) est une dérivée de `dons-de-classe/`. Toutes trois sont
 refaites par le service d'édition quand une écriture change une ligne de maîtrise d'une classe ou l'effet d'un don (`serveur/edition-maitrises.mjs`),
 jamais écrites directement. `capacite_variable` (la magie que vise un don « Variable » du Mage Bleu, décision R181, migration 0088) est aussi une dérivée de
@@ -443,21 +474,26 @@ innée » / « Magie acquise » ; exigé pour ce type, refusé `400` pour un aut
 `magie` dans le même corps (`400` qui cite R181 sans elle, rien d'écrit), quitter « Variable » supprime la ligne (une `magie` envoyée alors : `400`) ;
 sur un don déjà « Variable », `magie` seule change la magie visée. Écrites par la migration seulement (migration 0097) : `capacite_npm_plafond` (le plafond
 de NPM des sorts que relève un don, R188) et `capacite_condition_emplacements` (les dons qui comptent comme une condition d'emplacements de sorts, R189),
-dérivées de `dons-de-classe/`, et `magie_npm_plafond` (le plafond de NPM des sorts d'une magie innée, R188), dérivée de `magies/`. Un don supprimé emporte
-ces trois lignes, notées au journal avant lui (réponse du propriétaire : « Autoriser et journaliser »). Les entrées du tableau du Mage Bleu (`classe_annexe_entree`) sont la sous-ressource `entrees-du-tableau` de `classes/`, en
+dérivées de `dons-de-classe/` (le plafond de NPM des sorts d'une magie innée, R188, est la colonne `npm_plafond` de `magies/`, posée par la migration 0178). Un don supprimé emporte
+ces deux lignes, notées au journal avant lui (réponse du propriétaire : « Autoriser et journaliser »). Les entrées du tableau du Mage Bleu (`classe_annexe_entree`) sont la sous-ressource `entrees-du-tableau` de `classes/`, en
 lecture seule ; les dons obtenus d'une fiche (`personnage_don_obtenu`) et la spécialisation magique choisie par magie (`personnage_specialisation_magie`, R236) sont des parties de la fiche, hors ressource.
 
 Chaque opération du lot du service est joignable par une ressource (`test/ressources-registre.test.mjs` lit `OPERATIONS` dans
 `serveur/edition.mjs`) ; seuls les lots à plusieurs opérations atomiques (références « @i » : créer une spécialité puis son don dans la même
 requête) restent sur `POST /api/edition/` : [`serveur.md`](serveur.md), « Édition ».
 
-Une table partagée par condition peut avoir la même dérivée dans chacune de ses ressources (`amelioration_total`, la ligne TOTAL de chaque cible
-d'amélioration, dans `ameliorations-d-arme`, `ameliorations-d-armure`, `ameliorations-de-bouclier` et `autres-ameliorations`) ; le test du registre exige que chaque ligne d'un enfant, d'une dérivée ou
+Une table partagée par condition peut avoir la même dérivée dans chacune de ses ressources ; le test du registre exige que chaque ligne d'un enfant, d'une dérivée ou
 d'une extension ait son parent dans une ressource, condition comprise. Une dérivée peut avoir sa propre `condition` (même forme que celle d'une
-ressource) et un `parent` vide : elle montre alors à chaque élément les lignes qui la satisfont. C'est le cas des deux lignes TOTAL du tableau des
-améliorations d'arme, un seul tableau pour l'arme du catalogue et l'arme élémentaire depuis la décision R167 (migration 0081) : le coût matériel
-(`cible` « arme ») et le coût élémentaire (« arme_elementaire », dont la cible n'a plus de ligne d'amélioration), dans le détail de chaque
-amélioration d'arme ; `autres-ameliorations/` n'a plus que les améliorations d'armure élémentaire.
+ressource) et un `parent` vide : elle montre alors à chaque élément les lignes qui la satisfont.
+
+Les totaux d'amélioration ne sont plus des lignes (migration 0155, décision R380 : « Ils se calculent ») : la table `amelioration_total` et sa dérivée sont
+retirées des ressources d'amélioration. La ressource `cibles-d-amelioration/` (`amelioration_cible`, lecture seule) donne les quatre cibles (arme, armure,
+bouclier, armure élémentaire), la page de leur tableau et le total de leurs niveaux, calculé (`niveaux`, `cout_ro`, `cout_materiaux`, `gemmes_communes`,
+`gemmes_raffinees`, `gemmes_parfaites`, `pieces_elementaires` : la vue `v_amelioration_total`, vide quand aucun niveau n'en a) ; le total d'une arme élémentaire est
+celui de la cible `arme`, dont les lignes portent aussi le coût élémentaire. Chaque amélioration garde `page_id` dans sa réponse (celui de sa cible, calculé).
+
+Le détail d'une ligne de note de version (migration 0156) est la sous-ressource `notes-de-version/<version>/parties/<rang>,<n>/` (`note_version_ligne_partie`,
+lecture seule : `rang` est la ligne de la note, `n` le rang du morceau) ; la colonne JSON `parties` de `note_version_ligne` n'existe plus.
 
 ## Rendre une ressource modifiable
 
@@ -549,11 +585,11 @@ l'onglet se voit), relève la version de la base toutes les 2 s et ne relit nomb
 4. **DB**, le schéma de la base (dessiné à la première ouverture du menu ; demande du propriétaire du 2026-10-15 : « En plus d'un openapi, je veux un
    mappage vectoriel des tables […] D'un double clic sur une de ces tables, ça ouvrirait une popup avec le contenu dans un tableau (scrollable) »,
    puis « 4) DB (ton futur schéma) » : titre « DB », la sous-ligne dit « Schéma de la base » et ses nombres) : une carte de **toutes les tables**
-   (222 depuis la migration 0139, sans table dérivée) et des **31 vues** (masquées par défaut, case « Montrer les vues » ; les montrer ne déplace
+   (222 depuis la migration 0139, sans table dérivée) et des **30 vues** (masquées par défaut, case « Montrer les vues » ; les montrer ne déplace
    aucune table), une boîte par table avec chaque colonne, son type déclaré, `PK`, `NN` et une pastille par clé étrangère, et **un lien par clé
    étrangère** (415 ; une clé à plusieurs colonnes reste un lien), de la ligne de la colonne à la colonne visée, flèche à l'arrivée ; une clé à
    plusieurs colonnes part de la colonne qui la distingue et arrive à la colonne visée au même rang (`indiceDuLien` :
-   `race_don_tableau_cellule(race_id, ligne)` part de `ligne`, l'auto-référence de `note_cellule` de `repond_a` vers `rang` ; celle de `modification_lot`, migration 0072, de `resolu_par` vers `id`, en boucle comme elle), et l'infobulle d'une
+   `race_don_tableau_cellule(race_id, ligne)` part de `ligne`, l'auto-référence de `modification_lot`, migration 0072, de `resolu_par` vers `id`, en boucle comme elle), et l'infobulle d'une
    colonne dit **chaque** clé qui la contient, en entier (« (race_id, colonne) → race_don_tableau_colonne(race_id, rang) »). Les tables sont rangées
    par section de `data/schema.sql` (un bloc teinté par section ; de loin, son titre court en grand, au moins 11 px à l'écran, et le titre entier en
    infobulle) et, dans une section, en couches : une table à droite de celles qu'elle cite. Les 152 liens vers `famille` sont allégés, une case les
@@ -631,7 +667,7 @@ règles par ceux qui en auront l'accès. ») ; qui y a accès se réglera avec l
 l'installateur ne remplace jamais** (R274 ; [`deploy/installateur/README.md`](../deploy/installateur/README.md)) ; à l'origine, la copie de celle de
 production que l'installateur de test pose sur demande (`--copier-base-prod`) : ce qu'on y lit des fiches, des comptes et des groupes est ce
 qu'elle contient, sans les règles de visibilité de `/api/personnages/` (`v_personnage_visible`).
-Une fiche créée ou supprimée sur le site de dev ne part jamais en production (un lot ne porte pas la section 13). Le propriétaire attend une copie
+Une fiche créée ou supprimée sur le site de dev ne part jamais en production (un lot ne porte pas la section 13) ; la galerie des images, elle, est copiée dans les deux sens à chaque mise à jour (R450, `serveur.md`, « Copie de la galerie entre les deux sites »). Le propriétaire attend une copie
 de la production vers le dev après chaque mise en production, que le serveur de test ne fait pas encore (question 7 de
 [`feuille-de-route.md`](feuille-de-route.md), « Questions encore ouvertes »).
 

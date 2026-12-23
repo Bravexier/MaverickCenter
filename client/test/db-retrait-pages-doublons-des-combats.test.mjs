@@ -9,31 +9,16 @@
 // absents de fixtures/lots-avant-0095.json, se défont ; la 0095 ne touche aucun des textes lus ici hors de guide/le-mode-hyper) ; l'état courant ne garde
 // que le fonctionnement (les pages retirées n'existent plus, rien n'y mène, les liens suivent le texte, le menu suit les éditions du site).
 import assert from 'node:assert/strict';
-import { copyFileSync, readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { cheminBase, ouvrirBase } from '../src/lib/donnees.mjs';
+import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { lireBalises, motCleDeLaRef } from '../src/lib/mots-cles-balises.mjs';
 import { chargerVocabulaire } from '../src/lib/mots-cles-db.mjs';
-import { baseDImport, cheminDImport, lotsAvant } from './aide-base-d-import.mjs';
+import { baseDImport, lotsAvant } from './aide-base-d-import.mjs';
 import { ecrituresDuLien, ecrituresDuTexte, motsClesVers } from './aide-ecritures-du-lien.mjs';
-import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
-import { avecLesClesDe } from './aide-mots-cles.mjs';
 import { liensCassesDesPages, liensDesPages } from './aide-liens-des-pages.mjs';
-import { executerUneAncienneMigration } from './aide-migration-rejouee.mjs';
 import { ecritParLeSite, lignesQuiCitent } from './aide-page-retiree.mjs';
-import { textesReecrits } from './aide-textes-reecrits.mjs';
-import { testRetireAvecLeContenu, testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
 
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
-
-const MIGRATION = '0094-retrait-pages-doublons-des-combats.sql';
-const lire = (chemin) => readFileSync(new URL(`../../${chemin}`, import.meta.url), 'utf8');
-// le rejeu de la migration sort avec elle le jour J du lot 12 (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LE_CONTENU) ; les autres tests éprouvent
-// ce qu'elle a laissé dans la base, toujours vrai
-const testDeLaMigration = testRetireAvecLeContenu(import.meta.url);
 const db = ouvrirBase({ sansExemples: false });
 const h = historiqueSite(db);
 const page = (id) => db.prepare('SELECT * FROM page WHERE id = ?').get(id);
@@ -55,7 +40,7 @@ function baliseVers(base, corps, cible) {
 test('0094 : les trois pages retirées, avec leurs lignes d’import, leur alias, leur entrée de menu, leurs liens ; aucune source orpheline', () => {
   for (const id of RETIREES) {
     assert.equal(page(id), undefined, id);
-    for (const [table, colonne] of [['alias', 'page_id'], ['page_tag', 'page_id'], ['page_source', 'page_id'], ['page_entite', 'page_id'],
+    for (const [table, colonne] of [['alias', 'page_id'], ['page_tag', 'page_id'], ['page_source', 'page_id'], ['v_page_entite', 'page_id'],
       ['regles_onglet_entree', 'page_id'],
       ['panneau_regles', 'page_id'], ['regle_constante', 'page_id'], ['mode_texte', 'page_id'], ['evenement_extrait', 'page_id']]) {
       assert.equal(db.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${colonne} = ?`).get(id).n, 0, `${table}.${colonne} ${id}`);
@@ -132,10 +117,10 @@ test('0094 : identifiants figés : les six postures gardent leur id sous guide/p
   assert.ok(db.prepare('SELECT count(*) AS n FROM posture_effet').get().n > 0);
   assert.equal(db.prepare('SELECT count(*) AS n FROM posture_critique WHERE posture_id NOT IN (SELECT id FROM posture)').get().n, 0);
   assert.equal(db.prepare("SELECT count(*) AS n FROM ecart_source WHERE entite_table = 'posture' AND entite_id NOT IN (SELECT id FROM posture)").get().n, 0);
-  // page_entite : une sous-entité (principale = 0) de la page qui montre le bloc des postures ; la page n'a pas d'entité principale
-  assert.deepEqual(db.prepare("SELECT entite_id, page_id, principale FROM page_entite WHERE entite_table = 'posture' ORDER BY entite_id").all()
+  // v_page_entite : une sous-entité (principale = 0) de la page qui montre le bloc des postures ; la page n'a pas d'entité principale
+  assert.deepEqual(db.prepare("SELECT entite_id, page_id, principale FROM v_page_entite WHERE entite_table = 'posture' ORDER BY entite_id").all()
     .map((r) => ({ ...r })), POSTURES.map((entite_id) => ({ entite_id, page_id: 'guide/les-postures', principale: 0 })));
-  assert.equal(db.prepare("SELECT count(*) AS n FROM page_entite WHERE page_id = 'guide/les-postures' AND principale = 1").get().n, 0);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM v_page_entite WHERE page_id = 'guide/les-postures' AND principale = 1").get().n, 0);
   // le marqueur du tableau, tel que la migration l'a laissé (le site peut réécrire la page)
   assert.ok(corpsApres('guide/les-postures').includes('<!-- guide:postures -->'));
 });
@@ -164,37 +149,4 @@ test('0094 : les liens écrits vers les pages retirées mènent à la page qui r
     assert.ok(liensDesPages(db, { pages: ['guide/guide-pour-mj-maverick'] }).some((l) => l.cible_page_id === vers && l.etat === 'resolu'),
       `la balise vers ${vers} est un lien`);
   }
-});
-
-testDeLaMixte('0094 : la phrase des boss écrite par la migration est dans « Attaquer et se défendre », ou dans la réécriture de cette page par la 0112 (R231) et la page de la défense', () => {
-  const base = apres0095();
-  const attaquer = corpsApres('guide/attaquer-et-se-defendre');
-  // la phrase des boss, ou, depuis R231 (migration 0112, registre `textes`), la page réécrite en entier qui l'avait (son `avant`), la phrase passée à la
-  // page de la défense (guide/attaque-et-defense, telle que la 0112 l'a écrite)
-  const boss = ecrituresDuTexte(base, 'ont plus de parades et d’esquives que les autres en posture neutre, de vigilance ou de symbiose (voir [[guide/les-postures|Les postures]]).');
-  // (ses balises citent l'ancien id texte : depuis la migration 0113, la base écrit la clé, avecLesClesDe)
-  const r231 = (id) => textesReecrits('0112-r231-attaquer-et-se-defendre').find((t) => t.table === 'page' && t.col === 'corps_md' && t.cle.id === id);
-  assert.ok(boss.some((f) => attaquer.includes(f))
-    || (attaquer === avecLesClesDe(base, r231('guide/attaquer-et-se-defendre').apres)
-      && boss.some((f) => avecLesClesDe(base, r231('guide/attaquer-et-se-defendre').avant).includes(f)
-      && corpsApres('guide/attaque-et-defense').includes(f))));
-});
-
-testDeLaMigration('0094 rejouée sur son propre résultat : rien ne change (UPDATE gardés par le texte d’avant, alias ajouté une fois)', (t) => {
-  // son résultat : la base telle que les migrations l'ont laissée (les lots du site d'après la 0095 défaits) ; sur l'état courant, un texte que le site
-  // aurait réécrit avec un ancien lien serait réécrit par le rejeu, sans que la migration ait changé
-  const chemin = fichierTemporaire('maverick.db', 'retrait-combats', { t });
-  copyFileSync(cheminDImport({ garder: lotsAvant('0095') }), chemin);
-  const base = new DatabaseSync(chemin);
-  t.after(() => base.close());
-  const etat = () => ['page', 'alias', 'page_entite', 'page_source', 'regles_onglet_entree', 'source']
-    .map((table) => base.prepare(`SELECT * FROM ${table} ORDER BY 1, 2`).all().map((r) => JSON.stringify(r)).join('\n'));
-  const avant = etat();
-  base.exec('PRAGMA foreign_keys = ON');
-  base.exec('BEGIN');
-  executerUneAncienneMigration(base, lire(`data/migrations/${MIGRATION}`));
-  base.exec('COMMIT');
-  assert.deepEqual(etat(), avant);
-  // la migration ne fait que retirer : l'historique du site et les notes de version gardent ce qui les citait
-  assert.match(lire(`data/migrations/${MIGRATION}`), /historique_modification et de note_version_ligne qui les citent restent/);
 });

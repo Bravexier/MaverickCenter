@@ -8,9 +8,12 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { donneesDeRace, ECHELLE_MEME_PEUPLE, enregistrer as enregistrerLot } from '../serveur/edition.mjs';
-import { chargerJournal, journalExporte, nouveauLot, rejouer } from '../serveur/edition-journal.mjs';
+import { nouveauLot, rejouer } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
+import { chargerRaces } from '../src/lib/races-db.mjs';
 
 const racine = dossierTemporaire('edition-derivations');
 const vivante = (nom) => ouvrirBaseVivante(preparerBaseVivante({ regles: cheminBase({ sansExemples: false }), dossier: join(racine, nom) }).chemin);
@@ -18,6 +21,8 @@ const db = vivante('db');
 const service = { base: () => db, etat: () => ({}), edition: true };
 const enregistrer = (operations, page = 'x/') =>
   traiter({ methode: 'POST', chemin: '/api/edition/', entetes: { 'content-type': 'application/json' }, corps: JSON.stringify({ page, operations }) }, service);
+/** La liste de l'onglet d'une race (race_magie.rang_onglet, 0162), dans son ordre : `rang` est le rang de l'onglet. */
+const LISTE = 'SELECT magie_id, rang_onglet AS rang FROM race_magie WHERE race_id = ? AND rang_onglet IS NOT NULL ORDER BY rang_onglet';
 const ligne = (sql, ...p) => db.prepare(sql).get(...p);
 const lignes = (sql, ...p) => db.prepare(sql).all(...p).map((l) => ({ ...l }));
 /** Un nom qu'aucune ligne de la table ne porte encore (les essais du site peuvent avoir créé « Lycan »…). */
@@ -29,39 +34,89 @@ const nomLibre = (table, base) => {
 };
 
 test('magies innées d’une race à liste d’onglet : la liste actuelle réenregistrée ne change rien (200), dans l’ordre des magies comme dans celui de l’onglet', () => {
-  const races = lignes('SELECT DISTINCT race_id FROM race_magie_onglet ORDER BY race_id').map((r) => r.race_id);
+  const races = lignes('SELECT DISTINCT race_id FROM race_magie WHERE rang_onglet IS NOT NULL ORDER BY race_id').map((r) => r.race_id);
   assert.ok(races.length >= 14, `${races.length} races à liste d’onglet`);
   for (const race of races) {
-    const avant = lignes('SELECT * FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', race);
-    const page = ligne('SELECT donnees FROM page WHERE id = ?', race).donnees;
+    const avant = lignes(LISTE, race);
+    const page = JSON.stringify(donneesDesPages(db).get(race));
     // ce que la page envoie (lib : donneesDeRace, ordre des magies), puis l'ordre de l'onglet
     for (const magies of [donneesDeRace(db, race).magiesInnees.ids, avant.map((l) => l.magie_id)]) {
       const r = enregistrer([{ op: 'magies_innees', race, magies }]);
       assert.equal(r.statut, 200, `${race} : ${JSON.stringify(r.corps)}`);
       assert.equal(r.corps.modifications, 0, `${race} : rien ne change`);
     }
-    assert.deepEqual(lignes('SELECT * FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', race), avant, race);
-    assert.equal(ligne('SELECT donnees FROM page WHERE id = ?', race).donnees, page, `${race} : page inchangée, octet pour octet`);
+    assert.deepEqual(lignes(LISTE, race), avant, race);
+    assert.equal(JSON.stringify(donneesDesPages(db).get(race)), page, `${race} : frontmatter inchangé`);
   }
 });
 
 test('magies innées : une magie retirée et une ajoutée gardent l’ordre de l’onglet (rang conservé, la nouvelle à la fin) ; la page suit dans l’ordre des magies', () => {
-  const race = ligne("SELECT race_id FROM race_magie_onglet GROUP BY race_id HAVING count(*) = 3 ORDER BY race_id LIMIT 1").race_id;
-  const avant = lignes('SELECT magie_id, rang FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', race);
+  const race = ligne("SELECT race_id FROM race_magie WHERE rang_onglet IS NOT NULL GROUP BY race_id HAVING count(*) = 3 ORDER BY race_id LIMIT 1").race_id;
+  const avant = lignes(LISTE, race).map((l) => ({ magie_id: l.magie_id, rang: l.rang }));
   const retiree = avant[1].magie_id;
-  const ajoutee = ligne('SELECT id FROM magie WHERE id NOT IN (SELECT magie_id FROM race_magie_onglet WHERE race_id = ?) ORDER BY ordre LIMIT 1', race).id;
+  const ajoutee = ligne('SELECT magie_id AS id FROM race_magie WHERE race_id = ? AND rang_onglet IS NULL AND accessible = 1 ORDER BY ordre LIMIT 1', race)?.id;
+  if (!ajoutee) return; // aucune magie accessible hors de la liste : rien à ajouter sans ouvrir l'accès (refusé)
   const voulues = [ajoutee, ...avant.filter((m) => m.magie_id !== retiree).map((m) => m.magie_id)];
   const r = enregistrer([{ op: 'magies_innees', race, magies: voulues }]);
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
-  assert.deepEqual(lignes('SELECT magie_id, rang FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', race), [
+  assert.deepEqual(lignes(LISTE, race).map((l) => ({ magie_id: l.magie_id, rang: l.rang })), [
     { magie_id: avant[0].magie_id, rang: avant[0].rang }, { magie_id: avant[2].magie_id, rang: avant[2].rang }, { magie_id: ajoutee, rang: avant[2].rang + 1 },
   ]);
   const ordre = lignes('SELECT nom FROM magie WHERE id IN (?, ?, ?) ORDER BY ordre', ...voulues).map((m) => m.nom);
-  assert.deepEqual(JSON.parse(ligne('SELECT donnees FROM page WHERE id = ?', race).donnees).magies_innees, ordre);
+  assert.deepEqual(donneesDesPages(db).get(race).magies_innees, ordre);
   // la magie retirée revient : à la fin de l'onglet
   assert.equal(enregistrer([{ op: 'magies_innees', race, magies: [...voulues, retiree] }]).statut, 200);
-  assert.deepEqual(lignes('SELECT magie_id FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', race).map((m) => m.magie_id),
+  assert.deepEqual(lignes(LISTE, race).map((m) => m.magie_id),
     [avant[0].magie_id, avant[2].magie_id, ajoutee, retiree]);
+});
+
+test('R11 : v_race_magie_innee donne la liste de l’onglet si la race en a une, la matrice sinon ; la page, le service et la fiche lisent la vue', () => {
+  const vue = (race) => lignes('SELECT magie_id, rang, ordre, dans_la_liste FROM v_race_magie_innee WHERE race_id = ? ORDER BY ordre', race);
+  const parRace = chargerRaces(db).races;
+  let avecListe = 0;
+  let sansListe = 0;
+  for (const { id } of lignes('SELECT id FROM race ORDER BY id')) {
+    const liste = lignes(LISTE, id);
+    const matrice = lignes('SELECT magie_id, ordre FROM race_magie WHERE race_id = ? AND accessible = 1 ORDER BY ordre', id);
+    const attendu = liste.length ? liste.map((l) => l.magie_id) : matrice.map((l) => l.magie_id);
+    assert.deepEqual(vue(id).map((l) => l.magie_id).sort(), [...attendu].sort(), `${id} : la vue`);
+    // le rang est celui de l'onglet si la race a une liste, l'ordre de la matrice sinon ; `ordre` est toujours celui de la matrice
+    for (const l of vue(id)) {
+      assert.equal(l.dans_la_liste, liste.length ? 1 : 0, id);
+      assert.equal(l.rang, liste.length ? liste.find((x) => x.magie_id === l.magie_id).rang : l.ordre, id);
+    }
+    if (liste.length) avecListe += 1; else sansListe += 1;
+    // les lecteurs : la page de la race, le service (mode modification) et la fiche
+    assert.deepEqual(parRace.get(id).magiesInnees.avec.map((m) => m.id).sort(), [...attendu].sort(), `${id} : chargerRaces`);
+    assert.equal(parRace.get(id).magiesInnees.source, liste.length ? 'onglet' : 'matrice', id);
+    assert.deepEqual([...donneesDeRace(db, id).magiesInnees.ids].sort(), [...attendu].sort(), `${id} : donneesDeRace`);
+  }
+  assert.ok(avecListe > 0 && sansListe > 0, 'les deux voies sont couvertes');
+});
+
+test('magies innées d’une race à liste : une magie ajoutée devient accessible dans la matrice et prend le rang suivant (CHECK de race_magie.rang_onglet) ; retirée, elle sort de la liste sans changer la matrice', () => {
+  const race = ligne('SELECT race_id FROM race_magie WHERE rang_onglet IS NOT NULL GROUP BY race_id HAVING count(*) >= 2 ORDER BY race_id LIMIT 1').race_id;
+  const avant = lignes(LISTE, race);
+  // une case fermée de la matrice est refusée (ouvrir l'accès est une autre décision) : rien ne change
+  const close = ligne('SELECT magie_id FROM race_magie WHERE race_id = ? AND rang_onglet IS NULL AND accessible = 0 LIMIT 1', race);
+  if (close) {
+    const refus = enregistrer([{ op: 'magies_innees', race, magies: [...avant.map((l) => l.magie_id), close.magie_id] }]);
+    assert.equal(refus.statut, 400, JSON.stringify(refus.corps));
+    assert.deepEqual(lignes(LISTE, race), avant);
+    assert.equal(ligne('SELECT accessible FROM race_magie WHERE race_id = ? AND magie_id = ?', race, close.magie_id).accessible, 0);
+  }
+  // une magie accessible hors de la liste y entre au rang suivant
+  const fermee = ligne('SELECT magie_id FROM race_magie WHERE race_id = ? AND rang_onglet IS NULL AND accessible = 1 ORDER BY ordre LIMIT 1', race)?.magie_id;
+  if (!fermee) return;
+  const r = enregistrer([{ op: 'magies_innees', race, magies: [...avant.map((l) => l.magie_id), fermee] }]);
+  assert.equal(r.statut, 200, JSON.stringify(r.corps));
+  assert.deepEqual({ ...ligne('SELECT accessible, rang_onglet FROM race_magie WHERE race_id = ? AND magie_id = ?', race, fermee) }, { accessible: 1, rang_onglet: avant.at(-1).rang + 1 });
+  // retirée : plus dans la liste, sa case de la matrice reste telle quelle
+  const retiree = avant[0].magie_id;
+  const matrice = ligne('SELECT accessible FROM race_magie WHERE race_id = ? AND magie_id = ?', race, retiree).accessible;
+  assert.equal(enregistrer([{ op: 'magies_innees', race, magies: [...avant.slice(1).map((l) => l.magie_id), fermee] }]).statut, 200);
+  assert.deepEqual({ ...ligne('SELECT accessible, rang_onglet FROM race_magie WHERE race_id = ? AND magie_id = ?', race, retiree) }, { accessible: matrice, rang_onglet: null });
+  assert.ok(!lignes('SELECT magie_id FROM v_race_magie_innee WHERE race_id = ?', race).some((l) => l.magie_id === retiree), 'la vue ne la donne plus');
 });
 
 test('altérations d’état : « Inflige gel 1 » devenu « Inflige gel 2 » donne la ligne (gel, inflige, 2) ; une tournure ajoutée est retenue, une retirée part', () => {

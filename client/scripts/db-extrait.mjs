@@ -2,7 +2,7 @@
 // (docs/serveur.md, « Extrait du contenu » ; lot 5 du chantier de la base de dev, R274, R275 (3)) pour que les sessions de Claude lisent le vrai
 // contenu du site — les modifications faites sur le site comprises — sans fiche, sans compte, sans journal.
 //   - adresse : --url, sinon MAVERICK_EXTRAIT_URL, sinon https://dev.maverick-jdr.com ;
-//   - clé de lecture (facultative : sans mot de passe posé sur le site de dev, elle est inutile) : la seule variable MAVERICK_EXTRAIT_CLE, jamais une option de la ligne de commande (la clé se retrouverait dans l'historique et la conversation) ; elle part dans
+//   - clé de lecture (le site de dev la demande ; en session cloud, le proxy l'ajoute, voir NODE_USE_ENV_PROXY=1 dans docs/depot.md) : la seule variable MAVERICK_EXTRAIT_CLE, jamais une option de la ligne de commande (la clé se retrouverait dans l'historique et la conversation) ; elle part dans
 //     l'en-tête X-Maverick-Cle (le service ne voit jamais Authorization : Caddy le remplace, nginx le vide ; serveur/acces.mjs) ;
 //   - délai de chaque demande, corps compris : MAVERICK_EXTRAIT_DELAI (secondes ; 300 par défaut) ; dépassé, une erreur qui le dit (la CI se replie) ;
 //   - dossier : --dossier, sinon var/extrait/ (ignoré par git) ; y sont écrits maverick-dev.db (SQLite) et maverick-dev.json (le méta : date, version du site,
@@ -53,7 +53,7 @@ async function demander(fetch, adresse, entetes, delai) {
     if (estUnDelai(e)) throw new ErreurExtrait(`${adresse} : délai de ${delai / 1000} s dépassé (MAVERICK_EXTRAIT_DELAI).`);
     throw new ErreurExtrait(`${adresse} : ${e.cause?.message ?? e.message}`);
   }
-  if (reponse.status === 401) throw new ErreurExtrait(`${adresse} : accès refusé (401) — une clé de lecture est demandée (variable MAVERICK_EXTRAIT_CLE).`);
+  if (reponse.status === 401) throw new ErreurExtrait(`${adresse} : accès refusé (401) — une clé de lecture est demandée (variable MAVERICK_EXTRAIT_CLE ; en session cloud, relancer avec NODE_USE_ENV_PROXY=1).`);
   if (reponse.status === 403) throw new ErreurExtrait(`${adresse} : refusé (403) — l’extrait n’existe que sur le site de dev, et la clé de lecture doit être valable.`);
   if (reponse.status !== 200 && reponse.status !== 304) throw new ErreurExtrait(`${adresse} : réponse ${reponse.status}`);
   return reponse;

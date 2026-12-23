@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { classeDeMagie, cssDeLaPalette, cssDesFamilles } from '../src/lib/palette-css.mjs';
 import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 import { htmlDeLIcone } from '../src/lib/mots-cles-balises.mjs';
 import { menuLateral, sousEntreesDeLaListe } from './aide-menu-html.mjs';
 import { RACE_COLORS } from '../src/lib/race-kinds.mjs';
@@ -80,7 +81,7 @@ test('sections de l’onglet : présentation, histoire, avantages, dons, Mode Hy
     assert.equal((html.match(/class="race-stat[ "]/g) ?? []).length, 5, `${slug} : 5 valeurs de départ`);
   }
   // la santé de départ du Drakos : celle de la base (le site de dev la modifie)
-  const sante = base.prepare("SELECT sante_depart FROM race_onglet WHERE race_id = 'races/drakos'").get().sante_depart;
+  const sante = base.prepare("SELECT sante_depart FROM race WHERE id = 'races/drakos'").get().sante_depart;
   assert.match(page('drakos'), new RegExp(`<dt>Santé de départ</dt>\\s*<dd[^>]*>${sante}</dd>`));
 });
 
@@ -182,7 +183,7 @@ test('liste des races : l’accroche de chaque race en infobulle ; ni magies ni 
 // base courante (le site de dev change les clés), jamais écrit ici. Le mot-clé peut avoir une icône (mot_cle.icone, R235 (3), posée ou retirée sur le
 // site de dev) : le nom est alors suivi d'une espace et de son dessin (lib/mots-cles-balises.mjs#avecLIcone), lu dans la base courante lui aussi.
 // (l'icône se lit sur l'élément du mot-clé : vue v_mot_cle, migration 0136)
-const magiesDeLaBase = new Map(base.prepare('SELECT g.id, g.nom, m.cle, m.icone FROM magie g LEFT JOIN v_mot_cle m ON m.id = g.mot_cle_id').all().map((g) => [g.id, g]));
+const magiesDeLaBase = new Map(base.prepare('SELECT g.id, g.nom, m.cle, m.icone FROM magie g LEFT JOIN page p ON p.id = g.id LEFT JOIN v_mot_cle m ON m.id = p.mot_cle_id').all().map((g) => [g.id, g]));
 const sansBalises = (h) => h.replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 // le HTML sans les icônes des mots-clés (le dessin et l'espace qui le précède), pour en lire le nom
 const DESSINS = [...new Set(base.prepare('SELECT icone FROM v_mot_cle WHERE icone IS NOT NULL').all().map((m) => htmlDeLIcone(m.icone)).filter(Boolean))];
@@ -229,10 +230,11 @@ test('liste des races : tableau des magies innées en bas de page, races dans l�
   const tableau = liste.slice(debut);
   const entetes = [...tableau.matchAll(/<a href="[^"]*\/magies\/([^"/]+)\/"[^>]*><span class="tableau-magies__vertical">(.*?)<\/span><\/a>/g)];
   for (const [, magie, interieur] of entetes) verifierLaMagieLiee(`en-tête ${magie}`, magie, interieur);
-  // les magies de la base dans l'ordre du classeur (magie.ordre : lib/magies.ts#ordreDesMagies), sous le nom court de leur page (page.donnees.nom_court,
+  // les magies de la base dans l'ordre du classeur (magie.ordre : lib/magies.ts#ordreDesMagies), sous le nom court de leur page (nom_court du frontmatter calculé : lib/pages-db.mjs#donneesDesPages,
   // celui que lit le composant), puis « Total » : lu, jamais écrit ici
-  const nomsDesMagies = base.prepare("SELECT json_extract(p.donnees, '$.nom_court') AS nom FROM magie m JOIN page p ON p.id = m.id ORDER BY m.ordre").all()
-    .map((m) => m.nom).filter((nom) => typeof nom === 'string' && nom.trim() !== '');
+  const frontmatters = donneesDesPages(base);
+  const nomsDesMagies = base.prepare('SELECT id FROM magie ORDER BY ordre').all()
+    .map((m) => frontmatters.get(m.id)?.nom_court).filter((nom) => typeof nom === 'string' && nom.trim() !== '');
   assert.ok(nomsDesMagies.length > 0);
   assert.deepEqual([...sansIcones(tableau).matchAll(/<span class="tableau-magies__vertical">(.*?)<\/span>/g)].map((m) => sansBalises(m[1])), [...nomsDesMagies, 'Total']);
   // colonnes, en-têtes et pastilles dans la couleur de leur magie : sa classe (lib/palette-css.mjs), jamais un style
@@ -245,12 +247,10 @@ test('liste des races : tableau des magies innées en bas de page, races dans l�
   assert.deepEqual(lignes.map((m) => m[2].replace(/&#39;/g, "'")), [...nomsDe(colonne('pures')), ...nomsDe(colonne('hybrides'))]);
   assert.deepEqual(lignes.map((m) => m[1]), [...slugsDe('pures'), ...slugsDe('hybrides')], 'l’ordre de la liste des races');
   const pastilles = (slug) => (lignes.find((m) => m[1] === slug)[3].match(/class="tableau-magies__point couleur-magie-[\w-]+"/g) ?? []).length;
-  // une pastille par magie innée de la race : la liste de sa page (page.donnees.magies_innees, que le service réécrit à chaque opération
-  // `magies_innees`) qui nomme une magie du tableau, comme lib/magie-relations.mjs#accessMatrix ; lue dans la base, jamais écrite ici
+  // une pastille par magie innée de la race : la liste de sa page (magies_innees du frontmatter calculé de l'onglet de la race ou de sa matrice) qui nomme une magie du tableau, comme lib/magie-relations.mjs#accessMatrix ; lue dans la base, jamais écrite ici
   const nomsCourts = new Set(nomsDesMagies.map(normalize));
   for (const [, slug, , cellules] of lignes) {
-    const page = base.prepare("SELECT donnees FROM page WHERE id = ?").get(idDeRace(slug));
-    const attendu = new Set((JSON.parse(page?.donnees ?? '{}').magies_innees ?? []).map(normalize).filter((n) => nomsCourts.has(n))).size;
+    const attendu = new Set((frontmatters.get(idDeRace(slug))?.magies_innees ?? []).map(normalize).filter((n) => nomsCourts.has(n))).size;
     assert.equal(pastilles(slug), attendu, `${slug} : pastilles`);
     assert.match(cellules, new RegExp(`<td class="tableau-magies__total">${attendu}</td>$`), `${slug} : total`);
   }
@@ -280,7 +280,7 @@ test('pages de race : « Les races » du menu du site porte toutes les races en 
     assert.deepEqual(entrees.filter((e) => e.courant === 'page').map((e) => e.href.match(/\/races\/([^/]+)\/$/)[1]), [slug], `${slug} : seule la race ouverte est marquée`);
     assert.equal(contientLaPage, true, `${slug} : « Les races » est ouverte d'office`);
     // « Les races » garde son lien (le mot-clé : /races/), un chevron à côté ; rien ne remplace le libellé
-    assert.match(menuLateral(html), /<div class="menu-site__ligne"><a [^>]*href="[^"]*\/races\/"[^>]*>[^<]*<\/a><button type="button" class="menu-site__replier menu-site__replier--chevron" aria-expanded="true" aria-controls="menu-du-site-jeu-races"/, `${slug} : lien et chevron`);
+    assert.match(menuLateral(html), /<div class="menu-site__ligne"><a [^>]*href="[^"]*\/races\/"[^>]*>[^<]*<\/a><button type="button" class="menu-site__replier menu-site__replier--chevron" aria-expanded="true" aria-controls="menu-du-site-personnages-races"/, `${slug} : lien et chevron`);
     // le fil d'Ariane et le gabarit sont la page elle-même
     assert.match(m, /<p class="muted"><a href="[^"]*\/">Accueil<\/a> › <a href="[^"]*\/races\/">Races<\/a>/, `${slug} : fil d'Ariane`);
     assert.ok(m.includes('class="race-hero"'), `${slug} : gabarit`);

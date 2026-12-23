@@ -4,7 +4,7 @@
 // base : lib/armures-db.mjs#valeursCalculees ; le service les garde à jour (test/serveur-edition-armures.test.mjs, « R207 »).
 // Les matériaux, les coûts de fabrication et les prix des formes se modifient sur le site de dev : aucun nombre n'est écrit ici. Chaque formule est
 // refaite en SQL, à part du code, sur toute la base courante ; seuls les essais des fonctions pures prennent des nombres posés ici, sans lien aux règles.
-// La constante des 6 unités (constante_equipement), que ni lib/edition-modele.mjs ni le service n'écrivent, se lit en base.
+// La constante des 6 unités (regle_constante), que ni lib/edition-modele.mjs ni le service n'écrivent, se lit en base.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { copyFileSync } from 'node:fs';
@@ -27,9 +27,10 @@ const toutes = (sql, ...p) => db.prepare(sql).all(...p).map((l) => ({ ...l }));
 const combinaisons = () => toutes("SELECT * FROM armure WHERE sorte = 'combinaison' ORDER BY ordre");
 
 test('R207 (1) : les fonctions pures — type le plus lourd, somme des AP et AM (une somme nulle n’est pas écrite), classe × matière, prix de bouclier', () => {
-  // le type : l'ordre de materiau_armure.type (son CHECK), du plus léger au plus lourd
-  const ordre = /type\s+TEXT\s+NOT NULL CHECK \(type IN \(([^)]*)\)\)/.exec(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'materiau_armure'").get().sql)[1];
-  assert.deepEqual(ordre.split(',').map((t) => t.trim().slice(1, -1)), [...TYPES_DES_MATERIAUX]);
+  // le type : l'ordre de materiau.type (son CHECK : les trois types d'armure du plus léger au plus lourd, puis « Autres », migration 0151), qu'un déclencheur de
+  // materiau_armure garde (materiau_armure_type_ajout)
+  const ordre = /type\s+TEXT\s+NOT NULL CHECK \(type IN \(([^)]*)\)\)/.exec(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'materiau'").get().sql)[1];
+  assert.deepEqual(ordre.split(',').map((t) => t.trim().slice(1, -1)).slice(0, TYPES_DES_MATERIAUX.length), [...TYPES_DES_MATERIAUX]);
   for (const [i, a] of TYPES_DES_MATERIAUX.entries()) {
     for (const [j, b] of TYPES_DES_MATERIAUX.entries()) assert.equal(typeDeLaCombinaison(a, b), TYPES_DES_MATERIAUX[Math.max(i, j)], `${a}/${b}`);
   }
@@ -45,7 +46,8 @@ test('R207 (1) : les fonctions pures — type le plus lourd, somme des AP et AM 
 test('R207 (1) : le type d’une armure de la grille est le plus lourd de ses deux matériaux (refait en SQL)', () => {
   const rang = TYPES_DES_MATERIAUX.map((t, i) => `WHEN '${t}' THEN ${i}`).join(' ');
   const attendus = toutes(`SELECT a.id, CASE WHEN (CASE m1.type ${rang} END) >= (CASE m2.type ${rang} END) THEN m1.type ELSE m2.type END AS type
-    FROM armure a JOIN materiau_armure m1 ON m1.ressource_id = a.materiau_ligne_id JOIN materiau_armure m2 ON m2.ressource_id = a.materiau_colonne_id
+    FROM armure a JOIN materiau m1 ON m1.ressource_id = a.materiau_ligne_id AND EXISTS (SELECT 1 FROM materiau_armure f WHERE f.ressource_id = m1.ressource_id)
+    JOIN materiau m2 ON m2.ressource_id = a.materiau_colonne_id AND EXISTS (SELECT 1 FROM materiau_armure f WHERE f.ressource_id = m2.ressource_id)
     WHERE a.sorte = 'combinaison'`);
   assert.equal(attendus.length, calculees.armures.size);
   for (const a of attendus) assert.equal(calculees.armures.get(a.id).type, a.type, a.id);
@@ -64,7 +66,7 @@ test('R207 (1), R75 : l’AP et l’AM d’une armure de la grille sont la somme
 test('R207 (1), R93 : le prix d’une armure de la grille est « Armure Complète » + les unités de chaque matériau (constante) à leur prix (refait en SQL)', () => {
   const attendus = toutes(`SELECT a.id, round((f.cout_rf + u.valeur * (r1.prix_rf + r2.prix_rf)) * 1.0 / ?, 2) AS prix
     FROM armure a JOIN ressource r1 ON r1.id = a.materiau_ligne_id JOIN ressource r2 ON r2.id = a.materiau_colonne_id
-    JOIN armure_emplacement f ON f.id = 'armure-complete' JOIN constante_equipement u ON u.id = 'armure.unites_par_materiau'
+    JOIN armure_emplacement f ON f.id = 'armure-complete' JOIN regle_constante u ON u.id = 'armure.unites_par_materiau'
     WHERE a.sorte = 'combinaison'`, ro);
   assert.equal(attendus.length, calculees.armures.size);
   for (const a of attendus) assert.equal(calculees.armures.get(a.id).prix, a.prix, a.id);
@@ -96,7 +98,7 @@ test('R207 (1), E6 sur la base courante : toute la grille et tous les boucliers 
   // la page : le prix calculé de chaque armure de la grille est celui de la base, et la constante des unités lui est donnée
   const page = chargerArmures(db);
   for (const a of page.combinaisons) assert.equal(a.prix_calcule, a.prix, a.id);
-  assert.equal(page.unitesParMateriau, db.prepare("SELECT valeur FROM constante_equipement WHERE id = 'armure.unites_par_materiau'").get().valeur);
+  assert.equal(page.unitesParMateriau, db.prepare("SELECT valeur FROM regle_constante WHERE id = 'armure.unites_par_materiau'").get().valeur);
 });
 
 /** Lance db:check sur une copie de la base modifiée par `modifier` : sa sortie JSON. */

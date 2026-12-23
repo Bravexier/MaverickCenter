@@ -24,8 +24,8 @@ test('72 métiers à l’import ; tous ceux de la base sont relus (chacun a sa p
 });
 
 test('bonus : le découpage redonne metier_bonus ligne pour ligne (rangs, options, valeurs typées, compétence ou attribut visé)', () => {
-  const enPlace = db.prepare('SELECT rang, option, texte, valeur, unite, cible, cible_cle, competence_id, attribut FROM metier_bonus WHERE metier_id = ? ORDER BY rang, option');
-  for (const m of metiers) assert.deepEqual(decouperBonus(m.bonus_brut, competences), enPlace.all(m.id).map((l) => ({ ...l })), m.id);
+  const enPlace = db.prepare('SELECT rang, option, texte, valeur, unite, competence_id, attribut FROM metier_bonus WHERE metier_id = ? ORDER BY rang, option');
+  for (const m of metiers) assert.deepEqual(decouperBonus(m.bonus_brut, competences).map(({ cible, cible_cle, ...l }) => l), enPlace.all(m.id).map((l) => ({ ...l })), m.id);
 });
 
 test('bonus : la virgule d’un texte libre n’est pas un séparateur ; une cible inconnue n’est pas typée', () => {
@@ -33,6 +33,11 @@ test('bonus : la virgule d’un texte libre n’est pas un séparateur ; une cib
   assert.equal(decouperBonus('+1 butin pour les ingrédients utiles en alchimie', competences)[0].valeur, null);
   assert.deepEqual(decouperBonus('+3% Parade OU Esquive', competences).map((l) => [l.option, l.cible, l.valeur, l.unite, l.competence_id]),
     [[1, 'Parade', 3, '%', 'parade'], [2, 'Esquive', 3, '%', 'esquive']]);
+});
+
+test('R415 : « +1 Vitesse OU Esquive » (un attribut ou une compétence) est une forme permise : deux options, l’une vers l’attribut, l’autre vers la compétence', () => {
+  assert.deepEqual(decouperBonus('+1 Vitesse OU Esquive', competences).map((l) => [l.option, l.cible, l.valeur, l.attribut, l.competence_id]),
+    [[1, 'Vitesse', 1, 'vitesse', null], [2, 'Esquive', 1, null, 'esquive']]);
 });
 
 test('bonus : liens de règle (décisions R33, R37) — la compétence par son nom, « +N INI » vers l’initiative, les vitesses, « compétence sociale au choix » vers les 5 sociales', () => {
@@ -48,10 +53,12 @@ test('bonus : liens de règle (décisions R33, R37) — la compétence par son n
   assert.deepEqual(decouperBonus('+5% dans une compétence sociale au choix', competences).map((l) => [l.rang, l.competence_id, l.valeur]), sociales.map((id) => [1, id, 5]));
   assert.equal(decouperBonus('+5% dans une compétence magique au choix', competences)[0].valeur, null, 'caractéristique inconnue : texte libre');
   // toute ligne typée qui nomme une compétence y est liée, et seule « INI » vise un attribut
-  const lignes = db.prepare('SELECT b.*, c.id AS par_nom FROM metier_bonus b LEFT JOIN competence c ON c.id = b.cible_cle').all();
-  for (const l of lignes) {
-    if (l.par_nom) assert.equal(l.competence_id, l.par_nom, `${l.metier_id} ${l.rang}.${l.option}`);
-    assert.equal(l.attribut, ATTRIBUT_DE_CIBLE[l.cible_cle] ?? null, `${l.metier_id} ${l.rang}.${l.option}`);
+  for (const m of metiers) {
+    for (const l of decouperBonus(m.bonus_brut, competences)) {
+      const parNom = competences.find((c) => c.id === l.cible_cle)?.id;
+      if (parNom) assert.equal(l.competence_id, parNom, `${m.id} ${l.rang}.${l.option}`);
+      assert.equal(l.attribut, ATTRIBUT_DE_CIBLE[l.cible_cle] ?? null, `${m.id} ${l.rang}.${l.option}`);
+    }
   }
 });
 

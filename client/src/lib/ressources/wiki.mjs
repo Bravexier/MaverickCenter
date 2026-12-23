@@ -5,17 +5,14 @@
 //
 // La table `page` est partagée par trois ressources, selon ce que le service sait écrire (lib/edition-modele.mjs#texteDePageModifiable,
 // serveur/edition.mjs#PAGE) : les pages du guide et celles du Codex (titre et texte modifiables, TABLES.page), puis toutes les autres, produits de leurs
-// tables, en lecture seule. La page du Codex se reconnaît à sa provenance (`source_ref`, premier libellé de `sources:`) : la description des relations
-// entre les peuples est de type `lore` mais tirée du classeur « Les races », ce n'est pas une page du Codex.
+// tables, en lecture seule. La frontière est le type (R369) : toute page `lore` est une page du Codex, la description des relations
+// entre les peuples comprise (tirée du classeur « Les races », elle se modifie comme les autres) ; plus la provenance `source_ref`.
 //
 // Les écritures sont celles que le site de dev sait déjà faire, rien de plus : le titre et le texte des pages du guide et du Codex (TABLES.page), le texte
 // d'une annonce (TABLES.annonce : l'encart « Notre prochaine rencontre IRL » sur l'accueil), le vocabulaire des mots-clés (TABLES.mot_cle,
 // ENTITES.mot_cle : serveur/edition-chronologie.mjs, MOT_CLE) et leur fusion (l'opération du lot `fusionner_mots_cles`, ni TABLES ni ENTITES : l'action
 // « fusion » d'un mot-clé). Aucune opération ne pose ni ne retire un mot-clé sur une page, ni ne
 // change ses alias ou ses sources : ces tables sont en lecture seule ici.
-
-/** Première source (et `source_ref`) des pages du Codex : la même que lib/edition-modele.mjs#SOURCE_DU_CODEX (tools/docs/codex.py). */
-const SOURCE_DU_CODEX = 'Google Doc « CODEX Maverick »';
 
 export const RESSOURCES = [
   {
@@ -52,9 +49,9 @@ export const RESSOURCES = [
       'ou région, objet légendaire, plus les sommaires (lore/codex, lore/les-divinites…) ; texte copié du document, jamais réécrit à l’import, sauf les ' +
       'corrections du registre (décision R21 « Eaunoire ») ; le titre et le texte se modifient comme ceux du guide (mêmes refus, l’ancien titre en ' +
       'alias) ; le résumé (première phrase) ne se modifie pas ; ni création ni suppression ; la description des relations entre les peuples (lore, ' +
-      'tirée du classeur « Les races ») n’en fait pas partie.',
+      'tirée du classeur « Les races ») s’y modifie aussi (R369) : la frontière est le type `lore`, plus la provenance.',
     table: 'page',
-    condition: { type: ['lore'], source_ref: [SOURCE_DU_CODEX] },
+    condition: { type: ['lore'] },
     libelle: 'titre',
     liste: ['id', 'titre', 'resume', 'statut'],
     recherche: ['titre', 'resume'],
@@ -65,13 +62,13 @@ export const RESSOURCES = [
     nom: 'Page du wiki',
     noms: 'Pages du wiki',
     description:
-      'Les autres pages du wiki (races, classes, dons de classe, magies, bestiaire, ressources, métiers, description des relations entre les peuples, ' +
+      'Les autres pages du wiki (races, classes, dons de classe, magies, bestiaire, ressources, métiers, ' +
       'pages d’exemple hors du guide — celle du guide est dans pages-du-guide, modifiable comme les autres), à l’adresse /<type>/<slug>/ (celle de l’identifiant tant que la page n’est pas renommée, R316 ; un métier : ' +
       'sa ligne de /metiers/) : leur texte ne se modifie pas par le service ; le corps et le ' +
       'résumé des pages typées sont produits depuis leurs tables (lib/corps-*.mjs) et refaits quand l’entité change ; une page se crée ou se supprime ' +
       'avec son entité (métier, race, classe, don…), par la ressource de cette entité : en lecture seule ici.',
     table: 'page',
-    condition: { type: { sauf: ['guide'] }, source_ref: { sauf: [SOURCE_DU_CODEX] } },
+    condition: { type: { sauf: ['guide', 'lore'] } },
     libelle: 'titre',
     liste: ['id', 'type', 'titre', 'resume', 'origine', 'statut'],
     recherche: ['titre', 'resume'],
@@ -299,9 +296,9 @@ export const RESSOURCES = [
     noms: 'Sources',
     description:
       'Les sources citées par les pages (une entrée exacte de `sources:`) : une URL ou un libellé (« Google Sheet « Invocation », onglet « Appel aux ' +
-      'golems » ») ; genre, identifiant Google, fichier et onglets ne sont que des extraits mécaniques du texte, jamais une interprétation, et ' +
-      'l’appariement libellé ↔ URL n’est pas déduit ; identifiant tiré du texte (google-doc:, google-sheet:, url:, ref:) ; une source qu’aucune page ne ' +
-      'cite plus est retirée ; en lecture seule.',
+      'golems » ») ; le fichier Google cité est le `classeur` de la source (`classeur_id`, ressource `classeurs`), ses onglets sont l’enfant `onglets` ; ce ne sont ' +
+      'que des extraits mécaniques du texte, jamais une interprétation, et l’appariement libellé ↔ URL n’est pas déduit ; identifiant tiré du texte ' +
+      '(google-doc:, google-sheet:, url:, ref:) ; une source qu’aucune page ne cite plus est retirée ; en lecture seule.',
     table: 'source',
     libelle: 'texte',
     enfants: [
@@ -316,22 +313,46 @@ export const RESSOURCES = [
           'Les pages qui citent la source, avec son rang dans leur liste `sources:` (le rang 0 est la provenance de la page : `source_ref` et famille ' +
           'd’import) ; en lecture seule.',
       },
+      {
+        cle: 'onglets',
+        nom: 'Onglet cité par la source',
+        noms: 'Onglets cités par la source',
+        table: 'source_onglet',
+        parent: { source_id: 'id' },
+        tri: 'ordre',
+        description: 'Les onglets que la source cite (« onglet(s) « … » »), dans l’ordre du texte ; en lecture seule.',
+      },
     ],
-    liste: ['id', 'nature', 'texte', 'genre', 'google_id', 'fichier'],
-    recherche: ['texte', 'fichier'],
+    liste: ['id', 'nature', 'texte', 'classeur_id'],
+    recherche: ['texte'],
     tri: 'texte',
+  },
+  {
+    cle: 'classeurs',
+    nom: 'Fichier Google cité',
+    noms: 'Fichiers Google cités',
+    description:
+      'Les documents et classeurs Google que citent les sources (migration 0184) : le genre (`doc` ou `sheet`) et, au choix, l’identifiant Google (source par ' +
+      'adresse) ou le titre (source par libellé) : l’appariement titre ↔ identifiant n’est pas déduit ; les sources qui le citent portent son `id` en `classeur_id` ; en ' +
+      'lecture seule.',
+    table: 'classeur',
+    libelle: 'titre',
+    liste: ['id', 'genre', 'google_id', 'titre'],
+    recherche: ['titre', 'google_id'],
+    tri: 'titre',
   },
   {
     cle: 'entites-des-pages',
     nom: 'Entité d’une page',
     noms: 'Entités des pages',
     description:
-      'Le lien d’une page à une entité typée (traçabilité, table page_entite) : principale = 1 quand la page est cette entité (même identifiant), 0 ' +
-      'quand elle la contient (sous-entité « <page>#<sorte>:<slug> ») ; écrit par les importeurs et par le service à la création d’une entité, contrôlé ' +
-      'par db:check ; il suit l’entité et ne se modifie jamais seul : en lecture seule.',
-    table: 'page_entite',
+      'Le lien d’une page à une entité typée, lu par la vue v_page_entite (migration 0157 : l’identifiant partagé, la clé étrangère vers l’élément parent, ' +
+      'la page constante d’une table ou la colonne page_id de la table, sans la provenance) : principale = 1 quand la page est cette entité (même ' +
+      'identifiant), 0 quand elle la contient (sous-entité « <page>#<sorte>:<slug> ») ; contrôlé par db:check ; il suit l’entité et ne se modifie jamais ' +
+      'seul : en lecture seule.',
+    table: 'v_page_entite',
     libelle: 'entite_id',
-    liste: ['entite_table', 'entite_id', 'page_id', 'principale', 'origine'],
+    liste: ['entite_table', 'entite_id', 'page_id', 'principale'],
     recherche: ['entite_id', 'page_id'],
     tri: 'page_id',
   },
@@ -362,21 +383,6 @@ export const RESSOURCES = [
     liste: ['id', 'libelle', 'importeur', 'ordre'],
     recherche: ['libelle', 'id'],
     tri: 'ordre',
-  },
-  {
-    cle: 'notes-de-cellule',
-    nom: 'Note de cellule',
-    noms: 'Notes de cellule',
-    description:
-      'Les notes et commentaires de cellule des classeurs, rattachés à l’entité qu’ils commentent (table et identifiant de l’entité, sans clé ' +
-      'étrangère : db:check vérifie qu’elle existe) : note héritée, commentaire, résolu ou non, réponse dans un fil, trace de fermeture ; trace de ' +
-      'l’import, jamais lue par les pages : la valeur affichée et modifiable est la colonne `remarque` de l’entité ; effacées avec l’entité supprimée ; ' +
-      'en lecture seule.',
-    table: 'note_cellule',
-    libelle: 'texte',
-    liste: ['entite_table', 'entite_id', 'rang', 'champ', 'cellule', 'nature', 'source_ref'],
-    recherche: ['texte', 'entite_id'],
-    tri: 'entite_id',
   },
   {
     cle: 'ecarts-de-sources',
@@ -413,7 +419,7 @@ export const RESSOURCES = [
     noms: 'Notes de version',
     description:
       'Ce que chaque version livrée (dev → master) a changé dans les règles (page /mise-a-jour/) : la version X.Y, sa date, la version de production ' +
-      'd’où part la liste, le champ libre des admins et le lot figé qui l’a produite, avec la liste calculée en détail ; écrites par le processus ' +
+      'd’où part la liste, le champ libre des admins et la livraison figée qui l’a produite (`lot`, calculé d’après `livraison_id`), avec la liste calculée en détail ; écrites par le processus ' +
       '« Effectuer la mise à jour », jamais par l’API : en lecture seule.',
     table: 'note_version',
     libelle: 'version',
@@ -430,6 +436,17 @@ export const RESSOURCES = [
           'version (domaine, groupe et entité qui la nomment, champ, avant, après), sa couleur d’après les critères du propriétaire (décision R29) et la ' +
           'ligne de la base d’où elle vient ; en lecture seule.',
       },
+      {
+        cle: 'parties',
+        nom: 'Morceau d’une ligne de la note de version',
+        noms: 'Morceaux des lignes de la note de version',
+        table: 'note_version_ligne_partie',
+        parent: { version: 'version' },
+        tri: 'rang',
+        description:
+          'Le détail d’une ligne de la note quand sa case se lit en morceaux (une valeur et son niveau magique, migration 0156) : la ligne (`rang`), ' +
+          'le rang du morceau dans la ligne (`n`), ce qu’il est (valeur ou niveau magique), avant, après et sa couleur ; en lecture seule.',
+      },
     ],
     liste: ['version', 'publiee_le', 'depuis', 'lot', 'exemple'],
     recherche: ['version', 'texte'],
@@ -437,23 +454,37 @@ export const RESSOURCES = [
   },
   {
     cle: 'historique',
-    nom: 'Modification livrée',
+    nom: 'Lot de modifications livré',
     noms: 'Historique des modifications',
     description:
-      'Le journal du site de dev une fois livré : une ligne par ligne de table touchée (table, clé, opération, valeurs avant et après), avec le résumé ' +
-      'et l’instant de son lot et la version qui l’a livrée (vide : rapatriée à la main) ; les tests qui vérifient l’import s’en servent pour ne plus ' +
-      'contrôler ce que le site a modifié ; écrit par la mise à jour, jamais par l’API : en lecture seule.',
-    table: 'historique_modification',
+      'Le journal du site de dev une fois livré, un lot par ligne : son résumé, son instant, sa nature (saisie, source, décision, migration, code), le numéro de la ' +
+      'décision qui l’a tranché et la version qui l’a livré (vide : pas encore livré) ; ses lignes de table touchées sont dans `modifications` ; les tests qui ' +
+      'vérifient l’import s’en servent pour ne plus contrôler ce que le site a modifié ; écrit par la mise à jour, jamais par l’API : en lecture seule.',
+    table: 'historique_lot',
     libelle: 'resume',
-    liste: ['lot_id', 'rang', 'fait_le', 'version', 'table_nom', 'operation', 'resume'],
-    recherche: ['resume', 'table_nom'],
+    enfants: [
+      {
+        cle: 'modifications',
+        nom: 'Modification d’un lot livré',
+        noms: 'Modifications d’un lot livré',
+        table: 'historique_modification',
+        parent: { lot_id: 'lot_id' },
+        tri: 'rang',
+        description:
+          'Une ligne de table touchée par le lot, dans l’ordre du lot (`rang`) : la table, la clé de la ligne, l’opération (inserer, modifier, supprimer) et les ' +
+          'valeurs avant et après (JSON) ; en lecture seule.',
+      },
+    ],
+    liste: ['lot_id', 'fait_le', 'nature', 'version', 'resume'],
+    recherche: ['resume', 'lot_id'],
     tri: '-fait_le',
   },
 ];
 
 const FICHES = 'servie par /api/personnages/ (serveur/fiches.mjs ; une fiche de joueur selon son propriétaire et sa visibilité, R318) et /api/utilisateurs/ (les comptes, à un Créateur), jamais par /api/v1/ : section 13, ' +
-  'vide dans data/rows, vit dans la base vivante du service (db/), dans TABLES_INTERDITES du journal';
-const JOURNAL = 'journal de l’édition du site de dev (section 14), servi par /api/edition/ : vide dans data/rows, dans TABLES_INTERDITES du journal';
+  'vit dans la base vivante du service (db/), vide dans l’extrait, dans TABLES_INTERDITES du journal';
+const GALERIE = 'servie par /api/galerie/ (serveur/galerie.mjs), jamais par /api/v1/ : section 13, vit dans la base vivante du service (db/), vide dans l’extrait, dans TABLES_INTERDITES du journal';
+const JOURNAL = 'journal de l’édition du site de dev (section 14), servi par /api/edition/ : vide dans l’extrait, dans TABLES_INTERDITES du journal';
 
 /**
  * Les tables d'enfants que le schéma n'a plus (migration 0137) mais que l'API sert encore, sous la même forme : le type d'un mot-clé est sa colonne
@@ -466,6 +497,7 @@ export const TABLES_LOGIQUES = Object.freeze(['mot_cle_categorie', 'mot_cle_syno
 export const HORS_RESSOURCE = {
   repere: 'Repère d’un mot-clé sans page ni sort (migrations 0135 et 0136, docs/chantier-retrait-des-colonnes.md) : son nom, son adresse, sa définition, sa couleur et son icône. La ressource `mots-cles` les rend et les écrit sous les noms `libelle`, `url`, `description`, `couleur` et `icone` ; pas un élément de l’API.',
   synonyme: 'Synonymes des mots-clés (migration 0137, docs/chantier-type-et-synonymes.md) : chacun est tenu par l’élément de son mot-clé (une page, un sort ou un repère). La ressource `mots-cles` les rend et les écrit par son enfant `synonymes` (même forme qu’avant la migration) ; pas un élément de l’API.',
+  page_table: 'Page constante d’une table (migration 0157) : pour les 32 tables dont toutes les lignes sont sur la même page (armure, arme, peuple…), la page, dite une fois ; la ressource `entites-des-pages` rend le résultat par ligne (vue v_page_entite) ; mapping de structure, jamais écrit par le contenu ; pas un élément de l’API.',
   page_ancienne_adresse: 'Registre technique des renvois : l’adresse quittée d’une page renommée (décision R316, migration 0133), écrite par le service au renommage, qui sert à la page 404 ; pas un élément de l’API.',
   utilisateur: `Compte utilisateur (identifiant Discord, nom affiché, niveau : observateur, joueur, mj ou créateur, R310), écrit à chaque connexion par Discord ; le niveau dit aussi qui voit quelle fiche (R318) : ${FICHES}.`,
   utilisateur_role: `Rôles cumulables d’un compte (mj, editeur, admin) : table laissée vide, rien ne l’écrit ni ne la lit depuis R318 (la visibilité des fiches suit \`utilisateur.niveau\`) : ${FICHES}.`,
@@ -487,18 +519,22 @@ export const HORS_RESSOURCE = {
   personnage_arme: `Armes d’une fiche (partie de la fiche) : ${FICHES}.`,
   personnage_armure_partie: `Solidité du moment des parties de l’armure d’une fiche (partie de la fiche ; décision R95) : ${FICHES}.`,
   personnage_accessoire: `Accessoires d’une fiche et leurs choix (partie de la fiche, R54, R97) : ${FICHES}.`,
-  personnage_inventaire: `Inventaire d’une fiche (partie de la fiche, R60) : ${FICHES}.`,
-  personnage_ceinture: `Ceinture d’une fiche, trois emplacements (partie de la fiche) : ${FICHES}.`,
+  personnage_objet: `Objets du sac (inventaire) et de la ceinture (trois emplacements) d’une fiche, un lieu par ligne (partie de la fiche, R60, R89) : ${FICHES}.`,
+  personnage_sort_prepare: `Le sort préparé d’une fiche, un seul (partie de la fiche, R115, R172, R182) : ${FICHES}.`,
+  personnage_portrait: `Le portrait d’une fiche : l’image et son cadrage, une ligne par fiche qui a une image (partie de la fiche) : ${FICHES}.`,
   personnage_action_usage: `Compteurs entamés des actions d’une fiche (usages restants ; une action absente est au maximum ; partie de la fiche, R173) : ${FICHES}.`,
   groupe: `Groupe de jeu (one-shot, campagne) : ${FICHES} ; dépend des comptes, aucun code ne le remplit encore.`,
   groupe_membre: `Membres d’un groupe de jeu et la fiche que chacun y inscrit : ${FICHES}.`,
+  galerie_image: `Image de la galerie : son auteur, qui l’a mise en ligne, floutage, retrait et suppression (R445) : ${GALERIE}.`,
+  galerie_lien: `Liens du tag d’une image de la galerie, dans l’ordre d’affichage : ${GALERIE}.`,
+  galerie_fichier: `L’image et la vignette d’une illustration de la galerie : ${GALERIE}.`,
   modification_lot: `Un enregistrement fait depuis une page du site de dev (lot atomique) : ${JOURNAL}.`,
   modification: `Une ligne de table touchée par un lot, avec ses valeurs avant et après et son état (en attente, intégrée, conflit) : ${JOURNAL}.`,
   lot_de_changements: `Une proposition de lot de changements déposée par une session, essayée à blanc, appliquée ou refusée d'un clic du propriétaire (R274, R275, migration 0128) : ${JOURNAL}.`,
   numero_donne: `Le plus haut numéro jamais donné à une clé entière par un lot de changements, jamais diminué (un numéro n'est pas redonné, même après une restauration ; migration 0128) : ${JOURNAL}.`,
   note_version_brouillon:
     'Note de version en préparation (champ libre des admins et case « Version majeure » sur /mise-a-jour/, une seule ligne, section 14) : servie et écrite par /api/mise-a-jour/ ' +
-    '(serveur/notes-de-version.mjs), vide dans data/rows, dans TABLES_INTERDITES du journal.',
+    '(serveur/notes-de-version.mjs), dans TABLES_INTERDITES du journal.',
   migration_recue: 'Les migrations que cette base a reçues, une ligne par migration (numéro, fichier, empreinte, instant, reconstruction ou sur place ; ' +
-    'lot 7 du chantier de la base de dev, migration 0129) : propre à chaque base, vide dans data/rows, jamais servie, dans TABLES_INTERDITES du journal.',
+    'lot 7 du chantier de la base de dev, migration 0129) : propre à chaque base, vide dans l’extrait, jamais servie, dans TABLES_INTERDITES du journal.',
 };

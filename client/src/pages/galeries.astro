@@ -1,36 +1,54 @@
 ---
 import Base from '../layouts/Base.astro';
 import galeriesCss from '../styles/galerie/galeries.css?raw';
-import { GALERIE, ancreDImage, galerieEnConstruction } from '../lib/galerie.mjs';
+import visionneuseCss from '../styles/galerie/visionneuse.css?raw';
 import { url } from '../lib/wiki';
 
-// Galerie (rubrique Taverne, demande du propriétaire) : toutes les images de lib/galerie.mjs, celles qui défilent sur l'accueil. En construction : le logo seul.
-// CSS : styles/galerie/galeries.css, inséré ici (?raw).
+// Galerie (rubrique Taverne ; décision R454) : toutes les images du site et leurs auteurs. La page est vide au build : src/scripts/galeries.mjs la remplit par le
+// service (GET /api/galerie/). Version portable (claude.ai, sans service) : la phrase seule, et le script y est remplacé par un module vide (astro.config.mjs).
+// CSS : styles/galerie/galeries.css et visionneuse.css, insérés ici (?raw).
+const portable = process.env.INLINE_CSS === '1';
 ---
 
-<Base title="Galeries" description="Les images de Maverick, qui défilent aussi sur l’accueil">
-  <style is:inline set:html={galeriesCss}></style>
-  <h1>Galeries</h1>
-  <p class="prose">Les images de Maverick : elles défilent aussi sur l’accueil. Cliquez sur une image pour l’ouvrir en grand.</p>
-  {
-    galerieEnConstruction() && (
-      <p class="galerie-chantier">
-        <span class="galerie-chantier__badge">En construction</span> Pour l’instant, la galerie n’a que le logo.
-      </p>
-    )
-  }
-  <ul class="galerie">
-    {
-      GALERIE.map((image) => (
-        <li id={ancreDImage(image)}>
-          <figure>
-            <a href={url(image.fichier)}>
-              <img src={url(image.fichier)} alt={image.alt} width={image.largeur} height={image.hauteur} loading="lazy" decoding="async" />
-            </a>
-            <figcaption>{image.titre}</figcaption>
-          </figure>
-        </li>
-      ))
-    }
-  </ul>
+<Base title="Galeries" description="Les images de Maverick et leurs auteurs">
+  <style is:inline set:html={galeriesCss + visionneuseCss}></style>
+  {portable ? (
+    <h1>Galeries</h1>
+    <p>La galerie se lit sur le site Maverick Center.</p>
+  ) : (
+    <div class="galeries" data-api={url('api/')} data-base={url()}>
+      <div class="galerie-tete">
+        <div>
+          <h1>Galeries</h1>
+          <p>Les images de Maverick et leurs auteurs.</p>
+        </div>
+        <button type="button" class="bouton-fort" id="ajouter" hidden>Ajouter des images</button>
+        <input type="file" id="fichiers" accept="image/*" multiple hidden />
+      </div>
+
+      <div class="filtres" id="filtres" role="search" aria-label="Filtrer les images">
+        <div class="filtres__genre" id="genres">
+          <button type="button" data-genre="" aria-pressed="true">Toutes <small></small></button>
+          <button type="button" data-genre="artiste" aria-pressed="false"><span aria-hidden="true"></span>Artistes <small></small></button>
+          <button type="button" data-genre="ia" aria-pressed="false"><span aria-hidden="true"></span>IA <small></small></button>
+        </div>
+        <label><span class="cache">Rechercher une image</span><input type="search" id="cherche" placeholder="Titre, artiste…" autocomplete="off" /></label>
+        <label><span class="cache">Provenance</span><select id="lieu"><option value="">Toutes les provenances</option></select></label>
+        <div class="filtres__noms" id="noms"></div>
+      </div>
+
+      <p class="galerie-compte" id="compte" aria-live="polite">Chargement…</p>
+      <p class="banner" id="indisponible" hidden>Le service du site n’est pas joignable : la galerie ne peut pas être chargée pour le moment.</p>
+      <noscript><p class="banner">Cette page a besoin de JavaScript pour lire la galerie.</p></noscript>
+      <ul class="mur" id="mur"></ul>
+      <div class="vide" id="vide" hidden><p>Aucune image ne correspond.</p><button type="button">Effacer les filtres</button></div>
+
+      <dialog class="visionneuse" id="visionneuse" aria-label="Image en grand"></dialog>
+      <dialog class="ajout" id="ajout" aria-labelledby="ajout-titre"></dialog>
+    </div>
+  )}
 </Base>
+
+<script>
+  import '../scripts/galeries.mjs';
+</script>

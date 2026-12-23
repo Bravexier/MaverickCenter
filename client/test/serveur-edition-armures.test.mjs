@@ -13,12 +13,9 @@ import { test } from 'node:test';
 import { traiter } from '../serveur/api.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { rejouerLeJournal } from '../serveur/edition.mjs';
-import { chargerJournal, journalExporte, nouveauLot } from '../serveur/edition-journal.mjs';
-import {
-  COLONNES_CALCULEES_DU_BOUCLIER, prixEcritDeLArmure, prixEcritDuBouclier, TABLES_DES_ENTREES_DU_CALCUL, TABLES_DES_VALEURS_CALCULEES, valeursCalculeesParLeLot,
-} from '../serveur/edition-armures.mjs';
-import { examinerLeLot } from '../serveur/edition-conflits.mjs';
-import * as miseAJour from '../scripts/mise-a-jour-github.mjs';
+import { nouveauLot } from '../serveur/edition-journal.mjs';
+import { chargerJournal, journalExporte } from './aide-journal.mjs';
+import { COLONNES_CALCULEES_DU_BOUCLIER, prixEcritDeLArmure, prixEcritDuBouclier, TABLES_DES_VALEURS_CALCULEES, valeursCalculeesParLeLot } from '../serveur/edition-armures.mjs';
 import { lireTables } from '../serveur/notes-de-version.mjs';
 import { defenseExacte, nombreEcrit, totalDesAmeliorationsDeProtection } from '../src/lib/armure-champs.mjs';
 import { TYPES_DES_MATERIAUX } from '../src/lib/armure-forge.mjs';
@@ -259,10 +256,10 @@ test('R207 (1) : un matériau modifié (prix, type), le coût de « Armure Compl
   assert.deepEqual(autres(), autresAvant, 'les armures sans ce matériau ne changent pas');
 
   // son type : l'armure de ce seul matériau (sa case de la diagonale) prend le type ; les autres, le plus lourd des deux (verifierE6)
-  const fiche = ligne('SELECT type FROM materiau_armure WHERE ressource_id = ?', m.id);
+  const fiche = ligne('SELECT type FROM materiau WHERE ressource_id = ?', m.id);
   const type = TYPES_DES_MATERIAUX.find((t) => t !== fiche.type);
   assert.equal(enregistrer([{ op: 'modifier', table: 'materiau', cle: { ressource_id: m.id }, valeurs: { type } }]).statut, 200);
-  assert.equal(ligne('SELECT type FROM materiau_armure WHERE ressource_id = ?', m.id).type, type);
+  assert.equal(ligne('SELECT type FROM materiau WHERE ressource_id = ?', m.id).type, type);
   const seul = ligne("SELECT type FROM armure WHERE sorte = 'combinaison' AND materiau_ligne_id = ? AND materiau_colonne_id = ?", m.id, m.id);
   if (seul) assert.equal(seul.type, type);
   verifierE6(db);
@@ -326,7 +323,10 @@ test('améliorations d’armure et de bouclier : coût et effet refont RO, maté
   const aApres = ligne('SELECT * FROM amelioration_equipement WHERE id = ?', armure.id);
   assert.deepEqual([aApres.cout_ro, aApres.cout_materiaux, aApres.bonus_ap, aApres.bonus_am, aApres.bonus_cran], [roA, 1, apA, apA, 1]);
   const totalA = totalDesAmeliorationsDeProtection('armure', lignes("SELECT * FROM amelioration_equipement WHERE cible = 'armure'"));
-  assert.equal(ligne("SELECT total_brut FROM amelioration_total WHERE cible = 'armure'").total_brut, totalA);
+  // R380 : le total n'est plus une ligne de la base ; la vue v_amelioration_total en donne la somme, la ligne TOTAL du corps le compose
+  const sommeA = ligne("SELECT cout_ro AS ro, cout_materiaux AS mat FROM v_amelioration_total WHERE cible = 'armure'");
+  assert.equal(totalA.replace(/ RO.*/, '').replace(/\s/g, ''), String(sommeA.ro), 'les RO de la vue');
+  assert.equal(/(\d+) matériau/.exec(totalA)?.[1] ?? null, sommeA.mat === null ? null : String(sommeA.mat), 'les matériaux de la vue');
   assert.ok(corps(PAGE_DES_ARMURES).split('\n').includes(ligneDAmelioration(aApres)));
   assert.ok(corps(PAGE_DES_ARMURES).split('\n').includes(ligneDuTotal(totalA)));
 
@@ -362,8 +362,11 @@ test('améliorations d’armure et de bouclier : coût et effet refont RO, maté
   assert.equal(enregistrer([{ op: 'modifier', table: 'amelioration_equipement', cle: { id: deux.id }, valeurs: { bonus_ap: String(deux.bonus_ap), cout_materiaux: deux.cout_materiaux ? '1' : '' } }]).statut, 200);
   assert.deepEqual({ ...ligne('SELECT cout_brut, effet_brut FROM amelioration_equipement WHERE id = ?', deux.id) }, { cout_brut: deux.cout_brut, effet_brut: deux.effet_brut });
   const totalB = totalDesAmeliorationsDeProtection('bouclier', lignes("SELECT * FROM amelioration_equipement WHERE cible = 'bouclier'"));
-  assert.match(totalB, /^\d+$/, 'les RO seuls, comme l’onglet (« 1550 ») : les matériaux sont comptés par la page');
-  assert.equal(ligne("SELECT total_brut FROM amelioration_total WHERE cible = 'bouclier'").total_brut, totalB);
+  // R380 : « 1 550 RO + 2 matériaux » au lieu du « 1550 » de la source ; la vue v_amelioration_total en donne la somme
+  const sommeB = ligne("SELECT cout_ro AS ro, cout_materiaux AS mat FROM v_amelioration_total WHERE cible = 'bouclier'");
+  assert.match(totalB, /^\d[\d ]* RO( \+ \d+ matériaux?)?$/);
+  assert.equal(totalB.replace(/ RO.*/, '').replace(/ /g, ''), String(sommeB.ro));
+  assert.equal(/(\d+) matériau/.exec(totalB)?.[1] ?? null, sommeB.mat === null ? null : String(sommeB.mat));
   assert.ok(corps(PAGE_DES_BOUCLIERS).split('\n').includes(ligneDuTotal(totalB)));
 });
 
@@ -406,7 +409,7 @@ test('rejeu du journal (livraison) : les mêmes lignes et les mêmes corps de pa
     assert.ok(sortie.pages.includes(id), `${id} refaite`);
     assert.equal(corps(id, neuve), corps(id), id);
   }
-  for (const t of ['armure', 'armure_degats', 'armure_emplacement', 'bouclier_classe', 'bouclier', 'bouclier_poids', 'amelioration_equipement', 'amelioration_total']) {
+  for (const t of ['armure', 'armure_degats', 'armure_emplacement', 'bouclier_classe', 'bouclier', 'bouclier_poids', 'amelioration_equipement']) {
     assert.deepEqual(neuve.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all(), db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all(), t);
   }
   neuve.close();
@@ -585,11 +588,6 @@ test('R207 (1), rejeu : un lot noté avant R207 qui change le prix d’un matér
   assert.equal(neuve.prepare('SELECT prix_rf FROM ressource WHERE id = ?').get(m.id).prix_rf, m.prix_rf + 100);
   verifierE6(neuve);
   for (const t of TABLES_DES_VALEURS_CALCULEES) assert.ok(sortie.tablesCompletees.includes(t), `${t} : écrite au-delà du journal`);
-  // la même règle pour la mise à jour par GitHub (tablesDuLot), recopiée
-  assert.deepEqual([...miseAJour.TABLES_DES_ENTREES_DU_CALCUL], [...TABLES_DES_ENTREES_DU_CALCUL]);
-  assert.deepEqual([...miseAJour.TABLES_DES_VALEURS_CALCULEES], [...TABLES_DES_VALEURS_CALCULEES]);
-  const tables = miseAJour.tablesDuLot({ journal: { lots: [{ modifications: [{ table: 'ressource', operation: 'modifier', cle: { id: m.id }, avant: {}, apres: {} }] }] } });
-  for (const t of TABLES_DES_VALEURS_CALCULEES) assert.ok(tables.includes(t), t);
   neuve.close();
 });
 
@@ -617,8 +615,6 @@ test('R207 (1), rejeu : un ancien lot qui écrit directement une colonne calcul�
     const [e] = etat(lots[nom]);
     assert.equal(e.etat, 'conflit', JSON.stringify(e));
     assert.ok(e.detail.includes('décision R207 (1)') && e.detail.includes(mot), e.detail);
-    const diag = examinerLeLot(neuve, lots[nom].id);
-    assert.deepEqual(diag.conflits.map((c) => c.choix_possibles), [[2]], JSON.stringify(diag.conflits));
   }
   assert.equal(neuve.prepare('SELECT prix FROM armure WHERE id = ?').get(combinaison.id).prix, combinaison.prix, 'rien d’écrit');
   assert.equal(neuve.prepare('SELECT ap FROM bouclier WHERE id = ?').get(bouclier.id).ap, bouclier.ap, 'rien d’écrit');

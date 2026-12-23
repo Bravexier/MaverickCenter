@@ -16,6 +16,7 @@ import { MENU_DU_PROFIL, NAV, NIVEAUX_DU_MENU, entreesAPlat, entreesVisibles } f
 import { resoudreLesEntrees } from '../src/lib/menu-db.mjs';
 import { htmlDesEntrees, htmlDuMenuDuProfil } from '../src/lib/menu-rendu.mjs';
 import { attendre, cliquer, el, fauxDocument } from './aide-faux-dom.mjs';
+import { scriptPublic } from './aide-scripts-publics.mjs';
 
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), 'utf8');
 const sansCommentaires = (code) => code.split('\n').filter((l) => !l.trimStart().startsWith('//')).join('\n');
@@ -423,26 +424,23 @@ test('R317 (3) : en menu, le nom et le libellé restent dans la page (nom access
   assert.ok(bouton.title.trim());
 });
 
-test('R317 (3) : le compte sort dans la marge sans élargir l’en-tête, et sur écran étroit le nom et le libellé sont masqués à l’œil seulement (jamais display:none, qui les ôterait aux lecteurs d’écran)', () => {
+// Maquette F (accord du propriétaire, 2026-12-14 : « Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la maquette. ») : le compte n'est plus posé
+// dans la marge de la colonne (R317 (3), R323 : `position: absolute` calculé sur `--menu-courante`) mais dans le flux de l'en-tête pleine largeur, contre le bord droit.
+// Reste épinglé : le nom et le libellé masqués à l'œil seulement sur écran étroit, jamais `display: none`.
+test('maquette F (cède R317 (3), R323) : le compte est dans le flux de l’en-tête, à droite ; sur écran étroit le nom et le libellé sont masqués à l’œil seulement (jamais display:none, qui les ôterait aux lecteurs d’écran)', () => {
   const css = lire('../src/styles/global/compte.css');
   const etroit = /@media \(max-width: (\d+(?:\.\d+)?)rem\) \{\s*\.site-compte__nom, \.site-compte__libelle \{([^}]*)\}/.exec(css);
   assert.ok(etroit, 'une règle d’écran étroit pour le nom et le libellé');
-  assert.ok(Number(etroit[1]) >= 60, 'au moins la largeur où le menu passe sous le logo');
   assert.match(etroit[2], /clip-path|clip:/);
   assert.doesNotMatch(etroit[2], /display:\s*none|visibility:\s*hidden/);
   assert.doesNotMatch(css, /\.site-compte__(nom|libelle)[^{}]*\{[^}]*display:\s*none/);
   const coque = lire('../src/styles/global/site-shell.css');
-  assert.doesNotMatch(coque, /\.site-header__inner \{[^}]*max-width/, 'l’en-tête garde la largeur du contenu : les rubriques restent alignées sur le texte');
-  assert.doesNotMatch(coque.match(/\.site-header__inner \{[^}]*\}/)[0], /position:/, 'le compte se place par rapport à l’en-tête entier (la colonne de l’en-tête suit celle de la page)');
-  assert.match(css, /\.site-compte \{[^}]*position: absolute;[^}]*right: max\(0\.75rem, calc\(\(100% - var\(--menu-courante, 0px\) - var\(--max\)\) \/ 2 - var\(--largeur-compte\) - 0\.75rem\)\);/s, 'le compte sort de la colonne, dans la marge à droite quand elle le loge, sinon au bord');
-  // R323 (« rapprocher un peu le menu du profil ») : la zone s'étend jusqu'au bord de la colonne (dans la limite de sa largeur, jamais sur la colonne) et son contenu s'y range à gauche
-  assert.match(css, /\.site-compte \{[^}]*min-width: clamp\(0px, calc\(\(100% - var\(--menu-courante, 0px\) - var\(--max\)\) \/ 2 - 1\.5rem\), var\(--largeur-compte\)\);/s, 'le compte commence juste après la colonne');
-  assert.doesNotMatch(css.match(/\.site-compte \{[^}]*\}/)[0], /justify-content|margin-left: auto/, 'le contenu reste rangé à gauche de la zone, contre la colonne');
-  assert.match(lire('../src/styles/global/menu-site.css'), /\.site-compte \{ transition: right var\(--menu-duree\) var\(--menu-courbe\), min-width var\(--menu-duree\) var\(--menu-courbe\); \}/, 'la zone suit la largeur du menu, animée comme lui');
-  const enFlux = /@media \(max-width: (\d+(?:\.\d+)?)rem\) \{\s*\.site-compte \{ position: relative; top: auto; right: auto;/.exec(css);
-  assert.ok(enFlux, 'sous la largeur où les rubriques passent sous le logo, le compte reprend sa place dans la ligne du logo');
-  assert.ok(Number(enFlux[1]) <= Number(etroit[1]), 'les rubriques sont sous le logo avant que le nom soit masqué');
+  assert.match(css, /\.site-compte \{[^}]*position: relative;[^}]*margin-left: auto;/s, 'le compte à droite de la ligne du logo, dans le flux');
+  assert.doesNotMatch(css.match(/\.site-compte \{[^}]*\}/)[0], /position: absolute|--menu-courante|transform/, 'plus de place calculée sur le menu latéral');
+  assert.doesNotMatch(lire('../src/styles/global/menu-site.css'), /\.site-compte \{ transition/, 'plus de transition suivant la largeur du menu');
   assert.doesNotMatch(css, /\.site-compte \{[^}]*max-width/, 'la zone du compte ne se resserre pas : elle ne pousse pas le menu');
+  assert.match(coque, /\.site-header__inner \{[^}]*max-width: none;/s, 'l’en-tête pleine largeur : le compte est au bord de l’écran');
+  assert.match(css, /\.site-compte__panneau \{[^}]*position: absolute;[^}]*right: 0;/s, 'le panneau du profil se range sous le compte');
 });
 
 // --- Câblage ---------------------------------------------------------------------------------------------------------------------------------
@@ -463,7 +461,8 @@ test('un seul script de page importe lib/compte.mjs ; il n’importe que lui ; l
   const menu = lire('../src/components/MenuDuProfil.astro');
   assert.ok(!/scripts\/compte\.mjs/.test(menu.replace(/\/\/[^\n]*/g, '')), 'MenuDuProfil n’importe aucun module : le script du compte est celui de Compte.astro');
   assert.match(menu, /data-page-profil=\{portable \? undefined : url\('profil\/'\)\}/, 'portable : aucune adresse vers une page absente (profil, connexion)');
-  assert.doesNotMatch(menu.match(/<script is:inline>[\s\S]*?<\/script>/)[0], /\bimport\b|\bfetch\(/, 'script en ligne, sans import ni demande');
+  assert.match(menu, /<script is:inline src=\{url\('js\/menu-du-profil\.js'\)\}><\/script>/);
+  assert.doesNotMatch(scriptPublic('menu-du-profil'), /\bimport\b|\bfetch\(/, 'script classique, sans import ni demande');
   const build = lire('../../tools/build-artifact.mjs');
   assert.match(build, /rel\.startsWith\('profil\/'\)/, 'la version portable n’emporte pas le profil');
   assert.match(build, /rel\.startsWith\('connexion\/'\)/, 'ni la connexion');
@@ -539,9 +538,9 @@ const PROFIL_ATTENDU = {
   createur: (site) => ['Mon profil', 'Mes personnages', 'Mes groupes', 'Mes scénarios', 'Glossaire', 'Recherche', ...(site === 'prod' ? ['Site de dev'] : []), 'Voir le site en tant que…', 'Se déconnecter'],
 };
 const REGLES_ATTENDU = {
-  observateur: ['Mécaniques générales', 'Les combats', 'Exploration'],
-  joueur: ['Mécaniques générales', 'Les combats', 'Exploration', 'Mise à jour', 'Statistiques'],
-  mj: ['Mécaniques générales', 'Les combats', 'Exploration', 'Guide du MJ', 'Mise à jour', 'Statistiques'],
+  observateur: ['Découvrir', 'L’univers', 'Mécaniques générales', 'Les combats', 'Exploration'],
+  joueur: ['Découvrir', 'L’univers', 'Mécaniques générales', 'Les combats', 'Exploration', 'Mise à jour', 'Statistiques'],
+  mj: ['Découvrir', 'L’univers', 'Mécaniques générales', 'Les combats', 'Exploration', 'Guide du MJ', 'Mise à jour', 'Statistiques'],
 };
 REGLES_ATTENDU.createur = REGLES_ATTENDU.mj;
 const MONDE_ATTENDU = { joueur: ['Chronologie', 'Lieux', 'Mythologie', 'Factions'], mj: ['Chronologie', 'Lieux', 'Mythologie', 'Bestiaire', 'Factions'] };
@@ -575,17 +574,19 @@ test('R319 (3) : le menu du site, chaque niveau sur chaque site : les rubriques 
       const p = await ouvrir({ moi: [200, connecteDe(niveau)], site, menuLateral: true });
       const contexte = `${niveau}, ${site}`;
       const sansNiveau = niveau === 'observateur';
-      assert.deepEqual(rubriquesMontrees(p.document), sansNiveau ? ['jeu', 'regles'] : NAV.map((g) => g.key), contexte);
+      assert.deepEqual(rubriquesMontrees(p.document), sansNiveau ? ['regles', 'personnages'] : NAV.map((g) => g.key), contexte);
       // les listes et les titres ne sont pas à `compte.mjs` : le script du menu latéral en décide seul (ils restent cachés ici)
       for (const g of NAV) for (const e of [p.document.querySelector(`ul[data-group="${g.key}"]`), p.document.querySelector(`p[data-group="${g.key}"]`)]) assert.equal(e.hidden, true, `${contexte} : ${g.key}`);
       assert.deepEqual(entreesMontrees(p.document, 'regles'), REGLES_ATTENDU[niveau], `${contexte} : les Règles`);
       if (!sansNiveau) {
         assert.deepEqual(entreesMontrees(p.document, 'monde'), MONDE_ATTENDU[niveau], `${contexte} : Le monde`);
         assert.equal(entreesMontrees(p.document, 'ressources').length, NAV.find((g) => g.key === 'ressources').items.length, `${contexte} : toutes les Ressources`);
-        assert.equal(entreesMontrees(p.document, 'taverne').includes('Debug'), site === 'dev', `${contexte} : Debug sur le site de dev seulement`);
+        assert.equal(entreesMontrees(p.document, 'taverne').includes('Debug'), site === 'dev' && niveau === 'createur', `${contexte} : Debug au Créateur, sur le site de dev seulement (R356)`);
       }
-      // aucune entrée du Jeu n'est à niveau : les mêmes pour tous
-      assert.deepEqual(entreesMontrees(p.document, 'jeu').length, entreesAPlat(NAV[0].items).filter((e) => !e.enfants).length, `${contexte} : Le Jeu`);
+      // aucune entrée des Personnages n'est à niveau : les mêmes pour tous
+      const personnages = NAV.find((g) => g.key === 'personnages').items;
+      assert.ok(!entreesAPlat(personnages).some((e) => e.niveau), 'Personnages : aucune entrée à niveau');
+      assert.deepEqual(entreesMontrees(p.document, 'personnages').length, entreesAPlat(personnages).filter((e) => !e.enfants && !e.facultatif).length, `${contexte} : Personnages (sans les onglets facultatifs, absents de la base de ce menu)`);
     }
   }
 });
@@ -593,7 +594,7 @@ test('R319 (3) : le menu du site, chaque niveau sur chaque site : les rubriques 
 test('R319 (3) : sans réponse du service, hors ligne, non connecté ou non-membre : le menu d’un Observateur, comme le build l’a écrit ; la réponse n’est demandée qu’une fois', async () => {
   for (const moi of [new Error('réseau'), [500, {}], [200, deconnecte], [200, nonMembre], [200, { connexion_disponible: false, connecte: false, utilisateur: null }]]) {
     const p = await ouvrir({ moi, menuLateral: true });
-    assert.deepEqual(rubriquesMontrees(p.document), ['jeu', 'regles'], JSON.stringify(moi));
+    assert.deepEqual(rubriquesMontrees(p.document), ['regles', 'personnages'], JSON.stringify(moi));
     assert.deepEqual(entreesMontrees(p.document, 'regles'), REGLES_ATTENDU.observateur);
     assert.deepEqual(p.niveaux, ['observateur'], 'annoncé même sans réponse : le menu latéral s’y fie');
     assert.equal(p.appels.filter((a) => a.adresse === '/api/moi/').length, 1);
@@ -619,7 +620,7 @@ test('« Voir le site en tant que… » : réservé au niveau RÉEL Créateur ; 
   assert.deepEqual(p.niveaux, ['createur', 'joueur']);
   assert.equal(globalThis.maverickNiveau, 'joueur');
   await choisir(p, 'observateur');
-  assert.deepEqual(rubriquesMontrees(p.document), ['jeu', 'regles']);
+  assert.deepEqual(rubriquesMontrees(p.document), ['regles', 'personnages']);
   assert.deepEqual(visibles(p.zone), ['Mon profil', 'Glossaire', 'Recherche', 'Voir le site en tant que…', 'Se déconnecter']);
   assert.equal(p.zone.querySelector(CHOIX).value, 'observateur');
   // retour au niveau réel : plus rien de gardé, plus de marque
@@ -662,8 +663,9 @@ test('le script du compte annonce le niveau par un événement et une propriét�
   assert.equal([...script.matchAll(/\bfetch\(/g)].length, 2, 'GET /api/moi/ et POST /api/deconnexion/ : aucune autre demande');
   assert.match(script, /EVENEMENT_DU_NIVEAU/);
   const menu = lire('../src/components/MenuDuSite.astro');
-  assert.ok(menu.includes(`'${EVENEMENT_DU_NIVEAU}'`), 'le script en ligne du menu latéral écoute le même événement (il n’importe rien)');
-  assert.doesNotMatch(menu.match(/<script is:inline>[\s\S]*?<\/script>/)[0], /\bimport\b|\bfetch\(/);
+  const scriptMenu = scriptPublic('menu-du-site');
+  assert.ok(scriptMenu.includes(`'${EVENEMENT_DU_NIVEAU}'`), 'le script classique du menu latéral écoute le même événement (il n’importe rien)');
+  assert.doesNotMatch(scriptMenu, /\bimport\b|\bfetch\(/);
 });
 
 test('seuls les éléments du menu sont touchés : un `data-niveau` (nombre) ou un `data-categorie` d’une autre page, hors du menu, reste visible', async () => {

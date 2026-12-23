@@ -16,6 +16,7 @@ import { relationsDeRace } from '../src/lib/race-relations.mjs';
 import { raceKind, TAG_RACE_HYBRIDE } from '../src/lib/race-kinds.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 
 const racine = dossierTemporaire('edition-races');
 const { chemin } = preparerBaseVivante({ regles: cheminBase({ sansExemples: false }), dossier: join(racine, 'db') });
@@ -40,13 +41,13 @@ const PEUPLE_LYCAN = peuple(normalize(LYCAN));
 
 test('onglet de la race : textes et valeurs de départ ; présentation reprise comme résumé de la page', () => {
   const r = enregistrer([
-    { op: 'modifier', table: 'race_onglet', cle: { race_id: 'races/humain' }, valeurs: { histoire: 'Nouvelle histoire.', sante_depart: '11' } },
+    { op: 'modifier', table: 'race', cle: { id: 'races/humain' }, valeurs: { histoire: 'Nouvelle histoire.', sante_depart: '11' } },
     { op: 'modifier', table: 'race', cle: { id: 'races/humain' }, valeurs: { presentation: 'Les humains, partout.' } },
   ]);
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
-  assert.deepEqual({ ...ligne("SELECT histoire, sante_depart FROM race_onglet WHERE race_id = 'races/humain'") }, { histoire: 'Nouvelle histoire.', sante_depart: 11 });
+  assert.deepEqual({ ...ligne("SELECT histoire, sante_depart FROM race WHERE id = 'races/humain'") }, { histoire: 'Nouvelle histoire.', sante_depart: 11 });
   assert.equal(ligne("SELECT resume FROM page WHERE id = 'races/humain'").resume, 'Les humains, partout.');
-  assert.equal(enregistrer([{ op: 'modifier', table: 'race_onglet', cle: { race_id: 'races/humain' }, valeurs: { histoire: '' } }]).statut, 400, 'texte obligatoire de l’onglet');
+  assert.equal(enregistrer([{ op: 'modifier', table: 'race', cle: { id: 'races/humain' }, valeurs: { histoire: '' } }]).statut, 400, 'texte obligatoire de l’onglet');
 });
 
 test('dons, tableau en panneaux, mode Hyper : chaque case', () => {
@@ -71,8 +72,11 @@ test('créer une race hybride : page (mot-clé « race hybride »), race, onglet
   assert.deepEqual(r.corps.crees, [{ entite: 'race', id: ID_LYCAN, operation: 0 }]);
   const race = ligne('SELECT * FROM race WHERE id = ?', ID_LYCAN);
   assert.equal(race.ordre, ordre, 'à la suite des races de la base');
-  assert.equal(ligne('SELECT histoire FROM race_onglet WHERE race_id = ?', ID_LYCAN).histoire, A_COMPLETER);
-  assert.equal(ligne('SELECT description_generale FROM race_onglet WHERE race_id = ?', ID_LYCAN).description_generale, 'Les loups-garous.');
+  assert.equal(ligne('SELECT histoire FROM race WHERE id = ?', ID_LYCAN).histoire, A_COMPLETER);
+  // 0163 : les quatre valeurs de départ (NOT NULL) et la vitesse de nage sont fournies à la création, à 0 : rien n'est déduit
+  assert.deepEqual({ ...ligne('SELECT sante_depart, chakra_depart, barriere_bonus, vitesse_sol, vitesse_nage FROM race WHERE id = ?', ID_LYCAN) },
+    { sante_depart: 0, chakra_depart: 0, barriere_bonus: 0, vitesse_sol: 0, vitesse_nage: 0 });
+  assert.equal(ligne('SELECT description_generale FROM race WHERE id = ?', ID_LYCAN).description_generale, 'Les loups-garous.');
   // par leur id (décision R195 : leur libellé se modifie) ; « race hybride » créé avec la première race hybride, sous son id
   // (des noms protégés : lib/mots-cles-proteges.mjs#nomDuProtege, l'id entier de la migration 0113, ou la clé pour « race-hybride », créé sans id fixé)
   assert.deepEqual(lignes('SELECT m.id, m.cle FROM page_tag t JOIN mot_cle m ON m.id = t.tag_id WHERE t.page_id = ? ORDER BY t.ordre', ID_LYCAN).map(nomDuProtege), ['race', TAG_RACE_HYBRIDE]);
@@ -91,22 +95,22 @@ test('magies innées : la matrice de la fiche (R8), ou la liste de l’onglet qu
   const r = enregistrer([{ op: 'magies_innees', race: ID_LYCAN, magies: ['magies/magie-du-feu', 'magies/magie-de-lombre'] }]);
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.deepEqual(lignes('SELECT magie_id FROM race_magie WHERE race_id = ? AND accessible = 1 ORDER BY ordre', ID_LYCAN).map((m) => m.magie_id), ['magies/magie-du-feu', 'magies/magie-de-lombre']);
-  assert.deepEqual(JSON.parse(ligne('SELECT donnees FROM page WHERE id = ?', ID_LYCAN).donnees).magies_innees, ['Feu', 'Ombre']);
+  assert.deepEqual(donneesDesPages(db).get(ID_LYCAN).magies_innees, ['Feu', 'Ombre']);
   const nain = enregistrer([{ op: 'magies_innees', race: 'races/nain', magies: ['magies/magie-du-feu'] }]);
   assert.equal(nain.statut, 200, JSON.stringify(nain.corps));
-  assert.deepEqual(lignes("SELECT magie_id FROM race_magie_onglet WHERE race_id = 'races/nain'").map((m) => m.magie_id), ['magies/magie-du-feu']);
+  assert.deepEqual(lignes("SELECT magie_id FROM race_magie WHERE race_id = 'races/nain' AND rang_onglet IS NOT NULL").map((m) => m.magie_id), ['magies/magie-du-feu']);
   assert.equal(enregistrer([{ op: 'magies_innees', race: 'races/nain', magies: ['magies/inconnue'] }]).statut, 400);
 });
 
 test('R210 : une liste de magies innées vide est refusée (400, avec son message) ; ni la liste de l’onglet, ni la matrice, ni la page ne changent', () => {
   // le Nain (liste d'onglet, R11) et une race sans liste d'onglet, qui lit la matrice de la fiche (R8 : choisie par id dans l'état courant) ; l'état
   // est lu avant d'écrire
-  const sansListe = ligne(`SELECT r.id FROM race r WHERE NOT EXISTS (SELECT 1 FROM race_magie_onglet o WHERE o.race_id = r.id)
+  const sansListe = ligne(`SELECT r.id FROM race r WHERE NOT EXISTS (SELECT 1 FROM race_magie o WHERE o.race_id = r.id AND o.rang_onglet IS NOT NULL)
     AND EXISTS (SELECT 1 FROM race_magie m WHERE m.race_id = r.id AND m.accessible = 1) ORDER BY r.id LIMIT 1`).id;
   const etat = (race) => ({
-    onglet: lignes('SELECT * FROM race_magie_onglet WHERE race_id = ? ORDER BY rang', race).map((l) => ({ ...l })),
+    onglet: lignes('SELECT magie_id, rang_onglet FROM race_magie WHERE race_id = ? AND rang_onglet IS NOT NULL ORDER BY rang_onglet', race).map((l) => ({ ...l })),
     matrice: lignes('SELECT * FROM race_magie WHERE race_id = ? ORDER BY magie_id', race).map((l) => ({ ...l })),
-    page: ligne('SELECT donnees, corps_md FROM page WHERE id = ?', race),
+    page: ligne('SELECT corps_md FROM page WHERE id = ?', race), frontmatter: donneesDesPages(db).get(race),
   });
   for (const race of ['races/nain', sansListe]) {
     const avant = etat(race);
@@ -116,7 +120,7 @@ test('R210 : une liste de magies innées vide est refusée (400, avec son messag
     assert.equal(r.corps.erreur, 'operations[0] : Magies innées : une race a au moins une magie innée possible.');
     assert.deepEqual(etat(race), avant, `${race} : rien n’a changé`);
   }
-  assert.ok(!lignes('SELECT 1 FROM race_magie_onglet WHERE race_id = ?', sansListe).length, 'la race sans liste n’en reçoit pas');
+  assert.ok(!lignes('SELECT 1 FROM race_magie WHERE race_id = ? AND rang_onglet IS NOT NULL', sansListe).length, 'la race sans liste n’en reçoit pas');
 });
 
 test('relations entre peuples : placer une race dans un niveau (case créée ou changée), retirer une case ; le tableau de la race suit', () => {
@@ -147,13 +151,12 @@ test('peuple ajouté à une race qui n’en a pas (à l’import : Anansi, Farfa
     sans = ligne('SELECT r.id, r.nom FROM race r WHERE r.ordre = (SELECT max(ordre) FROM race)');
     const siens = 'SELECT id FROM peuple WHERE race_id = ?';
     db.prepare(`DELETE FROM relation_peuple WHERE ligne_peuple_id IN (${siens}) OR colonne_peuple_id IN (${siens})`).run(sans.id, sans.id);
-    db.prepare(`DELETE FROM page_entite WHERE entite_table = 'peuple' AND entite_id IN (${siens})`).run(sans.id);
     db.prepare('DELETE FROM peuple WHERE race_id = ?').run(sans.id);
   }
   const nom = nomLibre(sans.nom);
   const r = enregistrer([{ op: 'creer', entite: 'peuple', valeurs: { nom, race_id: sans.id } }]);
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
-  assert.equal(ligne("SELECT principale FROM page_entite WHERE entite_table = 'peuple' AND entite_id = ?", peuple(normalize(nom))).principale, 0);
+  assert.equal(ligne("SELECT principale FROM v_page_entite WHERE entite_table = 'peuple' AND entite_id = ?", peuple(normalize(nom))).principale, 0);
   assert.equal(enregistrer([{ op: 'creer', entite: 'peuple', valeurs: { nom: 'X', race_id: 'races/absente' } }]).statut, 400);
 });
 
@@ -165,4 +168,17 @@ test('état vivant d’une race (POST /api/edition/race/) : magies innées et re
   const nain = traiter({ methode: 'POST', chemin: '/api/edition/race/', entetes: { 'content-type': 'application/json' }, corps: JSON.stringify({ race: 'races/nain' }) }, service);
   assert.equal(nain.corps.magiesInnees.source, 'onglet');
   assert.equal(traiter({ methode: 'POST', chemin: '/api/edition/race/', entetes: { 'content-type': 'application/json' }, corps: JSON.stringify({ race: 'races/x' }) }, service).statut, 404);
+});
+
+test('R374 : le peuple d’une race peut citer l’ethnie de la fiche qu’il est (peuple.ethnie_id, 0164) ; une ethnie inconnue est refusée, nulle elle se retire', () => {
+  const p = ligne('SELECT p.id, e.id AS ethnie FROM peuple p JOIN ethnie e ON e.race_id = p.race_id WHERE p.ethnie_id IS NULL ORDER BY p.id, e.id LIMIT 1');
+  assert.ok(p, 'un peuple sans ethnie liée et une ethnie de sa race');
+  const poser = (valeur) => enregistrer([{ op: 'modifier', table: 'peuple', cle: { id: p.id }, valeurs: { ethnie_id: valeur } }]);
+  const r = poser(p.ethnie);
+  assert.equal(r.statut, 200, JSON.stringify(r.corps));
+  assert.equal(ligne('SELECT ethnie_id FROM peuple WHERE id = ?', p.id).ethnie_id, p.ethnie);
+  assert.notEqual(poser('ethnies/inconnue').statut, 200, 'une ethnie qui n’existe pas');
+  assert.equal(ligne('SELECT ethnie_id FROM peuple WHERE id = ?', p.id).ethnie_id, p.ethnie, 'rien n’a changé');
+  assert.equal(poser(null).statut, 200, JSON.stringify(poser(null).corps));
+  assert.equal(ligne('SELECT ethnie_id FROM peuple WHERE id = ?', p.id).ethnie_id, null);
 });

@@ -88,7 +88,7 @@ function lienDeLaCible(x, liens, nom) {
   return x.cible_magie_id ? lienDeLaMagie(liens, x.cible_magie_id) : lienDeLaMagieNommee(liens, nom);
 }
 
-/** L'HTML d'une cible de `defensesParMagie` (`resisteCibles`, `vulnerableCibles` : { nom, cible_type, cible_magie_id, cible_degat }), liée par son identifiant. */
+/** L'HTML d'une cible de `defensesElementaires` (`paliers[].cibles` : { nom, cible_type, cible_magie_id, cible_degat }), liée par son identifiant. */
 export const htmlDeLaCible = (x, liens) => htmlDeLaValeur(lienDeLaCible(x, liens, x.nom), x.nom);
 
 /**

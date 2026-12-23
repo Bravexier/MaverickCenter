@@ -104,7 +104,7 @@ function monde(t) {
   mkdirSync(partage);
   const livrer = (n, version) => {
     writeFileSync(join(lots, `${id(n)}.db`), `paquet ${n}`);
-    db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, lot, exemple) VALUES (?, '2026-11-20', NULL, NULL, ?, 0)").run(version, id(n));
+    db.prepare("INSERT INTO note_version (version, publiee_le, depuis, texte, livraison_id, exemple) VALUES (?, '2026-11-20', NULL, NULL, ?, 0)").run(version, id(n));
   };
   return { db, dossier, partage, livrer };
 }

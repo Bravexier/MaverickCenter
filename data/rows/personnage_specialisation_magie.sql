@@ -1,1 +1,0 @@
--- data/rows/personnage_specialisation_magie.sql : export déterministe, une instruction par ligne, triée par (personnage_id, magie_id). NE PAS ÉDITER À LA MAIN.

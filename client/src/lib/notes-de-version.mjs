@@ -7,7 +7,7 @@
 // (lib/edition-modele.mjs#TABLES) : tout le reste de la base en est dérivé (colonnes typées, `X_cle`, tables de détail, pages) et n'est pas listé.
 // Les deux bases peuvent avoir des schémas différents (master est plus ancien) : une table ou une colonne absente d'un côté est tolérée.
 // Fonctions pures, sans dépendance navigateur : le service (serveur/notes-de-version.mjs) et le processus de mise à jour
-// (scripts/mise-a-jour-regles.mjs) lisent les tables puis appellent comparerBases ; la page affiche avec lib/notes-de-version-rendu.mjs.
+// (serveur/paquet.mjs) lisent les tables puis appellent comparerBases ; la page affiche avec lib/notes-de-version-rendu.mjs.
 import { CATEGORIES_DE_MONSTRE, EPOQUES_SAISIE, OUI_NON, PORTEES_SAISIE, STATS_VARIABLES, TABLES } from './edition-modele.mjs';
 import { MAINS } from './arme-champs.mjs';
 import { CASES_D_AMELIORATION_DE_BOUCLIER } from './armure-champs.mjs';
@@ -71,7 +71,7 @@ export const DOMAINES = [
 
 /**
  * Tables de la section 15 de data/schema.sql : les notes de version et l'historique des modifications du site, écrites par chaque mise à jour
- * (scripts/mise-a-jour-regles.mjs). Ce sont des TRACES : note_version_ligne cite la production telle qu'elle était avant la livraison (`avant`,
+ * (serveur/paquet.mjs). Ce sont des TRACES : note_version_ligne cite la production telle qu'elle était avant la livraison (`avant`,
  * et le nom d'une entité retirée), historique_modification les valeurs au moment de chaque modification, note_version le champ libre des admins.
  * Elles peuvent donc écrire une graphie, un nom ou un identifiant que les migrations ont corrigés depuis (master peut être bien plus ancien que
  * dev) : les contrôles qui balaient tout le texte de la base pour vérifier qu'une ancienne forme n'est pas revenue les sautent — le texte des
@@ -88,15 +88,20 @@ export const TABLES_LUES = [
   // le lire ici le retire des « autres tables » (« Table repere ajoutée », une ligne par repère déplacé du mot-clé). Les synonymes et le type d'un mot-clé
   // (migration 0137) se disent par deux tables logiques, `mot_cle_synonyme` et `mot_cle_categorie`, que lireTables refait des deux structures ; `synonyme`
   // n'est lue que pour cela
-  'sort', 'type_sort', 'magie', 'magie_role', 'magie_specialisation', 'mode_hyper_effet', 'classe', 'categorie_classe', 'specialite', 'capacite', 'race', 'race_onglet', 'race_don',
-  'race_don_tableau_colonne', 'race_don_tableau_cellule', 'race_magie', 'race_magie_onglet', 'peuple', 'relation_peuple', 'echelle_relation',
+  'sort', 'type_sort', 'magie', 'magie_specialisation', 'mode_hyper_effet', 'classe', 'categorie_classe', 'specialite', 'capacite', 'race', 'race_onglet' /* retirée en 0163 : lue dans la production d'avant (aLaStructureDe0163) */, 'race_don',
+  'race_don_tableau_colonne', 'race_don_tableau_cellule', 'race_magie', 'race_magie_onglet' /* idem */, 'peuple', 'relation_peuple', 'echelle_relation',
   'metier', 'caracteristique', 'page', 'monstre_groupe', 'monstre_espece', 'monstre', 'monstre_rubrique', 'monstre_espece_bloc', 'monstre_butin',
-  'monstre_capacite_commune', 'monstre_capacite', 'monstre_capacite_valeur',
+  'monstre_caracteristique', 'monstre_capacite_commune', 'monstre_capacite', 'monstre_capacite_valeur',
   'arme', 'arme_famille', 'arme_type', 'materiau_arme', 'ressource', 'amelioration_equipement', 'gemme', 'bois', 'ingredient_alchimie', 'monnaie', 'materiau',
   'armure', 'armure_emplacement', 'bouclier_classe', 'bouclier', 'bouclier_poids',
   'evenement', 'evenement_extrait', 'evenement_categorie', 'categorie_chronologie', 'mot_cle', 'categorie_mot_cle', 'mot_cle_synonyme', 'mot_cle_categorie', 'synonyme',
   'repere', 'panneau_regles', 'panneau_regles_bloc',
-  'composant_onglet', 'potion', 'niveau_alchimie', 'annonce', 'regles_onglet', 'regles_onglet_entree',
+  'composant_onglet', 'potion', 'niveau_alchimie', 'type_don', 'accessoire_emplacement', 'legende_sort',
+  'meteo', 'posture', 'maladie', 'familier', 'batiment', 'machine_guerre', 'fiole_verre', 'accessoire_propriete', 'regle_magie', 'competence', 'dieu', 'invocation',
+  'ethnie', 'mode_texte', 'mode_super_objet', 'invocation_bloc', 'invocation_capacite_commune', 'creature_attaque', 'creature_capacite', 'baton_magique', 'affinite', 'recette',
+  'monstre_regle',
+  'objet_depart', 'niveau_global', 'seuil_niveau', 'regle_constante', 'entrainement_palier', 'initiative_agilite', 'resistance_palier',
+  'annonce', 'regles_onglet', 'regles_onglet_entree',
 ];
 
 /** Les ressources de la page des composants, par genre (dans l'ordre de la page), et leur groupe dans la note. */
@@ -155,7 +160,7 @@ const lignesDe = (base, table) => base?.tables?.[table] ?? null;
 const indexer = (rows, cle) => new Map((rows ?? []).map((r) => [cle.map((c) => String(r[c])).join('\u0000'), r]));
 const parId = (rows) => new Map((rows ?? []).map((r) => [r.id, r]));
 
-/** Libellés des catégories de monstre et de la phrase « varie selon l'échelle » (lib/edition-modele.mjs : CATEGORIES_DE_MONSTRE, STATS_VARIABLES). */
+/** Libellés des catégories de monstre et de la phrase « varie selon l'échelle » de l'espèce (R377 ; lib/edition-modele.mjs : CATEGORIES_DE_MONSTRE, STATS_VARIABLES). */
 const libelleDeChoix = (choix, v) => choix.find((c) => c.valeur === String(v))?.libelle ?? v;
 
 /**
@@ -177,10 +182,6 @@ const DEFINITIONS = [
   {
     table: 'magie', domaine: 'magies', cle: ['id'], colonnes: colonnesDe('magie'), genre: 'Magie',
     groupe: (r) => r.nom, entite: (r) => r.nom, ordre: (r) => [r.ordre ?? 0, r.nom],
-  },
-  {
-    table: 'magie_role', domaine: 'magies', cle: ['magie_id', 'rang'], colonnes: [{ colonne: 'role_brut', libelle: 'Rôle' }], genre: 'Rôle',
-    groupe: (r, x) => x.nom('magie', r.magie_id), entite: (r) => `Rôle ${r.rang}`, ordre: (r, x) => [x.ordre('magie', r.magie_id), r.rang],
   },
   {
     // R236 (1) : les deux spécialisations d'une magie (nom, description, remarque), listées sous leur magie
@@ -215,12 +216,9 @@ const DEFINITIONS = [
   },
   {
     // la place d'une race dans la liste (rang_liste, migration 0092) n'est pas listée race par race : comparerOrdreDesRaces la dit en une ligne
+    // 0163 : l'onglet de la race est fondu dans race ; ses colonnes (valeurs de départ, textes) se disent sous la race (aLaStructureDe0163 relit la production d'avant)
     table: 'race', domaine: 'races', cle: ['id'], colonnes: colonnesDe('race').filter((c) => c.colonne !== 'rang_liste'), genre: 'Race',
     groupe: (r) => r.nom, entite: (r) => r.nom, ordre: (r, x) => [x.ordreRace(r.id), 0],
-  },
-  {
-    table: 'race_onglet', domaine: 'races', cle: ['race_id'], colonnes: colonnesDe('race_onglet'), genre: 'Onglet de la race',
-    groupe: (r, x) => x.nom('race', r.race_id), entite: (r, x) => x.nom('race', r.race_id), ordre: (r, x) => [x.ordreRace(r.race_id), 1],
   },
   {
     table: 'race_don', domaine: 'races', cle: ['id'], colonnes: colonnesDe('race_don'), genre: 'Don racial',
@@ -281,20 +279,27 @@ const DEFINITIONS = [
   {
     table: 'monstre_espece', domaine: 'bestiaire', cle: ['id'], colonnes: sansCadrage('monstre_espece'), genre: 'Espèce',
     groupe: (r) => r.nom, entite: (r) => r.nom, ordre: (r) => [r.ordre ?? 0, 0], resume: (n) => `${n} espèces`,
-    valeur: (colonne, v, _x, ligne) => (colonne === 'portrait' ? portraitDit(v, ligne) : v),
+    valeur: (colonne, v, _x, ligne) => (colonne === 'variable' ? libelleDeChoix(STATS_VARIABLES, v) : colonne === 'portrait' ? portraitDit(v, ligne) : v),
   },
   {
     table: 'monstre', domaine: 'bestiaire', cle: ['id'], colonnes: sansCadrage('monstre'), genre: 'Monstre',
     groupe: (r, x) => x.nom('monstre_espece', r.espece_id), entite: (r) => r.nom,
     ordre: (r, x) => [x.ordre('monstre_espece', r.espece_id), 1, r.rang ?? 0, 0], resume: (n) => `${n} monstres`,
-    valeur: (colonne, v, _x, ligne) => (colonne === 'categorie' ? libelleDeChoix(CATEGORIES_DE_MONSTRE, v)
-      : colonne === 'variable' ? libelleDeChoix(STATS_VARIABLES, v) : colonne === 'portrait' ? portraitDit(v, ligne) : v),
+    valeur: (colonne, v, _x, ligne) => (colonne === 'categorie' ? libelleDeChoix(CATEGORIES_DE_MONSTRE, v) : colonne === 'portrait' ? portraitDit(v, ligne) : v),
   },
   {
     table: 'monstre_rubrique', domaine: 'bestiaire', cle: ['monstre_id', 'rang'], colonnes: colonnesDe('monstre_rubrique'), genre: 'Rubrique', detail: true,
     groupe: (r, x) => x.nom('monstre_espece', x.ligne('monstre', r.monstre_id)?.espece_id),
     entite: (r, x) => `${x.nom('monstre', r.monstre_id)} › ${r.titre ?? 'Santé, chakra, barrière'}`,
     ordre: (r, x) => [x.ordre('monstre_espece', x.ligne('monstre', r.monstre_id)?.espece_id), 1, x.ligne('monstre', r.monstre_id)?.rang ?? 0, 1, r.rang],
+  },
+  {
+    // une des six caractéristiques F.P.V.S.I.A. d'une carte (R421) : dite par sa carte quand elle naît ou disparaît avec elle
+    table: 'monstre_caracteristique', domaine: 'bestiaire', cle: ['monstre_id', 'caracteristique_id'], colonnes: colonnesDe('monstre_caracteristique'),
+    genre: 'Caractéristique de la carte', detail: true,
+    groupe: (r, x) => x.nom('monstre_espece', x.ligne('monstre', r.monstre_id)?.espece_id),
+    entite: (r, x) => `${x.nom('monstre', r.monstre_id)} › ${r.caracteristique_id}`,
+    ordre: (r, x) => [x.ordre('monstre_espece', x.ligne('monstre', r.monstre_id)?.espece_id), 1, x.ligne('monstre', r.monstre_id)?.rang ?? 0, 1, 99],
   },
   // les capacités (décisions R66 à R69) : une capacité commune (toutes ses cartes), sa place sur une carte, la valeur d'un emplacement propre à une carte
   {
@@ -333,7 +338,7 @@ const DEFINITIONS = [
   {
     table: 'monstre_butin', domaine: 'bestiaire', cle: ['espece_id', 'rang', 'categorie'], colonnes: colonnesDe('monstre_butin'), genre: 'Butin', detail: true,
     groupe: (r, x) => x.nom('monstre_espece', r.espece_id),
-    entite: (r, x) => `${x.nom('monstre_espece', r.espece_id)} › butin ${r.score_brut} (${libelleDeChoix(CATEGORIES_DE_MONSTRE, r.categorie)})`,
+    entite: (r, x) => `${x.nom('monstre_espece', r.espece_id)} › butin ${x.score(r.rang, r.score_brut)} (${libelleDeChoix(CATEGORIES_DE_MONSTRE, r.categorie)})`,
     ordre: (r, x) => [x.ordre('monstre_espece', r.espece_id), 3, r.rang, ['ennemi_simple', 'mini_boss', 'boss'].indexOf(r.categorie)],
   },
   // la page des armes (migration 0034) : les familles (un onglet chacune : renommée, dé ou en-tête de coût changé, créée, décision R159), une arme sous sa
@@ -564,6 +569,8 @@ function contexte(ref, dev) {
       'arme_famille', 'arme_type', 'ressource', 'evenement', 'categorie_chronologie', 'mot_cle', 'categorie_mot_cle', 'page', 'monstre_capacite_commune', 'bouclier_classe',
       'bouclier_poids', 'panneau_regles', 'niveau_alchimie', 'sort', 'type_sort']
       .map((t) => [t, parId(lignesDe(base, t))])),
+    // la tranche de score du butin, par rang (migration 0150 : le score « min-max » ne se stocke plus sur chaque case)
+    tranche: new Map((lignesDe(base, 'monstre_butin_tranche') ?? []).map((t) => [t.rang, t])),
     // la ligne de potion d'une ressource (consommables de l'onglet Ceinture) : clé ressource_id
     potion: new Map((lignesDe(base, 'potion') ?? []).map((p) => [p.ressource_id, p])),
     // la place d'une capacité sur une carte : clé « monstre_id \u0000 rang »
@@ -639,6 +646,11 @@ function contexte(ref, dev) {
       return l?.nom ?? l?.libelle ?? (id ? String(id) : null);
     },
     ordre: (table, id) => ligne(table, id)?.ordre ?? 0,
+    /** Le score « min-max » de la tranche `rang` du butin (dev d'abord) ; celui qu'une case d'une base d'avant la migration 0150 porte (`brut`) à défaut. */
+    score: (rang, brut = null) => {
+      const t = d.tranche.get(rang) ?? r.tranche.get(rang);
+      return t ? `${t.score_min}-${t.score_max}` : brut ?? String(rang);
+    },
     /** Le nom d'une capacité de monstre commune, suivi de son identifiant si une autre porte le même nom (`l` : sa ligne, si on l'a). */
     capacite: (id, l = ligne('monstre_capacite_commune', id)) => {
       if (!l) return id ? String(id) : null;
@@ -742,8 +754,9 @@ function comparerTable(def, ref, dev, x) {
 /** Magies innées d'une race (la liste de l'onglet si elle en a une, sinon la matrice : décisions R11, R8), comme la page de la race. */
 function magiesInnees(base, x) {
   const parRace = new Map();
-  const onglet = lignesDe(base, 'race_magie_onglet');
+  // la liste de l'onglet est une colonne de la matrice (race_magie.rang_onglet, 0162) ; aLaStructureDe0163 y ramène une base d'avant
   const matrice = lignesDe(base, 'race_magie');
+  const onglet = (matrice ?? []).filter((l) => l.rang_onglet !== null && l.rang_onglet !== undefined);
   const ajouter = (race, magie) => {
     if (!parRace.has(race)) parRace.set(race, new Set());
     parRace.get(race).add(magie);
@@ -1166,7 +1179,7 @@ const pagesDExemple = (ref, dev) => new Set([ref, dev].flatMap((b) => b?.tables?
 
 /**
  * Les autres tables sans ce qui tient aux pages d'exemple (`statut = 'example'`, comme les pages comparées plus haut) : la copie de master garde
- * ses exemples (db-build sans --sans-exemples), le site de dev les masque (HIDE_EXAMPLES=1). Sont écartées, de chaque côté, les lignes d'une colonne
+ * ses exemples, le site de dev les masque (HIDE_EXAMPLES=1). Sont écartées, de chaque côté, les lignes d'une colonne
  * `page_id` qui vise un exemple (de l'une ou l'autre base), et les `source` que seules des pages d'exemple citent (`page_source`).
  */
 function autresSansExemples(ref, dev, exemples) {
@@ -1190,11 +1203,35 @@ function autresSansExemples(ref, dev, exemples) {
 }
 
 /**
+ * Une base lue avec la structure d'avant la migration 0163 (la production, tant qu'elle n'est pas mise à jour) ramenée à celle d'aujourd'hui : les colonnes de
+ * `race_onglet` sont celles de la race (mêmes noms, hors la provenance de l'onglet) et `race_magie_onglet` donne `race_magie.rang_onglet`. Sans effet sur
+ * une base qui n'a plus ces tables.
+ */
+export function aLaStructureDe0163(base) {
+  const t = base?.tables;
+  if (!t || (!t.race_onglet && !t.race_magie_onglet)) return base;
+  const { race_onglet: onglets, race_magie_onglet: liste, ...tables } = t;
+  if (onglets && tables.race) {
+    const parRace = new Map(onglets.map((o) => [o.race_id, o]));
+    tables.race = tables.race.map((r) => {
+      const { race_id: _i, origine: _o, source_ref: _s, ...onglet } = parRace.get(r.id) ?? {};
+      return { ...r, ...onglet };
+    });
+  }
+  if (liste && tables.race_magie) {
+    const rang = new Map(liste.map((l) => [`${l.race_id}\u0000${l.magie_id}`, l.rang]));
+    tables.race_magie = tables.race_magie.map((l) => ({ ...l, rang_onglet: rang.get(`${l.race_id}\u0000${l.magie_id}`) ?? null }));
+  }
+  return { ...base, tables };
+}
+
+/**
  * La liste des modifications de la production (`ref`) à la dev (`dev`) : [{ domaine, groupe, entite, champ, nature, avant, apres, sens, parties,
  * table_nom, cle, colonne, rang }], dans l'ordre d'affichage (domaine, groupe, entité, champ). `ref` / `dev` = { tables: { <table>: lignes[] } }
  * pour les tables de TABLES_LUES (une table absente d'une base : undefined).
  */
-export function comparerBases(ref, dev) {
+export function comparerBases(ref0, dev0) {
+  const [ref, dev] = [aLaStructureDe0163(ref0), aLaStructureDe0163(dev0)];
   const x = contexte(ref, dev);
   const lignes = [
     ...DEFINITIONS.flatMap((def) => comparerTable(def, ref, dev, x)),
@@ -1212,6 +1249,60 @@ export function comparerBases(ref, dev) {
   const rangDomaine = (d) => DOMAINES.findIndex((x_) => x_.id === d);
   lignes.sort((p, q) => rangDomaine(p.domaine) - rangDomaine(q.domaine) || comparerOrdres(p.ordre, q.ordre));
   return lignes.map(({ ordre: _o, ...l }, i) => ({ ...l, rang: i + 1 }));
+}
+
+const aLaColonne = (db, table, colonne) => db.prepare(`PRAGMA table_info("${table}")`).all().some((c) => c.name === colonne);
+
+/**
+ * Les lignes de notes de version de `db`, avec leur détail en morceaux : `parties` est la liste [{ partie, avant, apres, sens }] (ou null) que lit le rendu
+ * (lib/notes-de-version-rendu.mjs). Depuis la migration 0156 le détail est dans note_version_ligne_partie (version, rang, n) ; un paquet bâti avant elle le porte
+ * encore en JSON dans note_version_ligne.parties : les deux se lisent. `version` : celle d'une note, sinon toutes (par version, rang).
+ */
+export function lignesDeNotes(db, version = null) {
+  const filtre = version === null ? '' : ' WHERE version = ?';
+  const arg = version === null ? [] : [version];
+  const lignes = db.prepare(`SELECT * FROM note_version_ligne${filtre} ORDER BY version, rang`).all(...arg).map((l) => ({ ...l }));
+  if (aLaColonne(db, 'note_version_ligne', 'parties')) return lignes.map((l) => ({ ...l, parties: l.parties ? JSON.parse(l.parties) : null }));
+  const morceaux = new Map();
+  for (const m of db.prepare(`SELECT version, rang, partie, avant, apres, sens FROM note_version_ligne_partie${filtre} ORDER BY version, rang, n`).all(...arg)) {
+    const k = `${m.version}\u0000${m.rang}`;
+    if (!morceaux.has(k)) morceaux.set(k, []);
+    morceaux.get(k).push({ partie: m.partie, avant: m.avant, apres: m.apres, sens: m.sens });
+  }
+  return lignes.map((l) => ({ ...l, parties: morceaux.get(`${l.version}\u0000${l.rang}`) ?? null }));
+}
+
+/**
+ * La clé d'une ligne de note (`cle` : texte JSON ou objet) dans sa forme enregistrée (migration 0181, constats F8 et F10 de la relecture du 2026-12-14) :
+ * les colonnes de la clé primaire de `table` d'abord, dans son ordre (celui du journal, edition-journal.mjs#cleDe), puis les autres dans leur ordre ;
+ * NULL pour une ligne agrégée (objet vide) ou sans clé. Une table absente de `db` (retirée) garde l'ordre reçu.
+ */
+export function cleCanonique(db, table, cle) {
+  if (cle === null || cle === undefined) return null;
+  const o = typeof cle === 'string' ? JSON.parse(cle) : cle;
+  const cles = Object.keys(o);
+  if (!cles.length) return null;
+  const primaire = typeof table === 'string' && table
+    ? db.prepare('SELECT name FROM pragma_table_info(?) WHERE pk > 0 ORDER BY pk').all(table).map((c) => c.name).filter((c) => cles.includes(c))
+    : [];
+  return JSON.stringify(Object.fromEntries([...primaire, ...cles.filter((c) => !primaire.includes(c))].map((c) => [c, o[c]])));
+}
+
+/**
+ * Écrit une ligne de note de version (`l` : { version, rang, domaine, groupe, entite, champ, nature, avant, apres, sens, parties (liste ou null), table_nom, cle
+ * (texte JSON), colonne }) dans `db`, ses morceaux dans note_version_ligne_partie (clé version, rang, n : 1, 2…, l'ordre de la liste) ; dans une base d'avant la
+ * migration 0156 (colonne `parties`), en JSON comme avant.
+ */
+export function ecrireUneLigneDeNote(db, l) {
+  const colonnes = ['version', 'rang', 'domaine', 'groupe', 'entite', 'champ', 'nature', 'avant', 'apres', 'sens', 'table_nom', 'cle', 'colonne'];
+  const ancienne = aLaColonne(db, 'note_version_ligne', 'parties');
+  const noms = ancienne ? [...colonnes, 'parties'] : colonnes;
+  const valeurs = colonnes.map((c) => (c === 'cle' ? cleCanonique(db, l.table_nom, l.cle) : l[c] ?? null));
+  if (ancienne) valeurs.push(l.parties?.length ? JSON.stringify(l.parties) : null);
+  db.prepare(`INSERT INTO note_version_ligne (${noms.join(', ')}) VALUES (${noms.map(() => '?').join(', ')})`).run(...valeurs);
+  if (ancienne || !l.parties?.length) return;
+  const morceau = db.prepare('INSERT INTO note_version_ligne_partie (version, rang, n, partie, avant, apres, sens) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  l.parties.forEach((p, i) => morceau.run(l.version, l.rang, i + 1, p.partie, p.avant ?? null, p.apres ?? null, p.sens));
 }
 
 /** Compte des lignes par sens et par domaine (en-tête de la page). */

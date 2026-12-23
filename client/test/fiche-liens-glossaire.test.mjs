@@ -35,7 +35,7 @@ test('un type physique lié à son mot-clé : son libellé de la page, la couleu
 });
 
 test('feu, eau, glace et une magie : le nom court de la magie (jamais « Magie du … »), la couleur et l\'infobulle de son mot-clé', () => {
-  const liees = db.prepare('SELECT id, nom, mot_cle_id FROM magie WHERE mot_cle_id IS NOT NULL ORDER BY ordre').all();
+  const liees = db.prepare('SELECT m.id, m.nom, p.mot_cle_id FROM magie m JOIN page p ON p.id = m.id WHERE p.mot_cle_id IS NOT NULL ORDER BY m.ordre').all();
   assert.ok(liees.length > 0, 'des magies liées');
   for (const g of liees) {
     const m = motCle(g.mot_cle_id);
@@ -52,7 +52,7 @@ test('feu, eau, glace et une magie : le nom court de la magie (jamais « Magie d
 test('une valeur sans mot-clé, ou une fiche sans `liens`, reste nue : rien n\'est deviné', () => {
   const nu = (id, nom) => ({ texte: nom, motCle: false, classe: null, infobulle: '' });
   for (const t of db.prepare('SELECT id FROM type_degats WHERE mot_cle_id IS NULL AND magie_id IS NULL').all()) assert.deepEqual(typeDeDegatsAffiche(regles, t.id, 'Physique'), nu(t.id, 'Physique'), t.id);
-  for (const g of db.prepare('SELECT id, nom FROM magie WHERE mot_cle_id IS NULL').all()) assert.deepEqual(typeDeDegatsAffiche(regles, g.id, g.nom), nu(g.id, g.nom), g.id);
+  for (const g of db.prepare('SELECT m.id, m.nom FROM magie m LEFT JOIN page p ON p.id = m.id WHERE p.mot_cle_id IS NULL').all()) assert.deepEqual(typeDeDegatsAffiche(regles, g.id, g.nom), nu(g.id, g.nom), g.id);
   assert.deepEqual(typeDeDegatsAffiche({}, 'estoc', 'Estoc'), nu('estoc', 'Estoc'), 'sans liens');
   assert.deepEqual(typeDeDegatsAffiche(undefined, 'estoc', 'Estoc'), nu('estoc', 'Estoc'), 'sans règles');
   assert.deepEqual(typeDeDegatsAffiche({ liens: { degats: {}, magies: {} } }, 'inconnu', 'Inconnu'), nu('inconnu', 'Inconnu'), 'un type inconnu');
@@ -84,9 +84,9 @@ test('la page (src/scripts/fiche.mjs, lue comme un texte) : le résumé de l\'ar
   const sans = motCleAffiche({ texte: 'Estoc', classe: null, infobulle: '' });
   assert.equal(sans.attrs.class, 'mot-cle');
   assert.equal(sans.title, '', 'pas de bulle sans définition');
-  // un seul usage dans la page : le résumé ; les options du menu du type (commande) sont écrites sans lui
-  assert.equal(script.match(/motCleAffiche\(/g).length, 2, 'sa définition et le résumé de l\'arme');
-  assert.equal(script.match(/typeDeDegatsAffiche\(/g).length, 1, 'le résumé de l\'arme seul');
-  const menu = /typeDegats\.replaceChildren\([^\n]*\n/.exec(script)?.[0] ?? '';
-  assert.ok(menu && !menu.includes('motCle') && !menu.includes('typeDeDegatsAffiche'), 'le menu du type de dégâts reste sans lien');
+  // quatre usages dans la page : sa définition, le résumé de l'arme, la pastille des magies du bandeau (demande du propriétaire, 2026-12-05 :
+  // « Les mots clés sur chaque magie ») et les noms du tableau des compétences (nomAffiche) ; les options du menu du type (commande) sont écrites sans lui
+  assert.equal(script.match(/motCleAffiche\(/g).length, 4, 'sa définition, le résumé de l\'arme, le bandeau et les noms du tableau des compétences');
+  assert.equal(script.match(/typeDeDegatsAffiche\(/g).length, 2, 'le bandeau et l\'infobulle de la tuile de sort (texte seul : jamais dessiné en lien)');
+  assert.match(/function construireBandeau\(\) \{[\s\S]*?\n\}\n/.exec(script)?.[0] ?? '', /typeDeDegatsAffiche\(regles, m\.id, m\.nom\)[\s\S]*?motCleAffiche\(/, 'le bandeau : le mot-clé de chaque magie');
 });

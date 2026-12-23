@@ -3,11 +3,11 @@
 // tiroir du menu latéral s'ouvre, et annonce son ouverture à ce dernier (événement `menu-du-profil:ouvert`). Le bouton du compte connecté est créé après coup par
 // scripts/compte.mjs : le clic est délégué.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
+import { scriptPublic } from './aide-scripts-publics.mjs';
 
-const SCRIPT = readFileSync(new URL('../src/components/MenuDuProfil.astro', import.meta.url), 'utf8').match(/<script is:inline>([\s\S]*?)<\/script>/)[1];
+const SCRIPT = scriptPublic('menu-du-profil');
 
 class Element {
   constructor(attributs = {}, parent = null) { this.attributs = new Map(Object.entries(attributs)); this.parentNode = parent; this.ecouteurs = {}; this.hidden = false; this.enfants = []; this.focuse = 0; }

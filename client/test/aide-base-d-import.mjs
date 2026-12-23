@@ -33,16 +33,18 @@
 // les textes se relisent dans la copie par test/aide-liens-des-pages.mjs (un lien que portait une balise d'un mot-clé que le site a supprimé y revient avec elle).
 // Les noms aussi reviennent à l'import : un test cherche toujours par identifiant (figé), et bâtit un message attendu avec le nom lu par identifiant.
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, readdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
+import { estUneLigneDAvant0167, sourceDeLaLigneDAvant0167 } from '../src/lib/lignes-d-avant-0167.mjs';
+import { refaireLesSourcesNommees } from '../serveur/edition-maitrises.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
-import { cleDeLigne, lireHistorique } from '../src/lib/historique-site.mjs';
+import { NATURES_DEFAITES, cleDeLigne, lireHistorique, texteDeCle } from '../src/lib/historique-site.mjs';
 import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
-import { contenuSorti } from '../src/lib/sortie-du-contenu.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
+import { retirerUnLot } from './aide-historique.mjs';
 import { REGISTRES_GARDES } from './aide-registres-sortis.mjs';
 
 /** Colonnes d'une table de la base (null : table absente, renommée ou supprimée par une migration). */
@@ -57,20 +59,14 @@ const memes = (a, b) => (a === null || a === undefined ? b === null || b === und
 const cleTriee = (cle) => JSON.stringify(Object.fromEntries(Object.entries(cle).sort(([x], [y]) => x.localeCompare(y))));
 
 /**
- * Les remplacements par fragments des registres `textes` des migrations (data/migrations/*.json), par cellule « table|clé triée|colonne ». Une fois le contenu
- * sorti du dépôt (src/lib/sortie-du-contenu.mjs#contenuSorti, jour J du lot 12), ceux d'un registre sorti viennent de ce qu'en garde
- * test/fixtures/registres-sortis.json (aide-registres-sortis.mjs#REGISTRES_GARDES) ; un registre sorti non gardé n'a rien qui serve ici.
+ * Les remplacements par fragments des registres `textes` des migrations de données, par cellule « table|clé triée|colonne ». Les registres sont sortis du
+ * dépôt (lot 12, R296) : ils viennent de ce qu'en garde test/fixtures/registres-sortis.json (aide-registres-sortis.mjs#REGISTRES_GARDES) ; un registre sorti
+ * non gardé n'a rien qui serve ici.
  */
 const REECRITURES_DES_MIGRATIONS = (() => {
-  const dossier = new URL('../../data/migrations/', import.meta.url);
-  const gardes = contenuSorti() ? REGISTRES_GARDES : {};
-  const registres = new Map(Object.entries(gardes).map(([nom, r]) => [`${nom}.json`, r]));
-  for (const nom of readdirSync(dossier).filter((f) => f.endsWith('.json'))) {
-    if (!registres.has(nom)) registres.set(nom, JSON.parse(readFileSync(new URL(nom, dossier), 'utf8')));
-  }
   const parCellule = new Map();
-  for (const nom of [...registres.keys()].sort()) {
-    const textes = registres.get(nom).textes;
+  for (const nom of Object.keys(REGISTRES_GARDES).sort()) {
+    const textes = REGISTRES_GARDES[nom].textes;
     if (!Array.isArray(textes)) continue;
     for (const t of textes) {
       if (!t?.table || !t.col || !t.cle || typeof t.avant !== 'string' || typeof t.apres !== 'string' || !t.avant) continue;
@@ -307,6 +303,41 @@ function rendreLesSynonymes(db, motCle, table, id, reserve) {
   }
 }
 
+/** Les lignes que l'historique dit insérées par une trace `source`, `migration` ou `code` (contenu de référence, jamais défait) : « table clé ». */
+function lignesDeReference(db) {
+  const reference = new Set();
+  for (const e of lireHistorique(db, { natures: null })) {
+    if (e.operation === 'inserer' && !NATURES_DEFAITES.includes(e.nature) && !e.effetDAnnulation) reference.add(`${e.table} ${e.texte}`);
+  }
+  return reference;
+}
+
+/**
+ * Cascade : une ligne de contenu de référence (insérée par une trace `source`, `migration` ou `code`) qui cite, par clé étrangère, une ligne créée par le
+ * site (donc défaite) est retirée elle aussi, de proche en proche, au lieu de rompre la clé (ex. l'arme élémentaire « Pugilat de grenat », lot source, qui
+ * cite la « Moufle du titan » créée sur le site). Une ligne rompue sans trace de référence reste rompue : `defaireLeSite` refuse alors la copie
+ * (voir REFERENCES_DES_MIGRATIONS). `lib/historique-site.mjs#lignesDImport` ne cascade pas : elle rend les lignes d'une seule table.
+ */
+function retirerLesDependantsDuSite(db, reference) {
+  if (!reference.size) return;
+  for (;;) {
+    let retirees = 0;
+    // `foreign_key_check` ne donne pas de rowid pour une table WITHOUT ROWID : les lignes sans parent se relisent par la clé étrangère
+    for (const f of new Map(db.prepare('PRAGMA foreign_key_check').all().map((r) => [`${r.table} ${r.fkid}`, r])).values()) {
+      const cle = db.prepare(`PRAGMA foreign_key_list("${f.table}")`).all().filter((k) => k.id === f.fkid);
+      const renseignee = cle.map((k) => `"${k.from}" IS NOT NULL`).join(' AND ');
+      const sansParent = cle.map((k) => `p."${k.to}" = "${f.table}"."${k.from}"`).join(' AND ');
+      const orphelines = db.prepare(`SELECT * FROM "${f.table}" WHERE ${renseignee} AND NOT EXISTS (SELECT 1 FROM "${cle[0].table}" p WHERE ${sansParent})`).all();
+      for (const ligne of orphelines) {
+        if (!reference.has(`${f.table} ${texteDeCle(db, f.table, ligne)}`)) continue;
+        const cleDeLaLigne = cleDeLigne(db, f.table, ligne);
+        retirees += Number(db.prepare(`DELETE FROM "${f.table}" WHERE ${Object.keys(cleDeLaLigne).map((c) => `"${c}" = ?`).join(' AND ')}`).run(...Object.values(cleDeLaLigne)).changes);
+      }
+    }
+    if (!retirees) return;
+  }
+}
+
 /**
  * Défait dans `db` (ouverte en écriture) les modifications du site, de la dernière à la première, sauf celles des lots `garder`, puis retire de
  * l'historique les lots défaits. Rend ce qui n'a pas pu être défait (opération et raison). Exporté pour le test de l'aide.
@@ -317,9 +348,11 @@ function rendreLesSynonymes(db, motCle, table, id, reserve) {
 export function defaireLeSite(db, { garder = new Set() } = {}) {
   const entrees = lireHistorique(db).filter((e) => !garder.has(e.lot));
   const ecarts = [];
+  const tracesDeReference = lignesDeReference(db);
   const aDesReperes = Boolean(colonnesDe(db, 'repere')) && !colonnesDe(db, 'mot_cle')?.has('libelle');
   const typeEtSynonymesSurLElement = Boolean(colonnesDe(db, 'synonyme')) && Boolean(colonnesDe(db, 'mot_cle')?.has('categorie_id')); // structure 0137 et après
   const suivi = { propres: new Map(), provisoires: new Set(), types: new Map() };
+  const sourcesDAvant0167 = new Set(); // les sources dont une trace d'avant la 0167 est défaite : leurs parts sont refaites à la fin
   // les mots-clés que des lots défaits ont créés : leur repère part avec eux
   const creesParLeSite = new Set(entrees.filter((e) => e.table === 'mot_cle' && e.operation === 'inserer' && colonnesDe(db, 'mot_cle'))
     .map((e) => String(cleDeLigne(db, 'mot_cle', e.cle).id)));
@@ -335,6 +368,13 @@ export function defaireLeSite(db, { garder = new Set() } = {}) {
         } catch (err) {
           ecarts.push(`${e.table} ${e.texte} (${e.operation}, lot ${e.lot}) : ${err.message}`);
         }
+        continue;
+      }
+      // 0167 : une part de maîtrise d'arme citée par sa clé d'avant, une ligne de maitrise_arme_part_famille (retirée) : dérivées du texte de leur source, que la
+      // fin de la remise refait (refaireLesSourcesNommees) depuis la ligne de classe ou le don remis à son état d'avant
+      if (estUneLigneDAvant0167(e.table, e.cle) && !colonnesDe(db, e.table)?.has('source_id')) {
+        const source = sourceDeLaLigneDAvant0167(e.table, e.cle);
+        if (source) sourcesDAvant0167.add(source);
         continue;
       }
       const colonnes = colonnesDe(db, e.table);
@@ -374,7 +414,10 @@ export function defaireLeSite(db, { garder = new Set() } = {}) {
         } else if (actuelle) {
           // seule une cellule qui garde la valeur que ce lot a écrite est défaite : une migration (ou un lot gardé) passée depuis a le dernier mot,
           // sauf si elle n'y a remplacé que des fragments de son registre `textes` qui se lisent aussi dans l'« avant » : il reprend alors ce remplacement
-          const valeurs = Object.entries(e.avant ?? {}).filter(([c]) => colonnes.has(c)).flatMap(([c, v]) => {
+          // 0166 (R375) : le descriptif d'une ethnie qui a un don n'est plus stocké (le don le porte) : une trace qui le nomme ne le remet pas (déclencheur de la base)
+          const sansDescriptifDuDon = e.table === 'ethnie' && db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'v_ethnie_descriptif'").get()
+            && db.prepare('SELECT 1 FROM race_don WHERE ethnie_id = ?').get(cle.id);
+          const valeurs = Object.entries(e.avant ?? {}).filter(([c]) => colonnes.has(c) && !(sansDescriptifDuDon && c === 'descriptif')).flatMap(([c, v]) => {
             if (memes(actuelle[c], e.apres?.[c])) return [[c, v]];
             const reecrit = avantReecrit(e.table, cle, c, v, e.apres?.[c], actuelle[c]);
             return reecrit === undefined ? [] : [[c, reecrit]];
@@ -388,6 +431,8 @@ export function defaireLeSite(db, { garder = new Set() } = {}) {
         ecarts.push(`${e.table} ${e.texte} (${e.operation}, lot ${e.lot}) : ${err.message}`);
       }
     }
+    // les parts de maîtrise d'arme dont une trace d'avant la 0167 est défaite : refaites depuis la ligne de classe ou le don, remis à leur état d'avant plus haut
+    if (sourcesDAvant0167.size) refaireLesSourcesNommees(db, sourcesDAvant0167);
     if (colonnesDe(db, 'repere') && !colonnesDe(db, 'mot_cle')?.has('libelle')) {
       // un repère remis avant la page ou le sort que le même lot avait retirés (ordre inverse) : sa définition, sa couleur et son icône passent sur
       // la page, et il s'efface (un repère ne double jamais une page ou un sort)
@@ -399,10 +444,10 @@ export function defaireLeSite(db, { garder = new Set() } = {}) {
       db.exec(`DELETE FROM repere WHERE mot_cle_id IN (SELECT mot_cle_id FROM page WHERE mot_cle_id IS NOT NULL)
         OR mot_cle_id IN (SELECT mot_cle_id FROM sort WHERE mot_cle_id IS NOT NULL)`);
     }
+    retirerLesDependantsDuSite(db, tracesDeReference);
     const rompues = db.prepare('PRAGMA foreign_key_check').all().map((f) => `${f.table} (rowid ${f.rowid}) -> ${f.parent}`);
     if (rompues.length) throw new Error(`base d'import : clés étrangères rompues\n${rompues.join('\n')}\n${ecarts.join('\n')}`);
-    const retirer = db.prepare('DELETE FROM historique_modification WHERE lot_id = ?');
-    for (const lot of new Set(entrees.map((e) => e.lot))) retirer.run(lot);
+    for (const lot of new Set(entrees.map((e) => e.lot))) retirerUnLot(db, lot);
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');
@@ -424,6 +469,11 @@ function preparer({ garder = new Set() } = {}) {
   const ecriture = new DatabaseSync(copie);
   let ecarts;
   try {
+    // les déclencheurs de l'arc de monstre_defense.cible_cle (0173, R406) gardent l'état d'aujourd'hui : défaire un lot du site retire un état ou un type de dégâts que des défenses citent
+    // encore (l'état d'import n'est qu'une base de lecture, sans ces défenses d'aujourd'hui)
+    for (const nom of ['monstre_defense_cible_ajout', 'monstre_defense_cible_maj', 'etat_cible_de_defense_retrait', 'type_degats_cible_de_defense_retrait', 'cible_defense_generique_de_defense_retrait']) {
+      ecriture.exec(`DROP TRIGGER IF EXISTS ${nom}`);
+    }
     ecarts = defaireLeSite(ecriture, { garder });
   } finally {
     ecriture.close();

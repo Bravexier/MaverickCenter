@@ -185,7 +185,7 @@ test('morceauxAvecEtats : l’altération d’état devient une pastille placée
 });
 
 test('infobulleDEtat : type, magie liée et effet de chaque stade ; le stade cité dans le texte est mis en avant', () => {
-  const etat = { nom: 'Brûlure', typeBrut: 'Physique', magiesLiees: [{ nom: 'Feu' }], stades: [{ stade: 1, effet: 'a' }, { stade: 2, effet: 'b' }] };
+  const etat = { nom: 'Brûlure', typeLibelle: 'Physique', magiesLiees: [{ nom: 'Feu' }], stades: [{ stade: 1, effet: 'a' }, { stade: 2, effet: 'b' }] };
   const info = infobulleDEtat(etat, 2);
   assert.deepEqual(info.sous, ['Physique', 'Magie liée : Feu']);
   assert.deepEqual(info.stades.map((x) => [x.libelle, x.actif]), [['Stade 1', false], ['Stade 2', true]]);
@@ -407,22 +407,6 @@ test('la remarque du sort (note de cellule) vient de sort.remarque : une remarqu
   assert.equal(blocsDeTexte(texteDImport('sort', { id: 'magies/magie-du-feu#sort:boule-de-feu' }, 'remarque')).length, 0, 'pas de remarque inventée');
 });
 
-test('le chargeur ne dépend pas de la table note_cellule (simple trace, appelée à disparaître)', () => {
-  const dossier = dossierTemporaire('magies');
-  try {
-    const copie = join(dossier, 'sans-note.db');
-    copyFileSync(cheminBase({ sansExemples: false }), copie);
-    const w = new DatabaseSync(copie);
-    w.exec('PRAGMA foreign_keys = OFF; DROP TABLE note_cellule;');
-    w.close();
-    const sans = chargerMagies(new DatabaseSync(copie, { readOnly: true }));
-    assert.equal(sans.sorts.size, m.sorts.size);
-    assert.deepEqual(sans.sorts.get('magies/magie-du-feu#sort:fer-brulant').remarque, m.sorts.get('magies/magie-du-feu#sort:fer-brulant').remarque);
-  } finally {
-    supprimerDossierTemporaire(dossier);
-  }
-});
-
 test('texte du sort de niveau 5 : seuls les sorts qui en ont un le portent', () => {
   const textes = "SELECT id FROM sort WHERE texte_niveau5 IS NOT NULL AND texte_niveau5 <> ''";
   assert.ok(baseDImport().prepare(textes).all().length >= 15, 'à l’import (le texte est modifiable sur le site de dev)');
@@ -548,14 +532,13 @@ test('ressources offertes, rôles et 4ème barre', () => {
   assert.equal(sang.chakra, 0);
   assert.equal(sang.barre4.ressource, 'sang');
   assert.equal(i.magies.get('magies/magie-du-feu').barre4, null);
-  // R237 (7) : les rôles des magies sont supprimés (plus de ligne, la section n'est pas affichée)
-  for (const magie of i.magies.values()) assert.deepEqual(magie.roles, [], magie.id);
+  // R237 (7) : les rôles des magies sont supprimés (table magie_role retirée, migration 0144) : le chargeur n'en porte plus
+  for (const magie of i.magies.values()) assert.ok(!('roles' in magie), magie.id);
   assert.equal(i.magies.get('magies/potentiel-illimite').caracteristique.brut, 'AU CHOIX ou ALÉATOIRE');
   assert.equal(i.magies.get('magies/magie-du-feu').caracteristique.brut, 'SOCIAL');
   for (const r of db.prepare('SELECT id, sante_offerte, chakra_offert, caracteristique_brut, barre4_texte FROM magie').all()) {
     const x = m.magies.get(r.id);
     assert.deepEqual([x.sante, x.chakra, x.caracteristique?.brut ?? null, x.barre4?.texte ?? null], [r.sante_offerte, r.chakra_offert, r.caracteristique_brut || null, r.barre4_texte || null], r.id);
-    assert.deepEqual(x.roles.map((l) => l.brut), db.prepare('SELECT role_brut FROM magie_role WHERE magie_id = ? ORDER BY rang').all(r.id).map((l) => l.role_brut), r.id);
   }
 });
 
@@ -571,7 +554,7 @@ test('règle spéciale du NPM 5 : lue dans la base, pour l’infobulle du titre 
 
 test('altérations d’état : de quoi remplir l’infobulle (type, magie liée, effet par stade) pour tous les états', () => {
   for (const e of m.etats.values()) {
-    assert.ok(['Physique', 'Mental'].includes(e.typeBrut), `${e.nom} : type`);
+    assert.ok(['Physique', 'Mental'].includes(e.typeLibelle), `${e.nom} : type`);
     assert.ok(e.stades.length >= 1, `${e.nom} : au moins un effet de stade`);
     for (const st of e.stades) assert.ok(st.effet.length > 0);
   }

@@ -13,14 +13,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
-import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { TABLES_HORS_REGLES } from '../src/lib/tables-de-la-base.mjs';
 import { poserUnMotCle } from './aide-mots-cles.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
-
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
 
 const outils = fileURLToPath(new URL('../../tools/db/', import.meta.url));
 const sansPython = spawnSync('python3', ['--version']).error ? 'python3 absent' : false;
@@ -91,65 +86,6 @@ test('contraintes (base neuve) : écriture normalisée unique sur toute la table
   essai.exec('DELETE FROM mot_cle WHERE id = 1');
   assert.equal(essai.prepare('SELECT count(*) AS n FROM synonyme').get().n, 0, 'supprimer le mot-clé retire ses synonymes');
   essai.close();
-});
-
-testDeLaMixte('registre : les abréviations, ordre 0, puis les libellés des deux mots-clés fondus, après ceux de la cible ; écriture normalisée = normalize', { skip: sansPython }, () => {
-  const s = REGISTRE.synonymes;
-  assert.deepEqual(s.map((e) => e.id), s.map((_, i) => i + 1));
-  const abreviations = s.filter((e) => e.origine === 'abreviation');
-  const fusions = s.filter((e) => e.origine === 'fusion');
-  assert.equal(abreviations.length + fusions.length, s.length);
-  assert.equal(abreviations.length, 20);
-  assert.ok(abreviations.every((e) => e.ordre === 0));
-  assert.equal(new Set(abreviations.map((e) => e.motCleId)).size, abreviations.length, 'une abréviation par mot-clé');
-  assert.deepEqual(s.map((e) => e.libelleCle), normaliser(s.map((e) => e.libelle)));
-  assert.equal(REGISTRE.fusions.length, 2);
-  for (const f of REGISTRE.fusions) {
-    const e = fusions.find((x) => x.ancienMotCleId === f.id);
-    assert.equal(e.libelle, f.libelle, `${f.cle} : son libellé devient un synonyme`);
-    assert.equal(e.motCleId, f.cible.id);
-    const avant = s.filter((x) => x.motCleId === f.cible.id && x.origine === 'abreviation');
-    assert.ok(avant.every((x) => x.ordre < e.ordre), `${f.cle} : après les synonymes de la cible`);
-    assert.deepEqual([f.pageTag, f.sortMotCle, f.categories], [[], [], []], `${f.cle} : rien à reporter à la version 114`);
-    // ses balises : celles du registre `textes`, reciblées vers la cible
-    const reciblees = REGISTRE.textes.filter((t) => t.avant.startsWith(`{{${f.cle}`));
-    assert.equal(f.balises, reciblees.reduce((n, t) => n + t.compte, 0), `${f.cle} : balises`);
-    for (const t of reciblees) assert.ok(t.apres.startsWith(`{{${f.cible.cle}`), `${f.cle} : vers la cible`);
-  }
-});
-
-/**
- * Les synonymes à l'import, avec leur mot-clé : la table logique que nomme le journal d'avant la 0137, remplie par la vue (une table temporaire, qui donne sa
- * clé à l'historique), puis le journal défait.
- */
-function synonymesDImport() {
-  db.exec('CREATE TEMP TABLE mot_cle_synonyme (id INTEGER PRIMARY KEY, mot_cle_id, libelle, libelle_cle, ordre)');
-  db.exec('INSERT INTO temp.mot_cle_synonyme SELECT id, mot_cle_id, libelle, libelle_cle, ordre FROM v_mot_cle_synonyme');
-  try {
-    return historiqueSite(db).lignesDImport('mot_cle_synonyme').sort((a, b) => a.id - b.id);
-  } finally {
-    db.exec('DROP TABLE temp.mot_cle_synonyme');
-  }
-}
-
-testDeLaMixte('import : les synonymes sont ceux du registre ; les monnaies ont leur abréviation pour synonyme ; les mots-clés fondus n’existent plus', () => {
-  // lu avant tout autre historique de cette base : il garde la structure des tables qu'il a lues
-  // depuis la 0137 les synonymes se tiennent sur l'élément du mot-clé : le journal d'avant, qui nomme mot_cle_synonyme, se défait sur la table logique que rend la vue
-  const synonymes = synonymesDImport();
-  const h = historiqueSite(db);
-  assert.deepEqual(synonymes.map((x) => [x.id, x.mot_cle_id, x.libelle, x.libelle_cle, x.ordre]),
-    REGISTRE.synonymes.map((e) => [e.id, e.motCleId, e.libelle, e.libelleCle, e.ordre]));
-  const motsCles = h.lignesDImport('mot_cle');
-  for (const m of h.lignesDImport('monnaie')) {
-    const motCle = motsCles.find((x) => x.monnaie_id === m.id);
-    assert.ok(motCle, `${m.id} : son mot-clé`);
-    assert.ok(synonymes.some((x) => x.mot_cle_id === motCle.id && x.libelle.toLowerCase() === m.abreviation.toLowerCase()), `${m.id} : abréviation en synonyme`);
-  }
-  const ids = new Set(motsCles.map((m) => m.id));
-  for (const f of REGISTRE.fusions) {
-    assert.ok(!ids.has(f.id), `${f.cle} : fondu`);
-    assert.ok(ids.has(f.cible.id), `${f.cle} : la cible`);
-  }
 });
 
 test('état courant : la clé d’un mot-clé fondu mène à sa cible (mot_cle_ancienne_cle), sauf si elle est devenue la clé d’un mot-clé', () => {

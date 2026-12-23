@@ -17,8 +17,7 @@ import { ORDRE_DES_RACES } from '../src/lib/race-kinds.mjs';
 import { chargerRaces } from '../src/lib/races-db.mjs';
 import { baseDImport, reglesDImport } from './aide-base-d-import.mjs';
 import { MOTS_CLES_DE_LA_0120, RACES_DE_LA_0120, TEXTES_DE_LA_0120 } from './aide-races-0120.mjs';
-import { lireLeRegistre, REGISTRES_GARDES } from './aide-registres-sortis.mjs';
-import { testRetireAvecLeContenu } from './aide-sortie-du-contenu.mjs';
+import { donneesDesPages } from '../src/lib/pages-db.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
 const dImport = baseDImport();
@@ -34,7 +33,7 @@ test('registre : deux races, Fongoïde puis Gémidien (ids figés), chacune avec
   for (const id of RACES_DE_LA_0120) {
     assert.ok(un(db, 'SELECT 1 FROM race WHERE id = ?', id), id);
     assert.ok(un(db, "SELECT 1 FROM page WHERE id = ? AND type = 'races'", id), `${id} : sa page`);
-    assert.ok(un(db, "SELECT 1 FROM page_entite WHERE entite_table = 'race' AND entite_id = ? AND page_id = ? AND principale = 1", id, id), id);
+    assert.ok(un(db, "SELECT 1 FROM v_page_entite WHERE entite_table = 'race' AND entite_id = ? AND page_id = ? AND principale = 1", id, id), id);
   }
 });
 
@@ -57,9 +56,9 @@ test('R239 (1) : deux races pures, à la fin des races pures (ORDRE_DES_RACES, r
 
 test('R13 : une ligne d’onglet, un don de race unique, un Mode Hyper nommé ; ni restriction de caractéristique ni AP/AM de la fiche', () => {
   for (const id of RACES_DE_LA_0120) {
-    assert.ok(un(dImport, 'SELECT 1 FROM race_onglet WHERE race_id = ?', id), id);
+    assert.ok(un(dImport, 'SELECT 1 FROM race WHERE id = ? AND length(onglet) > 0 AND length(histoire) > 0', id), `${id} : son onglet est dans sa ligne (0163)`);
     assert.deepEqual(tous(dImport, 'SELECT forme FROM race_don WHERE race_id = ?', id).map((d) => d.forme), ['unique'], `${id} : un don unique, aucun don d’ethnie`);
-    const hyper = tous(dImport, "SELECT nom, effet FROM mode_hyper_effet WHERE race_id = ? AND portee = 'race'", id);
+    const hyper = tous(dImport, "SELECT nom, effet FROM mode_hyper_effet WHERE race_id = ?", id);
     assert.equal(hyper.length, 1, `${id} : la seule version de l'onglet (ni « Mode hyper et co » ni fiche V15.2.2)`);
     assert.ok(hyper[0].nom && hyper[0].effet, id);
     assert.equal(un(dImport, "SELECT version FROM mode_hyper_effet WHERE race_id = ?", id).version, 'onglet_race');
@@ -73,7 +72,7 @@ test('R13 : une ligne d’onglet, un don de race unique, un Mode Hyper nommé ; 
 test('R239 (2) : le don de base est celui des races pures (« Méditation (Action 3 fois/jour) », 3d6 + 6 chakra), pas celui de l’onglet', () => {
   // le texte des races pures tel qu'il était à la migration (balises du glossaire posées par le site comprises) : lu sans ses balises, que la base
   // d'import retire du texte des races pures (le site les y a posées) et pas de celui de la migration
-  const donDe = (base, id) => texteSansBalises(un(base, 'SELECT don_base FROM race_onglet WHERE race_id = ?', id).don_base);
+  const donDe = (base, id) => texteSansBalises(un(base, 'SELECT don_base FROM race WHERE id = ?', id).don_base);
   for (const id of RACES_DE_LA_0120) assert.equal(donDe(dImport, id), donDe(dImport, HUMAIN), id);
   // la fiche le lit comme celui des races pures (R173 : une action, sa limite)
   const regles = reglesDImport();
@@ -83,7 +82,7 @@ test('R239 (2) : le don de base est celui des races pures (« Méditation (Actio
 
 test('R256 : vitesse 4 au sol, 4 à la nage, pour les deux races', () => {
   for (const id of RACES_DE_LA_0120) {
-    assert.deepEqual({ ...un(dImport, 'SELECT vitesse_sol, vitesse_nage FROM race_onglet WHERE race_id = ?', id) }, { vitesse_sol: 4, vitesse_nage: 4 }, id);
+    assert.deepEqual({ ...un(dImport, 'SELECT vitesse_sol, vitesse_nage FROM race WHERE id = ?', id) }, { vitesse_sol: 4, vitesse_nage: 4 }, id);
   }
 });
 
@@ -106,7 +105,7 @@ test('magies innées : Fongoïde 14 (toutes sauf le Potentiel Illimité : R14, R
   assert.deepEqual(innees(GEMIDIEN), magies.filter((m) => m !== PI && m !== CORRUPTION).sort());
   for (const id of RACES_DE_LA_0120) {
     assert.equal(un(dImport, 'SELECT count(*) AS n FROM race_magie WHERE race_id = ?', id).n, magies.length, `${id} : une case par magie`);
-    assert.equal(un(dImport, 'SELECT count(*) AS n FROM race_magie_onglet WHERE race_id = ?', id).n, 0, `${id} : la matrice fait foi (R8)`);
+    assert.equal(un(dImport, 'SELECT count(*) AS n FROM race_magie WHERE race_id = ? AND rang_onglet IS NOT NULL', id).n, 0, `${id} : la matrice fait foi (R8)`);
   }
   // R28 : le Gémidien seul est mono-magie ; la Corruption innée du Fongoïde reste mono-magie par la règle de la magie (R15), pas par la race
   assert.equal(un(dImport, 'SELECT mono_magie FROM race WHERE id = ?', GEMIDIEN).mono_magie, 1);
@@ -135,12 +134,12 @@ test('R239 (4) : les classes des races pures, le Fongoïde sans Barde ni Parleur
 
 test('page de chaque race : le rendu de ses seules tables (lib/corps-races.mjs#corpsDeRaceCreee), sans section de la fiche V15.2.2', () => {
   for (const id of RACES_DE_LA_0120) {
-    const page = un(db, 'SELECT corps_md, donnees FROM page WHERE id = ?', id);
+    const page = un(db, 'SELECT corps_md FROM page WHERE id = ?', id);
     assert.equal(page.corps_md, corpsDeRaceCreee(etatDeRace((q, ...p) => db.prepare(q).all(...p), id)), id);
     assert.doesNotMatch(page.corps_md, /^## Écarts avec la fiche/m, id);
     // la liste des magies innées de la page (liens races ↔ magies) suit ses tables
     const noms = tous(db, 'SELECT m.nom FROM race_magie r JOIN magie m ON m.id = r.magie_id WHERE r.race_id = ? AND r.accessible = 1 ORDER BY m.ordre', id).map((m) => m.nom);
-    if (!un(db, 'SELECT 1 FROM race_magie_onglet WHERE race_id = ?', id)) assert.deepEqual(JSON.parse(page.donnees).magies_innees, noms, id);
+    if (!un(db, 'SELECT 1 FROM race_magie WHERE race_id = ? AND rang_onglet IS NOT NULL', id)) assert.deepEqual(donneesDesPages(db).get(id).magies_innees, noms, id);
   }
 });
 
@@ -150,7 +149,7 @@ test('R237 (12) : Modes Hyper de l’Elfe argenté et du Felfe changés par le d
     assert.ok(un(dImport, 'SELECT effet FROM mode_hyper_effet WHERE id = ?', t.cle.id), t.cle.id); // son texte : test « registre 0120 », ci-dessous
     // les lectures des autres sources restent leurs traces (« Mode hyper et co », fiche V15.2.2)
     const race = t.cle.id.replace(/^onglet_race:/, '');
-    assert.equal(un(dImport, "SELECT count(*) AS n FROM mode_hyper_effet WHERE race_id = ? AND version IN ('classeur_modes', 'fiche')", race).n, 2, race);
+    assert.equal(un(dImport, "SELECT count(*) AS n FROM mode_hyper_lecture WHERE race_id = ? AND version IN ('classeur_modes', 'fiche')", race).n, 2, race);
   }
   const felfe = un(dImport, "SELECT effet FROM mode_hyper_effet WHERE id = 'onglet_race:races/felfe'").effet;
   assert.doesNotMatch(felfe, /\b2d\b/);
@@ -187,25 +186,4 @@ test('R218 (5), R219 (5) : un mot-clé par race, qui la nomme et mène à sa pag
     const m = motCle(db, id);
     if (m) assert.equal(m.verrou, 0, `mot-clé ${id}`);
   }
-});
-
-// Le registre de la 0120 sort du dépôt avec elle le jour J du lot 12 (R296) : les tests qui le lisent lui-même sortent avec lui
-// (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LE_CONTENU) ; les autres lisent ce qu'en garde test/fixtures/registres-sortis.json (test/aide-races-0120.mjs).
-const testDuRegistre = testRetireAvecLeContenu(import.meta.url);
-
-testDuRegistre('registre 0120 : les Modes Hyper de l’Elfe argenté et du Felfe sont, à l’import, le texte « après » du registre (R237 (12))', () => {
-  const textes = lireLeRegistre('0120-races-fongoide-gemidien').textes;
-  assert.ok(textes.length > 0);
-  for (const t of textes) {
-    const effet = un(dImport, 'SELECT effet FROM mode_hyper_effet WHERE id = ?', t.cle.id).effet;
-    assert.equal(effet, t.apres, t.cle.id);
-    assert.notEqual(effet, t.avant, `${t.cle.id} : l'ancien effet de l'import est remplacé`);
-  }
-});
-
-testDuRegistre('registre gardé : test/fixtures/registres-sortis.json recopie tel quel ce que les tests lisent encore du registre de la 0120', () => {
-  const r = lireLeRegistre('0120-races-fongoide-gemidien');
-  assert.deepEqual(REGISTRES_GARDES['0120-races-fongoide-gemidien'], {
-    races: r.races, mots_cles: r.mots_cles, textes: r.textes.map(({ table, cle, col }) => ({ table, cle, col })),
-  });
 });

@@ -1,7 +1,7 @@
 // Rapprochement des classeurs et de la base, dans les deux sens (demande du propriétaire, 2026-10-15 ; décision R83 ; tools/sources/rapprocher.mjs,
 // docs/sources.md, « Rapprochement d'un classeur ») : pour chaque instantané de sources/raw/classeurs/registre.json à l'état « rapproche », chaque ligne
 // typée se lit dans les cellules qu'elle cite (orthographe des migrations défaite, valeurs d'import du site de dev), chaque cellule non vide est citée ou
-// ignorée avec sa raison, chaque mot d'une cellule citée est dans la base, et les notes de cellule sont les mêmes de part et d'autre. Un écart fait
+// ignorée avec sa raison, chaque mot d'une cellule citée est dans la base, et chaque note de cellule est dans une remarque ou un commentaire orphelin (la table `note_cellule` est retirée, R370 : les bases d’essai n’en ont pas, le rapprochement ne la lit plus). Un écart fait
 // échouer le test avec le relevé complet.
 import assert from 'node:assert/strict';
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
@@ -13,17 +13,17 @@ import {
   adresse, avecCorrections, changements, citations, comparable, enA1, feuillesJson, formuleLisible, instantanesDuRegistre, lireRegistre, morceaux, nombreDEcarts, nombresDe,
   plage, rapport, rapprocher, remplacer, sansCorrections,
 } from '../../tools/sources/rapprocher.mjs';
-import { dossierDesExports } from '../../tools/sources/dossier-des-exports.mjs';
+import { dossierDesExportsDonne } from '../../tools/sources/dossier-des-exports.mjs';
 import { texteDInstantane } from '../../tools/sources/instantane.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { baseDImport, cheminDImport } from './aide-base-d-import.mjs';
 import { dossierTemporaire, fichierTemporaire } from './aide-dossier-temporaire.mjs';
+import { ecrireUneTrace } from './aide-historique.mjs';
 
 const racine = new URL('../../', import.meta.url);
-const lire = (chemin) => JSON.parse(readFileSync(new URL(chemin, racine), 'utf8'));
 const cheminDe = (chemin) => fileURLToPath(new URL(chemin, racine));
 // Les instantanés : sources/raw, ou MAVERICK_SOURCES_RAW (archive restaurée après le lot 12, R296).
-const classeurs = join(dossierDesExports(fileURLToPath(racine)), 'classeurs');
+const classeurs = join(dossierDesExportsDonne(), 'classeurs');
 const registre = JSON.parse(readFileSync(join(classeurs, 'registre.json'), 'utf8'));
 const instantanes = instantanesDuRegistre();
 
@@ -143,8 +143,7 @@ const copieAvec = (nom, ecrire) => {
   w.exec('PRAGMA foreign_keys = OFF');
   const id = 'capacites/anansi-piege-toile';
   const avant = { ...w.prepare('SELECT * FROM capacite WHERE id = ?').get(id) };
-  const noter = (operation, av, ap) => w.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres)
-    VALUES ('test-rapprochement', 1, '2026-10-15T00:00:00Z', 'test', NULL, 'capacite', ?, ?, ?, ?)`).run(JSON.stringify({ id }), operation, av && JSON.stringify(av), ap && JSON.stringify(ap));
+  const noter = (operation, av, ap) => ecrireUneTrace(w, { lot: 'test-rapprochement', rang: 1, faitLe: '2026-10-15T00:00:00Z', resume: 'test', table: 'capacite', cle: { id }, operation, avant: av, apres: ap });
   ecrire(w, id, avant, noter);
   w.close();
   return new DatabaseSync(fichier, { readOnly: true });
@@ -206,8 +205,7 @@ test('les lignes supprimées par le site de dev ne sont pas des écarts (même u
       sourceRef.set(`${table} ${JSON.stringify(cle)}`, l.source_ref);
       w.prepare(`DELETE FROM "${table}" WHERE ${pk.map((k) => `"${k}" = ?`).join(' AND ')}`).run(...pk.map((k) => l[k]));
       lot += 1;
-      w.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres)
-        VALUES (?, 1, '2026-11-07T00:00:00Z', 'test', NULL, ?, ?, 'supprimer', ?, NULL)`).run(`test-suppression-${lot}`, table, JSON.stringify(cle), JSON.stringify(l));
+      ecrireUneTrace(w, { lot: `test-suppression-${lot}`, rang: 1, faitLe: '2026-11-07T00:00:00Z', resume: 'test', table, cle, operation: 'supprimer', avant: l });
     }
   }
   w.close();
@@ -247,8 +245,7 @@ test('une colonne modifiée par le site de dev dont la valeur d’import ne diff
   const avant = w.prepare(`SELECT "${colonne}" AS v FROM capacite WHERE id = ?`).get(cle.id).v;
   const apres = `${avant} (site)`;
   w.prepare(`UPDATE capacite SET "${colonne}" = ? WHERE id = ?`).run(apres, cle.id);
-  w.prepare(`INSERT INTO historique_modification (lot_id, rang, fait_le, resume, version, table_nom, cle, operation, avant, apres)
-    VALUES ('test-casse', 1, '2026-11-07T00:00:00Z', 'test', NULL, 'capacite', ?, 'modifier', ?, ?)`).run(JSON.stringify(cle), JSON.stringify({ [colonne]: avant }), JSON.stringify({ [colonne]: apres }));
+  ecrireUneTrace(w, { lot: 'test-casse', rang: 1, faitLe: '2026-11-07T00:00:00Z', resume: 'test', table: 'capacite', cle, operation: 'modifier', avant: { [colonne]: avant }, apres: { [colonne]: apres } });
   w.close();
   const base = new DatabaseSync(fichier, { readOnly: true });
   try {
@@ -274,8 +271,7 @@ test('les tolérances du rapprochement, sur un classeur synthétique : première
   const base = new DatabaseSync(':memory:');
   base.exec(`
     CREATE TABLE correction (classeur TEXT, onglet TEXT, cellule TEXT, champ TEXT, avant TEXT, apres TEXT);
-    CREATE TABLE page_entite (entite_table TEXT, entite_id TEXT, page_id TEXT);
-    CREATE TABLE note_cellule (entite_table TEXT, entite_id TEXT, rang INTEGER, texte TEXT, nature TEXT, source_ref TEXT, PRIMARY KEY (entite_table, entite_id, rang));
+    CREATE TABLE v_page_entite (entite_table TEXT, entite_id TEXT, page_id TEXT);
     CREATE TABLE commentaire_orphelin (id TEXT PRIMARY KEY, occurrence INTEGER, texte TEXT, source_ref TEXT);
     CREATE TABLE chose (id TEXT PRIMARY KEY, nom TEXT, source_ref TEXT, valeur INTEGER);
   `);
@@ -333,8 +329,7 @@ test('une valeur de la base qui porte des balises du glossaire (R233) se lit dan
   const base = new DatabaseSync(':memory:');
   base.exec(`
     CREATE TABLE correction (classeur TEXT, onglet TEXT, cellule TEXT, champ TEXT, avant TEXT, apres TEXT);
-    CREATE TABLE page_entite (entite_table TEXT, entite_id TEXT, page_id TEXT);
-    CREATE TABLE note_cellule (entite_table TEXT, entite_id TEXT, rang INTEGER, texte TEXT, nature TEXT, source_ref TEXT, PRIMARY KEY (entite_table, entite_id, rang));
+    CREATE TABLE v_page_entite (entite_table TEXT, entite_id TEXT, page_id TEXT);
     CREATE TABLE commentaire_orphelin (id TEXT PRIMARY KEY, occurrence INTEGER, texte TEXT, source_ref TEXT);
     CREATE TABLE chose (id TEXT PRIMARY KEY, nom TEXT, source_ref TEXT);
   `);

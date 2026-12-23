@@ -7,24 +7,38 @@
 //   POST /api/maintenance/lever/    { lot } → lève la maintenance des deux serveurs (site de dev seulement : il tient le lancement)
 //   GET  /api/personnages/          résumé de chaque prétiré et des fiches de joueur que la session voit (R318 ; nature, proprietaire, visibilite, a_moi ; du portrait,
 //                                   son empreinte et son cadrage seulement) : sans session (clé de lecture comprise), les prétirés seuls
-//   POST /api/personnages/          crée un prétiré                       → 201, { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire }
+//   POST /api/personnages/          crée un prétiré (session Créateur, R355 ; ou, au site de dev seul, la clé de dépôt, R400 ; 403 sinon) → 201, { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire, portrait_tag } ; `portrait_tag` (R447), à la racine du corps : l’auteur du portrait, rangé dans la galerie, jamais dans la fiche
 //   POST /api/personnages/?nature=joueur   crée une fiche de joueur (R322 : « + » de « Mes personnages »), même corps et même réponse (201) : nature 'joueur', au compte de la
 //                                   session, visibilite 'privee' ; session Joueur, MJ ou Créateur en production, le Créateur seul au site de dev (porte : classe `ecriture`) ; 403 sans
 //                                   session (clé comprise), Observateur ou compte absent, avant toute lecture du corps ; 400 pour toute autre `nature`
-//   GET  /api/personnages/<id>/     une fiche                             → { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire } ; 404 pour une fiche de joueur que la session ne voit pas
-//   PUT  /api/personnages/<id>/     modifie une fiche (avec sa `version`) → { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire } ; 409 si elle a changé entre-temps ;
-//                                   fiche de joueur : son propriétaire ou une session Créateur, sinon 403 (404 si elle n'est pas vue) ; ni nature, ni propriétaire, ni visibilité
+//   GET  /api/personnages/<id>/     une fiche                             → { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire, portrait_tag } ; 404 pour une fiche de joueur que la session ne voit pas
+//   PUT  /api/personnages/<id>/     modifie une fiche (avec sa `version`) → { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire, portrait_tag } ; 409 si elle a changé entre-temps ;
+//                                   fiche de joueur : son seul propriétaire (R351), sinon 403 (404 si elle n'est pas vue) ; ni nature, ni propriétaire, ni visibilité
 //   DELETE /api/personnages/<id>/   supprime une fiche (corps { version })  → { supprime } ; 409 si elle a changé entre-temps ; mêmes droits qu'un PUT
 //   GET  /api/personnages/<id>/portrait/   l'image du portrait (ses octets, pas du JSON) ; 304 si l'empreinte est celle qu'a le navigateur (ETag) ; 404 si la fiche n'est pas vue
-//   PUT  /api/personnages/<id>/proprietaire/   { utilisateur_id } → { id, nature: 'joueur', proprietaire: { id, nom_affichage }, visibilite } : range la fiche au compte (R318) ;
-//                                   session Créateur seulement (403 sinon) ; 400 si le compte n'existe pas, 404 si la fiche n'existe pas ; la visibilité ne change pas
+//   PUT  /api/personnages/<id>/proprietaire/   { utilisateur_id } → { id, nature: 'joueur', proprietaire: { id, nom_affichage }, visibilite } : range le prétiré au compte (R318) ;
+//                                   OU range une fiche détachée au compte d'un autre joueur (R431 : compte de niveau Joueur, MJ ou Créateur, visibilité remise à 'privee') ;
+//                                   session Créateur seulement (403 sinon, et 403 sur une fiche de joueur : R351) ; 400 si le compte n'existe pas (ou, pour une fiche détachée, est un Observateur), 404 si la fiche n'existe pas ; un prétiré garde sa visibilité
 //   POST /api/personnages/<id>/copie/   « Copier le prétiré » (R320), sans corps utile (JSON exigé comme toute écriture) → 201 { id, nature: 'joueur', proprietaire: { id, nom_affichage },
 //                                   visibilite: 'privee', copie_de } : copie complète (ligne, parties, portrait) du prétiré, sous un nouvel identifiant, au compte de la session ; la page l'ouvre par
-//                                   /fiche/?id=<id> ; session de niveau Joueur, MJ ou Créateur en production (403 sinon : sans session, clé comprise, ou Observateur) ; au site de dev, classe `ecriture` : le Créateur seul (R310 (3)) ; 404 fiche absente ou fiche de joueur non vue ;
+//                                   /fiche/?id=<id> ; session de niveau Joueur, MJ ou Créateur en production (403 sinon : sans session, clé comprise, ou Observateur) ; au site de dev, classe `copie` : MJ ou Créateur (R360) ; 404 fiche absente ou fiche de joueur non vue ;
 //                                   400 si la fiche n'est pas un prétiré
-//   PUT  /api/personnages/<id>/visibilite/   { visibilite: 'tous' | 'mj' | 'privee' } → { id, visibilite } : le menu « Visible par » d'une fiche de joueur (R318) ; son propriétaire ou
-//                                   une session Créateur (403 sinon, 404 si elle n'est pas vue) ; 'mj' seulement d'une session de niveau MJ ou Créateur ; 400 pour un prétiré
+//   PUT  /api/personnages/<id>/visibilite/   { visibilite: 'tous' | 'mj' | 'privee' } → { id, visibilite } : le menu « Visible par » d'une fiche de joueur (R318) ; son seul propriétaire
+//                                   (R351 ; 403 sinon, 404 si elle n'est pas vue ; au site de dev, la porte laisse passer Joueur, MJ et Créateur : R430) ; 'mj' seulement d'une session de niveau MJ ou Créateur ; 400 pour un prétiré
+//   GET  /api/personnages/<id>/partage/   R432 : { id, destinataires: [{ id, nom_affichage }], possibles: [{ id, nom_affichage }] } : les joueurs à qui le propriétaire montre sa fiche, et ceux qu'il
+//                                   peut choisir (les membres d'au moins un groupe où il est membre, lui exclu) ; son seul propriétaire (403 sinon, 404 si elle n'est pas vue, 400 pour un prétiré)
+//   PUT  /api/personnages/<id>/partage/   { utilisateurs: [<id de compte>, …] } → le même état : remplace la liste (vide : plus de partage) ; 400 pour un compte inconnu, le sien ou hors de ses groupes
 //   GET  /api/utilisateurs/         { utilisateurs: [{ id, nom_affichage, niveau }] } : les comptes, pour le menu de transfert ; session Créateur seulement (403 sinon, clé comprise)
+//   GET  /api/fiche/regles/         les règles de la page /fiche/ lues dans la base vivante (même document que /fiche/regles.json, fabriqué au build), pour qu'une valeur du moteur modifiée sur le site de dev
+//                                   change le calcul sans reconstruction (R367) ; ETag, 304, no-cache ; la page se replie sur /fiche/regles.json si la route manque
+//   GET  /api/galerie/              { ajouter, images } : les images de la galerie que la session voit (R445, R451, serveur/galerie.mjs) ; `?hasard=<n>` (1 à 12) : n images au hasard pour l'accueil (R455)
+//   GET  /api/galerie/<id>/image/   les octets d'une image (ETag ; `?v=<empreinte>` juste : gardée un an, sauf le portrait d'une fiche) ; 404 à qui ne la voit pas
+//   GET  /api/galerie/<id>/vignette/   la vignette d'une illustration ; mêmes règles que l'image
+//   POST /api/galerie/              { image, vignette, titre, tag, floutee } : une illustration (Créateur, ou clé de dépôt au site de dev, R456) ; { id, tag } : l'auteur d'une image du site sans tag écrit
+//   PUT  /api/galerie/<id>/         { version, tag?, titre?, floutee?, retiree?: false } (R448) → { image } ; 409 si la version est dépassée
+//   DELETE /api/galerie/<id>/       { version } : retire l'image (R449) ; `?totale=1`, et toujours pour une illustration qui ne sert nulle part : l'efface → { supprimee }
+//   GET  /api/galerie/monstres/     (site de dev) { especes } : les lignes du bestiaire qui peuvent recevoir un portrait (R457)
+//   POST /api/galerie/<id>/bestiaire/  (site de dev, Créateur, R457) { cartes, x, y, zoom } : l'image devient le portrait de ces lignes → { image, autres, parties }
 //   POST /api/classeur/             { url } → les octets .xlsx d'une feuille Google Sheets partagée par lien (« Importer (en ligne) » de /fiche/ ;
 //                                   serveur/classeur.mjs, la seule route qui sort sur Internet vers une adresse que donne le visiteur ; l'autre sortie
 //                                   de la production est GET /api/tipeee/, à adresse fixe ; le site de dev joint aussi l'API GitHub, routes
@@ -49,11 +63,13 @@
 //                                   ses citations) et les races par groupe dans l'ordre de leur liste — serveur/edition-plan.mjs#planVivant
 //   POST /api/edition/race/         { race } → magies innées et relations de la race, dans la base vivante
 //   POST /api/edition/classe/       { classe } → spécialités, dons, choix, fiches qui les citent et magie des dons « Variable » (ajout et suppression depuis sa page)
-//   POST /api/edition/bestiaire/    { connues, logo } → l'ordre des lignes du tableau des monstres, et la ligne et la carte de celles que la page n'a pas
+//   POST /api/edition/bestiaire/    { connues, logo } → l'ordre des fiches du tableau des monstres, et la ligne et la fiche de celles que la page n'a pas ou qui ont changé
 //   POST /api/edition/evenement/    { evenement } → un événement de la chronologie, ses blocs de description et ses catégories, dans la base vivante
 //   POST /api/edition/portrait/     { table, cle } → le portrait d'une carte de monstre ou d'une espèce, en entier, et son cadrage (les autres réponses
 //                                   de l'édition ne donnent d'une image que son empreinte : ligneSansImage ; le journal la porte en entier)
-//   POST /api/edition/              { page, operations } → applique un lot d'un bloc et le note au journal
+//                                   `tag` : l’auteur de l’image dans la galerie (R447), null sans image ; `sans_image: true` → { table, cle, tag }
+//   POST /api/edition/              { page, operations, galerie? } → applique un lot d’un bloc et le note au journal ; `galerie` (R447) : les tags des portraits du
+//                                   bestiaire, [{ table, cle, tag }], écrits avec le lot mais hors du journal ; la réponse porte alors `galerie`, leur nombre
 //   GET  /api/edition/extrait/      l'extrait du contenu : un fichier SQLite neuf (règles, notes de version, historique avec les modifications en attente ;
 //                                   ni fiche, ni compte, ni journal), refait au premier téléchargement qui suit un changement (serveur/extrait.mjs ; ETag, 304) ;
 //                                   GET /api/edition/extrait/meta/ : son méta en JSON (date, version du site, empreinte de chaque table) — `npm run db:extrait`
@@ -61,7 +77,6 @@
 //                                   saisies ; root le voit à sa ronde (minuteur « contenu », au plus 10 minutes) et, avec l'interrupteur <atelier>/servir, fabrique et pose le site. Sans corps. 200 { format:
 //                                   'maverick-atelier-refaire/1', etat: 'fabrique' | 'a_jour', message, version, fabrique_le } ; 409 `occupe` (déjà en cours) ou `inactif` (atelier non installé) ; 500 `echec` ;
 //                                   503 sans atelier ; 403 en production ; classe `ecriture` (session Créateur)
-//   GET  /api/edition/journal/      le journal des modifications en attente, à rapatrier dans data/rows (npm run db:appliquer-edition)
 // Lots de changements (R274, R275, R291 ; serveur/edition-lots.mjs), site de dev seulement. Tant que la clé de dépôt n'est pas posée, une session de Claude DÉPOSE
 // une proposition (rien n'est écrit dans le contenu) que le propriétaire applique ou refuse d'un clic ; une fois posée, le dépôt par la clé de dépôt ou le mot de
 // passe est APPLIQUÉ aussitôt (R291), et le propriétaire annule le lot ou une seule de ses lignes :
@@ -95,15 +110,9 @@
 //                                       celle que la page a montrée, 409 si ce n'est plus celle qui serait livrée)
 //   POST /api/mise-a-jour/liberer/      { lot } → annule ce lancement s'il n'est pas parti, a échoué avant dev, ou se lance à la main : le brouillon
 //                                       redevient modifiable, le lot n'est plus servi (et son run est annulé sur GitHub)
-//   GET  /api/mise-a-jour/lancement/    état du lancement (suivi du run GitHub)
-//   POST /api/mise-a-jour/copier/       { confirmation } → base source seulement (lot 8) : « Copier vers le dépôt », un paquet sans note de version, le même
-//                                       workflow avec l'entrée `copie` (fusion dans dev seulement) → 202 { lancement, github } ; 409 hors base source
+//   GET  /api/mise-a-jour/lancement/    état du lancement (suivi du run GitHub) et son avancement (avancement.mjs)
 //   GET  /api/mise-a-jour/lots/<id>/    un lot figé, tel quel (le workflow le télécharge et vérifie son empreinte) ; avec la base source, le paquet
 //                                       (SQLite, serveur/paquet.mjs)
-//   GET  /api/mise-a-jour/conflits/     les lots du journal en conflit à résoudre, chacun avec ses modifications saines et ses conflits (version 1 = le
-//                                       site de dev, version 2 = les règles livrées, choix permis) ; les lots résolus — serveur/edition-conflits.mjs
-//   POST /api/mise-a-jour/conflits/     { lot, empreinte, choix: { "<id>": { choix: 1 | 2 | 3, valeur? } } } → résout le lot : un nouveau lot du journal
-//                                       (choix 1 et 3, modifications saines), l'ancien marqué résolu
 // API REST /api/v1/ et page Debug, sur le site de dev seulement (même garde ; décision du propriétaire du 2026-10-15 : en production, tout /api/v1/
 // répond 403, lectures comprises) :
 //   GET  /api/v1/ , /api/v1/openapi.json, /api/v1/<ressource>/[<cle>/[<enfant>/[<cle>/]]]   le CRUD des éléments du jeu (serveur/ressources.mjs,
@@ -161,39 +170,46 @@
 // (Content-Type: application/json) et refusent une requête qu'un navigateur dit venir d'un autre site (Sec-Fetch-Site) : un formulaire ou un
 // script d'un autre site ne peut pas écrire à la place de quelqu'un de connecté.
 import {
-  ErreurEdition, donneesDeClasse, donneesDeRace, enregistrer, lignesDuBestiaire, listes, lireLignes, pagesDuWiki, portraitDe, refusDesForcages,
+  ErreurEdition, donneesDeClasse, donneesDeRace, enregistrer, lignesDuBestiaire, listes, lireLignes, pagesDuWiki, portraitDe, refusDesForcages, emporteDesForcages,
 } from './edition.mjs';
 import { ligneSansImage } from '../src/lib/edition-modele.mjs';
+import { memeTag, verifierLeTag } from '../src/lib/galerie.mjs';
+import { empreinte } from '../src/lib/portrait.mjs';
 import { indexDesAdresses, pageDeLAdresse, pageDeLAncienneAdresse } from '../src/lib/adresses-db.mjs';
-import { journalExporte, lignesEnAttente } from './edition-journal.mjs';
-import { conflitsDuJournal, resoudreLeConflit } from './edition-conflits.mjs';
+import { lignesEnAttente } from './edition-journal.mjs';
 import { chronologieVivante, donneesDEvenement, vocabulaireEtFeuille } from './edition-chronologie.mjs';
 import { planVivant } from './edition-plan.mjs';
 import * as lots from './edition-lots.mjs';
 import { etatDeLAncrage, lancerLAncrage } from './edition-ancrage-lots.mjs';
 import {
-  CONFIRMATION, enregistrerBrouillon, enregistrerMajeure, ErreurNotes, estLiberable, figerLot, leverMaintenance, libererLot, lireLot,
+  CONFIRMATION, enregistrerBrouillon, enregistrerMajeure, ErreurNotes, estLiberable, leverMaintenance, libererLot, lireLot,
   lignesALivrer, lireReference, noteEnPreparation, occupe,
 } from './notes-de-version.mjs';
-import { actualiser, CONFIRMATION_COPIE, figerPaquet } from './paquet.mjs';
+import { avancement } from './avancement.mjs';
+import { actualiser, figerPaquet } from './paquet.mjs';
 import { lireLActivation } from './paquets-de-la-production.mjs';
 import { creerLesInterrupteursDeGithub, estUnDossier, etatDeLaBascule2 } from './bascule-2-etat.mjs';
 import {
-  ErreurFiche, MESSAGE_CREATION_AU_COMPTE, appelantDe, controlesDe, copierUnPretire, droitsSurLaFiche, enregistrerFiche, lireFiche, listerFiches, niveauDe, peutSeRattacher, portraitDeFiche, proprietaireDe, reglerLaVisibilite, supprimerFiche, transfererFiche,
+  ErreurFiche, MESSAGE_CREATION_AU_COMPTE, MESSAGE_PRETIRE_AU_CREATEUR, estCreateur as appelantCreateur, appelantDe, controlesDe, copierUnPretire, droitsSurLaFiche, enregistrerFiche, lireFiche, lirePartage, listerFiches, niveauDe, peutRanger, peutSeRattacher, portraitDeFiche, proprietaireDe, reglerLaVisibilite, remplacerLePartage, supprimerFiche, transfererFiche,
 } from './fiches.mjs';
 import { CHAMP_VERSION } from '../src/lib/fiche-format.mjs';
+import {
+  ajouterAuBestiaire, ajouterUneImage, direLAuteur, imageDeLaGalerie, listerLaGalerie, modifierUneImage, monstresDuBestiaire, retirerUneImage, tirerAuHasard,
+} from './galerie.mjs';
+import { aLaGalerie, ecrireLeTag, noterLeDepot, placeDuBestiaire, tagDuBestiaire, tagDuPortrait } from './galerie-tags.mjs';
 import { instant } from './instant.mjs';
 import { traiterApiV1 } from './ressources.mjs';
 import { BALISE, ErreurMetriques } from './metriques.mjs';
 import { ErreurTables, lireTable, listerTables, versionDeLaBase, versionDuContenu } from './debug-tables.mjs';
 import { ErreurClasseur } from './classeur.mjs';
 import { TYPE_XLSX } from '../src/lib/google-sheets.mjs';
-import { etiquetteCorrespond, etiquettesDe, reponseVersionnee, segmentDecode } from './partage.mjs';
+import { ErreurHttp, empreinteCourte, etiquetteCorrespond, etiquettesDe, reponseVersionnee, segmentDecode } from './partage.mjs';
 import { ErreurExtrait } from './extrait.mjs';
+import { reglesDeLaBaseVivante } from './regles-de-la-fiche.mjs';
 import { etatDeLaProduction, retraitsBloquantsPourLaProduction } from './attestation.mjs';
 import { connexionSecurisee, refus as refusDeLAcces } from './acces.mjs';
 import { cookieDeSessionRetire } from './discord.mjs';
-import { effacerLeCompte, enregistrerLaConnexion, lireLeProfil, listerLesComptes } from './utilisateurs.mjs';
+import { auteurDeLEcriture, effacerLeCompte, enregistrerLaConnexion, lireLeProfil, listerLesComptes } from './utilisateurs.mjs';
 
 export const PREFIXE = '/api/';
 /** Taille maximale d'un corps de requête (une fiche fait quelques kilo-octets). */
@@ -310,17 +326,21 @@ export function traiter(requete, service) {
   if (ressource === 'edition') return traiterEdition(requete, service, brut, reste, permis, lecture, params);
   if (ressource === 'mise-a-jour') return traiterMiseAJour(requete, service, brut, reste, permis);
   if (ressource === 'v1') return traiterApiV1(requete, service, { segments: morceaux.slice(1), params, refusEcriture });
+  if (ressource === 'parametres' && brut === undefined) return traiterParametres(requete, service, permis);
   if (ressource === 'debug') return traiterDebug(requete, service, brut, reste, permis, params);
   if (ressource === 'metriques') return traiterMetriques(requete, service, brut, reste, permis);
   if (ressource === 'classeur') return traiterClasseur(requete, service, brut, reste, permis);
   if (ressource === 'tipeee') return traiterTipeee(service, brut, reste, permis);
   if (ressource === 'utilisateurs' && brut === undefined) return traiterComptes(requete, service, permis);
+  if (ressource === 'fiche' && brut === 'regles' && !reste.length) return traiterLesReglesDeLaFiche(requete, service, permis);
+  if (ressource === 'galerie') return traiterGalerie(requete, service, brut, reste, permis, params, acces);
   if (ressource !== 'personnages') return erreur(404, 'Adresse inconnue.');
   if (reste.length) {
     if (reste.length !== 1 || brut === undefined) return erreur(404, 'Adresse inconnue.');
     if (reste[0] === 'portrait') return traiterPortrait(requete, service, brut, permis);
     if (reste[0] === 'proprietaire') return traiterProprietaire(requete, service, brut, permis);
     if (reste[0] === 'visibilite') return traiterVisibilite(requete, service, brut, permis);
+    if (reste[0] === 'partage') return traiterPartage(requete, service, brut, permis);
     if (reste[0] === 'copie') return traiterCopie(requete, service, brut, permis);
     return erreur(404, 'Adresse inconnue.');
   }
@@ -344,10 +364,14 @@ export function traiter(requete, service) {
   const appelant = appelantDeLaRequete(service, entetes);
   // R322 : le niveau passe avant la lecture du corps, comme pour la copie : un visiteur ou un Observateur reçoit 403, jamais une erreur de forme
   if (natureDemandee === 'joueur' && !peutSeRattacher(appelant)) return erreur(403, MESSAGE_CREATION_AU_COMPTE);
+  // R355 : un prétiré neuf ne se crée que d'une session de niveau Créateur (la copie, elle, reste ouverte dès le niveau Joueur) ; R400 : ou, au site de dev seul,
+  // avec la clé de dépôt posée (`acces` est null en production : jamais de clé là)
+  const parCleDeDepot = Boolean(acces && acces.droit(entetes).cle === 'depot');
+  if (methode === 'POST' && id === null && natureDemandee === null && !appelantCreateur(appelant) && !parCleDeDepot) return erreur(403, MESSAGE_PRETIRE_AU_CREATEUR);
   // la fiche et ce que l'appelant en fait (le propriétaire, « à moi », « je peux l'écrire »), pour les pages
   const avecLesDroits = (corps, ficheId) => {
     const droits = droitsSurLaFiche(db, ficheId, appelant);
-    return { ...corps, proprietaire: proprietaireDe(db, ficheId), a_moi: Boolean(droits?.a_moi), peut_ecrire: Boolean(droits?.peut_ecrire) };
+    return { ...corps, proprietaire: proprietaireDe(db, ficheId), a_moi: Boolean(droits?.a_moi), peut_ecrire: Boolean(droits?.peut_ecrire), peut_ranger: peutRanger(droits?.nature, appelant), portrait_tag: tagDuPortrait(db, ficheId, appelant) };
   };
 
   if (methode === 'GET') {
@@ -357,6 +381,8 @@ export function traiter(requete, service) {
     return json(200, avecLesDroits({ personnage, controles: controlesDe(db, id), niveau: niveauDe(db, id) }, id));
   }
 
+  // R355 : modifier ou supprimer un prétiré demande une session de niveau Créateur (404 d'abord si la fiche n'existe pas pour l'appelant)
+  if (id !== null && !appelantCreateur(appelant) && droitsSurLaFiche(db, id, appelant)?.nature === 'pretire') return erreur(403, MESSAGE_PRETIRE_AU_CREATEUR);
   const { valeur, refus: interdit } = lireEcriture(requete);
   if (interdit) return interdit;
   return repondre(ErreurFiche, () => {
@@ -371,12 +397,35 @@ export function traiter(requete, service) {
       service.evenement?.('fiche', { duree_ms: performance.now() - t0, detail: { action: 'suppression' } });
       return json(200, { supprime: id });
     }
-    const resultat = enregistrerFiche(db, valeur, { id, appelant, auCompte: natureDemandee === 'joueur' });
+    const resultat = enregistrerFiche(db, valeur, { id, appelant, auCompte: natureDemandee === 'joueur', plafond: service.parametres?.valeur('plafond_fiches_par_joueur') ?? null });
     service.journal?.(nom(id === null ? 'création' : 'modification', resultat.personnage.id));
     service.evenement?.('fiche', { duree_ms: performance.now() - t0, detail: { action: id === null ? 'creation' : 'modification' } });
     if (id === null) return json(201, avecLesDroits(resultat, resultat.personnage.id), { Location: `${PREFIXE}personnages/${encodeURIComponent(resultat.personnage.id)}/` });
     return json(200, avecLesDroits(resultat, id));
   });
+}
+
+/**
+ * GET et POST /api/parametres/ : les paramètres communs aux deux sites (serveur/parametres.mjs, page Paramètres du site de dev). Site de dev seulement, session de
+ * niveau Créateur seulement (lecture comme écriture ; une clé n'y suffit pas). GET : l'état { format, ecriture, source, reglages: [{ nom, valeur, min, max, … }] } ;
+ * POST { valeurs: { nom: valeur } } : les change (tout ou rien, 400 sur un réglage inconnu ou hors bornes) et rend l'état. Chaque changement est noté au journal.
+ */
+function traiterParametres(requete, service, permis) {
+  if (!service.edition) return erreur(403, 'Les paramètres ne se changent que sur le site de dev (page Paramètres).');
+  const refus = permis('GET', 'POST');
+  if (refus) return refus;
+  const entetes = requete.entetes ?? {};
+  const session = service.connexion?.session(entetes) ?? null;
+  if (session?.n !== 'createur') return erreur(403, 'Les paramètres demandent une session de niveau Créateur.');
+  if (!service.parametres) return erreur(503, 'Les paramètres ne sont pas disponibles sur ce service.');
+  if (requete.methode === 'GET') return json(200, service.parametres.etat(), { 'Cache-Control': 'no-store' });
+  const { valeur, refus: interdit } = lireEcriture(requete);
+  if (interdit) return interdit;
+  try {
+    return json(200, service.parametres.regler(valeur?.valeurs, session.u));
+  } catch (e) {
+    return erreur(/n’ont pas pu être écrits/.test(e.message) ? 500 : 400, e.message);
+  }
 }
 
 /** Qui appelle les routes des fiches : le compte et le niveau de la session du cookie (fiches.mjs#appelantDe), jamais une clé. */
@@ -399,8 +448,9 @@ function traiterComptes(requete, service, permis) {
 }
 
 /**
- * PUT /api/personnages/<id>/proprietaire/ { utilisateur_id } : range la fiche au compte (R318 : « Assigne-les à mon profil »). Une session de niveau Créateur
- * seulement, sur les deux sites (403 sinon). Rend { id, nature, proprietaire, visibilite } ; 400 si le compte n'existe pas, 404 si la fiche n'existe pas.
+ * PUT /api/personnages/<id>/proprietaire/ { utilisateur_id } : range le prétiré au compte (R318 : « Assigne-les à mon profil »). Une session de niveau Créateur
+ * seulement, sur les deux sites (403 sinon), et un prétiré seulement (403 sur une fiche de joueur : R351). Rend { id, nature, proprietaire, visibilite } ;
+ * 400 si le compte n'existe pas, 404 si la fiche n'existe pas.
  */
 function traiterProprietaire(requete, service, brut, permis) {
   const refus = permis('PUT');
@@ -440,7 +490,7 @@ function traiterCopie(requete, service, brut, permis) {
   if (interdit) return interdit;
   return repondre(ErreurFiche, () => {
     const t0 = performance.now();
-    const resultat = copierUnPretire(db, id, appelant);
+    const resultat = copierUnPretire(db, id, appelant, { plafond: service.parametres?.valeur('plafond_fiches_par_joueur') ?? null });
     // le journal dit les identifiants, jamais le nom d'un joueur
     service.journal?.(`fiches : copie du prétiré ${id} en la fiche de joueur ${resultat.id}`);
     service.evenement?.('fiche', { duree_ms: performance.now() - t0, detail: { action: 'copie' } });
@@ -472,6 +522,46 @@ function traiterVisibilite(requete, service, brut, permis) {
 }
 
 /**
+ * GET et PUT /api/personnages/<id>/partage/ (R432) : à qui le propriétaire montre sa fiche de joueur, parmi les membres de ses groupes. Le propriétaire seul (R351 :
+ * 403 sinon, 404 si la fiche n'est pas vue, 400 pour un prétiré). GET rend { id, destinataires: [{ id, nom_affichage }], possibles: [{ id, nom_affichage }] } ;
+ * PUT { utilisateurs: [<id de compte>, …] } remplace la liste (vide : plus aucun partage) et rend le même état ; 400 pour un compte inconnu, le sien, ou qui n'est dans
+ * aucun de ses groupes (rien n'est écrit). Jamais le niveau, l'identifiant Discord ni le courriel d'un compte.
+ */
+function traiterPartage(requete, service, brut, permis) {
+  const refus = permis('GET', 'PUT');
+  if (refus) return refus;
+  const id = idDeFiche(brut);
+  if (id === null) return erreur(404, 'Fiche introuvable.');
+  const { db, refus: indisponible } = baseOuRefus(service, 'La base des fiches n’est pas disponible pour le moment.');
+  if (indisponible) return indisponible;
+  const appelant = appelantDeLaRequete(service, requete.entetes ?? {});
+  if (requete.methode === 'GET') return repondre(ErreurFiche, () => json(200, lirePartage(db, id, appelant), { 'Cache-Control': 'no-store' }));
+  const { valeur, refus: interdit } = lireEcriture(requete);
+  if (interdit) return interdit;
+  return repondre(ErreurFiche, () => {
+    const t0 = performance.now();
+    const resultat = remplacerLePartage(db, id, valeur?.utilisateurs, appelant);
+    service.journal?.(`fiches : partage de la fiche ${id} : ${resultat.destinataires.length} compte(s)`);
+    service.evenement?.('fiche', { duree_ms: performance.now() - t0, detail: { action: 'partage' } });
+    return json(200, resultat);
+  });
+}
+
+/**
+ * GET /api/fiche/regles/ : les règles de la page /fiche/ lues dans la base vivante (serveur/regles-de-la-fiche.mjs), au même format que /fiche/regles.json (fabriqué
+ * au build) : une valeur du moteur modifiée sur le site de dev s'y lit sans reconstruction (R367). Même garde que les fiches (classe `lecture`). Le navigateur la
+ * redemande à chaque ouverture avec son ETag (no-cache) : 304 tant que la base vivante n'a pas changé ; la page se replie sur /fiche/regles.json si la route manque.
+ */
+function traiterLesReglesDeLaFiche(requete, service, permis) {
+  const refus = permis('GET');
+  if (refus) return refus;
+  const { db, refus: indisponible } = baseOuRefus(service, 'La base des règles n’est pas disponible pour le moment.');
+  if (indisponible) return indisponible;
+  const regles = reglesDeLaBaseVivante(db);
+  return reponseVersionnee(requete.entetes, regles.version, (cache) => ({ statut: 200, corps: null, brut: regles.texte, entetes: { ...cache, 'Content-Type': 'application/json; charset=utf-8' } }), 'no-cache');
+}
+
+/**
  * GET /api/personnages/<id>/portrait/ : l'image du portrait d'une fiche, telle quelle (la liste des personnages n'en reçoit que l'empreinte). Le
  * navigateur la garde et la redemande avec son empreinte (ETag, If-None-Match) : 304 tant qu'elle n'a pas changé. 404 sans fiche, sans portrait, ou pour une
  * fiche de joueur que la session ne voit pas (R318).
@@ -489,6 +579,79 @@ function traiterPortrait(requete, service, brut, permis) {
     const octets = portrait.octets();
     if (!octets) return erreur(404, 'Pas de portrait pour cette fiche.');
     return { statut: 200, corps: null, brut: octets, entetes: { ...cache, 'Content-Type': portrait.type } };
+  });
+}
+
+/**
+ * /api/galerie/… : la galerie des images (serveur/galerie.mjs, qui vérifie chaque droit). Les lectures se font avec la session du cookie ; l'ajout et l'auteur
+ * d'une image du site se font aussi avec la clé de dépôt, au site de dev seul (`acces` est null en production).
+ */
+function traiterGalerie(requete, service, brut, reste, permis, params, acces) {
+  const [quoi] = reste;
+  if (reste.length && (reste.length > 1 || brut === undefined || !['image', 'vignette', 'bestiaire'].includes(quoi))) return erreur(404, 'Adresse inconnue.');
+  const auBestiaire = quoi === 'bestiaire';
+  const monstres = brut === 'monstres' && !quoi; // l'identifiant d'une image porte toujours un « : »
+  const refus = brut === undefined ? permis('GET', 'POST') : auBestiaire ? permis('POST') : quoi || monstres ? permis('GET') : permis('PUT', 'DELETE');
+  if (refus) return refus;
+  const id = brut === undefined ? null : idDeFiche(brut);
+  if (brut !== undefined && id === null) return erreur(404, 'Image introuvable.');
+  const { db, refus: indisponible } = baseOuRefus(service, 'La galerie n’est pas disponible pour le moment.');
+  if (indisponible) return indisponible;
+  if (!aLaGalerie(db)) return erreur(503, 'La galerie n’est pas disponible pour le moment.');
+  const entetes = requete.entetes ?? {};
+  const appelant = appelantDeLaRequete(service, entetes);
+  const edition = Boolean(service.edition);
+
+  if (monstres) return edition ? json(200, monstresDuBestiaire(db), { 'Cache-Control': 'no-store' }) : erreur(403, 'Le bestiaire se modifie sur le site de dev.');
+  if (requete.methode === 'GET' && quoi) {
+    const image = imageDeLaGalerie(db, id, appelant, { vignette: quoi === 'vignette' });
+    if (!image) return erreur(404, 'Image introuvable.');
+    // le portrait d'une fiche se revérifie à chaque demande : sa visibilité peut changer
+    const durable = params.get('v') === image.empreinte && image.provenance !== 'personnage';
+    return reponseVersionnee(entetes, image.empreinte, (cache) => {
+      const octets = image.octets();
+      if (!octets) return erreur(404, 'Image introuvable.');
+      return { statut: 200, corps: null, brut: octets, entetes: { ...cache, 'Content-Type': image.type } };
+    }, durable ? 'private, max-age=31536000, immutable' : 'private, no-cache');
+  }
+  if (requete.methode === 'GET') {
+    if (params.has('hasard')) {
+      const n = params.get('hasard');
+      if (!/^\d{1,2}$/.test(n) || Number(n) < 1 || Number(n) > 12) return erreur(400, 'hasard : un nombre entier de 1 à 12 est attendu.');
+      return json(200, tirerAuHasard(db, Number(n)), { 'Cache-Control': 'no-store' });
+    }
+    const texte = JSON.stringify(listerLaGalerie(db, appelant, { edition }));
+    return reponseVersionnee(entetes, empreinteCourte(texte), (cache) => ({ statut: 200, corps: null, brut: texte, entetes: { ...cache, 'Content-Type': 'application/json; charset=utf-8' } }));
+  }
+
+  const { valeur, refus: interdit } = lireEcriture(requete);
+  if (interdit) return interdit;
+  const parCle = Boolean(acces && acces.droit(entetes).cle === 'depot');
+  // ErreurHttp : les refus de la galerie, et celui d'un lot du bestiaire
+  return repondre(ErreurHttp, () => {
+    // le journal ne nomme ni titre, ni artiste, ni joueur
+    const noter = (message) => service.journal?.(`galerie : ${message}`);
+    if (auBestiaire) {
+      const rendu = ajouterAuBestiaire(db, id, valeur, { appelant, edition });
+      noter('image posée au bestiaire');
+      return json(200, rendu);
+    }
+    if (requete.methode === 'POST') {
+      const parId = valeur?.id !== undefined && valeur.image === undefined;
+      const rendu = parId ? direLAuteur(db, valeur, { appelant, parCle, edition }) : ajouterUneImage(db, valeur, { appelant, parCle, edition });
+      if (!rendu.deja) noter(parId ? 'tag changé' : 'image ajoutée');
+      return json(rendu.deja ? 200 : 201, rendu.deja ? rendu : { image: rendu.image });
+    }
+    if (requete.methode === 'PUT') {
+      // on note ce qui a changé, pas ce que la requête a envoyé
+      const { tagEcrit, moderee, ...rendu } = modifierUneImage(db, id, valeur, { appelant, edition });
+      if (tagEcrit) noter('tag changé');
+      if (moderee) noter('image modifiée');
+      return json(200, rendu);
+    }
+    const { change, ...rendu } = retirerUneImage(db, id, valeur, { appelant, edition, totale: params.get('totale') === '1' });
+    if (change) noter(rendu.supprimee ? 'image supprimée' : 'image retirée');
+    return json(200, rendu);
   });
 }
 
@@ -583,7 +746,7 @@ function traiterLeRecalcul(requete, service, permis) {
   // R291 : la clé de dépôt posée, le dépôt par elle ou par une session Créateur s'applique aussitôt
   const depot = service.acces?.depot?.(requete.entetes ?? {}) ?? { direct: false };
   try {
-    return lots.recalculerTout(service.base, depot.direct ? { ...options, par: depot.par } : options).then(({ lot, recalcul }) => {
+    return lots.recalculerTout(service.base, depot.direct ? { ...options, par: depot.par, auteurId: auteurDeLEcriture(service.connexion?.session(requete.entetes ?? {}) ?? null) } : options).then(({ lot, recalcul }) => {
       service.journal?.(lot ? `lots : recalcul ${lot.etat === 'applique' ? `appliqué aussitôt (${lot.id}, par ${depot.par})` : `déposé en proposition ${lot.id}`} (${recalcul.ecarts} page(s) écartée(s) sur ${recalcul.pages_examinees}, essai : ${lot.verdict ?? '?'})` : `lots : recalcul sans écart (${recalcul.pages_examinees} page(s) examinée(s))`);
       return json(lot ? 201 : 200, { lot, recalcul });
     }, echec);
@@ -618,7 +781,7 @@ function traiterLAncrage(requete, service, permis) {
     else service.journal?.(`lots : préparer l'ancrage en échec (${e.statut}) : ${cause?.message ?? e.message}`);
   };
   try {
-    lancerLAncrage(service.base, depot.direct ? { ...options, par: depot.par } : options, surFin);
+    lancerLAncrage(service.base, depot.direct ? { ...options, par: depot.par, auteurId: auteurDeLEcriture(service.connexion?.session(requete.entetes ?? {}) ?? null) } : options, surFin);
   } catch (e) {
     if (e instanceof ErreurEdition) return erreur(e.statut, e.message, e.details);
     throw e;
@@ -657,6 +820,7 @@ function traiterLots(requete, service, reste, permis) {
     throw e;
   };
   const options = { enArrierePlan: service.lots?.enArrierePlan !== false };
+  const session = () => service.connexion?.session(requete.entetes ?? {}) ?? null;
   if (requete.methode === 'GET') {
     try {
       if (quoi === 'annulation') return lots.previsualiserLAnnulation(service.base, id, options).then((apercu) => json(200, apercu), echec);
@@ -664,7 +828,17 @@ function traiterLots(requete, service, reste, permis) {
       // la référence de la note en préparation : la page ne montre que ce qui diffère de la production
       const lue = lireReference(service.reference);
       const production = lue.disponible ? lue.chemin : null;
-      return json(200, id === undefined ? { lots: lots.lister(db, { production }) } : lots.lire(db, id, { production }));
+      // R434 : la liste porte `auteur_compte` pour une session Créateur seule (comme le détail, R416) ; pour tout autre appelant la clé est absente
+      if (id === undefined) {
+        const liste = lots.lister(db, { production });
+        if (session()?.n !== 'createur') return json(200, { lots: liste });
+        const auteurs = lots.auteursDesLots(db);
+        return json(200, { lots: liste.map((l) => ({ ...l, auteur_compte: auteurs.get(l.lot_id) ?? null })) });
+      }
+      const lot = lots.lire(db, id, { production });
+      // R416 : le compte auteur du lot appliqué ne se lit que d'une session Créateur (la route se lit aussi par un MJ ou une clé de lecture : ils n'ont pas même la clé
+      // `auteur_compte`) ; `auteur` (déjà là) est le texte libre du dépôt, sans rapport avec un compte
+      return json(200, session()?.n === 'createur' ? { ...lot, auteur_compte: lots.auteurDuLot(db, lot.lot_id) } : lot);
     } catch (e) {
       return echec(e);
     }
@@ -681,7 +855,7 @@ function traiterLots(requete, service, reste, permis) {
       const depot = service.acces?.depot?.(requete.entetes ?? {}) ?? { direct: false };
       if (depot.direct) {
         const t1 = performance.now();
-        return lots.deposerEtAppliquer(service.base, valeur, { ...options, controle, par: depot.par }).then((lot) => {
+        return lots.deposerEtAppliquer(service.base, valeur, { ...options, controle, par: depot.par, auteurId: auteurDeLEcriture(session()) }).then((lot) => {
           service.journal?.(`lots : lot ${lot.id} déposé et appliqué aussitôt par ${depot.par} (lot ${lot.lot_id}, ${lot.bilan?.ecrites ?? 0} opération(s) écrite(s), ${lot.bilan?.changees ?? 0} changée(s) entre-temps)`);
           service.evenement?.('lot_edition', { duree_ms: performance.now() - t1, detail: { lot: lot.lot_id, operations: lot.operations, modifications: lot.bilan?.ecrites ?? 0, page: null, fiches_adaptees: 0 } });
           return json(201, lot);
@@ -703,20 +877,20 @@ function traiterLots(requete, service, reste, permis) {
     }
     const t0 = performance.now();
     if (quoi === 'ligne-annuler') {
-      const lot = lots.annulerUneLigne(db, id, numero, valeur);
+      const lot = lots.annulerUneLigne(db, id, numero, valeur, { auteurId: auteurDeLEcriture(session()) });
       const annulation = lot.bilan?.lignes_annulees?.[numero];
       service.journal?.(`lots : ligne ${numero} du lot ${id} annulée (lot ${annulation?.lot_id}${lot.etat === 'annule' ? ', plus aucune ligne en place : le lot est annulé' : ''})`);
       service.evenement?.('lot_edition', { duree_ms: performance.now() - t0, detail: { lot: annulation?.lot_id ?? null, operations: 1, modifications: annulation?.colonnes?.length ?? 0, page: null, fiches_adaptees: 0 } });
       return json(200, lot);
     }
     if (action === 'annuler') {
-      const lot = lots.annuler(db, id, valeur);
+      const lot = lots.annuler(db, id, valeur, { auteurId: auteurDeLEcriture(session()) });
       const annulation = lot.bilan?.annulation;
       service.journal?.(`lots : proposition ${id} annulée (lot ${lot.annulation_lot_id}, ${annulation?.remises ?? 0} ligne(s) remise(s), ${annulation?.gardees ?? 0} gardée(s) : changée(s) depuis)`);
       service.evenement?.('lot_edition', { duree_ms: performance.now() - t0, detail: { lot: lot.annulation_lot_id, operations: annulation?.operations?.length ?? 0, modifications: annulation?.remises ?? 0, page: null, fiches_adaptees: 0 } });
       return json(200, lot);
     }
-    const lot = lots.appliquer(db, id, valeur);
+    const lot = lots.appliquer(db, id, valeur, { auteurId: auteurDeLEcriture(session()) });
     service.journal?.(`lots : proposition ${id} appliquée (lot ${lot.lot_id}, ${lot.bilan?.ecrites ?? 0} opération(s) écrite(s), ${lot.bilan?.changees ?? 0} changée(s) entre-temps)`);
     service.evenement?.('lot_edition', { duree_ms: performance.now() - t0, detail: { lot: lot.lot_id, operations: lot.operations, modifications: lot.bilan?.ecrites ?? 0, page: null, fiches_adaptees: 0 } });
     return json(200, lot);
@@ -746,13 +920,44 @@ function pageDeLAdresseDemandee(db, adresse) {
   return pageDeLAdresse(indexDesAdresses(db), `/${adresse}`) ?? pageDeLAncienneAdresse(db, adresse);
 }
 
+/** Les tables du bestiaire dont le portrait reçoit un tag avec son lot, et au plus autant de tags par lot. */
+const TABLES_DES_TAGS = ['monstre', 'monstre_espece'];
+const TAGS_PAR_LOT_MAX = 50;
+
+/**
+ * La clé `galerie` d'un lot (R447) : contrôlée avant la transaction, elle rend la `suite` d'enregistrer, qui écrit les tags hors du journal d'édition
+ * (il refuse les tables de la galerie) ; undefined sans elle. Image changée par le lot : un dépôt ; sinon un tag corrigé.
+ */
+function suiteDesTags(db, galerie, auteur) {
+  if (galerie === undefined) return undefined;
+  if (!Array.isArray(galerie) || galerie.length > TAGS_PAR_LOT_MAX) throw new ErreurEdition(400, `« galerie » : une liste de ${TAGS_PAR_LOT_MAX} tags au plus est attendue.`);
+  if (galerie.length && !aLaGalerie(db)) throw new ErreurEdition(503, 'La galerie n’est pas disponible pour le moment : rien n’a été enregistré, l’auteur du portrait serait perdu.');
+  const demandes = galerie.map((d, i) => {
+    if (!TABLES_DES_TAGS.includes(d?.table) || typeof d.cle?.id !== 'string') throw new ErreurEdition(400, `galerie[${i}] : table ou clé invalide`);
+    const { tag, problemes } = verifierLeTag(d.tag);
+    if (!tag) throw new ErreurEdition(400, `galerie[${i}] : le tag est refusé.`, { problemes });
+    return { table: d.table, id: d.cle.id, tag };
+  });
+  return (lignes) => demandes.filter(({ table, id, tag }) => {
+    const image = db.prepare(`SELECT portrait FROM "${table}" WHERE id = ?`).get(id)?.portrait; // table : une des deux de TABLES_DES_TAGS
+    if (!image) throw new ErreurEdition(400, `Cette ligne n’a pas de portrait : ${id}`);
+    const place = placeDuBestiaire(db, image);
+    const maintenant = new Date();
+    if (lignes.some((l) => l.table === table && l.cle.id === id && (l.operation === 'inserer' || l.colonnes?.includes('portrait')))) {
+      return noterLeDepot(db, place, { tag }, { auteur, maintenant });
+    }
+    // le tag affiché, renvoyé tel quel, ne s'écrit pas
+    return !memeTag(tag, tagDuBestiaire(db, image)) && ecrireLeTag(db, place, { tag }, { maintenant });
+  }).length;
+}
+
 /** Les routes /api/edition/… (site de dev seulement). */
 function traiterEdition(requete, service, action, reste, permis, lecture = () => true, params = new URLSearchParams()) {
   if (!service.edition) return erreur(403, 'L’édition des règles n’est ouverte que sur le site de dev.');
   if (action === 'extrait') return traiterExtrait(requete, service, reste, permis);
   if (action === 'lots') return traiterLots(requete, service, reste, permis);
   if (action === 'atelier') return traiterLAtelier(service, reste, permis);
-  if (reste.length || !['en-attente', 'lignes', 'listes', 'pages', 'mots-cles', 'chronologie', 'plan', 'page-de-l-adresse', 'journal', 'race', 'classe', 'bestiaire', 'portrait', 'evenement', undefined].includes(action)) {
+  if (reste.length || !['en-attente', 'lignes', 'listes', 'pages', 'mots-cles', 'chronologie', 'plan', 'page-de-l-adresse', 'race', 'classe', 'bestiaire', 'portrait', 'evenement', undefined].includes(action)) {
     return erreur(404, 'Adresse inconnue.');
   }
   const refus = action === undefined || ['lignes', 'race', 'classe', 'bestiaire', 'portrait', 'evenement'].includes(action) ? permis('POST') : permis('GET');
@@ -763,14 +968,10 @@ function traiterEdition(requete, service, action, reste, permis, lecture = () =>
   if (action === 'en-attente') return json(200, { lignes: lignesEnAttente(db, { pourLesPages: true }).map((l) => ({ ...l, ligne: ligneSansImage(l.table, l.ligne) })) });
   if (action === 'listes') return json(200, listes(db));
   if (action === 'pages') return json(200, { pages: pagesDuWiki(db) });
-  if (action === 'mots-cles') return json(200, vocabulaireEtFeuille(db, { refusDesForcages }));
+  if (action === 'mots-cles') return json(200, vocabulaireEtFeuille(db, { refusDesForcages, emporteDesForcages }));
   if (action === 'chronologie') return json(200, chronologieVivante(db));
   if (action === 'plan') return json(200, planVivant(db));
   if (action === 'page-de-l-adresse') return json(200, { page: pageDeLAdresseDemandee(db, params.get('adresse')) });
-  if (action === 'journal') {
-    const jour = new Date().toISOString().slice(0, 10);
-    return json(200, journalExporte(db), { 'Content-Disposition': `attachment; filename="journal-edition-${jour}.json"` });
-  }
   const { valeur, refus: interdit } = lireEcriture(requete);
   if (interdit) return interdit;
   return repondre(ErreurEdition, () => {
@@ -786,7 +987,10 @@ function traiterEdition(requete, service, action, reste, permis, lecture = () =>
     }
     const t0 = performance.now();
     // une route du site : un mot-clé créé l'est avec sa page de notion (docs/chantier-pages-de-notion.md, §4)
-    const resultat = enregistrer(db, valeur, { voie: 'route' });
+    // R416 : l'auteur du lot est le compte de la session Créateur ; à une clé (sans compte), personne
+    const auteurId = auteurDeLEcriture(service.connexion?.session(requete.entetes ?? {}) ?? null);
+    const resultat = enregistrer(db, valeur, { voie: 'route', auteurId, suite: suiteDesTags(db, valeur?.galerie, auteurId) });
+    if (resultat.galerie) service.journal?.('galerie : tag changé'); // ni titre, ni artiste
     // les fiches dont le lot a retiré un élément supprimé (R42) : un compte, jamais leurs noms (le journal du service n'est pas la réponse)
     const adaptees = resultat.fiches?.length ? ` ; ${resultat.fiches.length} fiche(s) de personnage adaptée(s)` : '';
     if (resultat.lot) service.journal?.(`édition : lot ${resultat.lot} (${resultat.modifications} ligne(s)) depuis ${valeur.page ?? '?'}${adaptees}`);
@@ -1061,44 +1265,21 @@ function adressePublique(service, entetes) {
 }
 
 /**
- * GET /api/mise-a-jour/conflits/ : les lots du journal en conflit, chacun avec son diagnostic (serveur/edition-conflits.mjs#conflitsDuJournal) ;
- * POST { lot, empreinte, choix } : résout un lot (resoudreLeConflit) → { lot, nouveau_lot, modifications, lignes, fiches, resolution }. Site de dev
- * seulement (garde de traiterMiseAJour). Le nouveau lot est noté au journal du service et compté comme un lot de l'édition (`resout`).
- */
-function traiterConflits(requete, service, db) {
-  if (requete.methode === 'GET') return json(200, conflitsDuJournal(db));
-  const { valeur, refus } = lireEcriture(requete);
-  if (refus) return refus;
-  return repondre(ErreurEdition, () => {
-    const t0 = performance.now();
-    const r = resoudreLeConflit(db, valeur);
-    const adaptees = r.fiches?.length ? ` ; ${r.fiches.length} fiche(s) de personnage adaptée(s)` : '';
-    service.journal?.(`édition : conflit du lot ${r.lot} résolu${r.nouveau_lot ? ` par le lot ${r.nouveau_lot} (${r.modifications} ligne(s))` : ' sans rien écrire (tout au choix 2)'}${adaptees}`);
-    service.evenement?.('lot_edition', {
-      duree_ms: performance.now() - t0,
-      detail: { lot: r.nouveau_lot, resout: r.lot, modifications: r.modifications, choix: r.resolution.length, fiches_adaptees: r.fiches?.length ?? 0 },
-    });
-    return json(200, r);
-  });
-}
-
-/**
- * POST /api/mise-a-jour/lancer/ avec la base source, et POST /api/mise-a-jour/copier/ (lot 8 : serveur/paquet.mjs) : le paquet est fabriqué dans un fil à part,
+ * POST /api/mise-a-jour/lancer/ (base source : serveur/paquet.mjs) : le paquet est fabriqué dans un fil à part,
  * la réponse est une PROMESSE. 202 { lancement, github } ; 409 { erreur, refus? } (refus avant l'envoi : `refus.raison` = `attestation` ou `citations`,
  * avec `elements`, `fiches` et `tables` [{ table, elements, fiches }] ; avec le marqueur db/bascule-2 (lot 11) aussi `code_pas_a_jour`, `code_inconnu` et `contenu` :
- * `problemes` [{ table, id, regle, message }], `total`) ; « copier » sans la base source : 409.
+ * `problemes` [{ table, id, regle, message }], `total`) ; sans la base source : 409.
  */
-function figerUnPaquet(requete, service, db, { copie, valeur, versionDev, github, maintenant, t0 }) {
-  if (copie && !service.source?.()) return erreur(409, '« Copier vers le dépôt » n’existe qu’avec la base source (marqueur db/source).');
-  const mode = copie ? 'copie' : valeur?.simulation === true ? 'simulation' : 'mise-a-jour';
-  const note = copie ? null : noteEnPreparation(db, { reference: service.reference, versionDev });
-  if (!copie && valeur?.version_cible !== undefined && valeur.version_cible !== note.version_cible) {
+function figerUnPaquet(requete, service, db, { valeur, versionDev, github, maintenant, t0 }) {
+  const mode = valeur?.simulation === true ? 'simulation' : 'mise-a-jour';
+  const note = noteEnPreparation(db, { reference: service.reference, versionDev });
+  if (valeur?.version_cible !== undefined && valeur.version_cible !== note.version_cible) {
     return erreur(409, `La version en préparation est maintenant la V${note.version_cible} (la page montrait la V${valeur.version_cible}) : rechargez la page.`, { version_cible: note.version_cible });
   }
   const config = service.reference && typeof service.reference === 'object' ? service.reference : {};
   return figerPaquet(db, service.dossier, {
-    mode, versionDev, versionCible: note?.version_cible ?? null, instant: maintenant, confirmation: valeur?.confirmation, adresse: adressePublique(service, requete.entetes ?? {}),
-    etat: github.configure ? 'envoi' : 'manuel', aLivrer: note ? lignesALivrer(note.lignes) : null, reference: lireReference(service.reference),
+    mode, versionDev, versionCible: note.version_cible, instant: maintenant, confirmation: valeur?.confirmation, adresse: adressePublique(service, requete.entetes ?? {}),
+    etat: github.configure ? 'envoi' : 'manuel', aLivrer: lignesALivrer(note.lignes), reference: lireReference(service.reference),
     production: { attestations: service.attestations ?? null, production: config.production ?? null, propre: config.propre ?? null },
     ...(service.limites ? { limites: service.limites } : {}), ...(service.paquetEnArrierePlan === false ? { enArrierePlan: false } : {}),
     // la fiche d'identité du paquet (toujours) ; la bascule 2 (marqueur db/bascule-2, éteinte par défaut) : garde du code installé et contrôle du contenu
@@ -1106,8 +1287,8 @@ function figerUnPaquet(requete, service, db, { copie, valeur, versionDev, github
     ...(service.bascule2?.() ? { bascule2: true, livraisons: service.github?.etiquettesDeLivraison ? () => service.github.etiquettesDeLivraison() : null,
       ...(service.paquets ? { paquets: service.paquets } : {}), journal: service.journal ?? (() => {}) } : {}),
   }).then((lancement) => {
-    const quoi = copie ? 'copie vers le dépôt' : lancement.simulation ? 'simulation de mise à jour' : 'mise à jour';
-    service.journal?.(`${quoi} : paquet ${lancement.lot} figé (${lancement.modifications} modification(s)${copie ? '' : `, V${lancement.version_cible}`}, ${lancement.octets} octets)`);
+    const quoi = lancement.simulation ? 'simulation de mise à jour' : 'mise à jour';
+    service.journal?.(`${quoi} : paquet ${lancement.lot} figé (${lancement.modifications} modification(s), V${lancement.version_cible}, ${lancement.octets} octets)`);
     service.evenement?.('mise_a_jour', {
       duree_ms: performance.now() - t0,
       detail: { etape: 'figer', lot: lancement.lot, paquet: true, mode, simulation: Boolean(lancement.simulation), modifications: lancement.modifications ?? null, version_cible: lancement.version_cible ?? null, etat: lancement.etat },
@@ -1140,12 +1321,11 @@ function traiterMiseAJour(requete, service, action, reste, permis) {
     const entetes = Buffer.isBuffer(lot) ? { 'Content-Type': 'application/vnd.sqlite3', 'Content-Disposition': `attachment; filename="paquet-${reste[0]}.db"` } : {};
     return { statut: 200, corps: null, brut: lot, entetes };
   }
-  if (reste.length || ![undefined, 'brouillon', 'majeure', 'lancer', 'liberer', 'lancement', 'conflits', 'copier'].includes(action)) return erreur(404, 'Adresse inconnue.');
-  const refus = action === 'conflits' ? permis('GET', 'POST') : action === undefined || action === 'lancement' ? permis('GET') : permis('POST');
+  if (reste.length || ![undefined, 'brouillon', 'majeure', 'lancer', 'liberer', 'lancement'].includes(action)) return erreur(404, 'Adresse inconnue.');
+  const refus = action === undefined || action === 'lancement' ? permis('GET') : permis('POST');
   if (refus) return refus;
   const { db, refus: indisponible } = baseOuRefus(service, 'La base n’est pas disponible pour le moment.');
   if (indisponible) return indisponible;
-  if (action === 'conflits') return traiterConflits(requete, service, db);
   const versionDev = service.etat().version ?? null;
   const github = { configure: Boolean(service.github?.configure()), depot: service.depot ?? null };
   const maintenant = instant();
@@ -1154,19 +1334,21 @@ function traiterMiseAJour(requete, service, action, reste, permis) {
     // (un paquet de la base source : sa note reportée dans la base quand la production la publie, serveur/paquet.mjs#actualiser)
     const lancement = actualiser(db, service.dossier, { reference: lireReference(service.reference), journal: service.journal ?? (() => {}), ...(service.bascule2?.() && service.paquets ? { paquets: service.paquets } : {}) });
     // mêmes règles que le service pour la page : annulable, et place occupée (un nouveau lancement serait refusé)
-    const regles = { liberable: estLiberable(lancement, maintenant), occupe: occupe(lancement, maintenant) };
+    // `avancement` : la barre de progression, calculée à chaque demande ; livrée, la mise à jour est finie pour cette page (l'installation se suit sur /maintenance/)
+    const regles = { liberable: estLiberable(lancement, maintenant), occupe: occupe(lancement, maintenant),
+      avancement: lancement && lancement.etat !== 'termine' ? avancement({ ...lancement, depuis: lancement.lance_le }, maintenant) : null };
     if (action === 'lancement') return json(200, { lancement, ...regles, github });
     // `etat_production` : la production a-t-elle appliqué sa dernière mise à jour ? (son attestation comparée à ce qu'elle publie : serveur/attestation.mjs)
     const reference = service.reference && typeof service.reference === 'object' ? service.reference : {};
     const etat_production = etatDeLaProduction({ dossier: service.attestations ?? null, production: reference.production ?? null, propre: reference.propre ?? null });
     // `retraits_bloquants` (R292) : une race, une classe ou une magie que des fiches de la production citent et que la mise à jour retirerait (la production ne les adapte pas : elle garderait sa base)
     const retraits_bloquants = retraitsBloquantsPourLaProduction({ dossier: service.attestations ?? null, db, production: reference.production ?? null, propre: reference.propre ?? null });
-    // `base_source` : le marqueur db/source (lot 8) — « Effectuer la mise à jour » fige alors un paquet, et « Copier vers le dépôt » existe
+    // `base_source` : le marqueur db/source — « Effectuer la mise à jour » fige alors un paquet
     const baseSource = Boolean(service.source?.());
     // `activation_production` (bascule 2, db/bascule-2 : lot 11, PR 5a) : le dernier rapport de l'activation par paquet de la production (serveur/paquets-de-la-production.mjs), absent sans le marqueur
     const bascule2 = Boolean(service.bascule2?.());
     return json(200, { ...noteEnPreparation(db, { reference: service.reference, versionDev }), lancement, ...regles, github, confirmation: CONFIRMATION, etat_production, retraits_bloquants,
-      base_source: baseSource, ...(baseSource ? { confirmation_copie: CONFIRMATION_COPIE } : {}), ...(bascule2 ? { activation_production: lireLActivation(service.paquets ?? null) } : {}) });
+      base_source: baseSource, ...(bascule2 ? { activation_production: lireLActivation(service.paquets ?? null) } : {}) });
   }
   const interdit = refusEcriture(requete.entetes ?? {});
   if (interdit) return interdit;
@@ -1188,28 +1370,8 @@ function traiterMiseAJour(requete, service, action, reste, permis) {
       return json(200, { lancement, liberable: estLiberable(lancement, maintenant), occupe: occupe(lancement, maintenant) });
     }
     const t0 = performance.now();
-    if (action === 'copier' || service.source?.()) return figerUnPaquet(requete, service, db, { copie: action === 'copier', valeur, versionDev, github, maintenant, t0 });
-    const note = noteEnPreparation(db, { reference: service.reference, versionDev });
-    // la version que la page a montrée (et confirmée) doit être celle qui partirait : la case « Version majeure » cochée ou décochée depuis un
-    // autre onglet (ou une nouvelle version de master) ne fait jamais partir une autre version que celle qu'on a vue
-    if (valeur?.version_cible !== undefined && valeur.version_cible !== note.version_cible) {
-      return erreur(409, `La version en préparation est maintenant la V${note.version_cible} (la page montrait la V${valeur.version_cible}) : rechargez la page.`, { version_cible: note.version_cible });
-    }
-    // sans jeton GitHub sur ce serveur : le lot est figé quand même, la page dit comment lancer le workflow à la main
-    const lancement = figerLot(db, service.dossier, {
-      versionDev, versionCible: note.version_cible, instant: maintenant, confirmation: valeur?.confirmation, adresse: adressePublique(service, requete.entetes ?? {}),
-      etat: github.configure ? 'envoi' : 'manuel', simulation: valeur?.simulation === true, aLivrer: lignesALivrer(note.lignes),
-      ...(service.limites ? { limites: service.limites } : {}),
-    });
-    service.journal?.(`${lancement.simulation ? 'simulation de mise à jour' : 'mise à jour'} : lot ${lancement.lot} figé (${lancement.modifications} modification(s), V${note.version_cible})`);
-    service.evenement?.('mise_a_jour', {
-      duree_ms: performance.now() - t0,
-      detail: { etape: 'figer', lot: lancement.lot, simulation: Boolean(lancement.simulation), modifications: lancement.modifications ?? null, version_cible: note.version_cible ?? null, etat: lancement.etat },
-    });
-    // vraie mise à jour : l'annonce de maintenance part tout de suite (les deux serveurs passent en maintenance), et suit le déclenchement
-    service.maintenance?.();
-    if (github.configure) service.github.declencher().then(() => service.maintenance?.()).catch(() => {});
-    return json(202, { lancement, github });
+    if (!service.source?.()) return erreur(409, 'La mise à jour ne se lance qu’avec la base source (marqueur db/source).');
+    return figerUnPaquet(requete, service, db, { valeur, versionDev, github, maintenant, t0 });
   } catch (e) {
     if (e instanceof ErreurNotes) return erreur(e.statut, e.message, e.details);
     throw e;

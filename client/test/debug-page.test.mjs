@@ -460,7 +460,7 @@ test('le vrai script dans un faux document : menus fermés, AUCUNE requête (cho
 
 test('la CI construit aussi le site de production et y relance ce contrôle (sinon sa branche « production » ne tournerait jamais)', () => {
   const { jobs } = YAML.parse(lire('../../.github/workflows/ci.yml'));
-  for (const nom of ['site', 'simulation-de-mise-a-jour']) {
+  for (const nom of ['site']) { // la simulation de mise à jour n'a plus de job à part (lot 12)
     const commandes = jobs[nom].steps.filter((s) => s.run).map((s) => s.run.trim());
     const prod = commandes.findIndex((c) => /^HIDE_EXAMPLES=1 SITE_MODE=prod SITE_TAG=\S+ npm run build$/.test(c));
     assert.ok(prod >= 0, `${nom} : un build SITE_MODE=prod`);
@@ -473,7 +473,19 @@ test('la CI construit aussi le site de production et y relance ce contrôle (sin
 const dist = new URL('../dist/', import.meta.url);
 const construit = existsSync(new URL('index.html', dist)) ? {} : { skip: 'site non construit (npm run build)' };
 
-test('site construit : /debug/ selon le mode — quatre menus fermés (Système, Performances, Journaux, DB) et leurs scripts hors production ; une phrase et rien au menu en production', construit, () => {
+test('site construit : /debug/ selon le mode — quatre menus fermés (Système, Performances, Journaux, DB) et leurs scripts hors production ; en production (R356), ni page ni menu ni script', construit, () => {
+  // R356 : un build de production (SITE_MODE=prod ; la CI en fait un : ci.yml) ne construit pas /debug/ (lib/mode-site.mjs#dossiersRetiresDuBuild) ;
+  // l'accueil n'a ni l'entrée de menu ni un script de la page Debug. Astro construit le script même quand aucune page ne le pose (dist/_astro/) : on le
+  // reconnaît à ce qu'il lit (le journal, les métriques, le système, les tables, la version de la base), et l'accueil ne doit pas le charger.
+  if (!existsSync(new URL('debug/index.html', dist))) {
+    const accueil = readFileSync(new URL('index.html', dist), 'utf8');
+    assert.doesNotMatch(accueil, /href="\/debug\/"/, 'ni au menu de l’accueil');
+    const duDebug = readdirSync(new URL('_astro/', dist)).filter((n) => n.endsWith('.js'))
+      .filter((n) => { const code = readFileSync(new URL(`_astro/${n}`, dist), 'utf8'); return ['debug/journal/', 'debug/metriques/', 'debug/systeme/', 'debug/tables/', 'debug/base/', 'debug/structure/'].some((a) => code.includes(a)); });
+    const charges = [...accueil.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1].split('/').at(-1));
+    assert.deepEqual(charges.filter((n) => duDebug.includes(n)), [], 'un script de la page Debug chargé en production');
+    return;
+  }
   const html = readFileSync(new URL('debug/index.html', dist), 'utf8');
   const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
   const auMenu = entreesDeLaListe(listeDeLaRubrique(html, 'taverne')).some((e) => e.href === '/debug/'); // R319 : Debug est dans la Taverne
@@ -528,9 +540,9 @@ test('site construit : /debug/ selon le mode — quatre menus fermés (Système,
   const json = main.match(/<script type="application\/json" data-debug-schema>([^<]*)<\/script>/);
   assert.ok(json, 'la structure du schéma, en JSON');
   const structure = JSON.parse(json[1]);
-  // 222 tables et 31 vues depuis la migration 0139 (R326 : retire lien, lien_candidat, page_fts, entite_fts et les vues lien_a_creer, lien_page). 224 depuis la migration 0137 (synonyme remplace mot_cle_categorie et mot_cle_synonyme ; v_mot_cle_synonyme : 39 vues ; 33 depuis la migration 0138, qui retire six vues). 225 : les 212 d'avant, plus categorie_mot_cle, mot_cle_categorie, mot_cle_ancienne_cle (migration 0113), mot_cle_synonyme (0115), personnage_specialisation_magie (0118), type_degats (0125), lot_de_changements et numero_donne (0128), migration_recue (0129), monstre_attaque_type (0130), type_sort (0131), page_ancienne_adresse (0133), repere (0135)
-  assert.equal(structure.tables.filter((t) => t.genre !== 'vue').length, 222);
-  assert.equal(structure.tables.filter((t) => t.genre === 'vue').length, 31);
+  // 229 tables depuis la migration 0194 (les trois tables de la galerie, R445) ; 226 tables et 30 vues depuis la migration 0186 (retire dix vues sans lecteur) ; 226 tables et 40 vues depuis les migrations 0184 et 0185 (ajoutent classeur et source_onglet, retirent note_cellule) ; 225 tables et 40 vues depuis la migration 0183 (trois tables de fiches pour deux) ; 224 tables et 40 vues depuis la migration 0180 (ajoute historique_lot) ; 223 tables et 40 vues depuis la migration 0176 (ajoute v_affinite et v_ingredient_alchimie) ; 223 tables et 38 vues depuis la migration 0175 (retire constante_equipement) ; 224 tables et 38 vues depuis la migration 0173 (ajoute cible_defense_generique, R406) ; 223 tables et 38 vues depuis la migration 0171 (ajoute lieu) ; 222 tables et 38 vues depuis la migration 0170 (ajoute monstre_type et alignement) ; 220 tables et 38 vues depuis la migration 0168 (ajoute v_classe_depart) ; 220 tables et 37 vues depuis la migration 0167 (retire maitrise_arme_part_famille, ajoute maitrise_arme_part_liste, v_maitrise_arme_part_famille et v_personnage_maitrise_choix) ; 220 tables et 35 vues depuis la migration 0166 (ajoute v_ethnie_descriptif et v_race_don_tableau_cellule) ; 220 tables et 33 vues depuis la migration 0165 (R401 : retire arme_elementaire_type et arme_elementaire_type_degats, ajoute arme_elementaire_degats) ; 221 tables et 35 vues depuis les migrations 0162 (retire race_magie_onglet, ajoute v_race_magie_innee) et 0163 (retire race_onglet) ; 224 tables et 32 vues depuis la migration 0157 (page_table, v_page_entite) ; 223 tables et 31 vues depuis les migrations 0155 (amelioration_cible et v_amelioration_total, sans amelioration_total) et 0156 (note_version_ligne_partie) ; 222 tables depuis la migration 0153 (retire classe_annexe) ; 223 depuis les migrations 0150 et 0151 (ajoutent monstre_butin_tranche et recette_genre_test) ; 30 vues depuis la migration 0145 (retire v_capacite_partagee) ; 220 tables depuis la migration 0144 (retire magie_role) ; 222 tables et 31 vues depuis la migration 0139 (R326 : retire lien, lien_candidat, page_fts, entite_fts et les vues lien_a_creer, lien_page). 224 depuis la migration 0137 (synonyme remplace mot_cle_categorie et mot_cle_synonyme ; v_mot_cle_synonyme : 39 vues ; 33 depuis la migration 0138, qui retire six vues). 225 : les 212 d'avant, plus categorie_mot_cle, mot_cle_categorie, mot_cle_ancienne_cle (migration 0113), mot_cle_synonyme (0115), personnage_specialisation_magie (0118), type_degats (0125), lot_de_changements et numero_donne (0128), migration_recue (0129), monstre_attaque_type (0130), type_sort (0131), page_ancienne_adresse (0133), repere (0135)
+  assert.equal(structure.tables.filter((t) => t.genre !== 'vue').length, 229);
+  assert.equal(structure.tables.filter((t) => t.genre === 'vue').length, 30);
   assert.ok(structure.tables.find((t) => t.nom === 'sort').lignes > 0, 'nombre de lignes du build');
   assert.match(main, /<dialog class="schema-contenu" data-schema-dialogue aria-labelledby="schema-contenu-titre">/);
   assert.match(main, /<div class="schema-carte" data-schema-carte data-detail="loin" role="application" aria-roledescription="schéma de la base"/);

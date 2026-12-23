@@ -1,0 +1,9 @@
+---
+// Les écus des quinze magies en image de fond de `.icone--magie-<id>` (styles/global/icones.css) : une petite feuille, émise une fois par page,
+// que layouts/Base.astro pose juste après la palette. Les adresses passent par `url()`, comme les autres composants (base du site, version portable).
+import { cssDesEcus } from '../lib/ecus.mjs';
+import { url } from '../lib/wiki';
+
+const feuille = cssDesEcus((id: string) => url(`ecus/${id}.svg`));
+---
+<style is:inline set:html={feuille}></style>

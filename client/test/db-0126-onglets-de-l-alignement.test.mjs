@@ -8,7 +8,6 @@
 // et leurs couleurs sont celles de la palette.
 //   node --test test/db-0126-onglets-de-l-alignement.test.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ancresDuCorps } from '../src/lib/ancres-figees.mjs';
 import { ALIGNEMENTS_EN_GRILLE } from '../src/lib/caracteristiques-postures.mjs';
@@ -21,18 +20,7 @@ import { fauteDeLaCouleur, idDeCouleur } from '../src/lib/palette-css.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
 import { registreDeMigration } from './aide-registres-sortis.mjs';
 import { rendreCommeLeGuide } from './aide-rendu-du-site.mjs';
-import { testRetireAvecLesMixtes } from './aide-sortie-du-contenu.mjs';
 
-// Les tests qui éprouvent la migration mixte elle-même sortent avec elle (src/lib/sortie-du-contenu.mjs#RETIRES_AVEC_LES_MIXTES).
-const testDeLaMixte = testRetireAvecLesMixtes(import.meta.url);
-
-// Le registre et le SQL de la 0126 sortent avec les migrations mixtes, et les tests qui les lisent avec eux (RETIRES_AVEC_LES_MIXTES : ses fragments sont
-// du texte de règle) : lus à la demande. Du registre de la 0123, ce qu'en garde test/fixtures/registres-sortis.json (ids, libellés, ancre).
-let lus;
-const lire = () => (lus ??= {
-  registre: JSON.parse(readFileSync(new URL('../../data/migrations/0126-onglets-de-l-alignement.json', import.meta.url), 'utf8')),
-  migration: readFileSync(new URL('../../data/migrations/0126-onglets-de-l-alignement.sql', import.meta.url), 'utf8'),
-});
 const registre0123 = registreDeMigration('0123-fusion-pages-alignement');
 const PAGE = 'guide/alignement';
 const GRILLE = ALIGNEMENTS_EN_GRILLE.map(idDeCouleur);
@@ -40,8 +28,6 @@ const dImport = baseDImport();
 const courante = ouvrirBase();
 const corpsDe = (db) => db.prepare('SELECT corps_md FROM page WHERE id = ?').get(PAGE)?.corps_md;
 
-/** Le texte avec les fragments du registre remplacés, de leur écriture `de` ('avant' ou 'apres') à l'autre (`vers`). */
-const reecrit = (texte, de, vers) => lire().registre.textes.reduce((t, f) => t.split(f[de]).join(f[vers]), texte);
 const marque = (ligne) => ligne.trim().replace(/[ \t]+/g, ' ');
 const estUneMarque = (ligne) => [MARQUE_D_OUVERTURE, MARQUE_DE_FERMETURE].includes(marque(ligne));
 
@@ -67,50 +53,6 @@ function groupes(corps) {
   }
   return trouves;
 }
-
-/** Les sections `###` d'un corps, par intertitre sans sa couleur : les lignes qui suivent l'intertitre jusqu'au suivant ou à une marque, sans les vides de fin. */
-function sections(corps) {
-  const lignes = corps.split('\n');
-  const parTitre = new Map();
-  lignes.forEach((l, i) => {
-    const m = /^###[ \t]+(.*)$/.exec(l);
-    if (!m) return;
-    let j = i + 1;
-    while (j < lignes.length && !/^#{1,6}[ \t]/.test(lignes[j]) && !estUneMarque(lignes[j])) j++;
-    const corpsDeSection = lignes.slice(i + 1, j);
-    while (corpsDeSection.length && !corpsDeSection.at(-1).trim()) corpsDeSection.pop();
-    parTitre.set(separerLaCouleur(m[1]).texte, corpsDeSection);
-  });
-  return parTitre;
-}
-
-/** Le multiset des lignes non vides, hors marques de groupe, intertitres sans leur préfixe de couleur. */
-function lignesSansMarques(corps) {
-  const compte = new Map();
-  for (const l of corps.split('\n')) {
-    if (!l.trim() || estUneMarque(l)) continue;
-    const m = /^(#{1,6}[ \t]+)(.*)$/.exec(l);
-    const ligne = m ? m[1] + separerLaCouleur(m[2]).texte : l;
-    compte.set(ligne, (compte.get(ligne) ?? 0) + 1);
-  }
-  return compte;
-}
-
-testDeLaMixte('0126 : le registre ne réécrit que le corps de la page, chaque fragment écrit en place et l’ancien absent (état de la migration)', () => {
-  const { registre, migration } = lire();
-  const corps = corpsDe(dImport);
-  assert.ok(corps, PAGE);
-  assert.deepEqual(registre.decisions, ['R277']);
-  assert.equal(registre.textes.length, 3);
-  for (const f of registre.textes) {
-    assert.deepEqual([f.table, f.cle, f.col], ['page', { id: PAGE }, 'corps_md']);
-    assert.equal(corps.split(f.apres).length, 2, `${f.objet} : écrit une fois`);
-    if (!f.apres.includes(f.avant)) assert.ok(!corps.includes(f.avant), `${f.objet} : l’ancienne écriture est partie`);
-  }
-  assert.equal(reecrit(reecrit(corps, 'apres', 'avant'), 'avant', 'apres'), corps, 'les fragments se défont et se refont sans perte');
-  // la garde de la migration : une ligne touchée, chaque marque une fois, dans l'ordre, la longueur exacte
-  for (const g of ['changes()', 'marques dans l’ordre', 'longueur : rien de perdu', 'aucun groupe d’onglets déjà écrit']) assert.ok(migration.includes(g), g);
-});
 
 test('0126 (R277) : deux groupes d’onglets — les quatre tendances sans couleur sous un intertitre « ## », puis les neuf alignements dans l’ordre de la grille, chacun de sa couleur', () => {
   const corps = corpsDe(dImport);
@@ -139,36 +81,6 @@ test('0126 (R277) : deux groupes d’onglets — les quatre tendances sans coule
   const ancre0123 = registre0123.pages_retirees[0].ancre;
   const titreDesNeuf = ancresDuCorps(corps).find((a) => a.ancre === ancre0123);
   assert.ok(titreDesNeuf && titreDesNeuf.niveau === 2 && tendances.fin < titreDesNeuf.ligne && titreDesNeuf.ligne < neuf.debut);
-});
-
-testDeLaMixte('0126 : aucun mot changé — chaque section garde ses lignes, et le texte entier les siennes hors des marques ajoutées', () => {
-  const apres = corpsDe(dImport);
-  const avant = reecrit(apres, 'apres', 'avant');
-  assert.equal(groupes(avant).length, 0, 'le texte d’avant n’avait pas de groupe');
-  // chaque section ### : mêmes lignes, dans le même ordre ; une section que la fermeture du groupe coupe (la dernière du texte d'avant, suivie d'un texte
-  // qui vaut pour toutes) retrouve la suite de ses lignes juste après le `:::`
-  const sAvant = sections(avant);
-  const sApres = sections(apres);
-  assert.deepEqual([...sApres.keys()].sort(), [...sAvant.keys()].sort(), 'les mêmes treize intertitres ###');
-  assert.equal(sApres.size, 13);
-  const lignesApres = apres.split('\n');
-  for (const [titre, lignes] of sAvant) {
-    const gardees = sApres.get(titre);
-    assert.deepEqual(lignes.slice(0, gardees.length), gardees, titre);
-    const reste = lignes.slice(gardees.length);
-    if (!reste.length) continue;
-    const g = groupes(apres).find((x) => x.intertitres.some((t) => separerLaCouleur(lignesApres[t.ligne].replace(/^###[ \t]+/, '')).texte === titre));
-    assert.ok(g, `${titre} : dans un groupe`);
-    assert.deepEqual(lignesApres.slice(g.fin + 1, g.fin + 1 + reste.length), reste, `${titre} : la suite, hors du groupe`);
-  }
-  // le texte entier : mêmes lignes, hors marques et préfixes ; seule la ligne qui finissait par « <br>*** **Titre** » est coupée en « … *** » et « ## Titre »
-  const attendu = lignesSansMarques(avant);
-  const coupees = [...attendu.keys()].filter((l) => /<br>\*\*\* \*\*[^*]+\*\*$/.test(l));
-  assert.equal(coupees.length, 1, 'une ligne coupée');
-  const [, debut, titre] = /^(.*)<br>\*\*\* \*\*([^*]+)\*\*$/.exec(coupees[0]);
-  attendu.delete(coupees[0]);
-  for (const l of [`${debut}***`, `## ${titre}`]) attendu.set(l, (attendu.get(l) ?? 0) + 1);
-  assert.deepEqual([...lignesSansMarques(apres)].sort(), [...attendu].sort());
 });
 
 test('0126 : le rendu pose deux groupes, onglets dans l’ordre de la grille avec la classe de leur couleur, ancres figées gardées en id des panneaux', async () => {

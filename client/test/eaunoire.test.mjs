@@ -38,7 +38,7 @@ test('l’Elfe noir doit sa fuite à Eaunoire, sur sa page comme dans son onglet
   // la présentation de la race est modifiable sur le site de dev (source de ce qu'il modifie), et sa page en est refaite : lues à l'import
   const imp = baseDImport();
   const phrase = 'après une fuite possible grâce à Eaunoire.';
-  assert.ok(imp.prepare("SELECT description_generale FROM race_onglet WHERE race_id = 'races/elfe-noir'").get().description_generale.includes(phrase));
+  assert.ok(imp.prepare("SELECT description_generale FROM race WHERE id = 'races/elfe-noir'").get().description_generale.includes(phrase));
   assert.ok(imp.prepare("SELECT corps_md FROM page WHERE id = 'races/elfe-noir'").get().corps_md.includes(phrase));
 });
 

@@ -6,8 +6,10 @@ import { remarkCouleursDeCase } from './src/lib/markdown-couleurs.mjs';
 import { remarkMonnaies } from './src/lib/markdown-monnaies.mjs';
 import { remarkAncresFigees } from './src/lib/ancres-figees.mjs';
 import { remarkOnglets } from './src/lib/markdown-onglets.mjs';
+import { rmSync } from 'node:fs';
+import { dossiersRetiresDuBuild } from './src/lib/mode-site.mjs';
+import { remarkTexteSur } from './src/lib/markdown-rendu.mjs';
 import { integrationServeur } from './serveur/livraison.mjs';
-import { integrationReference } from './scripts/db-reference.mjs';
 import { installerLesAdresses } from './src/lib/adresses-renommees.mjs';
 import { slugsDAdresse } from './src/lib/adresses-db.mjs';
 import { ouvrirBase } from './src/lib/donnees.mjs';
@@ -38,13 +40,21 @@ export default defineConfig({
   site: process.env.SITE_URL,
   trailingSlash: 'always',
   // Le service est livré avec le site, dans dist/_serveur/ (serveur/livraison.mjs).
-  // La base de production (master), référence de la page « Mise à jour » du site de dev : dist/donnees/reference.db (scripts/db-reference.mjs).
-  integrations: [integrationServeur(), integrationReference()],
+  integrations: [
+    integrationServeur(),
+    // R356 : la page Debug (Créateur, site de dev) n'existe pas en production : son dossier est retiré de dist/ (src/lib/mode-site.mjs#dossiersRetiresDuBuild)
+    { name: 'pages-du-site-de-dev', hooks: { 'astro:build:done': ({ dir }) => { for (const d of dossiersRetiresDuBuild(process.env)) rmSync(new URL(`${d}/`, dir), { recursive: true, force: true }); } } },
+  ],
   vite: {
-    // version portable : le chargeur du mode modification (components/edition/Edition.astro) devient un module vide (src/scripts/edition-absente.mjs)
+    // CSP `script-src 'self'` : aucun script en ligne. Astro met en ligne un script court (sous assetsInlineLimit) : hors version portable (qui met tout en ligne
+    // exprès, tools/build-artifact.mjs), les scripts sortent toujours en fichier ; les images et polices gardent la règle par défaut.
+    build: { assetsInlineLimit: process.env.INLINE_CSS === '1' ? 4096 : (chemin) => (/\.(?:m?js|ts)$/.test(chemin) ? false : undefined) },
+    // version portable : le chargeur du mode modification (components/edition/Edition.astro) devient un module vide (src/scripts/edition-absente.mjs), comme le
+    // script de la galerie (pages/galeries.astro) et celui de sa partie de l'accueil, sans service là-bas et qui partageraient leurs modules avec la fiche
     resolve: {
       alias: process.env.INLINE_CSS === '1'
-        ? [{ find: /^\.\.\/\.\.\/scripts\/edition\.mjs$/, replacement: fileURLToPath(new URL('./src/scripts/edition-absente.mjs', import.meta.url)) }]
+        ? [/^\.\.\/\.\.\/scripts\/edition\.mjs$/, /^\.\.\/scripts\/galeries\.mjs$/, /^\.\.\/\.\.\/scripts\/galerie-accueil\.mjs$/]
+          .map((find) => ({ find, replacement: fileURLToPath(new URL('./src/scripts/edition-absente.mjs', import.meta.url)) }))
         : [],
     },
     server: {
@@ -55,6 +65,8 @@ export default defineConfig({
     // Sätteri est le processeur par défaut d'Astro 7 mais n'exécute pas les plugins remark :
     // on garde unified pour le plugin des [[liens]] (et ceux de la couleur des cases de tableau, lib/markdown-couleurs.mjs, des monnaies en icônes, lib/markdown-monnaies.mjs,
     // et des ancres figées des intertitres, lib/ancres-figees.mjs).
-    processor: unified({ remarkPlugins: [[remarkWikilinks, { index, base }], remarkCouleursDeCase, remarkMonnaies, remarkAncresFigees, remarkOnglets] }),
+    // remarkTexteSur d'abord (décision du propriétaire, 2026-12-09) : un HTML brut du contenu (hors <br>) s'affiche en texte, un lien non sûr perd son adresse,
+    // comme dans le navigateur du site de dev (lib/markdown-rendu.mjs) ; en complément de la CSP et du contrôle à l'écriture (lib/markdown-sur.mjs).
+    processor: unified({ remarkPlugins: [remarkTexteSur, [remarkWikilinks, { index, base }], remarkCouleursDeCase, remarkMonnaies, remarkAncresFigees, remarkOnglets] }),
   },
 });

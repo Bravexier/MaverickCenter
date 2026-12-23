@@ -7,8 +7,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
-import { dossierDesExports } from '../../tools/sources/dossier-des-exports.mjs';
+import { dossierDesExportsDonne } from '../../tools/sources/dossier-des-exports.mjs';
 import { compacter, CORRECTIONS, CORRECTIONS_D_ESPECE, ecartsDuRegistre, extraireBestiaire, lignesDuDoc, lignesSql, lireRegistre } from '../../tools/bestiaire/extraire.mjs';
 import { avecLesValeurs, emplacements, LIGNE_DE_DEFENSE_ANCIENNE } from '../src/lib/monstre-champs.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
@@ -16,31 +15,69 @@ import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { normalize } from '../src/lib/text.mjs';
 
 const racine = new URL('../../', import.meta.url);
-// L'export du doc se lit par dossierDesExports() : sources/raw, ou MAVERICK_SOURCES_RAW (l'archive restaurée, lot 12, R296). Leur retrait avec les exports attend
-// la réponse du propriétaire (reco (e)).
-const texte = readFileSync(join(dossierDesExports(fileURLToPath(racine)), 'bestiaire-2-0.txt'), 'utf8');
+// L'export du doc se lit par dossierDesExportsDonne() : MAVERICK_SOURCES_RAW (l'archive restaurée, lot 12, R296 ; la CI et la passe C de l'essai mécanique la posent).
+const texte = readFileSync(join(dossierDesExportsDonne(), 'bestiaire-2-0.txt'), 'utf8');
 const b = extraireBestiaire(texte);
 const cartes = b.especes.flatMap((e) => e.cartes);
 const db = ouvrirBase({ sansExemples: false });
+// monstre_butin_tranche (migration 0150) : l'extracteur l'écrit, une ligne par rang, avant le butin qui la cite
 const TABLES_MONSTRES = ['monstre_regle', 'monstre_echelle', 'monstre_butin_objet', 'monstre_groupe', 'monstre_capacite_commune', 'monstre_espece', 'monstre_espece_lieu',
-  'monstre_espece_bloc', 'monstre_butin', 'monstre', 'monstre_rubrique', 'monstre_caracteristique', 'monstre_attaque', 'monstre_capacite', 'monstre_capacite_valeur', 'monstre_defense'];
+  'monstre_espece_bloc', 'monstre_butin_tranche', 'monstre_butin', 'monstre', 'monstre_rubrique', 'monstre_caracteristique', 'monstre_attaque', 'monstre_capacite', 'monstre_capacite_valeur', 'monstre_defense',
+  // monstre_type (migration 0170, D8) : vocabulaire des types d'espèce, écrit par l'extracteur avant les espèces qui le citent
+  'monstre_type'];
+// alignement (migration 0170, D8) : vocabulaire des alignements d'espèce, écrit lui aussi par l'extracteur ; hors du préfixe monstre%
+const VOCABULAIRES_HORS_SECTION = ['alignement', 'lieu'];  // lieu : migration 0171, D7
 // monstre_attaque_type (migration 0130, R299) : alimentée par un lot de changements du site de dev, jamais par l'extracteur ; elle n'est donc ni rejouée ni
 // comparée ici, et la liste des tables de la section 8 bis la met à part
 const TABLES_DU_SITE = ['monstre_attaque_type'];
 const registre = lireRegistre();
+
+// Les cibles d'une défense (monstre_defense.cible_cle, migration 0173, R406) sont gardées par des déclencheurs vers les altérations d'état, les types de dégâts et
+// les cibles génériques, que l'extracteur n'écrit pas : la base en mémoire les reçoit de la base avant le rejeu, et chaque clé extraite doit s'y retrouver.
+function copierLesCiblesDeDefense(memoire) {
+  for (const t of ['etat', 'type_degats', 'cible_defense_generique']) {
+    const lignes = db.prepare(`SELECT * FROM ${t}`).all();
+    if (!lignes.length) continue;
+    const colonnes = Object.keys(lignes[0]);
+    const inserer = memoire.prepare(`INSERT INTO ${t} (${colonnes.join(', ')}) VALUES (${colonnes.map(() => '?').join(', ')})`);
+    for (const l of lignes) inserer.run(...colonnes.map((c) => l[c]));
+  }
+}
 
 test('l’extraction rejouée sur l’export du doc redonne exactement les tables des monstres de la base, telles que l’import les a laissées', () => {
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'monstre%' ORDER BY name").all().map((r) => r.name);
   assert.deepEqual(tables, [...TABLES_MONSTRES, ...TABLES_DU_SITE].sort(), 'les tables de la section 8 bis');
   const memoire = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
   memoire.exec(readFileSync(new URL('data/schema.sql', racine), 'utf8'));
+  copierLesCiblesDeDefense(memoire);
   memoire.exec(lignesSql(b).join('\n'));
   const historique = historiqueSite(db);
-  for (const t of TABLES_MONSTRES) {
+  for (const t of [...TABLES_MONSTRES, ...VOCABULAIRES_HORS_SECTION]) {
     const pk = db.prepare(`SELECT name FROM pragma_table_info('${t}') WHERE pk > 0 ORDER BY pk`).all().map((r) => r.name);
     const cle = (l) => JSON.stringify(pk.map((c) => l[c]));
     const trier = (lignes) => lignes.map((l) => ({ ...l })).sort((x, y) => (cle(x) < cle(y) ? -1 : cle(x) > cle(y) ? 1 : 0));
     assert.deepEqual(trier(historique.lignesDImport(t)), trier(memoire.prepare(`SELECT * FROM ${t}`).all()), t);
+  }
+});
+
+test('R377 : le type, l’alignement, « varie selon l’échelle » et l’échelle sont écrits sur l’espèce, jamais sur la carte ; une espèce sans carte les garde à NULL', () => {
+  const memoire = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
+  memoire.exec(readFileSync(new URL('data/schema.sql', racine), 'utf8'));
+  copierLesCiblesDeDefense(memoire);
+  memoire.exec(lignesSql(b).join('\n'));
+  const colonnes = memoire.prepare("SELECT name FROM pragma_table_info('monstre')").all().map((c) => c.name);
+  for (const c of ['echelle_brut', 'ep_min', 'ep_max', 'type_brut', 'alignement_brut', 'variable']) assert.ok(!colonnes.includes(c), `monstre.${c}`);
+  for (const e of b.especes) {
+    // l'écriture d'origine du type et de l'alignement (migration 0170) : celle de l'espèce si elle diffère, sinon le nom du vocabulaire
+    const ligne = memoire.prepare(`SELECT e.variable, coalesce(e.type_ecriture, t.nom) AS type_brut, coalesce(e.alignement_ecriture, a.nom) AS alignement_brut
+      FROM monstre_espece e LEFT JOIN monstre_type t ON t.id = e.type_id LEFT JOIN alignement a ON a.id = e.alignement_id WHERE e.id = ?`).get(e.id);
+    if (!e.cartes.length) {
+      assert.deepEqual([ligne.type_brut, ligne.alignement_brut, ligne.variable], [null, null, null], `${e.id} : sans carte, rien n'est déduit`);
+      continue;
+    }
+    // les cartes d'une espèce s'accordent (l'extracteur s'arrête sinon) ; l'espèce porte ce qu'elles écrivent
+    for (const c of e.cartes) assert.deepEqual([c.type_brut, c.alignement_brut, c.variable], [ligne.type_brut, ligne.alignement_brut, ligne.variable], c.id);
+    assert.ok(ligne.variable === 0 || ligne.variable === 1, e.id);
   }
 });
 

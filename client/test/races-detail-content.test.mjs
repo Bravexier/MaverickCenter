@@ -33,8 +33,8 @@ const races = toutes.filter((r) => !creee(r) && !deLa0120(r)).map((r) => {
   return { ...r, body: historique.valeurDImport('page', { id }, 'corps_md'), data: { ...r.data, ...JSON.parse(historique.valeurDImport('page', { id }, 'donnees') ?? '{}') } };
 });
 const race = (slug) => races.find((r) => r.slug === slug);
-const onglet = (slug) => db.prepare('SELECT * FROM race_onglet WHERE race_id = ?').get(`races/${slug}`);
-const ongletDImport = (slug, colonne) => historique.valeurDImport('race_onglet', { race_id: `races/${slug}` }, colonne);
+const onglet = (slug) => db.prepare('SELECT * FROM race WHERE id = ?').get(`races/${slug}`);
+const ongletDImport = (slug, colonne) => historique.valeurDImport('race', { id: `races/${slug}` }, colonne);
 /** Texte échappé comme l'importeur des races (tools/sheets/races.py#md_text, repris par lib/corps-races.mjs). */
 const texteDeRace = (texte) => mdTexte(texte).join('\n');
 const titles = (body) => [...body.matchAll(/^## (.+?)\s*$/gm)].map((m) => m[1]);
@@ -87,7 +87,7 @@ test('les valeurs de départ sont celles de l’onglet (Santé, Chakra, Barrièr
 });
 
 test('Avantage(s), Inconvénient(s), don de base et capacité Mode Hyper sont ceux de l’onglet', () => {
-  // aujourd'hui : chaque page redit les tables de l'onglet de sa race (race_onglet, mode_hyper_effet version onglet_race), texte échappé comme l'importeur
+  // aujourd'hui : chaque page redit les tables de l'onglet de sa race (race, mode_hyper_effet version onglet_race), texte échappé comme l'importeur
   const modeHyper = db.prepare("SELECT nom, effet FROM mode_hyper_effet WHERE version = 'onglet_race' AND race_id = ? ORDER BY rang");
   for (const r of toutes) {
     const o = onglet(r.slug);
