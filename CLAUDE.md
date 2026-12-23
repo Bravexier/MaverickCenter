@@ -76,6 +76,7 @@ Deux agents transverses, en lecture seule, servent les chefs et la session princ
   - `site-html` et les tests du site construit vérifient le code ; le site servi est celui de l'atelier.
   - **Pas de texte figé** : un test porte sur le fonctionnement, les formules et les règles, jamais sur un texte modifiable sur le site de dev.
   - **Un seul passage par lot**, en fin de lot : `npm run test:cible`, réduit au-delà de 100 fichiers choisis (skill `choisir-les-tests`), et les contrôles, par `tech-qualite`, ou par celui qui mène un circuit direct ou court. Les auteurs ne lancent que le test qu'ils écrivent ; après une correction, seulement les tests en échec et ceux de son diff ; après un rebase, le recouvrement.
+  - `npm run test:navigateur` : la fiche dans un vrai navigateur, à part de la suite (`docs/depot.md`, « La fiche dans un vrai navigateur »).
   - La CI lance la suite entière. Jamais un test sauté pour obtenir du vert. Elle lit l'extrait du site de dev (secrets de la CI), obligatoire.
 
 ## Git

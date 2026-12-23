@@ -65,6 +65,16 @@ test('le job site : mêmes conditions, même installation et même contenu que l
   assert.equal(jobs.site.strategy, undefined);
 });
 
+test('le job navigateur (essai) : même installation et même contenu que le job site, aucun autre secret, hors du check requis', () => {
+  const { navigateur } = jobs;
+  const contenu = navigateur.steps.findIndex((s) => s.id === 'contenu');
+  assert.deepEqual(navigateur.steps.slice(0, contenu + 1), jobs.site.steps.slice(0, jobs.site.steps.findIndex((s) => s.id === 'contenu') + 1));
+  assert.deepEqual(navigateur.steps.slice(contenu + 1), ['npm run build', 'npm ci --prefix test/navigateur', 'npm run test:navigateur'].map((run) => ({ run })));
+  for (const cle of ['needs', 'runs-on', 'defaults']) assert.deepEqual(navigateur[cle], jobs.site[cle], cle);
+  assert.ok(navigateur['timeout-minutes'] > 0, 'job borné');
+  assert.ok(!CHECKS_REQUIS.includes('navigateur') && !jobs.client.needs.includes('navigateur'), 'un essai ne bloque aucune fusion');
+});
+
 test('le check requis client : un job au nom fixe (ni matrice ni name), jamais sauté, vert seulement si tests et site le sont', () => {
   const { client } = jobs;
   assert.ok(CHECKS_REQUIS.includes('client'));
