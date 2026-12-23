@@ -48,6 +48,17 @@ test('page du Codex, mot-clé ancré, bloc de description à sa place et événe
   assert.deepEqual(etat(), avant);
 });
 
+test('annulation : une page retouchée sur le site reste, avec son mot-clé (le site prime, R291)', async () => {
+  const depose = await deposer(() => db, lot(), { enArrierePlan: false, dossier: join(racine, 'essais'), controle: { ouvertHorsEdition: true } });
+  assert.equal((await appliquer(db, depose.id, {})).etat, 'applique');
+  db.prepare("UPDATE page SET corps_md = 'Texte réécrit sur le site.' WHERE id = ?").run(page.id);
+  await annuler(db, depose.id, {});
+  const restee = un('SELECT corps_md, mot_cle_id FROM page WHERE id = ?', page.id);
+  assert.equal(restee?.corps_md, 'Texte réécrit sur le site.');
+  assert.ok(un('SELECT 1 AS x FROM mot_cle WHERE id = ?', restee.mot_cle_id), 'son mot-clé reste');
+  assert.ok(un('SELECT 1 AS x FROM evenement WHERE id = ?', parti), 'le reste du lot est annulé');
+});
+
 test('strict : une autre colonne, ou une autre origine, est refusée ; les autres tables créées par le service restent refusées', () => {
   const inserer = (table, apres) => traduire({ table, cle: {}, operation: 'inserer', apres });
   assert.match(inserer('page', { ...page, definition: 'x' }).refus, /« definition »/);

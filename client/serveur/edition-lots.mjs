@@ -1016,10 +1016,9 @@ function operationsDeLAnnulation(db, net, jugement, nets = []) {
   }
   // une page du Codex que le lot avait créée repart par la suppression d'une page, pas par celle d'une page des Règles ; son mot-clé, remis avant elle (l'ordre
   // inverse du journal), ne part pas seul (la page l'ancre) : il l'emporte, et la ligne de la page est alors déjà remise
-  const duCodex = (n) => n.genre === 'inserer' && n.table === 'page' && String(n.cle.id).startsWith('lore/');
-  const ancree = net.genre === 'inserer' && net.table === 'mot_cle' ? nets.find((n) => duCodex(n) && n.fin?.mot_cle_id === net.cle.id) : null;
+  const ancree = net.genre === 'inserer' && net.table === 'mot_cle' ? nets.find((n) => estUnePageDuCodexCreee(n) && n.fin?.mot_cle_id === net.cle.id) : null;
   if (ancree) return { ops: [{ op: 'retirer_page_du_codex', id: ancree.cle.id, mot_cle_id: net.cle.id }] };
-  if (duCodex(net)) return { ops: [{ op: 'retirer_page_du_codex', id: net.cle.id }] };
+  if (estUnePageDuCodexCreee(net)) return { ops: [{ op: 'retirer_page_du_codex', id: net.cle.id }] };
   if (net.genre === 'inserer') return traduire({ table: net.table, cle: net.cle, operation: 'supprimer' });
   const { colonnes } = structure(db, net.table);
   const valeurs = sous(net.origine, Object.keys(net.origine).filter((c) => colonnes.includes(c)));
@@ -1364,6 +1363,9 @@ const estUneAncre = (n) => n.genre === 'modifier' && TABLES_ANCRABLES.includes(n
 /** Une ligne de l'effet net : un élément ancré que le lot a retiré, son mot-clé parti avec lui ou gardé par un autre (R289). */
 const estUnElementAncreRetire = (n) => n.genre === 'supprimer' && TABLES_ANCRABLES.includes(n.table) && n.origine?.mot_cle_id != null;
 
+/** Une ligne de l'effet net : une page du Codex que le lot a créée. */
+const estUnePageDuCodexCreee = (n) => n.genre === 'inserer' && n.table === 'page' && String(n.cle.id).startsWith('lore/');
+
 /** Les mots-clés que le lot a créés ET ancrés : leur clé suit la règle des clés, qu'un homonyme parti change sans que le site y ait touché. */
 function motsClesCreesEtAncres(nets) {
   const crees = new Set(nets.filter((n) => n.table === 'mot_cle' && n.genre === 'inserer').map((n) => n.cle.id));
@@ -1503,6 +1505,16 @@ function lignesEmportees(nets, lot, db) {
     if (motCle?.genre === 'supprimer') grouper([...elements, ...nets.filter((n) => tientAuMotCle(n, k) || (n.table === 'mot_cle_synonyme' && n.origine?.mot_cle_id === k))]);
     else if (repere) grouper([...elements, repere]);
     else if (motCle?.genre === 'modifier' && Object.hasOwn(motCle.brut?.fin ?? motCle.fin, 'url') && (motCle.brut?.fin ?? motCle.fin).url === null) grouper([...elements, motCle]);
+  }
+  // une page du Codex créée par le lot (R465) : elle, ses étiquettes, ses sources et son mot-clé partent ensemble, ou restent ensemble quand le site a retouché
+  // l'une d'elles (le site prime : retirer_page_du_codex emporte la page avec son mot-clé)
+  for (const page of nets.filter(estUnePageDuCodexCreee)) {
+    const siennes = nets.filter((n) => ['page_tag', 'page_source', 'alias'].includes(n.table) && n.genre === 'inserer' && n.fin?.page_id === page.cle.id);
+    const sources = new Set(siennes.filter((n) => n.table === 'page_source').map((n) => n.fin.source_id));
+    const k = page.fin?.mot_cle_id;
+    const lignes = [page, ...siennes, ...nets.filter((n) => (n.table === 'source' && n.genre === 'inserer' && sources.has(n.cle.id)) || (k != null && tientAuMotCle(n, k)))];
+    const rangs = new Set(lignes.flatMap((n) => groupes.get(n.rang) ?? [n.rang]));
+    grouper([...rangs].map((r) => ({ rang: r })));
   }
   // les pages de notion, puis les adresses en dernier : un groupe qui recoupe un groupe déjà fait l'absorbe (la ligne de la page peut être l'ancre d'un mot-clé
   // créé, ou la page de notion de ce mot-clé)
