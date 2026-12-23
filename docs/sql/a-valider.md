@@ -572,7 +572,7 @@ Questions de règles restées après le report du 2026-12-23 :
 | N8-3 | Malus de fabrication : (a) en points (50 % → 10 %) ; (b) en proportion (50 % → 30 %) | Rien n'est calculé |
 | N8-4 | Porte-étendard (aucune ligne de bouclier) : (a) pas de bouclier ; (b) bouclier permis (préciser la classe) | Rien n'est bloqué |
 | N8-5 | Cas limites, à ne pas poser seuls : la même magie deux fois pour une créature invoquée (Terre et Terre) ; l'AM de la seconde classe magique à son niveau 0 ; un bouclier au-dessus du maximum de la classe ; « Évravonie » ou « Evravonie » | Magie comptée une fois ; AM comptée ; bouclier non signalé ; les deux écritures restent |
-| N8-6 | Bestiaire original (lu le 2026-12-23) : 11 créatures absentes du site (Aventurier de fer, Éléphant, Gargouille, Goule, Nain rouge, Noctèbre, Squamique, Squelrail, Temposs, Verros, Wendigo) et 20 fiches modifiées depuis l'import : les reprendre avant ou après la V0.9 ? | Rien n'est repris |
+| ~~N8-6~~ | Bestiaire original (lu le 2026-12-23) : 11 créatures absentes du site (Aventurier de fer, Éléphant, Gargouille, Goule, Nain rouge, Noctèbre, Squamique, Squelrail, Temposs, Verros, Wendigo) et 20 fiches modifiées depuis l'import : les reprendre avant ou après la V0.9 ? **Décidé** (propriétaire, 2026-12-23 : « Bestiaire après la V0.9 ») | Rien n'est repris ; à faire après la V0.9 |
 
 ### Questions encore ouvertes
 
