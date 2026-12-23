@@ -213,7 +213,7 @@ export const provenance = (instant) => `Site de dev › édition du ${instant.sl
  * Famille (page.origine) d'une page créée depuis le site, par type : celle des pages du même type (une race comme les races importées…). La provenance
  * « Site de dev › … » de sa première source la rattache à la même famille dans tools/db/pages_md.py#origine_migration (FAMILLE_DES_PAGES_DU_SITE).
  */
-export const FAMILLE_DES_PAGES_DU_SITE = { metiers: 'docs', races: 'races', classes: 'classes', capacites: 'classes', guide: 'docs' };
+export const FAMILLE_DES_PAGES_DU_SITE = { metiers: 'docs', races: 'races', classes: 'classes', capacites: 'classes', guide: 'docs', lore: 'docs' };
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 // Outils communs aux dérivations
@@ -4336,6 +4336,20 @@ function valeursDeLArme(db, table, valeurs, typeId) {
   return type && type.de === valeurs.de ? { ...valeurs, de: null } : valeurs;
 }
 
+/**
+ * Une page du Codex créée par un lot (R464, R465) : la création du service (`creerPage` : id, clé, adresse, source), le texte contrôlé comme une modification
+ * (ni HTML brut ni lien non sûr). Son mot-clé vient du même lot (`ancrer_nouveau` : la rubrique « lore » n'a pas de type de mot-clé à elle).
+ */
+function creerUnePageDuCodex(ctx, { id, titre, resume, corps }) {
+  const slug = String(id).slice('lore/'.length);
+  if (!String(id).startsWith('lore/') || slug !== normalize(slug)) throw refus(`${id} : une page du Codex s’écrit « lore/<nom sans accent ni majuscule> »`);
+  if (typeof titre !== 'string' || !titre || typeof corps !== 'string' || !corps) throw refus(`${id} : « titre » et « corps_md » sont obligatoires`);
+  const ajoutes = fragmentsAjoutes('', corps);
+  if (ajoutes.length) throw refus(`${id} : ${messageDeRefus(ajoutes)}`);
+  creerPage(ctx, { type: 'lore', slug, titre, resume, corps });
+  return `Page du Codex créée : ${titre}`;
+}
+
 const OPERATIONS_DU_LOT = {
   ecrire_modifier(ctx, op) {
     const avant = lireLigne(ctx.db, op.table, op.cle);
@@ -4405,6 +4419,10 @@ const OPERATIONS_DU_LOT = {
   },
   // un don créé à la place que le lot donne (R345) : serveur/edition-lots.mjs#traduire
   creer_don_place: (ctx, op) => creerUnDonPlace(ctx, op),
+  creer_page_du_codex: (ctx, op) => creerUnePageDuCodex(ctx, op),
+  // l'annulation d'une page du Codex créée par un lot : sa suppression avec le mot-clé que ce lot lui a donné
+  retirer_page_du_codex: (ctx, op) => { supprimerPage(ctx, op.id, { motCle: op.mot_cle_id ?? null }); return `Page du Codex retirée : ${op.id}`; },
+  creer_description_placee: (ctx, op) => CHRONOLOGIE.creerDescriptionPlacee(ctx, op.valeurs),
   /**
    * N'écrit rien : refuse (409) si la ligne que le service vient de créer n'est pas celle que le lot décrit (un identifiant, une clé recalculée ou une valeur
    * que le service ne retient pas telle quelle). Suit une création par le service dans une opération du lot : le lot dit ce qu'il attend, le service l'écrit.

@@ -18,7 +18,7 @@
 //
 // Les écritures passent par le service d'édition dès que la table lui est connue (risque du lot 6 : une écriture générique contourne les contrôles de
 // chaque domaine) : voir `traduire`. Le service ne crée pas une ligne d'une table qu'il crée lui-même (identifiant tiré du nom, page, clés recalculées) :
-// l'insertion y est refusée, sauf le mot-clé, la page de notion, la catégorie et le DON (R345 : `creer_don_place`, à la place exacte que le lot donne ; le lot vérifie l'identifiant que le service tire du nom). Une colonne qu'il ne sait pas écrire sur une table connue passe par le journal (voie générique), jugée par l'essai.
+// l'insertion y est refusée, sauf le mot-clé, la page de notion, la page du Codex et le bloc de description de la chronologie (R464, R465), la catégorie et le DON (R345 : `creer_don_place`, à la place exacte que le lot donne ; le lot vérifie l'identifiant que le service tire du nom). Une colonne qu'il ne sait pas écrire sur une table connue passe par le journal (voie générique), jugée par l'essai.
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -282,7 +282,8 @@ const sous = (valeurs, colonnes) => Object.fromEntries(colonnes.map((c) => [c, v
  *     R42…) ; une entité sans suppression (familles d'armes, R159) est refusée, jamais supprimée en douce ; une table sans entité : voie générique ;
  *   - « inserer » : un mot-clé se crée par le service (`traduireLaCreationDUnMotCle` : id suivant, clé, puis vérification que la ligne créée est celle du
  *     lot) ; une page de notion aussi (`ancrage: { notion: true }`, `traduireLaPageDeNotion` : la page d'un mot-clé existant ou créé plus haut dans le lot,
- *     docs/chantier-pages-de-notion.md, §3) ; un don aussi (`traduireLaCreationDUnDon` : `creer_don_place`, la place exacte du lot, puis `verifier_ligne`, R345) ; refusée sur les autres tables que le service crée lui-même (son identifiant, sa page, ses clés recalculées ne
+ *     docs/chantier-pages-de-notion.md, §3) ; un don aussi (`traduireLaCreationDUnDon` : `creer_don_place`, la place exacte du lot, puis `verifier_ligne`, R345) ; une page du Codex et un bloc de
+ *     description de la chronologie aussi (`traduireLaCreationDUnePageDuCodex`, `traduireLaCreationDUneDescription` : R464, R465) ; refusée sur les autres tables que le service crée lui-même (son identifiant, sa page, ses clés recalculées ne
  *     se donnent pas d'un bloc) ; voie générique sinon.
  * L'ancrage des mots-clés (décision R309, serveur/edition-ancrage.mjs) : une création ancrée (`ancrage`) passe par `ancrer_nouveau`, un alignement par
  * `aligner_mot_cle`, chacun suivi de `verifier_ligne` ; le `mot_cle_id` d'une page, d'un sort ou d'un type de sort par `ancrer_element` ; une catégorie se crée par le service.
@@ -328,6 +329,8 @@ export function traduire(o, contexte = {}) {
     if (o.table === 'page' && o.ancrage?.notion === true) return traduireLaPageDeNotion(o);
     if (o.table === 'capacite') return traduireLaCreationDUnDon(o);
     if (o.table === 'regles_onglet') return traduireLaCreationDUnOnglet(o);
+    if (o.table === 'evenement_extrait') return traduireLaCreationDUneDescription(o);
+    if (o.table === 'page' && o.apres.type === 'lore') return traduireLaCreationDUnePageDuCodex(o);
     return { refus: `« ${nomDeTable(o.table) ?? o.table} » : le service d’édition crée lui-même cette ligne (identifiant tiré du nom, page, clés recalculées) : un lot ne l’insère pas, elle se crée par le service` };
   }
   return { ops: [{ op: 'ecrire_inserer', table: o.table, valeurs: o.apres }] };
@@ -401,6 +404,44 @@ function traduireLaPageDeNotion(o) {
   return { ops: [
     { op: 'creer_page_de_notion', id, titre, mot_cle_id },
     { op: 'verifier_ligne', table: 'page', cle: { id }, attendu: { id, titre, resume: null, corps_md: CORPS_D_UNE_PAGE_DE_NOTION, mot_cle_id } },
+  ] };
+}
+
+/** Les colonnes d'une page du Codex qu'un lot décrit à sa création (R465) ; les quatre dernières n'ont pas de valeur à sa naissance. */
+const COLONNES_D_UNE_PAGE_DU_CODEX_CREEE = Object.freeze(['id', 'type', 'slug', 'titre', 'titre_cle', 'resume', 'corps_md', 'statut', 'origine', 'source_ref']);
+const COLONNES_D_UNE_PAGE_NEE_VIDES = Object.freeze(['mot_cle_id', 'slug_adresse', 'definition', 'couleur', 'icone']);
+
+/**
+ * L'insertion d'une page du Codex par le lot (R465) : le service la crée (`creer_page_du_codex` : `creerPage`), le lot vérifie la ligne créée, puis sa
+ * `source_ref` passe par la voie qui l'écrit. Une autre colonne, une valeur dans une colonne vide à la naissance, ou une `origine` autre que « docs » : refus.
+ */
+function traduireLaCreationDUnePageDuCodex(o) {
+  const a = o.apres;
+  const inconnues = Object.keys(a).filter((c) => !COLONNES_D_UNE_PAGE_DU_CODEX_CREEE.includes(c) && !(COLONNES_D_UNE_PAGE_NEE_VIDES.includes(c) && a[c] === null));
+  if (inconnues.length) return { refus: `« Page » : le service d’édition ne crée pas une page du Codex avec ${inconnues.map((c) => `« ${c} »`).join(', ')}` };
+  if (a.origine !== undefined && a.origine !== 'docs') return { refus: '« Page » : « origine » vaut « docs »' };
+  const cle = { id: a.id };
+  const attendu = sous(a, Object.keys(a).filter((c) => c !== 'source_ref' && c !== 'origine' && !COLONNES_D_UNE_PAGE_NEE_VIDES.includes(c)));
+  const ops = [
+    { op: 'creer_page_du_codex', id: a.id, titre: a.titre, resume: a.resume ?? null, corps: a.corps_md },
+    { op: 'verifier_ligne', table: 'page', cle, attendu },
+  ];
+  if (a.source_ref) ops.push({ op: 'ecrire_modifier', table: 'page', cle, valeurs: { source_ref: a.source_ref } });
+  return { ops };
+}
+
+/** Les colonnes d'un bloc de description de la chronologie qu'un lot décrit à sa création (R464). */
+const COLONNES_D_UNE_DESCRIPTION_CREEE = Object.freeze(['evenement_id', 'rang', 'page_id', 'section', 'texte', 'date_brut', 'origine', 'source_ref']);
+
+/** L'insertion d'un bloc de description par le lot (R464, R465) : le service le crée à la place que le lot donne (`creer_description_placee`), le lot vérifie la ligne créée. */
+function traduireLaCreationDUneDescription(o) {
+  const a = o.apres;
+  const inconnues = Object.keys(a).filter((c) => !COLONNES_D_UNE_DESCRIPTION_CREEE.includes(c));
+  if (inconnues.length) return { refus: `« Description » : le service d’édition ne crée pas un bloc avec ${inconnues.map((c) => `« ${c} »`).join(', ')}` };
+  if (a.origine !== undefined && a.origine !== 'chronologie') return { refus: '« Description » : « origine » vaut « chronologie »' };
+  return { ops: [
+    { op: 'creer_description_placee', valeurs: a },
+    { op: 'verifier_ligne', table: 'evenement_extrait', cle: { evenement_id: a.evenement_id, rang: a.rang }, attendu: sous(a, Object.keys(a).filter((c) => c !== 'origine')) },
   ] };
 }
 
@@ -973,6 +1014,12 @@ function operationsDeLAnnulation(db, net, jugement, nets = []) {
     const repere = jugement.remises.includes('mot_cle_id') ? repereDeLAncreRetiree(db, net, nets) : null;
     return repere && traduite.ops ? { ops: [repere, ...traduite.ops] } : traduite;
   }
+  // une page du Codex que le lot avait créée repart par la suppression d'une page, pas par celle d'une page des Règles ; son mot-clé, remis avant elle (l'ordre
+  // inverse du journal), ne part pas seul (la page l'ancre) : il l'emporte, et la ligne de la page est alors déjà remise
+  const duCodex = (n) => n.genre === 'inserer' && n.table === 'page' && String(n.cle.id).startsWith('lore/');
+  const ancree = net.genre === 'inserer' && net.table === 'mot_cle' ? nets.find((n) => duCodex(n) && n.fin?.mot_cle_id === net.cle.id) : null;
+  if (ancree) return { ops: [{ op: 'retirer_page_du_codex', id: ancree.cle.id, mot_cle_id: net.cle.id }] };
+  if (duCodex(net)) return { ops: [{ op: 'retirer_page_du_codex', id: net.cle.id }] };
   if (net.genre === 'inserer') return traduire({ table: net.table, cle: net.cle, operation: 'supprimer' });
   const { colonnes } = structure(db, net.table);
   const valeurs = sous(net.origine, Object.keys(net.origine).filter((c) => colonnes.includes(c)));
