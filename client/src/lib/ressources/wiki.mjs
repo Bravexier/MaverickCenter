@@ -483,6 +483,7 @@ export const RESSOURCES = [
 
 const FICHES = 'servie par /api/personnages/ (serveur/fiches.mjs ; une fiche de joueur selon son propriétaire et sa visibilité, R318) et /api/utilisateurs/ (les comptes, à un Créateur), jamais par /api/v1/ : section 13, ' +
   'vit dans la base vivante du service (db/), vide dans l’extrait, dans TABLES_INTERDITES du journal';
+const GALERIE = 'servie par /api/galerie/ (serveur/galerie.mjs), jamais par /api/v1/ : section 13, vit dans la base vivante du service (db/), vide dans l’extrait, dans TABLES_INTERDITES du journal';
 const JOURNAL = 'journal de l’édition du site de dev (section 14), servi par /api/edition/ : vide dans l’extrait, dans TABLES_INTERDITES du journal';
 
 /**
@@ -524,6 +525,9 @@ export const HORS_RESSOURCE = {
   personnage_action_usage: `Compteurs entamés des actions d’une fiche (usages restants ; une action absente est au maximum ; partie de la fiche, R173) : ${FICHES}.`,
   groupe: `Groupe de jeu (one-shot, campagne) : ${FICHES} ; dépend des comptes, aucun code ne le remplit encore.`,
   groupe_membre: `Membres d’un groupe de jeu et la fiche que chacun y inscrit : ${FICHES}.`,
+  galerie_image: `Image de la galerie : son auteur, qui l’a mise en ligne, floutage, retrait et suppression (R445) : ${GALERIE}.`,
+  galerie_lien: `Liens du tag d’une image de la galerie, dans l’ordre d’affichage : ${GALERIE}.`,
+  galerie_fichier: `L’image et la vignette d’une illustration de la galerie : ${GALERIE}.`,
   modification_lot: `Un enregistrement fait depuis une page du site de dev (lot atomique) : ${JOURNAL}.`,
   modification: `Une ligne de table touchée par un lot, avec ses valeurs avant et après et son état (en attente, intégrée, conflit) : ${JOURNAL}.`,
   lot_de_changements: `Une proposition de lot de changements déposée par une session, essayée à blanc, appliquée ou refusée d'un clic du propriétaire (R274, R275, migration 0128) : ${JOURNAL}.`,

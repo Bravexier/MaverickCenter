@@ -7,7 +7,8 @@
 //  3. une fiche du dev qui n'est ni dans la production ni dans la trace (créée sur le dev) n'est jamais touchée.
 // Rien de tout cela ne demande de migration : la trace est un fichier JSON à côté de la base du dev, hors schéma.
 //
-// Ce que le module ne suppose pas : les tables filles se recensent dans le schéma (clés étrangères vers `personnage` en ON DELETE CASCADE), jamais par une liste ; les colonnes
+// Ce que le module ne suppose pas : les tables filles se recensent dans le schéma (clés étrangères vers `personnage` en ON DELETE CASCADE), jamais par une liste, hors les
+// exceptions de TABLES_HORS_PERIMETRE (la galerie cite aussi la fiche en cascade, mais a sa propre copie : R450) ; les colonnes
 // se copient par leur nom (communes aux deux bases) ; les comptes se retrouvent par l'identifiant Discord (`utilisateur.discord_id`, immuable), jamais par `utilisateur.id`.
 // Aucune interpolation sans vérification : un nom de table ou de colonne vient de sqlite_master / PRAGMA table_info des deux bases.
 import { DatabaseSync } from 'node:sqlite';
@@ -18,8 +19,8 @@ import { COLONNES_DEPLACEES, TABLES_DEPLACEES } from '../src/lib/fiche-format.mj
 
 export const FORMAT_DE_LA_TRACE = 'maverick-synchro-fiches/1';
 export const FORMAT_DU_RAPPORT = 'maverick-synchro-fiches-rapport/1';
-/** Tables qui citent `personnage` sans en être une partie : hors du périmètre (une fiche n'en dépend pas ; la synchro n'écrit pas dans les groupes de jeu). */
-export const TABLES_HORS_PERIMETRE = Object.freeze(['groupe_membre']);
+/** Tables qui citent `personnage` sans en être une partie : hors du périmètre (la synchro n'écrit ni dans les groupes de jeu ni dans la galerie, qui a sa propre copie : R450). */
+export const TABLES_HORS_PERIMETRE = Object.freeze(['galerie_image', 'groupe_membre']);
 /** Niveau d'un compte créé par la synchro : le moindre ; la connexion Discord du compte le recalcule (R310), et le niveau d'un compte existant n'est jamais touché. */
 export const NIVEAU_D_UN_COMPTE_CREE = 'observateur';
 /** Nombre de sauvegardes de la base du dev gardées avant synchro. */
@@ -38,7 +39,7 @@ const clesEtrangeres = (db, table) => db.prepare(`PRAGMA foreign_key_list(${q(ta
  * Recense, dans le schéma de `db`, les tables qui citent `personnage` :
  *  - filles : clé étrangère simple vers personnage en ON DELETE CASCADE (une partie de la fiche : elle se remplace avec elle), avec les colonnes qui citent `utilisateur`
  *    (à remapper : personnage_partage…) ;
- *  - horsPerimetre : les autres (groupe_membre : ON DELETE SET NULL) ;
+ *  - horsPerimetre : les autres (groupe_membre : ON DELETE SET NULL) et celles de TABLES_HORS_PERIMETRE (galerie_image) ;
  *    Une table qui cite une fille par une clé étrangère composée en ON DELETE CASCADE dont une colonne est la colonne `personnage_id` de la fille (personnage_sort_prepare,
  *    migration 0183 : (personnage_id, sort_id) → personnage_sort) en est une aussi : `parent` dit la fille citée, la table se copie après elle ;
  *  - petitesFilles : les autres tables qui citent une fille (non couvertes : un test échoue si une apparaît).
@@ -51,7 +52,7 @@ export function recenserLesTables(db) {
     const versPersonnage = cles.filter((c) => c.table === 'personnage');
     if (versPersonnage.length === 0) continue;
     const simple = versPersonnage.length === 1 && cles.filter((c) => c.id === versPersonnage[0].id).length === 1;
-    if (simple && versPersonnage[0].on_delete === 'CASCADE') {
+    if (simple && versPersonnage[0].on_delete === 'CASCADE' && !TABLES_HORS_PERIMETRE.includes(table)) {
       const utilisateurs = cles.filter((c) => c.table === 'utilisateur').map((c) => c.from);
       filles.push({ table, colonne: versPersonnage[0].from, utilisateurs });
     } else {

@@ -63,7 +63,7 @@ Le propriétaire n'aime pas que la donnée des magies « soit un script » : la 
 Limite assumée : un identifiant contient un nom (slug). Renommer dans la source change l'identifiant. Cas réel : la correction « Chasseur prime » → « Chasseur de primes »
 (PR n° 9) a renommé `capacites/mercenaire-chasseur-prime` en `capacites/mercenaire-chasseur-de-primes`. D'où la garde `db:ids` (§10.2).
 
-**Types.** `TEXT`, `INTEGER`, `REAL` (STRICT). Booléen = `INTEGER` 0/1 avec CHECK. Énumération = `CHECK ... IN (...)` (164 listes sur environ 560 contraintes CHECK ; vocabulaires partagés ci-dessous).
+**Types.** `TEXT`, `INTEGER`, `REAL` (STRICT) ; `BLOB` pour `galerie_fichier` seulement (l'image et sa vignette, migration 0194). Booléen = `INTEGER` 0/1 avec CHECK. Énumération = `CHECK ... IN (...)` (164 listes sur environ 560 contraintes CHECK ; vocabulaires partagés ci-dessous).
 JSON seulement pour une structure irrégulière : `creature_capacite.donnees`, `source.onglets` (`page.donnees` retirée par la migration 0160 : le frontmatter se recalcule des tables) (`json_valid` en CHECK). Le Markdown de la page est conservé tel quel dans `page.corps_md`.
 
 **Vocabulaires unifiés entre domaines** (un seul mot pour une même idée) :
@@ -398,6 +398,7 @@ place) et `version_du_site` (X.Y.Z, facultative). La base du dépôt ne « reço
 | --- | ---: | --- |
 | `STRICT`, `WITHOUT ROWID` | 133 / 49 | retirer les mots-clés (PostgreSQL type déjà strictement) |
 | `GLOB` dans des `CHECK` | 20 | `~` (expression rationnelle) |
+| `BLOB` (`galerie_fichier`) | 2 | `bytea` |
 | `json_valid(...)`, `json_type(...)` | 3 / 2 | colonne `jsonb`, `jsonb_typeof` |
 | `json_extract(col, '$.cle')` | hors schéma : requêtes du service et du site (`json_extract(cle, '$.rang')`, `'$.id'` sur `modification` et `historique_modification`) | `(cle::jsonb->>'rang')::int` (`->>` rend du texte : convertir quand la valeur est un nombre) |
 | `instr(...)` | 3 | `position(... in ...)` |

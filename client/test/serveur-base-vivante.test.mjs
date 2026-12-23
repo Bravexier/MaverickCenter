@@ -60,7 +60,7 @@ function valeur(f, sql, ...params) {
 const UN_METIER = valeur(REGLES, 'SELECT id FROM metier ORDER BY id LIMIT 1').id;
 const UN_SORT_DE_FEU = valeur(REGLES, "SELECT id FROM sort WHERE magie_id = 'magies/magie-du-feu' ORDER BY id LIMIT 1").id;
 
-/** Un utilisateur MJ, un prétiré complet (classe, caractéristique, sort, sac), la fiche d'un joueur inscrite dans un groupe. */
+/** Un utilisateur MJ, un prétiré complet (classe, caractéristique, sort, sac), la fiche d'un joueur inscrite dans un groupe, une illustration de la galerie. */
 function remplir(chemin) {
   const db = new DatabaseSync(chemin);
   db.exec('PRAGMA foreign_keys = ON');
@@ -78,6 +78,11 @@ function remplir(chemin) {
   inserer('personnage_objet', { personnage_id: 'p1', lieu: 'sac', rang: 1, nom: 'Corde', quantite: 2 });
   inserer('groupe', { id: 'g1', nom: 'La campagne', nature: 'campagne', cree_le: INSTANT });
   inserer('groupe_membre', { groupe_id: 'g1', utilisateur_id: 'u1', role: 'joueur', personnage_id: 'p2', rejoint_le: INSTANT });
+  // la galerie (R445) : une illustration, son fichier et un lien ; la bascule garde les octets tels quels
+  const illustration = 'illustration:0123456789abcdef';
+  inserer('galerie_image', { id: illustration, source: 'illustration', empreinte: '0123456789abcdef', genre: 'artiste', modifiee_le: INSTANT, mise_en_ligne_par: 'u1', mise_en_ligne_le: INSTANT });
+  inserer('galerie_lien', { image_id: illustration, rang: 1, url: 'https://exemple.test/x' });
+  inserer('galerie_fichier', { image_id: illustration, type: 'image/webp', largeur: 2, hauteur: 2, vignette: Buffer.from('vignette'), contenu: Buffer.from('image') });
   db.close();
 }
 /** Toutes les lignes de la section 13, triées : ce qui doit survivre à un changement de règles. */
