@@ -31,6 +31,12 @@
 //   GET  /api/utilisateurs/         { utilisateurs: [{ id, nom_affichage, niveau }] } : les comptes, pour le menu de transfert ; session Créateur seulement (403 sinon, clé comprise)
 //   GET  /api/fiche/regles/         les règles de la page /fiche/ lues dans la base vivante (même document que /fiche/regles.json, fabriqué au build), pour qu'une valeur du moteur modifiée sur le site de dev
 //                                   change le calcul sans reconstruction (R367) ; ETag, 304, no-cache ; la page se replie sur /fiche/regles.json si la route manque
+//   GET  /api/galerie/              { ajouter, images } : les images de la galerie que la session voit (R445, R451, serveur/galerie.mjs) ; `?hasard=<n>` (1 à 12) : n images au hasard pour l'accueil (R455)
+//   GET  /api/galerie/<id>/image/   les octets d'une image (ETag ; `?v=<empreinte>` juste : gardée un an, sauf le portrait d'une fiche) ; 404 à qui ne la voit pas
+//   GET  /api/galerie/<id>/vignette/   la vignette d'une illustration ; mêmes règles que l'image
+//   POST /api/galerie/              { image, vignette, titre, tag, floutee } : une illustration (Créateur, ou clé de dépôt au site de dev, R456) ; { id, tag } : l'auteur d'une image du site sans tag écrit
+//   PUT  /api/galerie/<id>/         { version, tag?, titre?, floutee?, retiree?: false } (R448) → { image } ; 409 si la version est dépassée
+//   DELETE /api/galerie/<id>/       { version } : retire l'image (R449) ; `?totale=1`, et toujours pour une illustration : l'efface → { supprimee }
 //   POST /api/classeur/             { url } → les octets .xlsx d'une feuille Google Sheets partagée par lien (« Importer (en ligne) » de /fiche/ ;
 //                                   serveur/classeur.mjs, la seule route qui sort sur Internet vers une adresse que donne le visiteur ; l'autre sortie
 //                                   de la production est GET /api/tipeee/, à adresse fixe ; le site de dev joint aussi l'API GitHub, routes
@@ -181,13 +187,15 @@ import {
   ErreurFiche, MESSAGE_CREATION_AU_COMPTE, MESSAGE_PRETIRE_AU_CREATEUR, estCreateur as appelantCreateur, appelantDe, controlesDe, copierUnPretire, droitsSurLaFiche, enregistrerFiche, lireFiche, lirePartage, listerFiches, niveauDe, peutRanger, peutSeRattacher, portraitDeFiche, proprietaireDe, reglerLaVisibilite, remplacerLePartage, supprimerFiche, transfererFiche,
 } from './fiches.mjs';
 import { CHAMP_VERSION } from '../src/lib/fiche-format.mjs';
+import { ajouterUneImage, direLAuteur, imageDeLaGalerie, listerLaGalerie, modifierUneImage, retirerUneImage, tirerAuHasard } from './galerie.mjs';
+import { aLaGalerie } from './galerie-tags.mjs';
 import { instant } from './instant.mjs';
 import { traiterApiV1 } from './ressources.mjs';
 import { BALISE, ErreurMetriques } from './metriques.mjs';
 import { ErreurTables, lireTable, listerTables, versionDeLaBase, versionDuContenu } from './debug-tables.mjs';
 import { ErreurClasseur } from './classeur.mjs';
 import { TYPE_XLSX } from '../src/lib/google-sheets.mjs';
-import { etiquetteCorrespond, etiquettesDe, reponseVersionnee, segmentDecode } from './partage.mjs';
+import { ErreurHttp, empreinteCourte, etiquetteCorrespond, etiquettesDe, reponseVersionnee, segmentDecode } from './partage.mjs';
 import { ErreurExtrait } from './extrait.mjs';
 import { reglesDeLaBaseVivante } from './regles-de-la-fiche.mjs';
 import { etatDeLaProduction, retraitsBloquantsPourLaProduction } from './attestation.mjs';
@@ -317,6 +325,7 @@ export function traiter(requete, service) {
   if (ressource === 'tipeee') return traiterTipeee(service, brut, reste, permis);
   if (ressource === 'utilisateurs' && brut === undefined) return traiterComptes(requete, service, permis);
   if (ressource === 'fiche' && brut === 'regles' && !reste.length) return traiterLesReglesDeLaFiche(requete, service, permis);
+  if (ressource === 'galerie') return traiterGalerie(requete, service, brut, reste, permis, params, acces);
   if (ressource !== 'personnages') return erreur(404, 'Adresse inconnue.');
   if (reste.length) {
     if (reste.length !== 1 || brut === undefined) return erreur(404, 'Adresse inconnue.');
@@ -562,6 +571,71 @@ function traiterPortrait(requete, service, brut, permis) {
     const octets = portrait.octets();
     if (!octets) return erreur(404, 'Pas de portrait pour cette fiche.');
     return { statut: 200, corps: null, brut: octets, entetes: { ...cache, 'Content-Type': portrait.type } };
+  });
+}
+
+/**
+ * /api/galerie/… : la galerie des images (serveur/galerie.mjs, qui vérifie chaque droit). Les lectures se font avec la session du cookie ; l'ajout et l'auteur
+ * d'une image du site se font aussi avec la clé de dépôt, au site de dev seul (`acces` est null en production).
+ */
+function traiterGalerie(requete, service, brut, reste, permis, params, acces) {
+  const [quoi] = reste;
+  if (reste.length && (reste.length > 1 || brut === undefined || (quoi !== 'image' && quoi !== 'vignette'))) return erreur(404, 'Adresse inconnue.');
+  const refus = brut === undefined ? permis('GET', 'POST') : quoi ? permis('GET') : permis('PUT', 'DELETE');
+  if (refus) return refus;
+  const id = brut === undefined ? null : idDeFiche(brut);
+  if (brut !== undefined && id === null) return erreur(404, 'Image introuvable.');
+  const { db, refus: indisponible } = baseOuRefus(service, 'La galerie n’est pas disponible pour le moment.');
+  if (indisponible) return indisponible;
+  if (!aLaGalerie(db)) return erreur(503, 'La galerie n’est pas disponible pour le moment.');
+  const entetes = requete.entetes ?? {};
+  const appelant = appelantDeLaRequete(service, entetes);
+  const edition = Boolean(service.edition);
+
+  if (requete.methode === 'GET' && quoi) {
+    const image = imageDeLaGalerie(db, id, appelant, { vignette: quoi === 'vignette' });
+    if (!image) return erreur(404, 'Image introuvable.');
+    // le portrait d'une fiche se revérifie à chaque demande : sa visibilité peut changer
+    const durable = params.get('v') === image.empreinte && image.provenance !== 'personnage';
+    return reponseVersionnee(entetes, image.empreinte, (cache) => {
+      const octets = image.octets();
+      if (!octets) return erreur(404, 'Image introuvable.');
+      return { statut: 200, corps: null, brut: octets, entetes: { ...cache, 'Content-Type': image.type } };
+    }, durable ? 'private, max-age=31536000, immutable' : 'private, no-cache');
+  }
+  if (requete.methode === 'GET') {
+    if (params.has('hasard')) {
+      const n = params.get('hasard');
+      if (!/^\d{1,2}$/.test(n) || Number(n) < 1 || Number(n) > 12) return erreur(400, 'hasard : un nombre entier de 1 à 12 est attendu.');
+      return json(200, tirerAuHasard(db, Number(n)), { 'Cache-Control': 'no-store' });
+    }
+    const texte = JSON.stringify(listerLaGalerie(db, appelant, { edition }));
+    return reponseVersionnee(entetes, empreinteCourte(texte), (cache) => ({ statut: 200, corps: null, brut: texte, entetes: { ...cache, 'Content-Type': 'application/json; charset=utf-8' } }));
+  }
+
+  const { valeur, refus: interdit } = lireEcriture(requete);
+  if (interdit) return interdit;
+  const parCle = Boolean(acces && acces.droit(entetes).cle === 'depot');
+  // ErreurHttp : les refus de la galerie, et celui d'un lot du bestiaire
+  return repondre(ErreurHttp, () => {
+    // le journal ne nomme ni titre, ni artiste, ni joueur
+    const noter = (message) => service.journal?.(`galerie : ${message}`);
+    if (requete.methode === 'POST') {
+      const parId = valeur?.id !== undefined && valeur.image === undefined;
+      const rendu = parId ? direLAuteur(db, valeur, { appelant, parCle, edition }) : ajouterUneImage(db, valeur, { appelant, parCle });
+      if (!rendu.deja) noter(parId ? 'tag changé' : 'image ajoutée');
+      return json(rendu.deja ? 200 : 201, rendu.deja ? rendu : { image: rendu.image });
+    }
+    if (requete.methode === 'PUT') {
+      // on note ce qui a changé, pas ce que la requête a envoyé
+      const { tagEcrit, moderee, ...rendu } = modifierUneImage(db, id, valeur, { appelant, edition });
+      if (tagEcrit) noter('tag changé');
+      if (moderee) noter('image modifiée');
+      return json(200, rendu);
+    }
+    const { change, ...rendu } = retirerUneImage(db, id, valeur, { appelant, edition, totale: params.get('totale') === '1' });
+    if (change) noter(rendu.supprimee ? 'image supprimée' : 'image retirée');
+    return json(200, rendu);
   });
 }
 

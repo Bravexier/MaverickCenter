@@ -60,6 +60,14 @@ const TABLE = [
   // R432 : les joueurs à qui le propriétaire montre sa fiche, et ceux qu'il peut choisir (les membres de ses groupes) ; le service exige le propriétaire
   [['GET', 'PUT'], /^\/api\/personnages\/[^/]+\/partage$/, 'sa_fiche'],
   [LECTURE, /^\/api\/utilisateurs$/, 'lecture'],
+  // la galerie des images, avec les fiches : se lit avec la lecture (le service montre à chacun ce qu'il peut voir, R451) ; son déposant ou le joueur en
+  // change le tag (R448, comme sa fiche) ; la suppression reste à un Créateur (le service l'exige)
+  [LECTURE, /^\/api\/galerie$/, 'lecture'],
+  [LECTURE, /^\/api\/galerie\/[^/]+\/(image|vignette)$/, 'lecture'],
+  [['PUT'], /^\/api\/galerie\/[^/]+$/, 'sa_fiche'],
+  [['DELETE'], /^\/api\/galerie\/[^/]+$/, 'ecriture'],
+  // ajouter une image, ou dire qui a fait une image du site sans tag : la classe `pretire` (un Créateur, ou la clé de dépôt : R400, R456)
+  [['POST'], /^\/api\/galerie$/, 'pretire'],
   // les règles de la page /fiche/ lues dans la base vivante (serveur/regles-de-la-fiche.mjs, R367) : la lecture, comme les fiches que la page ouvre
   [LECTURE, /^\/api\/fiche\/regles$/, 'lecture'],
   // R320, R310 (3) et R360 : « Copier le prétiré » est faite par un Joueur, un MJ ou un Créateur en production (sans porte : le service exige la session et son niveau, jamais une clé) ;

@@ -517,7 +517,7 @@ const sqlDuPortrait = (db) => (portraitEnTable(db)
  * rien d'autre), la clé (CLE_DU_PORTRAIT) ne la lit pas. Une entrée par fiche, refaite quand son image change ; null sans image lisible.
  */
 const IMAGES = new Map();
-function imageDuPortrait(db, id, cle) {
+export function imageDuPortrait(db, id, cle) {
   if (cle === null || cle === undefined) return null;
   const connue = IMAGES.get(id);
   if (connue?.cle === cle) return connue.image;

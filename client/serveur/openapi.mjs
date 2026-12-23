@@ -410,6 +410,7 @@ const SITE_DE_DEV = ' Site de dev seulement (403 ailleurs).';
 
 function cheminsDuService() {
   const idFiche = { name: 'id', in: 'path', required: true, description: 'Identifiant de la fiche (rendu par sa création).', schema: { type: 'string' } };
+  const idImage = { name: 'id', in: 'path', required: true, description: 'Identifiant de l’image (rendu par la liste), encodé dans l’adresse.', schema: { type: 'string' } };
   const idLot = { name: 'id', in: 'path', required: true, description: 'Identifiant du lot de changements (rendu par son dépôt).', schema: { type: 'string' } };
   return {
     '/v1/': lectureDuService('catalogue_v1', 'Catalogue de l’API v1', `Les modules et les ressources : capacités, colonnes (et celles qui se modifient), champs de création, sous-ressources, nombre de lignes.${SITE_DE_DEV}`),
@@ -460,6 +461,44 @@ function cheminsDuService() {
       get: {
         operationId: 'portrait_personnage', tags: [SERVICE], summary: 'Portrait d’une fiche', description: 'L’image du portrait (ses octets, pas du JSON) ; 304 si l’empreinte est celle de If-None-Match ; 404 pour une fiche de joueur que la session ne voit pas.',
         responses: { 200: { description: 'L’image.' }, 304: ref('responses', 'NonModifie'), 404: ref('responses', 'Introuvable') },
+      },
+    },
+    '/galerie/': {
+      get: {
+        operationId: 'lister_la_galerie', tags: [SERVICE], summary: 'Lister la galerie', description: 'Les images que la session voit (R445, R451) : { ajouter, images } ; ETag. `?hasard=<n>` (1 à 12) : n images au hasard, vues comme par un visiteur sans compte (R455), sans cache.',
+        responses: { 200: reponse('Les images.', objet), 400: ref('responses', 'Requete'), 503: ref('responses', 'Indisponible') },
+      },
+      post: {
+        operationId: 'ajouter_une_image', tags: [SERVICE], summary: 'Ajouter une image', description: 'Une illustration { image, vignette, titre, tag, floutee } (data URL WebP ou JPEG), ou l’auteur { id, tag } d’une image du site qui n’a pas de tag écrit. Session Créateur, ou clé de dépôt au site de dev (R456). 201 ; 200 et `deja` si c’est déjà fait.',
+        requestBody: { required: true, ...json(objet, { example: { id: 'portrait:<empreinte>', tag: { genre: 'artiste', nom: null, proprietaire: null, liens: [] } } }) },
+        responses: { 200: reponse('Déjà là.', objet), 201: reponse('Ajoutée.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps'), 503: ref('responses', 'Indisponible') },
+      },
+    },
+    '/galerie/{id}/': {
+      parameters: [idImage],
+      put: {
+        operationId: 'modifier_une_image', tags: [SERVICE], summary: 'Modifier une image', description: 'Le tag et le titre d’une illustration (Créateur, déposant, ou joueur de la fiche : R448), le flou et la remise d’une image retirée (Créateur). La `version` lue est exigée : 409 avec `image` si elle a changé.',
+        requestBody: { required: true, ...json(objet, { example: { version: '<version lue>', floutee: true } }) },
+        responses: { 200: reponse('Modifiée.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps') },
+      },
+      delete: {
+        operationId: 'retirer_une_image', tags: [SERVICE], summary: 'Retirer ou supprimer une image', description: 'Corps { version }. Retire l’image de la galerie ; avec `?totale=1`, et toujours pour une illustration, l’efface (R449). Session Créateur.',
+        requestBody: { required: true, ...json(objet, { example: { version: '<version lue>' } }) },
+        responses: { 200: reponse('Retirée ({ image }) ou supprimée ({ supprimee }).', objet), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps') },
+      },
+    },
+    '/galerie/{id}/image/': {
+      parameters: [idImage],
+      get: {
+        operationId: 'image_de_la_galerie', tags: [SERVICE], summary: 'Image de la galerie', description: 'Ses octets, pas du JSON ; 304 si l’empreinte est celle de If-None-Match ; 404 pour une image que la session ne voit pas.',
+        responses: { 200: { description: 'L’image.' }, 304: ref('responses', 'NonModifie'), 404: ref('responses', 'Introuvable') },
+      },
+    },
+    '/galerie/{id}/vignette/': {
+      parameters: [idImage],
+      get: {
+        operationId: 'vignette_de_la_galerie', tags: [SERVICE], summary: 'Vignette d’une illustration', description: 'La vignette d’une illustration (ses octets) ; 404 pour les autres images.',
+        responses: { 200: { description: 'La vignette.' }, 304: ref('responses', 'NonModifie'), 404: ref('responses', 'Introuvable') },
       },
     },
     '/personnages/{id}/proprietaire/': {
