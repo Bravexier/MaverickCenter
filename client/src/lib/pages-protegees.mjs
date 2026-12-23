@@ -31,6 +31,7 @@ export const PAGES_LUES_PAR_LE_CODE = Object.freeze({
   'guide/fiche-inventaire-sac-a-dos': 'lib/ceinture-db.mjs lit sa section « Ceinture » (onglet Ceinture de l’équipement ; R272)',
   'guide/s-entrainer-et-exercer-un-metier': 'lib/fiche-regles.mjs y renvoie l’aide du champ « Entraînement » de la fiche (décision R71)',
   'guide/le-mode-hyper': 'les pages des magies et des races y renvoient sous « Capacité Mode Hyper » (décision R187)',
+  'guide/fiche-experience-niveau-global': 'components/guide/PageDuGuide.astro donne toute la largeur à son texte (tableau des niveaux)',
 });
 
 /** Les tables dont une clé étrangère vers `page` n'est pas une protection : une citation (lib/citations-db.mjs), l'entrée de menu de la page. */
