@@ -541,15 +541,15 @@ Réponses du propriétaire du 2026-11-08, tirées de la conversation « Question
 | --- | --- | --- |
 | Valeurs par niveau des classes | « A. La progression fait monter le niveau global. Et chaque niveau globale donne 2 niveau de classe. 2 dans la même classe si une seule classe chose à la création. 1 pour chacune des deux classes si un biclassage a été pris à la création. » (message du propriétaire, tel quel) | **Consigné (R469)** ; déjà conforme |
 | Archimage (remplacé depuis par l'Omnittant, R345) | Pas de spécialisation, c'est un cas particulier | Sans objet : l'Omnittant n'a pas de spécialité (R345) |
-| Kits d'alchimie | La liste du Google Doc Alchimie | **Consigné (R470)** ; prix d'« Équipement inventaire » à déposer |
-| D/S/B | La définition du B a été perdue : mettre « D/S » | **Consigné (R468)** ; à appliquer |
+| Kits d'alchimie | La liste du Google Doc Alchimie | **Consigné (R470)** ; appliqué le 2026-12-23 |
+| D/S/B | La définition du B a été perdue : mettre « D/S » | **Appliqué (R468)** le 2026-12-23 |
 | Q4, prétirés | Chacun a sa copie | Déjà appliqué (R320) |
 | Q5, fiche de référence | V15.2.2 | §3 |
 | Q61, 1re partie | Même bonus : il ne s'ajoute pas une seconde fois | **Consigné (R469)** ; déjà conforme (R168) |
 | G5, Symbiose | Les parchemins sont permis, les bâtons continuent de fonctionner | **Consigné (R466)** ; pages déjà conformes |
-| G29, bouclier des classes sans ligne | Pas de bouclier | **Consigné (R469)** ; fiche à appliquer |
+| G29, bouclier des classes sans ligne | Pas de bouclier | **Consigné (R469)** ; appliqué le 2026-12-23 |
 | G22, avantage sur un jet | **Décidé (R458, 2026-12-23)** : deux jets, on garde le plus avantageux ; désavantage, le moins avantageux. R208 (6) reste : le MJ décide de l'avantage d'un métier | — |
-| G25, dégâts | La réussite critique peut doubler les soins, au choix du MJ ; le dé bonus de l'attaque discrète n'est pas doublé | **Consigné (R467)** ; pages à déposer |
+| G25, dégâts | La réussite critique peut doubler les soins, au choix du MJ ; le dé bonus de l'attaque discrète n'est pas doublé | **Consigné (R467)** ; appliqué le 2026-12-23 |
 | Autres réponses de règles du 2026-11-08 | G1, G42, G39 (R466) ; plafond et accessoire, seconde classe au niveau 0 (R469) ; malus d'artisanat, G24 « Comparer » (R470) ; résistances combinées, sorts introuvables, golems et Blob blanc (R471). Déjà acquis : B7 (R417), G3 (R422), Q39 (R412), Q57 (R413), Q74 (R414), Armurier (R227), alignement (la page ne porte plus les deux scores), Marionnette (R206), C6 (R324), F2 (R415), S1 (« c'est bon »), G22 (R458) | S2 et le nom de trois états : questions ci-dessous |
 | U2, Premier Impact | **Décidé (R461)** : la Guerre des Temples, de l'an 20 à l'an 40 | « an -30 » à confirmer (`chronologie.md`, question 1) |
 | U8, empereurs d'avant l'an 0 | **Décidé (R463)** : les six premiers sont des rois | — |
@@ -559,7 +559,7 @@ Réponses du propriétaire du 2026-11-08, tirées de la conversation « Question
 | Calendrier des mois | **Décidé (R465)** : `Calendrier_3.ods` | — |
 | Bâton de la Destruction (Golopa) | En suspens | `chronologie.md`, question 12 |
 | « L'univers » : âge du monde (U1) | En suspens | §7 |
-| Golems de corail, Blob blanc | Corrigés dans le document Bestiaire : document lu le 2026-12-23, à appliquer (R471 (3)) | [`bestiaire.md`](../bestiaire.md), questions |
+| Golems de corail, Blob blanc | Corrigés dans le document Bestiaire : **appliqué (R471 (3))** le 2026-12-23 | [`bestiaire.md`](../bestiaire.md), questions |
 
 Des réponses de lore du 2026-11-07 précèdent aussi cette liste dans la conversation. Leur report n'a pas été vérifié une à une.
 
@@ -568,9 +568,11 @@ Questions de règles restées après le report du 2026-12-23 :
 | # | Question | Ce que fait le site en attendant |
 | --- | --- | --- |
 | N8-1 | Explication de l'Arcane : le 8/11 « A » (remplacer par le nouveau texte), le 20/12 « B » (R418 : retirer seulement la phrase « XxN/tour »). (a) nouveau texte ; (b) garder R418 | Texte actuel |
-| ~~N8-2~~ | Noms d'états : **décidé (R472)** : « Pétrifié », « Enragé », « Surcharge Magique » | À appliquer (contenu) |
+| ~~N8-2~~ | Noms d'états : **décidé (R472)** : « Pétrifié », « Enragé », « Surcharge Magique » | Appliqué le 2026-12-23 |
 | N8-3 | Malus de fabrication : (a) en points (50 % → 10 %) ; (b) en proportion (50 % → 30 %) | Rien n'est calculé |
 | N8-4 | Porte-étendard (aucune ligne de bouclier) : (a) pas de bouclier ; (b) bouclier permis (préciser la classe) | Rien n'est bloqué |
+| N8-5 | Cas limites, à ne pas poser seuls : la même magie deux fois pour une créature invoquée (Terre et Terre) ; l'AM de la seconde classe magique à son niveau 0 ; un bouclier au-dessus du maximum de la classe ; « Évravonie » ou « Evravonie » | Magie comptée une fois ; AM comptée ; bouclier non signalé ; les deux écritures restent |
+| N8-6 | Bestiaire original (lu le 2026-12-23) : 11 créatures absentes du site (Aventurier de fer, Éléphant, Gargouille, Goule, Nain rouge, Noctèbre, Squamique, Squelrail, Temposs, Verros, Wendigo) et 20 fiches modifiées depuis l'import : les reprendre avant ou après la V0.9 ? | Rien n'est repris |
 
 ### Questions encore ouvertes
 
