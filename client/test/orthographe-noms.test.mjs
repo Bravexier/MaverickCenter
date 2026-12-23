@@ -29,7 +29,8 @@ test('noms gardés tels quels, par décision : graphie majoritaire, mot existant
   assert.equal(texteDImport('sort', { id: 'magies/magie-de-la-lumiere#sort:explosion-glorifique' }, 'nom'), 'Explosion glorifique', '« glorifique » existe (vieilli) : nom gardé');
   assert.deepEqual(db.prepare("SELECT nom FROM dieu WHERE id IN ('seraphe', 'seraphin') ORDER BY id").all().map((d) => d.nom), ['Séraphe', 'Séraphin'], 'deux dieux distincts');
   assert.equal(db.prepare("SELECT count(*) AS n FROM ethnie WHERE race_brut = 'Felfle'").get().n, 3, 'colonne « Race » de l’onglet citée telle quelle');
-  assert.equal(db.prepare("SELECT sort_nom_brut FROM creature_capacite_sort WHERE capacite_id = 'bestiaire/momie#capacite:sort-supplementaire:npm5' AND rang = 2").get().sort_nom_brut, 'Veilliessement');
+  // le sort cité par la momie, gardé tel quel à l'import, est tranché depuis (« Vieillissement », décision R471 (2)) : le site l'écrit
+  assert.equal(texteDImport('creature_capacite_sort', { capacite_id: 'bestiaire/momie#capacite:sort-supplementaire:npm5', rang: 2 }, 'sort_nom_brut'), 'Veilliessement');
   // le nom de l'invocation est corrigé, l'onglet du classeur garde le sien dans les sources
   assert.equal(db.prepare("SELECT nom FROM invocation WHERE id = 'bestiaire/marionette-de-lombre'").get().nom, "Marionnette de l'ombre");
   assert.ok(db.prepare("SELECT 1 FROM source WHERE texte LIKE '%onglet « Marionette de lombre »%'").get());
