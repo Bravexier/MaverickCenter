@@ -34,7 +34,7 @@
 // matériaux sont grisés (aucun ne compte : ni fer par défaut, R49 ne s'applique pas) ; l'amélioration repart de « Aucune » ; la fiche :
 // lib/arme-forge.mjs#forgerArmeElementaire (dé du type + 8 + l'effet de la ligne, solidité 4 + les crans de la ligne, coût en gemmes cumulé, sans RO).
 // Une arme ordinaire : rien ne change. Avec une arme élémentaire, ?materiau= est ignoré et n'est pas écrit.
-import { forgerArme, forgerArmeElementaire, nombre, piecesDuMontant, QUALITES_DES_GEMMES, texteDuCoutElementaire } from '../lib/arme-forge.mjs';
+import { ameliorationCumulee, ecritureDuCumul, coutElementaireCumule, forgerArme, forgerArmeElementaire, nombre, piecesDuMontant, QUALITES_DES_GEMMES, texteDuCoutElementaire } from '../lib/arme-forge.mjs';
 import {
   ancreApresLeFiltre, ancreDesArmes, armeVisible, basculerCompetence, ecrireCompetences, familleARouvrir, lireCompetences, lireDepart,
   PARAMETRE_DES_COMPETENCES, PARAMETRE_DU_DEPART, texteDuCompte,
@@ -222,11 +222,26 @@ if (racine) {
    * L'état des tableaux du panneau selon l'arme choisie (R167) : une arme élémentaire montre la colonne du coût élémentaire (le nom de la gemme de sa
    * magie dans chaque ligne qui en demande) et grise les matériaux (boutons désactivés) ; une arme ordinaire, ou aucune : le coût matériel.
    */
+  /** La colonne « Coût cumulé » du tableau des améliorations (décision R460), sommée des cases affichées ; les gemmes nommées par celle de l'arme choisie. */
+  function ecrireLesCumuls(gemme) {
+    const lignes = ameliorations();
+    for (const tr of lignesDAmelioration()) {
+      const n = Number(tr.dataset.niveau);
+      const enRo = tr.querySelector('.amelioration__cumul-ro');
+      const enGemmes = tr.querySelector('.amelioration__cumul-el');
+      const html = ecritureDuCumul(ameliorationCumulee(lignes, n), ro);
+      const texte = texteDuCoutElementaire(coutElementaireCumule(lignes, n), gemme || null) || '—';
+      if (enRo && enRo.innerHTML !== html) enRo.innerHTML = html;
+      if (enGemmes && enGemmes.textContent !== texte) enGemmes.textContent = texte;
+    }
+  }
+
   function etatDesTableaux() {
     const elementaire = estElementaire(arme) && !enEdition();
     racine.classList.toggle('armes--elementaire', elementaire);
     const gemme = elementaire ? arme.dataset.gemme ?? '' : '';
     for (const g of racine.querySelectorAll('[data-armes-gemme]')) g.textContent = gemme ? ` de ${gemme}` : '';
+    ecrireLesCumuls(gemme);
     for (const b of racine.querySelectorAll('.materiau__choisir')) b.disabled = elementaire;
   }
 
@@ -593,6 +608,7 @@ if (racine) {
   // après un enregistrement du mode modification (cellules réécrites) ou à son entrée (src/scripts/edition/armes.mjs)
   document.addEventListener('armes:rafraichir', () => {
     filtrer();
+    ecrireLesCumuls('');
     if (enEdition()) {
       if (arme) fermer();
       return;

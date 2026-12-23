@@ -157,7 +157,9 @@ test('le fil d’Ariane : Découvrir, l’onglet de la page, Guide du MJ ; la co
       assert.ok(main.includes(`<div class="guide-reference guide-reference--couleur ${classe}">`), p.id);
       assert.equal(main.split(feuille).length - 1, 1, `${p.id} : la feuille des parties, une fois`);
     } else {
-      assert.match(main, /<div class="guide-reference">/, p.id);
+      // la page « Expérience et Niveau global » seule porte la classe du texte large (demande du propriétaire, 2026-11-13)
+      const large = p.id === 'guide/fiche-experience-niveau-global' ? ' guide-reference--large' : '';
+      assert.ok(main.includes(`<div class="guide-reference${large}">`), p.id);
       assert.doesNotMatch(main, /\.couleur-partie-[a-z-]+\{/, `${p.id} : sans la feuille des parties`);
     }
     assert.doesNotMatch(main, /--couleur-partie/, p.id);

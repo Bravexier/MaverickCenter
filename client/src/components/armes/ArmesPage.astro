@@ -6,8 +6,8 @@ import { RENDUS } from '../../lib/edition-rendu.mjs';
 import { ancreDeMateriau, type chargerArmes, type contexteDesArmes } from '../../lib/armes-db.mjs';
 import { COMPETENCES_D_ARME } from '../../lib/arme-champs.mjs';
 import { htmlDuCoutElementaire, htmlDuFiltreDeCompetence, menusDesArmes, MODELE_DE_FAMILLE } from '../../lib/armes-rendu.mjs';
-import { texteDuCoutElementaire } from '../../lib/arme-forge.mjs';
-import { htmlDePiece, MONNAIES_DU_JEU } from '../../lib/monnaies.mjs';
+import { ameliorationCumulee, ecritureDuCumul, coutElementaireCumule, texteDuCoutElementaire } from '../../lib/arme-forge.mjs';
+import { htmlDeMontant, htmlDePiece, MONNAIES_DU_JEU } from '../../lib/monnaies.mjs';
 import { CLASSE_DES_ARMES_DE_DEPART, classeDeMateriau, cssDesFamilles, cssDesSecondsRangs } from '../../lib/palette-css.mjs';
 import Tableau from '../Tableau.astro';
 import TableauArmes from './TableauArmes.astro';
@@ -108,6 +108,10 @@ const coutCumule = (niveau: number) => {
   const c = niveau > 1 ? armes.couts_elementaires.find((x) => x.niveau === niveau) : null;
   return c ? texteDuCoutElementaire(c, null) : '';
 };
+// la colonne « Coût cumulé » (décision R460) : en RO et matériaux, et en gemmes pour une arme élémentaire (le script de la page suit l'arme choisie)
+const cumulEnRo = (niveau: number) =>
+  ecritureDuCumul(ameliorationCumulee(armes.ameliorations, niveau), (ro: number) => htmlDeMontant(String(ro), 'RO', `${ro} RO`));
+const cumulEnGemmes = (niveau: number) => texteDuCoutElementaire(coutElementaireCumule(armes.ameliorations, niveau), null) || '—';
 ---
 
 <style is:inline set:html={armesCss}></style>
@@ -181,11 +185,11 @@ const coutCumule = (niveau: number) => {
           note="Une amélioration +N demande les coûts des niveaux +1 à +N ; un « Matériel » est une unité du matériau de l’arme.">
           {/* le métier qui l'améliore (décision R207 (4), Q58 : « Forgeron pour les armes ») : le mot-clé `forgeron`, lien vers sa section de /metiers/ */}
           <p slot="avant" class="tableau__note armes-famille__note js-seul armes-ameliorations__note-elementaire">Arme élémentaire : une amélioration +N demande les gemmes des niveaux +1 à +N, celles de la magie de l’arme. Elle revient au {'{{forgeron}}'}.</p>
-          <thead><tr><th scope="col">Niveau</th><th scope="col" class="amelioration__cout">Coût</th><th scope="col" class="amelioration__cout-elementaire">Coût élémentaire</th><th scope="col">Effet</th></tr></thead>
+          <thead><tr><th scope="col">Niveau</th><th scope="col" class="amelioration__cout">Coût</th><th scope="col" class="amelioration__cout-elementaire">Coût élémentaire</th><th scope="col" title="Les lignes +1 à +N">Coût cumulé</th><th scope="col">Effet</th></tr></thead>
           <tbody>
             <tr class="amelioration amelioration--aucune js-seul-ligne" data-niveau="0">
               <th scope="row" class="amelioration__niveau"><button type="button" class="amelioration__choisir" aria-pressed="false">Aucune</button></th>
-              <td colspan="2" class="muted">Arme non améliorée</td>
+              <td class="amelioration__cout muted">—</td><td class="amelioration__cout-elementaire muted">—</td><td class="amelioration__cumul muted">—</td><td class="muted">Arme non améliorée</td>
             </tr>
             {
               armes.ameliorations.map((a) => (
@@ -194,12 +198,13 @@ const coutCumule = (niveau: number) => {
                   <th scope="row" class="amelioration__niveau"><button type="button" class="amelioration__choisir" aria-pressed="false">+{a.niveau}</button></th>
                   <td class="amelioration__cout" data-ed={edA(a.id, 'cout_brut')} data-ed-rendu="amelioration-cout" set:html={RENDUS['amelioration-cout'](a.cout_brut, a, contexte)} />
                   <td class="amelioration__cout-elementaire" set:html={htmlDuCoutElementaire(a, coutCumule(a.niveau))} />
+                  <td class="amelioration__cumul"><span class="amelioration__cumul-ro" set:html={cumulEnRo(a.niveau)} /><span class="amelioration__cumul-el">{cumulEnGemmes(a.niveau)}</span></td>
                   <td class="amelioration__effet" data-ed={edA(a.id, 'effet_brut')} data-ed-rendu="amelioration-effet" set:html={RENDUS['amelioration-effet'](a.effet_brut, a, contexte)} />
                 </tr>
                 {/* sa ligne à part : le reste de son effet (après le bonus aux dégâts), cachée vide et en mode modification (le champ garde tout le texte) */}
                 <tr class="amelioration-suite" data-amelioration-suite={a.niveau}>
                   <td class="amelioration-suite__marge"></td>
-                  <td colspan="3" class="amelioration-suite__effet" data-ed-lecture={edA(a.id, 'effet_brut')} data-ed-rendu="amelioration-effet-suite" set:html={RENDUS['amelioration-effet-suite'](a.effet_brut, a, contexte)} />
+                  <td colspan="4" class="amelioration-suite__effet" data-ed-lecture={edA(a.id, 'effet_brut')} data-ed-rendu="amelioration-effet-suite" set:html={RENDUS['amelioration-effet-suite'](a.effet_brut, a, contexte)} />
                 </tr>
                 </Fragment>
               ))

@@ -1605,8 +1605,11 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
   const gainsEcrits = notee('gains')[0];
   if (gainsEcrits !== undefined) {
     const lus = lireGains(gainsEcrits);
-    if (lus) Object.assign(f, lus);
-    else perdu(`Gains de niveau : « ${gainsEcrits} » illisibles`);
+    if (lus) {
+      Object.assign(f, lus);
+      const depassement = santeAuDelaDuPotentiel(regles, f, gainsDeNiveau(regles, f));
+      if (depassement) remarques.push(`Gains de niveau : ${depassement}, à vérifier`);
+    } else perdu(`Gains de niveau : « ${gainsEcrits} » illisibles`);
   } else if (!deLaPage) {
     const [maxSante, maxChakra] = [jauges[0][2], jauges[1][2]];
     const gains = maxSante !== null && maxChakra !== null ? gainsDesMaximums(regles, f, maxSante, maxChakra) : null;
@@ -1708,6 +1711,13 @@ function memesOctets(a, b) {
   return true;
 }
 
+/** Le dépassement du plafond de santé d'un Potentiel Illimité (R230 (2)), dit à l'identique que les gains soient écrits ou déduits ; null sinon. */
+function santeAuDelaDuPotentiel(regles, fiche, attendus) {
+  if (!attendus.potentiel?.depasse) return null;
+  const nom = trouver(regles.magies, fiche.magie_innee_id)?.nom ?? fiche.magie_innee_id;
+  return `santé au-delà du plafond de ${nom} (${attendus.sante} / au plus ${attendus.potentiel.plafond})`;
+}
+
 /**
  * Les gains de niveau d'un classeur qui ne les écrit pas (décision R73 : « Import d'une fiche auto : gains = maximum lu − le reste du calcul ») :
  * { gains_sante, gains_chakra, remarque }. Chacun = le maximum lu moins ce que la fiche calcule sans gains (attributsDe : race, ethnie, magies, classes,
@@ -1726,9 +1736,7 @@ export function gainsDesMaximums(regles, fiche, maxSante, maxChakra) {
   const partie = (nom, champ) => `${nom} ${gains[`gains_${champ}`]}${brut[champ] < 0 ? ` (maximum sous les ${sans[champ]} que la fiche calcule sans gains)` : ''}`;
   const attendus = gainsDeNiveau(regles, { ...fiche, ...gains });
   const plage = attendus.min === attendus.max ? String(attendus.min) : `${attendus.min} à ${attendus.max}`;
-  const potentiel = attendus.potentiel?.depasse
-    ? `santé au-delà du plafond de ${trouver(regles.magies, fiche.magie_innee_id)?.nom ?? fiche.magie_innee_id} (${attendus.sante} / au plus ${attendus.potentiel.plafond})`
-    : null;
+  const potentiel = santeAuDelaDuPotentiel(regles, fiche, attendus);
   const ecarts = [attendus.hors ? `hors du total à saisir (${plage})` : null, potentiel].filter(Boolean);
   const suite = ecarts.length ? ` : ${ecarts.join(', ')}, à vérifier` : brut.sante < 0 || brut.chakra < 0 ? ' : à vérifier' : '';
   return {

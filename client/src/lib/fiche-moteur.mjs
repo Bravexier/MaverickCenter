@@ -1169,6 +1169,25 @@ export function gainsDeNiveau(regles, fiche) {
 }
 
 /**
+ * Le détail des dés bonus atteints (gainsDeNiveau().des), pour l'infobulle des gains de niveau : une ligne par sorte de dé (même texte, mêmes bornes),
+ * avec ses niveaux, son texte (niveau_global.de_attributs_bonus) et ce que chacun ajoute au total. '' sans dé atteint.
+ */
+export function detailDesDesBonus(des) {
+  const sortes = new Map();
+  for (const d of des) {
+    const cle = JSON.stringify([d.texte, d.min, d.max]);
+    if (!sortes.has(cle)) sortes.set(cle, { ...d, niveaux: [] });
+    sortes.get(cle).niveaux.push(d.niveau);
+  }
+  return [...sortes.values()].map((d) => {
+    const plusieurs = d.niveaux.length > 1;
+    const niveaux = plusieurs ? `${d.niveaux.slice(0, -1).join(', ')} et ${d.niveaux.at(-1)}` : `${d.niveaux[0]}`;
+    const ajoute = d.min === d.max ? `${d.min}` : `de ${d.min} à ${d.max}`;
+    return `Au${plusieurs ? 'x' : ''} niveau${plusieurs ? 'x' : ''} ${niveaux}${d.texte ? ` (${d.texte})` : ''} : ${plusieurs ? 'chacun ajoute' : 'il ajoute'} ${ajoute} au total.`;
+  }).join('\n');
+}
+
+/**
  * Une classe compte comme classe magique (+4 AM, une condition d'emplacement de sorts) : par sa catégorie ou l'Omnittant (ancien Archimage : décision R6, étendue par R345 (2)), ou par
  * la spécialité choisie dont le don de niveau 10 dit « considérer comme classe magique » (décision R7), au niveau de classe 10.
  */

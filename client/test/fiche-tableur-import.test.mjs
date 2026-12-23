@@ -1492,6 +1492,15 @@ test('R225, R230 (2) : gains déduits d’un tableur de Potentiel Illimité inn�
   const sans = attributsDe(regles, f);
   assert.ok(gainsDesMaximums(regles, f, sans.sante + c.plafond + 1, sans.chakra).remarque.includes(`(${c.plafond + 1} / au plus ${c.plafond})`));
   assert.ok(!gainsDesMaximums(regles, f, sans.sante + c.plafond, sans.chakra).remarque.includes(MARQUE));
+  // gains écrits dans le fichier (export du site) : le même signalement, et les gains repris tels quels ; à la limite, rien
+  for (const [gains, signale] of [[c.plafond + 1, true], [c.plafond, false]]) {
+    const ecrite = { ...f, gains_sante: gains };
+    const r = ficheDuClasseur(regles, deLaPage(ecrite, {}));
+    assert.equal(r.fiche.gains_sante, gains);
+    const signalement = `santé ${MARQUE} ${pi.nom} (${gains} / au plus ${c.plafond})`;
+    assert.equal(r.remarques.includes(`Gains de niveau : ${signalement}, à vérifier`), signale, r.remarques.join('\n'));
+    assert.equal(r.remarques.some((x) => x.includes(MARQUE)), signale);
+  }
 });
 
 test('cases de 32 767 caractères faites surtout d’espaces : l’import reste linéaire (moins de 5 s pour une dizaine de cases)', () => {

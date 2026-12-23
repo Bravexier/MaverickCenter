@@ -24,6 +24,7 @@ user-invocable: false
 ## Le plan du site
 
 - Chaque page est une page simple (`PageDuGuide.astro`) : fil d'Ariane (`filDAriane`), titre, texte, blocs, mots-clés. Jamais de flèches, glissement, pagination ni numéro de chapitre (skill `ui-defilement`).
+- Texte large sur la seule page `guide/fiche-experience-niveau-global` (demande du propriétaire, 2026-11-13) : `large` dans `PageDuGuide.astro`, classe `guide-reference--large` (`styles/guide/blocs.css`).
 - Aucun rétrolien : `PiedDePage.astro` ne garde que les mots-clés (skill `site-wiki-liens`). Aucune source sous une page (G43) ; `sources:` reste dans la base (skill `zone-archives`).
 - **Découvrir** (`DECOUVRIR`) : Bienvenue (`/decouvrir/`) et L'univers (`/decouvrir/l-univers/`) ; sous L'univers, les rubriques Races, Magies, Classes (`RUBRIQUES_SOUS_LA_PAGE`). Ni « Liens » ni « Rejoindre une partie » : leurs adresses `/decouvrir/…` donnent la 404 (`test/livres.test.mjs`, `test/site-html.test.mjs`).
 - **Les onglets des Règles** (R184, R185, R385) : la base en porte quatre aujourd'hui (Mécaniques générales, Les combats, Exploration, Fiche de personnage), six une fois `creation-de-personnage` et `progresser` déposés ; ils sont rangés dans les rubriques Règles et Personnages du menu (skill `zone-menu`). Aucun id d'onglet n'est écrit dans le code, hors les deux entrées `facultatif` de `nav.mjs`. Ni onglet « Autre », ni « Les bases », « Règles avancées » (R184 (1), R185 (7)) ; « Créer son personnage » n'est plus exclu (R385 amende R184).

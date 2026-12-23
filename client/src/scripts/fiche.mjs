@@ -42,7 +42,7 @@ import {
   mettreALaCeinture, objetChoisiDansLaListe, quantiteDuSac, rangerLEmplacement, remplirLEmplacement, suggestionsDeCeinture, utiliserLObjet, ajusterValeurDuMoment, alignementDe, cransDAlignement, armesApresChoix, armesApresReglage, armesValables, artisanatDe, attaqueADeuxArmes, attributsDe, bonusDuMetier, choixEnAttente, cleDeChoix, modeHyperDe, niveauDeSpecialite, borner, budgetCaracteristiques, budgetCompetences, caracteristiquesCompletes, caracteristiquesDe,
   choisirObjetDeMetier, choixDeMetierValables, classesDe, classesSelonLaMagieInnee, competencesDe, donsAChoisir, donsValables,
   durabiliteAEcrire, durabiliteDArme, emplacementsDeSorts, ethnieCompatible, ethnieImposee, ethniesDeLaRace, famillesMaitrisables, inventaireSelonLeMetier, lignesDeSorts, magieAcquiseValable,
-  magiesInneesPermises, maitriseDArme, maitriseDesSorts, gainsDeNiveau, niveauGlobal, bornesDuNm, nmDuSort, npmDesSorts, objetChoisi, objetsDuMetier, progressionXp,
+  magiesInneesPermises, maitriseDArme, maitriseDesSorts, gainsDeNiveau, detailDesDesBonus, niveauGlobal, bornesDuNm, nmDuSort, npmDesSorts, objetChoisi, objetsDuMetier, progressionXp,
   bornesDuMultiplicateur, livreAuPlafond, livresAEnregistrer, livresApresAjout, livresApresChangement, livresApresRetrait, livresDe, multiplicateurDuCout, sortAuNm, sortPourUnLivre, sortsDesLivres, donDePreparation, jetDuSortPrepare, sortPrepare, sortsAEnregistrer, texteDuCritiquePrepare, sortsApresLeJet,
   sortsApresChoixDEmplacement, sortsApresPreparation, sortsApresLaSymbiose, nmDuMoment, magieInactiveDuSort,
   refusClasse, refusMagieAcquise, resistancesDe, sortsParNpm, trouver, ecrireValeurDuMoment, valeursDuMoment,
@@ -2699,30 +2699,17 @@ function ouvrirSaisie(curseur) {
 }
 
 // ------------------------------------------------------------------ progression et dons à choix
-/** « 5 », « 5 et 10 », « 5, 10 et 15 ». */
-const enListe = (mots) => (mots.length > 1 ? `${mots.slice(0, -1).join(', ')} et ${mots.at(-1)}` : mots.join(''));
 
 /**
  * D'où vient le total à saisir des gains de niveau (gainsDeNiveau : tout est lu dans les règles) : les points d'attributs par niveau, à répartir entre la
- * santé et le chakra, et les dés bonus atteints, avec leur texte (niveau_global.de_attributs_bonus), leurs niveaux et ce que chacun ajoute au total.
+ * santé et le chakra. Les dés bonus sont dits à côté (« Dé bonus en Santé et / ou Chakra »), leur détail en infobulle (detailDesDesBonus).
  */
 function aideDesGains(g) {
   const repartir = 'à répartir entre la santé (case rouge) et le chakra (case bleue)';
   const points = g.parNiveau !== null && g.depuis !== null
     ? `${g.parNiveau} points d’attributs par niveau à partir du ${g.depuis}, ${repartir}`
     : `Les points d’attributs des niveaux atteints, ${repartir}`;
-  const parTexte = new Map();
-  for (const d of g.des) {
-    const cle = JSON.stringify([d.texte, d.min, d.max]);
-    if (!parTexte.has(cle)) parTexte.set(cle, { ...d, niveaux: [] });
-    parTexte.get(cle).niveaux.push(d.niveau);
-  }
-  const des = [...parTexte.values()].map((d) => {
-    const plusieurs = d.niveaux.length > 1;
-    const ajoute = d.min === d.max ? `${d.min}` : `de ${d.min} à ${d.max}`;
-    return ` Dé bonus au${plusieurs ? 'x' : ''} niveau${plusieurs ? 'x' : ''} ${enListe(d.niveaux.map(String))}${d.texte ? ` (${d.texte})` : ''} : ${plusieurs ? 'chacun ajoute' : 'il ajoute'} ${ajoute} au total.`;
-  });
-  return `${points} : ${g.points ? `${g.points} au niveau ${g.niveau}` : `rien à saisir au niveau ${g.niveau}`}.${des.join('')}`;
+  return `${points} : ${g.points ? `${g.points} au niveau ${g.niveau}` : `rien à saisir au niveau ${g.niveau}`}.`;
 }
 
 /**
@@ -2738,6 +2725,9 @@ function construireProgression() {
   total.toggleAttribute('data-hors', g.hors);
   total.title = g.hors ? `Hors du total à saisir au niveau ${g.niveau} : santé ${g.sante} + chakra ${g.chakra} = ${g.total}` : '';
   $('progression-aide').textContent = aideDesGains(g);
+  const detailDesDes = detailDesDesBonus(g.des);
+  $('progression-des').hidden = !detailDesDes;
+  $('bulle-des-gains').textContent = detailDesDes;
   // décision R225 : un Potentiel Illimité inné a un plafond de santé (gainsDeNiveau().potentiel, calculé depuis la donnée et les niveaux, le même que la
   // règle gains_sante_potentiel de la base, qui le signale à l'enregistrement) ; en rouge au-delà, sans rien bloquer. Caché pour toute autre magie innée
   const potentiel = $('gains-sante-potentiel');

@@ -137,6 +137,23 @@ export function ameliorationDeBouclier(ameliorations, niveau) {
 }
 
 /**
+ * Le coût cumulé d'une ligne d'un tableau d'amélioration (décision R460), écrit selon R397 : le prix d'abord, « 1 550 RO + 2 matériaux » (« 1 matériau » au
+ * singulier ; sans matériau, le prix seul ; sans prix, les matériaux seuls). `montant(ro)` écrit le prix (les monnaies en icônes).
+ */
+export function ecritureDuCumul({ ro, materiaux }, montant) {
+  const parts = [];
+  if (ro || !materiaux) parts.push(montant(ro));
+  if (materiaux) parts.push(`${nombre(materiaux)} matériau${materiaux > 1 ? 'x' : ''}`);
+  return parts.join(' + ');
+}
+
+/** Les sommes d'un tableau d'amélioration du +1 au +N (armure ordinaire ou bouclier : RO et matériaux). */
+export function cumulDesLignes(ameliorations, niveau) {
+  const faits = ameliorations.filter((a) => a.niveau <= niveau);
+  return { ro: faits.reduce((t, a) => t + (a.cout_ro ?? 0), 0), materiaux: faits.reduce((t, a) => t + (a.cout_materiaux ?? 0), 0) };
+}
+
+/**
  * L'armure forgée : toujours l'armure complète (décision R93).
  * @param {{ ap: number | null, am: number | null, solidite: number, prix: number | null }} armure  la ligne de la grille (ou une armure particulière ;
  *   `prix` : son prix écrit, lu pour une armure particulière seulement)
