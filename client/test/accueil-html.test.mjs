@@ -1,4 +1,4 @@
-// L'accueil CONSTRUIT (client/dist/index.html) : la bienvenue et le cercle des écus, « Par où commencer ? », puis le serveur Discord, la page Tipeee (le
+// L'accueil CONSTRUIT (client/dist/index.html) : la bienvenue et le cercle des écus, la galerie (R455), « Par où commencer ? », puis le serveur Discord, la page Tipeee (le
 // texte de l'instantané) et l'encart « Notre prochaine rencontre IRL » (components/accueil/LiensEtRencontre.astro, lib/livres.mjs#LIENS_ET_RENCONTRE ;
 // demandes du propriétaire du 2026-10-23 : « Ces 3 blocs auraient plus leur place dans l'onglet d'acceuil. », puis « Sous la bienvenue et le carrousel » ;
 // avant, sous le texte de Bienvenue, et d'abord sur la page Liens). Leurs ancres sont figées : un lien écrit dans une page (Bienvenue) y
@@ -26,10 +26,10 @@ const lireAccueil = () => {
 };
 const sansStyles = (main) => main.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, '');
 
-test('accueil : la bienvenue et le cercle, « Par où commencer ? », puis Discord, Tipeee et l’encart « Notre prochaine rencontre IRL » en une rangée', options, () => {
+test('accueil : la bienvenue et le cercle, la galerie, « Par où commencer ? », puis Discord, Tipeee et l’encart « Notre prochaine rencontre IRL » en une rangée', options, () => {
   const { main } = lireAccueil();
   const corps = sansStyles(main);
-  const places = ['<div class="accueil">', '<div class="cercle"', '<section class="accueil-debut"', '<div class="accueil-liens">', 'id="lien-discord"', 'id="lien-tipeee"',
+  const places = ['<div class="accueil">', '<div class="cercle"', '<section class="accueil-galerie"', '<section class="accueil-debut"', '<div class="accueil-liens">', 'id="lien-discord"', 'id="lien-tipeee"',
     '<section class="annonce" id="prochaine-rencontre"'].map((m) => [m, corps.indexOf(m)]);
   for (const [m, i] of places) assert.ok(i >= 0, `${m} absent de l’accueil`);
   assert.deepEqual(places.map(([m]) => m), [...places].sort((a, b) => a[1] - b[1]).map(([m]) => m), 'dans cet ordre');

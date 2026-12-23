@@ -50,10 +50,10 @@ export default defineConfig({
     // exprès, tools/build-artifact.mjs), les scripts sortent toujours en fichier ; les images et polices gardent la règle par défaut.
     build: { assetsInlineLimit: process.env.INLINE_CSS === '1' ? 4096 : (chemin) => (/\.(?:m?js|ts)$/.test(chemin) ? false : undefined) },
     // version portable : le chargeur du mode modification (components/edition/Edition.astro) devient un module vide (src/scripts/edition-absente.mjs), comme le
-    // script de la galerie (pages/galeries.astro), sans service là-bas et qui partagerait ses modules avec la fiche
+    // script de la galerie (pages/galeries.astro) et celui de sa partie de l'accueil, sans service là-bas et qui partageraient leurs modules avec la fiche
     resolve: {
       alias: process.env.INLINE_CSS === '1'
-        ? [/^\.\.\/\.\.\/scripts\/edition\.mjs$/, /^\.\.\/scripts\/galeries\.mjs$/]
+        ? [/^\.\.\/\.\.\/scripts\/edition\.mjs$/, /^\.\.\/scripts\/galeries\.mjs$/, /^\.\.\/\.\.\/scripts\/galerie-accueil\.mjs$/]
           .map((find) => ({ find, replacement: fileURLToPath(new URL('./src/scripts/edition-absente.mjs', import.meta.url)) }))
         : [],
     },
