@@ -11,7 +11,8 @@
 //     et le HTML de celles qu'elle n'a pas ou dont les cartes ont changé (POST /api/edition/bestiaire/ { connues: [{ id, empreinte }] }, rendu par
 //     lib/bestiaire-rendu.mjs comme la page construite).
 //   - le portrait (demande du propriétaire : « il sera possible d'enregistrer le portrait de la même manière que dans la feuille de personnage ») : sous
-//     le cadre de la carte ouverte, « Choisir une image » (réduite puis recadrée comme sur la fiche : src/scripts/portrait.mjs), « Recadrer » et ✕ ; le
+//     le cadre de la carte ouverte, « Choisir une image » (réduite puis recadrée comme sur la fiche : src/scripts/portrait.mjs), « Modifier » (cadrage et
+//     tag : qui a fait l'image, R447, montré en badge sous les boutons) et ✕ ; le
 //     portrait s'enregistre tout de suite, seul dans son lot (une image fait jusqu'à 700 000 caractères, une requête au plus 1 Mio) ; le service ne
 //     renvoie d'une image que son empreinte (ligneSansImage) : l'image entière se demande à part (POST /api/edition/portrait/).
 //   - les capacités (décisions R66 à R69 ; « Elle change pour tous », et, du chef, « si l'effet ne diffère que d'un chiffre, le mettre modifiable par un
@@ -29,7 +30,9 @@ import { RENDUS_DU_BESTIAIRE } from '../../lib/monstre-rendu.mjs';
 import { attributEd, cleDeLigne, ENTITES, lireAttributEd } from '../../lib/edition-modele.mjs';
 import { avecLesValeurs, borneDuCurseur, emplacementsDetailles as placesDe, valeursAEnvoyer } from '../../lib/monstre-champs.mjs';
 import { CADRAGE_PAR_DEFAUT, cadrageDe, empreinte } from '../../lib/portrait.mjs';
+import { memeTag } from '../../lib/galerie.mjs';
 import { ouvrirRecadrage, reduireImage } from '../portrait.mjs';
+import { badgeDuTag } from '../tag-image.mjs';
 import { suivreLeVocabulaire } from './mots-cles-vivants.mjs';
 
 const TABLES_DE_LIGNE = new Set(['monstre', 'monstre_espece']);
@@ -152,11 +155,11 @@ function vuDeLaFigure(figure) {
   return cle ? { empreinte: cle, x: Number(x), y: Number(y), zoom: Number(zoom) } : null;
 }
 
-/** L'image entière d'une ligne et son cadrage, lus au service (POST /api/edition/portrait/) ; l'image est gardée pour la suite. */
+/** L'image entière d'une ligne, son cadrage et son tag, lus au service (POST /api/edition/portrait/) ; l'image est gardée pour la suite. */
 async function lirePortrait(ed, { table, cle }) {
   const r = await ed.appel('POST', 'edition/portrait/', { table, cle });
   if (r.portrait) images.set(empreinte(r.portrait), r.portrait);
-  return r.portrait ? { donnees: r.portrait, x: r.portrait_x, y: r.portrait_y, zoom: r.portrait_zoom } : null;
+  return r.portrait ? { donnees: r.portrait, x: r.portrait_x, y: r.portrait_y, zoom: r.portrait_zoom, tag: r.tag } : null;
 }
 
 /**
@@ -215,29 +218,55 @@ function portraitsDeLaCarte(ed, carte) {
   }
 }
 
+// le badge posé en dernier gagne : une lecture du tag partie avant un enregistrement ne le remet pas à l'ancien
+const versionsDuTag = new WeakMap();
+
+/** Le badge du tag sous les boutons d'un portrait ; null ou absent : aucun. */
+function poserLeTag(outils, tag) {
+  versionsDuTag.set(outils, (versionsDuTag.get(outils) ?? 0) + 1);
+  outils.querySelector('.ed-portrait__tag').replaceChildren(...(tag ? [badgeDuTag(tag)] : []));
+}
+
+/** Lit le tag d'un portrait, sans son image, et le montre. */
+async function lireLeTag(ed, outils, ligne) {
+  const version = versionsDuTag.get(outils);
+  const r = await ed.appel('POST', 'edition/portrait/', { ...ligne, sans_image: true });
+  if (versionsDuTag.get(outils) === version) poserLeTag(outils, r.tag);
+}
+
 /**
  * Enregistre le portrait d'une ligne, seul dans son lot, puis le montre. `valeurs` : l'image et son cadrage, le cadrage seul, ou { portrait: null } ;
- * `avant` : l'image (son empreinte) et le cadrage que la page croit en place — refus 409 si quelqu'un d'autre l'a changé entre-temps.
+ * `avant` : l'image (son empreinte) et le cadrage que la page croit en place — refus 409 si quelqu'un d'autre l'a changé entre-temps. `tag` : le tag neuf ou
+ * changé, envoyé dans la même demande (hors du journal), sinon rien.
  */
-async function enregistrerPortrait(ed, figure, valeurs, avant, message) {
+async function enregistrerPortrait(ed, figure, valeurs, avant, message, tag = null) {
   const ligne = ligneDuPortrait(figure);
   if (!ligne) {
     ed.annoncer('Portrait non enregistré : sa carte n’est plus dans la page.', 'erreur');
     return;
   }
+  const outils = figure.querySelector('.ed-portrait');   // la figure est refaite, ses outils restent
   try {
-    const r = await ed.appel('POST', 'edition/', { page: ed.page, operations: [{ op: 'modifier', table: ligne.table, cle: ligne.cle, valeurs, avant }] });
+    const r = await ed.appel('POST', 'edition/', {
+      page: ed.page,
+      operations: [{ op: 'modifier', table: ligne.table, cle: ligne.cle, valeurs, avant }],
+      ...(tag ? { galerie: [{ table: ligne.table, cle: ligne.cle, tag }] } : {}),
+    });
     if (valeurs.portrait) images.set(empreinte(valeurs.portrait), valeurs.portrait);
     for (const l of r.lignes) ed.appliquerLigne(l.table, l.cle, l.ligne);
-    ed.annoncer(r.modifications ? message : 'Rien n’a changé dans la base.');
+    if (outils && (tag || valeurs.portrait === null)) poserLeTag(outils, tag);
+    ed.annoncer(r.modifications || r.galerie ? message : 'Rien n’a changé dans la base.');
   } catch (e) {
     ed.annoncer(`Portrait non enregistré : ${e.message}`, 'erreur');
     // un conflit : la figure montre le portrait tel qu'il est maintenant
-    if (e.statut === 409 && e.corps?.ligne && figure.isConnected) await afficherPortrait(ed, figure, portraitVu(e.corps.ligne)).catch(() => {});
+    if (e.statut === 409 && e.corps?.ligne && figure.isConnected) {
+      await afficherPortrait(ed, figure, portraitVu(e.corps.ligne)).catch(() => {});
+      if (outils && portraitVu(e.corps.ligne)) await lireLeTag(ed, outils, ligne).catch(() => {});   // le badge aussi est celui de maintenant
+    }
   }
 }
 
-/** « Choisir une image » ou « Changer », « Recadrer » et ✕ selon que la figure montre (ou va montrer) une image. */
+/** « Choisir une image » ou « Changer », « Modifier » et ✕ selon que la figure montre (ou va montrer) une image. */
 function etatDesOutils(figure) {
   const outils = figure.querySelector('.ed-portrait');
   if (!outils) return;
@@ -245,6 +274,7 @@ function etatDesOutils(figure) {
   outils.querySelector('[data-action="choisir"]').textContent = vide ? 'Choisir une image' : 'Changer';
   outils.querySelector('[data-action="recadrer"]').hidden = vide;
   outils.querySelector('[data-action="retirer"]').hidden = vide;
+  if (vide) poserLeTag(outils, null);
 }
 
 /**
@@ -294,7 +324,7 @@ function outilsDUnPortrait(ed, depart) {
     return b;
   };
   const choisir = bouton('choisir', 'Choisir une image', 'Choisir une image (réduite, puis recadrée) : enregistrée tout de suite');
-  const recadrer = bouton('recadrer', 'Recadrer', 'Recadrer le portrait : enregistré tout de suite');
+  const recadrer = bouton('recadrer', 'Modifier', 'Recadrer le portrait ou changer son tag : enregistré tout de suite');
   const retirer = bouton('retirer', '✕', 'Retirer le portrait', true);
   choisir.addEventListener('click', () => {
     if (!occupe) fichier.click();
@@ -312,10 +342,10 @@ function outilsDUnPortrait(ed, depart) {
       return;
     }
     if (!actif()) return quitte();
-    const c = await ouvrirRecadrage(donnees, CADRAGE_PAR_DEFAUT, { titre: titre() });
+    const c = await ouvrirRecadrage(donnees, CADRAGE_PAR_DEFAUT, { titre: titre(), tag: null });
     if (!c) return;
     if (!actif()) return quitte();
-    await enregistrerPortrait(ed, figure(), { portrait: donnees, portrait_x: c.x, portrait_y: c.y, portrait_zoom: c.zoom }, avant, 'Portrait enregistré.');
+    await enregistrerPortrait(ed, figure(), { portrait: donnees, portrait_x: c.x, portrait_y: c.y, portrait_zoom: c.zoom }, avant, 'Portrait enregistré.', c.tag);
   }));
   recadrer.addEventListener('click', () => uneAction(async () => {
     // l'image d'origine et son cadrage actuel, lus au service (la page n'a peut-être que le fichier publié au build)
@@ -324,20 +354,25 @@ function outilsDUnPortrait(ed, depart) {
       ed.annoncer('Ce portrait a été retiré entre-temps.', 'erreur');
       return;
     }
+    poserLeTag(outils, p.tag);   // le badge dit ce que le service vient de rendre, même si la boîte est ensuite annulée
     if (!actif()) return quitte();
-    const c = await ouvrirRecadrage(p.donnees, cadrageDe(p), { titre: titre() });
+    const c = await ouvrirRecadrage(p.donnees, cadrageDe(p), { titre: titre(), tag: p.tag });
     if (!c) return;
     if (!actif()) return quitte();
     const avant = avantDe({ empreinte: empreinte(p.donnees), ...p });
-    await enregistrerPortrait(ed, figure(), { portrait_x: c.x, portrait_y: c.y, portrait_zoom: c.zoom }, avant, 'Cadrage enregistré.');
+    const tag = c.tag && !memeTag(c.tag, p.tag) ? c.tag : null;
+    await enregistrerPortrait(ed, figure(), { portrait_x: c.x, portrait_y: c.y, portrait_zoom: c.zoom }, avant, tag ? 'Portrait enregistré.' : 'Cadrage enregistré.', tag);
   }));
   retirer.addEventListener('click', () => uneAction(async () => {
     if (!confirm(`Retirer le portrait de ${nomDeLaFigure(figure()) || 'ce monstre'} ? (enregistré tout de suite)`)) return;
     await enregistrerPortrait(ed, figure(), { portrait: null }, avantDe(vuDeLaFigure(figure())), 'Portrait retiré.');
   }));
-  outils.append(fichier, choisir, recadrer, retirer);
+  const badge = document.createElement('span');
+  badge.className = 'ed-portrait__tag';
+  outils.append(fichier, choisir, recadrer, retirer, badge);
   depart.append(outils);
   etatDesOutils(depart);
+  if (vuDeLaFigure(depart)) lireLeTag(ed, outils, ligneDuPortrait(depart)).catch((e) => ed.annoncer(`Le tag du portrait n’a pas pu être lu : ${e.message}`, 'erreur'));
 }
 
 // --- Capacités (décisions R66 à R69) -----------------------------------------------------------------------------------------------------------

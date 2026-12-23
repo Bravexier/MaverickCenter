@@ -49,10 +49,12 @@ export default defineConfig({
     // CSP `script-src 'self'` : aucun script en ligne. Astro met en ligne un script court (sous assetsInlineLimit) : hors version portable (qui met tout en ligne
     // exprès, tools/build-artifact.mjs), les scripts sortent toujours en fichier ; les images et polices gardent la règle par défaut.
     build: { assetsInlineLimit: process.env.INLINE_CSS === '1' ? 4096 : (chemin) => (/\.(?:m?js|ts)$/.test(chemin) ? false : undefined) },
-    // version portable : le chargeur du mode modification (components/edition/Edition.astro) devient un module vide (src/scripts/edition-absente.mjs)
+    // version portable : le chargeur du mode modification (components/edition/Edition.astro) devient un module vide (src/scripts/edition-absente.mjs), comme le
+    // script de la galerie (pages/galeries.astro), sans service là-bas et qui partagerait ses modules avec la fiche
     resolve: {
       alias: process.env.INLINE_CSS === '1'
-        ? [{ find: /^\.\.\/\.\.\/scripts\/edition\.mjs$/, replacement: fileURLToPath(new URL('./src/scripts/edition-absente.mjs', import.meta.url)) }]
+        ? [/^\.\.\/\.\.\/scripts\/edition\.mjs$/, /^\.\.\/scripts\/galeries\.mjs$/]
+          .map((find) => ({ find, replacement: fileURLToPath(new URL('./src/scripts/edition-absente.mjs', import.meta.url)) }))
         : [],
     },
     server: {

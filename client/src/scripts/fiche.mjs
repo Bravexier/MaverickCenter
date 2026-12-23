@@ -35,6 +35,8 @@ import { ecrireXlsx, zonesDuClasseur } from '../lib/tableur-ecriture.mjs';
 import { lireClasseur } from '../lib/tableur-lecture.mjs';
 import { lireZip } from '../lib/zip.mjs';
 import { dessinerVignette, ouvrirRecadrage, reduireImage } from './portrait.mjs';
+import { badgeDuTag } from './tag-image.mjs';
+import { apresLaBoite, apresLImport, corpsAvecLeTag, optionsDeLaBoite } from '../lib/fiche-tag.mjs';
 import {
   actionsDeLEmplacement, effetsDesAccessoires, EMPLACEMENTS_ACCESSOIRES, exemplairesParEmplacement, inventaireDe,
   mettreALaCeinture, objetChoisiDansLaListe, quantiteDuSac, rangerLEmplacement, remplirLEmplacement, suggestionsDeCeinture, utiliserLObjet, ajusterValeurDuMoment, alignementDe, cransDAlignement, armesApresChoix, armesApresReglage, armesValables, artisanatDe, attaqueADeuxArmes, attributsDe, bonusDuMetier, choixEnAttente, cleDeChoix, modeHyperDe, niveauDeSpecialite, borner, budgetCaracteristiques, budgetCompetences, caracteristiquesCompletes, caracteristiquesDe,
@@ -91,6 +93,9 @@ let reglageEnCours = false;
 let utilisateurs = null;
 /** Le mode « nouvelle fiche de joueur » (R322, `/fiche/?nouvelle=joueur`) : 'joueur' tant que la fiche n'est pas enregistrée, sinon null ; le premier « Enregistrer » crée la fiche au compte. */
 let nouvelleFiche = null;
+// le tag du portrait (lib/fiche-tag.mjs ; R447) : celui qu'on montre, et celui que le prochain enregistrement dépose ; jamais dans `fiche`
+let portraitTag = null;
+let tagDepose = null;
 let retourVenu = false;   // « Retour » mène à la liste d'où l'on vient (adresse de la page précédente)
 /**
  * Le service a refusé le dernier enregistrement de la fiche à l'écran (toute réponse non OK : version changée entre-temps 409, requête trop volumineuse
@@ -3775,6 +3780,8 @@ function construirePortrait() {
   $('portrait-choisir').textContent = p ? 'Changer' : 'Choisir une image';
   $('portrait-recadrer').hidden = !p;
   $('portrait-retirer').hidden = !p;
+  // avant le retour d'une vignette inchangée : le tag change sans que l'image change
+  $('portrait-tag').replaceChildren(...(p && portraitTag ? [badgeDuTag(portraitTag)] : []));
   if (!p) {
     vignette = { cle: null };
     if (image.getAttribute('src') !== image.dataset.defaut) poserLeVisuel(image.dataset.defaut);
@@ -3796,11 +3803,15 @@ function poserLeVisuel(src) {
 /** Le cadrage enregistré (centré, sans zoom quand la fiche n'en a pas). */
 const cadrageDuPortrait = () => cadrageDe({ x: fiche.portrait_x, y: fiche.portrait_y, zoom: fiche.portrait_zoom });
 
-/** Le recadrage (src/scripts/portrait.mjs) : l'image d'origine et son cadrage validé entrent dans la fiche (annulé : rien ne change). */
-async function recadrerPortrait(source, cadrage) {
-  const c = await ouvrirRecadrage(source, cadrage);
+/**
+ * Le recadrage (src/scripts/portrait.mjs) : l'image d'origine et son cadrage validé entrent dans la fiche (annulé : rien ne change). La même boîte demande
+ * qui a fait une image `neuve` (qu'on vient de choisir), et laisse changer le tag d'une image en place quand on en a le droit.
+ */
+async function recadrerPortrait(source, cadrage, { neuve = false } = {}) {
+  const c = await ouvrirRecadrage(source, cadrage, optionsDeLaBoite({ neuve, portraitTag }));
   if (!c) return;
   Object.assign(fiche, { portrait: source, portrait_x: c.x, portrait_y: c.y, portrait_zoom: c.zoom });
+  ({ portraitTag, tagDepose } = apresLaBoite({ neuve, tag: c.tag, portraitTag, tagDepose }));
   changer();
 }
 
@@ -4225,7 +4236,7 @@ function etatDesBoutons() {
   if (id === null) nouvelleFiche = modeSelonLeNiveau(nouvelleFiche, niveauDeSession);
   // R355 : un prétiré lu hors session Créateur (ou un « nouveau prétiré » hors Créateur) : ni « Enregistrer » ni « Supprimer », champs non modifiables
   const lecture = ficheEnLectureSeule(fiche, peutEcrire);
-  const sansEcriture = lecture || nouveauPretireInterdit(niveauDeSession, nouvelleFiche);
+  const sansEcriture = lecture || (id === null && nouveauPretireInterdit(niveauDeSession, nouvelleFiche));
   racine.toggleAttribute('data-lecture-seule', lecture);
   if (lecture) for (const c of racine.querySelectorAll('.fiche-zone input, .fiche-zone select, .fiche-zone textarea')) c.disabled = true;
   $('fiche-enregistrer').hidden = sansEcriture;
@@ -4554,6 +4565,8 @@ function appliquer(donnees) {
   const brute = donnees.personnage;
   ficheChargee = brute ?? null;
   if ('a_moi' in donnees) aMoi = donnees.a_moi === true;
+  portraitTag = donnees.portrait_tag ?? null;
+  tagDepose = null;
   peutEcrire = donnees.peut_ecrire !== false;
   const convertie = sansPartiesRetirees(brute, { instant: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), noms: nomsDesRetraits() });
   fiche = { ...ficheVide(''), ...convertie };
@@ -4576,7 +4589,7 @@ async function enregistrer() {
   message('Enregistrement…', 'attente');
   try {
     const { methode, adresse } = requeteDEnregistrement(API, id, nouvelleFiche);
-    const reponse = await fetch(adresse, { method: methode, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...aEnvoyer(), [CHAMP_VERSION]: version }) });
+    const reponse = await fetch(adresse, { method: methode, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpsAvecLeTag({ ...aEnvoyer(), [CHAMP_VERSION]: version }, { portrait: fiche.portrait, tagDepose })) });
     const donnees = await reponse.json().catch(() => ({}));
     if (reponse.ok) {
       serviceJoignable = true;   // il répond de nouveau : Télécharger suit de nouveau l'enregistrement
@@ -4596,7 +4609,7 @@ async function enregistrer() {
       const n = nouveauxRetraits(fiche.notes, donnees.personnage.notes).length;
       const avertissement = n ? `Les règles ont changé : ${n} élément(s) retiré(s) de cette fiche depuis son ouverture (voir les notes après rechargement). ` : '';
       message(`${avertissement}${donnees.erreur} `, 'erreur');
-      $('fiche-message').append(el('button', { type: 'button', onclick: () => { appliquer({ personnage: donnees.personnage }); message('Fiche rechargée : les modifications non enregistrées sont perdues.', 'attente'); } }, 'Recharger la fiche'));
+      $('fiche-message').append(el('button', { type: 'button', onclick: () => { appliquer({ personnage: donnees.personnage, portrait_tag: donnees.portrait_tag }); message('Fiche rechargée : les modifications non enregistrées sont perdues.', 'attente'); } }, 'Recharger la fiche'));
     } else if (nouvelleFiche && messageDeNouvelleFiche(reponse.status, donnees)) {
       // R322 : la porte ou le droit refuse la création ; la saisie reste à l'écran
       message(messageDeNouvelleFiche(reponse.status, donnees), 'erreur');
@@ -4965,8 +4978,8 @@ function remplacerLaFiche(nouvelle, cible) {
  * ce que l'import a déduit (`remarques`) s'ajoutent à la fin des notes, sous une ligne datée qui nomme le fichier. Le message « Lecture du classeur… »
  * est retiré avant le dialogue « import-cible ». Portrait (portraitDeLImport) : celui de la fiche ouverte, avec son cadrage, quand le classeur porte son
  * empreinte (exporté par la page avec ce portrait), ou pour une mise à jour depuis un classeur sans image (fiche auto, .csv, export sans portrait) ;
- * sinon l'image ancrée en A1 qui n'est pas le logo du modèle, réduite comme une image choisie (cadrage par défaut) ; un nouveau prétiré tiré d'un
- * classeur sans image n'en a pas.
+ * sinon l'image ancrée en A1 qui n'est pas le logo du modèle, réduite comme une image choisie : la boîte demande qui l'a faite et son cadrage, et, fermée
+ * sans valider, elle laisse l'image de côté ; un nouveau prétiré tiré d'un classeur sans image n'en a pas.
  */
 async function importerClasseur(octets, nomFichier) {
   const date = aujourdhui();
@@ -4993,17 +5006,29 @@ async function importerClasseur(octets, nomFichier) {
   const ouverte = { portrait: fiche.portrait ?? null, cible };
   const portraitOuvert = { portrait: fiche.portrait, portrait_x: fiche.portrait_x ?? null, portrait_y: fiche.portrait_y ?? null, portrait_zoom: fiche.portrait_zoom ?? null };
   let portrait = portraitDeLImport(lu, ouverte);
+  let tagDuClasseur = null;
   if (portrait === 'image') {
+    // l'image du classeur arrive aussi dans la galerie : la boîte demande qui l'a faite, comme pour une image choisie (R447)
+    let refus;
     try {
-      Object.assign(nouvelle, { portrait: await reduireImage(new Blob([lu.image.octets], { type: lu.image.type })), portrait_x: null, portrait_y: null, portrait_zoom: null });
+      const image = await reduireImage(new Blob([lu.image.octets], { type: lu.image.type }));
+      const c = await ouvrirRecadrage(image, undefined, optionsDeLaBoite({ neuve: true, portraitTag }));
+      if (c) {
+        Object.assign(nouvelle, { portrait: image, portrait_x: c.x, portrait_y: c.y, portrait_zoom: c.zoom });
+        tagDuClasseur = c.tag;
+      } else refus = 'Portrait du classeur : laissé de côté (personne n’a dit qui a fait l’image)';
     } catch {
-      nonRepris.push(`Portrait du classeur (${lu.image.type || 'image'}) : illisible ou trop lourd pour la fiche`);
+      refus = `Portrait du classeur (${lu.image.type || 'image'}) : illisible ou trop lourd pour la fiche`;
+    }
+    if (refus) {
+      nonRepris.push(refus);
       portrait = portraitDeLImport({ ...lu, image: null }, ouverte);
     }
   }
   if (portrait === 'garder') Object.assign(nouvelle, portraitOuvert);
   const lignes = [...nonRepris, ...lu.remarques];
   if (lignes.length) nouvelle.notes = ajouterAuxNotes(nouvelle.notes, [`[${date}] Import du classeur « ${nomFichier} » :`, ...lignes]);
+  ({ portraitTag, tagDepose } = apresLImport({ portrait, cible, portraitTag, tagDepose, tag: tagDuClasseur }));   // avant le rendu de remplacerLaFiche
   remplacerLaFiche(nouvelle, cible);
   const debut = messageDImport({ disposition: lu.disposition, format: classeur.format, onglet: feuille.nom, nonRepris: nonRepris.length, remarques: lu.remarques.length });
   message(`${debut} ${suiteDeLImport(cible, nom, nouvelleFiche)}`, 'attente');
@@ -5282,14 +5307,14 @@ async function demarrer() {
     }
     montrerAjoutXp(false);
   });
-  // portrait : choisir une image ouvre le recadrage ; « Recadrer » rouvre l'image d'origine avec son cadrage
+  // portrait : choisir une image ouvre le recadrage ; « Modifier » rouvre l'image d'origine avec son cadrage et, s'il peut changer, son tag
   const fichierPortrait = $('portrait-fichier');
   fichierPortrait.addEventListener('change', async () => {
     const f = fichierPortrait.files?.[0];
     fichierPortrait.value = '';
     if (!f) return;
     try {
-      recadrerPortrait(await reduireImage(f));
+      recadrerPortrait(await reduireImage(f), undefined, { neuve: true });
     } catch {
       message('Cette image n’a pas pu être lue (ou reste trop lourde une fois réduite).', 'erreur');
     }
@@ -5303,6 +5328,8 @@ async function demarrer() {
   $('portrait-recadrer').addEventListener('click', () => fiche.portrait && recadrerPortrait(fiche.portrait, cadrageDuPortrait()));
   $('portrait-retirer').addEventListener('click', () => {
     Object.assign(fiche, { portrait: null, portrait_x: null, portrait_y: null, portrait_zoom: null });
+    portraitTag = null;
+    tagDepose = null;
     changer();
   });
   $('bi-classe').addEventListener('change', (ev) => {

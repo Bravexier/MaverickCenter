@@ -384,9 +384,12 @@ test('le retour arrière du navigateur au glissement horizontal est empêché po
   }
 });
 
-test('/galeries/ : toutes les images ; /archives/ : les documents sources et l’ancien wiki', options, () => {
+test('/galeries/ : la page que le service remplit (R454) ; /archives/ : les documents sources et l’ancien wiki', options, () => {
   const galeries = lire('galeries/index.html');
-  assert.match(galeries, /<li id="image-logo"><figure><a href="\/logo\.webp"><img src="\/logo\.webp"/);
+  assert.match(galeries, /<div class="galeries" data-api="\/api\/" data-base="\/"/);
+  assert.match(galeries, /<noscript><p class="banner">Cette page a besoin de JavaScript pour lire la galerie\.<\/p><\/noscript>/);
+  assert.match(galeries, /<button[^>]*id="ajouter"[^>]* hidden/);
+  assert.ok(!galeries.includes('id="image-logo"'), 'plus de liste écrite au build');
   const archives = lire('archives/index.html');
   for (const titre of ['Classeurs et documents du jeu', 'Fiches de personnage automatiques', 'L’ancien wiki']) assert.ok(archives.includes(`>${titre}</h2>`), titre);
   assert.ok(!archives.includes('Documents introuvables') && !archives.includes('sans titre'), 'chaque document a son titre');

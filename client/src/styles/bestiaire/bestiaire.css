@@ -344,4 +344,6 @@ html.js .bcarte__sans-js { display: none; }
 .ed-mode .bcarte__portrait { width: 9.5rem; }
 .bcarte__portrait .ed-portrait { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.2rem; }
 .bcarte__portrait .ed-portrait .ed-outil { font-size: var(--fs-xs); padding: 0.05rem 0.4rem; white-space: nowrap; }
+.bcarte__portrait .ed-portrait .ed-portrait__tag { display: flex; justify-content: center; width: 0; min-width: 100%; }   /* `width: 0` : un long nom n'élargit pas le portrait */
+.bcarte__portrait .ed-portrait .ed-portrait__tag:empty { display: none; }
 .bcarte__portrait:has(.ed-portrait) figcaption { display: none; }

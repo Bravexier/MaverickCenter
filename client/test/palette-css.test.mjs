@@ -1821,7 +1821,7 @@ test('les restes : aucune couleur écrite dans aucune feuille du site, hors les 
   }
   for (const r of REGLES_LAISSEES_DE_COTE) assert.ok(trouvees.has(r), `${r[0]} ${r[1]} : plus de couleur écrite, l’exception est à retirer`);
   // les feuilles de ce lot y sont, entières hors l'impression et la partie B
-  for (const f of ['src/styles/edition/edition.css', 'src/styles/global/site-shell.css', 'src/styles/global/infobulles.css', 'src/styles/galerie/carrousel.css',
+  for (const f of ['src/styles/edition/edition.css', 'src/styles/global/site-shell.css', 'src/styles/global/infobulles.css',
     'src/styles/bestiaire/bestiaire.css', 'src/styles/race/base.css', 'src/styles/magie/page.css']) {
     assert.ok(feuilles.includes(f), f);
     assert.deepEqual(couleursDuFichier(f), [], f);
@@ -1896,7 +1896,6 @@ test('les restes : le bandeau du site de dev, l’échelle des relations et l’
     ['src/styles/edition/edition.css', '.ed-dialogue::backdrop', 'background: color-mix(in srgb, #000 45%, transparent);'],
     ['src/styles/edition/edition.css', '.ed-annonce', 'box-shadow: 0 6px 20px color-mix(in srgb, #000 25%, transparent);'],
     ['src/styles/edition/edition.css', '.ed-barre-guide', 'box-shadow: 0 6px 20px color-mix(in srgb, #000 20%, transparent);'],
-    ['src/styles/galerie/carrousel.css', '.carrousel__diapo img', 'filter: drop-shadow(0 0.4rem 0.8rem color-mix(in srgb, #000 25%, transparent));'],
     ['src/styles/bestiaire/bestiaire.css', '.bfacette__panneau', 'box-shadow: 0 8px 24px color-mix(in srgb, #000 18%, transparent);'],
   ]) dans(fichier, selecteur, attendu);
   // rien d'ajouté à la feuille de chaque page, le plafond de 4 ko tenu
