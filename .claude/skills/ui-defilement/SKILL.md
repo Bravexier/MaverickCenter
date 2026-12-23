@@ -24,7 +24,6 @@ Au bout du défilement d'un panneau de la page (fiche d'une arme, d'une armure, 
   - aucun sur le site : jamais d'écouteur `touchmove`, `touchend` ni `touchcancel` (un `touchstart` seul, qui annonce un appui, reste permis : le chargement anticipé de « Exporter » de la fiche) ;
   - le retour arrière du navigateur au glissement horizontal est empêché pour tout le site, une seule fois : `html { overscroll-behavior-x: none; }` dans `styles/global/base.css` (l'axe horizontal seul) ; aucune autre source ne la pose sur `html` ;
   - sur iOS, le geste qui part du bord de l'écran est celui du système : aucune règle CSS ne le bloque (écrit dans `docs/content-guide.md` et `docs/chronologie.md`) ;
-  - le défilement natif d'une piste au doigt (carrousel de l'accueil, `overscroll-behavior-x: contain` de sa piste) n'est pas un glissement du doigt.
 - Un panneau toujours affiché qui passe à un autre objet (arme, armure, bouclier, carte de monstre) remonte en haut : `scrollTo({ top: 0 })` (`scripts/armes.mjs`, `scripts/armures.mjs`) ou `scrollTop = 0` (`scripts/bestiaire.mjs`).
 
 ## Tests

@@ -39,7 +39,7 @@ d'une source ou d'une décision de [`decisions-regles.md`](decisions-regles.md) 
 
 | Id | Évolution | Jalon · version visée | Dépend de | Ce qui existe déjà |
 | --- | --- | --- | --- | --- |
-| E1 | Galerie : créations humaines / images d'IA | A · V0.3 | — | `/galeries/`, carrousel de l'accueil, `lib/galerie.mjs` (le logo seul) |
+| E1 | Galerie : créations humaines / images d'IA | A · fait | — | `/galeries/`, partie « Galerie » de l'accueil, tags artiste ou IA (R445 à R456) |
 | E2 | Page du Bestiaire | A · V0.3, puis B · V0.5 | réponses du propriétaire (`docs/bestiaire.md`) | **premier jet en place** (2026-10-11) : `/bestiaire/`, monstres du « Bestiaire 2.0 » (section 8 bis) et créatures invoquées à part, tableaux filtrables |
 | E3 | Refonte de l'équipement et intégration à la fiche | A · V0.4 | la liste des ratés de l'intégration | catalogues de la section 9, bloc équipement de `/fiche/`, tables `personnage_arme`, `personnage_armure_partie`… |
 | E4 | Générateur d'accessoires magiques | A · V0.4 | E3 pour les accessoires | tables de tirage `accessoire_emplacement`, `accessoire_propriete`, `accessoire_effet` ; `personnage_accessoire` |
@@ -70,7 +70,7 @@ propriétaire.
 
 | Version | Contenu visé |
 | --- | --- |
-| V0.3 | Galerie humaine / IA (E1), page du Bestiaire des invocations (E2), annonce des versions sur Discord par webhook (E10) |
+| V0.3 | Galerie humaine / IA (E1, faite), page du Bestiaire des invocations (E2), annonce des versions sur Discord par webhook (E10) |
 | V0.4 | Refonte visuelle de l'équipement et de son intégration à la fiche (E3), générateur d'accessoires magiques (E4) |
 | V0.5 | Codex, selon l'arrivée des sources : chronologie (E5), carte et lieux (E6), monstres du « Bestiaire 2.0 » (E2) |
 | V0.6 | Connexion par Discord : Observateur sans connexion ou sans rôle, Joueur, MJ et Créateur d'après les rôles Discord (E7, R310, R311), fiches liées au compte (E8) ; dernière version 0.x, le temps de corriger les bugs |
@@ -111,12 +111,10 @@ flowchart LR
 
 ### E1 — Galerie : distinguer créations humaines et images d'IA (jalon A)
 
-- **But** : chaque image dit clairement son origine, et aucune ne peut être publiée sans.
-- **Premier pas** : les entrées de `GALERIE` (`lib/galerie.mjs`) gagnent `origine` (`'humaine'` ou `'ia'`, obligatoire : `test/galerie.test.mjs` refuse
-  une entrée sans) et `auteur` (l'artiste, ou l'outil pour une image d'IA) ; une pastille sur chaque image de `/galeries/` et du carrousel de l'accueil
-  (« Création humaine » / « Image générée par IA ») et un filtre (toutes, humaines, IA) gardé dans l'adresse, comme sur `/personnages/`.
-- **Ensuite (après E7)** : les membres proposent des images (fichier, origine déclarée, auteur) qu'un administrateur valide ; les fichiers vivent dans le
-  dossier de données de l'instance (à côté de `db/`, jamais dans git) et une table de la base vivante les décrit (auteur, origine, statut proposée / publiée / refusée).
+**Faite** (R445 à R456) : chaque image a son tag artiste ou IA, demandé au dépôt ; détail : [`content-guide.md`](content-guide.md), « La galerie et l'accueil », et
+[`serveur.md`](serveur.md), « L'API » et « Copie de la galerie entre les deux sites ». L'ajout d'une image à la galerie est réservé aux Créateurs (R454).
+
+- **Idée laissée de côté (après E7)** : les membres proposent des images, qu'un administrateur valide.
 
 ### E2 — Page du Bestiaire (jalon A, puis B)
 
@@ -356,7 +354,7 @@ en tête du sommaire `/regles/`), après Découvrir ; « Créer son personnage �
 2. **Ratés de l'équipement** : lesquels, dans la fiche (E3) ?
 3. **Fiches existantes** : les fiches Google des joueurs (V15.2.2) sont-elles importées automatiquement ou ressaisies dans `/fiche/` (E8) ?
 4. **Visibilité** : tickets (E11) et statistiques (E12) visibles de tous les membres, ou des administrateurs seulement ? Les prétirés et les fiches
-   inachevées (celles qui ont des règles à revoir) comptent-ils dans les statistiques ? Les images d'IA passent-elles dans le carrousel de l'accueil (E1) ?
+   inachevées (celles qui ont des règles à revoir) comptent-ils dans les statistiques ? Les images d'IA passent-elles dans le carrousel de l'accueil (E1) ? *Sans objet* : le carrousel est parti, et R455 tire une image de la galerie, d'un artiste ou d'une IA.
 5. **Discord** : un groupe a-t-il son salon ou son rôle, créé par le bot ? Quels salons pour les annonces ? « Parties » (Taverne) sert-il aux
    comptes rendus des parties jouées (E9, E10) ?
 6. **Ordre** : les jalons A à E et les versions visées vous conviennent-ils ?

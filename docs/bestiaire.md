@@ -349,7 +349,7 @@ Bestiaire, ainsi que la possibilité de créer / modifier / supprimer un monstre
   typées ; son espèce reste, sans carte si c'était sa dernière), ou « Supprimer cette espèce » pour une espèce sans carte (avec ses lieux, ses blocs et
   son butin). Une espèce qui a encore des cartes ne se supprime pas.
 - **Portrait** (demande du propriétaire : « En mode édition, il sera possible d'enregistrer le portrait de la même manière que dans la feuille de
-  personnage ») : sous le cadre de la carte ouverte, « Choisir une image » (puis « Changer »), « Recadrer » et ✕. Comme sur la fiche
+  personnage ») : sous le cadre de la carte ouverte, « Choisir une image » (puis « Changer »), « Modifier » et ✕ ; le dialogue demande aussi l'auteur de l'image (artiste ou IA, R447), envoyé avec le même lot, et son badge s'affiche sous les boutons. Comme sur la fiche
   (`src/scripts/portrait.mjs`, partagé) : l'image est réduite (600 000 pixels au plus, WebP ou JPEG sous 700 000 caractères), puis recadrée dans un
   dialogue (glisser, flèches, molette ou curseur de zoom) ; on garde l'image et son cadrage (centre du carré et zoom, de 1 à 4 : on peut recadrer plus
   tard). Le portrait s'**enregistre tout de suite**, seul dans son lot (une image fait jusqu'à 700 000 caractères, une requête au plus 1 Mio) ; ✕ le

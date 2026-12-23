@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 440 décisions, de R1 à R444, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 452 décisions, de R1 à R456, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -446,3 +446,15 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R442 | Arme de son peuple à la place de l'arme de la classe (… |
 | R443 | Bâtons légendaires à part (2026-12-22 ; question EX6 d… |
 | R444 | Prétirés : les fiches restent telles quelles (2026-12-… |
+| R445 | Un tag par image (2026-12-22, galerie des images). |
+| R446 | Champs du tag et liens (2026-12-22). |
+| R447 | Une image déposée arrive dans la galerie (2026-12-22). |
+| R448 | Qui modifie un tag (2026-12-22). |
+| R449 | Qui supprime, et comment (2026-12-22). Seule exception… |
+| R450 | Copie de la galerie entre les deux sites (2026-12-23).… |
+| R451 | Portrait d'une fiche privée (2026-12-23). |
+| R452 | Nudité floutée (2026-12-23). |
+| R453 | Auteurs des images déjà en place (2026-12-22). |
+| R454 | La page Galeries (2026-12-23). |
+| R455 | La galerie sur l'accueil (2026-12-23). Le cercle des é… |
+| R456 | La clé de dépôt ajoute une image (2026-12-23). Étend R… |
