@@ -34,7 +34,7 @@
 // matériaux sont grisés (aucun ne compte : ni fer par défaut, R49 ne s'applique pas) ; l'amélioration repart de « Aucune » ; la fiche :
 // lib/arme-forge.mjs#forgerArmeElementaire (dé du type + 8 + l'effet de la ligne, solidité 4 + les crans de la ligne, coût en gemmes cumulé, sans RO).
 // Une arme ordinaire : rien ne change. Avec une arme élémentaire, ?materiau= est ignoré et n'est pas écrit.
-import { ameliorationCumulee, ecritureDuCumul, coutElementaireCumule, forgerArme, forgerArmeElementaire, nombre, piecesDuMontant, QUALITES_DES_GEMMES, texteDuCoutElementaire } from '../lib/arme-forge.mjs';
+import { ameliorationCumulee, coutElementaireCumule, deLaGemme, ecritureDuCumul, forgerArme, forgerArmeElementaire, nombre, piecesDuMontant, QUALITES_DES_GEMMES, texteDuCoutElementaire } from '../lib/arme-forge.mjs';
 import {
   ancreApresLeFiltre, ancreDesArmes, armeVisible, basculerCompetence, ecrireCompetences, familleARouvrir, lireCompetences, lireDepart,
   PARAMETRE_DES_COMPETENCES, PARAMETRE_DU_DEPART, texteDuCompte,
@@ -240,7 +240,7 @@ if (racine) {
     const elementaire = estElementaire(arme) && !enEdition();
     racine.classList.toggle('armes--elementaire', elementaire);
     const gemme = elementaire ? arme.dataset.gemme ?? '' : '';
-    for (const g of racine.querySelectorAll('[data-armes-gemme]')) g.textContent = gemme ? ` de ${gemme}` : '';
+    for (const g of racine.querySelectorAll('[data-armes-gemme]')) g.textContent = gemme ? ` ${deLaGemme(gemme)}` : '';
     ecrireLesCumuls(gemme);
     for (const b of racine.querySelectorAll('.materiau__choisir')) b.disabled = elementaire;
   }
