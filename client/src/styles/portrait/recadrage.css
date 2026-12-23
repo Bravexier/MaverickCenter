@@ -35,6 +35,7 @@
   .recadrage:has(.tag-champs) .recadrage__corps { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: 1rem; }
   .recadrage:has(.tag-champs) .recadrage__corps > * { grid-column: 1; grid-row: auto; }
   .recadrage:has(.tag-champs) .recadrage__vue { max-width: 17rem; justify-self: center; }
-  /* les boutons restent à portée pendant qu'on remplit le formulaire */
+  /* les boutons restent à portée pendant qu'on remplit le formulaire ; un champ qui prend le focus se range au-dessus d'eux */
+  .recadrage:has(.tag-champs) { scroll-padding-bottom: 5rem; }
   .recadrage:has(.tag-champs) .recadrage__boutons { position: sticky; bottom: 0; margin: 0 -1rem -1rem; padding: 0.7rem 1rem; background: var(--surface); }
 }

@@ -151,12 +151,17 @@ function demarrer(racine) {
   }
 
   /* ---- l'image en grand ---- */
-  const rond = (classe, libelle, signe, faire) => bouton(`rond ${classe}`.trim(), signe, faire, { 'aria-label': libelle });
+  // le bouton qui reçoit le focus dit aussi l'image montrée : son rang et son titre
+  const rond = (classe, libelle, signe, faire) => bouton(`rond ${classe}`.trim(), signe, faire, { 'aria-label': libelle, 'aria-describedby': 'visionneuse-rang visionneuse-titre' });
 
   function aller(pas) {
     const i = visibles.findIndex((x) => x.id === ouverte);
     const autre = i >= 0 && visibles[(i + pas + visibles.length) % visibles.length];
-    if (autre) ouvrir(autre.id);
+    if (!autre) return;
+    // la boîte est refaite : le focus reste sur la flèche, sinon un second appui au clavier fermerait l'image
+    const sens = ['avant', 'apres'].find((s) => document.activeElement?.classList.contains(`visionneuse__sens--${s}`));
+    ouvrir(autre.id);
+    if (sens) vis.querySelector(`.visionneuse__sens--${sens}`).focus({ preventScroll: true });
   }
 
   function liensDuTag(image) {
@@ -247,9 +252,9 @@ function demarrer(racine) {
     const contenu = mode === 'modifier' ? [formulaireDeModification(image)] : mode === 'supprimer' ? boiteDeSuppression(image) : panneauDeLecture(image);
     const fermer = rond('', 'Fermer', '✕', () => vis.close());
     const panneau = el('div', { class: 'visionneuse__panneau' },
-      el('div', { class: 'visionneuse__haut' }, el('span', {}, i < 0 ? '' : `${i + 1} sur ${visibles.length}`), fermer),
+      el('div', { class: 'visionneuse__haut' }, el('span', { id: 'visionneuse-rang' }, i < 0 ? '' : `${i + 1} sur ${visibles.length}`), fermer),
       // à la correction d'une illustration, le titre est un champ du formulaire
-      !(mode === 'modifier' && image.provenance === 'illustration') && el('h2', { class: image.titre ? null : 'sans-titre' }, image.titre || 'Sans titre'),
+      !(mode === 'modifier' && image.provenance === 'illustration') && el('h2', { id: 'visionneuse-titre', class: image.titre ? null : 'sans-titre' }, image.titre || 'Sans titre'),
       contenu.filter(Boolean));
     vis.replaceChildren(scene, panneau);
     verrouiller();

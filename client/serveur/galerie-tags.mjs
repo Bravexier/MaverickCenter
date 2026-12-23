@@ -159,8 +159,8 @@ export function ecrireLeTag(db, place, { tag, titre }, { maintenant = new Date()
 
 /**
  * Une image neuve est posée à cette place : la ligne dit qui et quand (le premier dépôt ne change plus : C2, 7) et porte le tag et le titre donnés ;
- * une image supprimée auparavant revient (C2, 8), sans toucher au flou ni au retrait. L'appelant ne donne ni compte ni tag quand la fiche d'un joueur
- * porte une image du site : elle n'est pas à lui. Vrai si la ligne a changé.
+ * une image supprimée auparavant revient (C2, 8), sans toucher au flou ni au retrait. Une image du site posée sur la fiche d'un joueur ne passe pas par
+ * ici : elle n'est pas à lui (serveur/fiches.mjs#ecrireLeTagDuPortrait). Vrai si la ligne a changé.
  */
 export function noterLeDepot(db, place, { tag = null, titre } = {}, { auteur = null, maintenant = new Date() } = {}) {
   if (!aLaGalerie(db)) return false;

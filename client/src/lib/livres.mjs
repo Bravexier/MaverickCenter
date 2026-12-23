@@ -112,9 +112,9 @@ export const ARTISANAT = gele({
 });
 
 /**
- * Sur l'accueil, sous la bienvenue et le carrousel, avant « Par où commencer ? » (components/accueil/LiensEtRencontre.astro, posé par pages/index.astro ;
- * demandes du propriétaire du 2026-10-23 : « Ces 3 blocs auraient plus leur place dans l'onglet d'acceuil. », puis « Sous la bienvenue et le
- * carrousel ») : les deux liens externes, chacun sous un titre avec sa présentation,
+ * Sur l'accueil, en dernier, sous « Par où commencer ? » (components/accueil/LiensEtRencontre.astro, posé par pages/index.astro ; demande du
+ * propriétaire du 2026-10-23 : « Ces 3 blocs auraient plus leur place dans l'onglet d'acceuil. » ; leur place d'avant, « Sous la bienvenue et le
+ * carrousel », a cédé à la maquette F) : les deux liens externes, chacun sous un titre avec sa présentation,
  * puis l'encart « Notre prochaine rencontre IRL » (`rencontre`). Avant : sur la page Liens, puis sous le texte de Bienvenue (réponse du propriétaire du
  * 2026-10-22 à « L'encart IRL et les présentations Discord / Tipeee sont sur la page Liens. Les voulez-vous plutôt sur Bienvenue ? » : « Bonne idée. »,
  * puis, pour la page Liens, « Supprimer la page » : « Plus d'entrée Liens au menu : tout est sur Bienvenue. L'ancienne adresse renverrait vers

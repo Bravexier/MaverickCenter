@@ -52,9 +52,10 @@ const miseAJourLisible = new Date(`${MISE_A_JOUR}T00:00:00Z`).toLocaleDateString
     <ul>
       <li>La galerie réunit les images du site : celles qu’un compte de niveau Créateur y ajoute, les portraits des fiches de personnage et ceux du bestiaire. Le portrait d’une fiche n’y est montré qu’aux personnes qui peuvent voir la fiche.</li>
       <li>Chaque image porte un tag : son artiste, ou l’outil d’IA et son propriétaire, avec des adresses de pages web s’il y en a. Il est écrit par la personne qui met l’image en ligne ou par un compte de niveau Créateur, et montré à toute personne qui voit l’image.</li>
+      <li>Le tag des écus des magies porte un lien vers le profil Discord de Bravexier : cet identifiant Discord est donc visible de toute personne qui voit la galerie.</li>
       <li>Le site garde le compte qui a mis l’image en ligne, et la date. La galerie montre son nom affiché aux seules personnes connectées.</li>
       <li>Quand ce compte est effacé, l’image et son tag restent, sans lien vers lui : un nom ou une adresse écrits dans le tag y restent.</li>
-      <li>Un compte de niveau Créateur peut supprimer totalement une image : elle quitte alors la galerie, et la fiche ou la carte qui la montrait, même la fiche d’un autre joueur. Son tag et son empreinte restent dans la base, sans l’image, pour que l’autre site l’efface aussi.</li>
+      <li>Un compte de niveau Créateur peut supprimer totalement une image : elle quitte alors la galerie et les fiches qui la montraient, même celle d’un autre joueur. Une fiche sans joueur la garde. Une carte du bestiaire ne la perd que depuis le site de développement, dont l’historique des modifications garde l’image retirée. Son tag et son empreinte restent dans la base, sans l’image, pour que l’autre site l’efface aussi.</li>
       <li>À chaque montée de version, la galerie est recopiée dans les deux sens entre le site public et le site de développement.</li>
     </ul>
 

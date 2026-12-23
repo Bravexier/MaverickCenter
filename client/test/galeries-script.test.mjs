@@ -174,6 +174,24 @@ test('boîte fermée : le focus revient à la vignette, même refaite ; à la re
   assert.equal(p.document.activeElement, p.$('#cherche'));
 });
 
+test('« Image suivante » au clavier : le focus reste sur la flèche, qui dit l’image atteinte', async () => {
+  const p = await monter({ images: ['a', 'b', 'c'].map((n) => image(`portrait:${n}`, { empreinte: n })) });
+  const vis = p.$('#visionneuse');
+  const fleche = (sens) => vis.querySelector(`.visionneuse__sens--${sens}`);
+  const description = (e) => e.getAttribute('aria-describedby').split(' ').map((id) => vis.querySelector(`#${id}`).textContent).join(' ');
+  await appuyer(tuile(p, 'portrait:a'));
+  const depart = vis.querySelector('h2').textContent;
+  assert.equal(p.document.activeElement.getAttribute('aria-label'), 'Fermer');
+  for (const sens of ['apres', 'apres', 'avant']) {
+    fleche(sens).focus();
+    await appuyer(fleche(sens));
+    assert.equal(p.document.activeElement, fleche(sens));
+    assert.ok(description(fleche(sens)).includes(vis.querySelector('h2').textContent));
+    assert.match(description(fleche(sens)), /\d sur 3/);
+  }
+  assert.notEqual(vis.querySelector('h2').textContent, depart);
+});
+
 test('« Supprimer » au clavier : la case si elle est libre, sinon « Annuler »', async () => {
   globalThis.matchMedia = () => ({ matches: true });
   const p = await monter();
