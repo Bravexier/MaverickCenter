@@ -9,7 +9,7 @@ user-invocable: false
 ## Préparer
 
 **Une analyse du contenu (règles, lore) lit d'abord l'extrait du jour du site de dev**, dont la base fait foi (R274). Depuis `client/` : `npm run db:extrait` (`scripts/db-extrait.mjs`). Il écrit `var/extrait/maverick-dev.db` et `maverick-dev.json` à la racine (dossier ignoré par git) et ne retélécharge pas un extrait inchangé.
-- Adresse : `--url` ou `MAVERICK_EXTRAIT_URL` (défaut `https://dev.maverick-jdr.com`). Clé de lecture facultative : variable `MAVERICK_EXTRAIT_CLE` seulement (`--cle` est refusé ; elle part dans l'en-tête `X-Maverick-Cle`).
+- Adresse : `--url` ou `MAVERICK_EXTRAIT_URL` (défaut `https://dev.maverick-jdr.com`). Clé de lecture obligatoire (sinon 401). En session cloud, le proxy sortant l'ajoute, mais le `fetch` de Node l'ignore par défaut : `NODE_USE_ENV_PROXY=1 npm run db:extrait`, sans clé à poser. Ailleurs : variable `MAVERICK_EXTRAIT_CLE` seulement (`--cle` est refusé ; elle part dans l'en-tête `X-Maverick-Cle`).
 - **Jamais les fiches ni les comptes** : les tables propres au site y sont vides.
 - **Chaque rapport cite la date de l'extrait** : `fabrique_le`, dans la vue `extrait_meta` ou dans le `.json`.
 - Les saisies du site pas encore livrées sont dans `historique_modification`, dont le lot (`historique_lot`) a `version` NULL. Les tables calculées (liens, recherche) sont telles que la base vivante les porte.
