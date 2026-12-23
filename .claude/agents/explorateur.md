@@ -21,7 +21,7 @@ Tu réponds à celui qui t'a lancé, avec un rapport court (`format-de-rapport`)
 
 ## Ce que tu rends
 
-En vingt lignes au plus :
+Seulement ceci, sans récit :
 - **Trouvé** : `chemin:ligne`, et un extrait d'une ligne au plus, recopié tel quel, pour chaque résultat utile ;
 - **Pas trouvé** : ce que tu as cherché (motifs, dossiers), pour qu'on ne le refasse pas ;
 - **Doute** : un résultat ambigu ou plusieurs candidats, sans choisir entre eux.
