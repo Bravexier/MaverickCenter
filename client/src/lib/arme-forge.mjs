@@ -131,6 +131,9 @@ export function coutElementaireCumule(ameliorations, niveau) {
   return { niveau, gemmes, pieces_elementaires: pieces, bonus_degats: dernier?.bonus_degats ?? 0, bonus_cran: dernier?.bonus_cran ?? 0 };
 }
 
+/** « de Rubis », « d’Onyx », « d’Émeraude » : le complément du nom d'une gemme (même écriture que armure-forge.mjs#deLaGemme : aucun module partagé entre les deux pages). */
+export const deLaGemme = (nom) => (/^[aeiouyàâäéèêëîïôöûü]/i.test(String(nom)) ? `d’${nom}` : `de ${nom}`);
+
 /**
  * Le coût élémentaire en mots : « 6 communes + 3 raffinées de Grenat », « 6 communes + 6 raffinées + 6 parfaites de Grenat + 1 pièce élémentaire » ;
  * « » sans rien à payer. `gemme` : le nom de la gemme de la magie (« Grenat ») ; sans lui : « 6 gemmes communes + 3 gemmes raffinées ».
@@ -139,7 +142,7 @@ export function texteDuCoutElementaire(cout, gemme) {
   const qualites = QUALITES_DES_GEMMES.filter((q) => cout.gemmes[q] > 0)
     .map((q) => `${cout.gemmes[q]} ${gemme ? '' : `gemme${cout.gemmes[q] > 1 ? 's' : ''} `}${NOMS_DES_QUALITES[q][cout.gemmes[q] > 1 ? 1 : 0]}`);
   const parties = [];
-  if (qualites.length) parties.push(`${qualites.join(' + ')}${gemme ? ` de ${gemme}` : ''}`);
+  if (qualites.length) parties.push(`${qualites.join(' + ')}${gemme ? ` ${deLaGemme(gemme)}` : ''}`);
   if (cout.pieces_elementaires) parties.push(`${cout.pieces_elementaires} pièce${cout.pieces_elementaires > 1 ? 's' : ''} élémentaire${cout.pieces_elementaires > 1 ? 's' : ''}`);
   return parties.join(' + ');
 }

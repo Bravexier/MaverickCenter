@@ -313,6 +313,26 @@ export function domainesDeLaChronologie({
     },
   };
 
+  /**
+   * Un bloc de description qu'un lot écrit à sa place (R464, R465) : les contrôles d'un bloc ajouté par le service, avec le rang, la page, la section, la date
+   * surlignée et la source que le lot donne au lieu de ceux qu'il calcule.
+   */
+  function creerDescriptionPlacee(ctx, v) {
+    const { db, w } = ctx;
+    const evenement = lireLigne(db, 'evenement', { id: v.evenement_id });
+    if (!evenement) throw new ErreurEdition(404, `Événement introuvable : ${v.evenement_id}`);
+    const quoi = `${nomDe(evenement)}, description ${v.rang}`;
+    if (!Number.isInteger(v.rang) || v.rang < 1) throw refus(`${quoi} : « rang » est un entier à partir de 1.`);
+    if (typeof v.source_ref !== 'string' || !v.source_ref) throw refus(`${quoi} : « source_ref » est obligatoire.`);
+    if (lireLigne(db, 'evenement_extrait', { evenement_id: evenement.id, rang: v.rang })) throw new ErreurEdition(409, `${quoi} : ce rang est pris.`);
+    verifierLeTexte('', v.texte, quoi);
+    w.inserer('evenement_extrait', {
+      evenement_id: evenement.id, rang: v.rang, page_id: pageDuLien(db, v.page_id, quoi), section: v.section ?? null, texte: v.texte,
+      date_brut: v.date_brut ?? null, origine: ORIGINE, source_ref: v.source_ref,
+    });
+    return `Description ajoutée : ${evenement.titre}`;
+  }
+
   /** L'écriture d'une catégorie (normalize) ; refusée si elle est vide ou si une autre catégorie (`sauf` : son id) s'écrit déjà ainsi. */
   function cleDeCategorie(db, libelle, sauf = null) {
     const cle = normalize(libelle);
@@ -742,6 +762,7 @@ export function domainesDeLaChronologie({
   return {
     domaines: { evenement: EVENEMENT, evenement_extrait: EVENEMENT_EXTRAIT, categorie_chronologie: CATEGORIE, mot_cle: MOT_CLE },
     operations: { categories, fusionner_mots_cles: fusionner },
+    creerDescriptionPlacee,
     refusDuForcage,
   };
 }

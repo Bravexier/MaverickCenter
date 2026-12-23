@@ -464,7 +464,7 @@ Mise en page (pure forme, jamais de règle ajoutée ; `lib/sort-format.mjs`, tes
 - **Capacité Mode Hyper** : un (+) à côté du titre (titre et `aria-label` « Le Mode Hyper ») mène à la page « Le mode hyper » (`guide/le-mode-hyper`),
   qui porte le tableau des effets de toutes les magies (plus de lien en texte). Sur une page de race, le lien « Le Mode Hyper » sous le titre y mène
   aussi. Depuis R187, la « Liste des effets mode hyper » est supprimée et ses renvois visent cette page (`test/magies-html.test.mjs`, `test/races-html.test.mjs`).
-- **Aucune virgule dans les données** : une liste devient des pastilles (une par élément), les bonus du D/S/B (« +8 dégâts, +2AM ») sont un élément par ligne, « 4.0 » s'affiche « 4 », les précisions entre
+- **Aucune virgule dans les données** : une liste devient des pastilles (une par élément), les bonus du D/S (« +8 dégâts, +2AM ») sont un élément par ligne, « 4.0 » s'affiche « 4 », les précisions entre
   parenthèses passent en petit (parenthèses gardées), un coût qui écrirait encore deux coûts en une case (« 5 + 1 âme ») serait séparé en coût et supplément (il n'y en a plus : décisions R105, R106), les types et les marques (IC, imparable, inesquivable) sont des pastilles.
   Le texte des cellules n'est jamais réécrit.
 - **Coût et coût secondaire** (décisions R105 et R106, migrations `0063-cout-secondaire` et `0065-couts-des-sorts-tranches`) : « Coût » (`sort.cout_brut`) n'a que le chakra, un nombre
@@ -491,9 +491,9 @@ Mise en page (pure forme, jamais de règle ajoutée ; `lib/sort-format.mjs`, tes
   NPM 5 (`Info.astro`) ; les autres phrases ne s'affichent pas. **Chaque onglet du Potentiel Illimité** reprend la même disposition (R249) : deux spécialisations côte à côte dans
   `div.specialisations`, zone élargie, même infobulle sur chaque titre ; la règle du niveau 5 n'y paraît que s'il y a un tableau de niveau 5 (le plafond de la base n'en laisse pas).
   Le nombre de sorts n'est écrit nulle part dans le code : il vient de la base. Le Potentiel Illimité n'a pas de spécialisation à lui.
-- **Un tableau par niveau de puissance magique (NPM)** : Nom, Type, Coût (le coût secondaire dessous), Portée, Zone, D/S/B, une ligne par sort ; **pas de colonne Maîtrise**. Un seul gabarit pour tous les tableaux de sorts du site,
+- **Un tableau par niveau de puissance magique (NPM)** : Nom, Type, Coût (le coût secondaire dessous), Portée, Zone, D/S, une ligne par sort ; **pas de colonne Maîtrise**. Un seul gabarit pour tous les tableaux de sorts du site,
   `components/magie/TableauNpm.astro` (une magie, un NPM ; une ligne : `LigneDeSort.astro` ; le comportement au clic : `SortsInteractifs.astro`, une fois par page). Le bonus de niveau de maîtrise (NM, `sort_bonus_maitrise`, voir « Niveaux de maîtrise »
-  ci-dessous) qu'une cellule de Coût, Portée, Zone ou D/S/B écrit entre parenthèses est une **pastille à sa place, à côté de la valeur** (« 55 » puis la pastille « -5/NM », « 5d6 [+3/NM] dégâts sonores » ;
+  ci-dessous) qu'une cellule de Coût, Portée, Zone ou D/S écrit entre parenthèses est une **pastille à sa place, à côté de la valeur** (« 55 » puis la pastille « -5/NM », « 5d6 [+3/NM] dégâts sonores » ;
   `marquerBonus` de `lib/sort-maitrise.mjs`). La colonne Type montre les types (`sort_type`), le **mode** de base (`sort_mode` : IC, imparable, inesquivable) puis, en pastille, le mode qui dépend d'un NM (« IC pour 3 NM »).
   Les bonus écrits dans les effets ou la remarque restent dans leur texte, dans le panneau du sort.
   La **règle spéciale d'un niveau** (`regle_magie`, « Règle spéciale pour sort niveau 5 ») est dans l'infobulle de la pastille « i » du titre du tableau concerné, pas sous le tableau. Pas de légende sur la page.
@@ -624,6 +624,8 @@ Les monstres du Google Doc « Bestiaire 2.0 » et, à part, les créatures invoq
 trié par en-tête pour les monstres, trois tableaux dépliables (un par invocation) pour les créatures invoquées ; la carte d'une ligne (ou d'une case) à
 côté ; rendus depuis les tables (`lib/bestiaire-db.mjs`), jamais depuis un Markdown. Les monstres n'ont pas de page.
 La page, l'extraction du doc et les questions en attente : [`bestiaire.md`](bestiaire.md).
+La carte d'une créature invoquée réunit en une seule liste les résistances de ses magies (« Élémentaire ») : deux résistances à la même magie font une grande résistance, deux
+vulnérabilités une grande vulnérabilité, une résistance et une vulnérabilité s'annulent (R471 (1), la règle R85 des personnages ; `defensesElementaires`).
 
 ## Chronologie (`/chronologie/`) : une page par événement daté
 
@@ -1623,7 +1625,7 @@ sort (fixe, propre au sort) ou par un cadeau du MJ (sur la fiche, pour tous les 
 en chakra qui baisse, portée, zone, dégâts / soins / barrière, effet secondaire en plus. Les cellules du classeur l'écrivent dans des notations variées (`(+1d6/NM)`, `(-5/NM)`, `3NM = …`, `IC pour 3 NM`, `à 3NM`, `au niveau 3 de maîtrise`).
 
 - **`sort_bonus_maitrise`** : une ligne par expression de NM, **exhaustive** (elle remplace l'index `sort_progression_nm` qui ne retenait que deux formes dans cinq colonnes). `champ` = la colonne où l'expression est écrite
-  (type, coût, portée, zone, D/S/B, effets, remarque) ; `texte_brut` = l'expression recopiée exactement ; `contexte` = le passage de la cellule qui dit ce qu'elle modifie (« Dure 2 tours (+1/NM) ») ; `nature` : `par_nm`
+  (type, coût, portée, zone, D/S, effets, remarque) ; `texte_brut` = l'expression recopiée exactement ; `contexte` = le passage de la cellule qui dit ce qu'elle modifie (« Dure 2 tours (+1/NM) ») ; `nature` : `par_nm`
   (un incrément à chaque NM ou chaque tranche de 3 NM : `increment_brut`, `pas_nm`), `palier` (à partir d'un NM : `seuil_nm`), `texte` (une mention de NM sans valeur typable). **Rien n'est calculé ni déduit** : une valeur n'est typée que si
   son écriture est sans ambiguïté. Un sort qui n'écrit aucun NM n'a aucune ligne.
 - **`sort.bonus_maitrise`** : la colonne « Bonus Maîtrise » de la table des sorts, la recopie lisible de ces lignes (une ligne « Coût : -5/NM » par bonus) ; plus stockée depuis la migration 0177, l'API la rend calculée (`lib/ressources.mjs#COLONNES_CALCULEES`), accord contrôlé par `test/maitrise-sorts.test.mjs`.
@@ -1865,7 +1867,7 @@ modification : chaque mot-clé est créé avec sa définition (`mots.json` : `[{
 `motif` = les écritures du mot, « chakras? », avec la casse si `casse` (« CR » n'est pas « cr ») ; ceux des demandes : `tools/glossaire/chakra-barriere.json`,
 puis `tools/glossaire/corruption.json`, puis `tools/glossaire/sort-fer.json` (R164)),
 puis chaque texte que le site de dev modifie (champs « texte » et « markdown » de `lib/edition-modele.mjs#TABLES` : le guide et le Codex, les sorts, les
-dons, les races, les cartes de monstre, les potions…, plus quatre phrases d'une ligne : type d'un don, D/S/B d'un sort, artisanat d'un métier, case de
+dons, les races, les cartes de monstre, les potions…, plus quatre phrases d'une ligne : type d'un don, D/S d'un sort, artisanat d'un métier, case de
 butin) est réécrit dans sa forme canonique (« {{chakra}} » pour le libellé dans un texte mis en forme, « {{chakra|chakra}} » sinon) ; tout ce qui en
 dépend est refait par le service (un lot par colonne) ; une modification qui ne pose que des balises est neutre pour la note de version (R29 : les cases
 se lisent sans elles), mais elle y est listée. L'outil part d'une copie de l'extrait du jour du site de dev (`--base`, défaut `var/extrait/maverick-dev.db`) et

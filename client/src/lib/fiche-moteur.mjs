@@ -192,8 +192,8 @@ function caracteristiqueDeMagie(regles, fiche) {
 }
 
 /**
- * Les six caractéristiques : base saisie, croix, +1 de la magie innée (guide, étape 2), accessoire (effetsDesAccessoires : `accessoire` compté, rogné à 4 et
- * à la borne de la race ; `accessoireBrut` avant), valeur, bornes de la race (v_race_carac_borne ; sans race, celles de regle_constante).
+ * Les six caractéristiques : base saisie, croix, +1 de la magie innée (guide, étape 2), accessoire (effetsDesAccessoires : `accessoire` compté, il monte la
+ * base, rogné à 4 et à la borne de la race, le +1 de la magie s'ajoute par-dessus : décision R469 (3) ; `accessoireBrut` avant), valeur, bornes de la race (v_race_carac_borne ; sans race, celles de regle_constante).
  */
 export function caracteristiquesDe(regles, fiche) {
   const race = trouver(regles.races, fiche.race_id);
@@ -209,7 +209,7 @@ export function caracteristiquesDe(regles, fiche) {
     const avant = (base ?? 0) + plus;
     const accessoireBrut = sommeDesAccessoires(regles, fiche, 'caracteristique', k.id);
     const plafond = Math.min(constante(regles, 'accessoire.caracteristique_max'), max);
-    const accessoire = accessoireBrut > 0 ? Math.max(0, Math.min(accessoireBrut, plafond - avant)) : accessoireBrut;
+    const accessoire = accessoireBrut > 0 ? Math.max(0, Math.min(accessoireBrut, plafond - (base ?? 0))) : accessoireBrut;
     return { id: k.id, nom: k.nom, lettre: k.lettre, base, croix: saisie ? entier(saisie.croix) : 0, bonus: plus, accessoire, accessoireBrut, valeur: Math.max(0, avant + accessoire), min, max };
   });
 }
@@ -1706,6 +1706,12 @@ export function presentationDuCompteurDeMaitrise(compteur, sources) {
 }
 
 /**
+ * Le palier d'un cumul de crans (décision R85 : les crans de deux magies s'additionnent, une résistance et une vulnérabilité s'annulent) ; `paliers` :
+ * [{ id, libelle, min, max }] (table resistance_palier). Aucun à 0. Aussi pour les créatures invoquées à deux magies (décision R471 (1)).
+ */
+export const palierDesCrans = (paliers, crans) => (paliers ?? []).find((p) => (p.min === null || crans >= p.min) && (p.max === null || crans <= p.max)) ?? null;
+
+/**
  * Résistances et faiblesses du personnage (tableau « Résistance / Faiblesse (Magie et Altération d'état) » de la fiche auto V15.2.2, Personnage!BA2:BI12,
  * demande du propriétaire) : pour chaque magie et chaque altération d'état, la somme de ses crans (guide « Créer sa fiche », Tableau Résistances/Faiblesses :
  * « Deux vulnérabilités à la même magie entraînent une grande vulnérabilité et deux résistances à la même magie entraînent une grande résistance »),
@@ -1867,7 +1873,7 @@ export function resistancesDe(regles, fiche, { avecLaPosture = true, avecLeModeH
   const rangees = [...cibles.values()]
     .map((c) => ({ ...c, nom: trouver(listeDe(c.type), c.id)?.nom ?? c.id }))
     .sort((a, b) => ordreDuType(a.type) - ordreDuType(b.type) || rang(a) - rang(b));
-  const parCrans = (c) => (regles.resistance_paliers ?? []).find((p) => (p.min === null || c.crans >= p.min) && (p.max === null || c.crans <= p.max))?.id ?? null;
+  const parCrans = (c) => palierDesCrans(regles.resistance_paliers, c.crans)?.id ?? null;
   // un palier fixé (le Mode Hyper à deux magies) cède à l'immunité, écrite ou de crans (R172)
   const palierDe = (c) => (c.immunite ? 'immunite' : c.palier && parCrans(c) !== 'immunite' ? c.palier : parCrans(c));
   return {
@@ -1893,7 +1899,8 @@ export function attributsDe(regles, fiche) {
   const ethnie = trouver(regles.ethnies, fiche.ethnie_id);
   const magies = [fiche.magie_innee_id, fiche.magie_acquise_id].map((id) => trouver(regles.magies, id)).filter(Boolean);
   const classes = classesDe(regles, fiche).filter((c) => c.classe);
-  const somme = (cle) => classes.reduce((s, c) => s + c.classe[cle], 0);
+  // la santé, le chakra et la barrière de départ de la seconde classe ne comptent qu'à partir de son niveau 1 (décision R469 (4)) ; la classe 1, toujours
+  const somme = (cle) => classes.filter((c) => c.rang === 1 || c.niveau >= 1).reduce((s, c) => s + c.classe[cle], 0);
   // gains de niveau : deux totaux saisis (personnage.gains_sante, gains_chakra : décision R73, migration 0045)
   const detail = {
     sante: { classes: somme('sante'), race: race?.sante ?? 0, magies: magies.reduce((s, m) => s + m.sante, 0), ethnie: ethnie?.sante ?? 0, accessoires: sommeDesAccessoires(regles, fiche, 'sante'), niveaux: entier(fiche.gains_sante) },
@@ -2488,7 +2495,7 @@ export const infobulleDeMetier = (metier) => infobulleDesLignes(lignesDeChamps((
 /**
  * L'infobulle d'un sort (listes des emplacements, du sort préparé et des livres) : sa magie et son NPM (« Feu, NPM 2 », comme l'infobulle du sort choisi),
  * suivis du nom de sa spécialisation s'il en a une (« Arcane, NPM 3 · Construction », initiale seule en majuscule : décisions R260 (1), R270 ; `sort.specialisation_id`, une
- * spécialisation de la magie), puis Type, Coût, Coût secondaire, Portée, Zone, D/S/B, Effets et Remarque tels qu'écrits, « (+1/NM) » compris (valeurs au NM 0 :
+ * spécialisation de la magie), puis Type, Coût, Coût secondaire, Portée, Zone, D/S, Effets et Remarque tels qu'écrits, « (+1/NM) » compris (valeurs au NM 0 :
  * la ligne du tableau donne celles du NM choisi). `magie` : l'entrée de regles.magies (facultative).
  */
 export function infobulleDeSort(sort, magie = null) {
@@ -2497,7 +2504,7 @@ export function infobulleDeSort(sort, magie = null) {
   return infobulleDesLignes([
     ...(magie ? [`${magie.nom}, NPM ${sort.niveau}${specialisation ? ` · ${nomDeSpecialisation(specialisation.nom)}` : ''}`] : []),
     ...lignesDeChamps([['Type', sort.type], ['Coût', sort.cout], ['Coût secondaire', sort.cout_secondaire], ['Portée', sort.portee], ['Zone', sort.zone],
-      ['D/S/B', sort.dsb], ['Effets', sort.effets], ['Remarque', sort.remarque]]),
+      ['D/S', sort.dsb], ['Effets', sort.effets], ['Remarque', sort.remarque]]),
   ]);
 }
 
@@ -3328,7 +3335,27 @@ export function bouclierDe(regles, fiche) {
     am: bouclier ? entier(bouclier.am) + (amelioration?.bonus_am ?? 0) : 0,
     solidite, poids, force: force?.valeur ?? null,
     forceManquante: Boolean(poids && force && force.base !== null && force.valeur < poids.force_min),
+    interdit: bouclierSansClasse(regles, fiche),
   };
+}
+
+/**
+ * La classe créée après la règle, que la décision R469 (2) ne vise pas : « Le Porte-étendard, créé ensuite, n'est pas visé ». Rien dans la base ne la
+ * distingue des autres classes sans ligne de bouclier : elle est nommée par son identifiant, figé.
+ */
+export const CLASSES_HORS_REGLE_DU_BOUCLIER = Object.freeze(['classes/porte-etendard']);
+
+/**
+ * Vrai quand aucune classe prise n'a de bouclier (décision R469 (2)) : aucune n'écrit de ligne de bouclier dans sa « Maîtrise Armures »
+ * (`regles.classes[].bouclier_max`), et aucun don débloqué n'en donne un (Grand arbalétrier, Templier : `boucliers_donnes`). Comme pour l'armure
+ * (poidsPortableDe), les classes prises sont celles de niveau 1 ou plus, et il suffit d'une d'elles. Sans classe prise : faux. La fiche le signale et
+ * n'en retire rien.
+ */
+export function bouclierSansClasse(regles, fiche) {
+  const prises = classesDe(regles, fiche).filter((c) => c.classe && c.niveau >= 1);
+  if (!prises.length) return false;
+  if (prises.some((c) => (c.classe.bouclier_max ?? null) !== null || CLASSES_HORS_REGLE_DU_BOUCLIER.includes(c.classe.id))) return false;
+  return !donsAcquis(regles, fiche).some((c) => c.dons.some((d) => d.boucliers_donnes));
 }
 
 /**
@@ -4525,7 +4552,7 @@ export function deMonte(faces, crans) {
 const ECRITURE_DES_DEGATS = /^(soigne\s+)?(?:(\d+)\s*d\s*(\d+))?\s*(?:\+\s*(\d+)|(\d+))?\s*((?:de\s+)?(?:d[ée]g[âa]ts?|soins?))?(\s+(?:d['’]acide|sonores?))?(\s*(?:\/\s*tour|par tour))?\s*\.?$/i;
 
 /**
- * La valeur d'un D/S/B de sort au NM du sort (lib/sort-maitrise.mjs#valeurAuNm), quand elle se lit sans ambiguïté — « 3d6 dégâts », « 8d6 + 35 dégâts »,
+ * La valeur d'un D/S de sort au NM du sort (lib/sort-maitrise.mjs#valeurAuNm), quand elle se lit sans ambiguïté — « 3d6 dégâts », « 8d6 + 35 dégâts »,
  * « 23 dégâts », « 2d6 soin », « Soigne 6d6 + 7 », « 6d6 + 30 soin », suivies au plus d'une précision qui ne change pas la valeur (« d'acide »,
  * « sonores ») ou d'une période (« /tour », « par tour » : `parTour`) — ; null sinon (« +8 dégâts », « X dégâts », « Vole 4d10 chakra », « 2d6 cr »…).
  * { nature: 'degats' | 'soin', nombre (0 sans dés), faces, fixe, prefixe (« Soigne » ou ''), suite (ce qui suit, tel qu'écrit), parTour }.
@@ -4758,8 +4785,8 @@ export function sacrificeDuSort(regles, sortId) {
  *   dons, du bâton (« Soin magique »), de la Symbiose ;
  * - Amplification : « +N dégâts » + les bonus écrits pour une étiquette du sort (« ... Brutale » : +2 aux sorts fer en Focus, décision R164) + « Sort qui
  *   amplifie dégâts » du bâton ; « +NAM », « +NAP » + « ampli am / ap » du bâton ; protection : « −N dégâts »
- *   (D/S/B) et « Bloque N dégâts » (effets) + « protection = +N dégâts bloqués » du bâton (réponse « Compter où c'est chiffré ») ;
- * - Un bonus qui viserait un D/S/B qui ne se lit pas est dit non compté.
+ *   (D/S) et « Bloque N dégâts » (effets) + « protection = +N dégâts bloqués » du bâton (réponse « Compter où c'est chiffré ») ;
+ * - Un bonus qui viserait un D/S qui ne se lit pas est dit non compté.
  */
 export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSorts(regles, fiche), { fois = 1 } = {}) {
   const { batons, ecrits, accessoires } = contexte;
@@ -4784,7 +4811,7 @@ export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSo
   const colonneDe = (cible) => (cible === 'cout' ? 'cout' : cible === 'portee' ? 'portee' : 'dsb');
   // (un bonus « égal à son niveau de puissance » compté : Économe, lu au NPM d'une créature invoquée surchargée, décision R129)
   let parNpmCompte = false;
-  // chaque bonus écrit n'est lu qu'une fois pour ce sort (compté ou dit non compté) : un sort d'amplification et d'attaque dont le D/S/B ne se lit pas
+  // chaque bonus écrit n'est lu qu'une fois pour ce sort (compté ou dit non compté) : un sort d'amplification et d'attaque dont le D/S ne se lit pas
   // ne redit pas, sous « non chiffré », un bonus de son étiquette déjà lu (décision R164, desEtiquettes)
   const dejaLus = new Set();
   const ecritsPour = (cible, npm = sort.niveau, garder = () => true) => {
@@ -4962,7 +4989,7 @@ export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSo
       return `${signe}${Number(n) + somme(ampli)}${espace}${unite}`;
     });
     dsb.texte = amplifier(auNm.dsb, dsb);
-    // sans « +N dégâts » dans son D/S/B, les bonus de son étiquette sont dits non comptés (décision R164)
+    // sans « +N dégâts » dans son D/S, les bonus de son étiquette sont dits non comptés (décision R164)
     if (!etiquettesComptees) pasCompte(desEtiquettes, 'non_chiffre', 'dsb');
     dsb.lu = dsb.detail.length > 0;
     if (sort.types.includes('protection')) {

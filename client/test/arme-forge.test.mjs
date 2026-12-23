@@ -3,8 +3,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ameliorationCumulee, coutElementaireCumule, forgerArme, forgerArmeElementaire, nombre, notationDesDegats, QUALITES_DES_GEMMES, texteDuCoutElementaire,
+  ameliorationCumulee, coutElementaireCumule, deLaGemme, forgerArme, forgerArmeElementaire, nombre, notationDesDegats, QUALITES_DES_GEMMES, texteDuCoutElementaire,
 } from '../src/lib/arme-forge.mjs';
+import { deLaGemme as deLaGemmeDesArmures } from '../src/lib/armure-forge.mjs';
 import { coutsElementairesCumules, QUALITES_DES_GEMMES as QUALITES_DB } from '../src/lib/armes-db.mjs';
 
 // le tableau des améliorations d'arme de l'onglet (coût, effet)
@@ -91,6 +92,8 @@ test('R401 : au +10, le total de la ligne TOTAL de l’onglet (B80:F80) — 6 co
   assert.equal(f.degats, 'D8+33');
   assert.equal(f.durabilite.total, 6);
   assert.equal(texteDuCoutElementaire(f.cout, 'Grenat'), '6 communes + 6 raffinées + 6 parfaites de Grenat + 1 pièce élémentaire');
+  assert.equal(texteDuCoutElementaire(f.cout, 'Onyx'), '6 communes + 6 raffinées + 6 parfaites d’Onyx + 1 pièce élémentaire', 'élision devant une voyelle');
+  for (const nom of ['Onyx', 'Émeraude', 'Diamant rose', 'Améthyste']) assert.equal(deLaGemme(nom), deLaGemmeDesArmures(nom), 'même écriture que la page des armures');
   assert.equal(texteDuCoutElementaire(f.cout, null), '6 gemmes communes + 6 gemmes raffinées + 6 gemmes parfaites + 1 pièce élémentaire', 'sans gemme connue');
 });
 

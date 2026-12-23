@@ -87,7 +87,7 @@ const segmentsHtml = (segments, morceaux = (t) => [{ texte: t }]) =>
     .join('');
 /** Bonus de NM d'une case, d'après son texte (lib/sort-analyse.mjs), au format de lib/sort-maitrise.mjs#marquerBonus. */
 const bonusDeLaCase = (champ, texte) => bonusDeMaitrise(champ, texte).map((b) => ({ champ, texteBrut: b.texte_brut }));
-/** Portée, zone, D/S/B (components/magie/LigneDeSort.astro : seule la case D/S/B place des pastilles d'état). */
+/** Portée, zone, D/S (components/magie/LigneDeSort.astro : seule la case D/S place des pastilles d'état). */
 const valeurDeCase = (champ, liste) => (valeur, _ligne, ctx = {}) => {
   const v = valeurDeSort(valeur, { liste });
   if (v.vide) return VIDE;
@@ -186,7 +186,7 @@ export const RENDUS = {
   'metier-carac': (valeur, _ligne, ctx = {}) => htmlDeCaracteristique(valeur, ctx),
   'metier-equipement': (valeur, _ligne, ctx = {}) => htmlDesObjets(avecSesBalises(valeur, decouperEquipement(valeur, ctx.objets ?? [])), ctx),
   'metier-avantage': (valeur) => (valeur && valeur.trim() !== '…' ? echapperHtml(valeur) : ''),
-  // Sorts (components/magie/LigneDeSort.astro) : types, mode et NM du type ; coût (principal + supplément), coût secondaire ; portée, zone, D/S/B
+  // Sorts (components/magie/LigneDeSort.astro) : types, mode et NM du type ; coût (principal + supplément), coût secondaire ; portée, zone, D/S
   'sort-type': (valeur) => {
     const a = analyserType(valeur);
     const types = a.types.map((t) => `<span class="genre ${classeDeGenre(t.type)}" data-genre="${echapperHtml(t.type)}">${echapperHtml(t.libelle)}</span> `);

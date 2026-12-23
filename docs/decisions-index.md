@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 456 décisions, de R1 à R460, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 468 décisions, de R1 à R472, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -462,3 +462,15 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R458 | Avantage et désavantage sur un jet (2026-12-23 ; point… |
 | R459 | Armes « Elfe » au départ (2026-12-23 ; question EX7 de… |
 | R460 | Total sur les tableaux d'amélioration (2026-12-23 ; su… |
+| R461 | Premier Impact (questions 37 et 42 du 2026-11-08 ; `do… |
+| R462 | Trapèze de Ville-Œil (question 38 du 2026-11-08 ; `doc… |
+| R463 | Les six premiers « empereurs » (question 40 du 2026-11… |
+| R464 | Guerre des Elfes dorés (question 43 du 2026-11-08 ; `d… |
+| R465 | Calendrier du monde (question 45 du 2026-11-08 ; `docs… |
+| R466 | Postures (réponses du 2026-11-08 aux questions G1, G42… |
+| R467 | Réussite critique : soins et attaque discrète (questio… |
+| R468 | « D/S/B » devient « D/S » (question 19 ; suite de R140… |
+| R469 | Fiche et classes (questions « Classes », G29, plafond… |
+| R470 | Artisanat, métiers et kits (questions 23, 24 et 35 ; s… |
+| R471 | Créatures invoquées (questions 29 à 31 et 36). |
+| R472 | Noms d'états dans le bestiaire et les magies (question… |

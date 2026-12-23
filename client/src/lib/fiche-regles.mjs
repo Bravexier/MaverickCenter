@@ -17,7 +17,7 @@ import { competencesDArme, durabiliteDeLArme, porteeDeLArme } from './arme-champ
 import { DURABILITE_MIN, MATERIAU_PAR_DEFAUT } from './arme-forge.mjs';
 import { BATON_A_REGLER, contenanceEcrite, effetsDeBaton, exemplairesDeCeintureEcrits, nomDeBaton, sacSansForceEcrit } from './ceinture-texte.mjs';
 import { bonusDeDegatsEcrit, DONS_SANS_DEGATS } from './degats-texte.mjs';
-import { effetDeBouclierEcrit } from './bouclier-texte.mjs';
+import { donneUnBouclier, effetDeBouclierEcrit } from './bouclier-texte.mjs';
 import { bonusDeSortsEcrits, preparationEcrite } from './sort-bonus-texte.mjs';
 import { DONS_SANS_ACQUIS, lecteurDAcquis } from './acquis-texte.mjs';
 import { critiqueDeLAccessoire, critiqueDuDon } from './critique-texte.mjs';
@@ -393,7 +393,7 @@ function reglesDeLaBase(db) {
     const sorts = d.type === 'passif' ? bonusDeSortsEcrits(d.effet) : [];
     // ce qu'il fait du bouclier porté (Bouclier d'attaque, Bouragé, Mur du Boxeur : lib/bouclier-texte.mjs, décisions R255, R267)
     const bouclier = d.type === 'passif' ? effetDeBouclierEcrit(d.effet) : null;
-    return { ...(b ? { degats: b } : {}), ...(sorts.length ? { sorts } : {}), ...(bouclier ? { bouclier } : {}) };
+    return { ...(b ? { degats: b } : {}), ...(sorts.length ? { sorts } : {}), ...(bouclier ? { bouclier } : {}), ...(donneUnBouclier(d.effet) ? { boucliers_donnes: true } : {}) };
   };
   // Familles d'armes : dé, paliers selon la Force (Pugilat), si une maîtrise peut s'y mettre (décision R45), contact ou distance (arme_famille.categorie,
   // décision R127 : « Arc / arbalète / arme de jet ou Bombe sont bien les 4 types d'armes à distance »), et les compétences que donnent ses armes (R48 :
@@ -505,6 +505,8 @@ function reglesDeLaBase(db) {
   // ses lignes d'armure telles qu'écrites, { rang, brut, poids_min, poids_max (« Légère », « Intermédiaire », « Lourde »), valeur_max (la valeur de
   // poids_max, 0 = Vêtement … 3 = Lourd : lib/fiche-format.mjs#valeurDuPoids) } ; [] pour une classe dont la case ne nomme aucune armure (Mage, Mage Vert,
   // Ocultomancien, Flagelleur, Omnittant). Le poids portable (le maximum des classes, puis les dons, la race, le Potentiel Illimité) est au moteur
+  const boucliersDeClasse = new Map(lignes(db, "SELECT classe_id, max(classe_max) AS maximum FROM classe_maitrise_armure WHERE objet = 'bouclier' GROUP BY classe_id")
+    .map((r) => [r.classe_id, r.maximum]));
   const maitrisesArmures = parCle(lignes(db, "SELECT classe_id, rang, brut, poids_min, poids_max FROM classe_maitrise_armure WHERE objet = 'armure' ORDER BY classe_id, rang"),
     'classe_id', (r) => ({ rang: r.rang, brut: r.brut, poids_min: r.poids_min, poids_max: r.poids_max, valeur_max: valeurDuPoids(r.poids_max) }));
   const classes = lignes(db, `
@@ -540,6 +542,8 @@ function reglesDeLaBase(db) {
         choix: [null, ...specialitesDeLaClasse.map((s) => s.id)].flatMap(parSpecialite).sort((a, b) => a.niveau - b.niveau),
         maitrises: maitrises.get(c.id) ?? [],
         maitrise_armures: maitrisesArmures.get(c.id) ?? [],
+        // le plus grand bouclier qu'écrit la « Maîtrise Armures » de la classe ; null sans ligne de bouclier (décision R469 (2))
+        bouclier_max: boucliersDeClasse.get(c.id) ?? null,
         // les entrées que ses dons « Variable » font obtenir (décision R181 : le tableau du bas de l'onglet du Mage Bleu) ; absente pour une classe sans tableau
         ...(entreesDesClasses.has(c.id) ? { entrees: entreesDesClasses.get(c.id) } : {}),
         dons: [...dons].sort((a, b) => a.niveau - b.niveau || a.ligne - b.ligne || a.rang - b.rang).map((d) => ({

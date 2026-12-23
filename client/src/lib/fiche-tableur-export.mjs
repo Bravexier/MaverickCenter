@@ -135,7 +135,7 @@ export const SEPARATEUR_DE_CLE = ' : ';
 /** Entre la pièce d'armure et ce qui l'améliore, dans sa ligne de AQ21. */
 export const SEPARATEUR_D_ARMURE = ' · ';
 /**
- * Entre les parties (et les lignes) d'un texte écrit dans une case d'une seule rangée (description d'un sort : D/S/B, effets, modes, remarque ; dons de
+ * Entre les parties (et les lignes) d'un texte écrit dans une case d'une seule rangée (description d'un sort : D/S, effets, modes, remarque ; dons de
  * base, de race et du métier) : coupée, la case montre le début de chacune, et non seulement sa première ligne.
  */
 export const SEPARATEUR_EN_LIGNE = ' · ';

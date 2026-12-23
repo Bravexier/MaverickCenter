@@ -895,3 +895,12 @@ test('les pages écrites sont identiques à la seconde exécution (idempotence)'
   assert.equal(readFileSync(join(a.out, 'magies', 'magie-du-sang.md'), 'utf8'), avant);
   assert.equal(compte(avant, '**Note de la cellule'), 2);
 });
+
+test('R468 : la colonne des sorts se lit sous ses deux en-têtes, « D/S/B » (ancien classeur) et « D/S »', () => {
+  const nouveau = classeur();
+  for (const s of nouveau.sheets) s.cells.find((c) => c.r === 3 && c.c === 59).v = 'D/S';
+  const [a, b] = [lancer(), lancer({ dump: nouveau })];
+  assert.equal(a.status, 0, a.stderr);
+  assert.equal(b.status, 0, b.stderr);
+  assert.equal(b.page('magie-du-sang'), a.page('magie-du-sang'));
+});

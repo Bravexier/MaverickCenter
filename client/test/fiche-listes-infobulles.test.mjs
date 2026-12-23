@@ -28,8 +28,8 @@ test('infobulleDeMetier : « Libellé : texte » de chaque champ de `apport`, da
   assert.equal(infobulleDeMetier(null), null);
 });
 
-test('infobulleDeSort : « Magie, NPM n », puis Type, Coût, Coût secondaire, Portée, Zone, D/S/B, Effets, Remarque tels qu’écrits, un champ vide omis', () => {
-  const CHAMPS = [['Type', 'type'], ['Coût', 'cout'], ['Coût secondaire', 'cout_secondaire'], ['Portée', 'portee'], ['Zone', 'zone'], ['D/S/B', 'dsb'],
+test('infobulleDeSort : « Magie, NPM n », puis Type, Coût, Coût secondaire, Portée, Zone, D/S, Effets, Remarque tels qu’écrits, un champ vide omis', () => {
+  const CHAMPS = [['Type', 'type'], ['Coût', 'cout'], ['Coût secondaire', 'cout_secondaire'], ['Portée', 'portee'], ['Zone', 'zone'], ['D/S', 'dsb'],
     ['Effets', 'effets'], ['Remarque', 'remarque']];
   for (const s of regles.sorts) {
     const m = trouver(regles.magies, s.magie_id);
@@ -45,7 +45,7 @@ test('infobulleDeSort : « Magie, NPM n », puis Type, Coût, Coût secondaire, 
   assert.ok(texte.includes(`Remarque : ${avecRemarque.remarque}`), 'la remarque telle qu’écrite, sauts de ligne compris');
   assert.ok(texte.includes(`Effets : ${avecRemarque.effets ?? ''}`) || !avecRemarque.effets);
   const sansDsb = imp.sorts.find((s) => !s.dsb);
-  assert.ok(!infobulleDeSort(sansDsb, null).includes('D/S/B'), 'un champ vide omis');
+  assert.ok(!infobulleDeSort(sansDsb, null).includes('D/S'), 'un champ vide omis');
   assert.ok(!infobulleDeSort(sansDsb, null).includes('NPM'), 'sans magie : pas de ligne de magie');
   assert.equal(infobulleDeSort(null), null);
   assert.equal(infobulleDeSort({ id: 'x', nom: 'X', niveau: 1 }), null, 'aucun texte : aucune infobulle');

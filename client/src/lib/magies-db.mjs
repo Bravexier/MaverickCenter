@@ -228,7 +228,7 @@ export function chargerMagies(db) {
       // le mode (ce que le type écrit entre parenthèses) est séparé du type : valeur de base ici, condition de NM dans `bonus`
       modeBrut: s.mode_brut,
       modes: (modes.get(s.id) ?? []).map((m) => ({ mode: m.mode, libelle: m.libelle, fois: m.fois })),
-      // bonus de niveau de maîtrise, dans l'ordre de lecture (type, coût, portée, zone, D/S/B, effets, remarque)
+      // bonus de niveau de maîtrise, dans l'ordre de lecture (type, coût, portée, zone, D/S, effets, remarque)
       bonus: (bonus.get(s.id) ?? []).map((b) => ({
         champ: b.champ,
         rang: b.rang,

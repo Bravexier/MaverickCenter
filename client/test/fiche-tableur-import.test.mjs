@@ -1738,3 +1738,9 @@ test('modèle ordinateur : la ceinture admet un carquois vide, pas un autre obje
   assert.deepEqual(r.fiche.ceinture.map((o) => [o.rang, o.nom, o.quantite]), [[1, carquois, 0]]);
   assert.deepEqual(r.nonRepris.filter((x) => /Ceinture/.test(x)), [`Ceinture 2 : « ${fiole} » en quantité 0`]);
 });
+
+test('R468 : un ancien tableur qui écrit « D/S/B » se relit comme un « D/S » (les cases se lisent par leur place, pas par l’en-tête de la colonne)', () => {
+  const lu = (entete) => importer(avec(LUCIEN, { BZ1: entete }));
+  assert.deepEqual(lu('D/S/B').fiche, lu('D/S').fiche);
+  assert.deepEqual(lu('D/S/B').fiche, importer(LUCIEN).fiche);
+});

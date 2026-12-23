@@ -83,8 +83,8 @@ function couperVirgules(ligne) {
 }
 
 /**
- * Valeur courte d'une cellule (portée, zone, D/S/B) : `vide` quand la cellule est absente ou vaut « / ».
- * `liste: true` (colonne D/S/B) : une cellule qui énumère des bonus (« +8 dégâts, +2AM ») donne un élément par bonus, sans virgule
+ * Valeur courte d'une cellule (portée, zone, D/S) : `vide` quand la cellule est absente ou vaut « / ».
+ * `liste: true` (colonne D/S) : une cellule qui énumère des bonus (« +8 dégâts, +2AM ») donne un élément par bonus, sans virgule
  * (une virgule en tête ou en queue, reste d'un copier-coller du classeur, est écartée).
  */
 export function valeurDeSort(brut, { liste = false } = {}) {

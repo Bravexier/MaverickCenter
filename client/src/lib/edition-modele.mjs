@@ -308,7 +308,7 @@ export const TABLES = {
       cout_secondaire: { type: 'ligne', libelle: 'Coût secondaire' },
       portee_brut: { type: 'ligne', libelle: 'Portée', requis: true },
       zone_brut: { type: 'ligne', libelle: 'Zone', requis: true },
-      dsb_brut: { type: 'ligne', libelle: 'D/S/B' },
+      dsb_brut: { type: 'ligne', libelle: 'D/S' },
       effets: { type: 'texte', libelle: 'Effets secondaires' },
       remarque: { type: 'texte', libelle: 'Remarque' },
       texte_niveau5: { type: 'texte', libelle: 'Texte du sort (niveau 5)' },

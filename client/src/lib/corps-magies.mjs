@@ -413,7 +413,7 @@ function poserModeHyper(morceaux, effet) {
 // Sorts : ligne du tableau, notes (remarque), texte de niveau 5
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
-/** Colonnes de `sort` écrites dans la ligne du tableau « ## Sorts », avec leur case (Niveau, Nom, Type, Coût, Portée, Zone, D/S/B, Effets secondaires). */
+/** Colonnes de `sort` écrites dans la ligne du tableau « ## Sorts », avec leur case (Niveau, Nom, Type, Coût, Portée, Zone, D/S, Effets secondaires). */
 const CASES_DU_SORT = { nom: 1, type_brut: 2, cout_brut: 3, portee_brut: 4, zone_brut: 5, dsb_brut: 6, effets: 7 };
 /** Colonnes de `sort` qui ont une place dans le corps de la page de sa magie (le coût secondaire : dans la case « Coût »). */
 export const COLONNES_DE_SORT = [...Object.keys(CASES_DU_SORT), 'cout_secondaire', 'remarque', 'texte_niveau5'];
@@ -427,7 +427,7 @@ export function coutEnUneCase(cout, secondaire) {
 }
 
 /**
- * Valeur d'une case : « / » pour D/S/B NULL (la base garde NULL pour la cellule « / »), le coût et le coût secondaire ensemble dans la case « Coût »,
+ * Valeur d'une case : « / » pour D/S NULL (la base garde NULL pour la cellule « / »), le coût et le coût secondaire ensemble dans la case « Coût »,
  * texte vide pour une autre case vide.
  */
 const valeurDeCase = (sort, colonne) => {

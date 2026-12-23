@@ -164,13 +164,9 @@ test('bestiaire : les cibles et les magies d’une créature se lient par identi
       assert.equal(noms.get(x.cible_magie_id), x.cible, `${l.id} : cible_magie_id est la magie citée`);
       cibles += 1;
     }
-    for (const d of l.defensesParMagie) {
-      assert.deepEqual(d.resisteCibles.map((c) => c.nom), d.resiste, `${l.id} : mêmes cibles, même ordre`);
-      assert.deepEqual(d.vulnerableCibles.map((c) => c.nom), d.vulnerable);
-      for (const c of [...d.resisteCibles, ...d.vulnerableCibles].filter((x) => x.cible_type === 'magie')) {
-        assert.equal(noms.get(c.cible_magie_id), c.nom, `${l.id} : l'id de la cible est celui de sa magie`);
-        cibles += 1;
-      }
+    for (const c of (l.defensesElementaires?.paliers ?? []).flatMap((x) => x.cibles).filter((x) => x.cible_type === 'magie')) {
+      assert.equal(noms.get(c.cible_magie_id), c.nom, `${l.id} : l'id de la cible est celui de sa magie`);
+      cibles += 1;
     }
   }
   assert.ok(cibles > 0, 'des cibles de magie dans les créatures invoquées');

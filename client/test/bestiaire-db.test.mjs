@@ -216,7 +216,7 @@ test('créatures invoquées : à part, une carte par créature, dans l’ordre d
   assert.ok(!peur(magma), 'les golems ne sont pas des non-morts');
   const zombi = invocations.lignes.find((l) => l.ancre === 'invoquee-zombi');
   assert.ok(peur(zombi), 'capacité commune « Non-Mort »');
-  assert.deepEqual(zombi.defensesParMagie.map((d) => d.magie), ['Nécromancie']);
+  assert.deepEqual(zombi.defensesElementaires.magies, ['Nécromancie']);
 });
 
 test('créatures invoquées : trois tableaux (demande du propriétaire), une ligne par bloc du classeur — combinaison et ses deux créatures côte à côte, le mono d’abord ; NPM d’une marionnette et sa créature', () => {

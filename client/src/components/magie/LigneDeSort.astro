@@ -7,7 +7,7 @@ import { classeDeGenre } from '../../lib/palette-css.mjs';
 import Segments from './Segments.astro';
 import SortDetail from './SortDetail.astro';
 
-// Un sort dans son tableau (TableauNpm.astro) : sa ligne (Nom, Type, Coût, Portée, Zone, D/S/B) et, juste en dessous, ses détails (SortDetail.astro),
+// Un sort dans son tableau (TableauNpm.astro) : sa ligne (Nom, Type, Coût, Portée, Zone, D/S) et, juste en dessous, ses détails (SortDetail.astro),
 // cachés jusqu'à ce qu'on sélectionne la ligne (SortsInteractifs.astro). Le coût est deux champs de la base (décision R105) : « Coût », le chakra, et
 // « Coût secondaire » (âmes, Sang, « Par tour et par cible »…), écrit juste en dessous dans la même case, en plus discret, quand le sort en a un (demande
 // du propriétaire du 2026-10-18, décision R106 : pas de colonne à lui, « à l'image de ce qui se fait dans la fiche de personnage ») ; sur le site de dev,
@@ -34,11 +34,11 @@ const secondaire = valeurDeSort(s.coutSecondaire);
 const valeurs = [
   ['Portée', cellule(s.porteeBrut, 'portee'), 'portee'],
   ['Zone', cellule(s.zoneBrut, 'zone'), 'zone'],
-  ['D/S/B', cellule(s.dsbBrut, 'dsb', true), 'dsb'],
+  ['D/S', cellule(s.dsbBrut, 'dsb', true), 'dsb'],
 ] as const;
 const marques = marquesDeMode(s.modes);
 const nmDuType = s.bonus.filter((b) => b.champ === 'type');
-// altérations d'état écrites dans la cellule D/S/B (une seule dans les données) : pastille dans le texte, comme pour les effets
+// altérations d'état écrites dans la cellule D/S (une seule dans les données) : pastille dans le texte, comme pour les effets
 const etatsDsb = s.etats.filter((e) => e.champ === 'dsb');
 const detail = `detail-${prefixe}${s.slug}`;
 // champs modifiables sur le site de dev (lib/edition-modele.mjs) ; leur rendu après modification : lib/edition-rendu.mjs (sort-…)
