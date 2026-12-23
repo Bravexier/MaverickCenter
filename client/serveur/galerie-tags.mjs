@@ -85,13 +85,19 @@ export function lireToutesLesLignes(db) {
   return new Map(db.prepare('SELECT * FROM galerie_image').all().map((l) => [l.id, { ...l, tag: tagDeLaLigne(l, liens.get(l.id) ?? []) }]));
 }
 
+/** Les noms sous lesquels le site affiche l'auteur des écus : son pseudo Discord (R317 : « ne retenir que "Lodjay" ») et celui de son tag (R453). */
+const NOMS_DU_COMPTE_DES_ECUS = ['lodjay', 'bravexier'];
+
 /**
- * Le lien des écus (C9, 3) : le compte Discord du seul Créateur dont le nom affiché contient « bravexier » ; aucune adresse ni identifiant dans le dépôt.
- * null s'il y en a zéro ou plusieurs.
+ * Le lien des écus (R453) : le compte Discord du seul Créateur dont le nom affiché contient l'un de ces noms ; aucune adresse ni identifiant dans le dépôt.
+ * null s'il y en a zéro ou plusieurs : le tag garde alors son texte, sans lien.
  */
 export function lienDuCompteDesEcus(db) {
-  const comptes = db.prepare("SELECT discord_id, nom_affichage FROM utilisateur WHERE niveau = 'createur'").all()
-    .filter((c) => c.nom_affichage.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().includes('bravexier'));
+  const reconnu = (nom) => {
+    const net = nom.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+    return NOMS_DU_COMPTE_DES_ECUS.some((n) => net.includes(n));
+  };
+  const comptes = db.prepare("SELECT discord_id, nom_affichage FROM utilisateur WHERE niveau = 'createur'").all().filter((c) => reconnu(c.nom_affichage));
   if (comptes.length !== 1 || !/^\d{15,25}$/.test(comptes[0].discord_id)) return null;
   return `https://discord.com/users/${comptes[0].discord_id}`;
 }

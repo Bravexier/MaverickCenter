@@ -62,16 +62,24 @@ test('R453 : sans aucune ligne, un visiteur voit les prétirés, le bestiaire, l
   assert.deepEqual([par['site:logo'].provenance, par['site:logo'].titre, par['site:logo'].fichier, par['site:logo'].tag], ['site', LOGO.titre, LOGO.fichier, LOGO.tag]);
 });
 
-test('lien des écus : l’adresse du seul Créateur nommé Bravexier ; aucun lien sinon', (t) => {
+test('R453 : lien des écus, l’adresse du seul Créateur affiché « Lodjay » (R317) ou « Bravexier » ; aucun lien sinon', (t) => {
   const m = mondeDeLaGalerie(t);
   m.magie('feu', 'Feu', 1);
   const avec = () => m.une('createur', 'site:ecu-feu').tag.liens;
+  const renommer = (id, nom) => m.db.prepare('UPDATE utilisateur SET nom_affichage = ? WHERE id = ?').run(nom, id);
   assert.deepEqual(avec(), [], 'aucun compte à ce nom');
-  poserUnCompte(m.db, 'u-brave', 'Le BRÁVEXIER du site', undefined, { niveau: 'createur', discord_id: '123456789012345678' });
+  poserUnCompte(m.db, 'u-homonyme', 'Lodjay', undefined, { niveau: 'mj', discord_id: '323456789012345678' });
+  assert.deepEqual(avec(), [], 'un MJ du même nom ne donne pas son adresse');
+  poserUnCompte(m.db, 'u-brave', 'Lodjay', undefined, { niveau: 'createur', discord_id: '123456789012345678' });
   assert.deepEqual(avec(), ['https://discord.com/users/123456789012345678']);
   poserUnCompte(m.db, 'u-brave2', 'bravexier bis', undefined, { niveau: 'createur', discord_id: '223456789012345678' });
   assert.deepEqual(avec(), [], 'deux comptes');
   m.db.prepare("DELETE FROM utilisateur WHERE id = 'u-brave2'").run();
+  renommer('u-brave', 'Le BRÁVEXIER du site');
+  assert.deepEqual(avec(), ['https://discord.com/users/123456789012345678'], 'l’autre nom, sans regarder casse ni accents');
+  renommer('u-brave', 'Quelqu’un d’autre');
+  assert.deepEqual(avec(), [], 'aucun des deux noms');
+  renommer('u-brave', 'Lodjay');
   m.db.prepare("UPDATE utilisateur SET discord_id = '42' WHERE id = 'u-brave'").run();
   assert.deepEqual(avec(), [], 'identifiant qui n’a pas la forme attendue');
 });
