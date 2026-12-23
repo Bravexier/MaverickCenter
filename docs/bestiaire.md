@@ -438,7 +438,7 @@ L'index « Ennemi par EP » de l'introduction n'est pas repris : il ne liste que
 
 ## Questions au propriétaire
 
-1. **« Golem de corail » est écrit deux fois** (lignes 12652 et 12934 de l'export), avec une description un peu différente et des compétences à +15 %
+1. **Tranché (R471, document lu le 2026-12-23 : un seul, à +15 %).** « Golem de corail » était écrit deux fois (lignes 12652 et 12934 de l'export), avec une description un peu différente et des compétences à +15 %
    dans l'une, +10 % dans l'autre. Les deux sont gardés (`monstres/golem-de-corail` et `monstres/golem-de-corail-2`) : lequel fait foi ? En attente.
 2. ~~**« Hallebarde amochée »** a une carte nommée « CUIRASSE ABÎMÉ » (ligne 18857), comme l'espèce « Cuirasse abîmée » : copier-coller à corriger ?~~
    **Tranché** (décision R209 (4), « Oublie de modification de nom dans la carte ») : la carte s'appelle « Hallebarde amochée » (`nom_brut`
@@ -451,7 +451,7 @@ L'index « Ennemi par EP » de l'introduction n'est pas repris : il ne liste que
 4. Les monstres n'ont pas de page à eux (une ligne et sa carte dans le tableau) : en faut-il une, comme les créatures invoquées ?
 5. Les **créatures invoquées** ne se modifient pas encore depuis le bestiaire (elles viennent des sorts du classeur « Invocation ») : faut-il les ouvrir
    aussi au mode modification ?
-6. **Blob blanc** : sa ligne 61-100 donne « Gelée coco » (la gelée supérieure du Blob transparent ; son mini-boss est pourtant le Blob pêche), la
+6. **Tranché pour la description et le lieu (R471, document lu le 2026-12-23).** Blob blanc : sa ligne 61-100 donne « Gelée coco » (la gelée supérieure du Blob transparent ; son mini-boss est pourtant le Blob pêche), la
    définition « Gelée pêche » dit « Chair supérieure de blob transparent », et sa description est mot pour mot celle du Blob transparent : copier-coller ?
    Réponse : « Possible… » (2026-10-14) ; rien n'est changé tant que le texte à écrire (« Gelée pêche », « blob blanc », quelle description) n'est pas donné :
    la description reste à fournir.
