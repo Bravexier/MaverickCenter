@@ -228,6 +228,52 @@ jobs:
       # Version portable (liens relatifs, CSS/JS inline) : elle échoue si le script d'une page importe un autre module.
       - run: node ../tools/build-artifact.mjs --out "$RUNNER_TEMP/artifact"
 
+  # La fiche de personnage dans un vrai navigateur (essai ; docs/depot.md, « La fiche dans un vrai navigateur ») : Chrome est déjà sur le runner, Playwright vient du paquet
+  # à part de client/test/navigateur. Sur les PR seulement, et hors du check requis « client » : un échec se lit dans la PR sans bloquer sa fusion. Il a son propre
+  # build, le site construit lisant un contenu qui ne part jamais en artefact. Mêmes étapes que le job site jusqu'à « contenu » (test/ci-tests-en-lots.test.mjs).
+  navigateur:
+    needs: extrait-du-site-de-dev
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # origin/master : lu par les tests de la mise à jour (la version de livraison)
+      - run: git fetch --no-tags --depth=1 origin +refs/heads/master:refs/remotes/origin/master
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+      - id: telechargement
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: contenu-du-site-de-dev-chiffre
+          path: ${{ runner.temp }}/contenu-chiffre
+      - id: dechiffrement
+        env:
+          MAVERICK_CONTENU_CHIFFREMENT: ${{ secrets.MAVERICK_CONTENU_CHIFFREMENT }}
+          ATTENDU: ${{ needs.extrait-du-site-de-dev.outputs.sha256 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/contenu"
+          clair="$RUNNER_TEMP/contenu/maverick-dev.db"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:MAVERICK_CONTENU_CHIFFREMENT -in "$RUNNER_TEMP/contenu-chiffre/maverick-dev.db.enc" -out "$clair"
+          lu=$(sha256sum "$clair" | cut -d ' ' -f 1)
+          if [ "$lu" != "$ATTENDU" ]; then rm -f "$clair"; echo "::error title=Contenu lu par les tests::sha256 du contenu déchiffré : $lu, attendu : $ATTENDU"; exit 1; fi
+      - id: contenu
+        env:
+          DATE: ${{ needs.extrait-du-site-de-dev.outputs.date }}
+        run: |
+          echo "MAVERICK_CONTENU=$RUNNER_TEMP/contenu/maverick-dev.db" >> "$GITHUB_ENV"
+          echo "Contenu lu par les tests et le build : site de dev, extrait du $DATE." | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: npm run build
+      - run: npm ci --prefix test/navigateur
+      - run: npm run test:navigateur
+
   # Le check requis « client » (.github/rulesets/, scripts/mise-a-jour-github.mjs#CHECKS_REQUIS) : vert seulement si tous les lots de tests et le site le sont.
   # Les lots d'une matrice portent chacun leur nom (« tests (3/8) ») : sans ce job, chaque lot devrait être un check requis, et changer leur nombre demanderait de
   # changer les règles de branches. `always()` et non `!cancelled()` : un job sauté compte pour vert dans un check requis, celui-ci ne doit donc jamais l'être

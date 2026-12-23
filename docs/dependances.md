@@ -1,6 +1,6 @@
 # Dépendances npm du site et du service
 
-État au 2026-12-22 (chantier « Sécurité 6 », audit du 2026-12-09). Seul `client/package.json` déclare des dépendances : dix directes, environ 330 paquets installés en tout (`npm ls --all --omit=dev`), aucune dépendance de développement.
+État au 2026-12-22 (chantier « Sécurité 6 », audit du 2026-12-09). Seul `client/package.json` déclare des dépendances : dix directes, environ 330 paquets installés en tout (`npm ls --all --omit=dev`), aucune dépendance de développement. À part : `playwright-core`, épinglé dans `client/test/navigateur/package.json`, pour les tests dans un vrai navigateur ([`docs/depot.md`](depot.md)) ; il ne part ni dans le site ni dans l'installateur.
 
 **Le service (`client/serveur/`) n'importe aucun paquet npm** : il n'utilise que les modules intégrés de Node (`node:sqlite`, `node:http`, `node:crypto`…). Une faille d'un paquet npm ne touche donc le site servi que par le code qu'il a produit (pages fabriquées) ou par ce qui part dans le navigateur.
 
