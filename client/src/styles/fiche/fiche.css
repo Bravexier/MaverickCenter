@@ -1282,6 +1282,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 
 /* le bouclier (décision R96) : forme, matière, amélioration ; AP, AM et poids en tuiles (le poids dans la couleur de sa case de l'onglet, R92 ; trop
    lourd pour la Force : en rouge), puis la solidité du moment */
+.bouclier__interdit { margin: 0.5rem 0 0; color: var(--danger); font-size: var(--fs-xs); font-weight: 600; }
 .bouclier__tuiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin: 0.5rem 0; padding: 0; list-style: none; }
 .bouclier__tuiles[hidden] { display: none; }
 .bouclier__tuile { font-size: 1.1rem; }

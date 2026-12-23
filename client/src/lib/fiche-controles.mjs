@@ -98,6 +98,7 @@ export function controlesDArmeDeBase(fiche, regles) {
  */
 export const LIBELLES_DES_CONTROLES_DE_LA_FICHE = Object.freeze({
   arme_elementaire_sans_arme_de_base: 'Arme élémentaire dont l’arme de base n’est pas possédée (ni dans l’autre arme, ni dans l’inventaire)',
+  bouclier_sans_classe: 'Bouclier que la classe ne permet pas',
 });
 
 /** Libellé d'une règle (la clé elle-même si elle est inconnue : une règle ajoutée à la vue reste visible). */

@@ -624,6 +624,8 @@ Les monstres du Google Doc « Bestiaire 2.0 » et, à part, les créatures invoq
 trié par en-tête pour les monstres, trois tableaux dépliables (un par invocation) pour les créatures invoquées ; la carte d'une ligne (ou d'une case) à
 côté ; rendus depuis les tables (`lib/bestiaire-db.mjs`), jamais depuis un Markdown. Les monstres n'ont pas de page.
 La page, l'extraction du doc et les questions en attente : [`bestiaire.md`](bestiaire.md).
+La carte d'une créature invoquée réunit en une seule liste les résistances de ses magies (« Élémentaire ») : deux résistances à la même magie font une grande résistance, deux
+vulnérabilités une grande vulnérabilité, une résistance et une vulnérabilité s'annulent (R471 (1), la règle R85 des personnages ; `defensesElementaires`).
 
 ## Chronologie (`/chronologie/`) : une page par événement daté
 

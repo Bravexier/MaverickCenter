@@ -192,8 +192,8 @@ function caracteristiqueDeMagie(regles, fiche) {
 }
 
 /**
- * Les six caractéristiques : base saisie, croix, +1 de la magie innée (guide, étape 2), accessoire (effetsDesAccessoires : `accessoire` compté, rogné à 4 et
- * à la borne de la race ; `accessoireBrut` avant), valeur, bornes de la race (v_race_carac_borne ; sans race, celles de regle_constante).
+ * Les six caractéristiques : base saisie, croix, +1 de la magie innée (guide, étape 2), accessoire (effetsDesAccessoires : `accessoire` compté, il monte la
+ * base, rogné à 4 et à la borne de la race, le +1 de la magie s'ajoute par-dessus : décision R469 (3) ; `accessoireBrut` avant), valeur, bornes de la race (v_race_carac_borne ; sans race, celles de regle_constante).
  */
 export function caracteristiquesDe(regles, fiche) {
   const race = trouver(regles.races, fiche.race_id);
@@ -209,7 +209,7 @@ export function caracteristiquesDe(regles, fiche) {
     const avant = (base ?? 0) + plus;
     const accessoireBrut = sommeDesAccessoires(regles, fiche, 'caracteristique', k.id);
     const plafond = Math.min(constante(regles, 'accessoire.caracteristique_max'), max);
-    const accessoire = accessoireBrut > 0 ? Math.max(0, Math.min(accessoireBrut, plafond - avant)) : accessoireBrut;
+    const accessoire = accessoireBrut > 0 ? Math.max(0, Math.min(accessoireBrut, plafond - (base ?? 0))) : accessoireBrut;
     return { id: k.id, nom: k.nom, lettre: k.lettre, base, croix: saisie ? entier(saisie.croix) : 0, bonus: plus, accessoire, accessoireBrut, valeur: Math.max(0, avant + accessoire), min, max };
   });
 }
@@ -1706,6 +1706,12 @@ export function presentationDuCompteurDeMaitrise(compteur, sources) {
 }
 
 /**
+ * Le palier d'un cumul de crans (décision R85 : les crans de deux magies s'additionnent, une résistance et une vulnérabilité s'annulent) ; `paliers` :
+ * [{ id, libelle, min, max }] (table resistance_palier). Aucun à 0. Aussi pour les créatures invoquées à deux magies (décision R471 (1)).
+ */
+export const palierDesCrans = (paliers, crans) => (paliers ?? []).find((p) => (p.min === null || crans >= p.min) && (p.max === null || crans <= p.max)) ?? null;
+
+/**
  * Résistances et faiblesses du personnage (tableau « Résistance / Faiblesse (Magie et Altération d'état) » de la fiche auto V15.2.2, Personnage!BA2:BI12,
  * demande du propriétaire) : pour chaque magie et chaque altération d'état, la somme de ses crans (guide « Créer sa fiche », Tableau Résistances/Faiblesses :
  * « Deux vulnérabilités à la même magie entraînent une grande vulnérabilité et deux résistances à la même magie entraînent une grande résistance »),
@@ -1867,7 +1873,7 @@ export function resistancesDe(regles, fiche, { avecLaPosture = true, avecLeModeH
   const rangees = [...cibles.values()]
     .map((c) => ({ ...c, nom: trouver(listeDe(c.type), c.id)?.nom ?? c.id }))
     .sort((a, b) => ordreDuType(a.type) - ordreDuType(b.type) || rang(a) - rang(b));
-  const parCrans = (c) => (regles.resistance_paliers ?? []).find((p) => (p.min === null || c.crans >= p.min) && (p.max === null || c.crans <= p.max))?.id ?? null;
+  const parCrans = (c) => palierDesCrans(regles.resistance_paliers, c.crans)?.id ?? null;
   // un palier fixé (le Mode Hyper à deux magies) cède à l'immunité, écrite ou de crans (R172)
   const palierDe = (c) => (c.immunite ? 'immunite' : c.palier && parCrans(c) !== 'immunite' ? c.palier : parCrans(c));
   return {
@@ -1893,7 +1899,8 @@ export function attributsDe(regles, fiche) {
   const ethnie = trouver(regles.ethnies, fiche.ethnie_id);
   const magies = [fiche.magie_innee_id, fiche.magie_acquise_id].map((id) => trouver(regles.magies, id)).filter(Boolean);
   const classes = classesDe(regles, fiche).filter((c) => c.classe);
-  const somme = (cle) => classes.reduce((s, c) => s + c.classe[cle], 0);
+  // la santé, le chakra et la barrière de départ de la seconde classe ne comptent qu'à partir de son niveau 1 (décision R469 (4)) ; la classe 1, toujours
+  const somme = (cle) => classes.filter((c) => c.rang === 1 || c.niveau >= 1).reduce((s, c) => s + c.classe[cle], 0);
   // gains de niveau : deux totaux saisis (personnage.gains_sante, gains_chakra : décision R73, migration 0045)
   const detail = {
     sante: { classes: somme('sante'), race: race?.sante ?? 0, magies: magies.reduce((s, m) => s + m.sante, 0), ethnie: ethnie?.sante ?? 0, accessoires: sommeDesAccessoires(regles, fiche, 'sante'), niveaux: entier(fiche.gains_sante) },
@@ -3328,7 +3335,27 @@ export function bouclierDe(regles, fiche) {
     am: bouclier ? entier(bouclier.am) + (amelioration?.bonus_am ?? 0) : 0,
     solidite, poids, force: force?.valeur ?? null,
     forceManquante: Boolean(poids && force && force.base !== null && force.valeur < poids.force_min),
+    interdit: bouclierSansClasse(regles, fiche),
   };
+}
+
+/**
+ * La classe créée après la règle, que la décision R469 (2) ne vise pas : « Le Porte-étendard, créé ensuite, n'est pas visé ». Rien dans la base ne la
+ * distingue des autres classes sans ligne de bouclier : elle est nommée par son identifiant, figé.
+ */
+export const CLASSES_HORS_REGLE_DU_BOUCLIER = Object.freeze(['classes/porte-etendard']);
+
+/**
+ * Vrai quand aucune classe prise n'a de bouclier (décision R469 (2)) : aucune n'écrit de ligne de bouclier dans sa « Maîtrise Armures »
+ * (`regles.classes[].bouclier_max`), et aucun don débloqué n'en donne un (Grand arbalétrier, Templier : `boucliers_donnes`). Comme pour l'armure
+ * (poidsPortableDe), les classes prises sont celles de niveau 1 ou plus, et il suffit d'une d'elles. Sans classe prise : faux. La fiche le signale et
+ * n'en retire rien.
+ */
+export function bouclierSansClasse(regles, fiche) {
+  const prises = classesDe(regles, fiche).filter((c) => c.classe && c.niveau >= 1);
+  if (!prises.length) return false;
+  if (prises.some((c) => (c.classe.bouclier_max ?? null) !== null || CLASSES_HORS_REGLE_DU_BOUCLIER.includes(c.classe.id))) return false;
+  return !donsAcquis(regles, fiche).some((c) => c.dons.some((d) => d.boucliers_donnes));
 }
 
 /**

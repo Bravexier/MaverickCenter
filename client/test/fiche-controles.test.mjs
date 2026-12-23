@@ -17,7 +17,7 @@ test('chaque règle de v_personnage_controle a son libellé, et seulement elles'
   assert.ok(regles.length >= 30, `${regles.length} règles lues dans la vue`);
   assert.deepEqual(Object.keys(LIBELLES_DES_CONTROLES).sort(), regles);
   // les règles que la fiche seule contrôle (R401) ne sont pas celles de la vue
-  assert.deepEqual(Object.keys(LIBELLES_DES_CONTROLES_DE_LA_FICHE), ['arme_elementaire_sans_arme_de_base']);
+  assert.deepEqual(Object.keys(LIBELLES_DES_CONTROLES_DE_LA_FICHE), ['arme_elementaire_sans_arme_de_base', 'bouclier_sans_classe']);
   assert.ok(!regles.includes('arme_elementaire_sans_arme_de_base'));
   assert.notEqual(libelleDuControle('arme_elementaire_sans_arme_de_base'), 'arme_elementaire_sans_arme_de_base');
   assert.equal(libelleDuControle('caracteristiques_total'), 'Total des caractéristiques différent de celui du niveau');

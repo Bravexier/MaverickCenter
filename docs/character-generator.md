@@ -407,7 +407,8 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   inutilisables »), puis les titres Compétence, Naturel, Acquis, Score. La piste du curseur va toujours de `caracteristique.base_min` à `base_max` (1 à 4) sans
   graduation ; la partie hors des bornes de la race est hachurée et le curseur s'y bloque (`pisteDeCaracteristique`, `baseDansLesBornes` : valeur rognée à
   [min, max]). Le chiffre final est `calcul.caracs[].valeur` (base, magie innée, accessoire ; `valeurDeCaracteristique`) : avec la magie innée, il est coloré et
-  cerclé de la classe de palette de la magie, en infobulle « base + bonus (magie innée) » puis l'accessoire (R54). Le nom d'une caractéristique et d'une
+  cerclé de la classe de palette de la magie, en infobulle « base + bonus (magie innée) » puis l'accessoire (R54). L'accessoire monte la base (4 au plus, et la
+  borne de la race), le +1 de la magie innée s'ajoute par-dessus (R469 (3)). Le nom d'une caractéristique et d'une
   compétence est un mot-clé du glossaire (`regles.liens.caracteristiques` / `.competences`, migration 0142 ; `motCleDeLaFiche`, dessiné par `motCleAffiche` : gras,
   classe de couleur, définition en infobulle ; sans définition, gras sans bulle ; sans mot-clé, texte simple). À deux croix, le score des
   compétences est « N/A ». L'**acquis** d'une compétence **se calcule** (décision R104) : l'entraînement, les dons débloqués (race, ethnie, classes) dont le
@@ -776,7 +777,10 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   liste) ; **un bouclier cassé** (solidité 0) : ses AP et AM ne comptent plus, même en parade partielle au bouclier (décision R108 : « Bouclier à 0 : ses
   AP/AM cessent-ils de compter, comme une arme cassée ? Oui »), ce que dit l'infobulle de la case « Au bouclier » des dégâts reçus ; ses tuiles AP et AM sont alors grisées
   à 0, comme la pastille d'une arme cassée, l'infobulle le dit et donne ses valeurs une fois réparé. Une forme et une matière que la liste n'écrit pas sont
-  signalées (règle `bouclier_inconnu`).
+  signalées (règle `bouclier_inconnu`). Un bouclier qu'**aucune classe prise** (niveau 1 ou plus) ne permet, faute de ligne de bouclier dans sa « Maîtrise
+  Armures » et de don débloqué qui en donne un (`donneUnBouclier`, `bouclierSansClasse`), est signalé sous le choix et dans « Contrôle des règles »
+  (`bouclier_sans_classe`, R469 (2)), sans rien retirer ; le Porte-étendard n'est pas visé. La santé, le chakra et la barrière de départ de la seconde classe
+  ne comptent qu'à partir de son niveau 1 (R469 (4), `attributsDe`).
 - **Défense et dégâts reçus** (décisions R98, R171), dans la 2ᵉ ligne des attributs (le bandeau, demande du propriétaire du 2026-10-29) : l'**AP** et l'**AM totaux** (`defenseDe` : base de la race, de l'ethnie et des
   classes magiques, accessoires, posture, armure portée et son amélioration, de base ou élémentaire : R99, R165)
   **sur la partie touchée** (décision R108 : un choix « Partie touchée » parmi les six parties, avec une armure seulement, **le torse par défaut** — « Une

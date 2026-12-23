@@ -3332,8 +3332,11 @@ function construireEquipement() {
     });
     const valeur = el('output', { class: 'curseur__valeur' });
     const soliditeLigne = el('div', { class: 'objet__solidite' }, el('span', { class: 'objet__solidite-nom' }, 'Solidité'), curseur, valeur);
+    // aucune classe prise n'a de bouclier (décision R469 (2)) : signalé, rien n'est retiré
+    const interdit = el('p', { class: 'bouclier__interdit', role: 'status' }, 'La classe du personnage n’a pas de bouclier.');
     synchro(() => {
       const b = bouclierDe(regles, fiche);
+      interdit.hidden = !b?.interdit;
       matiere.disabled = !b;
       amelioration.disabled = !b?.matiere;
       // une forme sans sa matière : la matière est à choisir (règle bouclier_matiere_manquante)
@@ -3378,6 +3381,7 @@ function construireEquipement() {
         el('label', { class: 'fiche-champ' }, el('span', {}, 'Forme'), forme),
         labelMatiere,
         el('label', { class: 'fiche-champ' }, el('span', {}, 'Amélioration'), amelioration)),
+      interdit,
       tuiles, soliditeLigne);
   });
 
@@ -3944,10 +3948,13 @@ function construireCeinture() {
 /** Un détail de contrôle (« classes/guerrier », « force = 5 », « a / b ») avec les noms des règles à la place des identifiants. */
 const avecNoms = (texte) => String(texte).split(/( \/ | : | = |« | »)/).map((x) => noms.get(x) ?? x).join('');
 
+// le bouclier qu'aucune classe prise ne permet (décision R469 (2)) : une règle que la fiche seule sait, comme l'arme de base (controlesDArmeDeBase)
+const controlesDuBouclier = () => (bouclierDe(regles, fiche)?.interdit ? [{ regle: 'bouclier_sans_classe', detail: fiche.bouclier_classe_id }] : []);
+
 function construireControles() {
   const liste = $('controles');
-  // les règles que la base contrôle, et celle que la fiche seule sait (décision R401 : l'arme de base d'une arme élémentaire, controlesDArmeDeBase)
-  const controles = controlesDeLaBase === null ? null : [...controlesDeLaBase, ...controlesDArmeDeBase(fiche, regles)];
+  // les règles que la base contrôle, et celles que la fiche seule sait
+  const controles = controlesDeLaBase === null ? null : [...controlesDeLaBase, ...controlesDArmeDeBase(fiche, regles), ...controlesDuBouclier()];
   // la pastille du cadre « Contrôle des règles » (onglet « Progression ») compte les règles à revoir, en rouge (vert quand il n'y en a aucune) ; les avertissements (décision R170 : le
   // plafond de maîtrise, lib/fiche-controles.mjs#graviteDuControle) ne sont pas des erreurs : comptés à part, dans l'infobulle, et dans le compteur aux
   // couleurs d'un avertissement seulement quand il n'y a aucune erreur
@@ -4587,7 +4594,7 @@ async function enregistrer() {
       nouvelleFiche = null;   // R322 : la fiche existe au compte, les enregistrements suivants sont des PUT sur ?id=
       history.replaceState(null, '', `?id=${encodeURIComponent(id)}`);
       // les erreurs seules sont « à revoir » ; un avertissement (décision R170) est dit à part
-      const g = controlesParGravite(controlesDeLaBase === null ? null : [...controlesDeLaBase, ...controlesDArmeDeBase(fiche, regles)]);
+      const g = controlesParGravite(controlesDeLaBase === null ? null : [...controlesDeLaBase, ...controlesDArmeDeBase(fiche, regles), ...controlesDuBouclier()]);
       const avertis = g.avertissements ? `${g.avertissements} avertissement${g.avertissements > 1 ? 's' : ''}` : '';
       message(g.erreurs ? `Enregistré : ${g.erreurs} règle${g.erreurs > 1 ? 's' : ''} à revoir${avertis ? `, ${avertis}` : ''} (onglet « Contrôle »).`
         : avertis ? `Enregistré ✓ (${avertis}, onglet « Contrôle »).` : 'Enregistré ✓', 'ok');

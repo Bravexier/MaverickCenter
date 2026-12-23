@@ -11,6 +11,7 @@
 // Rien n'est calculé ni déduit : une valeur que la base n'a pas typée reste son texte (`*_brut`, rubriques) ; les libellés des filtres sont l'écriture
 // la plus fréquente de chaque valeur dans la base (« Non-mort » réunit « Non-mort » et « Non-Mort »).
 // `chargerBestiaire` reçoit la base ouverte par lib/donnees.mjs (build) ; module sans dépendance navigateur ni Astro.
+import { palierDesCrans } from './fiche-moteur.mjs';
 import { fichesDeMonstres } from './bestiaire-fiches.mjs';
 import { echelleSansEP, echellesEcrites, magiesDesCibles as tableDesCibles, RENVOI_AUX_DEGATS_MOYENS } from './monstre-champs.mjs';
 import { rubriquesDepuisLesValeurs } from './monstre-rubriques-valeurs.mjs';
@@ -413,6 +414,30 @@ export function donneesNpm(c, { fpvsia, bonus, attaques, ressources, capacites, 
 const cibleDeDefense = (x) => ({ nom: x.cible, cible_type: x.cible_type, cible_magie_id: x.cible_magie_id ?? null, cible_degat: x.cible_degat ?? null });
 
 /**
+ * La liste combinée des résistances et vulnérabilités qu'une créature tient de ses magies (capacité « Élémentaire »), décision R471 (1), la règle R85
+ * des personnages : par cible, +1 par magie résistante et −1 par magie vulnérable, puis le palier de ce cumul (palierDesCrans : grande résistance à 2,
+ * grande vulnérabilité à −2 ; à 0, neutre, la cible n'apparaît pas). `lignes` : les défenses de provenance 'element' ; `magies` : les noms des magies
+ * de la créature. { magies, paliers: [{ id, libelle, cibles }] } (les paliers du plus résistant au plus vulnérable) ; null sans ligne élémentaire.
+ */
+export function defensesElementaires(paliers, lignes, magies) {
+  if (!lignes.length) return null;
+  const cumul = new Map();
+  for (const x of lignes) {
+    const crans = x.sens === 'resistance' ? 1 : x.sens === 'vulnerabilite' ? -1 : 0;
+    const cle = `${x.cible_type}:${x.cible_magie_id ?? x.cible_degat ?? x.cible}`;
+    if (!cumul.has(cle)) cumul.set(cle, { ...cibleDeDefense(x), crans: 0 });
+    cumul.get(cle).crans += crans;
+  }
+  const rangees = [...cumul.values()].map((c) => ({ ...c, palier: palierDesCrans(paliers, c.crans)?.id ?? null }));
+  return {
+    magies,
+    paliers: [...paliers].sort((a, b) => (b.min ?? -Infinity) - (a.min ?? -Infinity))
+      .map((p) => ({ id: p.id, libelle: p.libelle, cibles: rangees.filter((c) => c.palier === p.id).map(({ crans, palier, ...c }) => c) }))
+      .filter((p) => p.cibles.length),
+  };
+}
+
+/**
  * Les créatures invoquées (section 8) : { lignes, tableaux, facettes, invocations }. `lignes` : une par créature (sa carte) ; `tableaux` : un par invocation
  * (demande du propriétaire : « Fait 3 tableaux. Un tableau Appel aux Golem et un Animation des morts sous le même modèle, et déroulable. Il faudra mettre
  * deux cases à chaque fois côte à côte pour chaque combinaison de magie (avec le mono en premier). Quant à ceux de la manipulation de l'ombre une seule
@@ -456,6 +481,7 @@ export function chargerInvocations(db) {
   const couts = new Map(lignesDesCouts.map((r) => [r.creature_id, coutEnUneCase(r.cout_brut, r.cout_secondaire)]));
   const coutsNpm = new Map(lignesDesCouts.map((r) => [r.creature_id, { cout: r.cout_brut, secondaire: r.cout_secondaire }]));
   const memeBloc = regrouper(all('SELECT v.creature_id, c.id, c.nom FROM v_creature_meme_bloc v JOIN creature c ON c.id = v.autre_creature_id'), 'creature_id');
+  const paliers = all('SELECT id, libelle, valeur_min AS min, valeur_max AS max FROM resistance_palier ORDER BY ordre');
   const defenses = regrouper(
     all(
       `SELECT r.creature_id, r.sens, r.cible_type, r.cible_brut, r.cible_degat, r.cible_magie_id, r.provenance, r.npm_min, mc.nom AS cible_magie, e.nom AS cible_etat, mv.nom AS via_magie
@@ -527,15 +553,7 @@ export function chargerInvocations(db) {
       coutNpm: coutsNpm.get(c.id) ?? null,
       memeBloc: memeBloc.get(c.id) ?? [],
       defensesEcrites: d.filter((x) => x.provenance !== 'element'),
-      defensesParMagie: [...regrouper(d.filter((x) => x.provenance === 'element'), 'via_magie')].map(([magie, liste]) => ({
-        magie,
-        resiste: liste.filter((x) => x.sens === 'resistance').map((x) => x.cible),
-        vulnerable: liste.filter((x) => x.sens === 'vulnerabilite').map((x) => x.cible),
-        // les mêmes cibles, avec leur type (`cible_type` : magie, degat, etat…) et leur identifiant (`cible_magie_id`, `cible_degat`) : le rendu les lie par id
-        // (lib/valeurs-fermees-rendu.mjs#htmlDeLaCible) plutôt que par leur nom court
-        resisteCibles: liste.filter((x) => x.sens === 'resistance').map(cibleDeDefense),
-        vulnerableCibles: liste.filter((x) => x.sens === 'vulnerabilite').map(cibleDeDefense),
-      })),
+      defensesElementaires: defensesElementaires(paliers, d.filter((x) => x.provenance === 'element'), sesMagies.map((m) => m.nom)),
       // le filtre « Magie » (les magies de la créature : celles de sa combinaison, ou celle du sort qui l'invoque)
       magiesCles: unique(sesMagies.map((m) => ec.magie.noter(m.nom))),
     };
