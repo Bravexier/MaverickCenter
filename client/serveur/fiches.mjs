@@ -11,10 +11,12 @@ import {
   CHAMPS_DU_SORT_PREPARE, COLONNES_JSON_DE_PARTIE, LIEUX_DES_OBJETS, SOUS_OBJETS_DE_LA_FICHE, TABLES_D_OBJETS_D_AVANT, colonnesDeLaSourceDeMaitrise, armuresAvecArmure, bouclierAvecMatiere, entrainementAvecLignes, CHAMP_VERSION, COLONNES_DU_SERVICE, COLONNES_RETIREES, PARTIES_DE_FICHE, ficheVide, livresAvecLivresDesSorts,
   maitrisesAvecChoix, nmDuMjAvecCadeaux, progressionAvecGains, sansPartiesRetirees,
 } from '../src/lib/fiche-format.mjs';
+import { memeTag, verifierLeTag } from '../src/lib/galerie.mjs';
 import { cadrageDe, dimensionsDuPortrait, empreinte, estUnPortrait, octetsDuPortrait, styleDuCadrage } from '../src/lib/portrait.mjs';
 import { clesRompues } from './base-vivante.mjs';
 import { noterLesRetraits, nouveauxRetraitsDeFiches, retirerLesArmuresHorsRegle } from './fiches-retraits.mjs';
 import { poidsPortableDeLaBase } from '../src/lib/poids-portable-db.mjs';
+import { aLaGalerie, ecrireLeTag, lireLaLigne, moderer, noterLeDepot, peutChangerLeTag, placeDuPortrait, retenirLImageDuSite, tagDe, tagDuPortrait } from './galerie-tags.mjs';
 import { instant } from './instant.mjs';
 import { ErreurHttp, empreinteCourte } from './partage.mjs';
 
@@ -267,6 +269,7 @@ export function supprimerFiche(db, id, version, appelant = SANS_SESSION) {
     if (version !== avant[CHAMP_VERSION]) {
       throw new ErreurFiche(409, 'Cette fiche a été modifiée entre-temps : rechargez-la avant de la supprimer.', { personnage: avant });
     }
+    retenirLImageDuSite(db, id); // un prétiré : son image reste « du site » sur les copies (R447)
     db.prepare('DELETE FROM personnage WHERE id = ?').run(id);
     db.exec('COMMIT');
   } catch (e) {
@@ -293,6 +296,7 @@ export function transfererFiche(db, id, utilisateurId) {
     if (!f) throw new ErreurFiche(404, 'Fiche introuvable.');
     const compte = db.prepare('SELECT niveau FROM utilisateur WHERE id = ?').get(utilisateurId);
     if (!compte) throw new ErreurFiche(400, 'Ce compte n’existe pas.');
+    retenirLImageDuSite(db, id); // avant de quitter les prétirés, sinon son image deviendrait celle d'un joueur
     if (f.nature === 'detachee') {
       if (!NIVEAUX_QUI_COPIENT.includes(compte.niveau)) throw new ErreurFiche(400, MESSAGE_RANGER_A_UN_JOUEUR);
       db.prepare("UPDATE personnage SET nature = 'joueur', proprietaire_id = ?, visibilite = 'privee' WHERE id = ?").run(utilisateurId, id);
@@ -795,6 +799,40 @@ function verifierForme(db, entree, problemes) {
   }
 }
 
+/** Le refus d'un tag changé sur une image inchangée par qui ne le peut pas (R448). */
+const TAG_D_UN_AUTRE = 'Seuls un Créateur et la personne qui a mis cette image en ligne changent son tag.';
+
+/**
+ * Le tag du portrait enregistré (R447), après ecrireLePortrait et dans sa transaction ; il n'entre pas dans la fiche, donc pas dans sa `version`. Image
+ * neuve : le dépôt est noté. La même image : seul un tag différent de celui montré s'écrit (sinon le tag par défaut se figerait), et seulement de qui le peut.
+ */
+function ecrireLeTagDuPortrait(db, id, imageDAvant, tag, appelant, maintenant) {
+  const image = db.prepare('SELECT image FROM personnage_portrait WHERE personnage_id = ?').get(id)?.image ?? null;
+  const neuve = image !== imageDAvant;
+  if (!image || (!neuve && !tag)) return; // rien à chercher : un enregistrement ordinaire n'écrit rien de plus
+  const place = placeDuPortrait(db, id);
+  if (!place) return;
+  const ligne = lireLaLigne(db, place);
+  const { nature, proprietaire_id: joueur } = db.prepare('SELECT nature, proprietaire_id FROM personnage WHERE id = ?').get(id);
+  const peut = peutChangerLeTag({ ligne, joueurId: place.source === 'fiche' ? joueur : null }, appelant);
+  if (neuve) {
+    // une image du site sur la fiche d'un joueur n'est pas à lui : aucun dépôt ne s'y note (ni ligne, ni date : le bestiaire ne retient rien, et qui la
+    // met en ligne ensuite reste à noter) ; supprimée auparavant, elle revient (C2, 8)
+    if (place.source === 'portrait' && nature !== 'pretire') {
+      if (ligne?.supprimee_le) moderer(db, place, { supprimee: false }, { maintenant });
+      return;
+    }
+    // le tag montré, renvoyé tel quel, ne s'écrit pas (C2, 6) ; un tag déjà écrit ne se remplace que par qui le peut (la clé de dépôt, qui crée des
+    // prétirés, ne modifie pas : R456)
+    const garde = !tag || (ligne?.tag && !peut) || memeTag(tag, tagDe(db, place, ligne));
+    noterLeDepot(db, place, garde ? {} : { tag }, { auteur: appelant.utilisateur, maintenant });
+    return;
+  }
+  if (memeTag(tag, tagDe(db, place, ligne))) return;
+  if (!peut) throw new ErreurFiche(403, TAG_D_UN_AUTRE);
+  ecrireLeTag(db, place, { tag }, { maintenant });
+}
+
 /**
  * Crée (sans `id`) un prétiré, ou modifie (avec `id`) la fiche `id` — un prétiré, ou la fiche d'un joueur que `appelant` écrit (son propriétaire ou un
  * Créateur, R318 ; sans lui, un prétiré seulement) — à partir du JSON `entree`. La nature, le propriétaire et la visibilité ne changent jamais ici : ils ont
@@ -826,6 +864,8 @@ function verifierForme(db, entree, problemes) {
  * `auCompte` (R322, création seulement ; sans effet sur une modification) : la fiche neuve n'est pas un prétiré mais une fiche de joueur privée du compte
  * de `appelant` (rattachementAuCompte, comme « Copier le prétiré ») ; 403 sans session de niveau Joueur, MJ ou Créateur, avant toute validation.
  * `plafond` (entier ou null) : le plafond de fiches de joueur du compte (verifierLePlafond) ; 409 au-delà.
+ * `portrait_tag` (R447), à la racine de `recue` : l'auteur du portrait, rangé dans la galerie (ecrireLeTagDuPortrait), jamais dans la fiche ; 400 tag
+ * invalide, 403 tag d'un autre, 503 base sans galerie. Le 409 le rend à côté de `personnage`.
  */
 export function enregistrerFiche(db, recue, { id = null, maintenant = new Date(), poidsPortable = undefined, appelant = SANS_SESSION, auCompte = false, plafond = null } = {}) {
   const problemes = [];
@@ -838,6 +878,18 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
     throw new ErreurFiche(409, PAGE_D_AVANT);
   }
   const nomDans = (table) => (x) => db.prepare(`SELECT nom FROM "${table}" WHERE id = ?`).get(x)?.nom ?? null;
+  // le tag du portrait sort du corps avant tout le reste : ce n'est pas un champ de la fiche
+  let tag = null;
+  if (recue && typeof recue === 'object' && 'portrait_tag' in recue) {
+    const { portrait_tag: recuTag, ...reste } = recue;
+    recue = reste;
+    if (recuTag !== null && recuTag !== undefined) {
+      if (!aLaGalerie(db)) throw new ErreurFiche(503, 'La galerie n’est pas disponible pour le moment : la fiche n’a pas été enregistrée, l’auteur de son portrait serait perdu.');
+      const verifie = verifierLeTag(recuTag);
+      tag = verifie.tag;
+      problemes.push(...verifie.problemes);
+    }
+  }
   // les notes enregistrées : une ligne de conversion s'y ajoute quand l'envoi (partiel) n'a pas les siennes ; la version, contrôlée plus bas, garantit
   // qu'elles n'ont pas changé depuis
   const notes = id === null ? null : db.prepare('SELECT notes FROM personnage WHERE id = ?').get(id)?.notes ?? null;
@@ -871,7 +923,7 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
     if (!creation) {
       if (!avant) throw new ErreurFiche(404, 'Fiche introuvable.');
       if (entree[CHAMP_VERSION] !== avant[CHAMP_VERSION]) {
-        throw new ErreurFiche(409, 'Cette fiche a été modifiée entre-temps : rechargez-la avant de l’enregistrer.', { personnage: avant });
+        throw new ErreurFiche(409, 'Cette fiche a été modifiée entre-temps : rechargez-la avant de l’enregistrer.', { personnage: avant, portrait_tag: tagDuPortrait(db, id, appelant) });
       }
     }
     const t = instant(maintenant);
@@ -903,7 +955,10 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
       }
     }
 
+    // un prétiré qui change ou perd son image : elle reste « du site » sur les copies (R447)
+    if (!creation && !problemes.length && 'portrait' in entree && (entree.portrait || null) !== avant.portrait) retenirLImageDuSite(db, id);
     if (!problemes.length) ecrireLePortrait(db, id, entree, problemes);
+    if (!problemes.length && portraitEnTable(db) && aLaGalerie(db)) ecrireLeTagDuPortrait(db, id, avant?.portrait ?? null, tag, appelant, maintenant);
 
     if (!problemes.length) {
       for (const [cle, table] of partiesDeLaBase(db)) {

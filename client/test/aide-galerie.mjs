@@ -48,9 +48,17 @@ export function mondeDeLaGalerie(t, { edition = true, depot = false } = {}) {
   let minute = 0;
   const maintenant = () => new Date(Date.UTC(2026, 0, 1, 0, (minute += 1)));
   const fiche = (nom, image) => ({ ...ficheVide(nom), portrait: image, portrait_x: 0.5, portrait_y: 0.5, portrait_zoom: 1, notes: `Notes de ${nom}` });
-  const pretire = (nom, image) => enregistrerFiche(db, fiche(nom, image), { maintenant: maintenant() }).personnage.id;
+  // les fiches sont posées comme celles d'avant la galerie : la ligne que leur enregistrement note (R447) est retirée, les essais posent les leurs
+  const lignes = () => new Set(db.prepare('SELECT id FROM galerie_image').all().map((l) => l.id));
+  const poser = (nom, image, options) => {
+    const avant = lignes();
+    const { id } = enregistrerFiche(db, fiche(nom, image), { maintenant: maintenant(), ...options }).personnage;
+    for (const neuve of lignes()) if (!avant.has(neuve)) db.prepare('DELETE FROM galerie_image WHERE id = ?').run(neuve);
+    return id;
+  };
+  const pretire = (nom, image) => poser(nom, image);
   const joueur = (u, nom, image, visibilite = 'privee') => {
-    const id = enregistrerFiche(db, fiche(nom, image), { maintenant: maintenant(), auCompte: true, appelant: appelantDe({ u, n: 'joueur' }) }).personnage.id;
+    const id = poser(nom, image, { auCompte: true, appelant: appelantDe({ u, n: 'joueur' }) });
     db.prepare('UPDATE personnage SET visibilite = ? WHERE id = ?').run(visibilite, id);
     return id;
   };

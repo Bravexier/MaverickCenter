@@ -369,7 +369,7 @@ test('portrait d’une carte et d’une espèce : l’image et son cadrage vont 
   assert.deepEqual(attente.corps.lignes.find((l) => l.table === 'monstre' && l.cle.id === id).ligne.portrait, resume(IMAGES.webp));
   assert.ok(!recopie(attente.corps, IMAGES.webp) && !recopie(lues.corps, IMAGES.webp));
   assert.deepEqual(appel('POST', '/api/edition/portrait/', { table: 'monstre', cle }).corps,
-    { table: 'monstre', cle, portrait: IMAGES.webp, portrait_x: 0.8333, portrait_y: 0.25, portrait_zoom: 2 });
+    { table: 'monstre', cle, portrait: IMAGES.webp, portrait_x: 0.8333, portrait_y: 0.25, portrait_zoom: 2, tag: { genre: 'artiste', nom: null, proprietaire: null, liens: [] } });
   for (const corps of [{}, { table: 'sort', cle: { id: 'x' } }, { table: 'monstre', cle: 'x' }, { table: 'monstre', cle: ['x'] }]) {
     assert.equal(appel('POST', '/api/edition/portrait/', corps).statut, 400, JSON.stringify(corps));
   }
