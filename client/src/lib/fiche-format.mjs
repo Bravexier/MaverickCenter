@@ -14,7 +14,7 @@ export const TABLES_FICHES = Object.freeze([
   'utilisateur', 'utilisateur_role', 'personnage', 'personnage_portrait', 'personnage_partage', 'personnage_classe', 'personnage_specialisation_magie', 'personnage_caracteristique', 'personnage_competence',
   'personnage_entrainement', 'personnage_acquis_choix', 'personnage_resistance_choix', 'personnage_metier_bonus', 'personnage_capacite',
   'personnage_don_obtenu', 'personnage_sort', 'personnage_sort_prepare', 'personnage_livre_sort', 'personnage_maitrise_choix', 'personnage_arme', 'personnage_armure_partie', 'personnage_accessoire', 'personnage_objet', 'personnage_action_usage', 'groupe',
-  'groupe_membre',
+  'groupe_membre', 'galerie_image', 'galerie_lien', 'galerie_fichier',
 ]);
 
 /** Clé du JSON → table de détail. Toute table de la section 13 qui cite `personnage` en fait partie, sauf HORS_FICHE (test serveur-fiches). */
@@ -89,8 +89,8 @@ export const CHAMPS_DU_SORT_PREPARE = Object.freeze({
   prepare_jet: 'jet', prepare_posture_id: 'posture_id', prepare_hyper: 'hyper', prepare_cent: 'cent', prepare_critique: 'critique',
 });
 
-/** Tables qui citent une fiche sans en faire partie : le partage d'une fiche de joueur et les inscriptions dans les groupes de jeu. */
-export const HORS_FICHE = Object.freeze(['personnage_partage', 'groupe_membre']);
+/** Tables qui citent une fiche sans en faire partie : le partage d'une fiche de joueur, les inscriptions dans les groupes de jeu et les images de la galerie (R445). */
+export const HORS_FICHE = Object.freeze(['personnage_partage', 'groupe_membre', 'galerie_image']);
 
 /** Colonnes de `personnage` que fixe le service, jamais la page : identifiant, nature, propriétaire, visibilité (un prétiré : à personne, visible de tous ; une fiche de joueur : son compte et son « Visible par », qui ont leurs routes et ne changent pas par un PUT, R318), instants. */
 export const COLONNES_DU_SERVICE = Object.freeze(['id', 'nature', 'proprietaire_id', 'visibilite', 'cree_le', 'modifie_le']);

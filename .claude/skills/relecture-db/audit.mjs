@@ -385,7 +385,7 @@ for (const v of virtuelles) {
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // 10. Portabilité : constructions propres à SQLite hors de la liste admise par l'en-tête de schema.sql
-//     (STRICT / WITHOUT ROWID, GLOB dans quelques CHECK, json_valid / json_type, instr, FTS5, group_concat dans une vue, PRAGMA)
+//     (STRICT / WITHOUT ROWID, GLOB dans quelques CHECK, json_valid / json_type, instr, FTS5, group_concat dans une vue, BLOB (galerie_fichier), PRAGMA)
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 {
   const textes = { 'data/schema.sql': schemaSql };

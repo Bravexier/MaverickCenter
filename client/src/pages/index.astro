@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import CercleDesEcus from '../components/accueil/CercleDesEcus.astro';
+import GalerieAccueil from '../components/accueil/GalerieAccueil.astro';
 import LiensEtRencontre from '../components/accueil/LiensEtRencontre.astro';
 import accueilCss from '../styles/accueil/accueil.css?raw';
 import { htmlAvecMonnaies } from '../lib/monnaies.mjs';
@@ -10,11 +11,11 @@ import { entryHref, loadWiki, url } from '../lib/wiki';
 
 // Identité F « Braise et blason » (accord du propriétaire, 2026-12-14 : il a retenu et validé la maquette F ; réponse « Le cercle le remplace (Recommandé) » ;
 // « Tout ce qui est en contradiction avec le site, et la maquette soit se faire comme la maquette. »). L'accueil est celui de la maquette : le héros (le texte de
-// bienvenue et ses deux boutons, à droite le cercle des quinze écus : components/accueil/CercleDesEcus.astro, à la place du carrousel de la galerie, qui reste sur
-// /galeries/), puis « Par où commencer ? » et ses cartes, puis les trois encarts (Discord, Tipeee, rencontre) en rangée de trois ; la maquette gagne sur l'ordre
+// bienvenue et ses deux boutons, à droite le cercle des quinze écus : components/accueil/CercleDesEcus.astro, à la place du carrousel de la galerie), puis la galerie, une
+// image au hasard qui défile (R455 : components/accueil/GalerieAccueil.astro), puis « Par où commencer ? » et ses cartes, puis les trois encarts (Discord, Tipeee, rencontre) en rangée de trois ; la maquette gagne sur l'ordre
 // d'avant (les encarts venaient avant « Par où commencer ? »). Aucun texte n'est changé.
-// Accueil (demande du propriétaire ; la rubrique Règles du menu s'ouvre, l'ancienne rubrique Découvrir) : un texte de bienvenue et, avant la maquette F, le défilement des images de la galerie
-// (components/galerie/Carrousel.astro). La présentation du jeu reprend le texte d'accueil du propriétaire (guide/bienvenue, servie à /decouvrir/).
+// Accueil (demande du propriétaire ; la rubrique Règles du menu s'ouvre, l'ancienne rubrique Découvrir) : un texte de bienvenue et, avant la maquette F, un carrousel des images de la galerie
+// (retiré ; la partie « Galerie », R455, est neuve). La présentation du jeu reprend le texte d'accueil du propriétaire (guide/bienvenue, servie à /decouvrir/).
 // Dessous, « Par où commencer ? » (2026-10-18) : trois cartes (lib/livres.mjs#PAR_OU_COMMENCER), Bienvenue, L'univers et « Créer son personnage »,
 // l'introduction de l'onglet Fiche de personnage (R184 ; défaut confirmé par le propriétaire), le titre et le résumé de chaque page tels que la base
 // les écrit, dans la couleur de sa partie (lib/livres.mjs#partieDeLaPage, sa classe lib/palette-css.mjs#classeDePartie, dont la page émet la feuille). La phrase « Première visite ? » et son bouton ne disent que la navigation.
@@ -52,6 +53,7 @@ const cartes = PAR_OU_COMMENCER.map((id) => parId.get(id)).filter((e) => e !== u
     </section>
     <div class="accueil__visuel"><CercleDesEcus /></div>
   </div>
+  <GalerieAccueil />
   <section class="accueil-debut" aria-labelledby="titre-par-ou-commencer">
     <h2 id="titre-par-ou-commencer">Par où commencer ?</h2>
     <ul class="accueil-debut__cartes">

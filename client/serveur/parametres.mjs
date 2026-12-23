@@ -53,6 +53,11 @@ export const DEFINITIONS = Object.freeze({
     libelle: 'Lectures par minute et par visiteur',
     aide: 'Nombre maximal de lectures (GET, HEAD, OPTIONS sur /api/) qu’une adresse peut faire en une minute ; les pages ouvertes en font quelques-unes par minute chacune. Au-delà : refus (429) jusqu’à la minute suivante. Les clés de lecture et de dépôt ne sont pas comptées.',
   }),
+  limite_images_par_minute: Object.freeze({
+    type: 'entier', min: 300, max: 100000, defaut: 1200, unite: 'par minute',
+    libelle: 'Images de la galerie par minute et par visiteur',
+    aide: 'Nombre maximal d’images et de vignettes de la galerie qu’une adresse peut demander en une minute ; elles ne comptent pas dans les lectures. Au-delà : refus (429) jusqu’à la minute suivante. Les clés de lecture et de dépôt ne sont pas comptées.',
+  }),
 });
 
 export const NOMS = Object.freeze(Object.keys(DEFINITIONS));

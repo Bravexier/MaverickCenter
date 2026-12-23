@@ -9,8 +9,8 @@ import { DEFINITIONS, VALEURS_PAR_DEFAUT, validerValeur } from '../serveur/param
 const NGINX = '172.18.0.3';
 const demande = (methode, chemin, xff, adresse = NGINX, entetes = {}) => ({ methode, chemin, adresse, entetes: { ...(xff ? { 'x-forwarded-for': xff } : {}), ...entetes } });
 
-test('trois réglages par défaut 30 / 10 / 300, bornés, sur la page Paramètres', () => {
-  assert.deepEqual(Object.values(REGLAGE_DE_LA_CLASSE).map((n) => VALEURS_PAR_DEFAUT[n]), [10, 30, 300]);
+test('quatre réglages par défaut 30 / 10 / 300 / 1 200, bornés, sur la page Paramètres', () => {
+  assert.deepEqual(Object.values(REGLAGE_DE_LA_CLASSE).map((n) => VALEURS_PAR_DEFAUT[n]), [10, 30, 300, 1200]);
   for (const n of Object.values(REGLAGE_DE_LA_CLASSE)) {
     assert.equal(DEFINITIONS[n].type, 'entier');
     assert.equal(validerValeur(n, DEFINITIONS[n].min), DEFINITIONS[n].min);
@@ -19,7 +19,14 @@ test('trois réglages par défaut 30 / 10 / 300, bornés, sur la page Paramètre
   }
 });
 
-test('la classe d’une demande : connexion, enregistrement (méthodes qui écrivent), lecture ; rien hors /api/', () => {
+test('la classe d’une demande : connexion, enregistrement (méthodes qui écrivent), lecture, image de la galerie ; rien hors /api/', () => {
+  assert.equal(classeDeLaDemande('GET', '/api/galerie/portrait%3Aab/image/'), 'image');
+  assert.equal(classeDeLaDemande('HEAD', '/api/galerie/x/vignette'), 'image');
+  assert.equal(classeDeLaDemande('GET', '/api/galerie/'), 'lecture');
+  assert.equal(classeDeLaDemande('DELETE', '/api/galerie/x/'), 'enregistrement');
+  // une lecture faite en POST (le bestiaire en demande une par portrait), à la différence de l’enregistrement du lot
+  assert.equal(classeDeLaDemande('POST', '/api/edition/portrait/'), 'lecture');
+  assert.equal(classeDeLaDemande('POST', '/api/edition/'), 'enregistrement');
   assert.equal(classeDeLaDemande('GET', '/api/connexion/discord/'), 'connexion');
   assert.equal(classeDeLaDemande('GET', '/api/connexion/discord/retour/'), 'connexion');
   for (const m of ['POST', 'PUT', 'PATCH', 'DELETE']) assert.equal(classeDeLaDemande(m, '/api/fiches/'), 'enregistrement', m);

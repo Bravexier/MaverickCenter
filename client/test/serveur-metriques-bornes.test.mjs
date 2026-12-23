@@ -355,19 +355,21 @@ test('global et série SANS les relèves automatiques (journal et version de la 
   }
 });
 
-test('mémoire des requêtes : une adresse inconnue sous /api/personnages/ ne garde jamais l’identifiant de la fiche ; filtre par gabarit exact', () => {
+test('mémoire des requêtes : une adresse inconnue sous /api/personnages/ ou /api/galerie/ ne garde jamais l’identifiant de la fiche ; filtre par gabarit exact', () => {
   const m = creerMetriques({ dossier: dossierNeuf(), instance: 'dev', intervalle: 0, memoireRequetes: 100 });
   try {
     requete(m, { adresse: '/api/personnages/fiche-secrete-1234/autre/?q=1', statut: 404 });
     requete(m, { adresse: '/api/personnages/fiche-secrete-1234/portrait/x/', statut: 404 });
     requete(m, { adresse: '/api/personnages/fiche-secrete-1234/portrait/' });
     requete(m, { adresse: '/api/v1/metiers/forgeron/' });
+    requete(m, { adresse: '/api/galerie/fiche%3Afiche-secrete-1234%3A6db8164b2dbc3272/image/' });
+    requete(m, { adresse: '/api/galerie/fiche%3Afiche-secrete-1234%3A6db8164b2dbc3272/autre/', statut: 404 });
     // le filtre « Route » de la page : le gabarit EXACT (route_exacte) ; `route` reste une recherche dans le gabarit
     assert.deepEqual(m.requetes({ route_exacte: '/api/personnages/{id}/portrait/' }).requetes.length, 1);
     assert.deepEqual(m.requetes({ route_exacte: '/api/v1/metiers/' }).requetes.length, 0, 'le gabarit d’une liste ne ramène pas celui de ses éléments');
     assert.deepEqual(m.requetes({ route: '/api/v1/metiers/' }).requetes.length, 1);
     const adresses = m.requetes({}).requetes.map((r) => r.adresse);
-    assert.deepEqual(adresses, ['/api/v1/metiers/forgeron/', '/api/personnages/{id}/portrait/', '/api/personnages/…', '/api/personnages/…']);
+    assert.deepEqual(adresses, ['/api/galerie/…', '/api/galerie/{id}/image/', '/api/v1/metiers/forgeron/', '/api/personnages/{id}/portrait/', '/api/personnages/…', '/api/personnages/…']);
     assert.ok(!JSON.stringify(m.requetes({})).includes('secrete'));
   } finally {
     m.arreter();

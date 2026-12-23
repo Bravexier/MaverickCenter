@@ -3,8 +3,10 @@
 // manière que dans la feuille de personnage », migration 0033). L'image choisie est réduite (reduireImage), puis recadrée dans un dialogue
 // (ouvrirRecadrage) ; on garde l'image réduite et son cadrage, jamais un carré découpé : on peut recadrer plus tard. Bornes, formats et calculs purs :
 // lib/portrait.mjs. La version portable n'a pas le mode modification (src/scripts/edition-absente.mjs) : seule la fiche y emporte ce module.
+// La même boîte demande, à la demande, qui a fait l'image (scripts/tag-image.mjs ; R445), et reduireImage sert aussi aux images de la galerie.
 import css from '../styles/portrait/recadrage.css?raw';
 import { CADRAGE_PAR_DEFAUT, LONGUEUR_MAX_PORTRAIT, PIXELS_MAX_PORTRAIT, ZOOM_MAX, ZOOM_MIN } from '../lib/portrait.mjs';
+import { formulaireDuTag } from './tag-image.mjs';
 
 /** Côté, en pixels, du carré cadré que dessine dessinerVignette. */
 const COTE_VIGNETTE = 384;
@@ -28,21 +30,21 @@ export async function dessinerVignette(source, { x, y, zoom }) {
 }
 
 /**
- * L'image choisie, ramenée à PIXELS_MAX_PORTRAIT pixels au plus, en data URL WebP (JPEG si le navigateur ne sait pas écrire le WebP), qualité puis taille
- * baissées jusqu'à tenir sous LONGUEUR_MAX_PORTRAIT caractères.
+ * L'image choisie, ramenée à `pixelsMax` pixels et à `coteMax` pixels de côté au plus, en data URL WebP (JPEG si le navigateur ne sait pas écrire le WebP),
+ * qualité puis taille baissées jusqu'à tenir sous `longueurMax` caractères. Sans option : les bornes d'un portrait.
  */
-export async function reduireImage(fichier) {
+export async function reduireImage(fichier, { coteMax = Infinity, pixelsMax = PIXELS_MAX_PORTRAIT, longueurMax = LONGUEUR_MAX_PORTRAIT } = {}) {
   const url = URL.createObjectURL(fichier);
   try {
     const img = await chargerImage(url);
-    let echelle = Math.min(1, Math.sqrt(PIXELS_MAX_PORTRAIT / (img.naturalWidth * img.naturalHeight)));
+    let echelle = Math.min(1, coteMax / Math.max(img.naturalWidth, img.naturalHeight), Math.sqrt(pixelsMax / (img.naturalWidth * img.naturalHeight)));
     for (let essai = 0; essai < 6; essai += 1, echelle *= 0.75) {
       const t = toile(Math.max(1, Math.round(img.naturalWidth * echelle)), Math.max(1, Math.round(img.naturalHeight * echelle)));
       t.getContext('2d').drawImage(img, 0, 0, t.width, t.height);
       for (const qualite of [0.85, 0.7, 0.55]) {
         const webp = t.toDataURL('image/webp', qualite);
         const donnees = webp.startsWith('data:image/webp') ? webp : t.toDataURL('image/jpeg', qualite);
-        if (donnees.length <= LONGUEUR_MAX_PORTRAIT) return donnees;
+        if (donnees.length <= longueurMax) return donnees;
       }
     }
     throw new Error('image trop lourde');
@@ -87,10 +89,11 @@ function dialogue() {
  * Le recadrage : l'image couvre un cadre carré ; elle se déplace au doigt, à la souris ou aux flèches, le curseur ou la molette zoome (1 à 4). Rend le
  * cadrage validé — le centre du cadre dans l'image (x, y entre 0 et 1) et le zoom, arrondis à 4 décimales — ou null si le dialogue est fermé sans valider
  * (ou déjà ouvert pour un autre recadrage).
- * `titre` : le titre du dialogue (« Recadrer le portrait » par défaut).
- * @returns {Promise<{ x: number, y: number, zoom: number } | null>}
+ * `titre` : le titre du dialogue (« Recadrer le portrait » par défaut). `tag` (un tag, ou null s'il reste à dire) : la boîte porte aussi le formulaire du tag,
+ * « Valider » attend le genre, et la réponse porte `tag`. Sans `tag`, rien de plus.
+ * @returns {Promise<{ x: number, y: number, zoom: number, tag?: import('../lib/galerie.mjs').Tag } | null>}
  */
-export function ouvrirRecadrage(source, cadrage = CADRAGE_PAR_DEFAUT, { titre = 'Recadrer le portrait' } = {}) {
+export function ouvrirRecadrage(source, cadrage = CADRAGE_PAR_DEFAUT, { titre = 'Recadrer le portrait', tag } = {}) {
   insererStyle();
   const d = dialogue();
   // un recadrage à la fois : celui qui est ouvert n'est pas détourné (image, cadrage, réponse), le second est simplement abandonné
@@ -100,6 +103,17 @@ export function ouvrirRecadrage(source, cadrage = CADRAGE_PAR_DEFAUT, { titre = 
   const image = $('recadrage-image');
   const zoom = $('recadrage-zoom');
   $('titre-recadrage').textContent = titre;
+  const valider = $('recadrage-valider');
+  valider.disabled = false;
+  let formulaire = null;
+  let note = null;
+  if (tag !== undefined) {
+    formulaire = formulaireDuTag({ tag, surChange: (genreChoisi) => { valider.disabled = !genreChoisi; } });
+    note = document.createElement('p');
+    note.className = 'recadrage__note';
+    note.textContent = 'L’image arrive aussi dans la galerie, avec ce tag.';
+    d.querySelector('.recadrage__boutons').before(formulaire.racine, note);
+  }
   const etat = { ...CADRAGE_PAR_DEFAUT, ...cadrage };
   let largeur = 0;
   let hauteur = 0;
@@ -163,14 +177,17 @@ export function ouvrirRecadrage(source, cadrage = CADRAGE_PAR_DEFAUT, { titre = 
     $('recadrage-annuler').onclick = () => d.close();
     $('recadrage-formulaire').onsubmit = (ev) => {
       ev.preventDefault();
-      if (!largeur) return;
+      if (!largeur || (formulaire && !formulaire.valide())) return;
       const arrondi = (v) => Math.round(v * 10000) / 10000;
-      valide = { x: arrondi(etat.x), y: arrondi(etat.y), zoom: arrondi(etat.zoom) };
+      valide = { x: arrondi(etat.x), y: arrondi(etat.y), zoom: arrondi(etat.zoom), ...(formulaire ? { tag: formulaire.lire().tag } : {}) };
       d.close();
     };
     // fermé par « Valider », « Annuler » ou Échap : une seule réponse, celle de cette ouverture
     d.onclose = () => {
       d.onclose = null;
+      // la boîte resservira, avec ou sans formulaire
+      formulaire?.racine.remove();
+      note?.remove();
       rendre(valide);
     };
     d.showModal();

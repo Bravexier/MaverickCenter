@@ -410,6 +410,7 @@ const SITE_DE_DEV = ' Site de dev seulement (403 ailleurs).';
 
 function cheminsDuService() {
   const idFiche = { name: 'id', in: 'path', required: true, description: 'Identifiant de la fiche (rendu par sa création).', schema: { type: 'string' } };
+  const idImage = { name: 'id', in: 'path', required: true, description: 'Identifiant de l’image (rendu par la liste), encodé dans l’adresse.', schema: { type: 'string' } };
   const idLot = { name: 'id', in: 'path', required: true, description: 'Identifiant du lot de changements (rendu par son dépôt).', schema: { type: 'string' } };
   return {
     '/v1/': lectureDuService('catalogue_v1', 'Catalogue de l’API v1', `Les modules et les ressources : capacités, colonnes (et celles qui se modifient), champs de création, sous-ressources, nombre de lignes.${SITE_DE_DEV}`),
@@ -433,7 +434,7 @@ function cheminsDuService() {
         responses: { 200: reponse('Les prétirés.', objet), 503: ref('responses', 'Indisponible') },
       },
       post: {
-        operationId: 'creer_personnage', tags: [SERVICE], summary: 'Créer un prétiré', description: 'Crée un prétiré (format de src/lib/fiche-format.mjs) → 201, { personnage, controles, niveau }.',
+        operationId: 'creer_personnage', tags: [SERVICE], summary: 'Créer un prétiré', description: 'Crée un prétiré (format de src/lib/fiche-format.mjs) → 201, { personnage, controles, niveau, portrait_tag }. `portrait_tag` facultatif : l’auteur du portrait (R447), rangé dans la galerie, jamais dans la fiche.',
         requestBody: { required: true, ...json(objet, { example: { nom: 'Essai de l’API' } }) },
         responses: { 201: reponse('Créé.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 415: ref('responses', 'TypeDeCorps'), 503: ref('responses', 'Indisponible') },
       },
@@ -441,11 +442,11 @@ function cheminsDuService() {
     '/personnages/{id}/': {
       parameters: [idFiche],
       get: {
-        operationId: 'lire_personnage', tags: [SERVICE], summary: 'Lire un prétiré', description: 'Une fiche, ses contrôles (ils signalent, ils n’empêchent rien) et son niveau.',
+        operationId: 'lire_personnage', tags: [SERVICE], summary: 'Lire un prétiré', description: 'Une fiche, ses contrôles (ils signalent, ils n’empêchent rien), son niveau et `portrait_tag` (l’auteur du portrait, R447 ; null sans portrait).',
         responses: { 200: reponse('La fiche.', objet), 404: ref('responses', 'Introuvable'), 503: ref('responses', 'Indisponible') },
       },
       put: {
-        operationId: 'modifier_personnage', tags: [SERVICE], summary: 'Modifier un prétiré', description: 'Modifie une fiche : sa `version` (lue) est exigée dans le corps ; 409 si elle a changé entre-temps. Une fiche de joueur : son seul propriétaire (R351), au site de dev aussi dès une session Joueur, MJ ou Créateur (R430) ; un prétiré : une session Créateur (R355) ; une fiche détachée : personne (403, R313 (2)).',
+        operationId: 'modifier_personnage', tags: [SERVICE], summary: 'Modifier un prétiré', description: 'Modifie une fiche : sa `version` (lue) est exigée dans le corps ; 409 si elle a changé entre-temps. Une fiche de joueur : son seul propriétaire (R351), au site de dev aussi dès une session Joueur, MJ ou Créateur (R430) ; un prétiré : une session Créateur (R355) ; une fiche détachée : personne (403, R313 (2)). `portrait_tag` facultatif (auteur du portrait, R447), envoyé seulement quand la boîte vient d’être validée : 400 tag invalide, 403 tag d’un autre sur une image inchangée, 503 sans la galerie ; le 409 le rend à côté de `personnage`.',
         requestBody: { required: true, ...json(objet, { example: { version: '<version lue>', surnom: 'Essai' } }) },
         responses: { 200: reponse('Modifiée.', objet), 400: ref('responses', 'Requete'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps') },
       },
@@ -460,6 +461,44 @@ function cheminsDuService() {
       get: {
         operationId: 'portrait_personnage', tags: [SERVICE], summary: 'Portrait d’une fiche', description: 'L’image du portrait (ses octets, pas du JSON) ; 304 si l’empreinte est celle de If-None-Match ; 404 pour une fiche de joueur que la session ne voit pas.',
         responses: { 200: { description: 'L’image.' }, 304: ref('responses', 'NonModifie'), 404: ref('responses', 'Introuvable') },
+      },
+    },
+    '/galerie/': {
+      get: {
+        operationId: 'lister_la_galerie', tags: [SERVICE], summary: 'Lister la galerie', description: 'Les images que la session voit (R445, R451) : { ajouter, images } ; ETag. `?hasard=<n>` (1 à 12) : n images au hasard, vues comme par un visiteur sans compte (R455), sans cache.',
+        responses: { 200: reponse('Les images.', objet), 400: ref('responses', 'Requete'), 503: ref('responses', 'Indisponible') },
+      },
+      post: {
+        operationId: 'ajouter_une_image', tags: [SERVICE], summary: 'Ajouter une image', description: 'Une illustration { image, vignette, titre, tag, floutee } (data URL WebP ou JPEG), ou l’auteur { id, tag } d’une image du site qui n’a pas de tag écrit. Session Créateur, ou clé de dépôt au site de dev (R456). 201 ; 200 et `deja` si c’est déjà fait.',
+        requestBody: { required: true, ...json(objet, { example: { id: 'portrait:<empreinte>', tag: { genre: 'artiste', nom: null, proprietaire: null, liens: [] } } }) },
+        responses: { 200: reponse('Déjà là.', objet), 201: reponse('Ajoutée.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps'), 503: ref('responses', 'Indisponible') },
+      },
+    },
+    '/galerie/{id}/': {
+      parameters: [idImage],
+      put: {
+        operationId: 'modifier_une_image', tags: [SERVICE], summary: 'Modifier une image', description: 'Le tag et le titre d’une illustration (Créateur, déposant, ou joueur de la fiche : R448), le flou et la remise d’une image retirée (Créateur). La `version` lue est exigée : 409 avec `image` si elle a changé.',
+        requestBody: { required: true, ...json(objet, { example: { version: '<version lue>', floutee: true } }) },
+        responses: { 200: reponse('Modifiée.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps') },
+      },
+      delete: {
+        operationId: 'retirer_une_image', tags: [SERVICE], summary: 'Retirer ou supprimer une image', description: 'Corps { version }. Retire l’image de la galerie ; avec `?totale=1`, et toujours pour une illustration, l’efface (R449). Session Créateur.',
+        requestBody: { required: true, ...json(objet, { example: { version: '<version lue>' } }) },
+        responses: { 200: reponse('Retirée ({ image }) ou supprimée ({ supprimee }).', objet), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps') },
+      },
+    },
+    '/galerie/{id}/image/': {
+      parameters: [idImage],
+      get: {
+        operationId: 'image_de_la_galerie', tags: [SERVICE], summary: 'Image de la galerie', description: 'Ses octets, pas du JSON ; 304 si l’empreinte est celle de If-None-Match ; 404 pour une image que la session ne voit pas.',
+        responses: { 200: { description: 'L’image.' }, 304: ref('responses', 'NonModifie'), 404: ref('responses', 'Introuvable') },
+      },
+    },
+    '/galerie/{id}/vignette/': {
+      parameters: [idImage],
+      get: {
+        operationId: 'vignette_de_la_galerie', tags: [SERVICE], summary: 'Vignette d’une illustration', description: 'La vignette d’une illustration (ses octets) ; 404 pour les autres images.',
+        responses: { 200: { description: 'La vignette.' }, 304: ref('responses', 'NonModifie'), 404: ref('responses', 'Introuvable') },
       },
     },
     '/personnages/{id}/proprietaire/': {
@@ -518,8 +557,8 @@ function cheminsDuService() {
     '/edition/classe/': ecritureDuService('edition_classe', 'Données d’une classe', `{ classe } → spécialités, dons, choix, fiches qui les citent et magie des dons « Variable » (\`variables\`, R181) (lecture).${SITE_DE_DEV}`, { classe: 'classes/guerrier' }),
     '/edition/bestiaire/': ecritureDuService('edition_bestiaire', 'Lignes du bestiaire', `{ connues, logo } → l’ordre des lignes du tableau des monstres, et la ligne et la carte de celles que la page n’a pas (lecture).${SITE_DE_DEV}`, { connues: [], logo: '' }),
     '/edition/evenement/': ecritureDuService('edition_evenement', 'Un événement de la chronologie', `{ evenement } → l’événement, ses blocs et ses catégories (lecture).${SITE_DE_DEV}`, { evenement: '<identifiant>' }, { 404: ref('responses', 'Introuvable') }),
-    '/edition/portrait/': ecritureDuService('edition_portrait', 'Portrait d’une carte ou d’une espèce', `{ table, cle } → le portrait en entier et son cadrage (lecture).${SITE_DE_DEV}`, { table: 'monstre', cle: { id: '<identifiant>' } }),
-    '/edition/': ecritureDuService('edition_lot', 'Enregistrer un lot de modifications', `{ page, operations } → applique un lot d’un bloc et le note au journal (opérations : modifier, creer, supprimer, relations, magies_innees, bornes_de_race, categories, fusionner_mots_cles, categories_mot_cle, synonymes_mot_cle, valeurs_de_capacite, ordonner).${SITE_DE_DEV}`,
+    '/edition/portrait/': ecritureDuService('edition_portrait', 'Portrait d’une carte ou d’une espèce', `{ table, cle } → le portrait en entier, son cadrage et « tag » (auteur dans la galerie, R447) ; avec « sans_image: true », { table, cle, tag } (lecture).${SITE_DE_DEV}`, { table: 'monstre', cle: { id: '<identifiant>' } }),
+    '/edition/': ecritureDuService('edition_lot', 'Enregistrer un lot de modifications', `{ page, operations, galerie? } → applique un lot d’un bloc et le note au journal (opérations : modifier, creer, supprimer, relations, magies_innees, bornes_de_race, categories, fusionner_mots_cles, categories_mot_cle, synonymes_mot_cle, valeurs_de_capacite, ordonner). « galerie » : [{ table: monstre ou monstre_espece, cle: { id }, tag }], 50 au plus, l’auteur des portraits (R447), écrit dans la même transaction, hors du journal ; la réponse porte alors « galerie », le nombre de tags changés.${SITE_DE_DEV}`,
       { page: 'api/debug', operations: [{ op: 'modifier', table: 'metier', cle: { id: '<identifiant>' }, valeurs: { description: '…' } }] }, { 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 422: ref('responses', 'Refusee') }),
     // lots de changements (R274, R275 ; serveur/edition-lots.mjs)
     '/edition/lots/': {

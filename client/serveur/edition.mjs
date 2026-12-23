@@ -94,6 +94,7 @@ import {
   placeNouvelleLigne, slugDeClasse, SPECIALITES_MAX, titreDeDon, typeBrutDeSaisie,
 } from '../src/lib/dons-edition.mjs';
 import { empreinte } from '../src/lib/portrait.mjs';
+import { lireLaLigne, moderer, tagDuBestiaire } from './galerie-tags.mjs';
 import { normalize } from '../src/lib/text.mjs';
 import {
   ambiguiteDe, dansUneLigneDeTableau, formeCanonique, lireBalises, motCleDeLaRef, motsClesCites, reciblerLeMotCle,
@@ -4516,6 +4517,7 @@ export function appliquerUnLot(db, { id, instant, titre, nature, decision = null
     // le titre est un résumé comme un autre : un marqueur de suppression forcée ou de fusion qu'il porterait serait lu au rejeu (`marqueursDuResume`)
     verifierLesOngletsTouches(db, w);
     verifierLesValeursDuMoteur(db, w, ErreurEdition);
+    if (!annulation) faireRevenirLesImagesRemises(db, w.lignes, instant); // une annulation n'est pas un dépôt
     w.terminer(neutraliserLeMarqueur(titre), { entete: marqueursDuLot(ctx) });
     try {
       db.exec('COMMIT');
@@ -4542,20 +4544,36 @@ function verifierLesOngletsTouches(db, w) {
 }
 
 /**
+ * Une image supprimée totalement puis remise au bestiaire revient (C2, 8), avec ou sans son tag, par la page comme par un lot de changements : la ligne
+ * de galerie, hors du journal, dans la transaction du lot. `lignes` : celles que le lot a touchées.
+ */
+function faireRevenirLesImagesRemises(db, lignes, instant) {
+  for (const { table, cle, operation, colonnes } of lignes) {
+    if ((table !== 'monstre' && table !== 'monstre_espece') || !(operation === 'inserer' || colonnes?.includes('portrait'))) continue;
+    const image = db.prepare(`SELECT portrait FROM "${table}" WHERE id = ?`).get(cle.id)?.portrait; // table : une des deux ci-dessus
+    if (!image) continue;
+    const place = { source: 'portrait', empreinte: empreinte(image) };
+    if (lireLaLigne(db, place)?.supprimee_le) moderer(db, place, { supprimee: false }, { maintenant: new Date(instant) });
+  }
+}
+
+/**
  * Applique un lot dans la base vivante, d'un bloc : tout passe ou rien n'est écrit (ErreurEdition : statut HTTP, message en français).
  * @param {import('node:sqlite').DatabaseSync} db base vivante (clés étrangères contrôlées)
  * @param {{ page?: string, operations: object[] }} corps
- * @param {{ instant?: string, id?: string, auteurId?: string | null, gel?: boolean, voie?: 'route' }} [o] instant et identifiant du lot : par défaut ceux de nouveauLot (l'identifiant
+ * @param {{ instant?: string, id?: string, auteurId?: string | null, gel?: boolean, voie?: 'route', suite?: (lignes: object[]) => number }} [o] instant et identifiant du lot : par défaut ceux de nouveauLot (l'identifiant
  *   s'ordonne comme l'enregistrement, ce qui fixe l'ordre de rejeu de deux lots de la même seconde) ; `gel` faux : le lot tel qu'on l'écrivait avant le
  *   verrou des mots-clés et le gel des monnaies (raisonDuGel non contrôlé : décisions R218, R219), pour les tests qui reproduisent un lot ancien du
  *   journal, que le rejeu laisse passer (R219 (6), R220 (1)) ; aucune route ne le donne. `voie` : « route » pour une route du site (serveur/api.mjs,
  *   serveur/ressources.mjs, seules à la donner) : créer un mot-clé y crée la notion et sa page (docs/chantier-pages-de-notion.md, §4 ; edition-chronologie.mjs,
  *   MOT_CLE.creer) ; absente (tests, rejeu), la création reste celle d'un mot-clé nu ; toute autre valeur est ignorée
+ *   `suite` : des écritures hors du journal (les tags de la galerie, R447), dans la même transaction, après les opérations ; elle reçoit les lignes
+ *   touchées et rend le nombre de ses changements, rendu dans `galerie`. Sans ligne au journal mais avec des changements, l'en-tête du lot est retiré
  * @returns {{ lot: string | null, modifications: number, crees: { entite: string, id: string, operation: number }[], lignes: { table: string, cle: object, ligne: object | null }[],
  *   fiches: { fiche: string, retraits: string[] }[] }} `fiches` : les fiches de personnage dont le lot a retiré un élément supprimé (décision R42 ; le nom
  *   d'un prétiré, « fiche de joueur n° k » sinon : serveur/fiches-retraits.mjs#noterLesRetraits), jamais dans `lignes` ni dans le résumé du lot
  */
-export function enregistrer(db, corps, { instant, id, auteurId = null, gel = true, voie = undefined } = {}) {
+export function enregistrer(db, corps, { instant, id, auteurId = null, gel = true, voie = undefined, suite = undefined } = {}) {
   if (instant === undefined || id === undefined) {
     const lot = nouveauLot();
     instant ??= lot.instant;
@@ -4586,8 +4604,19 @@ export function enregistrer(db, corps, { instant, id, auteurId = null, gel = tru
     const resumes = [];
     corps.operations.forEach((op, i) => resumes.push(executerUneOperation(ctx, op, i)));
     if (!w.nombre) {
-      annuler();
-      return { lot: null, modifications: 0, crees: [], lignes: [], fiches: [] };
+      const vide = { lot: null, modifications: 0, crees: [], lignes: [], fiches: [] };
+      if (!suite) {
+        annuler();
+        return vide;
+      }
+      const galerie = suite(w.lignes);
+      if (!galerie) annuler();
+      else {
+        db.prepare('DELETE FROM modification_lot WHERE id = ?').run(id); // aucun lot vide dans le journal
+        db.exec('COMMIT');
+        ouverte = false;
+      }
+      return { ...vide, galerie };
     }
     ANCRAGE.suivreLesElements(ctx); // le mot-clé suit le nom de son élément (R309)
     // un don « Variable » qui a quitté ce type ou changé de magie (décision R181 ; réponses du propriétaire « Retirés avec une note », R192) : les dons obtenus
@@ -4597,6 +4626,8 @@ export function enregistrer(db, corps, { instant, id, auteurId = null, gel = tru
     const fiches = noterLesRetraits(db, ctx.retraits, instant);
     verifierLesOngletsTouches(db, w);
     verifierLesValeursDuMoteur(db, w, ErreurEdition);
+    const galerie = suite?.(w.lignes);
+    faireRevenirLesImagesRemises(db, w.lignes, instant);
     w.terminer(resumes.map(neutraliserLeMarqueur).join(' ; '), { entete: marqueursDuLot(ctx) });
     try {
       db.exec('COMMIT');
@@ -4615,6 +4646,7 @@ export function enregistrer(db, corps, { instant, id, auteurId = null, gel = tru
       crees: ctx.crees,
       lignes: [...vues.values()].map((l) => ({ table: l.table, cle: l.cle, ligne: ligneSansImage(l.table, avecLesVirtuelles(db, l.table, lireLigne(db, l.table, l.cle))) })),
       fiches,
+      ...(suite ? { galerie } : {}),
     };
   } catch (e) {
     annuler();
@@ -4720,7 +4752,8 @@ export function lignesDuBestiaire(db, corps) {
 
 /**
  * Le portrait d'une ligne, en entier (POST /api/edition/portrait/ : { table, cle }) : l'image et son cadrage, que les autres réponses ne font que
- * résumer (ligneSansImage). `portrait` : null si la ligne n'en a pas.
+ * résumer (ligneSansImage). `portrait` : null si la ligne n'en a pas. `tag` : l'auteur de l'image dans la galerie (R447), null sans image ;
+ * avec `sans_image`, la page ne reçoit que lui.
  */
 export function portraitDe(db, corps) {
   const { table, cle } = corps ?? {};
@@ -4735,7 +4768,9 @@ export function portraitDe(db, corps) {
     throw e;
   }
   if (!ligne) throw new ErreurEdition(404, `${TABLES[table].libelle} introuvable : ${JSON.stringify(cle)}`);
-  return { table, cle: cleDe(db, table, ligne), portrait: ligne.portrait, portrait_x: ligne.portrait_x, portrait_y: ligne.portrait_y, portrait_zoom: ligne.portrait_zoom };
+  const tag = tagDuBestiaire(db, ligne.portrait);
+  if (corps.sans_image === true) return { table, cle: cleDe(db, table, ligne), tag };
+  return { table, cle: cleDe(db, table, ligne), portrait: ligne.portrait, portrait_x: ligne.portrait_x, portrait_y: ligne.portrait_y, portrait_zoom: ligne.portrait_zoom, tag };
 }
 
 /** Les pages du wiki qu'un lien du guide peut viser (base vivante : une race ou une classe créée depuis le site en fait partie), par titre. */

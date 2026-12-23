@@ -25,7 +25,7 @@ npm run build    # site statique dans client/dist/ (avec le service, dans dist/_
   (`/races/`, `/races/nain/`…) ; index alphabétique de toutes les pages : `/pages/`.
   Les pages se relient avec `[[Titre]]` ; chaque page affiche ses rétroliens, ses mots-clés (`/tags/<mot-clé>/`) et est trouvable par la recherche (`/recherche/`,
   qui liste aussi tous les mots-clés).
-- **Accueil** : un texte de bienvenue et le défilement des images de la **galerie** (`/galeries/`, en construction : le logo seul) ;
+- **Accueil** : un texte de bienvenue, le cercle des écus des magies, puis une image de la **galerie** (`/galeries/`) qui défile avec son tag, artiste ou IA ;
   **Archives** (`/archives/`) : les Google Docs, Sheets et l'ancien wiki qui ont servi de source, avec leurs liens.
 - **Guide** : « Découvrir » (`/decouvrir/`), une page par entrée du menu — Bienvenue, L'univers, Créer son personnage —, pour découvrir le jeu même
   sans jamais avoir joué à un JDR et créer son personnage (les liens Discord et Tipeee et l'encart « Notre prochaine rencontre IRL » sont sur

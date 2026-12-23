@@ -1,8 +1,10 @@
 // Les limites de demandes par minute (R359) : le service compte les demandes de chaque visiteur (son adresse) et refuse l'excès jusqu'à la fin de la minute
-// (429, `Retry-After`, JSON comme les autres erreurs). Trois classes, réglables sur la page Paramètres (serveur/parametres.mjs) :
+// (429, `Retry-After`, JSON comme les autres erreurs). Quatre classes, réglables sur la page Paramètres (serveur/parametres.mjs) :
 //   - `connexion`      : GET/… /api/connexion/ (le départ vers Discord et son retour) ;
 //   - `enregistrement` : POST, PUT, PATCH, DELETE sur /api/ (hors connexion) ;
-//   - `lecture`        : GET, HEAD, OPTIONS sur /api/ (le service ne sert que /api/ ; les pages et fichiers statiques sont ceux de nginx).
+//   - `lecture`        : GET, HEAD, OPTIONS sur /api/ (le service ne sert que /api/ ; les pages et fichiers statiques sont ceux de nginx), et le POST qui ne
+//                        fait que lire un portrait de l'édition (le bestiaire en demande un par portrait d'une carte ouverte) ;
+//   - `image`          : les images de la galerie (GET /api/galerie/<id>/image|vignette/) : une page en demande une centaine d'un coup.
 // Fenêtre fixe d'une minute par (classe, adresse), en mémoire du processus (un seul processus Node) ; mémoire bornée (PLAFOND_D_ADRESSES : au-delà, les
 // fenêtres échues partent, puis les plus anciennes).
 // Exemptés : les demandes de la boucle locale (contrôles de santé lus DANS le conteneur : activation, bascule) et celles qui portent une clé valide (clé de
@@ -14,13 +16,16 @@
 import { isIP } from 'node:net';
 import { VALEURS_PAR_DEFAUT } from './parametres.mjs';
 
-export const CLASSES = Object.freeze(['connexion', 'enregistrement', 'lecture']);
+export const CLASSES = Object.freeze(['connexion', 'enregistrement', 'lecture', 'image']);
 /** Le réglage de chaque classe (serveur/parametres.mjs). */
 export const REGLAGE_DE_LA_CLASSE = Object.freeze({
   connexion: 'limite_connexions_par_minute',
   enregistrement: 'limite_enregistrements_par_minute',
   lecture: 'limite_lectures_par_minute',
+  image: 'limite_images_par_minute',
 });
+const IMAGE_DE_LA_GALERIE = /^\/api\/galerie\/[^/]+\/(image|vignette)\/?$/;
+const POST_QUI_LIT = /^\/api\/edition\/portrait\/?$/;
 export const FENETRE_MS = 60_000;
 export const PLAFOND_D_ADRESSES = 20_000;
 export const MANDATAIRES_PAR_DEFAUT = 2;
@@ -32,7 +37,9 @@ export function classeDeLaDemande(methode, chemin) {
   if (!c.startsWith('/api/')) return null;
   if (c.startsWith('/api/connexion/')) return 'connexion';
   const m = String(methode ?? 'GET').toUpperCase();
-  return m === 'GET' || m === 'HEAD' || m === 'OPTIONS' ? 'lecture' : 'enregistrement';
+  if (m === 'GET' || m === 'HEAD') return IMAGE_DE_LA_GALERIE.test(c) ? 'image' : 'lecture';
+  if (m === 'OPTIONS') return 'lecture';
+  return m === 'POST' && POST_QUI_LIT.test(c) ? 'lecture' : 'enregistrement';
 }
 
 /** Une adresse IPv6 sans sa forme abrégée : 8 groupes. */

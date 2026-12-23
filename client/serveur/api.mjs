@@ -7,12 +7,12 @@
 //   POST /api/maintenance/lever/    { lot } → lève la maintenance des deux serveurs (site de dev seulement : il tient le lancement)
 //   GET  /api/personnages/          résumé de chaque prétiré et des fiches de joueur que la session voit (R318 ; nature, proprietaire, visibilite, a_moi ; du portrait,
 //                                   son empreinte et son cadrage seulement) : sans session (clé de lecture comprise), les prétirés seuls
-//   POST /api/personnages/          crée un prétiré (session Créateur, R355 ; ou, au site de dev seul, la clé de dépôt, R400 ; 403 sinon) → 201, { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire }
+//   POST /api/personnages/          crée un prétiré (session Créateur, R355 ; ou, au site de dev seul, la clé de dépôt, R400 ; 403 sinon) → 201, { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire, portrait_tag } ; `portrait_tag` (R447), à la racine du corps : l’auteur du portrait, rangé dans la galerie, jamais dans la fiche
 //   POST /api/personnages/?nature=joueur   crée une fiche de joueur (R322 : « + » de « Mes personnages »), même corps et même réponse (201) : nature 'joueur', au compte de la
 //                                   session, visibilite 'privee' ; session Joueur, MJ ou Créateur en production, le Créateur seul au site de dev (porte : classe `ecriture`) ; 403 sans
 //                                   session (clé comprise), Observateur ou compte absent, avant toute lecture du corps ; 400 pour toute autre `nature`
-//   GET  /api/personnages/<id>/     une fiche                             → { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire } ; 404 pour une fiche de joueur que la session ne voit pas
-//   PUT  /api/personnages/<id>/     modifie une fiche (avec sa `version`) → { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire } ; 409 si elle a changé entre-temps ;
+//   GET  /api/personnages/<id>/     une fiche                             → { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire, portrait_tag } ; 404 pour une fiche de joueur que la session ne voit pas
+//   PUT  /api/personnages/<id>/     modifie une fiche (avec sa `version`) → { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire, portrait_tag } ; 409 si elle a changé entre-temps ;
 //                                   fiche de joueur : son seul propriétaire (R351), sinon 403 (404 si elle n'est pas vue) ; ni nature, ni propriétaire, ni visibilité
 //   DELETE /api/personnages/<id>/   supprime une fiche (corps { version })  → { supprime } ; 409 si elle a changé entre-temps ; mêmes droits qu'un PUT
 //   GET  /api/personnages/<id>/portrait/   l'image du portrait (ses octets, pas du JSON) ; 304 si l'empreinte est celle qu'a le navigateur (ETag) ; 404 si la fiche n'est pas vue
@@ -31,6 +31,12 @@
 //   GET  /api/utilisateurs/         { utilisateurs: [{ id, nom_affichage, niveau }] } : les comptes, pour le menu de transfert ; session Créateur seulement (403 sinon, clé comprise)
 //   GET  /api/fiche/regles/         les règles de la page /fiche/ lues dans la base vivante (même document que /fiche/regles.json, fabriqué au build), pour qu'une valeur du moteur modifiée sur le site de dev
 //                                   change le calcul sans reconstruction (R367) ; ETag, 304, no-cache ; la page se replie sur /fiche/regles.json si la route manque
+//   GET  /api/galerie/              { ajouter, images } : les images de la galerie que la session voit (R445, R451, serveur/galerie.mjs) ; `?hasard=<n>` (1 à 12) : n images au hasard pour l'accueil (R455)
+//   GET  /api/galerie/<id>/image/   les octets d'une image (ETag ; `?v=<empreinte>` juste : gardée un an, sauf le portrait d'une fiche) ; 404 à qui ne la voit pas
+//   GET  /api/galerie/<id>/vignette/   la vignette d'une illustration ; mêmes règles que l'image
+//   POST /api/galerie/              { image, vignette, titre, tag, floutee } : une illustration (Créateur, ou clé de dépôt au site de dev, R456) ; { id, tag } : l'auteur d'une image du site sans tag écrit
+//   PUT  /api/galerie/<id>/         { version, tag?, titre?, floutee?, retiree?: false } (R448) → { image } ; 409 si la version est dépassée
+//   DELETE /api/galerie/<id>/       { version } : retire l'image (R449) ; `?totale=1`, et toujours pour une illustration : l'efface → { supprimee }
 //   POST /api/classeur/             { url } → les octets .xlsx d'une feuille Google Sheets partagée par lien (« Importer (en ligne) » de /fiche/ ;
 //                                   serveur/classeur.mjs, la seule route qui sort sur Internet vers une adresse que donne le visiteur ; l'autre sortie
 //                                   de la production est GET /api/tipeee/, à adresse fixe ; le site de dev joint aussi l'API GitHub, routes
@@ -59,7 +65,9 @@
 //   POST /api/edition/evenement/    { evenement } → un événement de la chronologie, ses blocs de description et ses catégories, dans la base vivante
 //   POST /api/edition/portrait/     { table, cle } → le portrait d'une carte de monstre ou d'une espèce, en entier, et son cadrage (les autres réponses
 //                                   de l'édition ne donnent d'une image que son empreinte : ligneSansImage ; le journal la porte en entier)
-//   POST /api/edition/              { page, operations } → applique un lot d'un bloc et le note au journal
+//                                   `tag` : l’auteur de l’image dans la galerie (R447), null sans image ; `sans_image: true` → { table, cle, tag }
+//   POST /api/edition/              { page, operations, galerie? } → applique un lot d’un bloc et le note au journal ; `galerie` (R447) : les tags des portraits du
+//                                   bestiaire, [{ table, cle, tag }], écrits avec le lot mais hors du journal ; la réponse porte alors `galerie`, leur nombre
 //   GET  /api/edition/extrait/      l'extrait du contenu : un fichier SQLite neuf (règles, notes de version, historique avec les modifications en attente ;
 //                                   ni fiche, ni compte, ni journal), refait au premier téléchargement qui suit un changement (serveur/extrait.mjs ; ETag, 304) ;
 //                                   GET /api/edition/extrait/meta/ : son méta en JSON (date, version du site, empreinte de chaque table) — `npm run db:extrait`
@@ -163,6 +171,8 @@ import {
   ErreurEdition, donneesDeClasse, donneesDeRace, enregistrer, lignesDuBestiaire, listes, lireLignes, pagesDuWiki, portraitDe, refusDesForcages, emporteDesForcages,
 } from './edition.mjs';
 import { ligneSansImage } from '../src/lib/edition-modele.mjs';
+import { memeTag, verifierLeTag } from '../src/lib/galerie.mjs';
+import { empreinte } from '../src/lib/portrait.mjs';
 import { indexDesAdresses, pageDeLAdresse, pageDeLAncienneAdresse } from '../src/lib/adresses-db.mjs';
 import { lignesEnAttente } from './edition-journal.mjs';
 import { chronologieVivante, donneesDEvenement, vocabulaireEtFeuille } from './edition-chronologie.mjs';
@@ -181,13 +191,15 @@ import {
   ErreurFiche, MESSAGE_CREATION_AU_COMPTE, MESSAGE_PRETIRE_AU_CREATEUR, estCreateur as appelantCreateur, appelantDe, controlesDe, copierUnPretire, droitsSurLaFiche, enregistrerFiche, lireFiche, lirePartage, listerFiches, niveauDe, peutRanger, peutSeRattacher, portraitDeFiche, proprietaireDe, reglerLaVisibilite, remplacerLePartage, supprimerFiche, transfererFiche,
 } from './fiches.mjs';
 import { CHAMP_VERSION } from '../src/lib/fiche-format.mjs';
+import { ajouterUneImage, direLAuteur, imageDeLaGalerie, listerLaGalerie, modifierUneImage, retirerUneImage, tirerAuHasard } from './galerie.mjs';
+import { aLaGalerie, ecrireLeTag, lireLaLigne, noterLeDepot, tagDe, tagDuPortrait } from './galerie-tags.mjs';
 import { instant } from './instant.mjs';
 import { traiterApiV1 } from './ressources.mjs';
 import { BALISE, ErreurMetriques } from './metriques.mjs';
 import { ErreurTables, lireTable, listerTables, versionDeLaBase, versionDuContenu } from './debug-tables.mjs';
 import { ErreurClasseur } from './classeur.mjs';
 import { TYPE_XLSX } from '../src/lib/google-sheets.mjs';
-import { etiquetteCorrespond, etiquettesDe, reponseVersionnee, segmentDecode } from './partage.mjs';
+import { ErreurHttp, empreinteCourte, etiquetteCorrespond, etiquettesDe, reponseVersionnee, segmentDecode } from './partage.mjs';
 import { ErreurExtrait } from './extrait.mjs';
 import { reglesDeLaBaseVivante } from './regles-de-la-fiche.mjs';
 import { etatDeLaProduction, retraitsBloquantsPourLaProduction } from './attestation.mjs';
@@ -317,6 +329,7 @@ export function traiter(requete, service) {
   if (ressource === 'tipeee') return traiterTipeee(service, brut, reste, permis);
   if (ressource === 'utilisateurs' && brut === undefined) return traiterComptes(requete, service, permis);
   if (ressource === 'fiche' && brut === 'regles' && !reste.length) return traiterLesReglesDeLaFiche(requete, service, permis);
+  if (ressource === 'galerie') return traiterGalerie(requete, service, brut, reste, permis, params, acces);
   if (ressource !== 'personnages') return erreur(404, 'Adresse inconnue.');
   if (reste.length) {
     if (reste.length !== 1 || brut === undefined) return erreur(404, 'Adresse inconnue.');
@@ -354,7 +367,7 @@ export function traiter(requete, service) {
   // la fiche et ce que l'appelant en fait (le propriétaire, « à moi », « je peux l'écrire »), pour les pages
   const avecLesDroits = (corps, ficheId) => {
     const droits = droitsSurLaFiche(db, ficheId, appelant);
-    return { ...corps, proprietaire: proprietaireDe(db, ficheId), a_moi: Boolean(droits?.a_moi), peut_ecrire: Boolean(droits?.peut_ecrire), peut_ranger: peutRanger(droits?.nature, appelant) };
+    return { ...corps, proprietaire: proprietaireDe(db, ficheId), a_moi: Boolean(droits?.a_moi), peut_ecrire: Boolean(droits?.peut_ecrire), peut_ranger: peutRanger(droits?.nature, appelant), portrait_tag: tagDuPortrait(db, ficheId, appelant) };
   };
 
   if (methode === 'GET') {
@@ -562,6 +575,71 @@ function traiterPortrait(requete, service, brut, permis) {
     const octets = portrait.octets();
     if (!octets) return erreur(404, 'Pas de portrait pour cette fiche.');
     return { statut: 200, corps: null, brut: octets, entetes: { ...cache, 'Content-Type': portrait.type } };
+  });
+}
+
+/**
+ * /api/galerie/… : la galerie des images (serveur/galerie.mjs, qui vérifie chaque droit). Les lectures se font avec la session du cookie ; l'ajout et l'auteur
+ * d'une image du site se font aussi avec la clé de dépôt, au site de dev seul (`acces` est null en production).
+ */
+function traiterGalerie(requete, service, brut, reste, permis, params, acces) {
+  const [quoi] = reste;
+  if (reste.length && (reste.length > 1 || brut === undefined || (quoi !== 'image' && quoi !== 'vignette'))) return erreur(404, 'Adresse inconnue.');
+  const refus = brut === undefined ? permis('GET', 'POST') : quoi ? permis('GET') : permis('PUT', 'DELETE');
+  if (refus) return refus;
+  const id = brut === undefined ? null : idDeFiche(brut);
+  if (brut !== undefined && id === null) return erreur(404, 'Image introuvable.');
+  const { db, refus: indisponible } = baseOuRefus(service, 'La galerie n’est pas disponible pour le moment.');
+  if (indisponible) return indisponible;
+  if (!aLaGalerie(db)) return erreur(503, 'La galerie n’est pas disponible pour le moment.');
+  const entetes = requete.entetes ?? {};
+  const appelant = appelantDeLaRequete(service, entetes);
+  const edition = Boolean(service.edition);
+
+  if (requete.methode === 'GET' && quoi) {
+    const image = imageDeLaGalerie(db, id, appelant, { vignette: quoi === 'vignette' });
+    if (!image) return erreur(404, 'Image introuvable.');
+    // le portrait d'une fiche se revérifie à chaque demande : sa visibilité peut changer
+    const durable = params.get('v') === image.empreinte && image.provenance !== 'personnage';
+    return reponseVersionnee(entetes, image.empreinte, (cache) => {
+      const octets = image.octets();
+      if (!octets) return erreur(404, 'Image introuvable.');
+      return { statut: 200, corps: null, brut: octets, entetes: { ...cache, 'Content-Type': image.type } };
+    }, durable ? 'private, max-age=31536000, immutable' : 'private, no-cache');
+  }
+  if (requete.methode === 'GET') {
+    if (params.has('hasard')) {
+      const n = params.get('hasard');
+      if (!/^\d{1,2}$/.test(n) || Number(n) < 1 || Number(n) > 12) return erreur(400, 'hasard : un nombre entier de 1 à 12 est attendu.');
+      return json(200, tirerAuHasard(db, Number(n)), { 'Cache-Control': 'no-store' });
+    }
+    const texte = JSON.stringify(listerLaGalerie(db, appelant, { edition }));
+    return reponseVersionnee(entetes, empreinteCourte(texte), (cache) => ({ statut: 200, corps: null, brut: texte, entetes: { ...cache, 'Content-Type': 'application/json; charset=utf-8' } }));
+  }
+
+  const { valeur, refus: interdit } = lireEcriture(requete);
+  if (interdit) return interdit;
+  const parCle = Boolean(acces && acces.droit(entetes).cle === 'depot');
+  // ErreurHttp : les refus de la galerie, et celui d'un lot du bestiaire
+  return repondre(ErreurHttp, () => {
+    // le journal ne nomme ni titre, ni artiste, ni joueur
+    const noter = (message) => service.journal?.(`galerie : ${message}`);
+    if (requete.methode === 'POST') {
+      const parId = valeur?.id !== undefined && valeur.image === undefined;
+      const rendu = parId ? direLAuteur(db, valeur, { appelant, parCle, edition }) : ajouterUneImage(db, valeur, { appelant, parCle });
+      if (!rendu.deja) noter(parId ? 'tag changé' : 'image ajoutée');
+      return json(rendu.deja ? 200 : 201, rendu.deja ? rendu : { image: rendu.image });
+    }
+    if (requete.methode === 'PUT') {
+      // on note ce qui a changé, pas ce que la requête a envoyé
+      const { tagEcrit, moderee, ...rendu } = modifierUneImage(db, id, valeur, { appelant, edition });
+      if (tagEcrit) noter('tag changé');
+      if (moderee) noter('image modifiée');
+      return json(200, rendu);
+    }
+    const { change, ...rendu } = retirerUneImage(db, id, valeur, { appelant, edition, totale: params.get('totale') === '1' });
+    if (change) noter(rendu.supprimee ? 'image supprimée' : 'image retirée');
+    return json(200, rendu);
   });
 }
 
@@ -830,6 +908,38 @@ function pageDeLAdresseDemandee(db, adresse) {
   return pageDeLAdresse(indexDesAdresses(db), `/${adresse}`) ?? pageDeLAncienneAdresse(db, adresse);
 }
 
+/** Les tables du bestiaire dont le portrait reçoit un tag avec son lot, et au plus autant de tags par lot. */
+const TABLES_DES_TAGS = ['monstre', 'monstre_espece'];
+const TAGS_PAR_LOT_MAX = 50;
+
+/**
+ * La clé `galerie` d'un lot (R447) : contrôlée avant la transaction, elle rend la `suite` d'enregistrer, qui écrit les tags hors du journal d'édition
+ * (il refuse les tables de la galerie) ; undefined sans elle. Image changée par le lot : un dépôt ; sinon un tag corrigé.
+ */
+function suiteDesTags(db, galerie, auteur) {
+  if (galerie === undefined) return undefined;
+  if (!Array.isArray(galerie) || galerie.length > TAGS_PAR_LOT_MAX) throw new ErreurEdition(400, `« galerie » : une liste de ${TAGS_PAR_LOT_MAX} tags au plus est attendue.`);
+  if (galerie.length && !aLaGalerie(db)) throw new ErreurEdition(503, 'La galerie n’est pas disponible pour le moment : rien n’a été enregistré, l’auteur du portrait serait perdu.');
+  const demandes = galerie.map((d, i) => {
+    if (!TABLES_DES_TAGS.includes(d?.table) || typeof d.cle?.id !== 'string') throw new ErreurEdition(400, `galerie[${i}] : table ou clé invalide`);
+    const { tag, problemes } = verifierLeTag(d.tag);
+    if (!tag) throw new ErreurEdition(400, `galerie[${i}] : le tag est refusé.`, { problemes });
+    return { table: d.table, id: d.cle.id, tag };
+  });
+  return (lignes) => demandes.filter(({ table, id, tag }) => {
+    const image = db.prepare(`SELECT portrait FROM "${table}" WHERE id = ?`).get(id)?.portrait; // table : une des deux de TABLES_DES_TAGS
+    if (!image) throw new ErreurEdition(400, `Cette ligne n’a pas de portrait : ${id}`);
+    const place = { source: 'portrait', empreinte: empreinte(image) };
+    const maintenant = new Date();
+    if (lignes.some((l) => l.table === table && l.cle.id === id && (l.operation === 'inserer' || l.colonnes?.includes('portrait')))) {
+      return noterLeDepot(db, place, { tag }, { auteur, maintenant });
+    }
+    // le tag affiché par défaut, renvoyé tel quel, ne s'écrit pas
+    const ligne = lireLaLigne(db, place);
+    return !memeTag(tag, tagDe(db, place, ligne)) && ecrireLeTag(db, place, { tag }, { maintenant });
+  }).length;
+}
+
 /** Les routes /api/edition/… (site de dev seulement). */
 function traiterEdition(requete, service, action, reste, permis, lecture = () => true, params = new URLSearchParams()) {
   if (!service.edition) return erreur(403, 'L’édition des règles n’est ouverte que sur le site de dev.');
@@ -867,7 +977,9 @@ function traiterEdition(requete, service, action, reste, permis, lecture = () =>
     const t0 = performance.now();
     // une route du site : un mot-clé créé l'est avec sa page de notion (docs/chantier-pages-de-notion.md, §4)
     // R416 : l'auteur du lot est le compte de la session Créateur ; à une clé (sans compte), personne
-    const resultat = enregistrer(db, valeur, { voie: 'route', auteurId: auteurDeLEcriture(service.connexion?.session(requete.entetes ?? {}) ?? null) });
+    const auteurId = auteurDeLEcriture(service.connexion?.session(requete.entetes ?? {}) ?? null);
+    const resultat = enregistrer(db, valeur, { voie: 'route', auteurId, suite: suiteDesTags(db, valeur?.galerie, auteurId) });
+    if (resultat.galerie) service.journal?.('galerie : tag changé'); // ni titre, ni artiste
     // les fiches dont le lot a retiré un élément supprimé (R42) : un compte, jamais leurs noms (le journal du service n'est pas la réponse)
     const adaptees = resultat.fiches?.length ? ` ; ${resultat.fiches.length} fiche(s) de personnage adaptée(s)` : '';
     if (resultat.lot) service.journal?.(`édition : lot ${resultat.lot} (${resultat.modifications} ligne(s)) depuis ${valeur.page ?? '?'}${adaptees}`);

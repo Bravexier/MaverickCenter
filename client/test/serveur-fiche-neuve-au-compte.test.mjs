@@ -53,7 +53,7 @@ test('R322 : Joueur, MJ et Créateur créent une fiche de joueur neuve (201) : n
     const id = r.corps.personnage.id;
     assert.equal(r.entetes.Location, `${ADRESSE}${id}/`);
     // la même réponse qu'une création de prétiré, avec le propriétaire et les droits
-    assert.deepEqual(Object.keys(r.corps).sort(), ['a_moi', 'controles', 'niveau', 'personnage', 'peut_ecrire', 'peut_ranger', 'proprietaire']);
+    assert.deepEqual(Object.keys(r.corps).sort(), ['a_moi', 'controles', 'niveau', 'personnage', 'peut_ecrire', 'peut_ranger', 'portrait_tag', 'proprietaire']);
     assert.deepEqual([r.corps.a_moi, r.corps.peut_ecrire, r.corps.proprietaire.id], [true, true, compte], de);
     assert.deepEqual([r.corps.personnage.nature, r.corps.personnage.visibilite], ['joueur', 'privee'], de);
     // la réponse dit ce que la base porte

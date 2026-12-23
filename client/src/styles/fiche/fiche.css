@@ -361,6 +361,9 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 }
 .portrait__image { display: block; width: 100%; height: 100%; object-fit: cover; }
 .portrait[data-vide] .portrait__image { padding: 14%; object-fit: contain; opacity: 0.55; filter: grayscale(0.35); }
+/* qui a fait l'image (scripts/tag-image.mjs) : sous le cadre, jamais plus large que lui ; vide sans portrait, sans laisser d'interligne */
+.portrait__tag { display: flex; justify-content: center; width: 0; min-width: 100%; }   /* `width: 0` : un long nom n'élargit pas la colonne */
+.portrait__tag:empty { display: none; }
 .portrait__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; }
 .portrait__actions button, .portrait__actions .fiche-bouton-fichier span { padding: 0.15rem 0.5rem; font-size: var(--fs-xs); }
 
@@ -1211,7 +1214,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 }
 @media print {
   .site-header, .site-footer, .fiche-barre, .retirer, .fiche-indisponible, .fiche-retraits, .xp__plus, .xp__ajout, .ajuster, .ajout,
-  .portrait__actions, .ceinture__actions, .ceinture__refus, .actions__pied, .fiche-onglets, .jeu-onglets__barre, .recadrage, .import-cible, .tiroir__tete { display: none !important; }
+  .portrait__tag, .portrait__actions, .ceinture__actions, .ceinture__refus, .actions__pied, .fiche-onglets, .jeu-onglets__barre, .recadrage, .import-cible, .tiroir__tete { display: none !important; }
   .fiche-etape { break-inside: avoid-page; }
   .fiche-zone { break-inside: auto; background: none; }
   html.js .fiche-panneau:not(.is-active), html.js .jeu-panneau:not(.is-active) { display: block; }

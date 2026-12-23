@@ -220,6 +220,31 @@ describe('synchro des fiches : règles (R405)', () => {
   });
 });
 
+describe('synchro des fiches : la galerie (R450)', () => {
+  it('R450 : la copie des fiches laisse la galerie du site de dev intacte', (t) => {
+    const m = monde(dossierTemporaire('synchro-galerie', { t }));
+    const E = '0123456789abcdef';
+    const poser = (chemin, fiche, nom, liens) => {
+      const db = ouvrir(chemin);
+      const id = `fiche:${fiche}:${E}`;
+      db.prepare("INSERT INTO galerie_image (id, source, personnage_id, empreinte, genre, nom, modifiee_le) VALUES (?, 'fiche', ?, ?, 'artiste', ?, ?)").run(id, fiche, E, nom, T0);
+      liens.forEach((url, i) => db.prepare('INSERT INTO galerie_lien (image_id, rang, url) VALUES (?, ?, ?)').run(id, i + 1, url));
+      db.close();
+    };
+    poser(m.dev, 'P1', 'du dev', ['https://a.test/', 'https://b.test/']);
+    poser(m.dev, 'D2', 'du dev', ['https://c.test/']);
+    poser(m.prod, 'P1', 'de la production', []);
+    synchroniserLesFiches({ prod: m.prod, dev: m.dev, trace: m.trace, sauvegardes: m.sauvegardes, maintenant: new Date('2026-12-01T10:00:00Z') });
+    const dev = ouvrir(m.dev);
+    try {
+      assert.deepEqual(dev.prepare('SELECT personnage_id, nom FROM galerie_image ORDER BY 1').all().map((l) => ({ ...l })), [{ personnage_id: 'P1', nom: 'du dev' }]);
+      assert.deepEqual(dev.prepare('SELECT url FROM galerie_lien ORDER BY image_id, rang').all().map((l) => l.url), ['https://a.test/', 'https://b.test/']);
+    } finally {
+      dev.close();
+    }
+  });
+});
+
 describe('synchro des fiches : l\'appelant', () => {
   it('écrit le rapport et rend 0 ; sans argument, rend 2', (t) => {
     const m = monde(dossierTemporaire('synchro-cli', { t }));

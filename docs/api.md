@@ -667,7 +667,7 @@ règles par ceux qui en auront l'accès. ») ; qui y a accès se réglera avec l
 l'installateur ne remplace jamais** (R274 ; [`deploy/installateur/README.md`](../deploy/installateur/README.md)) ; à l'origine, la copie de celle de
 production que l'installateur de test pose sur demande (`--copier-base-prod`) : ce qu'on y lit des fiches, des comptes et des groupes est ce
 qu'elle contient, sans les règles de visibilité de `/api/personnages/` (`v_personnage_visible`).
-Une fiche créée ou supprimée sur le site de dev ne part jamais en production (un lot ne porte pas la section 13). Le propriétaire attend une copie
+Une fiche créée ou supprimée sur le site de dev ne part jamais en production (un lot ne porte pas la section 13) ; la galerie des images, elle, est copiée dans les deux sens à chaque mise à jour (R450, `serveur.md`, « Copie de la galerie entre les deux sites »). Le propriétaire attend une copie
 de la production vers le dev après chaque mise en production, que le serveur de test ne fait pas encore (question 7 de
 [`feuille-de-route.md`](feuille-de-route.md), « Questions encore ouvertes »).
 

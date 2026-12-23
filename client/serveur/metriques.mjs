@@ -305,6 +305,10 @@ export function routeNormalisee(adresse) {
       if (seul(1)) return r('personnages');
       if (seul(2)) return r('personnages', '{id}');
       return seul(3) && (c === 'portrait' || c === 'proprietaire' || c === 'visibilite' || c === 'partage' || c === 'copie') ? r('personnages', '{id}', c) : ROUTE_INCONNUE;
+    case 'galerie':
+      if (seul(1)) return r('galerie');
+      if (seul(2)) return r('galerie', '{id}');
+      return seul(3) && (c === 'image' || c === 'vignette') ? r('galerie', '{id}', c) : ROUTE_INCONNUE;
     case 'utilisateurs':
       return seul(1) ? r('utilisateurs') : ROUTE_INCONNUE;
     case 'fiche':
@@ -406,14 +410,16 @@ export function routeGardee(route, statut) {
 }
 
 /**
- * L'adresse d'une requête telle que la garde la mémoire des requêtes (site de dev) : son chemin, sans chaîne de requête ; sous /api/personnages/,
+ * L’adresse d’une requête telle que la garde la mémoire des requêtes (site de dev) : son chemin, sans chaîne de requête ; sous /api/personnages/ et /api/galerie/,
  * jamais l'identifiant d'une fiche — le gabarit de la route si elle est connue (« /api/personnages/{id}/portrait/ »), sinon
- * « /api/personnages/… » (une adresse inconnue sous les fiches).
+ * « /api/personnages/… » ou « /api/galerie/… » (une adresse inconnue).
  */
 export function adresseGardee(chemin, route) {
   const c = cheminSeul(chemin);
-  if (!/^\/api\/personnages\/[^/]/.test(c)) return c;
-  return route.startsWith('/api/personnages/') ? route : '/api/personnages/…';
+  // l'identifiant d'une image de la galerie porte celui de sa fiche (fiche:<id>:<empreinte>)
+  const sous = /^\/api\/(personnages|galerie)\/[^/]/.exec(c)?.[1];
+  if (!sous) return c;
+  return route.startsWith(`/api/${sous}/`) ? route : `/api/${sous}/…`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -1291,6 +1297,7 @@ export function colonnesImagesDe(db) {
     ...Object.keys(TABLES).flatMap((table) => colonnesImage(table).map((colonne) => ({ table, colonne }))),
     ...TABLES_FICHES.map((table) => ({ table, colonne: 'portrait' })), // (une base d'avant la migration 0183 : colonne de personnage)
     { table: 'personnage_portrait', colonne: 'image' },
+    { table: 'galerie_fichier', colonne: 'contenu' }, { table: 'galerie_fichier', colonne: 'vignette' },
   ];
   const vues = new Set();
   return candidates.filter(({ table, colonne }) => {

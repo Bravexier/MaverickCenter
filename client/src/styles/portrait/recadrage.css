@@ -23,3 +23,19 @@
 .recadrage__boutons { display: flex; justify-content: flex-end; gap: 0.4rem; }
 /* le bouton « Valider » d'un dialogue que le script construit (la fiche a le sien, aux couleurs de sa barre) */
 .recadrage__valider:not(.fiche-barre__principal) { font-weight: 700; color: var(--surface); background: var(--accent); border: 1px solid var(--accent); border-radius: var(--radius); padding: 0.25rem 0.9rem; }
+/* Avec le tag (maquette de la galerie) : l'image à gauche, le formulaire à droite ; une colonne sur un écran étroit. Sans formulaire, rien ne change. */
+.recadrage:has(.tag-champs) { width: min(47rem, calc(100vw - 1.5rem)); }
+.recadrage:has(.tag-champs) .recadrage__corps { grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto auto; column-gap: 1.4rem; padding: 1.2rem; }
+.recadrage:has(.tag-champs) h2 { grid-column: 1 / -1; }
+.recadrage:has(.tag-champs) .recadrage__vue, .recadrage:has(.tag-champs) .recadrage__zoom { grid-column: 1; }
+.recadrage__corps > .tag-champs { grid-column: 2; grid-row: 2 / 5; }
+.recadrage__note { grid-column: 1 / -1; margin: 0; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--fs-lg); }
+.recadrage:has(.tag-champs) .recadrage__boutons { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .recadrage:has(.tag-champs) .recadrage__corps { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: 1rem; }
+  .recadrage:has(.tag-champs) .recadrage__corps > * { grid-column: 1; grid-row: auto; }
+  .recadrage:has(.tag-champs) .recadrage__vue { max-width: 17rem; justify-self: center; }
+  /* les boutons restent à portée pendant qu'on remplit le formulaire ; un champ qui prend le focus se range au-dessus d'eux */
+  .recadrage:has(.tag-champs) { scroll-padding-bottom: 5rem; }
+  .recadrage:has(.tag-champs) .recadrage__boutons { position: sticky; bottom: 0; margin: 0 -1rem -1rem; padding: 0.7rem 1rem; background: var(--surface); }
+}

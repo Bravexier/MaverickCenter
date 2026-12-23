@@ -16,7 +16,7 @@ user-invocable: false
 - `docs/serveur.md` : « Le code », « La base vivante (`db/`) », « L'API » (routes, format d'une fiche, refus), « Hébergement », « Développement ».
 
 ## Ce que fait le service
-- Node ≥ 22.13, `node:sqlite`, aucun paquet npm. Sous `/api/` : fiches (modification avec `version`), portrait ; les contrôles de `v_personnage_controle` signalent seulement.
+- Node ≥ 22.13, `node:sqlite`, aucun paquet npm. Sous `/api/` : fiches (modification avec `version`), portrait ; les contrôles de `v_personnage_controle` signalent seulement. Galerie (`/api/galerie/`) : skill `zone-galerie`.
 - Il écrit dans la base vivante `db/vivante.db`. Site de dev : la base source, jamais refaite (« Structure de la base »). Production : copie de `site/donnees/maverick.db` + section 13, refaite seulement quand les règles changent (archives dans `db/archives/`).
 - À la reconstruction, un don, une spécialité, un sort (avec son livre), un métier ou une arme (R52) disparu est retiré des fiches avec une note datée (R42, `fiches-retraits.mjs`), liste dans `/api/etat` (`retraits_fiches`). Toute autre référence rompue : rien ne change, `/api/etat` dit pourquoi.
 - Livré : `livraison.mjs` le copie dans `dist/_serveur/` avec `version.json` et `FICHIERS_JOINTS` (migrations, `schema.sql`, scripts de bascule et de répétition, `serveur/activation.mjs` ; modules livrés seulement). Prétirés seulement.

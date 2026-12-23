@@ -296,8 +296,8 @@ site qui va avec la couleur de base, comme pour les magies. Si elle n'existe pas
   les deux blocs du thème sombre, 7,6:1 ; réponse du propriétaire du 2026-10-23 à « En thème sombre, le compteur rouge de l'onglet « Contrôle » de la fiche (le nombre de règles à revoir) a un texte blanc sur le rouge du site (#ef8a8a) : le blanc n'y atteint que 2,4:1, loin du contraste minimal de lisibilité (4,5:1). En thème clair, c'est lisible (7,7:1). Pour les boutons et le compteur verts, vous avez choisi « Texte foncé en sombre ». Faut-il le même choix ici ? » : « Texte foncé en sombre (Recommandé) » ; option : « En thème sombre seulement, le texte de ce compteur prend le fond sombre du site (#17130f, 7,6:1), comme sur le vert. Aucune couleur ajoutée ; le thème clair ne change pas. ». Les pages Debug gardent leurs copies du vert et du rouge (« Thème reste, Debug à part »). Un voile noir ou
   blanc translucide (le survol d'une ligne) s'écrit en noir ou blanc de mélange,
   `color-mix(in srgb, #fff 70%, transparent)`, le même rendu que `rgb(255 255 255 / 0.7)` : ainsi les voiles blancs des bannières (`classe/page.css`,
-  `classe/dons.css`, `race/page.css`, `magie/page.css`) et les ombres et voiles noirs du mode modification, du carrousel et du bestiaire
-  (`edition/edition.css`, `galerie/carrousel.css`, `bestiaire/bestiaire.css`), au lot des restes.
+  `classe/dons.css`, `race/page.css`, `magie/page.css`) et les ombres et voiles noirs du mode modification, de la galerie et du bestiaire
+  (`edition/edition.css`, `galerie/galeries.css`, `bestiaire/bestiaire.css`), au lot des restes.
 - **Les couleurs des cases de tableau** (lot 11) : famille `case` (`lib/cases-couleurs.mjs#COULEURS_DES_CASES`, sans import ; clés = les noms
   de `lib/markdown-edition.mjs#COULEURS_DE_CASE`, que l'éditeur écrit et relit, dans le même ordre : `couleur-case-rouge`, `-orange`, `-jaune`, `-vert`,
   `-bleu`, `-violet`, `-gris`, `classeDeCase` ; pas de `par-defaut` : une case sans couleur connue n'a pas de classe). Aucune source ne donne ces
@@ -1425,7 +1425,7 @@ la recherche n'y lit aucun texte. Le service la crée (`serveur/edition-notions.
 - **Artisanat** (`/regles/artisanat/`, `lib/livres.mjs#ARTISANAT`) : un sommaire de pages d'autres types — Composants (titre et description de la page,
   `lib/composants-db.mjs`, faute de ligne `page`), les pages d'alchimie et les règles des métiers —, entrée lien du menu latéral d'Exploration (R184 ;
   plus au menu Équipement). La page Composants reste dans l'Équipement (`ressources/`), son fil d'Ariane mène à l'Artisanat.
-- **Sur l'accueil**, sous la bienvenue et le carrousel, avant « Par où commencer ? » (`/`, `pages/index.astro` ;
+- **Sur l'accueil**, après « Par où commencer ? » depuis l'identité F (R390 (3)) (`/`, `pages/index.astro` ;
   `components/accueil/LiensEtRencontre.astro`, `LIENS_ET_RENCONTRE`, styles `styles/accueil/liens-et-rencontre.css` ; demandes du propriétaire du
   2026-10-23 : « Ces 3 blocs auraient plus leur place dans l'onglet d'acceuil. », puis, pour leur place, « Sous la bienvenue et le carrousel »).
   Leur rendu reste celui de Bienvenue (réponses du propriétaire du 2026-10-23 : à « Faut-il lever la limite de largeur de lecture (46rem) du texte
@@ -1588,6 +1588,17 @@ la recherche n'y lit aucun texte. Le service la crée (`serveur/edition-notions.
 - **Couleur d'une case de tableau** : `{couleur:vert}` en tête de case (`| {couleur:vert} Réussite | … |`) ; couleurs : rouge, orange, jaune, vert,
   bleu, violet, gris (`COULEURS_DE_CASE`). Le plugin `lib/markdown-couleurs.mjs` en fait l'attribut `data-couleur` et la classe de la palette
   `couleur-case-<couleur>` (famille `case`, « Couleurs du site : la palette en classes ») ; tout autre texte entre accolades reste tel quel.
+
+## La galerie et l'accueil (R445 à R456)
+
+- **Page `/galeries/`** (`pages/galeries.astro`, `scripts/galeries.mjs`) : toutes les images du site, remplie par le service (`docs/serveur.md`, « L'API ») ; recherche, filtres
+  par genre, nom et provenance, image en grand au clavier et aux flèches, ajout par un Créateur (R454). Une image déposée sur une fiche ou au bestiaire y arrive (R447). La version
+  portable n'a qu'une phrase.
+- **Tag** : chaque image a son badge, vert pour un artiste, bleu pour une IA (R445, R446 ; `lib/galerie.mjs`, `scripts/tag-image.mjs`). Une image qui montre de la nudité est floutée
+  jusqu'au clic (R452). Le logo et les écus sont des fichiers du code (R453).
+- **Accueil** (`/`) : texte de bienvenue et cercle des quinze écus (R390 (2)), puis la partie « Galerie » (R455 : une image tirée au hasard avec son tag, 7 s par image,
+  pause au survol, au clavier, onglet caché ou hors écran, aucun geste du doigt ; absente sans service, sans script ou en version portable), puis « Par où commencer ? », puis les
+  liens Discord et Tipeee et l'encart.
 
 ## Menu du site : cinq rubriques et un menu latéral (R319)
 
