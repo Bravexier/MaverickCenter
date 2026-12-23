@@ -232,7 +232,7 @@ test('boucliers : la forme et, sous elle, les améliorations, la matière à cô
   // les améliorations : quatre cases chacune modifiable, coût en RO, coût en matériaux, AP supplémentaire, +1 cran de solidité (demande du propriétaire,
   // 2026-10-17) ; ni coût ni effet écrits
   const ameliorations = p.slice(p.indexOf('id="ameliorations-bouclier"'), p.indexOf('</table>', p.indexOf('id="ameliorations-bouclier"')));
-  assert.deepEqual([...ameliorations.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map((m) => m[1]), ['Niveau', 'Coût', 'Matériaux', 'AP', 'Solidité']);
+  assert.deepEqual([...ameliorations.matchAll(/<th scope="col"[^>]*>([^<]+)<\/th>/g)].map((m) => m[1]), ['Niveau', 'Coût', 'Matériaux', 'Coût cumulé', 'AP', 'Solidité']);
   for (const x of armures.ameliorations.bouclier) {
     const l = ameliorations.slice(ameliorations.indexOf(`data-cible="bouclier" data-niveau="${x.niveau}"`), ameliorations.indexOf('</tr>', ameliorations.indexOf(`data-cible="bouclier" data-niveau="${x.niveau}"`)));
     for (const [colonne, rendu, attribut, valeur] of [

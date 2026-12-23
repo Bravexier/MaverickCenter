@@ -1499,7 +1499,7 @@ test('les feuilles des parties du guide lisent les propriétés que pose la clas
   // couleur du mot-clé coloré qui y mène, sinon celle de sa partie (migration 0098, réponse Q5 du propriétaire)
   const page = lire('src/components/guide/PageDuGuide.astro');
   assert.ok(page.includes('const couleur = classeDeLaPageDuSite(url(ici), classeDePartie(partieDeLaPage(entry.id)), { base: import.meta.env.BASE_URL });'));
-  assert.ok(page.includes("<div class:list={['guide-reference', couleur && ['guide-reference--couleur', couleur]]}>"));
+  assert.ok(page.includes("<div class:list={['guide-reference', couleur && ['guide-reference--couleur', couleur], large && 'guide-reference--large']}>"));
   const sommaire = lire('src/components/guide/Sommaire.astro');
   assert.ok(sommaire.includes('<section class="sommaire" id={g.id}'), 'un groupe de sommaire, sans classe de partie');
   assert.doesNotMatch(lire('src/pages/regles/index.astro'), /classeDePartie|cssDesParties/, '/regles/ : l’accent du site');

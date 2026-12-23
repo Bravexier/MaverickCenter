@@ -21,7 +21,7 @@
 //                                   session Créateur seulement (403 sinon, et 403 sur une fiche de joueur : R351) ; 400 si le compte n'existe pas (ou, pour une fiche détachée, est un Observateur), 404 si la fiche n'existe pas ; un prétiré garde sa visibilité
 //   POST /api/personnages/<id>/copie/   « Copier le prétiré » (R320), sans corps utile (JSON exigé comme toute écriture) → 201 { id, nature: 'joueur', proprietaire: { id, nom_affichage },
 //                                   visibilite: 'privee', copie_de } : copie complète (ligne, parties, portrait) du prétiré, sous un nouvel identifiant, au compte de la session ; la page l'ouvre par
-//                                   /fiche/?id=<id> ; session de niveau Joueur, MJ ou Créateur en production (403 sinon : sans session, clé comprise, ou Observateur) ; au site de dev, classe `ecriture` : le Créateur seul (R310 (3)) ; 404 fiche absente ou fiche de joueur non vue ;
+//                                   /fiche/?id=<id> ; session de niveau Joueur, MJ ou Créateur en production (403 sinon : sans session, clé comprise, ou Observateur) ; au site de dev, classe `copie` : MJ ou Créateur (R360) ; 404 fiche absente ou fiche de joueur non vue ;
 //                                   400 si la fiche n'est pas un prétiré
 //   PUT  /api/personnages/<id>/visibilite/   { visibilite: 'tous' | 'mj' | 'privee' } → { id, visibilite } : le menu « Visible par » d'une fiche de joueur (R318) ; son seul propriétaire
 //                                   (R351 ; 403 sinon, 404 si elle n'est pas vue ; au site de dev, la porte laisse passer Joueur, MJ et Créateur : R430) ; 'mj' seulement d'une session de niveau MJ ou Créateur ; 400 pour un prétiré

@@ -7,9 +7,9 @@ import {
   htmlDeLigneDeBouclier, htmlDeLigneDeForme, htmlDeLigneDeMateriau, RENDUS_DES_ARMURES,
 } from '../../lib/armures-rendu.mjs';
 import { COULEURS_DES_TYPES } from '../../lib/equipement-couleurs.mjs';
-import { htmlDePiece, MONNAIES_DU_JEU } from '../../lib/monnaies.mjs';
+import { htmlDeMontant, htmlDePiece, MONNAIES_DU_JEU } from '../../lib/monnaies.mjs';
 import { classeDeMagie, classeDuPoids, classeDuTypeDArmure, cssDesFamilles } from '../../lib/palette-css.mjs';
-import { ameliorationElementaire, coutDeLaLigneElementaire, coutElementaireEcrit } from '../../lib/armure-forge.mjs';
+import { ameliorationElementaire, ecritureDuCumul, coutDeLaLigneElementaire, coutElementaireEcrit, cumulDesLignes } from '../../lib/armure-forge.mjs';
 import { url } from '../../lib/wiki';
 import PanneauDeRegles from '../equipement/PanneauDeRegles.astro';
 import PiecesElementaires from '../equipement/PiecesElementaires.astro';
@@ -88,6 +88,9 @@ const cleDePoids = (poids: string) => slug(poids);
 const cleDeMagie = (id: string) => id.slice(id.lastIndexOf('/') + 1);
 const ameliorationsElementaires = armures.ameliorations.armure_elementaire;
 const cumulElementaire = (niveau: number) => coutElementaireEcrit(ameliorationElementaire(ameliorationsElementaires, niveau)).join(' + ');
+// le coût cumulé des autres tableaux d'amélioration (décision R460), que le script de la page recalcule des cases affichées
+const cumulEnRo = (cible: 'armure' | 'bouclier', niveau: number) =>
+  ecritureDuCumul(cumulDesLignes(armures.ameliorations[cible], niveau), (ro: number) => htmlDeMontant(String(ro), 'RO', `${ro} RO`));
 ---
 
 <style is:inline set:html={armuresCss}></style>
@@ -249,13 +252,13 @@ const cumulElementaire = (niveau: number) => coutElementaireEcrit(ameliorationEl
           classeTable="armures-table armures-table--ameliorations table-donnees--serree"
           note="« Armures (L'entièreté) » : une amélioration +N demande les coûts des niveaux +1 à +N et donne l’effet écrit au niveau N, pour l’armure entière (décision R77)."
         >
-          <thead><tr><th scope="col">Niveau</th><th scope="col">Coût</th><th scope="col">Effet</th></tr></thead>
+          <thead><tr><th scope="col">Niveau</th><th scope="col">Coût</th><th scope="col" title="Les lignes +1 à +N">Coût cumulé</th><th scope="col">Effet</th></tr></thead>
           <tbody>
             <tr class="pamelioration pamelioration--aucune js-seul-ligne" data-cible="armure" data-niveau="0">
               <th scope="row" class="pamelioration__niveau"><button type="button" class="pamelioration__choisir" aria-pressed="false">Aucune</button></th>
-              <td colspan="2" class="muted">Armure non améliorée</td>
+              <td class="muted">—</td><td class="pamelioration__cumul muted">—</td><td class="muted">Armure non améliorée</td>
             </tr>
-            {armures.ameliorations.armure.map((a) => <Fragment set:html={htmlDeLigneDAmelioration(a)} />)}
+            {armures.ameliorations.armure.map((a) => <Fragment set:html={htmlDeLigneDAmelioration(a, cumulEnRo('armure', a.niveau))} />)}
           </tbody>
         </Tableau>
         {/* le tableau « Armure » de l'onglet « Pièces élémentaires » (décision R165 (2)) : à la place du précédent une fois l'élément et le poids choisis ;
@@ -356,6 +359,7 @@ const cumulElementaire = (niveau: number) => coutElementaireEcrit(ameliorationEl
                 <tr>
                   <th scope="col">Niveau</th><th scope="col" title="Coût en Ricken d’or">Coût</th>
                   <th scope="col" title="Coût en matériaux : 1 matériau de la matière du bouclier (décision R76)">Matériaux</th>
+                  <th scope="col" title="Les lignes +1 à +N">Coût cumulé</th>
                   <th scope="col" title="AP supplémentaire : celui du niveau choisi (décision R76)">AP</th>
                   <th scope="col" title="+1 cran de solidité : les crans se cumulent (décision R76)">Solidité</th>
                 </tr>
@@ -363,9 +367,9 @@ const cumulElementaire = (niveau: number) => coutElementaireEcrit(ameliorationEl
               <tbody>
                 <tr class="pamelioration pamelioration--aucune js-seul-ligne" data-cible="bouclier" data-niveau="0">
                   <th scope="row" class="pamelioration__niveau"><button type="button" class="pamelioration__choisir" aria-pressed="false">Aucune</button></th>
-                  <td colspan="4" class="muted">Bouclier non amélioré</td>
+                  <td class="muted">—</td><td class="muted pamelioration__materiaux">—</td><td class="pamelioration__cumul muted">—</td><td colspan="2" class="muted">Bouclier non amélioré</td>
                 </tr>
-                {armures.ameliorations.bouclier.map((a) => <Fragment set:html={htmlDeLigneDAmeliorationDeBouclier(a)} />)}
+                {armures.ameliorations.bouclier.map((a) => <Fragment set:html={htmlDeLigneDAmeliorationDeBouclier(a, cumulEnRo('bouclier', a.niveau))} />)}
               </tbody>
             </Tableau>
           </div>

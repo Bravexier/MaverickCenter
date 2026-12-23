@@ -44,6 +44,7 @@ user-invocable: false
 ## Choix du propriétaire
 - Armures : deux tableaux des matières de la grille (« Premier matériau », « Second matériau »), case Matière dans la couleur de son type (`COULEURS_DES_TYPES`, sa classe), « Prix ×N » = prix pour une armure (N unités), refait par le script quand un prix change. Un matériau dans chacun donne l'armure de la grille.
 - Fiche de l'armure à côté, réduite comme celle des armes : quatre tuiles AP, AM, solidité, coût, dont l'infobulle donne le détail du calcul (`[data-armures-bulles]`) ; puis résistance et faiblesse, ou effet. La fiche du bouclier de même, avec une tuile Poids. La case Coût d'une fiche grandit plutôt que de déborder.
+- Tableaux d'amélioration (armure, bouclier, comme l'élémentaire) : colonne « Coût cumulé », « — » sur « Aucune », jamais de ligne Total (R460 ; `ecritureDuCumul`, jumelle de celle des armes : skill `zone-armes`).
 - Amélioration de l'armure : niveau N, armure entière (R77). Armures particulières en premier dans la liste, prix entier, améliorables (R80). Puis par type, AP et AM en deux colonnes.
 - Prix de la grille, des boucliers et des formes en RO (R79), décomposés en monnaies ; « ???? » et un prix vide restent tels qu'écrits.
 - Boucliers : la forme et, directement sous elle, ses améliorations en quatre cases ; la matière à côté. Forme + matière = bouclier préfabriqué, solidité de la matière (R78).

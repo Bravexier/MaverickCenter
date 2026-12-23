@@ -27,7 +27,7 @@ user-invocable: false
 - Une écriture exige `Content-Type: application/json` et refuse un autre `Sec-Fetch-Site`.
 - Les adresses de l'API finissent par « / » (`/api/personnages/<id>/`) : en développement, Astro (`trailingSlash: 'always'`) refuse les autres.
 - `traiter` (`serveur/api.mjs`) est synchrone, sauf `POST /api/classeur/`, `GET /api/tipeee/`, `GET /api/edition/extrait/`, `GET /api/connexion/discord/retour/`, `POST /api/mise-a-jour/lancer/` (base source), qui rendent une promesse que `service.mjs` attend.
-- Confidentialité (demande du propriétaire) : un lot qui change ce que le site collecte, garde ou transmet (comptes, fiches, cookies, stockage du navigateur, journaux, métriques, service tiers) met à jour `client/src/pages/confidentialite.astro` (`/confidentialite/`) dans la même PR, avec sa constante `MISE_A_JOUR` (date du dernier changement du texte, jamais celle du build). Le texte ne dit que ce que fait le code.
+- Confidentialité (demande du propriétaire) : un lot qui change ce que le site collecte, garde ou transmet (comptes, fiches, cookies, stockage du navigateur, journaux, métriques, service tiers) met à jour `client/src/pages/confidentialite.astro` (`/confidentialite/`) dans la même PR, avec sa constante `MISE_A_JOUR` (date du dernier changement du texte, jamais celle du build). Le texte ne dit que ce que fait le code. Une seule page pour le dev et la production : elle couvre les deux et nomme ce qui diffère (demande du propriétaire).
 - Surveillance (`service.mjs`) : un changement compte vu deux fois de suite (`guetteur`). `version.json` changé : le service s'arrête (code 0), Docker le relance ; `maverick.db` changé : base vivante préparée (refaite ou non) ; `db/vivante.db` remplacée : rouverte.
 
 ## Frontmatter des pages (0160)

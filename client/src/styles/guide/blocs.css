@@ -209,3 +209,6 @@
 .guide-notion__liste { columns: 14rem; column-gap: 1.5rem; margin: 0; padding-left: 1.1rem; font-size: var(--fs-lg); line-height: 1.5; }
 .guide-notion__liste li { break-inside: avoid; }
 .guide-notion__recherche { margin: 1.25rem 0 0; }
+
+/* une page au texte large (PageDuGuide.astro) : sans la mesure de 46rem de .prose */
+.guide-reference--large .guide-corps .prose { max-width: none; }

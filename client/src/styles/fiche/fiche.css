@@ -1446,3 +1446,5 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .invocation-carte__caracs { display: inline-flex; flex-wrap: wrap; gap: 0.2rem; }
 .invocation-carte__carac { padding: 0 0.35rem; border-radius: var(--radius-xxs); background: var(--c); color: var(--c-texte); font-variant-numeric: tabular-nums; font-weight: 600; }
 .invocations__effet { margin: 0.35rem 0 0; white-space: pre-line; }
+/* le détail d'une aide, en infobulle (survol, clavier, toucher) : souligné en pointillé, dans le fil du texte */
+.fiche-aide__detail { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline dotted; cursor: help; }

@@ -258,11 +258,12 @@ export function htmlDeLigneDArmure(a, ctx = {}) {
 }
 
 /** La ligne d'une amélioration d'armure (+1 à +5) : le niveau (bouton : choisir l'amélioration), le coût et l'effet écrits. */
-export function htmlDeLigneDAmelioration(a) {
+export function htmlDeLigneDAmelioration(a, cumul = '') {
   const cle = { id: a.id };
   return `<tr class="pamelioration" data-cible="${e(a.cible)}" data-niveau="${a.niveau}">`
     + `<th scope="row" class="pamelioration__niveau"><button type="button" class="pamelioration__choisir" aria-pressed="false">+${a.niveau}</button></th>`
     + `<td class="pamelioration__cout" data-ed="${ed('amelioration_equipement', cle, 'cout_brut')}" data-ed-rendu="protection-amelioration-cout">${rendu('protection-amelioration-cout', a.cout_brut, a)}</td>`
+    + `<td class="pamelioration__cumul" data-cout-cumule>${cumul}</td>`
     + `<td class="pamelioration__effet" data-ed="${ed('amelioration_equipement', cle, 'effet_brut')}" data-ed-rendu="protection-amelioration-effet">${rendu('protection-amelioration-effet', a.effet_brut, a)}</td>`
     + '</tr>';
 }
@@ -273,13 +274,14 @@ export function htmlDeLigneDAmelioration(a) {
  * aussi, Valeur d'AP supplémentaire, et Solidité + 1 ou non ») : le coût en RO, le coût en matériaux (1 matériau de la matière du bouclier : R76), l'AP
  * supplémentaire, le cran de solidité.
  */
-export function htmlDeLigneDAmeliorationDeBouclier(a) {
+export function htmlDeLigneDAmeliorationDeBouclier(a, cumul = '') {
   const cle = { id: a.id };
   const champ = (classe, colonne, nom) => `<td class="${classe}" data-ed="${ed('amelioration_equipement', cle, colonne)}" data-ed-rendu="${nom}">${rendu(nom, a[colonne], a)}</td>`;
   return `<tr class="pamelioration" data-cible="${e(a.cible)}" data-niveau="${a.niveau}">`
     + `<th scope="row" class="pamelioration__niveau"><button type="button" class="pamelioration__choisir" aria-pressed="false">+${a.niveau}</button></th>`
     + champ('pamelioration__cout', 'cout_ro', 'bouclier-amelioration-ro')
     + champ('pamelioration__materiaux', 'cout_materiaux', 'bouclier-amelioration-materiaux')
+    + `<td class="pamelioration__cumul" data-cout-cumule>${cumul}</td>`
     + champ('pamelioration__ap', 'bonus_ap', 'bouclier-amelioration-ap')
     + champ('pamelioration__cran', 'bonus_cran', 'bouclier-amelioration-cran')
     + '</tr>';

@@ -435,7 +435,7 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
             </div>
             {/* gains de niveau (décision R73) : deux totaux, santé et chakra ; le total attribué et le total à saisir, l'aide (src/scripts/fiche.mjs#construireProgression) ;
                  pour un Potentiel Illimité inné seulement, la santé attribuée et son plafond (décision R225 : `gains-sante-potentiel`, caché sinon) */}
-            <div><h4 class="fiche-sous-titre">Gains de niveau</h4><p class="fiche-aide" id="progression-aide"></p>
+            <div><h4 class="fiche-sous-titre">Gains de niveau</h4><p class="fiche-aide"><span id="progression-aide"></span> <span id="progression-des" hidden><button type="button" class="fiche-aide__detail" data-bulle="bulle-des-gains" aria-describedby="bulle-des-gains">Dé bonus en Santé et / ou Chakra</button><span class="bulle" role="tooltip" id="bulle-des-gains" hidden></span></span></p>
               <div id="progression" class="gains">
                 <label class="gains__champ gains__champ--sante"><span>Santé</span><input type="number" min="0" step="1" inputmode="numeric" data-champ="gains_sante" data-entier id="gains-sante" /></label>
                 <label class="gains__champ gains__champ--chakra"><span>Chakra</span><input type="number" min="0" step="1" inputmode="numeric" data-champ="gains_chakra" data-entier id="gains-chakra" /></label>

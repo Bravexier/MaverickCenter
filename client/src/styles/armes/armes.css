@@ -286,6 +286,20 @@ body:not(.ed-mode) .materiau.est-choisie + .materiau-suite > :last-child { box-s
    grisera le "matériau" ») : la colonne du coût élémentaire (les gemmes de sa magie) au lieu du coût matériel quand une arme élémentaire est choisie
    (classe `armes--elementaire` sur `.armes`, src/scripts/armes.mjs), et les matériaux grisés ; sans JavaScript et en mode modification, les deux colonnes */
 .amelioration__cout-elementaire { white-space: nowrap; }
+/* le coût cumulé (R460) : une seule colonne, qui suit le coût montré (RO et matériaux, ou gemmes d'une arme élémentaire) */
+.amelioration__cumul { font-variant-numeric: tabular-nums; }
+.amelioration__cumul > span { display: block; }
+html.js .armes:not(.armes--elementaire) .amelioration__cumul-el,
+html.js .armes.armes--elementaire .amelioration__cumul-ro { display: none; }
+body.ed-mode .armes .amelioration__cumul-el { display: block !important; }
+/* panneau de côté étroit : quatre colonnes tiennent sans défiler (cases serrées, coûts sur plusieurs lignes) */
+@container (max-width: 26rem) {
+  html.js .armes-cote .armes-table--ameliorations :is(thead th, tbody > tr > *) { padding-left: 0.2rem; padding-right: 0.2rem; font-size: var(--fs-sm); }
+  html.js .armes-cote .armes-table--ameliorations thead th { white-space: normal; }
+  html.js .armes--elementaire .armes-cote .armes-table--ameliorations :is(thead th, tbody > tr > *) { padding-left: 0.1rem; padding-right: 0.1rem; font-size: var(--fs-xs); }
+  .armes-ameliorations :is(.amelioration__cout, .amelioration__cout-elementaire) { white-space: normal; }
+  .armes-ameliorations :is(.amelioration__cout, .amelioration__cumul) .montant__part { white-space: nowrap; }
+}
 html.js .armes:not(.armes--elementaire) .armes-ameliorations .amelioration__cout-elementaire,
 html.js .armes.armes--elementaire .armes-ameliorations .amelioration__cout { display: none; }
 html.js .armes:not(.armes--elementaire) :is(.armes-materiaux__note-elementaire, .armes-ameliorations__note-elementaire),

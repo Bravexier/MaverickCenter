@@ -73,6 +73,15 @@ html.js body.ed-mode .armures-poids { display: block; }
 html.js .armures-vue:not(.est-elementaire) .armures-ameliorations--elementaire,
 html.js .armures-vue.est-elementaire .armures-ameliorations--base { display: none; }
 .pamelioration__cumul { font-variant-numeric: tabular-nums; }
+/* bouclier : six colonnes (R460) dans un panneau étroit, serrées à toute largeur */
+.armures .armures-table--ameliorations:has([data-cible="bouclier"]) :is(thead th, tbody > tr > *) { padding-left: 0.2rem; padding-right: 0.2rem; font-size: var(--fs-xs); white-space: normal; }
+/* téléphone : les tableaux d'amélioration (jusqu'à six colonnes, R460) se serrent pour tenir */
+@media (max-width: 30rem) {
+  .armures .armures-table--ameliorations :is(thead th, tbody > tr > *) { padding-left: 0.2rem; padding-right: 0.2rem; font-size: var(--fs-xs); }
+  .armures .armures-table--ameliorations :is(thead th, .pamelioration__cout, .pamelioration__materiaux, .pamelioration__ap, .pamelioration__cran) { white-space: normal; }
+  .armures .armures-table--ameliorations:has([data-cible="bouclier"]) :is(thead th, tbody > tr > *) { padding-left: 0.1rem; padding-right: 0.1rem; font-size: 0.66rem; }
+  .armures .armures-table--ameliorations:has([data-cible="bouclier"]) .pamelioration__ap * { padding-left: 0.15rem; padding-right: 0.15rem; }
+}
 .pfiche__effets { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.2rem; }
 /* le coût en gemmes d'une armure élémentaire améliorée : un texte, plus petit qu'un montant */
 .pfiche__tuile-texte { display: block; font-size: var(--fs-sm); font-weight: 600; line-height: 1.3; }

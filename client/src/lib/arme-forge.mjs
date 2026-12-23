@@ -61,6 +61,17 @@ export function ameliorationCumulee(ameliorations, niveau) {
 }
 
 /**
+ * Le coût cumulé d'une ligne d'un tableau d'amélioration (décision R460), écrit selon R397 : le prix d'abord, « 1 550 RO + 2 matériaux » (« 1 matériau » au
+ * singulier ; sans matériau, le prix seul ; sans prix, les matériaux seuls). `montant(ro)` écrit le prix (les monnaies en icônes).
+ */
+export function ecritureDuCumul({ ro, materiaux }, montant) {
+  const parts = [];
+  if (ro || !materiaux) parts.push(montant(ro));
+  if (materiaux) parts.push(`${nombre(materiaux)} matériau${materiaux > 1 ? 'x' : ''}`);
+  return parts.join(' + ');
+}
+
+/**
  * L'arme forgée.
  * @param {{ de: string, bonus_degats: number | null, durabilite: number, cout_ro: number | null }} arme  `de` : « D10 » (ou « D6/D8/D10 » selon la Force)
  * @param {{ nom: string, bonus_degats: number | null, cran_solidite: number | null, prix_ro: number | null } | null} materiau

@@ -329,7 +329,7 @@ test('l’effet secondaire des matériaux et des améliorations sur une ligne à
     assert.ok(ligne, `+${a.niveau}`);
     // son champ (mode modification) garde tout le texte : le reste dans `amelioration-effet__reste`, caché hors du mode modification
     assert.ok(ligne[0].includes(`data-ed="${lecture('amelioration_equipement', { id: a.id }, 'effet_brut')}" data-ed-rendu="amelioration-effet">${commeLaPage(RENDUS_DES_ARMES['amelioration-effet'](a.effet_brut, a, contexte))}</td>`), `+${a.niveau} : son champ`);
-    assert.equal(ligne[1], `<tr class="amelioration-suite" data-amelioration-suite="${a.niveau}"><td class="amelioration-suite__marge"></td><td colspan="3" class="amelioration-suite__effet" data-ed-lecture="${lecture('amelioration_equipement', { id: a.id }, 'effet_brut')}" data-ed-rendu="amelioration-effet-suite">${commeLaPage(RENDUS_DES_ARMES['amelioration-effet-suite'](a.effet_brut, a, contexte))}</td></tr>`, `+${a.niveau} : sa ligne à part`);
+    assert.equal(ligne[1], `<tr class="amelioration-suite" data-amelioration-suite="${a.niveau}"><td class="amelioration-suite__marge"></td><td colspan="4" class="amelioration-suite__effet" data-ed-lecture="${lecture('amelioration_equipement', { id: a.id }, 'effet_brut')}" data-ed-rendu="amelioration-effet-suite">${commeLaPage(RENDUS_DES_ARMES['amelioration-effet-suite'](a.effet_brut, a, contexte))}</td></tr>`, `+${a.niveau} : sa ligne à part`);
   }
   // la feuille : la case du matériau ne montre que le bonus, celle de l'amélioration que sa première clause ; une ligne à part vide se cache ; en mode
   // modification, l'amélioration montre tout son texte dans son champ et sa ligne à part se cache ; les deux lignes dans la couleur du matériau
@@ -490,7 +490,7 @@ test('R401 : chaque famille affichée liste ses armes élémentaires (celles don
 test('R167 : le tableau des améliorations a ses deux colonnes de coût (matériel, élémentaire), l’une ou l’autre selon l’arme choisie ; le matériau grisé', options, () => {
   const debut = main.indexOf('id="ameliorations-arme"');
   const tableau = main.slice(debut, main.indexOf('</details>', debut));
-  assert.ok(tableau.includes('<thead><tr><th scope="col">Niveau</th><th scope="col" class="amelioration__cout">Coût</th><th scope="col" class="amelioration__cout-elementaire">Coût élémentaire</th><th scope="col">Effet</th></tr></thead>'));
+  assert.ok(tableau.includes('<thead><tr><th scope="col">Niveau</th><th scope="col" class="amelioration__cout">Coût</th><th scope="col" class="amelioration__cout-elementaire">Coût élémentaire</th><th scope="col" title="Les lignes +1 à +N">Coût cumulé</th><th scope="col">Effet</th></tr></thead>'));
   for (const a of armes.ameliorations) {
     const cumul = a.niveau > 1 ? texteDuCoutElementaire(armes.couts_elementaires.find((c) => c.niveau === a.niveau), null) : '';
     assert.ok(tableau.includes(`<td class="amelioration__cout-elementaire">${htmlDuCoutElementaire(a, cumul)}</td>`), `+${a.niveau} : son coût élémentaire, le cumul en infobulle`);
@@ -514,5 +514,5 @@ test('R167 : le tableau des améliorations a ses deux colonnes de coût (matéri
   assert.ok(html.includes('body.ed-mode .armes .armes-ameliorations :is(.amelioration__cout, .amelioration__cout-elementaire) { display: table-cell !important; }'));
   assert.ok(html.includes('html.js .armes--elementaire .armes-materiaux tbody { opacity: 0.45; }'));
   // la ligne « Aucune » (avec JavaScript seulement, une colonne de coût visible) couvre le coût et l'effet
-  assert.match(tableau, /<tr class="amelioration amelioration--aucune js-seul-ligne" data-niveau="0">[\s\S]*?<td colspan="2" class="muted">Arme non améliorée<\/td><\/tr>/);
+  assert.match(tableau, /<tr class="amelioration amelioration--aucune js-seul-ligne" data-niveau="0">[\s\S]*?<td class="amelioration__cout muted">—<\/td><td class="amelioration__cout-elementaire muted">—<\/td><td class="amelioration__cumul muted">—<\/td><td class="muted">Arme non améliorée<\/td><\/tr>/);
 });

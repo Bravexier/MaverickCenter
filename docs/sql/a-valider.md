@@ -1,7 +1,7 @@
 # Ce qu'il reste à valider sur la base de données
 
 Deux listes : les **choix de forme** du schéma (ce que tu peux relire dans [`apercu.md`](apercu.md)) et les **questions de contenu** que les sources ne tranchent pas.
-Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R457, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
+Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R460, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
 
 ## 1. Choix de forme du schéma
 
@@ -277,7 +277,7 @@ une page supprimée. Les sections déplacées se lisent à leur nouvelle place (
 | G19 | Créer son personnage | Alignement : deux scores, « gauche = score Loyal/Chaos, droite = score Bon/Mauvais » (Fiche-orig l.12), ou quatre, L, C, B, M (MJ-orig l.812, `guide/alignement`, fiche du site) ? | **Décidé** (R202) : quatre scores (déjà conforme ; la page copiée garde ses deux scores) |
 | G20 | S'entraîner et exercer un métier | Qui fabrique un remède (et un « soin ») : « il faut être alchimiste » (page Règles des métiers, Doc « MÉTIER ») ou l'Apothicaire, qui « Peut fabriquer les remèdes, huiles » (table `metier`) ? | **Décidé** (R208) : l'Apothicaire (déjà conforme) |
 | G21 | S'entraîner et exercer un métier | Repères du Doc « MÉTIER » (« pas plus de 3% dans une même compétence ») contre des métiers du tableau qui les dépassent (Libraire « +6% Connaissance », Comédien « +5% » au choix) | **Décidé** (R208) : une recommandation (déjà conforme) |
-| G22 | S'entraîner et exercer un métier | « Offrir un avantage sur le jet » : l'avantage n'est défini nulle part (seul le désavantage l'est, Vide du Mode Hyper : « jette 2d100, garde le moins bon ») | **Décidé** (R208) : c'est le MJ qui le décide (à appliquer) |
+| G22 | S'entraîner et exercer un métier | « Offrir un avantage sur le jet » : l'avantage n'est défini nulle part (seul le désavantage l'est, Vide du Mode Hyper : « jette 2d100, garde le moins bon ») | **Décidé** (R208) : c'est le MJ qui le décide ; (R458) deux jets, on garde le plus avantageux, l'inverse pour le désavantage (à appliquer) |
 | G23 | S'entraîner et exercer un métier | Exemples de la page Règles des métiers contraires à la table `metier` : l'archéologue « 3% en Connaissance et 3% en Distinction » (table : « +3% Orientation ») ; le fossoyeur « une pelle en acier » (table : « Pelle en acier (arme) OU Faucille en acier (arme) », R40) | **Décidé** (R208) : ce ne sont que des exemples, la table prévaut (déjà conforme) |
 | G24 | S'entraîner et exercer un métier | Le Doc « MÉTIER » original n'a pas été exporté : sa comparaison avec la base (R83) n'est pas faite | **Pris acte** (R208) : « ok », rien de plus demandé |
 | G25 | Les dégâts | Place des bonus fixes dans la formule des dégâts (tête +10, tenaille +4, +8 d'un échec critique en défense, Mode Hyper) et s'ils sont doublés par une réussite critique : non dit | **Décidé** (R199) : au même niveau que les dégâts de base, doublés par la réussite critique (à appliquer) |
@@ -548,7 +548,7 @@ Réponses du propriétaire du 2026-11-08, tirées de la conversation « Question
 | Q61, 1re partie | Même bonus : il ne s'ajoute pas une seconde fois | §3 |
 | G5, Symbiose | Les parchemins sont permis, les bâtons continuent de fonctionner | §6 |
 | G29, bouclier des classes sans ligne | Pas de bouclier | §6 |
-| G22, avantage sur un jet | « 2d100, on garde le plus bas » le 2026-11-08, alors que R208 (6) porte « C'est le mj qui le décide » (2026-11-07). **À confirmer** : laquelle des deux garder ? | R208 (6) |
+| G22, avantage sur un jet | **Décidé (R458, 2026-12-23)** : deux jets, on garde le plus avantageux ; désavantage, le moins avantageux. R208 (6) reste : le MJ décide de l'avantage d'un métier | — |
 | G25, dégâts | La réussite critique peut doubler les soins, au choix du MJ ; le dé bonus de l'attaque discrète n'est pas doublé | non repris dans R199 |
 | U2, Premier Impact | C'est la Guerre des Temples ; il finit en l'an 40 | §7 ; [`chronologie.md`](../chronologie.md), question 1 |
 | U8, empereurs d'avant l'an 0 | Les six premiers sont des rois | §7 ; `chronologie.md`, question 5 |
@@ -577,10 +577,9 @@ La même liste répond aussi au malus d'artisanat, aux résistances combinées e
 
 ### À faire, sans question
 
-- **Fiche** : écrire « Dé bonus en Santé et / ou Chakra », avec le détail des dés en infobulle (réponse donnée en novembre ; `client/src/scripts/fiche.mjs`, « Dé bonus au niveau »).
-- **Tableau « Expérience et Niveau global »** : centrer toutes les valeurs et élargir la zone de texte (demande du 2026-11-13 ; seules trois colonnes sur six sont centrées).
-- **Import d'un tableur exporté par le site** : signaler aussi le dépassement de santé du Potentiel Illimité (R230 (2)) quand les gains sont écrits dans le fichier (`client/src/lib/fiche-tableur-import.mjs`).
-- **CI** : `monnaies-html`, `onglets-script`, `infobulles` et `armes-edition` lisent le site construit, mais manquent à la liste relancée après le build (`.github/workflows/ci.yml`) : leurs contrôles du site construit y sont sautés.
+Faits le 2026-12-23 : le dé bonus de la fiche (« Dé bonus en Santé et / ou Chakra », détail en infobulle), le dépassement de santé du Potentiel Illimité (R230 (2)) signalé à l'import d'un tableur qui écrit les gains, et les quatre tests du site construit ajoutés à la liste relancée après le build (`.github/workflows/ci.yml`). Le texte de la page « Expérience et Niveau global » est élargi.
+
+- **Tableau « Expérience et Niveau global »** : centrer toutes les valeurs (demande du 2026-11-13) : contenu, à appliquer par un lot de changements.
 - **GitHub, par le propriétaire** : `controle-des-migrations`, `controle-du-contenu-ecrit` et `audit-des-dependances` sont écrits comme requis dans `.github/rulesets/`, mais GitHub n'exige aujourd'hui que `client`, `regles-de-branches` et `gel-des-fusions` (R282 ; commandes : [`chantier-base-de-dev.md`](../chantier-base-de-dev.md), « Vos deux décisions sur GitHub »).
 
 ## 16. Exemples de la création du personnage, pris sur les prétirés : questions (2026-12-22)
@@ -595,7 +594,7 @@ Les pages « Créer son personnage » prennent leurs exemples sur quatre prétir
 | EX4 | **Origine de Corbin** : sa fiche écrit « ??? ». (a) ne rien afficher ; (b) afficher « ??? ». | **Décidé (R441)** : (a), rien |
 | EX5 | **Arme de son peuple et arme de la classe** (suite de R439). Un Majin Lancier, dont la classe donne « Lance en acier et Javelot en fer x2 », peut-il prendre un katana au lieu de sa lance ? (a) oui, n'importe quelle arme de son peuple ; (b) non, une arme du genre que donne la classe, comme le naginata. | **Décidé (R442)** : (a), oui, même d'un autre genre |
 | EX6 | **Bâtons légendaires** (suite de R440). Deux pages du Codex décrivent des bâtons qui portent des sorts : « Les Guérisseurs » (« Peut inscrire que des sorts de soin non offensif dans les bâtons ») et « Bâton de la destruction » (« le sort mis dans chaque gemme doit toujours correspondre à la gemme »). (a) ils gardent leurs sorts, les objets légendaires sont à part ; (b) eux aussi n'ont plus que des bonus passifs. | **Décidé (R443)** : (a), les objets légendaires sont à part |
-| EX7 | **Armes « Elfe »** (suite de R439). Le Pilum, le Glaive léger et le Glaive lourd sont dits « Elfe » sans dire lequel. Qui peut commencer avec ? (a) tous les elfes (argenté, doré, forestier, noir) ; (b) tous les elfes et les Felfes. | La colonne dit « Elfe », comme le classeur |
+| EX7 | **Armes « Elfe »** (suite de R439). Le Pilum, le Glaive léger et le Glaive lourd sont dits « Elfe » sans dire lequel. Qui peut commencer avec ? (a) tous les elfes (argenté, doré, forestier, noir) ; (b) tous les elfes et les Felfes. | **Décidé (R459)** : (a), les elfes, pas les Felfes |
 
 Écarts relevés sur les fiches de prétirés, laissés tels quels (R444) ; un Créateur ne les corrige (R355) que si le propriétaire le demande :
 - **Corbin** : 1 point de santé et 4 de chakra en gains de niveau, alors qu'il est au niveau 1 (R73) ; arc court en acier, quand l'Archer commence avec un arc en fer.
