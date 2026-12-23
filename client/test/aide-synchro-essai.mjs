@@ -99,4 +99,3 @@ export function monde(t, { avecKit = true, avecBaseDev = true } = {}) {
   const fiches = () => { const db = new DatabaseSync(dev, { readOnly: true }); const ids = db.prepare('SELECT id FROM personnage ORDER BY id').all().map((l) => l.id); db.close(); return ids; };
   return { prod, dev, lancer, fiches, trace: d('maverick-center-test', 'db', 'synchro-fiches-prod.json'), sauvegardes: d('maverick-center-test', 'db', 'sauvegardes-synchro'), docker: () => (existsSync(d('docker.log')) ? readFileSync(d('docker.log'), 'utf8') : ''), d };
 }
-
