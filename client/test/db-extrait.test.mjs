@@ -1,5 +1,5 @@
 // `npm run db:extrait` (scripts/db-extrait.mjs ; lot 5 du chantier de la base de dev) : le téléchargement de l'extrait du contenu du site de dev, sa
-// vérification (empreinte du fichier, puis de chaque table), son écriture atomique dans un dossier ignoré par git, la clé de lecture facultative.
+// vérification (empreinte du fichier, puis de chaque table), son écriture atomique dans un dossier ignoré par git, la clé de lecture envoyée seulement si elle est donnée.
 // Sans réseau : le service de dev tourne en local, dans le test.
 //   node --test test/db-extrait.test.mjs
 import assert from 'node:assert/strict';
