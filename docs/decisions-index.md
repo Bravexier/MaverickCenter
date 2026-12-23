@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 452 décisions, de R1 à R456, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 453 décisions, de R1 à R457, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -458,3 +458,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R454 | La page Galeries (2026-12-23). |
 | R455 | La galerie sur l'accueil (2026-12-23). Le cercle des é… |
 | R456 | La clé de dépôt ajoute une image (2026-12-23). Étend R… |
+| R457 | Une image de la galerie devient le portrait d'un monst… |

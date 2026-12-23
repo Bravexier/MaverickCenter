@@ -64,6 +64,9 @@ const TABLE = [
   // change le tag (R448, comme sa fiche) ; la suppression reste à un Créateur (le service l'exige)
   [LECTURE, /^\/api\/galerie$/, 'lecture'],
   [LECTURE, /^\/api\/galerie\/[^/]+\/(image|vignette)$/, 'lecture'],
+  // poser une image de la galerie au bestiaire (R457) : la liste des monstres se lit, l'ajout écrit du contenu (un Créateur, jamais une clé)
+  [LECTURE, /^\/api\/galerie\/monstres$/, 'lecture'],
+  [['POST'], /^\/api\/galerie\/[^/]+\/bestiaire$/, 'ecriture'],
   [['PUT'], /^\/api\/galerie\/[^/]+$/, 'sa_fiche'],
   [['DELETE'], /^\/api\/galerie\/[^/]+$/, 'ecriture'],
   // ajouter une image, ou dire qui a fait une image du site sans tag : la classe `pretire` (un Créateur, ou la clé de dépôt : R400, R456)

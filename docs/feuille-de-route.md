@@ -39,7 +39,7 @@ d'une source ou d'une décision de [`decisions-regles.md`](decisions-regles.md) 
 
 | Id | Évolution | Jalon · version visée | Dépend de | Ce qui existe déjà |
 | --- | --- | --- | --- | --- |
-| E1 | Galerie : créations humaines / images d'IA | A · fait | — | `/galeries/`, partie « Galerie » de l'accueil, tags artiste ou IA (R445 à R456) |
+| E1 | Galerie : créations humaines / images d'IA | A · fait | — | `/galeries/`, partie « Galerie » de l'accueil, tags artiste ou IA, ajout au bestiaire (R445 à R457) |
 | E2 | Page du Bestiaire | A · V0.3, puis B · V0.5 | réponses du propriétaire (`docs/bestiaire.md`) | **premier jet en place** (2026-10-11) : `/bestiaire/`, monstres du « Bestiaire 2.0 » (section 8 bis) et créatures invoquées à part, tableaux filtrables |
 | E3 | Refonte de l'équipement et intégration à la fiche | A · V0.4 | la liste des ratés de l'intégration | catalogues de la section 9, bloc équipement de `/fiche/`, tables `personnage_arme`, `personnage_armure_partie`… |
 | E4 | Générateur d'accessoires magiques | A · V0.4 | E3 pour les accessoires | tables de tirage `accessoire_emplacement`, `accessoire_propriete`, `accessoire_effet` ; `personnage_accessoire` |
@@ -111,7 +111,7 @@ flowchart LR
 
 ### E1 — Galerie : distinguer créations humaines et images d'IA (jalon A)
 
-**Faite** (R445 à R456) : chaque image a son tag artiste ou IA, demandé au dépôt ; détail : [`content-guide.md`](content-guide.md), « La galerie et l'accueil », et
+**Faite** (R445 à R457) : chaque image a son tag artiste ou IA, demandé au dépôt ; détail : [`content-guide.md`](content-guide.md), « La galerie et l'accueil », et
 [`serveur.md`](serveur.md), « L'API » et « Copie de la galerie entre les deux sites ». L'ajout d'une image à la galerie est réservé aux Créateurs (R454).
 
 - **Idée laissée de côté (après E7)** : les membres proposent des images, qu'un administrateur valide.

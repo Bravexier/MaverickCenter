@@ -18,11 +18,16 @@ const RESERVE_AU_CREATEUR = 'Seul un Créateur ajoute, floute, retire ou supprim
 const TAG_RESERVE = 'Seuls un Créateur et la personne qui a mis cette image en ligne changent son tag.';
 const INTROUVABLE = 'Image introuvable.';
 const RAISONS_DE_REFUS = {
-  production: 'Cette image vient du bestiaire : elle se supprime sur le site de dev.',
+  production: 'Cette image sert au bestiaire : elle se supprime sur le site de dev.',
   code: 'Le logo et les écus sont des fichiers du site : ils ne se suppriment pas.',
   sans_joueur: 'Cette image n’est portée que par des fiches détachées, que personne ne modifie.',
 };
-// jamais au tirage de l'accueil (R455) : un monstre, un écu, le logo
+const BESTIAIRE_AU_DEV = 'Le bestiaire se modifie sur le site de dev.';
+const HORS_DU_BESTIAIRE = 'Seule une illustration, ou une image déjà au bestiaire, s’y ajoute.';
+const FLOUTEE = 'Cette image est floutée (nudité) : le bestiaire la montrerait sans flou.';
+/** Au plus autant de monstres par ajout au bestiaire. */
+const MONSTRES_MAX = 50;
+// jamais au tirage de l'accueil (R455) : un monstre (l'illustration qu'il porte aussi), un écu, le logo
 const HORS_DU_TIRAGE = new Set(['bestiaire', 'ecu', 'site']);
 const TAILLE_DES_ECUS = { largeur: 100, hauteur: 112 };
 const ILLISIBLE = /[\p{Cc}\p{Cs}]/u;
@@ -45,7 +50,7 @@ function imagesDuBestiaire(db) {
     connues.ecritures = ecritures;
     return connues.images;
   }
-  // le type et les dimensions d'une image déjà connue ne se relisent pas : l'empreinte la dit
+  // le type, les dimensions et `contenu` (l'empreinte des octets, celle d'une illustration) d'une image déjà connue ne se relisent pas : l'empreinte la dit
   const deja = new Map(connues?.images.map((i) => [i.empreinte, i]));
   const images = [];
   for (const table of ['monstre', 'monstre_espece']) {
@@ -54,9 +59,13 @@ function imagesDuBestiaire(db) {
       let vue = deja.get(empreinte);
       if (!vue) {
         if (!estUnPortrait(l.portrait)) continue;
-        vue = { type: l.portrait.slice('data:'.length, l.portrait.indexOf(';')), dimensions: dimensionsDuPortrait(l.portrait) };
+        vue = {
+          type: l.portrait.slice('data:'.length, l.portrait.indexOf(';')), dimensions: dimensionsDuPortrait(l.portrait),
+          contenu: empreinteCourte(octetsDuPortrait(l.portrait)),
+        };
+        deja.set(empreinte, vue);
       }
-      images.push({ table, id: l.id, nom: l.nom, empreinte, type: vue.type, dimensions: vue.dimensions });
+      images.push({ table, id: l.id, nom: l.nom, empreinte, type: vue.type, dimensions: vue.dimensions, contenu: vue.contenu });
     }
   }
   BESTIAIRE.set(db, { ecritures, cle, images });
@@ -105,9 +114,16 @@ function inventaire(db, appelant) {
   const duSite = new Set(fiches.filter((f) => f.nature === 'pretire').map((f) => f.empreinte));
   for (const e of bestiaire.keys()) duSite.add(e);
   for (const l of lignes.values()) if (l.source === 'portrait') duSite.add(l.empreinte);
+  // une illustration que des monstres portent n'a que sa carte, qui les dit (R457) : les mêmes octets (jamais lus ici : seulement son type et ses dimensions)
+  const fichiers = db.prepare('SELECT image_id, type, largeur, hauteur FROM galerie_fichier').all();
+  const parIllustration = new Map(fichiers.map((f) => [lignes.get(f.image_id).empreinte, []]));
   for (const e of duSite) {
     const porteurs = parImage.get(e) ?? [];
-    const monstres = bestiaire.get(e) ?? [];
+    let monstres = bestiaire.get(e) ?? [];
+    if (parIllustration.has(monstres[0]?.contenu)) {
+      parIllustration.get(monstres[0].contenu).push(...monstres);
+      monstres = [];
+    }
     const pretire = porteurs.find((f) => f.nature === 'pretire');
     const autre = porteurs.find((f) => f.proprietaire_id !== null && f.proprietaire_id === appelant.utilisateur) ?? porteurs[0];
     let carte;
@@ -115,6 +131,8 @@ function inventaire(db, appelant) {
     else if (monstres.length) {
       const m = monstres[0];
       carte = {
+        // supprimée sur l'autre site, une illustration laisse son auteur à l'image que des monstres portent encore
+        auteur: lignes.get(idDeLaPlace({ source: 'illustration', empreinte: m.contenu })),
         provenance: 'bestiaire', titre: m.nom, de: { id: m.id, nom: m.nom }, a_moi: false,
         empreinte: e, type: m.type, dimensions: m.dimensions, octets: { table: m.table, id: m.id },
       };
@@ -137,12 +155,13 @@ function inventaire(db, appelant) {
     poser({ source: 'site', cle: `ecu-${m.nom_cle}` }, { ...duCode, provenance: 'ecu', titre: `Écu ${m.nom}`, fichier: `ecus/${m.nom_cle}-relief.svg`, dimensions: TAILLE_DES_ECUS });
   }
 
-  // les illustrations : celles qui ont encore leur fichier (jamais lu ici : seulement son type et ses dimensions)
-  for (const f of db.prepare('SELECT image_id, type, largeur, hauteur FROM galerie_fichier').all()) {
+  // les illustrations : celles qui ont encore leur fichier
+  for (const f of fichiers) {
     const ligne = lignes.get(f.image_id);
     poser({ source: 'illustration', empreinte: ligne.empreinte }, {
       provenance: 'illustration', titre: ligne.titre, de: null, a_moi: false, empreinte: ligne.empreinte, type: f.type,
       dimensions: { largeur: f.largeur, hauteur: f.hauteur }, vignette: true, octets: { illustration: f.image_id },
+      porteurs: { fiches: [], bestiaire: parIllustration.get(ligne.empreinte) },
     });
   }
   return cartes;
@@ -152,11 +171,20 @@ function inventaire(db, appelant) {
 
 const retiree = (carte) => Boolean(carte.ligne?.retiree_le || carte.ligne?.supprimee_le);
 const visible = (carte, appelant) => Boolean(carte) && (!retiree(carte) || estCreateur(appelant));
+/** Une illustration qui ne sert nulle part : la supprimer l'efface toujours. */
+const sertNullePart = (carte) => carte.place.source === 'illustration' && !carte.porteurs.bestiaire.length;
+
+/** L'ajout au bestiaire (R457) : null s'il n'est pas proposé à l'appelant ; une image floutée ne s'y ajoute pas (R452 : le bestiaire ne floute rien). */
+function ajoutAuBestiaire(carte, appelant, edition) {
+  if (!edition || !estCreateur(appelant) || retiree(carte) || !['illustration', 'bestiaire'].includes(carte.provenance)) return null;
+  const raison = carte.ligne?.floutee ? 'floutee' : null;
+  return { possible: !raison, raison };
+}
 
 /** La suppression totale d'une image (C2, 9), pour un Créateur, qui voit toutes les fiches : possible ou non, ce qui la perdrait, ce qui la garderait. */
 function suppressionTotale(carte, edition) {
   const impossible = (raison) => ({ possible: false, raison, efface: null, reste: null });
-  if (carte.place.source === 'illustration') return { possible: true, raison: null, efface: null, reste: null };
+  if (sertNullePart(carte)) return { possible: true, raison: null, efface: null, reste: null };
   if (carte.place.source === 'site') return impossible('code');
   const efface = { fiches: 0, bestiaire: false };
   const reste = { fiches: 0, bestiaire: false };
@@ -176,11 +204,12 @@ function suppressionTotale(carte, edition) {
 function versImage(db, carte, appelant, { edition, noms }) {
   const createur = estCreateur(appelant);
   const { ligne, id, place } = carte;
-  const tag = tagDe(db, place, ligne);
+  const tag = tagDe(db, place, ligne?.tag ? ligne : carte.auteur);
   const titre = carte.titre ?? null;
   const floutee = Boolean(ligne?.floutee);
   const enRetrait = retiree(carte);
   const joueurId = carte.joueur ?? null;
+  const monstres = carte.porteurs?.bestiaire ?? [];
   const depositaire = ligne?.mise_en_ligne_par ?? (place.source === 'fiche' ? joueurId : null);
   return {
     id,
@@ -188,6 +217,7 @@ function versImage(db, carte, appelant, { edition, noms }) {
     titre,
     de: carte.de,
     a_moi: carte.a_moi,
+    monstres: monstres.map((m) => m.nom),
     tag,
     lien_texte: carte.provenance === 'ecu' && !ligne?.tag ? TEXTE_DU_LIEN_DES_ECUS : null,
     floutee,
@@ -198,10 +228,12 @@ function versImage(db, carte, appelant, { edition, noms }) {
     fichier: carte.fichier ?? null,
     vignette: Boolean(carte.vignette),
     mise_en_ligne: { le: ligne?.mise_en_ligne_le ?? null, par: noms.get(depositaire) ?? null, par_moi: Boolean(appelant.utilisateur) && depositaire === appelant.utilisateur },
-    version: empreinteCourte(JSON.stringify([id, tag, titre, floutee, enRetrait])),
+    // les monstres comptent : c'est d'eux que dépend ce que supprime « Supprimer »
+    version: empreinteCourte(JSON.stringify([id, tag, titre, floutee, enRetrait, monstres.map((m) => m.id)])),
     modifiable: peutChangerLeTag({ ligne, joueurId }, appelant),
     floutable: createur,
     supprimable: createur,
+    bestiaire: ajoutAuBestiaire(carte, appelant, edition),
     totale: createur ? suppressionTotale(carte, edition) : { possible: false, raison: null, efface: null, reste: null },
   };
 }
@@ -233,7 +265,7 @@ export function listerLaGalerie(db, appelant, { edition }) {
 
 /** GET /api/galerie/?hasard=n (R455) : au plus `n` images au hasard, vues comme par un visiteur sans compte quel que soit l'appelant. */
 export function tirerAuHasard(db, n, { hasard = Math.random } = {}) {
-  const images = listerLaGalerie(db, SANS_SESSION, { edition: false }).images.filter((i) => !i.floutee && !i.retiree && !HORS_DU_TIRAGE.has(i.provenance));
+  const images = listerLaGalerie(db, SANS_SESSION, { edition: false }).images.filter((i) => !i.floutee && !i.retiree && !i.monstres.length && !HORS_DU_TIRAGE.has(i.provenance));
   const tirees = Math.min(n, images.length);
   for (let i = 0; i < tirees; i += 1) {
     const j = i + Math.floor(hasard() * (images.length - i));
@@ -314,7 +346,7 @@ function fichierRecu(donnees, nom, { poids, cote }, problemes) {
 }
 
 /** POST /api/galerie/ { image, vignette, titre, tag, floutee } : une illustration, par un Créateur ou la clé de dépôt (R447, R456) → { image, deja }. */
-export function ajouterUneImage(db, corps, { appelant, parCle = false, maintenant = new Date() }) {
+export function ajouterUneImage(db, corps, { appelant, parCle = false, edition = false, maintenant = new Date() }) {
   const createur = estCreateur(appelant);
   if (!createur && !parCle) throw new ErreurGalerie(403, RESERVE_AU_CREATEUR);
   const problemes = [];
@@ -326,9 +358,15 @@ export function ajouterUneImage(db, corps, { appelant, parCle = false, maintenan
   if (corps?.floutee !== undefined && typeof corps.floutee !== 'boolean') problemes.push('Nudité : vrai ou faux est attendu.');
   if (problemes.length) throw refusDuCorps(problemes);
   const place = { source: 'illustration', empreinte: empreinteCourte(image.octets) };
-  const id = idDeLaPlace(place);
+  let id = idDeLaPlace(place);
   const deja = enTransaction(db, () => {
     if (db.prepare('SELECT 1 FROM galerie_fichier WHERE image_id = ?').get(id)) return true;
+    // déjà au bestiaire : elle a sa carte, son auteur, et peut-être son flou ou son retrait
+    const monstre = imagesDuBestiaire(db).find((m) => m.contenu === place.empreinte);
+    if (monstre) {
+      id = idDeLaPlace({ source: 'portrait', empreinte: monstre.empreinte });
+      return true;
+    }
     if (lireLaLigne(db, place)?.supprimee_le && !createur) throw new ErreurGalerie(409, 'Cette image a été supprimée : seul un Créateur la remet.');
     // une clé n'a pas de compte : ses images ne disent pas qui les a mises en ligne
     noterLeDepot(db, place, { tag, titre }, { auteur: createur ? appelant.utilisateur : null, maintenant });
@@ -337,7 +375,9 @@ export function ajouterUneImage(db, corps, { appelant, parCle = false, maintenan
       .run(id, image.type, image.largeur, image.hauteur, vignette.octets, image.octets);
     return false;
   });
-  return { image: imageVue(db, id, appelant, false), deja };
+  const rendue = imageVue(db, id, appelant, edition);
+  if (!rendue) throw new ErreurGalerie(409, 'Cette image a été retirée de la galerie : seul un Créateur la remet.');
+  return { image: rendue, deja };
 }
 
 /** POST /api/galerie/ { id, tag } : dire qui a fait une image du site en place qui n'a pas de tag écrit (R456) → { image, deja }. */
@@ -351,11 +391,12 @@ export function direLAuteur(db, { id, tag: recu } = {}, { appelant, parCle = fal
   const deja = enTransaction(db, () => {
     const carte = carteVue(db, id, appelant);
     if (carte.provenance !== 'pretire' && carte.provenance !== 'bestiaire') throw new ErreurGalerie(404, INTROUVABLE);
-    if (!carte.ligne?.tag) {
+    const ecrit = carte.ligne?.tag ?? carte.auteur?.tag;
+    if (!ecrit) {
       ecrireLeTag(db, place, { tag }, { maintenant });
       return false;
     }
-    if (!memeTag(carte.ligne.tag, tag)) throw new ErreurGalerie(409, 'Le tag de cette image est déjà écrit.', { image: imageVue(db, id, appelant, edition) });
+    if (!memeTag(ecrit, tag)) throw new ErreurGalerie(409, 'Le tag de cette image est déjà écrit.', { image: imageVue(db, id, appelant, edition) });
     return true;
   });
   return { image: imageVue(db, id, appelant, edition), deja };
@@ -394,9 +435,63 @@ export function modifierUneImage(db, id, corps, { appelant, edition, maintenant 
   });
 }
 
+/** GET /api/galerie/monstres/ : { especes: [{ nom, cartes: [{ table, id, nom, portrait }] }] }, par nom ; `cartes` : les lignes du bestiaire dont le portrait
+ * se montre (les cartes de l'espèce, ou elle-même quand elle n'en a pas), `portrait` : l'empreinte de celui qu'elles ont, ou null. */
+export function monstresDuBestiaire(db) {
+  const portraits = new Map(imagesDuBestiaire(db).map((i) => [`${i.table}|${i.id}`, i.empreinte]));
+  const vue = (table, { id, nom }) => ({ table, id, nom, portrait: portraits.get(`${table}|${id}`) ?? null });
+  const cartes = grouper(db.prepare('SELECT id, espece_id, nom FROM monstre ORDER BY espece_id, rang').all(), (m) => m.espece_id);
+  return {
+    especes: db.prepare('SELECT id, nom FROM monstre_espece ORDER BY nom_cle, id').all()
+      .map((e) => ({ nom: e.nom, cartes: cartes.get(e.id)?.map((m) => vue('monstre', m)) ?? [vue('monstre_espece', e)] })),
+  };
+}
+
+/** L'image d'une carte en data URL, telle que le bestiaire la garde : les octets de l'illustration, inchangés (la galerie la reconnaît à eux). */
+function dataUrlDeLaCarte(db, { octets, type }) {
+  if (octets.illustration) return `data:${type};base64,${Buffer.from(db.prepare('SELECT contenu FROM galerie_fichier WHERE image_id = ?').get(octets.illustration).contenu).toString('base64')}`;
+  return db.prepare(`SELECT portrait FROM ${octets.table} WHERE id = ?`).get(octets.id).portrait; // `table` : posé par imagesDuBestiaire
+}
+
 /**
- * DELETE /api/galerie/<id>/ { version } (R449) : retire l'image de la galerie → { image } ; `totale`, et toujours pour une illustration, l'efface →
- * { supprimee: id }. `change` (hors de la réponse) : faux si l'image était déjà retirée.
+ * POST /api/galerie/<id>/bestiaire/ { cartes: [{ table, id, portrait }], x, y, zoom } (R457, site de dev) : l'image devient le portrait de ces lignes du
+ * bestiaire, d'un bloc, par le journal d'édition. `portrait` : l'empreinte du portrait que l'appelant y a vu, ou null ; changé depuis, 409. → { image, parties } :
+ * `parties`, les cartes de la galerie qui ne tenaient qu'aux portraits remplacés.
+ */
+export function ajouterAuBestiaire(db, id, corps, { appelant, edition }) {
+  const avant = inventaire(db, appelant);
+  const carte = avant.get(id);
+  if (!visible(carte, appelant)) throw new ErreurGalerie(404, INTROUVABLE);
+  if (!edition) throw new ErreurGalerie(403, BESTIAIRE_AU_DEV);
+  if (!estCreateur(appelant)) throw new ErreurGalerie(403, RESERVE_AU_CREATEUR);
+  const permis = ajoutAuBestiaire(carte, appelant, edition);
+  if (!permis) throw new ErreurGalerie(403, HORS_DU_BESTIAIRE);
+  if (!permis.possible) throw new ErreurGalerie(403, FLOUTEE, { raison: permis.raison });
+  const cartes = Array.isArray(corps?.cartes) ? corps.cartes : [];
+  if (!cartes.length || cartes.length > MONSTRES_MAX) throw new ErreurGalerie(400, `Choisissez de 1 à ${MONSTRES_MAX} monstres.`);
+  const connues = new Set(monstresDuBestiaire(db).especes.flatMap((e) => e.cartes).map((c) => `${c.table}|${c.id}`));
+  // jamais 404 : c'est l'image que la page croirait partie
+  if (!cartes.every((c) => connues.has(`${c?.table}|${c?.id}`))) throw new ErreurGalerie(409, 'Un de ces monstres n’est plus au bestiaire : rouvrez la liste.');
+  const valeurs = { portrait: dataUrlDeLaCarte(db, carte), portrait_x: corps.x, portrait_y: corps.y, portrait_zoom: corps.zoom };
+  enregistrer(db, {
+    page: 'bestiaire/',
+    operations: cartes.map((c) => ({ op: 'modifier', table: c.table, cle: { id: c.id }, valeurs, avant: { portrait: c.portrait ? { empreinte: c.portrait } : null } })),
+  }, { voie: 'route', auteurId: appelant.utilisateur });
+  // un portrait remplacé change aussi la carte qui l'avait : elle perd ce monstre, ou n'est plus
+  const apres = inventaire(db, appelant);
+  const noms = nomsDesComptes(db, appelant);
+  const vue = (c) => versImage(db, c, appelant, { edition, noms });
+  const monstres = (c) => (c.porteurs?.bestiaire ?? []).map((m) => m.id).join('\n');
+  return {
+    image: vue(apres.get(id)),
+    autres: [...apres.values()].filter((c) => c.id !== id && avant.has(c.id) && monstres(c) !== monstres(avant.get(c.id))).map(vue),
+    parties: [...avant.keys()].filter((autre) => !apres.has(autre)),
+  };
+}
+
+/**
+ * DELETE /api/galerie/<id>/ { version } (R449) : retire l'image de la galerie → { image } ; `totale`, et toujours pour une illustration qui ne sert nulle
+ * part, l'efface → { supprimee: id }. `change` (hors de la réponse) : faux si l'image était déjà retirée.
  */
 export function retirerUneImage(db, id, corps, { appelant, edition, totale = false, maintenant = new Date() }) {
   const carte = carteVue(db, id, appelant);
@@ -404,14 +499,7 @@ export function retirerUneImage(db, id, corps, { appelant, edition, totale = fal
   exigerLaVersion(db, carte, corps?.version, appelant, edition);
   const { place } = carte;
   const tracer = () => moderer(db, place, { supprimee: true }, { maintenant });
-  if (place.source === 'illustration') {
-    enTransaction(db, () => {
-      db.prepare('DELETE FROM galerie_fichier WHERE image_id = ?').run(id);
-      tracer();
-    });
-    return { supprimee: id, change: true };
-  }
-  if (!totale) {
+  if (!totale && !sertNullePart(carte)) {
     const change = enTransaction(db, () => moderer(db, place, { retiree: true }, { maintenant }));
     return { image: imageVue(db, id, appelant, edition), change };
   }
@@ -425,8 +513,13 @@ export function retirerUneImage(db, id, corps, { appelant, edition, totale = fal
       operations: monstres.map((m) => ({ op: 'modifier', table: m.table, cle: { id: m.id }, valeurs: { portrait: null }, avant: { portrait: { empreinte: m.empreinte } } })),
     }, { voie: 'route', auteurId: appelant.utilisateur });
   }
-  // portée par le seul bestiaire : pas de trace, le contenu passe par la mise à jour, et une annulation du lot la remet
-  if (carte.porteurs.fiches.length) {
+  if (place.source === 'illustration') {
+    enTransaction(db, () => {
+      db.prepare('DELETE FROM galerie_fichier WHERE image_id = ?').run(id);
+      tracer();
+    });
+  } else if (carte.porteurs.fiches.length) {
+    // portée par le seul bestiaire : pas de trace, le contenu passe par la mise à jour, et une annulation du lot la remet
     enTransaction(db, () => {
       retirerDesFiches(db, place, { maintenant });
       tracer();

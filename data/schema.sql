@@ -24,7 +24,7 @@
 --     L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 194;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 195;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -5113,7 +5113,6 @@ CREATE TABLE galerie_image (
   CONSTRAINT galerie_image_titre_d_une_illustration CHECK (titre IS NULL OR source = 'illustration'),
   CONSTRAINT galerie_image_proprietaire_d_une_ia CHECK (proprietaire IS NULL OR genre = 'ia'),
   CONSTRAINT galerie_image_moderation_datee CHECK (moderee_le IS NOT NULL OR (floutee = 0 AND retiree_le IS NULL AND supprimee_le IS NULL)),
-  CONSTRAINT galerie_image_retrait CHECK (retiree_le IS NULL OR source <> 'illustration'),
   CONSTRAINT galerie_image_trace CHECK (supprimee_le IS NULL OR source <> 'site')
 ) STRICT;
 

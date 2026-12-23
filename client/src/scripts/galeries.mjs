@@ -1,15 +1,16 @@
 // La page Galeries (/galeries/, pages/galeries.astro ; décisions R445 à R449 et R454) : le mur des images que rend le service, leurs filtres, l'image en grand,
-// la correction du tag, la suppression et l'ajout. Ce que l'appelant peut faire vient du service (`ajouter`, `modifiable`, `floutable`, `supprimable`,
-// `totale`), jamais du niveau de la session. Règles pures : lib/galerie-mur.mjs, lib/galerie-envoi.mjs. Tout texte passe par textContent.
+// la correction du tag, l'ajout au bestiaire (R457), la suppression et l'ajout. Ce que l'appelant peut faire vient du service (`ajouter`, `modifiable`,
+// `floutable`, `supprimable`, `totale`, `bestiaire`), jamais du niveau de la session. Règles pures : lib/galerie-mur.mjs, lib/galerie-envoi.mjs. Tout texte passe par textContent.
 import {
-  FILTRES_VIDES, PROVENANCES, comptesParGenre, filtrer, nomsDuFiltre, phrasesDeLaSuppression, rangees, texteDeLaProvenance, texteDuCompte, titreDuFichier,
+  FILTRES_VIDES, PROVENANCES, RAISONS, comptesParGenre, especeDuTitre, filtrer, filtrerLesEspeces, neSertNullePart, nomsDuFiltre, phrasesDeLaSuppression, rangees,
+  texteDeLaProvenance, texteDuCompte, titreDuFichier,
 } from '../lib/galerie-mur.mjs';
 import { envoyerUneAUne, raisonDuRefus } from '../lib/galerie-envoi.mjs';
 import {
   COTE_MAX, COTE_VIGNETTE, LONGUEUR_MAX_IMAGE, LONGUEUR_MAX_VIGNETTE, adresseCourte, adresseValide, memeTag, tagCourt, tagLong,
 } from '../lib/galerie.mjs';
 import { badgeDuTag, formulaireDuTag } from './tag-image.mjs';
-import { reduireImage } from './portrait.mjs';
+import { ouvrirRecadrage, reduireImage } from './portrait.mjs';
 
 function el(nom, attributs = {}, ...enfants) {
   const e = document.createElement(nom);
@@ -176,6 +177,7 @@ function demarrer(racine) {
     const qui = parMoi ? 'par vous' : par ? `par ${par}` : null;
     const actions = [
       image.modifiable && bouton('bouton-calme', 'Modifier le tag', () => ouvrir(image.id, { mode: 'modifier', clair: enClair })),
+      image.bestiaire && bouton('bouton-calme', 'Ajouter au bestiaire', () => ouvrir(image.id, { mode: 'bestiaire', clair: enClair }), { disabled: !image.bestiaire.possible }),
       image.supprimable && image.retiree && bouton('bouton-fort', 'Remettre dans la galerie', () => remettre(image.id), { 'data-ecrit': true }),
       image.supprimable && (!image.retiree || image.totale?.possible) && bouton('bouton-danger', 'Supprimer', () => ouvrir(image.id, { mode: 'supprimer', clair: enClair })),
     ].filter(Boolean);
@@ -183,8 +185,9 @@ function demarrer(racine) {
       el('div', {}, badgeDuTag(image.tag, { grand: true })),
       liensDuTag(image),
       el('dl', { class: 'faits' }, el('dt', {}, 'Provenance'), el('dd', {}, texteDeLaProvenance(image)),
+        image.monstres.length > 0 && [el('dt', {}, image.monstres.length > 1 ? 'Monstres' : 'Monstre'), el('dd', {}, image.monstres.join(', '))],
         qui && [el('dt', {}, 'Mise en ligne'), el('dd', {}, qui)]),
-      actions.length ? el('div', { class: 'actions' }, actions) : null,
+      actions.length ? el('div', { class: 'actions' }, actions, image.bestiaire?.raison && el('small', {}, RAISONS[image.bestiaire.raison])) : null,
     ];
   }
 
@@ -204,13 +207,61 @@ function demarrer(racine) {
     return form;
   }
 
+  /** Les monstres qui reçoivent l'image (R457) : une espèce, puis ses cartes. La liste se relit à chaque fois : elle dit les portraits du moment. */
+  function choixDesMonstres(image) {
+    const champ = el('input', { type: 'search', name: 'monstre', autocomplete: 'off' });
+    const liste = el('div', { class: 'monstres__liste', role: 'radiogroup', 'aria-label': 'Monstres' }, 'Chargement…');
+    const cartes = el('fieldset', { hidden: true });
+    let choix = { nom: '', cases: [] };
+    const choisir = ({ nom, cartes: siennes }) => {
+      choix = { nom, cases: siennes.map((carte) => ({ carte, coche: el('input', { type: 'checkbox' }) })) };
+      // un portrait déjà là ne se remplace que si on le coche
+      for (const { carte, coche } of choix.cases) coche.checked = !carte.portrait;
+      cartes.replaceChildren(el('legend', {}, nom), ...choix.cases.map(({ carte, coche }) => el('label', { class: 'tag-flou' }, coche,
+        el('span', {}, carte.nom, carte.portrait && el('small', {}, 'A déjà un portrait : il sera remplacé.')))));
+      cartes.hidden = false;
+    };
+    const remplir = (especes) => {
+      const lignes = new Map(especes.map((espece) => {
+        const radio = el('input', { type: 'radio', name: 'espece' });
+        radio.addEventListener('change', () => choisir(espece));
+        return [espece, { radio, ligne: el('label', { class: 'tag-flou' }, radio, el('span', {}, espece.nom)) }];
+      }));
+      const chercher = () => {
+        const trouvees = new Set(filtrerLesEspeces(especes, champ.value));
+        for (const [espece, { ligne }] of lignes) ligne.hidden = !trouvees.has(espece);
+      };
+      champ.addEventListener('input', chercher);
+      const proposee = !champ.value && especeDuTitre(especes, image.titre);
+      if (proposee) {
+        champ.value = proposee.nom;
+        lignes.get(proposee).radio.checked = true;
+        choisir(proposee);
+      }
+      chercher();
+      liste.replaceChildren(...[...lignes.values()].map(({ ligne }) => ligne));
+    };
+    appeler('GET', 'monstres/').then(({ statut, corps }) => (statut === 200 ? remplir(corps.especes) : liste.replaceChildren(raisonDuRefus(corps))));
+    const form = el('form', { class: 'tag-champs monstres' }, el('h3', {}, 'Ajouter au bestiaire'), el('label', { class: 'tag-champ' }, el('span', {}, 'Chercher un monstre'), champ), liste, cartes,
+      el('div', { class: 'actions' }, bouton('bouton-calme', 'Annuler', () => ouvrir(image.id, { clair: enClair })),
+        el('button', { type: 'submit', class: 'bouton-fort', 'data-ecrit': true }, 'Cadrer le portrait')));
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const choisies = choix.cases.filter(({ coche }) => coche.checked).map(({ carte: { table, id, portrait } }) => ({ table, id, portrait }));
+      if (!choisies.length) return dire('Choisissez au moins une carte du bestiaire.');
+      const cadrage = await ouvrirRecadrage(adresse(image, 'image'), undefined, { titre: `Portrait : ${choix.nom}` });
+      if (cadrage) poserAuBestiaire(image, { cartes: choisies, ...cadrage });
+    });
+    return form;
+  }
+
   function boiteDeSuppression(image) {
     const phrases = phrasesDeLaSuppression(image);
-    const illustration = image.provenance === 'illustration';
+    const seule = neSertNullePart(image);
     const coche = el('input', { type: 'checkbox' });
     // une image déjà retirée : il ne reste que la suppression totale
-    coche.checked = illustration || image.retiree;
-    coche.disabled = illustration || image.retiree || !image.totale?.possible;
+    coche.checked = seule || image.retiree;
+    coche.disabled = seule || image.retiree || !image.totale?.possible;
     const suite = el('p', {});
     const redire = () => { suite.textContent = coche.checked ? phrases.totale : phrases.simple; };
     coche.addEventListener('change', redire);
@@ -249,7 +300,8 @@ function demarrer(racine) {
         rond('visionneuse__sens visionneuse__sens--apres', 'Image suivante', '›', () => aller(1)),
       ]);
     scene.addEventListener('click', (e) => { if (e.target === scene && mode === 'voir') vis.close(); });
-    const contenu = mode === 'modifier' ? [formulaireDeModification(image)] : mode === 'supprimer' ? boiteDeSuppression(image) : panneauDeLecture(image);
+    const contenu = mode === 'modifier' ? [formulaireDeModification(image)] : mode === 'bestiaire' ? [choixDesMonstres(image)]
+      : mode === 'supprimer' ? boiteDeSuppression(image) : panneauDeLecture(image);
     const fermer = rond('', 'Fermer', '✕', () => vis.close());
     const panneau = el('div', { class: 'visionneuse__panneau' },
       el('div', { class: 'visionneuse__haut' }, el('span', { id: 'visionneuse-rang' }, i < 0 ? '' : `${i + 1} sur ${visibles.length}`), fermer),
@@ -295,7 +347,7 @@ function demarrer(racine) {
     } else if (reponse.statut === 404) {
       oublier(id);
       if (ouverte === id) vis.close();
-    }
+    } else if (ouverte === id && mode === 'bestiaire') ouvrir(id, { mode, clair: enClair }); // un monstre a pu changer : la liste se relit
     dire(raisonDuRefus(reponse.corps));
   }
 
@@ -310,6 +362,16 @@ function demarrer(racine) {
       if (ouverte === image.id) ouvrir(image.id, { clair: enClair });
       // dans la boîte d'une autre image, il la dirait enregistrée
       if (ouverte === null || ouverte === image.id) dire('Tag enregistré.');
+    });
+  }
+
+  function poserAuBestiaire(image, corps) {
+    ecrire('POST', image.id, 'bestiaire/', corps, ({ image: neuve, autres, parties }) => {
+      for (const partie of parties) oublier(partie); // elles ne tenaient qu'aux portraits remplacés
+      for (const changee of [neuve, ...autres]) remplacer(changee);
+      if (ouverte === image.id) ouvrir(image.id, { clair: enClair });
+      else if (parties.includes(ouverte)) vis.close();
+      dire('Image ajoutée. Le bestiaire la montrera d’ici une demi-heure.');
     });
   }
 
@@ -379,12 +441,12 @@ function demarrer(racine) {
       session.elements = session.elements.filter((element) => !faites.has(element));
       const neuves = reussies.map((r) => r.image);
       if (neuves.length) enTete(neuves);
-      // une image déjà là (`deja`) n'est pas un ajout, et son tag ne change pas
+      // une image déjà là (`deja`) n'est pas un ajout, et ni son tag ni son flou ne changent
       const deja = reussies.filter((r) => r.deja).length;
       const n = neuves.length - deja;
       const bilan = [
         n && (n > 1 ? `${n} images ajoutées à la galerie.` : `${n} image ajoutée à la galerie.`),
-        deja && (deja > 1 ? `${deja} images étaient déjà dans la galerie : leur tag n’a pas changé.` : '1 image était déjà dans la galerie : son tag n’a pas changé.'),
+        deja && (deja > 1 ? `${deja} images étaient déjà dans la galerie : elles n’ont pas changé.` : '1 image était déjà dans la galerie : elle n’a pas changé.'),
       ].filter(Boolean).join(' ');
       const manquees = session.elements.length;
       if (!manquees && !session.annule) ajout.close();

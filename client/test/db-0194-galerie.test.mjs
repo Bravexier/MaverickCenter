@@ -38,7 +38,7 @@ const illustration = (e = E, plus = {}) => ({ id: `illustration:${e}`, source: '
 const deFiche = (plus = {}) => ({ id: `fiche:P1:${E}`, source: 'fiche', personnage_id: 'P1', empreinte: E, ...plus });
 const duSite = (e = E, plus = {}) => ({ id: `portrait:${e}`, source: 'portrait', empreinte: e, ...plus });
 
-test('0194 : rejouée, la migration rend les tables et les index du schéma', () => {
+test('0194 : rejouée, puis la 0195 qui refait galerie_image, la migration rend les tables et les index du schéma', () => {
   const db = baseNeuve();
   try {
     const forme = () => Object.fromEntries(TABLES.map((t) => [t, {
@@ -49,7 +49,7 @@ test('0194 : rejouée, la migration rend les tables et les index du schéma', ()
     const attendu = forme();
     db.exec('DROP TABLE galerie_fichier; DROP TABLE galerie_lien; DROP TABLE galerie_image');
     db.exec('BEGIN');
-    rejouerLaMigration(db, '0194-galerie.sql');
+    for (const fichier of ['0194-galerie.sql', '0195-illustration-retiree.sql']) rejouerLaMigration(db, fichier);
     db.exec('COMMIT');
     assert.deepEqual(forme(), attendu);
     // CHECK, STRICT, WITHOUT ROWID et colonnes des index : seul le SQL des objets les porte.
@@ -84,7 +84,6 @@ test('0194 : ce que les contraintes admettent et refusent', () => {
     refus(duSite(F, { nom: 'Nom' }), 'galerie_image_sans_tag');
     refus(duSite(F, { floutee: 1 }), 'galerie_image_moderation_datee');
     refus(duSite(F, { retiree_le: T }), 'galerie_image_moderation_datee');
-    refus(illustration(F, { retiree_le: T, moderee_le: T }), 'galerie_image_retrait');
     refus({ id: 'site:logo', source: 'site', supprimee_le: T, moderee_le: T }, 'galerie_image_trace');
 
     assert.throws(() => inserer(db, 'galerie_lien', { image_id: `illustration:${E}`, rang: 2, url: 'javascript:alert(1)' }), /CHECK constraint failed/);

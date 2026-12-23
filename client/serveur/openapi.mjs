@@ -482,9 +482,23 @@ function cheminsDuService() {
         responses: { 200: reponse('Modifiée.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps') },
       },
       delete: {
-        operationId: 'retirer_une_image', tags: [SERVICE], summary: 'Retirer ou supprimer une image', description: 'Corps { version }. Retire l’image de la galerie ; avec `?totale=1`, et toujours pour une illustration, l’efface (R449). Session Créateur.',
+        operationId: 'retirer_une_image', tags: [SERVICE], summary: 'Retirer ou supprimer une image', description: 'Corps { version }. Retire l’image de la galerie ; avec `?totale=1`, et toujours pour une illustration qu’aucun monstre ne porte, l’efface (R449). Session Créateur.',
         requestBody: { required: true, ...json(objet, { example: { version: '<version lue>' } }) },
         responses: { 200: reponse('Retirée ({ image }) ou supprimée ({ supprimee }).', objet), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps') },
+      },
+    },
+    '/galerie/monstres/': {
+      get: {
+        operationId: 'monstres_de_la_galerie', tags: [SERVICE], summary: 'Monstres qui peuvent recevoir une image', description: 'Site de dev : { especes: [{ nom, cartes: [{ table, id, nom, portrait }] }] } ; `portrait` : l’empreinte du portrait en place, ou null (R457).',
+        responses: { 200: reponse('Les espèces du bestiaire.', objet), 403: ref('responses', 'Fermee') },
+      },
+    },
+    '/galerie/{id}/bestiaire/': {
+      parameters: [idImage],
+      post: {
+        operationId: 'ajouter_au_bestiaire', tags: [SERVICE], summary: 'Poser une image au bestiaire', description: 'Site de dev, session Créateur (R457) : une illustration, ou une image déjà au bestiaire, devient le portrait des cartes données, en un lot du journal. `portrait` : l’empreinte lue sur la carte, ou null ; 409 si elle a changé. → { image, autres, parties } : les images qui perdent un monstre, et les `id` de celles qui ne tenaient qu’aux portraits remplacés.',
+        requestBody: { required: true, ...json(objet, { example: { cartes: [{ table: 'monstre', id: '<carte>', portrait: null }], x: 0.5, y: 0.5, zoom: 1 } }) },
+        responses: { 200: reponse('Posée.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps') },
       },
     },
     '/galerie/{id}/image/': {

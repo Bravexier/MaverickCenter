@@ -4,12 +4,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { TEXTE_MAX, tagCourt } from '../src/lib/galerie.mjs';
 import {
-  FILTRES_VIDES, PROVENANCES, comptesParGenre, filtrer, nomsDuFiltre, ouElleSert, phrasesDeLaSuppression, rangees, texteDeLaProvenance, texteDuCompte, titreDuFichier,
+  FILTRES_VIDES, PROVENANCES, comptesParGenre, especeDuTitre, filtrer, filtrerLesEspeces, neSertNullePart, nomsDuFiltre, ouElleSert, phrasesDeLaSuppression, rangees,
+  texteDeLaProvenance, texteDuCompte, titreDuFichier,
 } from '../src/lib/galerie-mur.mjs';
 
 const artiste = (nom = null) => ({ genre: 'artiste', nom, proprietaire: null, liens: [] });
 const ia = (nom = null, proprietaire = null) => ({ genre: 'ia', nom, proprietaire, liens: [] });
-const image = (id, provenance, tag, plus = {}) => ({ id, provenance, tag, titre: null, de: null, a_moi: false, retiree: false, totale: null, ...plus });
+const image = (id, provenance, tag, plus = {}) => ({ id, provenance, tag, titre: null, de: null, a_moi: false, monstres: [], retiree: false, totale: null, ...plus });
 
 const IMAGES = [
   image('a', 'pretire', artiste('Élodie'), { titre: 'Sire Gauvain' }),
@@ -79,10 +80,29 @@ test('provenance d’une image', () => {
   assert.equal(de('pretire'), 'Portrait de N, prétiré');
   assert.equal(de('personnage'), 'Portrait de N');
   assert.equal(de('personnage', { a_moi: true }), 'Portrait de votre personnage');
-  assert.equal(de('bestiaire'), 'Bestiaire, N');
+  assert.equal(de('bestiaire'), 'Bestiaire');
   assert.equal(de('ecu'), 'Écus des magies');
   assert.equal(de('illustration'), 'Illustration');
   assert.equal(de('site'), 'Logo du site');
+});
+
+test('R457 : une illustration qu’un monstre porte est aussi du bestiaire, pour le filtre et pour la recherche', () => {
+  const portee = [image('p', 'illustration', artiste(), { titre: 'Bête', monstres: ['Ogre II'] }), image('q', 'illustration', artiste())];
+  for (const [filtre, trouvees] of [[{ provenance: 'bestiaire' }, 'p'], [{ provenance: 'illustration' }, 'pq'], [{ texte: 'ogre' }, 'p'], [{ texte: 'bestiaire' }, 'p']]) {
+    assert.equal(ids(filtrer(portee, avec(filtre))), trouvees, JSON.stringify(filtre));
+  }
+});
+
+test('R457 : le monstre d’une image, cherché ou trouvé par son titre, par l’espèce ou par une carte', () => {
+  const espece = (nom, ...cartes) => ({ nom, cartes: cartes.map((c) => ({ nom: c })) });
+  const ESPECES = [espece('Élan doré', 'Élan I', 'Élan II'), espece('Ogre', 'Ogre', 'Ogre roi')];
+  const noms = (liste) => liste.map((e) => e.nom).join();
+  assert.equal(noms(filtrerLesEspeces(ESPECES, '')), 'Élan doré,Ogre');
+  assert.equal(noms(filtrerLesEspeces(ESPECES, ' elan ')), 'Élan doré');
+  assert.equal(noms(filtrerLesEspeces(ESPECES, 'roi')), 'Ogre');
+  assert.equal(especeDuTitre(ESPECES, 'elan dore')?.nom, 'Élan doré');
+  assert.equal(especeDuTitre(ESPECES, 'Ogre roi')?.nom, 'Ogre');
+  for (const titre of [null, '', 'Élan', 'Ogre vert']) assert.equal(especeDuTitre(ESPECES, titre), undefined, titre);
 });
 
 const portee = (efface, reste = null, plus = {}) => image('x', 'pretire', artiste(), { de: { id: '1', nom: 'N' }, totale: { possible: true, raison: null, efface, reste }, ...plus });
@@ -98,7 +118,7 @@ test('suppression : ce que l’image quitte, selon les fiches et le bestiaire', 
     [fiches(4, true), 'la fiche de N, de 3 autres fiches et du bestiaire'],
     [fiches(0, true), 'la carte « N » du bestiaire'],
   ]) {
-    const p = phrasesDeLaSuppression(portee(efface));
+    const p = phrasesDeLaSuppression(portee(efface, null, { monstres: efface.bestiaire ? ['N'] : [] }));
     assert.equal(p.simple, `Elle restera sur ${ou}.`);
     assert.equal(p.totale, `Elle disparaîtra aussi de ${ou}. C’est définitif.`);
     assert.equal(p.raison, null);
@@ -115,13 +135,24 @@ test('suppression : ce qui garde l’image', () => {
   ]) assert.ok(phrasesDeLaSuppression(portee(fiches(1), reste)).totale.endsWith(`C’est définitif.${suite}`), suite);
 });
 
+test('R457 : ce que quitte une image du bestiaire, selon ses monstres', () => {
+  const de = (provenance, monstres, efface) => ouElleSert(portee(efface, null, { provenance, monstres }));
+  for (const provenance of ['illustration', 'bestiaire']) {
+    assert.equal(de(provenance, ['Ogre'], fiches(0, true)), 'la carte « Ogre » du bestiaire');
+    assert.equal(de(provenance, ['Ogre I', 'Ogre II'], fiches(0, true)), '2 cartes du bestiaire');
+    assert.equal(neSertNullePart(image('x', provenance, artiste(), { monstres: ['Ogre'] })), false);
+  }
+  assert.equal(de('bestiaire', ['Ogre I', 'Ogre II'], fiches(1, true)), '2 cartes du bestiaire et d’une fiche de personnage');
+  assert.equal(neSertNullePart(image('x', 'illustration', artiste())), true);
+});
+
 test('suppression : illustration, et chaque raison d’une case grisée', () => {
   const seule = 'Cette image n’est utilisée nulle part ailleurs : elle sera effacée du site.';
   const illustration = image('x', 'illustration', artiste(), { totale: { possible: true, raison: null, efface: null, reste: null } });
   assert.deepEqual(phrasesDeLaSuppression(illustration), { simple: seule, totale: seule, raison: null });
   assert.equal(ouElleSert(illustration), null);
-  const impossible = (provenance, raison) => phrasesDeLaSuppression(image('x', provenance, artiste(), { de: { id: '1', nom: 'N' }, totale: { possible: false, raison, efface: null, reste: null } }));
-  assert.deepEqual(impossible('bestiaire', 'production'), { simple: 'Elle restera sur la carte « N » du bestiaire.', totale: null, raison: 'Le bestiaire ne se modifie que sur le site de dev.' });
+  const impossible = (provenance, raison, plus) => phrasesDeLaSuppression(image('x', provenance, artiste(), { de: { id: '1', nom: 'N' }, ...plus, totale: { possible: false, raison, efface: null, reste: null } }));
+  for (const provenance of ['bestiaire', 'illustration']) assert.deepEqual(impossible(provenance, 'production', { monstres: ['N'] }), { simple: 'Elle restera sur la carte « N » du bestiaire.', totale: null, raison: 'Le bestiaire ne se modifie que sur le site de dev.' });
   assert.deepEqual(impossible('ecu', 'code'), { simple: 'Elle restera sur les pages du site.', totale: null, raison: 'Cette image fait partie du site lui-même : elle ne se supprime pas d’ici.' });
   assert.equal(impossible('site', 'code').simple, 'Elle restera sur les pages du site.');
   assert.deepEqual(impossible('personnage', 'sans_joueur'), { simple: 'Elle restera sur la fiche de N.', totale: null, raison: 'Cette fiche n’a plus de joueur : personne ne peut la modifier.' });
