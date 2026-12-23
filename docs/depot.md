@@ -43,12 +43,17 @@ Déploiement sous un sous-chemin : `SITE_BASE=/MaverickCenter/ SITE_URL=https://
 
 `client/test/navigateur/` ouvre la fiche de personnage dans un vrai navigateur sans fenêtre, sur le site construit et le vrai service (base neuve dans un dossier temporaire, en-têtes de `deploy/nginx.conf`). Il voit ce que le faux DOM ne voit pas : la mise en page sur téléphone, un fichier vraiment choisi ou téléchargé, le clavier, la politique de contenu. À lancer après un changement de la fiche qui touche à l'un de ces points.
 
+Le build demande le contenu : un extrait du site de dev, désigné par `MAVERICK_CONTENU`.
+
 ```bash
+npm run db:extrait                     # session cloud : NODE_USE_ENV_PROXY=1 npm run db:extrait
+export MAVERICK_CONTENU="$PWD/../var/extrait/maverick-dev.db"
 npm run build                          # après chaque changement de src/ : ces tests lisent dist/
 npm ci --prefix test/navigateur        # une fois ; inutile dans une session cloud, qui a déjà Playwright et Chromium
 npm run test:navigateur                # environ 30 secondes
 ```
 
+- **Dans une session cloud**, le `fetch` de Node ignore le proxy, qui ajoute la clé de lecture : sans `NODE_USE_ENV_PROXY=1`, `db:extrait` répond 401. Aucune clé n'est à poser.
 - **Le navigateur** est celui de la machine (Chromium des sessions cloud, Chrome, Edge, ou `MAVERICK_NAVIGATEUR`). Ne jamais lancer `playwright install`.
 - **Hors de `npm test` et de `test:cible`**, qui ne prennent que `client/test/*.test.mjs`. En CI, le job `navigateur` le lance sur chaque PR, hors du check requis `client` : un échec se lit, il ne bloque pas la fusion.
 - **Playwright est à part** (`client/test/navigateur/package.json`) : `client/node_modules` part en entier dans l'installateur (`deploy/installateur/kit.mjs`), pas `client/test`.
