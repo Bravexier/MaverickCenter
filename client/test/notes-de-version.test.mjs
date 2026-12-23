@@ -90,7 +90,7 @@ test('comparerBases : un champ par ligne, entités ajoutées et retirées, domai
     'sorts | Feu | Flash | Coût | modifie',
     'sorts | Feu | Flash | Portée | modifie',
     'sorts | Feu | Étincelle | (entité) | ajoute',
-    'sorts | Ombre | Javelot sombre | D/S/B | modifie',
+    'sorts | Ombre | Javelot sombre | D/S | modifie',
     'sorts | Ombre | Javelot sombre | Effets secondaires | ajoute',
     'sorts | Ombre | Vieux sort | (entité) | retire',
     'races | Humain | Humain | Magies innées | modifie',

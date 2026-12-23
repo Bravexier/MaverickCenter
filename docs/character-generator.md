@@ -76,7 +76,7 @@ du choix, `aria-invalid`, grisée quand il n'y a rien à choisir) ; ouverte, ses
 qu'écrits, une ligne par champ, un champ vide omis, aucune infobulle sans texte (`lib/fiche-moteur.mjs`) :
 - un métier, `infobulleDeMetier` : « Bonus », « Artisanat possible », « Équipement supplémentaire possible », « Avantage possible » (les colonnes de
   `/metiers/`, `regles.metiers[].apport`) ;
-- un sort, `infobulleDeSort` : « Feu, NPM 1 », puis « Type », « Coût », « Coût secondaire », « Portée », « Zone », « D/S/B », « Effets », « Remarque »
+- un sort, `infobulleDeSort` : « Feu, NPM 1 », puis « Type », « Coût », « Coût secondaire », « Portée », « Zone », « D/S », « Effets », « Remarque »
   tels qu'écrits, « (+1/NM) » compris ;
 - une arme élémentaire, `infobulleDArmeElementaire` : « Arme élémentaire : Feu », puis son effet tel que la fiche l'écrit sous la liste (capacité,
   « Ignore 4 AP », mention) ; une arme du catalogue, `infobulleDArme` : « Effet » tel qu'écrit (`regles.armes[].effet` ; réponse du propriétaire :
@@ -502,7 +502,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
 - **Sorts** : l'onglet Détails › Sorts est une grille de **tuiles** (2 colonnes ; `lib/fiche-tuiles-sorts.mjs`, `scripts/fiche.mjs#construireTuilesDeSorts`), une par
   sort choisi dans Équipement › **« Préparer les sorts »** (demande du propriétaire, maquette validée) ; ce dernier est le tableau d'avant (choix des sorts, NM, décomptes
   Sorts / NM / + MJ) aux **valeurs de base seules** (au NM du curseur : plus de posture, d'accessoire, de bâton ni de don dans ce tableau). Une tuile : la bande de
-  la couleur de la magie, le nom et ses badges (chargé, IC et autres modes atteints, ★ de la remarque), l'**effet en gros** (D/S/B chiffré, sinon la description sur
+  la couleur de la magie, le nom et ses badges (chargé, IC et autres modes atteints, ★ de la remarque), l'**effet en gros** (D/S chiffré, sinon la description sur
   deux lignes), Portée et Zone, le réglage « × N » du coût par unité quand le sort en a un (R129 : `multiplicateurDuCout`, seul paramètre que les règles donnent ;
   réglage du moment, non enregistré ; un coût variable **sans paramètre connu** (« X », « N/A ») a à la place un **réglage libre** − / +, R352), puis la barre d'actions :
   **Lancer** (le coût que `sortDuMoment` calcule en pastille, retiré du **chakra actuel** du bandeau, et **chaque coût annexe de sa jauge** : âmes ou Sang de la 4ᵉ barre

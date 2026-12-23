@@ -38,11 +38,11 @@ test('coût modifié : consommation de chakra, bonus de NM et colonne « Bonus M
 test('plusieurs colonnes avec un effet dû aux NM sur une même ligne : permis (demande du propriétaire), chaque bonus est noté', () => {
   const r = modifier('sort', { id: SEUL_COUT }, { dsb_brut: '3d6 dégâts (+1d6/NM)' });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
-  assert.equal(calculee('bonus_maitrise', SEUL_COUT), 'Coût : -4/NM\nD/S/B : +1d6/NM');
+  assert.equal(calculee('bonus_maitrise', SEUL_COUT), 'Coût : -4/NM\nD/S : +1d6/NM');
   assert.deepEqual(lignes('SELECT champ FROM sort_bonus_maitrise WHERE sort_id = ? ORDER BY champ', SEUL_COUT).map((b) => b.champ), ['cout', 'dsb']);
   const ok = modifier('sort', { id: SEUL_COUT }, { cout_brut: '40' });
   assert.equal(ok.statut, 200, JSON.stringify(ok.corps));
-  assert.equal(calculee('bonus_maitrise', SEUL_COUT), 'D/S/B : +1d6/NM');
+  assert.equal(calculee('bonus_maitrise', SEUL_COUT), 'D/S : +1d6/NM');
   assert.equal(modifier('sort', { id: SEUL_COUT }, { dsb_brut: '/' }).statut, 200);
   assert.equal(ligne('SELECT dsb_brut FROM sort WHERE id = ?', SEUL_COUT).dsb_brut, null, '« / » : case vide');
 });

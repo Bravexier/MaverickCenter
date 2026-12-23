@@ -2488,7 +2488,7 @@ export const infobulleDeMetier = (metier) => infobulleDesLignes(lignesDeChamps((
 /**
  * L'infobulle d'un sort (listes des emplacements, du sort préparé et des livres) : sa magie et son NPM (« Feu, NPM 2 », comme l'infobulle du sort choisi),
  * suivis du nom de sa spécialisation s'il en a une (« Arcane, NPM 3 · Construction », initiale seule en majuscule : décisions R260 (1), R270 ; `sort.specialisation_id`, une
- * spécialisation de la magie), puis Type, Coût, Coût secondaire, Portée, Zone, D/S/B, Effets et Remarque tels qu'écrits, « (+1/NM) » compris (valeurs au NM 0 :
+ * spécialisation de la magie), puis Type, Coût, Coût secondaire, Portée, Zone, D/S, Effets et Remarque tels qu'écrits, « (+1/NM) » compris (valeurs au NM 0 :
  * la ligne du tableau donne celles du NM choisi). `magie` : l'entrée de regles.magies (facultative).
  */
 export function infobulleDeSort(sort, magie = null) {
@@ -2497,7 +2497,7 @@ export function infobulleDeSort(sort, magie = null) {
   return infobulleDesLignes([
     ...(magie ? [`${magie.nom}, NPM ${sort.niveau}${specialisation ? ` · ${nomDeSpecialisation(specialisation.nom)}` : ''}`] : []),
     ...lignesDeChamps([['Type', sort.type], ['Coût', sort.cout], ['Coût secondaire', sort.cout_secondaire], ['Portée', sort.portee], ['Zone', sort.zone],
-      ['D/S/B', sort.dsb], ['Effets', sort.effets], ['Remarque', sort.remarque]]),
+      ['D/S', sort.dsb], ['Effets', sort.effets], ['Remarque', sort.remarque]]),
   ]);
 }
 
@@ -4525,7 +4525,7 @@ export function deMonte(faces, crans) {
 const ECRITURE_DES_DEGATS = /^(soigne\s+)?(?:(\d+)\s*d\s*(\d+))?\s*(?:\+\s*(\d+)|(\d+))?\s*((?:de\s+)?(?:d[ée]g[âa]ts?|soins?))?(\s+(?:d['’]acide|sonores?))?(\s*(?:\/\s*tour|par tour))?\s*\.?$/i;
 
 /**
- * La valeur d'un D/S/B de sort au NM du sort (lib/sort-maitrise.mjs#valeurAuNm), quand elle se lit sans ambiguïté — « 3d6 dégâts », « 8d6 + 35 dégâts »,
+ * La valeur d'un D/S de sort au NM du sort (lib/sort-maitrise.mjs#valeurAuNm), quand elle se lit sans ambiguïté — « 3d6 dégâts », « 8d6 + 35 dégâts »,
  * « 23 dégâts », « 2d6 soin », « Soigne 6d6 + 7 », « 6d6 + 30 soin », suivies au plus d'une précision qui ne change pas la valeur (« d'acide »,
  * « sonores ») ou d'une période (« /tour », « par tour » : `parTour`) — ; null sinon (« +8 dégâts », « X dégâts », « Vole 4d10 chakra », « 2d6 cr »…).
  * { nature: 'degats' | 'soin', nombre (0 sans dés), faces, fixe, prefixe (« Soigne » ou ''), suite (ce qui suit, tel qu'écrit), parTour }.
@@ -4758,8 +4758,8 @@ export function sacrificeDuSort(regles, sortId) {
  *   dons, du bâton (« Soin magique »), de la Symbiose ;
  * - Amplification : « +N dégâts » + les bonus écrits pour une étiquette du sort (« ... Brutale » : +2 aux sorts fer en Focus, décision R164) + « Sort qui
  *   amplifie dégâts » du bâton ; « +NAM », « +NAP » + « ampli am / ap » du bâton ; protection : « −N dégâts »
- *   (D/S/B) et « Bloque N dégâts » (effets) + « protection = +N dégâts bloqués » du bâton (réponse « Compter où c'est chiffré ») ;
- * - Un bonus qui viserait un D/S/B qui ne se lit pas est dit non compté.
+ *   (D/S) et « Bloque N dégâts » (effets) + « protection = +N dégâts bloqués » du bâton (réponse « Compter où c'est chiffré ») ;
+ * - Un bonus qui viserait un D/S qui ne se lit pas est dit non compté.
  */
 export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSorts(regles, fiche), { fois = 1 } = {}) {
   const { batons, ecrits, accessoires } = contexte;
@@ -4784,7 +4784,7 @@ export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSo
   const colonneDe = (cible) => (cible === 'cout' ? 'cout' : cible === 'portee' ? 'portee' : 'dsb');
   // (un bonus « égal à son niveau de puissance » compté : Économe, lu au NPM d'une créature invoquée surchargée, décision R129)
   let parNpmCompte = false;
-  // chaque bonus écrit n'est lu qu'une fois pour ce sort (compté ou dit non compté) : un sort d'amplification et d'attaque dont le D/S/B ne se lit pas
+  // chaque bonus écrit n'est lu qu'une fois pour ce sort (compté ou dit non compté) : un sort d'amplification et d'attaque dont le D/S ne se lit pas
   // ne redit pas, sous « non chiffré », un bonus de son étiquette déjà lu (décision R164, desEtiquettes)
   const dejaLus = new Set();
   const ecritsPour = (cible, npm = sort.niveau, garder = () => true) => {
@@ -4962,7 +4962,7 @@ export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSo
       return `${signe}${Number(n) + somme(ampli)}${espace}${unite}`;
     });
     dsb.texte = amplifier(auNm.dsb, dsb);
-    // sans « +N dégâts » dans son D/S/B, les bonus de son étiquette sont dits non comptés (décision R164)
+    // sans « +N dégâts » dans son D/S, les bonus de son étiquette sont dits non comptés (décision R164)
     if (!etiquettesComptees) pasCompte(desEtiquettes, 'non_chiffre', 'dsb');
     dsb.lu = dsb.detail.length > 0;
     if (sort.types.includes('protection')) {

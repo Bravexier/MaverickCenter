@@ -77,7 +77,7 @@ export const RESSOURCES = [
     noms: 'Sorts',
     description:
       'Les sorts des 14 magies (30 par magie dans le classeur « Nouveauté mise à jour Décembre » : 10 communs de NPM 1 et 2, puis 10 par spécialisation de NPM 3 à 5 ; le Potentiel Illimité n’a pas de sorts à lui) : ' +
-      'nom, type, coût, portée, zone, D/S/B, effets secondaires, remarque et texte du sort de niveau 5 se modifient ; les valeurs typées (IC, imparable, ' +
+      'nom, type, coût, portée, zone, D/S, effets secondaires, remarque et texte du sort de niveau 5 se modifient ; les valeurs typées (IC, imparable, ' +
       'coût en chakra, portée, zone…), les types, les modes, les bonus de niveau de maîtrise et les altérations d’état citées en sont refaits à chaque ' +
       'modification, comme la ligne du sort dans la page de sa magie ; magie, NPM, ordre et spécialisation ne se modifient pas, l’identifiant ne suit pas un renommage ' +
       '(migration 0006) ; ni création ni suppression.',

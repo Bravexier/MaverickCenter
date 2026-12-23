@@ -158,7 +158,7 @@ function phrases(texte) {
 
 /**
  * Les bonus de NM qu'écrit une case (lignes de sort_bonus_maitrise de ce champ, sans sort_id) : { champ, rang, nature, texte_brut, contexte,
- * increment_brut, increment_entier, pas_nm, seuil_nm }. Case courte (type, coût, portée, zone, D/S/B) : une expression par groupe entre parenthèses
+ * increment_brut, increment_entier, pas_nm, seuil_nm }. Case courte (type, coût, portée, zone, D/S) : une expression par groupe entre parenthèses
  * qui parle de NM, le contexte est l'expression elle-même (ou la case entière quand l'expression ne dit pas ce qu'elle modifie : « ou verticales/3NM »).
  * Effets et remarque : chaque groupe entre parenthèses, puis chaque phrase hors parenthèses, qui parle de NM ; le contexte est la phrase qui contient
  * l'expression.
@@ -245,7 +245,7 @@ const TERME_DSB = /^(?:(\d+)[dD](\d*)(?![\p{L}\d])|(\d+)(%?))/u;
 const QUEUE_COMPOSEE = /[+–=,;%]|(?:^|\s)-|-(?:\s|\d|$)|(?:^|\s)(?:et|ou)(?:\s|$)|\bx\d|^[^\p{L}]|^d\d|\d+d(?:\d|(?!\p{L}))/iu;
 
 /**
- * Case « D/S/B » : la quantité qu'elle écrit, quand c'est une somme de dés et de nombres suivie d'un seul effet (« 7d6 + 15 dégâts », « 3D6 dégâts »,
+ * Case « D/S » : la quantité qu'elle écrit, quand c'est une somme de dés et de nombres suivie d'un seul effet (« 7d6 + 15 dégâts », « 3D6 dégâts »,
  * « +5 soin », « -6 dégâts magiques », « 20% de soin »). `des` et `fixe` sont écrits sans le signe de tête, `signe` le porte ; `queue` est la suite
  * de la case (minuscules, espaces réduits, sans espace autour de « / », sans « de » de tête ni point final) ; `moyenne` = signe × (somme des dés,
  * nombre × (faces + 1) / 2, + fixe), null si un dé n'a pas de faces (« 1d »). Une case qui ne commence pas par la quantité (« Soigne 6d6 »,

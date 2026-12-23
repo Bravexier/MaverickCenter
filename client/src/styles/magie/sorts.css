@@ -46,7 +46,7 @@
   .specialisations .sorts .sort__cout-secondaire { max-width: none; }
 }
 /* Mêmes colonnes d'un tableau NPM à l'autre (écran, hors cartes du téléphone) : largeurs fixes données par le <colgroup> de TableauNpm.astro ; un mot ne se coupe
-   plus en plein milieu (D/S/B : « dégâts » entier, largeur plancher), le tableau défile dans son cadre plutôt que de s'écraser */
+   plus en plein milieu (D/S : « dégâts » entier, largeur plancher), le tableau défile dans son cadre plutôt que de s'écraser */
 @media screen and (min-width: 44.01rem) {
   .sorts.table-donnees { table-layout: fixed; min-width: 38rem; }
   .sorts .sort__dsb, .sorts .sort__nom { overflow-wrap: normal; word-break: normal; hyphens: manual; }

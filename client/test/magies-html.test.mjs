@@ -340,7 +340,7 @@ test('coût (décisions R105, R106) : pas de colonne « Coût secondaire » ; le
     assert.equal(tableaux.length, communs.length + specialisations.reduce((n, x) => n + x.groupes.length, 0), `${p.slug} : un tableau par NPM, commun puis par spécialisation`);
     for (const m of tableaux) {
       const colonnes = [...m[1].matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((t) => t[1]);
-      assert.deepEqual(colonnes, ['Nom', 'Type', 'Coût', 'Portée', 'Zone', 'D/S/B'], p.slug);
+      assert.deepEqual(colonnes, ['Nom', 'Type', 'Coût', 'Portée', 'Zone', 'D/S'], p.slug);
     }
     assert.doesNotMatch(p.html, /data-label="Coût secondaire"/, `${p.slug} : plus de case à part`);
     // chaque case « Coût » : le coût (son champ) puis le coût secondaire (son champ, caché s'il est vide)

@@ -9,7 +9,7 @@ export const NM_MAX = 3;
 
 /** Colonnes de la table des sorts où un bonus peut être écrit, dans l'ordre de lecture, et leur libellé. */
 export const ORDRE_CHAMPS_NM = ['type', 'cout', 'portee', 'zone', 'dsb', 'effets', 'remarque'];
-export const LIBELLES_CHAMP_NM = { type: 'Type', cout: 'Coût', portee: 'Portée', zone: 'Zone', dsb: 'D/S/B', effets: 'Effets', remarque: 'Remarque' };
+export const LIBELLES_CHAMP_NM = { type: 'Type', cout: 'Coût', portee: 'Portée', zone: 'Zone', dsb: 'D/S', effets: 'Effets', remarque: 'Remarque' };
 
 /**
  * Combien de fois un bonus s'applique à un niveau de maîtrise donné :

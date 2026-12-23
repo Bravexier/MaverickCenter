@@ -1129,7 +1129,7 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
     }
     // homonymes (« Vague déferlante » : Corruption et Arcane, pour un Potentiel Illimité) : les colonnes écrites, comparées aux valeurs au NM du sort
     // (leur début, pour une case coupée par la page) ; dans une description écrite entière (ses parties sur des lignes, ou sur une ligne séparées par
-    // « · »), chaque ligne du D/S/B et des effets du sort qui y est compte, une seule qui n'y est pas écarte le sort ; coupée, on ne sait pas où : ses
+    // « · »), chaque ligne du D/S et des effets du sort qui y est compte, une seule qui n'y est pas écarte le sort ; coupée, on ne sait pas où : ses
     // parties entières comptent, et le début de la dernière
     // la case « Coût » écrit les deux coûts du sort (décision R105 : « 3 + 1 Sang », comme l'export et le classeur)
     const auNm = (s, ch) => {
