@@ -658,7 +658,8 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 }
 .fiche-resume strong { color: color-mix(in srgb, var(--etape) 65%, var(--text)); }
 /* ce que donne le métier (décisions R33 à R35) : un rang à choix ou un objet à choisir montre ses options en pastilles, sur toute la largeur */
-#metier-bloc[hidden] { display: none; }
+#metier-bloc[hidden], #classe-objets-bloc[hidden] { display: none; }
+.classe-objets__classe { margin: 0.5rem 0 0; }
 .metier-fiche { margin-top: 0.4rem; }
 .metier-fiche li.metier-fiche__choix { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; border-radius: var(--radius-md); }
 .metier-fiche li.metier-fiche__artisanat { flex-basis: 100%; border-radius: var(--radius-md); }

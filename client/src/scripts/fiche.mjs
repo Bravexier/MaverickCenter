@@ -41,8 +41,8 @@ import {
   actionsDeLEmplacement, effetsDesAccessoires, EMPLACEMENTS_ACCESSOIRES, exemplairesParEmplacement, inventaireDe,
   mettreALaCeinture, objetChoisiDansLaListe, quantiteDuSac, rangerLEmplacement, remplirLEmplacement, suggestionsDeCeinture, utiliserLObjet, ajusterValeurDuMoment, alignementDe, cransDAlignement, armesApresChoix, armesApresReglage, armesValables, artisanatDe, attaqueADeuxArmes, attributsDe, bonusDuMetier, choixEnAttente, cleDeChoix, modeHyperDe, niveauDeSpecialite, borner, budgetCaracteristiques, budgetCompetences, caracteristiquesCompletes, caracteristiquesDe,
   choisirObjetDeMetier, choixDeMetierValables, classesDe, classesSelonLaMagieInnee, competencesDe, donsAChoisir, donsValables,
-  durabiliteAEcrire, durabiliteDArme, emplacementsDeSorts, ethnieCompatible, ethnieImposee, ethniesDeLaRace, famillesMaitrisables, inventaireSelonLeMetier, lignesDeSorts, magieAcquiseValable,
-  magiesInneesPermises, maitriseDArme, maitriseDesSorts, gainsDeNiveau, detailDesDesBonus, niveauGlobal, bornesDuNm, nmDuSort, npmDesSorts, objetChoisi, objetsDuMetier, progressionXp,
+  durabiliteAEcrire, durabiliteDArme, emplacementsDeSorts, ethnieCompatible, ethnieImposee, ethniesDeLaRace, famillesMaitrisables, inventaireSelonLeMetier, inventaireSelonLesClasses, lignesDeSorts, magieAcquiseValable,
+  magiesInneesPermises, maitriseDArme, maitriseDesSorts, gainsDeNiveau, detailDesDesBonus, niveauGlobal, bornesDuNm, nmDuSort, npmDesSorts, objetChoisi, objetsDesClasses, objetsDuMetier, prendreObjetDeClasse, progressionXp,
   bornesDuMultiplicateur, livreAuPlafond, livresAEnregistrer, livresApresAjout, livresApresChangement, livresApresRetrait, livresDe, multiplicateurDuCout, sortAuNm, sortPourUnLivre, sortsDesLivres, donDePreparation, jetDuSortPrepare, sortPrepare, sortsAEnregistrer, texteDuCritiquePrepare, sortsApresLeJet,
   sortsApresChoixDEmplacement, sortsApresPreparation, sortsApresLaSymbiose, nmDuMoment, magieInactiveDuSort,
   refusClasse, refusMagieAcquise, resistancesDe, sortsParNpm, trouver, ecrireValeurDuMoment, valeursDuMoment,
@@ -404,9 +404,7 @@ function construireMagies() {
       fiche.magie_acquise_id = magieAcquiseValable(regles, fiche);   // une acquise devenue incompatible disparaît (demande du propriétaire)
       if (!fiche.magie_innee_id || trouver(regles.magies, fiche.magie_innee_id).caracteristique_id) fiche.caracteristique_magie_id = null;
       // une classe réservée à une autre magie innée, ou que celle-ci ferme, part (décisions R23, R25) ; plus aucune classe imposée (R238 (5))
-      fiche.classes = classesSelonLaMagieInnee(regles, fiche);
-      fiche.capacites = donsValables(regles, fiche);
-      changer();
+      changerDeClasses(() => { fiche.classes = classesSelonLaMagieInnee(regles, fiche); });
     },
   })));
   const innee = trouver(regles.magies, fiche.magie_innee_id);
@@ -496,6 +494,64 @@ function construireResistances() {
   if (choix.textContent !== texte) choix.textContent = texte;
 }
 
+/** Un changement de classe ou de « Bi-classé » (`geste` l'écrit dans la fiche) : les dons et les objets de départ suivent (inventaireSelonLesClasses). */
+function changerDeClasses(geste) {
+  const avant = { classes: [...(fiche.classes ?? [])], mode_classe: fiche.mode_classe };
+  geste();
+  fiche.capacites = donsValables(regles, fiche);
+  fiche.inventaire = inventaireSelonLesClasses(regles, fiche, avant);
+  versionInventaire += 1;
+  changer();
+}
+
+/**
+ * Les objets de départ de la classe (guide, « Inventaire (Sac à dos) »), une pastille chacun : prise quand l'inventaire l'a, un clic la prend ou la rend.
+ * Un objet au choix montre ses options ; un bi-classé en prend autant qu'une seule classe en donne, parmi ceux de ses deux classes.
+ */
+function construireObjetsDesClasses() {
+  const { objets } = objetsDesClasses(regles, fiche);
+  $('classe-objets-bloc').hidden = !objets.length;
+  $('classe-objets-titre').textContent = fiche.mode_classe === 'bi' ? 'Objets de départ des classes' : 'Objets de départ de la classe';
+  const classes = [...new Set(objets.map((o) => o.classe))];
+  reconstruire($('classe-objets'), `${fiche.mode_classe}|${classes.map((c) => c.id).join('|')}`, () => {
+    const bi = fiche.mode_classe === 'bi';
+    const etat = (classe, rang) => objetsDesClasses(regles, fiche).objets.find((o) => o.classe.id === classe.id && o.rang === rang);
+    const auMaximum = () => { const { pris, maximum } = objetsDesClasses(regles, fiche); return pris >= maximum; };
+    const pastilles = (o) => o.options.map((option, i) => pastille({
+      texte: option.texte, teinte: regles.neutre, choisie: () => etat(o.classe, o.rang)?.choisie === i,
+      refus: () => (auMaximum() && (etat(o.classe, o.rang)?.choisie ?? -1) < 0 ? 'le nombre d’objets de départ est atteint : rendez-en un d’abord' : null),
+      surClic: () => {
+        fiche.inventaire = prendreObjetDeClasse(regles, fiche, o.classe.id, o.rang, i);
+        versionInventaire += 1;
+        changer();
+      },
+    }));
+    const auChoix = (o) => {
+      const li = el('li', { class: 'metier-fiche__choix', dataset: bi ? {} : { choixCle: cleDeChoix.classeObjet(o.rang) } }, el('strong', {}, bi ? 'L’un ou l’autre ' : 'Au choix '),
+        el('ul', { class: 'pastilles pastilles--etroites' }, pastilles(o)));
+      if (!bi) synchro(() => li.toggleAttribute('data-a-choisir', (calcul?.attente ?? []).some((c) => c.cle === cleDeChoix.classeObjet(o.rang))));
+      return li;
+    };
+    const listes = classes.map((classe) => {
+      const siens = objets.filter((o) => o.classe === classe);
+      const fixes = siens.filter((o) => o.options.length === 1);
+      return [bi ? el('p', { class: 'classe-objets__classe' }, el('strong', {}, classe.nom)) : null,
+        el('ul', { class: 'fiche-resume metier-fiche', 'aria-label': `Objets de départ : ${classe.nom}` },
+          fixes.length ? el('li', { class: 'metier-fiche__choix' }, el('ul', { class: 'pastilles pastilles--etroites' }, fixes.flatMap(pastilles))) : null,
+          siens.filter((o) => o.options.length > 1).map(auChoix))];
+    });
+    if (!bi) return listes;
+    const compte = el('p', { class: 'muted' });
+    const bloc = el('div', { class: 'groupe-pastilles', dataset: { choixCle: cleDeChoix.classeObjet(null) } }, compte, listes);
+    synchro(() => {
+      const { pris, maximum } = objetsDesClasses(regles, fiche);
+      compte.textContent = `${pris} sur ${maximum} pris, parmi les objets des deux classes`;
+      bloc.toggleAttribute('data-a-choisir', aChoisir('classe_objet'));
+    });
+    return bloc;
+  });
+}
+
 // ------------------------------------------------------------------ classes
 function construireClasses() {
   // une case « Bi-classé » (demande du propriétaire) : cochée, deux classes au niveau global ; décochée, une seule (la seconde au niveau 11, R2)
@@ -528,10 +584,10 @@ function construireClasses() {
       refus: () => refusClasse(regles, fiche, k.id, rang),
       surClic: () => {
         const deja = choixDe(rang)?.classe_id === k.id;
-        retirer('classes', (l) => l.rang === rang);
-        if (!deja) fiche.classes.push({ rang, classe_id: k.id, specialite_id: null });
-        fiche.capacites = donsValables(regles, fiche);
-        changer();
+        changerDeClasses(() => {
+          retirer('classes', (l) => l.rang === rang);
+          if (!deja) fiche.classes.push({ rang, classe_id: k.id, specialite_id: null });
+        });
       },
     })))));
     reconstruire($(`specialite-${rang}`), `${c.choix?.classe_id}`, () => (!c.classe ? [] : c.classe.specialites.map((s) => pastille({
@@ -4176,6 +4232,7 @@ function rafraichir() {
   construireMagies();
   construireResistances();
   construireClasses();
+  construireObjetsDesClasses();
   construireChoixSpecialites();
   construireChoixSpecialisationsMagie();
   construireSpecialisationsDeLIdentite();
@@ -5330,8 +5387,7 @@ async function demarrer() {
     changer();
   });
   $('bi-classe').addEventListener('change', (ev) => {
-    fiche.mode_classe = ev.target.checked ? 'bi' : 'mono';
-    changer();
+    changerDeClasses(() => { fiche.mode_classe = ev.target.checked ? 'bi' : 'mono'; });
   });
   window.addEventListener('beforeunload', (ev) => {
     if (modifie) ev.preventDefault();

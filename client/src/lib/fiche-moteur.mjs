@@ -739,7 +739,11 @@ export function objetsDuMetier(regles, metierId) {
   return (trouver(regles.metiers, metierId)?.objets ?? []).map((r) => ({ rang: r.rang, options: r.options.map((t) => ({ texte: t, ...objetDInventaire(t) })) }));
 }
 
-const ligneDInventaire = (regles, objet) => ({ nom: objet.nom, quantite: objet.quantite, ressource_id: (regles.ressources ?? []).find((r) => r.nom === objet.nom)?.id ?? null });
+// rattaché à la ressource du même nom, sans égard aux majuscules : les classes écrivent « breuvage immonde », le catalogue « Breuvage immonde »
+const ligneDInventaire = (regles, objet) => ({
+  nom: objet.nom, quantite: objet.quantite,
+  ressource_id: (regles.ressources ?? []).find((r) => r.nom.toLowerCase() === objet.nom.toLowerCase())?.id ?? null,
+});
 const memeObjet = (ligne, objet) => String(ligne.nom ?? '').trim() === objet.nom && entier(ligne.quantite) === objet.quantite;
 const renumeroter = (inventaire) => inventaire.map((o, i) => ({ ...o, rang: i + 1 }));
 
@@ -770,6 +774,61 @@ export function choisirObjetDeMetier(regles, fiche, rang, index) {
   const inventaire = (fiche.inventaire ?? []).filter((l) => !r.options.some((o, j) => j !== index && memeObjet(l, o)));
   if (!inventaire.some((l) => memeObjet(l, r.options[index]))) inventaire.push(ligneDInventaire(regles, r.options[index]));
   return renumeroter(inventaire);
+}
+
+/** Les classes avec lesquelles le personnage commence : une seule, ou les deux d'un bi-classé (la seconde d'un mono-classé vient au niveau 11, R2). */
+const classesDeDepart = (regles, fiche) => (fiche.mode_classe === 'bi' ? [1, 2] : [1])
+  .map((rang) => trouver(regles.classes, (fiche.classes ?? []).find((c) => c.rang === rang)?.classe_id)).filter(Boolean);
+
+/** Les objets de départ de ces classes, chacun avec sa ligne de l'inventaire (`ligne`, -1 sans elle) et l'option prise ; une ligne ne sert qu'une fois. */
+function objetsDansLInventaire(classes, inventaire) {
+  const libres = new Set(inventaire.keys());
+  return classes.flatMap((classe) => (classe.objets ?? []).map((r) => {
+    const options = r.options.map((t) => ({ texte: t, ...objetDInventaire(t) }));
+    const ligne = [...libres].find((i) => options.some((o) => memeObjet(inventaire[i], o))) ?? -1;
+    libres.delete(ligne);
+    return { classe, rang: r.rang, options, ligne, choisie: ligne < 0 ? -1 : options.findIndex((o) => memeObjet(inventaire[ligne], o)) };
+  }));
+}
+
+/**
+ * Objets de départ de la classe (guide, « Inventaire (Sac à dos) » : « L'inventaire de départ est déterminé par la Classe […]. Si jamais vous commencez avec
+ * 2 classes, prenez 5 objets parmi les 10 disponibles. »). `maximum` : autant qu'une seule classe en donne (5) ; `choisie` : l'option que l'inventaire
+ * contient, ou -1. { maximum, pris, objets: [{ classe, rang, options: [{ texte, nom, quantite }], ligne, choisie }] }.
+ */
+export function objetsDesClasses(regles, fiche) {
+  const classes = classesDeDepart(regles, fiche);
+  const objets = objetsDansLInventaire(classes, fiche.inventaire ?? []);
+  return { maximum: Math.max(0, ...classes.map((c) => c.objets?.length ?? 0)), pris: objets.filter((o) => o.choisie >= 0).length, objets };
+}
+
+/**
+ * L'inventaire après un changement de classe ou de « Bi-classé », comme pour un métier (inventaireSelonLeMetier) : les objets d'une classe qui n'est plus
+ * une classe de départ, encore là tels quels, sont retirés ; ceux d'une nouvelle classe unique sont ajoutés, sauf un objet au choix. Un bi-classé prend les
+ * siens lui-même (prendreObjetDeClasse). `avant` : la fiche d'avant ({ classes, mode_classe }). La fiche n'est pas modifiée.
+ */
+export function inventaireSelonLesClasses(regles, fiche, avant) {
+  const inventaire = fiche.inventaire ?? [];
+  const anciennes = classesDeDepart(regles, avant);
+  const nouvelles = classesDeDepart(regles, fiche);
+  const parties = anciennes.filter((c) => !nouvelles.includes(c));
+  // les classes gardées d'abord : un objet que les deux donnent leur reste
+  const retirees = new Set(objetsDansLInventaire([...anciennes.filter((c) => nouvelles.includes(c)), ...parties], inventaire)
+    .filter((o) => o.ligne >= 0 && parties.includes(o.classe)).map((o) => o.ligne));
+  const ajoutes = fiche.mode_classe === 'bi' ? [] : nouvelles.filter((c) => !anciennes.includes(c))
+    .flatMap((c) => c.objets ?? []).filter((r) => r.options.length === 1).map((r) => ligneDInventaire(regles, objetDInventaire(r.options[0])));
+  if (!retirees.size && !ajoutes.length) return inventaire;
+  return renumeroter([...inventaire.filter((_, i) => !retirees.has(i)), ...ajoutes]);
+}
+
+/** L'inventaire où l'on prend l'option `index` de l'objet `rang` de cette classe de départ, ou la rend si elle est déjà prise ; au maximum, rien de plus. */
+export function prendreObjetDeClasse(regles, fiche, classeId, rang, index) {
+  const inventaire = fiche.inventaire ?? [];
+  const { maximum, pris, objets } = objetsDesClasses(regles, fiche);
+  const objet = objets.find((o) => o.classe.id === classeId && o.rang === rang);
+  if (!objet?.options[index] || (objet.choisie < 0 && pris >= maximum)) return renumeroter(inventaire);
+  const sansLui = inventaire.filter((_, i) => i !== objet.ligne);
+  return renumeroter(objet.choisie === index ? sansLui : [...sansLui, ligneDInventaire(regles, objet.options[index])]);
 }
 
 // ------------------------------------------------------------------ inventaire et ceinture (décisions R88, R89)
@@ -2553,6 +2612,8 @@ export const cleDeChoix = {
   don: (rang, groupe) => `don:${rang}:${groupe.options[0]?.id}`,
   metierBonus: (rang) => `metier_bonus:${rang}`,
   metierObjet: (rang) => `metier_objet:${rang}`,
+  // les objets de départ de la classe : un choix par objet au choix, un seul pour un bi-classé (rang null)
+  classeObjet: (rang) => `classe_objet:${rang ?? 'bi'}`,
   accessoire: (emplacement) => `accessoire:${emplacement}`,
   acquis: (source, rang) => `acquis:${source}:${rang}`,
   maitrise: (source, rang) => `maitrise:${source}:${rang}`,
@@ -2577,7 +2638,7 @@ export function accessoiresDesSorts(regles, fiche) {
  * Les choix qui restent à faire (demande du propriétaire : les mettre en évidence, le cadre « Choix » en tiroir tant qu'il en reste) : l'ethnie d'une race
  * choisie qui en a, la spécialité d'une
  * classe qui a atteint le niveau de son don de spécialité (le plus bas de ses dons `specialite`, 10), chaque groupe de dons à choisir encore sans choix
- * (donsAChoisir), chaque bonus de métier à choisir (bonusDuMetier), chaque objet de départ à choisir (objetsDuMetier), le +1 d'une magie innée qui laisse
+ * (donsAChoisir), chaque bonus de métier à choisir (bonusDuMetier), chaque objet de départ à choisir (objetsDuMetier ; objetsDesClasses au niveau 1), le +1 d'une magie innée qui laisse
  * la caractéristique au choix, les points de maîtrise d'arme sans famille et les parts qui suivent une famille pas encore choisie (sourcesDeMaitrise,
  * décisions R148, R151 : nature `maitrise`, sur le premier point à choisir de la source, ou sur la maîtrise au choix suivie ; l'accessoire sans famille
  * reste de nature `accessoire`), les choix d'acquis des dons (acquisDesDons ; « l'arme choisie » attend la maîtrise au choix de sa classe, R152) et les
@@ -2618,6 +2679,17 @@ export function choixEnAttente(regles, fiche) {
   for (const b of bonusDuMetier(regles, fiche).rangs) if (b.aChoisir && !b.retenue) attente.push({ nature: 'metier_bonus', cle: cleDeChoix.metierBonus(b.rang), libelle: `Métier : ${b.texte}` });
   for (const r of objetsDuMetier(regles, fiche.metier_id)) {
     if (r.options.length > 1 && objetChoisi(fiche, r) < 0) attente.push({ nature: 'metier_objet', cle: cleDeChoix.metierObjet(r.rang), libelle: `Objet de départ : ${r.options.map((o) => o.texte).join(' ou ')}` });
+  }
+  // les objets de départ de la classe, au niveau 1 seulement : ensuite, le personnage a pu s'en servir
+  if (niveauGlobal(regles, fiche.xp) === 1) {
+    const { maximum, pris, objets } = objetsDesClasses(regles, fiche);
+    if (fiche.mode_classe === 'bi') {
+      if (pris < maximum) attente.push({ nature: 'classe_objet', cle: cleDeChoix.classeObjet(null), libelle: `Objets de départ des classes : ${pris} sur ${maximum}` });
+    } else {
+      for (const o of objets) {
+        if (o.options.length > 1 && o.choisie < 0) attente.push({ nature: 'classe_objet', cle: cleDeChoix.classeObjet(o.rang), libelle: `Objet de départ : ${o.options.map((x) => x.texte).join(' ou ')}` });
+      }
+    }
   }
   // un accessoire « Compétence X » ou « +5 dégâts avec une catégorie d'arme » sans sa compétence ou sa famille (décision R54)
   for (const e of effetsDesAccessoires(regles, fiche)) {
