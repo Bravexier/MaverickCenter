@@ -1,7 +1,7 @@
 ---
 name: zone-galerie
 description: "Galerie des images (/galeries/, /api/galerie/, tables galerie_*) : tag artiste ou IA, cartes, droits, suppression, portraits des fiches et du bestiaire, copie entre les deux sites. À charger avant de lire, modifier ou relire la page, le service, la copie ou leurs tests."
-paths: ["client/serveur/galerie*.mjs", "client/src/lib/{galerie,galerie-mur,galerie-envoi,fiche-tag}.mjs", "client/src/scripts/{galeries,tag-image}.mjs", "client/src/styles/galerie/**", "client/src/pages/galeries.astro", "client/scripts/synchro-galerie*.mjs", "client/test/{galerie,galerie-mur,galerie-envoi,galeries-script,tag-image,fiche-tag,bestiaire-edition-tag,serveur-galerie,serveur-galerie-bestiaire,serveur-galerie-depots,synchro-galerie}.test.mjs", "client/test/aide-galerie.mjs"]
+paths: ["client/serveur/galerie*.mjs", "client/src/lib/{galerie,galerie-mur,galerie-envoi,fiche-tag}.mjs", "client/src/scripts/{galeries,tag-image}.mjs", "client/src/styles/galerie/**", "client/src/pages/galeries.astro", "client/scripts/synchro-galerie*.mjs", "client/test/{galerie,galerie-mur,galerie-envoi,galeries-script,tag-image,fiche-tag,bestiaire-edition-tag,serveur-galerie,serveur-galerie-bestiaire,serveur-galerie-depots,synchro-galerie}.test.mjs", "client/test/aide-galerie.mjs", "client/test/serveur-galerie-biographie.test.mjs"]
 user-invocable: false
 ---
 # Galerie des images (R445 à R457)
@@ -26,12 +26,15 @@ user-invocable: false
 - Deux dates : `modifiee_le` (tag : titre, genre, nom, propriétaire, liens) et `moderee_le` (flou, retrait, suppression). Une ligne sans tag ne porte pas de date de tag.
 - `mise_en_ligne_par` et `_le` : le premier dépôt seulement. Une image supprimée redéposée revient, flou et retrait inchangés. Une image que le bestiaire porte déjà ne devient pas une illustration : `deja`, rien ne change (`409` si elle est retirée et l'appelant n'est pas Créateur).
 
+- Une image de biographie (R447, R476) prend les places d'un portrait (`fiche:` ou `portrait:`), sans table de galerie de plus : la même image en portrait et en biographie ne fait qu'une carte et un tag, et la fiche ne compte qu'une fois. Posée sur un prétiré, elle est « du site » ; `retenirLesImagesDeBiographie` s'appelle avant qu'il la perde (purge, suppression, rangement à un compte).
+
 ## Droits (C8, vérifiés dans le service : la production n'a ni porte ni clé)
 - Voir : qui lit le site pour illustration, code et image d'un prétiré ou du bestiaire ; sinon qui voit une fiche qui la porte (R451). Invisible = `404`.
 - Ajouter, flouter, retirer, remettre, supprimer : session Créateur. Clé de dépôt (dev, R456) : ajoute une illustration ou dit l'auteur d'une image du site sans tag, rien d'autre.
 - Ajouter au bestiaire (R457) : session Créateur, site de dev ; une illustration ou une image de provenance `bestiaire`, ni retirée ni floutée (R452 : le bestiaire ne floute rien). Un seul lot au journal d'édition, `409` si un portrait a changé depuis sa lecture ; réponse `{ image, autres, parties }`, que la page applique toute. La clé de dépôt n'a pas ce droit : lot de changements.
 - Changer un tag : Créateur, `mise_en_ligne_par`, ou le joueur de la fiche pour `fiche:` (R448) ; jamais une clé. Le droit se vérifie avant de regarder si quelque chose change.
 - Suppression totale (R449), Créateur : seule exception à R351, retire l'image des fiches de joueur, jamais d'une fiche détachée (R313 (2)) ; bestiaire seulement au dev, par le journal d'édition et avant les fiches.
+- La suppression totale retire aussi la ligne de l'image de biographie et sa citation dans le texte (`retirerDesFiches`), y compris par la copie entre sites.
 - Illustration portée par un monstre : retirer (`retiree_le`, migration 0195) la laisse sur ses monstres ; la suppression totale vide le bestiaire puis le fichier, au dev seulement (impossible en production tant qu'un monstre la porte).
 - Le journal du service ne nomme ni titre, ni artiste, ni joueur.
 
