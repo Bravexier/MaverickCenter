@@ -379,6 +379,17 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .identite__dieux { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem; align-items: start; }
 .identite__dieux p { margin: 0; }
 .identite__dieux strong { font-size: var(--fs-md); line-height: 2rem; }
+.identite__dieux > * { min-width: 0; }
+.identite__choisis { align-content: start; }
+.dieux-choisis { display: grid; gap: 0.35rem; }
+/* colonnes fixes : les listes restent alignées, qu’une ligne ait son « ✕ », son « + » ou ni l’un ni l’autre */
+.dieux-choisis__ligne { display: grid; grid-template-columns: minmax(0, 1fr) 2.2rem 2.2rem; align-items: center; gap: 0.25rem; }
+.dieux-choisis__ligne[hidden], .dieux-choisis button[hidden] { display: none; }
+.dieux-choisis select { grid-column: 1; min-width: 0; width: 100%; }
+.dieux-choisis button:first-of-type { grid-column: 2; }
+.dieux-choisis button:last-of-type { grid-column: 3; }
+.fiche[data-lecture-seule] .dieux-choisis button { display: none; }
+.fiche[data-lecture-seule] .dieux-choisis__ligne { grid-template-columns: minmax(0, 1fr); }
 .identite__bi { justify-self: start; font-size: var(--fs-sm); font-weight: 700; }
 
 /* le portrait (demande du propriétaire) : un carré arrondi cerclé du dégradé des magies ; sans image, le logo sur un fond teinté */
@@ -1265,7 +1276,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
   .pastille, .xp__rempli { transition: none; }
 }
 @media print {
-  .site-header, .site-footer, .fiche-barre, .retirer, .fiche-indisponible, .fiche-retraits, .xp__plus, .xp__ajout, .ajuster, .ajout,
+  .site-header, .site-footer, .fiche-barre, .retirer, .dieux-choisis button, .fiche-indisponible, .fiche-retraits, .xp__plus, .xp__ajout, .ajuster, .ajout,
   .portrait__tag, .portrait__actions, .ceinture__actions, .ceinture__refus, .actions__pied, .fiche-onglets, .jeu-onglets__barre, .recadrage, .import-cible, .tiroir__tete { display: none !important; }
   .fiche-etape { break-inside: avoid-page; }
   .fiche-zone { break-inside: auto; background: none; }

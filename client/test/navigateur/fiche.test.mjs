@@ -3,6 +3,7 @@
 // Aucun texte ni aucune valeur du contenu n'est figé : on compare la page à elle-même, avant et après un geste.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { REPONSES_SEULES } from '../../src/lib/dieux-seuls.mjs';
 import { ouvrirLeSite } from './aide-navigateur.mjs';
 
 const TELEPHONE = { largeur: 360, hauteur: 740, isMobile: true, hasTouch: true };
@@ -159,4 +160,40 @@ test('sans réseau, Enregistrer garde la saisie et le dit ; le réseau revenu, l
   await enregistrer(page);
   await page.reload();
   await page.waitForFunction((champ) => document.querySelector(champ).value === 'Essai sans réseau', NOM);
+});
+
+test('R475 : « + » ajoute un dieu, « ✕ » le retire ; une réponse seule, parcourue au clavier, n’efface rien une fois dépassée ; choisie, elle reste seule', async (t) => {
+  const { page, erreurs } = await ficheVierge(t, TELEPHONE);
+  await remplir(page, 'Essai des dieux');
+  const listes = page.locator('#dieux-choisis select:visible');
+  const plus = page.locator('#dieux-choisis button[aria-label="Ajouter un dieu"]:visible');
+  const choisis = () => listes.evaluateAll((l) => l.map((s) => s.value));
+  const options = await listes.first().locator('option').evaluateAll((l) => l.map((o) => o.value).filter(Boolean));
+  const [a, b] = options.filter((v) => !REPONSES_SEULES.includes(v));
+  const [seule] = REPONSES_SEULES;
+  await page.locator('a[href="#zone-identite"]').click();
+  assert.equal(await plus.count(), 0, 'pas de « + » sans dieu choisi');
+  await listes.first().selectOption(a);
+  await plus.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await listes.nth(1).evaluate((e) => e === document.activeElement), true, 'la liste ajoutée a le focus');
+  assert.equal(await listes.nth(1).locator(`option[value="${a}"]`).count(), 0, 'pas deux fois le même dieu');
+  await listes.nth(1).selectOption(b);
+  assert.deepEqual(await choisis(), [a, b]);
+  await listes.nth(1).selectOption(seule);
+  assert.deepEqual(await choisis(), [seule]);
+  await listes.first().selectOption(b);   // le focus n'a pas quitté la ligne : la liste d'avant revient
+  assert.deepEqual(await choisis(), [a, b]);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, 'déborde de l’écran');
+  await enregistrer(page);
+  await page.reload();
+  await page.waitForFunction(() => document.querySelectorAll('#dieux-choisis select').length === 2);
+  await page.locator('a[href="#zone-identite"]').click();
+  assert.deepEqual(await choisis(), [a, b]);
+  await page.locator('#dieux-choisis button[aria-label^="Retirer"]:visible').first().click();
+  assert.deepEqual(await choisis(), [b]);
+  await listes.first().selectOption(seule);
+  await page.locator(NOM).focus();
+  assert.deepEqual([await choisis(), await plus.count()], [[seule], 0]);
+  assert.deepEqual(erreurs, []);
 });

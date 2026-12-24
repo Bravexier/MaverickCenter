@@ -8,6 +8,7 @@
 // (aEnvoyer de src/scripts/fiche.mjs) mise en forme canonique : rangs des listes numérotées renumérotés, null, '' et absent confondus, listes sans ordre
 // triées ; une valeur du moment égale à son maximum (ou une corruption nulle), une solidité d'arme à son maximum (armesValables), valent « rien d'écrit ».
 import assert from 'node:assert/strict';
+import { estReponseSeule, lignesDeDieux } from '../src/lib/dieux-seuls.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -197,7 +198,7 @@ const objet = (nom, quantite = 1) => ({ nom, quantite, ressource_id: regles.ress
 function ficheRiche() {
   const f = {
     ...ficheVide('Bérénice'), surnom: 'la Rousse…', lieu_origine: 'Port-Sable', race_id: 'races/humain', ethnie_id: 'races/humain#ethnie:humain-central',
-    magie_innee_id: 'magies/magie-du-feu', magie_acquise_id: 'magies/magie-de-la-glace', dieu_choisi_id: regles.dieux.at(-1).id, metier_id: 'metiers/enchanteur',
+    magie_innee_id: 'magies/magie-du-feu', magie_acquise_id: 'magies/magie-de-la-glace', dieux: [{ dieu_id: regles.dieux.at(-1).id, rang: 1 }], metier_id: 'metiers/enchanteur',
     mode_classe: 'mono', xp: xpDuNiveau(14) + 250, alignement_loyal: 3, alignement_chaotique: 7, alignement_bon: 6, alignement_mauvais: 1,
     bourse_pp: 2, bourse_ro: 17, bourse_rf: 9, sante_actuelle: 12, chakra_actuel: 7, barriere_actuelle: 3, corruption: 2, posture_id: 'guide/postures#posture:vigilance',
     symbiose_magie_id: 'magies/magie-de-la-glace',   // la magie de la Symbiose, gardée hors de la posture (décision R100) : dans la note
@@ -516,6 +517,27 @@ test('compteurs d’actions (décision R173) : chaque compteur entamé dans la n
   const relu = ficheDuClasseur(regles, classeur.feuille('Personnage'), { nomFichier: 'essai.xlsx', date: DATE, logo: LOGO, empreintePortrait: null });
   assert.deepEqual(relu.nonRepris, ['Compteur d’action : « Accessoire : Chef 0/1 [accessoire:chef:ressources/accessoires#effet:jet-de-de:5] » : la fiche n’a pas cette action']);
   assert.deepEqual(relu.fiche.actions_usage.map((u) => u.action_id), ['race:don-de-base:races/humain', 'capacite:capacites/barde-prestation']);
+});
+
+test('plusieurs dieux (R475) : le premier dans sa case, les suivants en lignes « Autre dieu choisi », dans l’ordre ; deux allers-retours sans perte ni doublon ; un mélange ou un doublon écrit à la main est dit', async () => {
+  const [a, b, c] = regles.dieux.filter((d) => !estReponseSeule(d.id));
+  const seule = regles.dieux.find((d) => estReponseSeule(d.id));
+  const dieux = lignesDeDieux([c.id, a.id, b.id]);
+  const f = commeLaPage({ ...ficheVide('Pieux'), dieux });
+  const r = await verifier(f, 'trois dieux');
+  assert.equal(r.cellules[ORDINATEUR.dieuChoisi], c.nom);
+  assert.deepEqual(lignesDeLaNote(r.cellules).filter((l) => l.nom === 'autreDieu').map((l) => l.valeur), [a.nom, b.nom]);
+  const encore = await verifier(r.fiche, 'trois dieux, second aller-retour');
+  assert.deepEqual(encore.fiche.dieux, dieux);
+  assert.equal(encore.cellules[ORDINATEUR.note], r.cellules[ORDINATEUR.note]);
+  // importé dans une fiche existante, un classeur ne porte pas la biographie : absente de l'envoi, elle reste en base (R476)
+  assert.ok(!('biographie' in r.fiche));
+  const cellules = { ...r.cellules, [ORDINATEUR.note]: `${r.cellules[ORDINATEUR.note]}\nAutre dieu choisi : ${a.nom}\nAutre dieu choisi : ${seule.nom}` };
+  const classeur = await lireClasseur(await ecrireXlsx(MODELE, { cellules, remplis: r.remplis, alignements: r.alignements, descriptionImage: 'logo', titre: f.nom }), { nom: 'essai.xlsx' });
+  const relu = ficheDuClasseur(regles, classeur.feuille('Personnage'), { nomFichier: 'essai.xlsx', date: DATE, logo: LOGO, empreintePortrait: null });
+  assert.deepEqual(relu.fiche.dieux, dieux);
+  assert.equal(relu.nonRepris.length, 2);
+  assert.ok(relu.nonRepris[0].includes(a.nom) && relu.nonRepris[1].includes(seule.nom));
 });
 
 test('dons « Variable » du Mage Bleu (décision R181) : une ligne « Don obtenu » par choix, avant « Acquis au choix », relue ; choix gardé sans effet compris ; un nom introuvable est dit', async () => {

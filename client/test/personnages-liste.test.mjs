@@ -14,7 +14,7 @@ const {
 
 const p = (id, surcharge = {}) => ({
   id, nom: id, surnom: null, lieu_origine: null, xp: 0, mode_classe: 'mono', portrait: null, race_id: null, race: null, ethnie_id: null, ethnie: null,
-  magie_innee_id: null, magie_innee: null, magie_acquise_id: null, magie_acquise: null, dieu_choisi_id: null, dieu: null, metier_id: null, metier: null,
+  magie_innee_id: null, magie_innee: null, magie_acquise_id: null, magie_acquise: null, dieux: [], metier_id: null, metier: null,
   niveau_global: 1, niveau_classe_1: 1, niveau_classe_2: null, classes: [], anomalies: 0, cree_le: '2026-10-10T10:00:00Z', modifie_le: '2026-10-10T10:00:00Z',
   ...surcharge,
 });

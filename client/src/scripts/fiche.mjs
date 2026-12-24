@@ -62,6 +62,7 @@ import {
 } from '../lib/fiche-moteur.mjs';
 import { creatureAuNpm, FPVSIA, vautAuNpm } from '../lib/creature-npm.mjs';
 import { listeDeChoix } from './liste-choix.mjs';
+import { choisirAuRang, estReponseSeule, idsDesDieux, lignesDeDieux } from '../lib/dieux-seuls.mjs';
 import { chargerLesReglesDeLaFiche } from '../lib/fiche-regles-source.mjs';
 import { chakraActuelDe, coutDuMoment, coutsAnnexes, gesteDuSort, phraseDeDepense, reglageLibre, sortsChargeables, sortsDesTuiles } from '../lib/fiche-tuiles-sorts.mjs';
 
@@ -393,6 +394,88 @@ function construireAlignement() {
     jauge.dataset.cran = String(cran);
     [...jauge.children].forEach((c, i) => c.classList.toggle('alignement__cran--actif', i === cran));
   }
+}
+
+// ------------------------------------------------------------------ dieux choisis (R475) : une ligne par dieu, « + » et « ✕ » ; aucun calcul n'en dépend
+// Ce que la fiche ne porte pas : la ligne ajoutée par « + » pas encore choisie (`ajout`), et le choix en cours (`edition`) : une liste native parcourue au
+// clavier choisit chaque option au passage, et passer par une réponse seule ne doit pas effacer les autres dieux. Tant que le focus reste sur la ligne,
+// chaque choix repart de la liste d'avant (`avant`).
+let dieuxChoisis = { fiche: null, ajout: false, edition: null };
+
+function construireDieuxChoisis() {
+  if (dieuxChoisis.fiche !== fiche) dieuxChoisis = { fiche, ajout: false, edition: null };
+  const { ajout, edition } = dieuxChoisis;
+  const ids = idsDesDieux(fiche.dieux);
+  let valeurs = ids.length ? [...ids] : [''];
+  if (edition) {
+    valeurs = [...edition.avant];
+    valeurs[edition.index] = edition.valeur;
+  } else if (ajout && ids.length && !ids.some(estReponseSeule)) valeurs.push('');
+  const bloc = $('dieux-choisis');
+  while (bloc.children.length < valeurs.length) bloc.append(ligneDeDieu(bloc.children.length));
+  while (bloc.children.length > valeurs.length) bloc.lastElementChild.remove();
+  const lecture = ficheEnLectureSeule(fiche, peutEcrire);
+  const seulEnCours = edition && estReponseSeule(edition.valeur);
+  [...bloc.children].forEach((rangee, i) => {
+    const [choix, moins, plus] = rangee.children;
+    const valeur = valeurs[i] ?? '';
+    rangee.hidden = Boolean(seulEnCours) && i !== edition.index;
+    // un dieu ne se choisit qu'une fois : ceux des autres lignes manquent à la liste
+    const pris = new Set(rangee.hidden ? [] : valeurs.filter((v, j) => v && j !== i && !seulEnCours));
+    const proposes = regles.dieux.filter((d) => !pris.has(d.id)).map((d) => [d.id, d.nom]);
+    if (valeur && !proposes.some(([d]) => d === valeur)) proposes.push([valeur, trouver(regles.dieux, valeur)?.nom ?? valeur]);
+    const cleDesOptions = proposes.map(([d]) => d).join('|');
+    if (choix.dataset.options !== cleDesOptions) {
+      choix.dataset.options = cleDesOptions;
+      choix.replaceChildren(option('', '—'), ...proposes.map(([d, nom]) => option(d, nom)));
+    }
+    if (choix.value !== valeur) choix.value = valeur;
+    choix.disabled = lecture;
+    attribut(choix, 'aria-label', i ? `Dieu choisi n° ${i + 1}` : 'Dieu choisi');
+    attribut(moins, 'aria-label', valeur ? `Retirer ${trouver(regles.dieux, valeur)?.nom ?? valeur}` : 'Retirer la ligne');
+    moins.hidden = !valeur && valeurs.length === 1;
+    plus.hidden = i !== valeurs.length - 1 || !valeur || estReponseSeule(valeur)
+      || !regles.dieux.some((d) => !estReponseSeule(d.id) && !valeurs.includes(d.id));
+  });
+}
+
+function ligneDeDieu(index) {
+  const choix = el('select', {});
+  const moins = el('button', { type: 'button', title: 'Retirer ce dieu' }, '✕');
+  const plus = el('button', { type: 'button', title: 'Ajouter un dieu', 'aria-label': 'Ajouter un dieu' }, '+');
+  const rangee = el('div', { class: 'dieux-choisis__ligne' }, choix, moins, plus);
+  const focaliser = (i) => $('dieux-choisis').children[i]?.querySelector('select').focus();
+  choix.addEventListener('input', () => {
+    const avant = dieuxChoisis.edition?.index === index ? dieuxChoisis.edition.avant : idsDesDieux(fiche.dieux);
+    dieuxChoisis.edition = { index, avant, valeur: choix.value };
+    if (choix.value && index >= avant.length) dieuxChoisis.ajout = false;
+    fiche.dieux = lignesDeDieux(choisirAuRang(avant, index, choix.value));
+    changer();
+  });
+  rangee.addEventListener('focusout', (ev) => {
+    if (!dieuxChoisis.edition || rangee.contains(ev.relatedTarget)) return;
+    dieuxChoisis.edition = null;
+    construireDieuxChoisis();   // en place : les lignes gardées ne sont pas refaites, le clic ou le focus qui suit trouve sa cible
+  });
+  moins.addEventListener('click', () => {
+    const valeur = choix.value;
+    dieuxChoisis.edition = null;
+    if (valeur) {
+      fiche.dieux = lignesDeDieux(idsDesDieux(fiche.dieux).filter((d) => d !== valeur));
+      changer();
+    } else {
+      dieuxChoisis.ajout = false;
+      construireDieuxChoisis();
+    }
+    focaliser(Math.max(0, Math.min(index, $('dieux-choisis').children.length) - 1));
+  });
+  plus.addEventListener('click', () => {
+    dieuxChoisis.edition = null;
+    dieuxChoisis.ajout = true;
+    construireDieuxChoisis();
+    focaliser($('dieux-choisis').children.length - 1);
+  });
+  return rangee;
 }
 
 // ------------------------------------------------------------------ magies et dieux
@@ -4278,6 +4361,7 @@ function rafraichir() {
   // les dons « Variable » du Mage Bleu (décision R181) : leur liste, leurs options libres et leur état, lus par le bloc des dons obtenus
   calcul.donsVariables = donsVariables(regles, fiche);
   for (const champ of racine.querySelectorAll('[data-champ]')) poser(champ, fiche[champ.dataset.champ]);
+  construireDieuxChoisis();
   // cadres des blocs dans la couleur de la magie innée, en dégradé vers celle de la magie acquise (demande du propriétaire ; fiche.css, « cadres »)
   const innee = trouver(regles.magies, fiche.magie_innee_id);
   const acquise = trouver(regles.magies, fiche.magie_acquise_id);
@@ -5173,7 +5257,6 @@ function indexerNoms() {
 }
 
 function remplirListesFixes() {
-  $('dieux').append(...regles.dieux.map((d) => option(d.id, d.nom)));
   // l'infobulle d'un métier : ce qu'il apporte, ses champs tels qu'écrits dans la base (`apport`, lib/fiche-regles.mjs ; infobulleDeMetier), sur sa
   // ligne de la liste dessinée par le site (listeDeChoix : demande du propriétaire)
   $('metiers').append(...regles.metiers.map((m) => el('option', { value: m.id, title: infobulleDeMetier(m) }, m.nom)));

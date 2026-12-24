@@ -203,7 +203,11 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
               <label class="choix-liste"><span class="choix__etiquette">Métier</span><select data-champ="metier_id" id="metiers"><option value="">Sans métier (facultatif)</option></select></label>
               <div class="identite__dieux">
                 <p class="fiche-champ"><span>Dieu inné</span><strong id="dieu-inne">—</strong></p>
-                <label class="fiche-champ"><span>Dieu choisi</span><select data-champ="dieu_choisi_id" id="dieux"><option value="">—</option></select></label>
+                {/* plusieurs dieux (R475) : une ligne par dieu, remplies par src/scripts/fiche.mjs#construireDieuxChoisis */}
+                <div class="fiche-champ identite__choisis" role="group" aria-labelledby="titre-dieux-choisis">
+                  <span id="titre-dieux-choisis">Dieu choisi</span>
+                  <div id="dieux-choisis" class="dieux-choisis"></div>
+                </div>
               </div>
             </div>
           </div>
