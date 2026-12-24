@@ -509,6 +509,7 @@ function reglesDeLaBase(db) {
     .map((r) => [r.classe_id, r.maximum]));
   const maitrisesArmures = parCle(lignes(db, "SELECT classe_id, rang, brut, poids_min, poids_max FROM classe_maitrise_armure WHERE objet = 'armure' ORDER BY classe_id, rang"),
     'classe_id', (r) => ({ rang: r.rang, brut: r.brut, poids_min: r.poids_min, poids_max: r.poids_max, valeur_max: valeurDuPoids(r.poids_max) }));
+  const objetsDesClasses = parCle(lignes(db, 'SELECT classe_id, rang, texte FROM classe_objet_depart ORDER BY classe_id, rang, option'), 'classe_id');
   const classes = lignes(db, `
     SELECT c.id, c.nom, c.sante_depart, c.chakra_depart, c.barriere_depart, c.categorie_id, c.magie_innee_id, c.magie_innee_exclue_id, k.libelle AS categorie, k.am_base,
            c.description
@@ -541,6 +542,8 @@ function reglesDeLaBase(db) {
         specialites: specialitesDeLaClasse,
         choix: [null, ...specialitesDeLaClasse.map((s) => s.id)].flatMap(parSpecialite).sort((a, b) => a.niveau - b.niveau),
         maitrises: maitrises.get(c.id) ?? [],
+        // ses objets de départ par rang, les options d'un choix ensemble, comme ceux d'un métier (guide : « L'inventaire de départ est déterminé par la Classe »)
+        objets: parRang(objetsDesClasses.get(c.id), (r) => ({ rang: r.rang, options: [] }), (rang, r) => rang.options.push(r.texte)),
         maitrise_armures: maitrisesArmures.get(c.id) ?? [],
         // le plus grand bouclier qu'écrit la « Maîtrise Armures » de la classe ; null sans ligne de bouclier (décision R469 (2))
         bouclier_max: boucliersDeClasse.get(c.id) ?? null,

@@ -140,7 +140,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   restent, signalées en rouge (`inventaireDe`) : rien n'est retiré. Ni le sac trop plein ni une ceinture au-delà du maximum ne sont des règles de
   `v_personnage_controle` : la page les signale seule.
 - **Choix à faire** (`choixEnAttente`) : l'ethnie d'une race choisie, la spécialité d'une classe au niveau de son don de spécialité, chaque groupe de dons à
-  choisir, chaque bonus ou objet de départ du métier à choisir, le +1 d'une magie qui le laisse au choix, chaque point de maîtrise d'arme à choisir (et
+  choisir, chaque bonus ou objet de départ du métier à choisir, les objets de départ de la classe (au niveau 1), le +1 d'une magie qui le laisse au choix, chaque point de maîtrise d'arme à choisir (et
   l'acquis, l'accessoire, la résistance au choix), l'entrée qu'obtient chaque don « Variable » du Mage Bleu (nature `don_obtenu`, ci-dessous), la **spécialisation magique** de chaque magie d'un bi-magie (nature
   `specialisation_magie`, « Sorts » ci-dessous). Leur champ est **surligné** (ambre, `data-a-choisir`),
   et tant qu'il en reste l'onglet « Progression » porte la pastille **« N choix »** et le cadre « Choix » montre en tête la **liste** de ce qui manque. (Le tiroir
@@ -329,6 +329,12 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   du métier s'affiche « +N » à côté du curseur : il compte dans le score, mais **le plafond de 5 par point de caractéristique de base prévaut sur lui**
   (R38 : au-delà, il est rogné, sans erreur ; le curseur s'arrête à ce qu'il laisse) ; l'initiative affiche 1D20 + l'Agilité + le métier, la vitesse
   celle de la race, de l'ethnie et du métier.
+- **Objets de départ de la classe** (`objetsDesClasses`, `classe_objet_depart`), dans l'onglet « Choix », sous le métier. Source : guide, « Inventaire (Sac à
+  dos) » : « L'inventaire de départ est déterminé par la Classe […]. Si jamais vous commencez avec 2 classes, prenez 5 objets parmi les 10 disponibles. »
+  Choisir la classe les ajoute à l'inventaire, en changer retire ceux de l'ancienne encore tels quels (`inventaireSelonLesClasses`) ; chacun est une
+  pastille qui le prend ou le rend (`prendreObjetDeClasse`). Un bi-classé les prend lui-même, autant qu'une seule classe en donne ; la seconde classe
+  d'un mono-classé (niveau 11, R2) n'en donne pas. Les choix à faire ne les réclament qu'au niveau 1 : ensuite, le personnage a pu s'en servir. Une fiche
+  d'avant ne reçoit rien toute seule.
 - **Alignement** : les quatre scores (L, C, B, M) serrés, axe Loi/Chaos puis axe Bien/Mal, et l'alignement qui en résulte à côté (`alignementDe`) : sur
   chaque axe, 5 points d'écart ou plus donnent la tendance, en dessous le personnage est Neutre (guide « Alignement », constante `alignement.ecart_axe`) ;
   les neuf noms sont ceux du guide « Les neuf alignements » (« Neutre » sur les deux axes, que la fiche auto écrit « Neutre Pur »).
