@@ -75,7 +75,7 @@ test('chaque bloc est dans son onglet, avec ses identifiants (le script les lit,
       'etape-passifs', 'dons-race', 'dons-classes', 'passifs-equipement', 'etape-ceinture', 'ceinture', 'etape-posture', 'postures', 'postures-hyper'],
     equipement: ['etape-armure', 'armures', 'etape-bouclier', 'bouclier', 'etape-resistances', 'resistances', 'etape-accessoires', 'accessoires', 'etape-bourse', 'etape-inventaire', 'inventaire', 'etape-preparer', 'sorts', 'budget-sorts', 'budget-nm', 'nm-mj'],
     identite: ['etape-portrait', 'portrait', 'alignement-resultat', 'etape-identite', 'metiers', 'dieux', 'etape-race', 'choix-race', 'choix-magie-innee', 'choix-classe-1', 'bi-classe'],
-    progression: ['etape-progression', 'xp', 'gains-sante', 'etape-controles', 'controles', 'controles-compte', 'etape-choix', 'maitrises', 'dons', 'etape-entrainement', 'entrainement', 'etape-jeu'],
+    progression: ['etape-progression', 'xp', 'gains-sante', 'etape-choix', 'maitrises', 'dons', 'etape-entrainement', 'entrainement', 'etape-jeu'],
     notes: ['etape-notes'],
   };
   for (const [onglet, liste] of Object.entries(attendus)) {

@@ -83,14 +83,6 @@ main:has(> .fiche) { max-width: none; margin-inline: 0; padding-inline: 0.5rem; 
 .fiche-retour:hover, .fiche-retour:focus-visible { border-color: var(--accent); color: var(--text); text-decoration: none; }
 .fiche-barre .fiche-reglage { color: var(--muted); font-size: var(--fs-sm); }
 .fiche-barre .fiche-reglage[hidden] { display: none; }
-.fiche-partage { margin: 0.4rem 0; font-size: var(--fs-sm); }
-.fiche-partage[hidden] { display: none; }
-.fiche-partage summary { cursor: pointer; color: var(--muted); }
-.fiche-partage__corps { display: grid; gap: 0.4rem; padding: 0.4rem 0 0; }
-.fiche-partage__texte { margin: 0; color: var(--muted); }
-.fiche-partage__liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; }
-.fiche-partage__liste label { display: inline-flex; gap: 0.4rem; align-items: center; }
-.fiche-partage__liste [data-hors-groupe] { color: var(--muted); font-style: italic; }
 .fiche-reglage select { max-width: 14rem; color: var(--text); font-size: var(--fs-sm); }
 /* deux groupes (demande du propriétaire, 2026-12-04) : Retour, Importer, Télécharger à gauche ; Supprimer, Assigner à, Visible par, Enregistrer à droite ;
    le message entre les deux. Sans message, le groupe de droite garde le bord droit (margin-left: auto). */
@@ -233,6 +225,50 @@ html.js .fiche-panneau:not(.is-active), html.js .jeu-panneau:not(.is-active) { d
 .attributs-ligne2 .defense { margin: 0; gap: 0.3rem; }
 .attributs-ligne2 .defense__degats { padding-top: 0.3rem; }
 
+/* ----------------------------------------------------------------- « Contrôle des règles », en ligne au-dessus du bandeau (demande du propriétaire) : les
+   règles à revoir côte à côte, chacune menant à l'endroit à corriger ; une fiche conforme ou pas encore enregistrée tient en une ligne discrète */
+.fiche-regles { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.6rem; margin: 0.4rem 0 0; font-size: var(--fs-sm); }
+.fiche-regles__titre { margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.controles { display: flex; flex: 1 1 14rem; flex-wrap: wrap; gap: 0.3rem; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.controles li { min-width: 0; max-width: 100%; border: 1px solid var(--danger); border-left-width: 0.3rem; border-radius: var(--radius-sm); background: var(--surface); overflow-wrap: anywhere; }
+.controles li[data-gravite='avertissement'] { border-color: var(--warn-text); border-style: dashed; border-left-style: solid; background: var(--warn-bg); color: var(--warn-text); }
+.controles[data-vide] li, .controles li.controles__ok { border: 0; background: none; }
+.controles[data-vide=''] { color: var(--muted); }
+.controles[data-vide='conforme'], .controles li.controles__ok { color: var(--good); }
+.fiche .controles li > button { display: block; width: 100%; margin: 0; padding: 0.1rem 0.5rem; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.controles li > button::before { content: '⚠ '; color: var(--danger); font-weight: 700; }
+.controles li[data-gravite='avertissement'] > button::before { color: inherit; }
+.controles li > button::after { content: ' →'; color: var(--muted); }
+.fiche .controles li > button:hover { text-decoration: underline; }
+/* la pastille « où corriger » : un signe et un mot (jamais la seule couleur), distincte de « N choix », posée sur le bloc à corriger par
+   fiche.mjs#poserLesPastillesDeControle (attribut : elle survit à un bloc redessiné) */
+.fiche [data-a-revoir] { position: relative; outline: 2px solid var(--danger); outline-offset: 2px; }
+.fiche [data-a-revoir]::after {
+  content: attr(data-a-revoir);
+  position: absolute;
+  z-index: 1;
+  top: -0.75em;
+  right: 0.4rem;
+  padding: 0 0.5rem;
+  border: 2px solid var(--surface);
+  border-radius: var(--radius-pill);
+  background: var(--danger);
+  color: var(--texte-sur-danger);
+  font-size: var(--fs-xs);
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* amené par la ligne du contrôle, un bloc ne passe pas sous le bandeau collé (mêmes écrans que le bandeau) */
+@media screen and (min-width: 48rem) and (min-height: 40rem) {
+  .fiche [data-a-revoir] { scroll-margin-top: calc(var(--fiche-hauteur-barre, 2.8rem) + var(--fiche-hauteur-bandeau, 9rem) + 1.2rem); }
+}
+/* le focus donné par la ligne du contrôle reste distinct de la marque « à revoir » (l'outline du bloc la porte déjà) */
+.fiche [data-a-revoir]:focus { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 55%, transparent); }
+.fiche [data-a-revoir-gravite='avertissement'] { outline-color: var(--warn-text); outline-style: dashed; }
+.fiche [data-a-revoir-gravite='avertissement']::after { background: var(--warn-bg); color: var(--warn-text); }
 /* les onglets des cinq parties (components/Onglets.astro) */
 .fiche-onglets { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0 0.3rem; border-bottom: 2px solid var(--border); }
 .fiche-onglets .onglet {
@@ -253,10 +289,11 @@ html.js .fiche-panneau:not(.is-active), html.js .jeu-panneau:not(.is-active) { d
 .fiche-onglets .onglet:hover { color: var(--text); border-color: var(--accent); }
 .fiche-onglets .onglet.is-active { border-color: var(--border); border-bottom-color: var(--bg, var(--surface)); background: var(--bg, var(--surface)); color: var(--text); font-weight: 700; }
 .onglet__compte { padding: 0 0.4rem; border-radius: var(--radius-pill); background: var(--danger); color: var(--texte-sur-danger); font-size: var(--fs-xs); }
-.onglet__compte[data-ok] { background: var(--good); color: var(--texte-sur-good); }
 /* des avertissements seulement (décision R170 : le plafond de maîtrise), aucune erreur */
 .onglet__compte[data-avertissement] { background: var(--warn-bg); color: var(--warn-text); }
 .onglet__compte--attente { background: var(--a-choisir-plein); color: var(--texte-sur-fonce); font-weight: 700; }
+/* les règles à revoir d'un onglet (fiche.mjs#poserLesPastillesDeControle) : « ⚠ N » aux coins carrés, à côté de la pastille « N choix » sans s'y confondre */
+.onglet__revoir { border-radius: var(--radius-sm); font-weight: 700; white-space: nowrap; }
 html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none; }
 
 /* En jeu : caractéristiques et compétences | armes, sorts, actions, passifs, ceinture | postures. Plus étroit, les colonnes se suivent. */
@@ -1217,11 +1254,6 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 #bouclier .objet { padding: 0; border: 0; background: none; }
 
 /* contrôles de la base */
-.controles { margin: 0; padding-left: 1.1rem; font-size: var(--fs-md); }
-.controles li { margin: 0.1rem 0; }
-.controles[data-vide] { list-style: none; padding: 0; color: var(--good); }
-.controles .controles__ok { list-style: none; margin-left: -1.1rem; color: var(--good); }
-.controles li[data-gravite='avertissement'] { color: var(--warn-text); }
 
 @media (max-width: 40rem) {
   .fiche-zone { padding: 0.45rem 0.4rem 0.5rem; }

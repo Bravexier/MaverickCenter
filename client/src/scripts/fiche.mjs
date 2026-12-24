@@ -14,11 +14,10 @@
 // Script de page (navigateur) : il n'importe que des modules purs que seule cette page utilise (la version portable refuse un module partagé), et le
 // choix et le recadrage du portrait (src/scripts/portrait.mjs, lib/portrait.mjs), partagés avec le mode modification du bestiaire, absent de la version
 // portable.
-import { controlesDArmeDeBase, controlesParGravite, libelleDuControle } from '../lib/fiche-controles.mjs';
+import { controlesDArmeDeBase, controlesParGravite, endroitsDuControle, libelleDuControle, pastilleDesControles } from '../lib/fiche-controles.mjs';
 import { titreDeLaFiche, adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, peutCreerUneFiche, ficheEnLectureSeule, nouveauPretireInterdit, sortsVerrouilles, modeSelonLeNiveau, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
 import {
-  MESSAGE_PARTAGE_SANS_GROUPE, comptesRangeables, lignesDuPartage, memeContenuHorsReglages, messageDeRangement, messageDuPartage, messageDuReglage,
-  optionsDeVisibilite, partageAEnvoyer, peutPartager, peutRanger, peutRegler,
+  comptesRangeables, memeContenuHorsReglages, messageDeRangement, messageDuReglage, optionsDeVisibilite, peutRanger, peutRegler,
 } from '../lib/fiche-visibilite.mjs';
 import {
   CHAMP_VERSION, COLONNES_DU_SERVICE, PARTIES_DE_FICHE, ajouterAuxNotes, ficheVide, ligneDeRetrait, nouveauxRetraits, resumeDesRetraits, sansPartiesRetirees,
@@ -2682,6 +2681,7 @@ function remplirBulleDeChoix(cle, libelle, choix) {
   if (libelle) bulle.setAttribute('aria-label', libelle);
   const copie = tuile.cloneNode(true);
   copie.removeAttribute('data-choix-cle');
+  for (const n of [copie, ...copie.querySelectorAll('[data-a-revoir]')]) n.removeAttribute('data-a-revoir');   // la pastille reste sur la tuile de la page
   copie.hidden = false;
   copie.setAttribute('data-copie', '');
   for (const n of [copie, ...copie.querySelectorAll('[id]')]) n.removeAttribute('id');
@@ -4010,40 +4010,99 @@ const avecNoms = (texte) => String(texte).split(/( \/ | : | = |« | »)/).map((x
 // le bouclier qu'aucune classe prise ne permet (décision R469 (2)) : une règle que la fiche seule sait, comme l'arme de base (controlesDArmeDeBase)
 const controlesDuBouclier = () => (bouclierDe(regles, fiche)?.interdit ? [{ regle: 'bouclier_sans_classe', detail: fiche.bouclier_classe_id }] : []);
 
+/** Le bloc de la page où corriger un contrôle : le premier de ses endroits qui n'est pas masqué (lib/fiche-controles.mjs#endroitsDuControle). */
+function cibleDuControle(controle) {
+  const blocs = endroitsDuControle(controle, fiche).map((cle) => $(cle)).filter(Boolean);
+  return blocs.find((b) => !b.closest('[hidden]')) ?? blocs.at(-1) ?? null;
+}
+
+/** Le porteur de la pastille d'un bloc : le libellé d'un champ (un champ de saisie n'en porte pas), sinon le bloc. */
+const porteurDe = (bloc) => (bloc.matches('input, select') ? bloc.closest('label') ?? bloc : bloc);
+
+/** Ouvre l'onglet (et le sous-onglet) du bloc à corriger, puis y amène et y met le focus. */
+function allerAuControle(controle) {
+  const bloc = cibleDuControle(controle);
+  if (!bloc) return;
+  bloc.dispatchEvent(new CustomEvent('onglets:ouvrir', { bubbles: true }));
+  let prise = bloc.matches('details') ? bloc.querySelector('summary') : bloc;
+  if (!prise.matches('summary, input, select, button')) prise.setAttribute('tabindex', '-1');
+  prise.focus({ preventScroll: true });
+  const vue = porteurDe(bloc);
+  vue.scrollIntoView({
+    block: vue.offsetHeight > innerHeight / 2 ? 'start' : 'center',
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+  });
+}
+
+/**
+ * Les pastilles « où corriger » : sur chaque bloc à corriger (attribut `data-a-revoir`, que fiche.css dessine : il survit à un bloc redessiné) et sur les
+ * onglets qui le contiennent. Toutes effacées d'abord : une règle corrigée, ou une autre fiche, n'en laisse aucune.
+ */
+function poserLesPastillesDeControle(lignes) {
+  for (const n of racine.querySelectorAll('[data-a-revoir]')) { n.removeAttribute('data-a-revoir'); n.removeAttribute('data-a-revoir-gravite'); }
+  for (const n of racine.querySelectorAll('.onglet__revoir')) n.remove();
+  const blocs = new Map(), onglets = new Map();
+  const ajouter = (groupes, cle, gravite) => groupes.set(cle, [...(groupes.get(cle) ?? []), gravite]);
+  for (const c of lignes) {
+    const bloc = cibleDuControle(c);
+    if (!bloc) continue;
+    ajouter(blocs, porteurDe(bloc), c.gravite);
+    for (let p = bloc.closest('.fiche-panneau, .jeu-panneau'); p; p = p.parentElement.closest('.fiche-panneau, .jeu-panneau')) {
+      const onglet = racine.querySelector(`.onglet[href="#${p.id}"]`);
+      if (onglet) ajouter(onglets, onglet, c.gravite);
+    }
+  }
+  for (const [bloc, gravites] of blocs) {
+    const { gravite, texte } = pastilleDesControles(gravites);
+    bloc.setAttribute('data-a-revoir', texte);
+    bloc.setAttribute('data-a-revoir-gravite', gravite);
+  }
+  for (const [onglet, gravites] of onglets) {
+    const n = gravites.length;
+    onglet.append(el('span', { class: 'onglet__compte onglet__revoir', dataset: pastilleDesControles(gravites).gravite === 'avertissement' ? { avertissement: '' } : {} },
+      el('span', { 'aria-hidden': 'true' }, `⚠ ${n}`), el('span', { class: 'visuellement-cache' }, ` ${n} règle${n > 1 ? 's' : ''} à revoir`)));
+  }
+}
+
+let controlesAffiches = null; // ce que la ligne montre : elle n'est refaite (et le focus gardé) que s'il change
+
 function construireControles() {
   const liste = $('controles');
   // les règles que la base contrôle, et celles que la fiche seule sait
   const controles = controlesDeLaBase === null ? null : [...controlesDeLaBase, ...controlesDArmeDeBase(fiche, regles), ...controlesDuBouclier()];
-  // la pastille du cadre « Contrôle des règles » (onglet « Progression ») compte les règles à revoir, en rouge (vert quand il n'y en a aucune) ; les avertissements (décision R170 : le
-  // plafond de maîtrise, lib/fiche-controles.mjs#graviteDuControle) ne sont pas des erreurs : comptés à part, dans l'infobulle, et dans le compteur aux
-  // couleurs d'un avertissement seulement quand il n'y a aucune erreur
-  const compte = $('controles-compte');
+  // les erreurs, puis les avertissements (décision R170 : le plafond de maîtrise, lib/fiche-controles.mjs#graviteDuControle), marqués comme tels
   const g = controlesParGravite(controles);
-  const avertis = g.avertissements ? `${g.avertissements} avertissement${g.avertissements > 1 ? 's' : ''}` : '';
-  compte.hidden = controles === null;
-  compte.textContent = controles === null ? '' : g.erreurs ? String(g.erreurs) : g.avertissements ? String(g.avertissements) : '✓';
-  compte.toggleAttribute('data-ok', controles !== null && !g.erreurs && !g.avertissements);
-  compte.toggleAttribute('data-avertissement', controles !== null && !g.erreurs && g.avertissements > 0);
-  compte.title = controles === null ? ''
-    : g.erreurs ? `${g.erreurs} règle${g.erreurs > 1 ? 's' : ''} à revoir${avertis ? ` · ${avertis}` : ''}`
-      : avertis ? `Aucune règle enfreinte · ${avertis}` : 'Aucune règle enfreinte';
+  poserLesPastillesDeControle(g.lignes);
+  const etat = JSON.stringify(controles === null ? [id] : g.lignes.map((c) => [c.regle, c.gravite, c.detail ? avecNoms(c.detail) : '']));
+  if (etat === controlesAffiches) return;
+  controlesAffiches = etat;
   if (controles === null) {
-    delete liste.dataset.vide;
+    liste.dataset.vide = '';
     liste.replaceChildren(el('li', {}, id ? 'Enregistrez pour revoir le contrôle.' : 'La fiche n’a pas encore été enregistrée.'));
     return;
   }
   if (controles.length === 0) {
-    liste.dataset.vide = '';
+    liste.dataset.vide = 'conforme';
     liste.replaceChildren(el('li', {}, '✓ La fiche respecte toutes les règles que la base contrôle.'));
     return;
   }
   delete liste.dataset.vide;
-  // les erreurs, puis les avertissements, marqués comme tels
   liste.replaceChildren(
     ...(g.erreurs ? [] : [el('li', { class: 'controles__ok' }, '✓ Aucune règle enfreinte ; à noter :')]),
-    ...g.lignes.map((c) => el('li', { dataset: c.gravite === 'avertissement' ? { gravite: 'avertissement' } : {} },
-      c.gravite === 'avertissement' ? el('span', { class: 'controles__gravite' }, 'Avertissement · ') : null,
-      el('strong', {}, libelleDuControle(c.regle)), c.detail ? ` : ${avecNoms(c.detail)}` : '')));
+    ...g.lignes.map((c) => {
+      const contenu = [
+        c.gravite === 'avertissement' ? el('span', { class: 'controles__gravite' }, 'Avertissement · ') : null,
+        el('strong', {}, libelleDuControle(c.regle)), c.detail ? ` : ${avecNoms(c.detail)}` : '',
+      ];
+      const li = el('li', { dataset: { gravite: c.gravite } });
+      if (!cibleDuControle(c)) li.append(...contenu.filter(Boolean));
+      else {
+        const bouton = el('button', { type: 'button', title: 'Aller à l’endroit à corriger' }, ...contenu);
+        bouton.addEventListener('click', () => allerAuControle(c));
+        li.append(bouton);
+      }
+      return li;
+    }));
 }
 
 // ------------------------------------------------------------------ bandeau
@@ -4353,91 +4412,6 @@ function etatDesReglages() {
     poserOptions(comptes, [{ valeur: '', libelle: utilisateurs === null || liste.length ? 'Choisir un utilisateur…' : 'Aucun utilisateur', selectionnee: true }, ...liste.map((c) => ({ valeur: c.id, libelle: c.libelle }))]);
     comptes.disabled = !liste.length || reglageEnCours;
   }
-  etatDuPartage();
-}
-
-// R432 : « Montrer à des membres de mes groupes », sous la barre : GET /api/personnages/<id>/partage/ à la première ouverture (et si la fiche change), cases à cocher des
-// membres des groupes du propriétaire ; un destinataire qui a quitté ses groupes est signalé et doit être décoché pour enregistrer (le service refuse sinon, 400).
-let partageLu = null; // { pour: id de la fiche, lignes, aucunGroupe } d'après le service ; null tant qu'il n'est pas lu
-let partageEnCours = false;
-
-/** Les identifiants des cases cochées de la zone de partage. */
-const partageCoche = () => new Set([...$('fiche-partage-liste').querySelectorAll('input:checked')].map((c) => c.value));
-
-/** Redessine la zone de partage d'après `partageLu` : les cases, la phrase (aucun groupe), l'état du bouton. */
-function dessinerLePartage() {
-  const liste = $('fiche-partage-liste');
-  const texte = $('fiche-partage-texte');
-  const bouton = $('fiche-partage-enregistrer');
-  if (!partageLu) {
-    liste.replaceChildren();
-    bouton.disabled = true;
-    return;
-  }
-  const { lignes, aucunGroupe } = partageLu;
-  if (!liste.dataset.pour || liste.dataset.pour !== `${partageLu.pour}:${partageLu.version}`) {
-    liste.dataset.pour = `${partageLu.pour}:${partageLu.version}`;
-    liste.replaceChildren(...lignes.map((l) => {
-      const li = document.createElement('li');
-      const label = document.createElement('label');
-      const c = document.createElement('input');
-      c.type = 'checkbox';
-      c.value = l.id;
-      c.checked = l.coche;
-      c.addEventListener('change', dessinerLePartage);
-      label.append(c, document.createTextNode(l.nom));
-      li.append(label);
-      return li;
-    }));
-  }
-  const change = JSON.stringify([...partageCoche()].sort()) !== JSON.stringify(lignes.filter((l) => l.coche).map((l) => l.id).sort());
-  texte.textContent = aucunGroupe && !lignes.length ? MESSAGE_PARTAGE_SANS_GROUPE : '';
-  bouton.disabled = partageEnCours || !change;
-}
-
-/** Garde la zone de partage d'accord avec la fiche : cachée hors d'une fiche de joueur à soi (R432), lue à l'ouverture. */
-function etatDuPartage() {
-  const champ = $('fiche-partage-champ');
-  champ.hidden = id === null || ficheEnLectureSeule(fiche, peutEcrire) || !peutPartager(fiche.nature, aMoi, niveauDeSession);
-  if (champ.hidden) {
-    partageLu = null;
-    champ.open = false;
-    return;
-  }
-  if (champ.open && partageLu?.pour !== id && !partageEnCours) lireLePartage();
-}
-
-async function lireLePartage() {
-  partageEnCours = true;
-  $('fiche-partage-texte').textContent = 'Lecture du partage…';
-  const pourId = id;
-  try {
-    const reponse = await fetch(`${API}personnages/${encodeURIComponent(pourId)}/partage/`, { headers: { Accept: 'application/json' } });
-    const corps = await reponse.json().catch(() => null);
-    if (!reponse.ok) throw Object.assign(new Error('refus'), { statut: reponse.status, corps });
-    partageLu = { pour: pourId, version: Date.now(), ...lignesDuPartage(corps) };
-  } catch (e) {
-    partageLu = null;
-    $('fiche-partage-texte').textContent = messageDuPartage('lecture', e.statut ?? null, e.corps ?? null);
-  }
-  partageEnCours = false;
-  dessinerLePartage();
-}
-
-async function enregistrerLePartage() {
-  if (!id || partageEnCours || !partageLu) return;
-  const envoi = partageAEnvoyer(partageLu.lignes, partageCoche());
-  partageEnCours = true;
-  dessinerLePartage();
-  const r = await ecrireUnReglage('partage/', { utilisateurs: envoi.utilisateurs });
-  partageEnCours = false;
-  if (r.ok) {
-    partageLu = { pour: id, version: Date.now(), ...lignesDuPartage(r.corps) };
-    message('Partage enregistré ✓', 'ok');
-  } else {
-    message(messageDuPartage('ecriture', r.statut, r.corps), 'erreur');
-  }
-  dessinerLePartage();
 }
 
 /** Une écriture d'un réglage (PUT, JSON) : `{ ok, statut, corps }`, jamais d'exception (`statut` null si le service ne répond pas). */
@@ -4656,8 +4630,8 @@ async function enregistrer() {
       // les erreurs seules sont « à revoir » ; un avertissement (décision R170) est dit à part
       const g = controlesParGravite(controlesDeLaBase === null ? null : [...controlesDeLaBase, ...controlesDArmeDeBase(fiche, regles), ...controlesDuBouclier()]);
       const avertis = g.avertissements ? `${g.avertissements} avertissement${g.avertissements > 1 ? 's' : ''}` : '';
-      message(g.erreurs ? `Enregistré : ${g.erreurs} règle${g.erreurs > 1 ? 's' : ''} à revoir${avertis ? `, ${avertis}` : ''} (onglet « Contrôle »).`
-        : avertis ? `Enregistré ✓ (${avertis}, onglet « Contrôle »).` : 'Enregistré ✓', 'ok');
+      message(g.erreurs ? `Enregistré : ${g.erreurs} règle${g.erreurs > 1 ? 's' : ''} à revoir${avertis ? `, ${avertis}` : ''} (au-dessus du bandeau).`
+        : avertis ? `Enregistré ✓ (${avertis}, au-dessus du bandeau).` : 'Enregistré ✓', 'ok');
       return;
     }
     enregistrementRefuse = true;   // les modifications restent à l'écran : Télécharger et Exporter permis pour ne rien perdre (etatDesBoutons, plus bas)
@@ -5303,8 +5277,6 @@ async function demarrer() {
   $('fiche-supprimer').addEventListener('click', supprimer);
   $('fiche-copier').addEventListener('click', copier);
   $('fiche-visibilite').addEventListener('change', reglerLaVisibilite);
-  $('fiche-partage-champ').addEventListener('toggle', etatDuPartage); // R432
-  $('fiche-partage-enregistrer').addEventListener('click', enregistrerLePartage);
   $('fiche-rangement').addEventListener('change', rangerAuCompte);
   // R330 : « Retour » ramène à la liste d'où l'on vient (ses filtres compris), sinon à la liste
   const retour = $('fiche-retour');

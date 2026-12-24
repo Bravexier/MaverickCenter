@@ -44,12 +44,12 @@ pour un personnage courant.
    toute la largeur, **« Préparer les sorts »** (le tableau des emplacements, ci-dessous « Sorts »).
 3. **Identité** : le portrait (recadrable) et l'**alignement** · le nom, le surnom, le lieu d'origine, le métier et le dieu · race, ethnie, magies (et leurs
    spécialisations), case **« Bi-classé »**, classe(s) et spécialités (menus déroulants et pastilles).
-4. **Progression** : la jauge d'XP et les gains de niveau, le **contrôle des règles** · **Choix** (ce que donne le métier et ses choix, le +1 d'une magie au choix,
+4. **Progression** : la jauge d'XP et les gains de niveau · **Choix** (ce que donne le métier et ses choix, le +1 d'une magie au choix,
    la spécialité, les dons de classe à choisir, ce que donnent la race et les magies ; dessous, les **maîtrises d'armes** : « La partie maitrise d'arme vont
    déscendre dans l'encart des "choix" », 2026-10-23) · l'**entraînement** (« Le tableau d'entrainement devrait être dans un onglet à part à coté des choix. »,
    2026-10-29 ; `#etape-entrainement`), les **événements**. L'onglet « Progression » porte la pastille **« N choix »**, visible seulement s'il reste des
-   choix à faire (`pastilleDesChoix`, même calcul que `choixEnAttente`) ; le compteur du contrôle (règles à revoir, avertissements à part, décision R170) est dans
-   le titre de son cadre.
+   choix à faire (`pastilleDesChoix`, même calcul que `choixEnAttente`). Le **contrôle des règles** n'est dans aucun onglet : il est en ligne au-dessus du bandeau
+   (« Contrôle », ci-dessous).
 5. **Notes** (R474) : les notes seules, sur toute la largeur, dans un cadre qui grandit avec le texte (`.champ-extensible`) ; du texte simple, il part dans la
    case NOTE du tableur. Le lien « Voir les notes » de la bannière des retraits (R42) ouvre cet onglet.
 
@@ -920,9 +920,13 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   physique choisi hors des choix de l'arme (`arme_type_degats_choisi`, R167) : « Type de dégâts physique choisi hors des choix de l'arme (son type ne se
   choisit pas, ou elle n'offre pas ce type) : 2 : taille ». Une règle est une **erreur**, sauf le plafond de maîtrise d'une famille, `maitrise_plafond`,
   un **avertissement** (décision R170 ; la gravité est portée par `lib/fiche-controles.mjs`, `GRAVITES_DES_CONTROLES`, `graviteDuControle`, la vue ne
-  change pas) : l'onglet liste les erreurs, puis les avertissements, marqués « Avertissement · » aux couleurs `--warn-text` (`controlesParGravite`) ; son
-  compteur compte les erreurs, en rouge, les avertissements dans son infobulle ; sans erreur, il compte les avertissements aux couleurs `--warn-bg` et
-  `--warn-text` (`data-avertissement`), et « ✓ » vert sans rien ; le message d'enregistrement dit de même « N règles à revoir, M avertissements ». Ce que la base ne contrôle pas encore (bonus d'équipement, nombre de
+  change pas). Demande du propriétaire : le contrôle n'a plus de cadre dans un onglet, il est **en ligne, directement au-dessus du bandeau** (`#fiche-controles`,
+  visible depuis tous les onglets) : les règles à revoir côte à côte, les erreurs puis les avertissements, marqués « Avertissement · » (`controlesParGravite`) ;
+  une fiche conforme ou pas encore enregistrée tient en une ligne ; l'explication est en infobulle du titre. Chaque règle est un bouton qui ouvre l'onglet (et le
+  sous-onglet) de l'endroit à corriger et y amène. Une **pastille « ⚠ À revoir »** (ou « ⚠ Avertissement », avec le nombre s'il y en a plusieurs) marque ce bloc,
+  et une pastille « ⚠ N » l'onglet qui le contient, à côté de « N choix » : elles partent quand la règle n'est plus rendue. La correspondance règle → endroit
+  est `ENDROITS_DES_CONTROLES` (`lib/fiche-controles.mjs`, test `fiche-controles` : chaque règle a un bloc de la page). Le message d'enregistrement dit
+  « N règles à revoir, M avertissements ». Ce que la base ne contrôle pas encore (bonus d'équipement, nombre de
   sorts par emplacement) n'est montré que comme compteur.
 - **Enregistrement** : création (`POST`) puis modification (`PUT` avec la version lue : si quelqu'un a modifié la fiche entre-temps, rien n'est écrasé et
   la page propose de la recharger), suppression (`DELETE` avec la version lue). Sans le service (service arrêté), ou quand il refuse
@@ -1246,10 +1250,9 @@ juge de chaque droit) :
   Une fiche de joueur neuve (`?nouvelle=joueur`) le montre grisé sur « Privé », sa visibilité à la création. Jamais montré sur un prétiré ni à qui ne peut pas s'en servir (`peutRegler`).
 - **« Assigner à »** (« Ranger au compte » jusqu'au 2026-12-04), dans la barre de la fiche enregistrée (prétiré compris) pour une session Créateur seulement (`peutRanger`) : un menu des comptes de `GET /api/utilisateurs/`
   (nom d'affichage et niveau, sans le propriétaire actuel : `comptesRangeables`), une confirmation, `PUT /api/personnages/<id>/proprietaire/`, puis la fiche est relue.
-- **« Montrer à des membres de mes groupes »** (R432, `<details>` sous la barre ; `peutPartager` : le propriétaire d'une fiche de joueur enregistrée, avec une session ; jamais sur un prétiré, une fiche détachée ni la version portable) :
-  `GET /api/personnages/<id>/partage/` à la première ouverture, une case par membre des groupes du propriétaire (`possibles`), cochée s'il est déjà destinataire ; un destinataire qui quitte ses groupes
-  est retiré par la base (R435) ; « Enregistrer le partage » envoie
-  `PUT` `{ utilisateurs }`. Sans membre de groupe : un message dit que le partage se fait entre membres d'un groupe de jeu (les groupes n'ont pas encore d'écran, E9). Logique : `lib/fiche-visibilite.mjs`.
+- **Partage à des joueurs** (R432) : la fiche ne le propose plus (demande du propriétaire : « Quand on aura fait les groupe, le partage sera automatique
+  avec les membres du groupe » ; ce partage automatique reste à faire, E9). Le service garde `GET` et `PUT /api/personnages/<id>/partage/`, la table
+  `personnage_partage` et ses effets sur la visibilité (R435), pour plus tard.
 - **« Retour »** (R330), en tête de la barre : vers la liste d'où l'on vient (filtres compris), sinon `/personnages/` ; il remplace le surtitre « Fiche de personnage · prétiré · tous les personnages ».
 
 **Sous la ligne d'un prétiré**, dans la liste (hors du lien, qui est la ligne entière) :

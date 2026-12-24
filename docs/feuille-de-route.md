@@ -208,6 +208,9 @@ La connexion est décidée plus bas (« Authentification : Discord ») ; la déc
 - **Groupes** : création par un MJ, invitation des joueurs, inscription d'une fiche, page du groupe (membres, fiches inscrites, prochaines parties) ;
   trois natures : one-shot (OS), **hors campagne** (HC : plus court qu'une campagne, plus long qu'un one-shot, comme un chapitre indépendant ou un OAV ;
   réponse du propriétaire, 2026-10-11) et campagne ; la nature `hors_campagne` s'ajoute à `groupe.nature` par une migration, avec E9.
+- **Partage des fiches** (R475) : automatique avec les membres du groupe, sans choix de destinataires un par un ; la limite aux membres de ses groupes (R432)
+  et le retrait à la sortie du groupe (R435) tiennent. L'API `/partage/` et `personnage_partage` sont gardées. **À demander au propriétaire** : ce que devient
+  ce partage pour une fiche réglée « Privé ».
 - **Planning** : nouvelles tables de la base vivante — partie (groupe, MJ, début, durée, lieu : vocal Discord ou table réelle, statut proposée / confirmée /
   annulée / jouée), sondage de dates (créneaux proposés, réponses oui / peut-être / non), présence ; calendrier du groupe et de chaque utilisateur,
   abonnement `.ics` (agenda du téléphone) ; rappels par le bot (E10). Instants en UTC dans la base, affichés à l'heure de Paris.

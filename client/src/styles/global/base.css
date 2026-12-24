@@ -24,8 +24,8 @@
   --maudit: #8e44ad;              /* un accessoire maudit, la référence (les deux thèmes) : le cadre de l'encart maudit, et le calcul du violet sur un fond de niveau (styles/accessoires/accessoires.css) */
   --maudit-texte: var(--maudit);  /* le même, en texte sur le fond de la page (ligne « MALÉDICTION », mot « Maudit », titre d'un accessoire détruit) ; plus clair en sombre */
   --maudit-choisi: var(--maudit-texte); /* le même, sur une ligne « MALÉDICTION » choisie ; en sombre, encore éclairci par le calcul */
-  --texte-sur-good: var(--texte-sur-fonce); /* le texte posé sur un aplat --good (boutons principaux de la page Mise à jour et de ses boîtes de dialogue ; « Enregistrer » et validation des boîtes du mode modification ; compteur « ✓ » de l'onglet Contrôle de la fiche) ; le fond sombre du site en thème sombre */
-  --texte-sur-danger: var(--texte-sur-fonce); /* le texte posé sur un aplat --danger (compteur des règles à revoir de l'onglet Contrôle de la fiche) ; le fond sombre du site en thème sombre */
+  --texte-sur-good: var(--texte-sur-fonce); /* le texte posé sur un aplat --good (boutons principaux de la page Mise à jour et de ses boîtes de dialogue ; « Enregistrer » et validation des boîtes du mode modification) ; le fond sombre du site en thème sombre */
+  --texte-sur-danger: var(--texte-sur-fonce); /* le texte posé sur un aplat --danger (compteur des règles à revoir sur les onglets de la fiche et pastille « où corriger ») ; le fond sombre du site en thème sombre */
   --amelioration: #1f7a45;        /* une amélioration dans les notes de version (R29 fixe le sens, vert ; la valeur est celle du site : styles/mise-a-jour/mise-a-jour.css) */
   --amelioration-fond: #e3f4ea;   /* son fond (mot ajouté, pastille « ajout ») */
   --affaiblissement: #b3261e;     /* un affaiblissement (R29 : rouge) */
