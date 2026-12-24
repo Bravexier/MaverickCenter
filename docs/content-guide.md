@@ -2134,6 +2134,16 @@ Le texte du deuxième.
   groupe « Tableau » (insérer, lignes, colonnes) et « Case : » ; le choix de couleur est celui du glossaire (liste du site groupée par famille et cercle,
   « Aucune » pour retirer), sa liste lue sur `/couleurs-du-site.json` (`pages/couleurs-du-site.json.ts`).
 
+## Référencement par les moteurs de recherche (R475)
+
+La production (`SITE_MODE=prod`) est indexable ; le site de dev, le local et la version portable ne le sont pas (toutes les pages en noindex, aucun sitemap). Module : `client/src/lib/referencement.mjs`.
+
+- **Titre** (`<title>`) : « … — Maverick JDR » ; l'accueil a le sien. Les races, les classes et les pages sous `/regles/` disent leur type (« Nom, race », « Nom, classe », « Nom, règles » : jamais « (classe) », R232 (4)), pour distinguer les noms en double. Les titres affichés ne changent pas.
+- **Description** : celle de la page (résumé) ; sans elle, le début de son texte, repris après le build. Rien à saisir.
+- **Adresse canonique et Open Graph** : sur `https://maverick-jdr.com` (`SITE_URL` la remplace). Une page d'ouverture d'onglet désigne la page qu'elle montre.
+- **Hors index** : profil, paramètres, connexion, personnages, prétirés, recherche, données, mise à jour, index du wiki, debug, maintenance, 404, capacités.
+- **`sitemap.xml`** : les pages indexables à leur adresse canonique, écrit au build de production.
+
 ## Statuts
 
 - `example` : contenu de démonstration (bandeau jaune) — à supprimer.

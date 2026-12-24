@@ -11,17 +11,17 @@ Docker 29.1, Caddy 2.6.2 ; `instances.sh` est aussi exécuté par les tests, ave
 Le site est posé par les [installateurs](../installateur/README.md) (un par fusion, publiés en *release* GitHub par
 `.github/workflows/livraison.yml`). Caddy fait le HTTPS et aiguille vers l'instance selon l'adresse.
 
-**Accès pour le PoC (décision du propriétaire)** : production sans mot de passe ni connexion obligatoire (R307), adresse non référencée (en-tête `X-Robots-Tag`, `robots.txt`), comme les
-Google Docs actuels. Les instances restent protégées en interne par un mot de passe que **Caddy présente à la place des visiteurs** : ils ne le
+**Accès pour le PoC (décision du propriétaire)** : production sans mot de passe ni connexion obligatoire (R307) et ouverte aux moteurs de recherche (R475) ; le site de dev est fermé et
+non indexé (en-tête `X-Robots-Tag`, `robots.txt`). Les instances restent protégées en interne par un mot de passe que **Caddy présente à la place des visiteurs** : ils ne le
 voient pas, mais les ports 8080 et 8081 ne servent à rien en direct. À la connexion Discord, on retire ce mécanisme (voir l'en-tête du `Caddyfile`).
 
 | Fichier | Rôle |
 | --- | --- |
 | `durcir.sh` | Mises à jour de sécurité automatiques, SSH par clé uniquement, pare-feu (22, 80, 443), fail2ban |
-| `outils.sh` | Docker (+ compose), Caddy, `robots.txt` |
+| `outils.sh` | Docker (+ compose), Caddy |
 | `instances.sh` | Les deux dossiers d'instance (`.env` avec ports sur `127.0.0.1`), dossiers partagés de la maintenance et des métriques, mots de passe internes, `Caddyfile` et son environnement, minuteur de `volume.sh` |
 | `volume.sh` | Répartition du disque par type de données, vue de l'hôte (les deux instances, Docker, journaux, restes d'installation) : `metriques/volume-hote.json`, toutes les 15 minutes (jauge de la page Debug) |
-| `Caddyfile` | `maverick-jdr.com` → 8080, `dev.maverick-jdr.com` → 8081, `www.` → domaine principal |
+| `Caddyfile` | `maverick-jdr.com` → 8080, `dev.maverick-jdr.com` → 8081, `www.` → domaine principal ; `robots.txt` et indexation de chaque site |
 
 Changer de serveur (autre hébergeur, serveur plus grand) : [`DEMENAGEMENT.md`](DEMENAGEMENT.md), procédure et scripts de transfert prêts, non joués.
 
@@ -242,11 +242,63 @@ fois, par le propriétaire, avec son compte Google :
 ```
 curl -sI https://maverick-jdr.com | head -n 3             # HTTP/2 200
 curl -sI https://dev.maverick-jdr.com | head -n 3         # HTTP/2 200, cache-control: no-store
-curl -s https://maverick-jdr.com/robots.txt               # Disallow: /
+curl -s https://maverick-jdr.com/robots.txt               # Disallow: /api/ et la ligne Sitemap
+curl -s https://dev.maverick-jdr.com/robots.txt           # Disallow: /
 curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://<IP>:8080/   # doit échouer : le port est fermé de l'extérieur
 sudo docker ps                                            # les 4 conteneurs (nginx et service, normal et test)
 sudo systemctl status caddy
 df -h /                                                   # espace libre (étape 9)
+```
+
+## Référencement : ouvrir la production aux moteurs de recherche (R475)
+
+La production est indexable, le site de dev ne l'est pas. Tout tient dans le `Caddyfile`, que l'installateur ne livre pas : il se pose à la main, **seulement
+avec l'accord du propriétaire**, dans cet ordre.
+Tant que l'étape 1 n'est pas faite, ne relancer ni `instances.sh` ni un déménagement : ils posent le `Caddyfile` du dépôt, qui ouvre la production.
+
+1. **Livrer d'abord en production la version qui porte les balises `noindex`, les adresses canoniques et le plan du site.** Sinon Google indexerait des pages
+   qui ne doivent pas l'être. Contrôle, qui doit répondre `200` :
+
+   ```
+   curl -s -o /dev/null -w '%{http_code}\n' https://maverick-jdr.com/sitemap.xml
+   ```
+
+2. Copier le dossier `deploy/vps/` du commit livré sur le serveur (étape 1), puis **comparer** le fichier en place à celui du dépôt :
+
+   ```
+   diff /etc/caddy/Caddyfile ~/vps/Caddyfile
+   ```
+
+   Le serveur peut différer du dépôt : une politique de contenu (CSP) posée par site, stricte sur le site de dev et plus permissive sur la production, tant
+   que la production n'a pas la version sans script en ligne (l'étape 1 la lui donne). En dehors de cet écart et des lignes du référencement (`X-Robots-Tag`,
+   `header_down`, `robots.txt`), **s'arrêter** : un réglage propre au serveur serait perdu.
+
+3. Garder une copie, valider le nouveau fichier, le poser, **redémarrer** Caddy (toujours `restart`, jamais de rechargement : voir l'en-tête du `Caddyfile`).
+   La suite s'arrête à la première commande en échec :
+
+   ```
+   sudo cp -n /etc/caddy/Caddyfile /etc/caddy/Caddyfile.avant-referencement \
+     && sudo sh -c "set -a; . /etc/caddy/maverick.env; set +a; caddy validate --config $HOME/vps/Caddyfile --adapter caddyfile" \
+     && sudo install -m 644 ~/vps/Caddyfile /etc/caddy/Caddyfile \
+     && sudo systemctl restart caddy
+   ```
+
+4. Contrôler :
+
+   ```
+   sudo systemctl is-active caddy                                        # active
+   curl -sI https://maverick-jdr.com/ | grep -ci x-robots-tag            # 0
+   curl -sI https://dev.maverick-jdr.com/ | grep -i x-robots-tag         # noindex, nofollow
+   curl -s https://maverick-jdr.com/robots.txt                           # Disallow: /api/ et Sitemap: https://maverick-jdr.com/sitemap.xml
+   curl -s https://dev.maverick-jdr.com/robots.txt                       # Disallow: /
+   curl -s https://maverick-jdr.com/sitemap.xml | head -n 5              # le plan du site
+   ```
+
+**Retour arrière** (les deux sites reviennent au fichier d'avant ; le dossier `/srv/maverick-racine`, s'il existe sur le serveur, reste en place : l'ancien
+fichier y lit son `robots.txt`) :
+
+```
+sudo install -m 644 /etc/caddy/Caddyfile.avant-referencement /etc/caddy/Caddyfile && sudo systemctl restart caddy
 ```
 
 ## Sauvegardes (à faire avant d'y mettre de vraies données)

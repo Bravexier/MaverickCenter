@@ -12,10 +12,6 @@ apt-get update -y
 apt-get install -y docker.io docker-compose-v2 caddy
 systemctl enable --now docker
 
-# robots.txt servi par Caddy sur les deux adresses (en plus de l'en-tête X-Robots-Tag) : rien ne doit être indexé.
-mkdir -p /srv/maverick-racine
-printf 'User-agent: *\nDisallow: /\n' > /srv/maverick-racine/robots.txt
-
 docker --version
 docker compose version
 caddy version

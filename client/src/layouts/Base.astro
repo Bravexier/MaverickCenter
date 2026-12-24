@@ -6,6 +6,7 @@ import { NAV, entreesVisibles, rubriqueCourante } from '../lib/nav.mjs';
 import { menuDuSite } from '../lib/menu-db.mjs';
 import { avecLesSousEntrees } from '../lib/menu-sous-entrees-site';
 import { modeDuSite } from '../lib/mode-site.mjs';
+import { adressePublique, estIndexable, NOM_DU_SITE, titreDOnglet } from '../lib/referencement.mjs';
 import Edition from '../components/edition/Edition.astro';
 import Infobulles from '../components/Infobulles.astro';
 import Acces from '../components/Acces.astro';
@@ -20,7 +21,10 @@ import { jsonDesAdressesRenommees } from '../lib/adresses-renommees.mjs';
 
 interface Props {
   title: string;
+  /** Sans elle, le début du texte de la page, posé après le build (lib/referencement.mjs#avecDescription). */
   description?: string;
+  /** L'href de la page dont celle-ci montre le texte (ouverture d'un onglet des Règles) ; sans lui, sa propre adresse. */
+  canonique?: string;
   /** Id de la page modifiable (guide, races, magies, classes, métiers) : le mode modification du site de dev s'y propose (components/edition/Edition.astro). */
   edition?: string;
   /** La page de maintenance (pages/maintenance.astro) : menus grisés et inertes, et pas de renvoi vers elle-même. */
@@ -49,7 +53,7 @@ interface Props {
   /** Les ancres propres à la page (R321 (2) : les sections d'une page de magie), sous l'entrée de la page `page` dans le menu latéral (les familles d'armes de /ressources/armes/ : `page: 'armes'`) : { page (son id), entrees: [{ ancre: '#id', libelle }] }. */
   ancres?: { page: string; entrees: { ancre: string; libelle: string; famille?: object }[] };
 }
-const { title, description = 'Wiki et outils pour le JDR Maverick', edition, maintenance = false, sansMenu = false, entree, affichee, couleurPropre = false, ancres } = Astro.props;
+const { title, description = '', canonique, edition, maintenance = false, sansMenu = false, entree, affichee, couleurPropre = false, ancres } = Astro.props;
 // Version portable (tools/build-artifact.mjs, INLINE_CSS=1) : pas de service, donc pas de mode modification.
 const portable = process.env.INLINE_CSS === '1';
 
@@ -77,6 +81,12 @@ const balise = !portable && !maintenance && process.env.SITE_METRIQUES_PAGES !==
 // La page mesurée : son chemin construit (jamais l'adresse de la barre, ses paramètres ni ce qu'une adresse inconnue fait servir à la page 404) :
 // autant de pages que le site en construit, pas plus.
 const pageMesuree = Astro.url.pathname;
+// Référencement (R475, lib/referencement.mjs) : titre, adresse canonique absolue et Open Graph ; noindex hors de la production et sur les pages exclues. La page 404,
+// servie à toute adresse inconnue, n'a pas de canonique ; la version portable, sans adresse publique, n'a ni canonique ni Open Graph.
+const chemin = Astro.url.pathname.slice(base.length).replace(/^\//, '');
+const titre = titreDOnglet(title, chemin);
+const introuvable = /^404(\/|\.html|$)/.test(chemin);
+const adresse = portable || introuvable ? null : new URL(canonique ?? Astro.url.pathname, adressePublique(process.env)).href;
 // La couleur principale d'une page vers laquelle mène un mot-clé coloré (réponse Q5 du propriétaire, migration 0098) : sur <main>, pour une page qui
 // n'a pas de gabarit coloré (`couleurPropre`) ; aucune au départ (les mots-clés colorés mènent aux pages des magies, classes, races et du guide).
 const couleurDeLaPage = couleurPropre || maintenance ? null : classeDeLaPageDuSite(Astro.url.pathname, null, { base });
@@ -92,6 +102,18 @@ const adressesRenommees = jsonDesAdressesRenommees();
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
     <meta name="description" content={description} />
+    {!estIndexable(process.env, chemin) && <meta name="robots" content="noindex, follow" />}
+    {adresse && (
+      <Fragment>
+        <link rel="canonical" href={adresse} />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content={NOM_DU_SITE} />
+        <meta property="og:title" content={titre} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={adresse} />
+        <meta property="og:image" content={new URL(url('logo.webp'), adressePublique(process.env)).href} />
+      </Fragment>
+    )}
     <link rel="icon" type="image/png" sizes="32x32" href={url('favicon.png')} />
     <link rel="apple-touch-icon" href={url('apple-touch-icon.png')} />
     {/* les couleurs des attributs (santé, barrière, chakra, corruption ; la 4ᵉ barre de la fiche prend la classe de sa magie) : la règle du site, lib/attributs-couleurs.mjs, lue par la fiche et le bestiaire */}
@@ -104,7 +126,7 @@ const adressesRenommees = jsonDesAdressesRenommees();
     {/* les classes des mots-clés colorés (migration 0098 : une couleur écrite, ou une famille d'une zone de la palette) : leurs balises, leurs bulles et
         la page vers laquelle ils mènent (lib/couleur-de-la-page.mjs) ; le site de dev la réécrit quand le glossaire change (mots-cles-vivants.mjs) */}
     <style is:inline data-couleurs-mots-cles set:html={cssDesMotsClesDuSite()}></style>
-    <title>{site.test ? '[TEST] ' : ''}{title === 'Accueil' ? 'Maverick Center' : `${title} — Maverick Center`}</title>
+    <title>{site.test ? '[TEST] ' : ''}{titre}</title>
     {/* ce qu'une page ajoute à son en-tête (la fiche : sa politique de Referer, pour la connexion à Google) */}
     <slot name="tete" />
     {/* les segments d'adresse renommés { id: segment } (R316), lus par les scripts du navigateur (#adresses-renommees) ; rien tant qu'aucune page n'est renommée */}

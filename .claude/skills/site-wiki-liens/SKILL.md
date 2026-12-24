@@ -1,7 +1,7 @@
 ---
 name: site-wiki-liens
-description: "Pages du wiki fabriquées depuis la base (client/src/content/wiki), index et résolution des [[liens]] des pages d'exemple (wikilinks.mjs, wiki.ts), adresses /<type>/<slug>/ et renvois de la page 404, HIDE_EXAMPLES, Markdown d'Astro 7, maillage. À charger avant de lire, modifier ou relire ces fichiers."
-paths: ["client/astro.config.mjs", "client/src/content.config.ts", "client/src/lib/wikilinks.mjs", "client/src/lib/wikilinks-resolution.mjs", "client/src/lib/wiki.ts", "client/src/lib/types.mjs", "client/src/lib/autolink.mjs", "client/src/pages/?type?/**", "client/src/pages/pages.astro", "client/src/pages/404.astro", "client/scripts/db-export-pages.mjs", "client/scripts/autolink*", "client/test/wikilinks.test.mjs", "client/test/autolink.test.mjs", "client/test/site-html.test.mjs"]
+description: "Pages du wiki fabriquées depuis la base (client/src/content/wiki), index et résolution des [[liens]] des pages d'exemple (wikilinks.mjs, wiki.ts), adresses /<type>/<slug>/ et renvois de la page 404, référencement (titres, canonique, noindex, sitemap), HIDE_EXAMPLES, Markdown d'Astro 7, maillage. À charger avant de lire, modifier ou relire ces fichiers."
+paths: ["client/astro.config.mjs", "client/src/content.config.ts", "client/src/lib/wikilinks.mjs", "client/src/lib/wikilinks-resolution.mjs", "client/src/lib/wiki.ts", "client/src/lib/types.mjs", "client/src/lib/autolink.mjs", "client/src/pages/?type?/**", "client/src/pages/pages.astro", "client/src/pages/404.astro", "client/scripts/db-export-pages.mjs", "client/scripts/autolink*", "client/test/wikilinks.test.mjs", "client/test/autolink.test.mjs", "client/test/site-html.test.mjs", "client/src/lib/referencement.mjs", "client/test/referencement.test.mjs"]
 user-invocable: false
 ---
 # Pages du wiki et liens
@@ -41,6 +41,15 @@ user-invocable: false
 - Une ancienne adresse `/wiki/…` est renvoyée vers la nouvelle par la page 404 (`legacyWikiRedirect`, `lib/nav.mjs`, testé dans `test/nav.test.mjs`).
 - Une page `guide/…` est à l'adresse que lui donne `lib/livres.mjs` (skill `zone-guide`), jamais sous `/guide/` : `/regles/<slug>/` pour une page des onglets des Règles, **sans le plan** (`adresseDuGuide`), car la chaîne de l'édition du navigateur, qui ne reçoit pas le plan de la base, la calcule aussi. Ses anciennes adresses (`/guide/…`, `/regles/avancees/…`, `/decouvrir/<étape>/`) sont renvoyées par la page 404 d'après des listes figées (`PAGES_ECLATEES_DU_GUIDE`, `ADRESSES_DU_PLAN_PRECEDENT`, `PAGES_ABSORBEES`) et, pour une page renommée, d'après `page_ancienne_adresse` (R316) : renvois calculés au build (`lib/metiers.mjs#renvoisDuGuide`), passés au script par `data-renvois` (`nav.mjs` n'importe pas le plan). `lib/wiki.ts` installe le plan de la base dès son chargement (`installerLePlan`).
 - Une page éclatée en plusieurs (l'ancienne `/ressources/equipement/`, `/ressources/pieces-elementaires/`) mène à la page de son ancre ou de sa requête : `data-eclatees` (`RENVOIS_DES_PAGES_ECLATEES`), `adresseDeRenvoi`. Un lien Markdown écrit vers elle est redirigé au rendu (`lib/guide-rendu.ts`, adresse écrite gardée en `data-lien-ecrit`). Les `[[liens]]` du wiki vers `ressources/pieces-elementaires` mènent tous à `ressources/armes/#pieces-elementaires` (« Garder Armes pour tous » ; `lib/metiers.mjs#adresseDePage`) ; les anciennes ancres de section de `/ressources/pieces-elementaires/#…`, elles, vont à la page de leur section (armure et vêtement à Armures, le reste à Armes). Règles : skill `zone-equipement`.
+
+## Référencement (R475)
+
+- Seule une construction `SITE_MODE=prod` (hors version portable) est indexable et écrit `sitemap.xml`.
+- Les pages hors des moteurs sont listées dans `lib/referencement.mjs` (`EXCLUES`) : une nouvelle page outil ou privée s'y ajoute.
+- Titre d'onglet : « … — Maverick JDR », précédé du type « , race », « , classe » ou « , règles » qui distingue les homonymes (jamais entre parenthèses : R232 (4)) (`titreDOnglet`).
+- Canonique d'une autre page : la prop `canonique` de `layouts/Base.astro`, jamais un second `<link>` par le slot `tete`.
+- Pas de description par défaut : vide, elle est reprise du texte du `<main>` après le build.
+- Tests `referencement`, `site-html`.
 
 ## Maillage automatique
 

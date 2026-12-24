@@ -477,3 +477,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R473 | Le +5 % de critique de l'Offensif compte sur tous les… |
 | R474 | Onglet « Notes » de la fiche (2026-12-24). Les notes e… |
 | R475 | Contrôle des règles en ligne au-dessus du bandeau, et… |
+| R476 | La production est ouverte au référencement par les mot… |
