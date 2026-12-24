@@ -332,7 +332,7 @@ test('R184, R319 (5) : les onglets des Règles (Fiche de personnage aux Personna
 test('accueil : texte de bienvenue et cercle des quinze écus (à la place du défilement des images de la galerie)', options, () => {
   const html = lire('index.html');
   const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
-  assert.match(main, /<h1 id="titre-accueil">Bienvenue sur Maverick Center<\/h1>/);
+  assert.match(main, /<h1 id="titre-accueil">Bienvenue sur Maverick JDR<\/h1>/);
   // la phrase de la première visite ne dit que la navigation (plus de livre : « Découvrir », la rubrique)
   // (plus de « Rejoindre une partie », effacée le 2026-11-05 ; réponse du propriétaire : « Phrase raccourcie (Recommandé) »)
   assert.match(main, /<p>Première visite \? Commencez par Découvrir : le jeu, son univers et la création d’un personnage\.<\/p>/);
