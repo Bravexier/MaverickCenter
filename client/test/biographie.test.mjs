@@ -92,3 +92,13 @@ test('R449 : retirer une image ôte sa référence, le reste du texte ne change 
   assert.equal(sansImage(texte, 'aaaaaaaaaaaaaaaa'), texte);
   assert.equal(sansImage(image(A), A), null);
 });
+
+test('limites : un texte trop long est refusé sans être analysé (il bloquerait le service)', () => {
+  const debut = performance.now();
+  for (const motif of ['[', '![']) {
+    const { problemes, references } = controlerBiographie(`a${motif.repeat(100_000)}`);
+    assert.equal(problemes.length, 1);
+    assert.deepEqual(references, []);
+  }
+  assert.ok(performance.now() - debut < 2000);
+});

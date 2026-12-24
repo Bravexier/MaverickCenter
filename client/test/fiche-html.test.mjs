@@ -57,7 +57,7 @@ test('/fiche/ en bandeau et cinq onglets (refonte visuelle du 2026-12-05, ordre 
   const fiche = html.slice(html.indexOf('<div class="fiche" id="fiche"'));
   const jetons = [...fiche.matchAll(/<(?:section|div) class="[^"]*" id="(zone|etape)-([a-z-]+)"/g)].map((m) => (m[1] === 'zone' ? `[${m[2]}]` : m[2]));
   assert.deepEqual(jetons, ['[bandeau]', 'attributs',
-    '[identite]', 'portrait', 'identite', 'race',
+    '[identite]', 'portrait', 'identite', 'race', 'biographie',
     '[jeu]', 'caracteristiques', 'jeu-onglets', 'armes', 'sorts', 'actions', 'passifs', 'ceinture', 'posture',
     '[equipement]', 'armure', 'bouclier', 'resistances', 'accessoires', 'bourse', 'inventaire', 'preparer',
     '[progression]', 'progression', 'choix', 'entrainement', 'jeu',

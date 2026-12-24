@@ -235,7 +235,8 @@ export function controlerBiographie(texte, { images = null } = {}) {
   if (source === null) return { problemes: [], references: [] };
   const problemes = [];
   const longueur = longueurDeBiographie(source);
-  if (longueur > BIOGRAPHIE_MAX) problemes.push(`${longueur} caractères, au plus ${BIOGRAPHIE_MAX}`);
+  // Trop long : rien d'autre n'est lu (l'analyse des lignes coûte le carré de leur longueur, le service serait bloqué).
+  if (longueur > BIOGRAPHIE_MAX) return { problemes: [`${longueur} caractères, au plus ${BIOGRAPHIE_MAX}`], references: [] };
   const { problemes: deForme } = lireBiographie(source);
   problemes.push(...deForme);
   const references = referencesDesImages(source);

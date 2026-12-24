@@ -278,7 +278,7 @@ export function supprimerFiche(db, id, version, appelant = SANS_SESSION) {
       throw new ErreurFiche(409, 'Cette fiche a été modifiée entre-temps : rechargez-la avant de la supprimer.', { personnage: avant });
     }
     retenirLImageDuSite(db, id);
-    retenirLesImagesDeBiographie(db, id); // un prétiré : ses images reste « du site » sur les copies (R447)
+    retenirLesImagesDeBiographie(db, id); // un prétiré : ses images restent « du site » sur les copies (R447)
     db.prepare('DELETE FROM personnage WHERE id = ?').run(id);
     db.exec('COMMIT');
   } catch (e) {
