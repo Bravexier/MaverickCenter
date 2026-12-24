@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 473 décisions, de R1 à R477, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 474 décisions, de R1 à R480, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -479,3 +479,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R475 | Contrôle des règles en ligne au-dessus du bandeau, et… |
 | R476 | La production est ouverte au référencement par les mot… |
 | R477 | Nom affiché du site (2026-12-24). L'accueil et le rest… |
+| R480 | Pas d'image par défaut dans la galerie (2026-12-25). C… |

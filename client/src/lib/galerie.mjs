@@ -25,6 +25,12 @@ export const LOGO = {
   tag: { genre: 'artiste', nom: 'Jonathan Noyau', proprietaire: null, liens: ['https://www.legrog.org/biographies/jonathan-noyau'] },
 };
 
+/**
+ * Les empreintes (lib/portrait.mjs) du logo enregistré comme portrait : l'image par défaut d'une fiche, pas une image à montrer (R480). Celle-ci est le logo
+ * du classeur V15.2.2 d'origine (3021 × 3038), que l'import réduit à 772 × 777.
+ */
+export const EMPREINTES_DU_LOGO = new Set(['4c758cabc36cd272']);
+
 /** Le tag des écus des magies. L'adresse du compte vient du service, jamais du code. */
 export const TAG_DES_ECUS = { genre: 'ia', nom: 'Claude', proprietaire: 'Bravexier', liens: [] };
 export const TEXTE_DU_LIEN_DES_ECUS = 'Compte Discord de Bravexier';
