@@ -4,9 +4,9 @@
 //
 // Ligne à ligne : le tag (titre, genre, nom, propriétaire, liens) et la modération (suppression, retrait, flou) ont chacun leur date, le plus récent l'emporte en entier.
 // Une suppression totale perd devant un premier dépôt plus récent, fait sur l'autre site sans la connaître.
-// Une suppression totale passe ensuite aux portraits des fiches de l'arrivée (C2, 9). Le bestiaire n'est jamais écrit : c'est du contenu, il passe par le paquet.
+// Une suppression totale passe ensuite aux portraits et aux biographies des fiches de l'arrivée (C2, 9). Le bestiaire n'est jamais écrit : c'est du contenu, il passe par le paquet.
 import { empreinte as empreinteDuPortrait } from '../src/lib/portrait.mjs';
-import { estDuSite, retirerDesFiches } from '../serveur/galerie-tags.mjs';
+import { aLesImagesDeBiographie, estDuSite, retirerDesFiches } from '../serveur/galerie-tags.mjs';
 
 const TABLES = ['galerie_image', 'galerie_lien', 'galerie_fichier'];
 /** Les deux groupes de colonnes, chacun daté. L'ordre des champs compte : il départage deux dates égales, le même dans les deux sens. */
@@ -24,21 +24,27 @@ const cleDuGroupe = (l, groupe) => `${l[groupe.date] ?? ''} ${JSON.stringify([..
 /** Le rang d'un dépôt : la date, puis l'identifiant Discord comparé comme un nombre ; « ~ » (inconnu) passe après les chiffres. */
 const cleDuDepot = (l) => `${l.mise_en_ligne_le ?? '~'} ${l.discord ? l.discord.padStart(25, '0') : '~'}`;
 
-/** La suppression totale, pour toute trace de l'arrivée, même déjà connue : si un premier passage a échoué, la copie des fiches a pu remettre un portrait supprimé. */
+/** La suppression totale, pour toute trace de l'arrivée, même déjà connue : si un premier passage a échoué, la copie des fiches a pu remettre une image supprimée. */
 function appliquerLesTraces(db, maintenant) {
   const traces = db.prepare("SELECT source, personnage_id, empreinte FROM galerie_image WHERE supprimee_le IS NOT NULL AND source IN ('portrait', 'fiche') ORDER BY id").all();
   if (!traces.length) return 0;
-  // les empreintes des portraits en place, lues une fois : chaque trace ne relit pas toutes les images
+  // les empreintes des images en place, portraits et biographies, lues une fois : chaque trace ne relit pas toutes les images
   const enPlace = new Set();
   for (const l of db.prepare("SELECT pp.image FROM personnage_portrait pp JOIN personnage p ON p.id = pp.personnage_id WHERE p.nature <> 'detachee'").iterate()) enPlace.add(empreinteDuPortrait(l.image));
+  const biographies = aLesImagesDeBiographie(db); // une production d'avant la migration 0196 n'en a pas
+  if (biographies) {
+    for (const l of db.prepare("SELECT b.empreinte FROM personnage_biographie_image b JOIN personnage p ON p.id = b.personnage_id WHERE p.nature <> 'detachee'").iterate()) enPlace.add(l.empreinte);
+  }
   const portraitDe = db.prepare('SELECT image FROM personnage_portrait WHERE personnage_id = ?');
+  const imageDe = biographies ? db.prepare('SELECT image FROM personnage_biographie_image WHERE personnage_id = ? AND empreinte = ?') : null;
   let retires = 0;
   for (const { source, personnage_id, empreinte } of traces) {
     if (!enPlace.has(empreinte)) continue;
     if (source === 'fiche') {
-      const image = portraitDe.get(personnage_id)?.image;
+      const portrait = portraitDe.get(personnage_id)?.image;
+      const image = portrait && empreinteDuPortrait(portrait) === empreinte ? portrait : imageDe?.get(personnage_id, empreinte)?.image;
       // une image « du site » a sa ligne portrait:<empreinte> : celle de la fiche dort
-      if (!image || empreinteDuPortrait(image) !== empreinte || estDuSite(db, image)) continue;
+      if (!image || estDuSite(db, image)) continue;
     }
     retires += retirerDesFiches(db, { source, personnage_id, empreinte }, { maintenant });
   }

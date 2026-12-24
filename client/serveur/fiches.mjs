@@ -18,7 +18,7 @@ import { cadrageDe, dimensionsDuPortrait, empreinte, estUnPortrait, octetsDuPort
 import { clesRompues } from './base-vivante.mjs';
 import { noterLesRetraits, nouveauxRetraitsDeFiches, retirerLesArmuresHorsRegle } from './fiches-retraits.mjs';
 import { poidsPortableDeLaBase } from '../src/lib/poids-portable-db.mjs';
-import { aLaGalerie, ecrireLeTag, lireLaLigne, moderer, noterLeDepot, peutChangerLeTag, placeDuPortrait, retenirLImageDuSite, tagDe, tagDuPortrait } from './galerie-tags.mjs';
+import { aLaGalerie, ecrireLeTag, lireLaLigne, moderer, noterLeDepot, peutChangerLeTag, placeDeLImage, placeDuPortrait, retenirLImageDuSite, retenirLesImagesDeBiographie, tagDe, tagDuPortrait } from './galerie-tags.mjs';
 import { instant } from './instant.mjs';
 import { ErreurHttp, empreinteCourte } from './partage.mjs';
 
@@ -277,7 +277,8 @@ export function supprimerFiche(db, id, version, appelant = SANS_SESSION) {
     if (version !== avant[CHAMP_VERSION]) {
       throw new ErreurFiche(409, 'Cette fiche a été modifiée entre-temps : rechargez-la avant de la supprimer.', { personnage: avant });
     }
-    retenirLImageDuSite(db, id); // un prétiré : son image reste « du site » sur les copies (R447)
+    retenirLImageDuSite(db, id);
+    retenirLesImagesDeBiographie(db, id); // un prétiré : ses images reste « du site » sur les copies (R447)
     db.prepare('DELETE FROM personnage WHERE id = ?').run(id);
     db.exec('COMMIT');
   } catch (e) {
@@ -304,7 +305,8 @@ export function transfererFiche(db, id, utilisateurId) {
     if (!f) throw new ErreurFiche(404, 'Fiche introuvable.');
     const compte = db.prepare('SELECT niveau FROM utilisateur WHERE id = ?').get(utilisateurId);
     if (!compte) throw new ErreurFiche(400, 'Ce compte n’existe pas.');
-    retenirLImageDuSite(db, id); // avant de quitter les prétirés, sinon son image deviendrait celle d'un joueur
+    retenirLImageDuSite(db, id);
+    retenirLesImagesDeBiographie(db, id); // avant de quitter les prétirés, sinon ses images deviendraient celles d'un joueur
     if (f.nature === 'detachee') {
       if (!NIVEAUX_QUI_COPIENT.includes(compte.niveau)) throw new ErreurFiche(400, MESSAGE_RANGER_A_UN_JOUEUR);
       db.prepare("UPDATE personnage SET nature = 'joueur', proprietaire_id = ?, visibilite = 'privee' WHERE id = ?").run(utilisateurId, id);
@@ -633,15 +635,25 @@ export function portraitDeFiche(db, id, appelant = SANS_SESSION) {
  * Erreurs : ErreurFiche (400 image refusée, 403, 404, 409 trop d'images, 503 base sans la table).
  * @returns {{ empreinte: string, nouvelle: boolean }}
  */
-export function deposerImageDeBiographie(db, id, image, appelant = SANS_SESSION) {
+export function deposerImageDeBiographie(db, id, image, appelant = SANS_SESSION, { tag: recu = null, maintenant = new Date() } = {}) {
   db.exec('BEGIN IMMEDIATE');
   try {
     ficheAEcrire(db, id, appelant);
-    if (!aLaTable(db, 'personnage_biographie_image')) throw new ErreurFiche(503, 'Les images de biographie ne sont pas disponibles pour le moment.');
+    if (!aLaTable(db, 'personnage_biographie_image') || !aLaGalerie(db)) throw new ErreurFiche(503, 'Les images de biographie ne sont pas disponibles pour le moment.');
     const refus = refusDeLImage(image);
     if (refus) throw new ErreurFiche(400, `L’image n’a pas été enregistrée : ${refus}.`, { problemes: [refus] });
+    const { tag, problemes } = recu === null ? { tag: null, problemes: [] } : verifierLeTag(recu);
+    // R446 : une image neuve sur cette fiche dit qui l'a faite ; la redéposer ne le redemande pas
+    if (!problemes.length && !tag && !lireLImage(db, id, empreinte(image))) problemes.push('Dites qui a fait cette image : un artiste ou une IA.');
+    if (problemes.length) throw new ErreurFiche(400, `L’image n’a pas été enregistrée : ${problemes.join(' ; ')}`, { problemes });
     const rangee = rangerLImage(db, id, image);
     if (rangee.refus) throw new ErreurFiche(409, `L’image n’a pas été enregistrée : ${rangee.refus}.`, { problemes: [rangee.refus] });
+    if (rangee.nouvelle) noterLImageDeposee(db, id, image, tag, appelant, maintenant);
+    else if (tag) {
+      // un redépôt ne remplace jamais un tag écrit (corrigé depuis dans la galerie) ; il n'écrit que celui qui manque
+      const { place, ligne, peut } = imageEnPlace(db, id, image, appelant);
+      if (peut && !ligne?.tag && !memeTag(tag, tagDe(db, place, ligne))) ecrireLeTag(db, place, { tag }, { maintenant });
+    }
     db.exec('COMMIT');
     return rangee;
   } catch (e) {
@@ -845,6 +857,30 @@ function verifierForme(db, entree, problemes) {
 /** Le refus d'un tag changé sur une image inchangée par qui ne le peut pas (R448). */
 const TAG_D_UN_AUTRE = 'Seuls un Créateur et la personne qui a mis cette image en ligne changent son tag.';
 
+/** La place de l'image `image` posée sur la fiche `id`, sa ligne, et si `appelant` peut en changer le tag. */
+function imageEnPlace(db, id, image, appelant) {
+  const { nature, proprietaire_id: joueur } = db.prepare('SELECT nature, proprietaire_id FROM personnage WHERE id = ?').get(id);
+  const place = placeDeLImage(db, id, image, nature);
+  const ligne = lireLaLigne(db, place);
+  const peut = peutChangerLeTag({ ligne, joueurId: place.source === 'fiche' ? joueur : null }, appelant);
+  return { nature, place, ligne, peut };
+}
+
+/** Une image neuve sur la fiche `id`, portrait ou biographie (R447) : le dépôt est noté dans la galerie, avec le tag reçu. */
+function noterLImageDeposee(db, id, image, tag, appelant, maintenant) {
+  const { nature, place, ligne, peut } = imageEnPlace(db, id, image, appelant);
+  // une image du site sur la fiche d'un joueur n'est pas à lui : aucun dépôt ne s'y note (ni ligne, ni date : le bestiaire ne retient rien, et qui la
+  // met en ligne ensuite reste à noter) ; supprimée auparavant, elle revient (C2, 8)
+  if (place.source === 'portrait' && nature !== 'pretire') {
+    if (ligne?.supprimee_le) moderer(db, place, { supprimee: false }, { maintenant });
+    return;
+  }
+  // le tag montré, renvoyé tel quel, ne s'écrit pas (C2, 6) ; un tag déjà écrit ne se remplace que par qui le peut (la clé de dépôt, qui crée des
+  // prétirés, ne modifie pas : R456)
+  const garde = !tag || (ligne?.tag && !peut) || memeTag(tag, tagDe(db, place, ligne));
+  noterLeDepot(db, place, garde ? {} : { tag }, { auteur: appelant.utilisateur, maintenant });
+}
+
 /**
  * Le tag du portrait enregistré (R447), après ecrireLePortrait et dans sa transaction ; il n'entre pas dans la fiche, donc pas dans sa `version`. Image
  * neuve : le dépôt est noté. La même image : seul un tag différent de celui montré s'écrit (sinon le tag par défaut se figerait), et seulement de qui le peut.
@@ -853,24 +889,11 @@ function ecrireLeTagDuPortrait(db, id, imageDAvant, tag, appelant, maintenant) {
   const image = db.prepare('SELECT image FROM personnage_portrait WHERE personnage_id = ?').get(id)?.image ?? null;
   const neuve = image !== imageDAvant;
   if (!image || (!neuve && !tag)) return; // rien à chercher : un enregistrement ordinaire n'écrit rien de plus
-  const place = placeDuPortrait(db, id);
-  if (!place) return;
-  const ligne = lireLaLigne(db, place);
-  const { nature, proprietaire_id: joueur } = db.prepare('SELECT nature, proprietaire_id FROM personnage WHERE id = ?').get(id);
-  const peut = peutChangerLeTag({ ligne, joueurId: place.source === 'fiche' ? joueur : null }, appelant);
   if (neuve) {
-    // une image du site sur la fiche d'un joueur n'est pas à lui : aucun dépôt ne s'y note (ni ligne, ni date : le bestiaire ne retient rien, et qui la
-    // met en ligne ensuite reste à noter) ; supprimée auparavant, elle revient (C2, 8)
-    if (place.source === 'portrait' && nature !== 'pretire') {
-      if (ligne?.supprimee_le) moderer(db, place, { supprimee: false }, { maintenant });
-      return;
-    }
-    // le tag montré, renvoyé tel quel, ne s'écrit pas (C2, 6) ; un tag déjà écrit ne se remplace que par qui le peut (la clé de dépôt, qui crée des
-    // prétirés, ne modifie pas : R456)
-    const garde = !tag || (ligne?.tag && !peut) || memeTag(tag, tagDe(db, place, ligne));
-    noterLeDepot(db, place, garde ? {} : { tag }, { auteur: appelant.utilisateur, maintenant });
+    noterLImageDeposee(db, id, image, tag, appelant, maintenant);
     return;
   }
+  const { place, ligne, peut } = imageEnPlace(db, id, image, appelant);
   if (memeTag(tag, tagDe(db, place, ligne))) return;
   if (!peut) throw new ErreurFiche(403, TAG_D_UN_AUTRE);
   ecrireLeTag(db, place, { tag }, { maintenant });

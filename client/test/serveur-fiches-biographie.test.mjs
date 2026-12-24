@@ -56,7 +56,7 @@ function monde(t) {
     return r.corps;
   };
   const modifier = (fiche, champs, de = 'a') => appel('PUT', `${ADRESSE}${fiche.id}/`, { de, corps: { version: fiche.version, ...champs } });
-  const deposer = (id, image, de = 'a') => appel('PUT', `${ADRESSE}${id}/biographie/`, { de, corps: { image } });
+  const deposer = (id, image, de = 'a', tag = { genre: 'ia' }) => appel('PUT', `${ADRESSE}${id}/biographie/`, { de, corps: { image, tag } });
   const voir = (id, image, de = 'a') => appel('GET', `${ADRESSE}${id}/biographie/${empreinte(image)}/`, { de });
   const images = (id) => lignes(db, 'SELECT empreinte FROM personnage_biographie_image WHERE personnage_id = ? ORDER BY empreinte', id).map((l) => l.empreinte);
   return { db, appel, creer, modifier, deposer, voir, images, dossier };

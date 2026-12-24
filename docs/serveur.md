@@ -339,7 +339,7 @@ Quatrième PR du lot 7. Le circuit **ne change pas** : la base du site de dev es
 | `PUT /api/personnages/<id>/` | Modifie → même corps. Un prétiré : une session Créateur (R355). Une fiche de joueur : son seul propriétaire, le joueur qui l'a créée (R351 : un Créateur non plus), sinon `403` (`404` si elle n'est pas vue) ; **sur le site de dev, la porte laisse passer une session Joueur, MJ ou Créateur** (classe `sa_fiche`, R430 : le propriétaire modifie ses fiches, au risque de les voir remplacées par la synchro de R405). Une fiche détachée : personne (`403`, R313 (2)). Ni `nature`, ni `proprietaire_id`, ni `visibilite` ne changent par un PUT. La réponse, comme celle du `GET`, porte aussi `peut_ranger` (R431) |
 | `DELETE /api/personnages/<id>/` | Supprime, corps `{ "version": … }` (celle de la fiche lue) → `{ supprime }` ; `409` si elle a changé entre-temps ; mêmes droits qu'un PUT |
 | `GET /api/personnages/<id>/portrait/` | L'image du portrait, telle quelle (pas du JSON : `Content-Type` de l'image, WebP, JPEG ou PNG), pour la liste des personnages qui n'en reçoit que l'empreinte ; `ETag` = l'empreinte, `304` si le navigateur l'a déjà (`If-None-Match`) ; `404` sans fiche, sans portrait, ou fiche de joueur non vue |
-| `PUT /api/personnages/<id>/biographie/` | R476 : corps `{ "image": "data:image/…;base64,…" }` → `201 { empreinte }` (`200` si cette image y est déjà) : dépose une image de la biographie ; mêmes droits et même porte que `PUT` de la fiche (classe `sa_fiche`) ; `400` type, poids ou octets refusés ; `409` 8 images déjà déposées ; ne change pas la `version` |
+| `PUT /api/personnages/<id>/biographie/` | R476 : corps `{ "image": "data:image/…;base64,…", "tag": { genre, nom?, proprietaire?, liens? } }` (`tag` obligatoire pour une image neuve sur la fiche, R446) → `201 { empreinte }` (`200` si cette image y est déjà) : dépose une image de la biographie ; mêmes droits et même porte que `PUT` de la fiche (classe `sa_fiche`) ; `400` type, poids, octets ou tag refusés ; `409` 8 images déjà déposées ; ne change pas la `version` |
 | `GET /api/personnages/<id>/biographie/<empreinte>/` | L'image, telle quelle (`Content-Type` de l'image), `ETag` = l'empreinte, `304` ; `404` sans image ou fiche de joueur non vue |
 | `PUT /api/personnages/<id>/proprietaire/` | Corps `{ "utilisateur_id": "<compte>" }` → `{ id, nature: "joueur", proprietaire: { id, nom_affichage }, visibilite }` : range un prétiré au compte, sa visibilité ne change pas (R318), **ou une fiche détachée** (R431) : elle redevient une fiche de joueur de ce compte, qui doit être de niveau Joueur, MJ ou Créateur (`400` pour un Observateur), en visibilité `privee`. **Session de niveau Créateur seulement** (`403` sinon, sur les deux sites, classe `ecriture`) ; **un prétiré ou une fiche détachée seulement** : la fiche d'un joueur ne change pas de main (`403`, R351) ; `400` compte inconnu ou absent, `404` fiche inconnue |
 | `POST /api/personnages/<id>/copie/` | « Copier le prétiré » (R320). Corps JSON sans contenu utile (`Content-Type: application/json` exigé comme toute écriture) → `201 { id, nature: "joueur", proprietaire: { id, nom_affichage }, visibilite: "privee", copie_de }`, `Location` : copie complète du prétiré (ligne `personnage` avec portrait et cadrage, et toutes les parties de la fiche) sous un nouvel identifiant, en fiche de joueur **privée** du compte de la session, le nom restant celui du prétiré ; une seule transaction, le prétiré ne change pas. La page l'ouvre par `/fiche/?id=<id>`. **Session de niveau Joueur, MJ ou Créateur** (`403` sinon : sans session, clé de lecture comprise, ou Observateur) ; `404` fiche absente ou fiche de joueur non vue ; `400` si la fiche n'est pas un prétiré. Sur le site de dev, la porte la classe `copie` (R360 : une session MJ au moins, jamais une clé ; un Joueur reçoit `403 { acces: "niveau", niveau_requis: "mj" }`) ; en production, sans porte, le service décide seul |
@@ -376,7 +376,9 @@ précédente reste (`null` à la création), le reste de la fiche s'enregistre, 
 (`personnage_biographie_image`, data URL WebP, JPEG ou PNG de 300 000 caractères au plus, `empreinte` calculée par le service) : elles se déposent une
 par une (`PUT …/biographie/`) ; **après tout enregistrement de la fiche, seules restent celles que le texte en base cite** (avec ou sans `biographie` dans
 l'envoi, même refusée) ; au plus 8 déposées à la fois (`409`). La page dépose donc ses images juste avant d'enregistrer le texte (le dépôt est
-idempotent) ; une fiche pas encore créée se crée d'abord sans `biographie`, puis : dépôts, puis `PUT`. Droits de la fiche en lecture et en écriture ; la
+idempotent) ; **elle ne dépose que les images choisies et pas encore enregistrées**, sans quoi elle remettrait une image supprimée de la galerie entre-temps.
+**Galerie** (R447) : le dépôt y note l’image comme un portrait neuf (mêmes places, mêmes droits sur le tag) ; au redépôt, `tag` est facultatif et ne remplace
+jamais un tag écrit. Une fiche pas encore créée se crée d'abord sans `biographie`, puis : dépôts, puis `PUT`. Droits de la fiche en lecture et en écriture ; la
 copie d'un prétiré emporte texte et images. Une base d'avant la 0196 (vivante ou production synchronisée) donne son dieu à `personnage_dieu`
 (`base-vivante.mjs`, `scripts/synchro-fiches-lib.mjs`).
 `specialisations_magie` (`[{ magie_id, specialisation_id }]`, décision R236, migration 0118) : la spécialisation magique choisie pour chaque magie de la fiche ; une
@@ -498,7 +500,7 @@ n'est pas un champ inconnu : elle est ignorée (fichier exporté avant).
   suit la même garde.
 
 **Galerie des images** (R445 à R457 ; `serveur/galerie.mjs`, `serveur/galerie-tags.mjs`, tables `galerie_image`, `galerie_lien`, `galerie_fichier`, seule à porter des
-BLOB) : la liste part des images présentes (fiches que la session voit, bestiaire, logo, écus, illustrations), puis cherche leur ligne ; une ligne dont l'image n'est plus en
+BLOB) : la liste part des images présentes (portraits et images de biographie des fiches que la session voit, bestiaire, logo, écus, illustrations), puis cherche leur ligne ; une ligne dont l'image n'est plus en
 place dort, et une image sans ligne a un tag calculé. Chaque droit se vérifie dans le service (la production n'a ni porte ni clé) : voir une image = lire le site, ou voir une
 fiche qui la porte (R451) ; ajouter, flouter, retirer, remettre, supprimer, poser au bestiaire = session Créateur (la clé de dépôt ajoute seulement, R456) ; changer un tag = Créateur, personne qui a
 mis l'image en ligne, ou joueur de la fiche (R448), jamais une clé. Sans les tables : `503`. Une image servie n'est notée ni en mémoire ni sur la sortie du journal (une page en
@@ -506,6 +508,11 @@ demande une centaine), et les métriques masquent les adresses `/api/galerie/<id
 **Une image, une carte** (R457) : une illustration que des monstres portent (les mêmes octets, `contenu` dans `imagesDuBestiaire`) garde sa carte et son tag, qui valent aussi au
 bestiaire (`galerie-tags.mjs#placeDuBestiaire`) ; `monstres` dit leurs noms. Elle se retire alors de la galerie sans quitter ses monstres (migration 0195), ou se supprime
 partout, sur le site de dev seulement.
+
+**Images de biographie** (R447, R476) : elles prennent les mêmes places que les portraits (`fiche:<fiche>:<E>`, ou `portrait:<E>` pour un prétiré ou une image du site) :
+la même image en portrait et en biographie ne fait qu’une carte et qu’un tag, et une fiche ne compte qu’une fois. Une image de biographie de prétiré la
+rend « du site » ; sa ligne est retenue avant que le prétiré la perde (purge, suppression, rangement à un compte). La suppression totale (R449) retire la ligne
+image **et** sa citation du texte, dans la même transaction, et date la fiche.
 
 **Portraits des fiches** (R447) : `GET`, `POST` et `PUT /api/personnages/…` (et le corps du `409`) rendent `portrait_tag` (`{ genre, nom, proprietaire, liens, modifiable }`,
 `null` sans portrait) à côté de la fiche, jamais dedans : sa forme et sa `version` ne changent pas. Le corps d'un `POST` ou d'un `PUT` peut le porter à la racine ; absent avec
@@ -1759,7 +1766,7 @@ production vers le site de dev** ; une suppression totale faite sur le dev vide 
   chacun par sa date, le plus récent l'emporte en entier. Une suppression totale perd devant un premier dépôt plus récent fait sur l'autre site sans la connaître (flou et retrait restent).
 - **Premier dépôt** : sa date et son compte voyagent ensemble, le plus ancien l'emporte ; les comptes se retrouvent par leur identifiant Discord et ne sont jamais créés ; si le
   déposant de la source n'a pas de compte à l'arrivée et qu'elle en connaît un, elle garde les siens (la date peut alors différer d'un site à l'autre).
-- **Fichiers et fiches** : le fichier d'une illustration suit (et s'efface avec sa suppression) ; une suppression totale vide les portraits de l'arrivée portant cette image, jamais
+- **Fichiers et fiches** : le fichier d'une illustration suit (et s'efface avec sa suppression) ; une suppression totale vide les portraits et les images de biographie (citation comprise) de l'arrivée portant cette image, jamais
   une fiche détachée (R313), et ne touche jamais au bestiaire (contenu : il passe par le paquet). Une ligne d'une fiche absente à l'arrivée est laissée.
 - **Sûreté** : conteneur sans réseau avec `--tmpfs /tmp`, copie `sqlite3 -readonly .backup` de la base de départ, une transaction `BEGIN IMMEDIATE` (10 s d'attente) ; vers la
   production, une copie datée de sa base est d'abord gardée dans `activation/sauvegardes-galerie/` (les trois dernières ; sans elle, rien n'est écrit). Seule une contrainte écarte une ligne

@@ -526,3 +526,21 @@ test('200 paires de bases tirées au hasard (graine fixe) : chaque ligne est cel
   // le tirage passe bien par les cas qu'il doit éprouver
   for (const [nom, n] of Object.entries(vus)) assert.ok(n > 10, `${nom} : ${n}`);
 });
+
+test('R449, R476 : la suppression totale reçue retire aussi l’image d’une biographie et sa citation ; la copie des fiches qui la remet est rattrapée', () => {
+  const [dev, prod] = deux();
+  const ref = empreinte(A);
+  const texte = `Avant\n\n![centre moyenne](image:${ref})\n\nAprès`;
+  fiche(prod, 'f', { nature: 'joueur', a: 'prod-9' });
+  fiche(prod, 'detachee', { nature: 'detachee' });
+  for (const id of ['f', 'detachee']) {
+    prod.prepare('UPDATE personnage SET biographie = ? WHERE id = ?').run(texte, id);
+    prod.prepare('INSERT INTO personnage_biographie_image (personnage_id, empreinte, image) VALUES (?, ?, ?)').run(id, ref, A);
+  }
+  ligne(dev, idP(A), trace(5));
+  const rapport = fusion(dev, prod);
+  assert.equal(rapport.portraits_retires, 1);
+  const etat = (id) => [prod.prepare('SELECT biographie FROM personnage WHERE id = ?').get(id).biographie, prod.prepare('SELECT count(*) AS n FROM personnage_biographie_image WHERE personnage_id = ?').get(id).n];
+  assert.deepEqual(etat('f'), ['Avant\n\nAprès', 0]);
+  assert.deepEqual(etat('detachee'), [texte, 1], 'une fiche détachée garde la sienne (R313)');
+});

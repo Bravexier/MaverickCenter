@@ -5,6 +5,7 @@ import {
   IMAGE_DE_BIOGRAPHIE_MAX, IMAGES_EN_ATTENTE_MAX, controlerBiographie, normaliserBiographie, referencesDesImages,
 } from '../src/lib/biographie.mjs';
 import { dimensionsDuPortrait, empreinte, estUnPortrait, octetsDuPortrait } from '../src/lib/portrait.mjs';
+import { retenirLesImagesDeBiographie } from './galerie-tags.mjs';
 
 const aLaTable = (db) => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'personnage_biographie_image'").get() !== undefined;
 
@@ -64,6 +65,8 @@ export function ecrireLaBiographie(db, id, recue) {
 export function purgerLesImages(db, id) {
   if (!aLaTable(db)) return;
   const texte = db.prepare('SELECT biographie FROM personnage WHERE id = ?').get(id)?.biographie ?? null;
+  const citees = referencesDesImages(texte);
+  retenirLesImagesDeBiographie(db, id, { sauf: citees }); // un prétiré : l'image reste « du site » sur les copies qui la gardent (R447)
   db.prepare('DELETE FROM personnage_biographie_image WHERE personnage_id = ? AND empreinte NOT IN (SELECT value FROM json_each(?))')
-    .run(id, JSON.stringify(referencesDesImages(texte)));
+    .run(id, JSON.stringify(citees));
 }
