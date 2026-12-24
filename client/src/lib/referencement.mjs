@@ -1,4 +1,4 @@
-// Référencement par les moteurs de recherche (R475) : seul le build de production (SITE_MODE=prod) est indexable ; en test, en local et dans la version portable,
+// Référencement par les moteurs de recherche (R476) : seul le build de production (SITE_MODE=prod) est indexable ; en test, en local et dans la version portable,
 // toutes les pages sont en noindex et aucun sitemap n'est écrit. layouts/Base.astro écrit le titre, la canonique, l'Open Graph et le noindex ;
 // astro.config.mjs appelle ecrireLeReferencement quand le site est construit : description des pages sans description propre, puis sitemap.xml.
 // Ne sert qu'au build (node:fs) : aucun script de page ne l'importe.

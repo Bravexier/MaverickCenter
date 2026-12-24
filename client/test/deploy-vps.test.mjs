@@ -71,7 +71,7 @@ test('Caddyfile : le site de dev est fermé par la connexion Discord (forward_au
   assert.match(normal, /reverse_proxy 127\.0\.0\.1:8080/);
 });
 
-test('Référencement (R475) : la production est indexable, le site de dev et tout autre hébergement ne le sont pas', () => {
+test('Référencement (R476) : la production est indexable, le site de dev et tout autre hébergement ne le sont pas', () => {
   const c = lire('Caddyfile');
   const commun = c.match(/^\(maverick_commun\) \{\n([\s\S]*?)\n\}/m)[1];
   const normal = c.match(/^\{\$MAVERICK_DOMAINE[^\n]*\{\n([\s\S]*?)\n\}/m)[1];

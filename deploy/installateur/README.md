@@ -6,7 +6,7 @@ dossier d'une instance, sans téléchargement ni jeton. Ils sont publiés en *re
 [`../vps/README.md`](../vps/README.md) ; le paquet du NAS a sa propre installation ([`../README.md`](../README.md)).
 
 > Le contenu des pages appartient au propriétaire du jeu. La configuration fournie protège donc l'accès par mot de passe
-> et interdit l'indexation par les moteurs de recherche. Ne la désactivez pas sans son accord. Une seule exception, donnée par lui (R475) : la production
+> et interdit l'indexation par les moteurs de recherche. Ne la désactivez pas sans son accord. Une seule exception, donnée par lui (R476) : la production
 > derrière le Caddy du serveur est indexable ([`../vps/README.md`](../vps/README.md), « Référencement ») ; le site de dev ne l'est pas.
 
 Prérequis sur l'hôte : un hôte Docker (Linux), `sh`, `tar`, `gzip`, et `sha256sum` (ou `shasum` / `openssl`) pour contrôler l'archive ;

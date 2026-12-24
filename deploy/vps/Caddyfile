@@ -7,7 +7,7 @@
 # Chaque instance est un nginx (docker-compose.yml de l'installateur) protégé par un mot de passe INTERNE : les visiteurs n'en voient pas.
 # Caddy le présente à leur place (variables ci-dessous). Le site de dev, lui, est fermé par la connexion Discord (R310 : bloc « dev. » ci-dessous) ; la production
 # reste ouverte (R307). Pour fermer aussi la production, il faudrait lui donner la même porte : rien n'est décidé.
-# Référencement (R475) : seule la production est indexable. Son bloc retire le « X-Robots-Tag » que pose nginx (deploy/nginx.conf, noindex par défaut) et sert
+# Référencement (R476) : seule la production est indexable. Son bloc retire le « X-Robots-Tag » que pose nginx (deploy/nginx.conf, noindex par défaut) et sert
 # un robots.txt ouvert ; le site de dev garde l'en-tête et un robots.txt fermé. Les pages qui ne doivent pas sortir dans Google portent leur propre balise noindex.
 #
 # Variables, lues par systemd dans /etc/caddy/maverick.env (écrit par instances.sh, droits 600, jamais dans git) :
@@ -52,7 +52,7 @@
 {$MAVERICK_DOMAINE:maverick-jdr.com} {
 	import maverick_commun
 
-	# Indexation ouverte (R475). « Disallow » ne vise que /api/ : une page en noindex doit rester lisible par Google, sinon il ne voit pas la balise.
+	# Indexation ouverte (R476). « Disallow » ne vise que /api/ : une page en noindex doit rester lisible par Google, sinon il ne voit pas la balise.
 	# Le texte entre guillemets est envoyé tel quel (Caddy 2.6 n'a pas les heredocs) : pas d'indentation dedans.
 	handle /robots.txt {
 		respond "User-agent: *

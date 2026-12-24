@@ -45,7 +45,7 @@ export default defineConfig({
     integrationServeur(),
     // R356 : la page Debug (Créateur, site de dev) n'existe pas en production : son dossier est retiré de dist/ (src/lib/mode-site.mjs#dossiersRetiresDuBuild)
     { name: 'pages-du-site-de-dev', hooks: { 'astro:build:done': ({ dir }) => { for (const d of dossiersRetiresDuBuild(process.env)) rmSync(new URL(`${d}/`, dir), { recursive: true, force: true }); } } },
-    // R475 : description des pages qui n'en ont pas et, en production, sitemap.xml (src/lib/referencement.mjs), sur le site fini
+    // R476 : description des pages qui n'en ont pas et, en production, sitemap.xml (src/lib/referencement.mjs), sur le site fini
     { name: 'referencement', hooks: { 'astro:build:done': ({ dir }) => ecrireLeReferencement(fileURLToPath(dir), { base }) } },
   ],
   vite: {

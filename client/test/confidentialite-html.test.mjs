@@ -28,7 +28,7 @@ test('/confidentialite/ : construite, un titre, le contact en lien mailto, aucun
   assert.match(html, /<h1>[^<]+<\/h1>/);
   assert.ok(html.includes(`<a href="mailto:${CONTACT}" data-contact>${CONTACT}</a>`), 'le contact');
   assert.doesNotMatch(html, /<script\b[^>]*\bsrc="https?:\/\//, 'aucun script d’un autre site');
-  // la canonique (R475) est une adresse absolue du site lui-même, pas une ressource chargée
+  // la canonique (R476) est une adresse absolue du site lui-même, pas une ressource chargée
   assert.doesNotMatch(html, /<link\b(?![^>]*\brel="canonical")[^>]*\bhref="https?:\/\//, 'aucune feuille d’un autre site');
 });
 

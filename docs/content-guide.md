@@ -2134,7 +2134,7 @@ Le texte du deuxième.
   groupe « Tableau » (insérer, lignes, colonnes) et « Case : » ; le choix de couleur est celui du glossaire (liste du site groupée par famille et cercle,
   « Aucune » pour retirer), sa liste lue sur `/couleurs-du-site.json` (`pages/couleurs-du-site.json.ts`).
 
-## Référencement par les moteurs de recherche (R475)
+## Référencement par les moteurs de recherche (R476)
 
 La production (`SITE_MODE=prod`) est indexable ; le site de dev, le local et la version portable ne le sont pas (toutes les pages en noindex, aucun sitemap). Module : `client/src/lib/referencement.mjs`.
 

@@ -1173,7 +1173,7 @@ test('chaque page construite écrit au plus une fois la feuille des onglets', op
   assert.deepEqual(doubles, []);
 });
 
-test('R475 : référencement — noindex, canonique unique et absolue, titres distincts, descriptions, sitemap de la seule production', options, () => {
+test('R476 : référencement — noindex, canonique unique et absolue, titres distincts, descriptions, sitemap de la seule production', options, () => {
   const prod = construitEnProduction();
   const titres = new Map();
   const indexables = [];

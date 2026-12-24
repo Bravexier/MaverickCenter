@@ -81,7 +81,7 @@ const balise = !portable && !maintenance && process.env.SITE_METRIQUES_PAGES !==
 // La page mesurée : son chemin construit (jamais l'adresse de la barre, ses paramètres ni ce qu'une adresse inconnue fait servir à la page 404) :
 // autant de pages que le site en construit, pas plus.
 const pageMesuree = Astro.url.pathname;
-// Référencement (R475, lib/referencement.mjs) : titre, adresse canonique absolue et Open Graph ; noindex hors de la production et sur les pages exclues. La page 404,
+// Référencement (R476, lib/referencement.mjs) : titre, adresse canonique absolue et Open Graph ; noindex hors de la production et sur les pages exclues. La page 404,
 // servie à toute adresse inconnue, n'a pas de canonique ; la version portable, sans adresse publique, n'a ni canonique ni Open Graph.
 const chemin = Astro.url.pathname.slice(base.length).replace(/^\//, '');
 const titre = titreDOnglet(title, chemin);

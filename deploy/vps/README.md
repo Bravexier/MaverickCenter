@@ -11,7 +11,7 @@ Docker 29.1, Caddy 2.6.2 ; `instances.sh` est aussi exécuté par les tests, ave
 Le site est posé par les [installateurs](../installateur/README.md) (un par fusion, publiés en *release* GitHub par
 `.github/workflows/livraison.yml`). Caddy fait le HTTPS et aiguille vers l'instance selon l'adresse.
 
-**Accès pour le PoC (décision du propriétaire)** : production sans mot de passe ni connexion obligatoire (R307) et ouverte aux moteurs de recherche (R475) ; le site de dev est fermé et
+**Accès pour le PoC (décision du propriétaire)** : production sans mot de passe ni connexion obligatoire (R307) et ouverte aux moteurs de recherche (R476) ; le site de dev est fermé et
 non indexé (en-tête `X-Robots-Tag`, `robots.txt`). Les instances restent protégées en interne par un mot de passe que **Caddy présente à la place des visiteurs** : ils ne le
 voient pas, mais les ports 8080 et 8081 ne servent à rien en direct. À la connexion Discord, on retire ce mécanisme (voir l'en-tête du `Caddyfile`).
 
@@ -250,7 +250,7 @@ sudo systemctl status caddy
 df -h /                                                   # espace libre (étape 9)
 ```
 
-## Référencement : ouvrir la production aux moteurs de recherche (R475)
+## Référencement : ouvrir la production aux moteurs de recherche (R476)
 
 La production est indexable, le site de dev ne l'est pas. Tout tient dans le `Caddyfile`, que l'installateur ne livre pas : il se pose à la main, **seulement
 avec l'accord du propriétaire**, dans cet ordre.

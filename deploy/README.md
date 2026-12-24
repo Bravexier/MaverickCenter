@@ -10,7 +10,7 @@ Docker) : deux conteneurs, `maverick-center` (nginx) et `maverick-center-serveur
 > sur le serveur décrit dans [`vps/`](vps/README.md), et s'y met à jour seul après chaque fusion.
 
 > Le contenu des pages appartient au propriétaire du jeu. La configuration fournie protège donc l'accès par mot de passe
-> et interdit l'indexation par les moteurs de recherche. Ne la désactivez pas sans son accord (seule la production en ligne est indexable, R475).
+> et interdit l'indexation par les moteurs de recherche. Ne la désactivez pas sans son accord (seule la production en ligne est indexable, R476).
 
 ## Démarrage (avec Docker)
 
