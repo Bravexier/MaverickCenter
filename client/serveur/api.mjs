@@ -17,6 +17,7 @@
 //   DELETE /api/personnages/<id>/   supprime une fiche (corps { version })  → { supprime } ; 409 si elle a changé entre-temps ; mêmes droits qu'un PUT
 //   GET  /api/personnages/<id>/portrait/   l'image du portrait (ses octets, pas du JSON) ; 304 si l'empreinte est celle qu'a le navigateur (ETag) ; 404 si la fiche n'est pas vue
 //   PUT  /api/personnages/<id>/biographie/   { image: data URL, tag } : une image de la biographie (R479 ; `tag` obligatoire si elle est neuve, R446), une par une ; mêmes droits qu'un PUT → 201 { empreinte } (200 : déjà là)
+//   GET  /api/personnages/<id>/biographie/   { floutees: [empreinte] } : les images de la biographie que la galerie floute (R452) ; 404 si la fiche n'est pas vue
 //   GET  /api/personnages/<id>/biographie/<empreinte>/   ses octets ; 404 si la fiche n'est pas vue
 //   PUT  /api/personnages/<id>/proprietaire/   { utilisateur_id } → { id, nature: 'joueur', proprietaire: { id, nom_affichage }, visibilite } : range le prétiré au compte (R318) ;
 //                                   OU range une fiche détachée au compte d'un autre joueur (R431 : compte de niveau Joueur, MJ ou Créateur, visibilité remise à 'privee') ;

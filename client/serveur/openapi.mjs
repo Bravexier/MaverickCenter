@@ -463,6 +463,25 @@ function cheminsDuService() {
         responses: { 200: { description: 'L’image.' }, 304: ref('responses', 'NonModifie'), 404: ref('responses', 'Introuvable') },
       },
     },
+    '/personnages/{id}/biographie/': {
+      parameters: [idFiche],
+      get: {
+        operationId: 'images_floutees_de_biographie', tags: [SERVICE], summary: 'Images floutées de la biographie', description: '{ floutees } : les empreintes des images de la biographie que la galerie floute (R452) ; 404 pour une fiche que la session ne voit pas.',
+        responses: { 200: reponse('Les empreintes.', objet), 404: ref('responses', 'Introuvable'), 503: ref('responses', 'Indisponible') },
+      },
+      put: {
+        operationId: 'deposer_une_image_de_biographie', tags: [SERVICE], summary: 'Déposer une image de la biographie', description: 'Une image { image, tag, remise } (data URL) de la biographie (R479), avant l’enregistrement du texte qui la cite ; `tag` (artiste ou IA, R446) est obligatoire si l’image est neuve. Mêmes droits que la modification de la fiche. 201 ; 200 si elle est déjà là ; 410 si `remise` et que la galerie l’a supprimée (R449).',
+        requestBody: { required: true, ...json(objet, { example: { image: '<data URL>', tag: { genre: 'artiste', nom: null, proprietaire: null, liens: [] } } }) },
+        responses: { 200: reponse('Déjà là ({ empreinte }).', objet), 201: reponse('Déposée ({ empreinte }).', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 410: { description: 'Image supprimée de la galerie.' }, 415: ref('responses', 'TypeDeCorps'), 503: ref('responses', 'Indisponible') },
+      },
+    },
+    '/personnages/{id}/biographie/{empreinte}/': {
+      parameters: [idFiche, { name: 'empreinte', in: 'path', required: true, description: 'Empreinte de l’image (16 chiffres hexadécimaux), citée par le texte de la biographie.', schema: { type: 'string' } }],
+      get: {
+        operationId: 'image_de_biographie', tags: [SERVICE], summary: 'Image de la biographie', description: 'Les octets de l’image (pas du JSON) ; 304 si l’empreinte est celle de If-None-Match ; 404 pour une fiche que la session ne voit pas.',
+        responses: { 200: { description: 'L’image.' }, 304: ref('responses', 'NonModifie'), 404: ref('responses', 'Introuvable') },
+      },
+    },
     '/galerie/': {
       get: {
         operationId: 'lister_la_galerie', tags: [SERVICE], summary: 'Lister la galerie', description: 'Les images que la session voit (R445, R451) : { ajouter, images } ; ETag. `?hasard=<n>` (1 à 12) : n images au hasard, vues comme par un visiteur sans compte (R455), sans cache.',

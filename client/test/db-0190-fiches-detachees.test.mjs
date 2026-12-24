@@ -7,6 +7,8 @@ import { test } from 'node:test';
 
 const SCHEMA = readFileSync(new URL('../../data/schema.sql', import.meta.url), 'utf8');
 const MIGRATION = readFileSync(new URL('../../data/migrations/0190-fiches-detachees.sql', import.meta.url), 'utf8');
+/** Postérieure : défaite dans la base d'avant, rejouée avant de comparer au schéma courant (R478, R479). */
+const MIGRATION_0196 = readFileSync(new URL('../../data/migrations/0196-fiche-dieux-et-biographie.sql', import.meta.url), 'utf8');
 
 /** Le schéma tel qu'il était avant la 0190 : le schéma courant dont `personnage`, les déclencheurs et les vues sont remis dans leur forme de la 0188. */
 function baseAvant() {
@@ -17,6 +19,8 @@ function baseAvant() {
   for (const v of [...vues].reverse()) db.exec(`DROP VIEW ${v.name}`);
   const gardes = db.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND tbl_name='groupe_membre' AND name LIKE 'groupe_membre_fiche_d_un_autre%'").all();
   for (const g of db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='groupe_membre'").all()) db.exec(`DROP TRIGGER ${g.name}`); // 0188 et 0193 (qui lit personnage)
+  db.exec(`DROP TABLE personnage_biographie_image; DROP TABLE personnage_dieu;
+    ALTER TABLE personnage DROP COLUMN biographie; ALTER TABLE personnage ADD COLUMN dieu_choisi_id TEXT REFERENCES dieu(id)`);
   const t = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='personnage'").get().sql;
   const ancien = t.replace("'joueur', 'pretire', 'detachee'", "'joueur', 'pretire'")
     .replace("CHECK ((nature = 'joueur') = (proprietaire_id IS NOT NULL))", "CHECK ((nature = 'pretire') = (proprietaire_id IS NULL))")
@@ -87,6 +91,7 @@ test('0190 : la migration reconstruit personnage sans perdre de ligne et donne l
   const vuesAvant = avant.prepare("SELECT name FROM sqlite_master WHERE type='view' ORDER BY name").all();
   avant.exec(MIGRATION);
   assert.deepEqual(avant.prepare('SELECT * FROM personnage ORDER BY id').all(), lignes);
+  avant.exec(MIGRATION_0196);
   poser(avant, 'p-det', { nature: 'detachee', visibilite: 'privee' });
   assert.deepEqual(avant.prepare("SELECT name FROM sqlite_master WHERE type='view' ORDER BY name").all(), vuesAvant);
   assert.equal(avant.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='index' AND name = 'personnage_proprietaire'").get().n, 1);
