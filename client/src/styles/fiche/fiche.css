@@ -379,6 +379,17 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .identite__dieux { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.75rem; align-items: start; }
 .identite__dieux p { margin: 0; }
 .identite__dieux strong { font-size: var(--fs-md); line-height: 2rem; }
+.identite__dieux > * { min-width: 0; }
+.identite__choisis { align-content: start; }
+.dieux-choisis { display: grid; gap: 0.35rem; }
+/* colonnes fixes : les listes restent alignées, qu’une ligne ait son « ✕ », son « + » ou ni l’un ni l’autre */
+.dieux-choisis__ligne { display: grid; grid-template-columns: minmax(0, 1fr) 2.2rem 2.2rem; align-items: center; gap: 0.25rem; }
+.dieux-choisis__ligne[hidden], .dieux-choisis button[hidden] { display: none; }
+.dieux-choisis select { grid-column: 1; min-width: 0; width: 100%; }
+.dieux-choisis button:first-of-type { grid-column: 2; }
+.dieux-choisis button:last-of-type { grid-column: 3; }
+.fiche[data-lecture-seule] .dieux-choisis button { display: none; }
+.fiche[data-lecture-seule] .dieux-choisis__ligne { grid-template-columns: minmax(0, 1fr); }
 .identite__bi { justify-self: start; font-size: var(--fs-sm); font-weight: 700; }
 
 /* le portrait (demande du propriétaire) : un carré arrondi cerclé du dégradé des magies ; sans image, le logo sur un fond teinté */
@@ -1265,14 +1276,60 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
   .pastille, .xp__rempli { transition: none; }
 }
 @media print {
-  .site-header, .site-footer, .fiche-barre, .retirer, .fiche-indisponible, .fiche-retraits, .xp__plus, .xp__ajout, .ajuster, .ajout,
-  .portrait__tag, .portrait__actions, .ceinture__actions, .ceinture__refus, .actions__pied, .fiche-onglets, .jeu-onglets__barre, .recadrage, .import-cible, .tiroir__tete { display: none !important; }
+  .site-header, .site-footer, .fiche-barre, .retirer, .dieux-choisis button, .fiche-indisponible, .fiche-retraits, .xp__plus, .xp__ajout, .ajuster, .ajout,
+  .portrait__tag, .portrait__actions, .ceinture__actions, .ceinture__refus, .actions__pied, .fiche-onglets, .jeu-onglets__barre, .recadrage, .import-cible, .tiroir__tete,
+  .biographie-outils, .biographie-pied, .biographie-alerte, .biographie-gabarit, .biographie-etalon { display: none !important; }
+  .biographie-zone { min-height: 0; padding: 0; border: 0; background: none; }
+  .biographie-zone[data-vide]::before { content: none; }
+  .biographie-image--choisie { outline: none; }
   .fiche-etape { break-inside: avoid-page; }
   .fiche-zone { break-inside: auto; background: none; }
   html.js .fiche-panneau:not(.is-active), html.js .jeu-panneau:not(.is-active) { display: block; }
   .choix > summary::after { content: none; }
   .choix__panneau { display: none; }
 }
+
+/* ----------------------------------------------------------------- la biographie (R479), en bas de l'onglet « Identité », sur toute la largeur */
+#etape-biographie { grid-column: 1 / -1; }
+.biographie__corps { display: grid; gap: 0.4rem; min-width: 0; }
+.biographie-outils { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.biographie-outils[hidden] { display: none; }
+.biographie-outils button { min-width: 2.2rem; padding: 0.2rem 0.55rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; font-size: var(--fs-md); cursor: pointer; }
+.biographie-outils button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+.biographie-outils button:disabled { color: var(--muted); cursor: default; }
+.biographie-zone { min-height: 10rem; padding: 0.75rem 0.9rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow-wrap: anywhere; }
+.biographie-zone[data-vide]::before { content: attr(data-invite); float: left; width: 0; white-space: nowrap; color: var(--muted); pointer-events: none; }
+.fiche[data-lecture-seule] .biographie-zone[data-vide]::before { content: none; }
+.fiche[data-lecture-seule] .biographie-pied { display: none; }
+/* le texte mis en forme : la zone de saisie, et le gabarit caché de la jauge */
+.biographie-rendu { display: flow-root; line-height: 1.3; }
+.biographie-rendu p, .biographie-rendu ul, .biographie-rendu ol, .biographie-rendu blockquote { margin: 0 0 0.6em; padding: 0; }
+.biographie-rendu ul, .biographie-rendu ol { padding-inline-start: 1.6em; }
+.biographie-rendu li { margin: 0; padding: 0; }
+.biographie-rendu h4, .biographie-rendu h5 { margin: 0.4em 0 0.4em; padding: 0; border: 0; font-family: var(--police-titre); font-weight: 400; letter-spacing: normal; text-transform: none; line-height: 1.25; }
+.biographie-rendu h4 { font-size: 1.5em; }
+.biographie-rendu h5 { font-size: 1.2em; }
+.biographie-rendu blockquote { padding-inline-start: 0.8em; border-inline-start: 0.2em solid var(--accent); font-style: italic; }
+.biographie-rendu hr { clear: both; height: 0; margin: 0.8em 0; border: 0; border-top: 1px solid var(--border); }
+.biographie-image { position: relative; clear: both; width: 50%; margin: 0 auto 0.6em; padding: 0; }
+.biographie-image img { display: block; width: 100%; height: auto; }
+.biographie-image[data-taille='petite'] { width: 30%; }
+.biographie-image[data-taille='grande'] { width: 100%; }
+.biographie-image[data-position='gauche'] { float: left; margin: 0 1em 0.6em 0; }
+.biographie-image[data-position='droite'] { float: right; margin: 0 0 0.6em 1em; }
+.biographie-image--choisie { outline: 2px solid var(--accent); outline-offset: 2px; }
+.biographie-image--voilee { overflow: hidden; cursor: pointer; }
+.biographie-image--voilee img { filter: blur(22px); transform: scale(1.12); }
+.biographie-image--voilee span { position: absolute; inset: 0; display: grid; place-content: center; padding: 0.3rem; background: color-mix(in srgb, var(--surface) 75%, transparent); color: var(--text); font-size: var(--fs-sm); font-weight: 600; text-align: center; }
+/* la jauge : une page A4, marges de 2 cm (cadre utile 17 × 25,7 cm), corps de 11 pt ; hors de l'écran, les mêmes mesures sur tout appareil et dans les deux thèmes */
+.biographie-gabarit, .biographie-etalon { position: fixed; top: 0; left: -100cm; visibility: hidden; pointer-events: none; }
+.biographie-gabarit { width: 17cm; font-family: var(--police-texte); font-size: 11pt; font-style: normal; font-weight: 400; letter-spacing: normal; overflow-wrap: anywhere; -webkit-text-size-adjust: none; text-size-adjust: none; }
+.biographie-etalon { width: 1px; height: 25.7cm; }
+.biographie-pied { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.biographie-pied output[data-trop] { color: var(--danger); font-weight: 700; }
+.biographie-alerte { margin: 0; color: var(--danger); font-size: var(--fs-sm); }
+.biographie-alerte:empty { display: none; }
+.biographie-dialogue img { justify-self: center; max-width: 100%; max-height: 14rem; }
 
 /* résistances et faiblesses (bloc des magies, sur le modèle du tableau de la fiche auto) : un palier par ligne, son effet en petit ; les magies dans leur
    couleur, les altérations d'état cerclées de la couleur de leur magie ; un trait vert pour les résistances, rouge pour les faiblesses */

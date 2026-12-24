@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 195 : 229 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 196 : 231 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -21,7 +21,7 @@
 - [9. ÉQUIPEMENT, RESSOURCES, CRAFT, MÉTIERS (familles « equipement », « craft », « docs_typees »)](#9-équipement-ressources-craft-métiers-familles--equipement---craft---docstypees) : `monnaie`, `niveau_alchimie`, `affinite`, `arme_famille`, `arme_type`, `ressource`, `materiau_arme`, `materiau_armure`, `materiau_bouclier`, `materiau`, `gemme`, `bois`, `ingredient_alchimie`, `potion`, `potion_etat`, `kit_alchimie`, `fiole_verre`, `recette`, `recette_genre_test`, `recette_produit`, `recette_ingredient`, `baton_magique`, `metier`, `metier_bonus`, `metier_recette_famille`, `metier_objet_depart`, `arme`, `arme_degats`, `arme_prerequis`, `arme_elementaire`, `arme_elementaire_degats`, `arme_elementaire_type_competence`, `armure_emplacement`, `armure`, `armure_degats`, `armure_elementaire`, `armure_elementaire_effet`, `bouclier_classe`, `bouclier_poids`, `bouclier`, `amelioration_cible`, `amelioration_equipement`, `accessoire_emplacement`, `accessoire_propriete`, `accessoire_effet`, `accessoire_effet_gemme`, `accessoire_effet_cible`, `accessoire_monture`, `familier`, `familier_effet`, `batiment`, `machine_guerre`, `maladie`, `maladie_methode`
 - [10. TRANSVERSAL : écarts entre sources](#10-transversal--écarts-entre-sources) : `ecart_source`, `correction`
 - [12. VUES (toujours à jour : rien à recalculer)](#12-vues-toujours-à-jour--rien-à-recalculer) : `v_page_entite`, `v_affinite`, `v_ingredient_alchimie`, `cle_page`, `v_mot_cle`, `v_mot_cle_synonyme`, `v_magie_incompatible`, `v_race_carac_borne`, `v_race_magie_innee`, `v_ethnie_descriptif`, `v_race_don_tableau_cellule`, `v_regard_peuple`, `v_creature_magie`, `v_creature_resistance`, `v_creature_cout_invocation`, `v_creature_meme_bloc`, `v_arme`, `v_amelioration_total`, `v_objet_ceinture`, `v_niveau`, `v_classe_depart`, `v_capacite_exclusive`, `v_maitrise_arme_part_famille`
-- [13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)](#13-personnages--les-vraies-fiches-joueurs-et-prétirés-les-groupes-de-jeu-et-la-visibilité-saisie-jamais-importée--migration-0011) : `utilisateur`, `utilisateur_role`, `personnage`, `personnage_portrait`, `personnage_partage`, `personnage_classe`, `personnage_specialisation_magie`, `personnage_caracteristique`, `personnage_competence`, `personnage_entrainement`, `personnage_acquis_choix`, `personnage_resistance_choix`, `personnage_metier_bonus`, `personnage_capacite`, `personnage_don_obtenu`, `personnage_sort`, `personnage_sort_prepare`, `personnage_livre_sort`, `personnage_maitrise_choix`, `v_personnage_maitrise_choix`, `personnage_arme`, `personnage_armure_partie`, `personnage_accessoire`, `personnage_objet`, `personnage_action_usage`, `groupe`, `groupe_membre`, `galerie_image`, `galerie_lien`, `galerie_fichier`, `v_personnage_niveau`, `v_personnage_don_acquis`, `v_personnage_maitrise_part`, `v_personnage_maitrise_arme`, `v_personnage_visible`, `v_personnage_controle`
+- [13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)](#13-personnages--les-vraies-fiches-joueurs-et-prétirés-les-groupes-de-jeu-et-la-visibilité-saisie-jamais-importée--migration-0011) : `utilisateur`, `utilisateur_role`, `personnage`, `personnage_portrait`, `personnage_dieu`, `personnage_biographie_image`, `personnage_partage`, `personnage_classe`, `personnage_specialisation_magie`, `personnage_caracteristique`, `personnage_competence`, `personnage_entrainement`, `personnage_acquis_choix`, `personnage_resistance_choix`, `personnage_metier_bonus`, `personnage_capacite`, `personnage_don_obtenu`, `personnage_sort`, `personnage_sort_prepare`, `personnage_livre_sort`, `personnage_maitrise_choix`, `v_personnage_maitrise_choix`, `personnage_arme`, `personnage_armure_partie`, `personnage_accessoire`, `personnage_objet`, `personnage_action_usage`, `groupe`, `groupe_membre`, `galerie_image`, `galerie_lien`, `galerie_fichier`, `v_personnage_niveau`, `v_personnage_don_acquis`, `v_personnage_maitrise_part`, `v_personnage_maitrise_arme`, `v_personnage_visible`, `v_personnage_controle`
 - [14. ÉDITION : le journal des modifications faites depuis le site de dev (saisie, jamais importée ; migration 0017)](#14-édition--le-journal-des-modifications-faites-depuis-le-site-de-dev-saisie-jamais-importée--migration-0017) : `modification_lot`, `modification`, `lot_de_changements`, `numero_donne`, `note_version_brouillon`, `migration_recue`
 - [15. NOTES DE VERSION : ce que chaque version a changé dans les règles, et l'historique des modifications faites sur le site de dev](#15-notes-de-version--ce-que-chaque-version-a-changé-dans-les-règles-et-lhistorique-des-modifications-faites-sur-le-site-de-dev) : `note_version`, `note_version_ligne`, `note_version_ligne_partie`, `historique_lot`, `historique_modification`
 
@@ -3320,7 +3320,6 @@ Une fiche de personnage : le haut de l'onglet Personnage (identité, magies, ali
 | `magie_innee_id` | TEXT | non | → magie.id | « Magie inn » (S2) |
 | `magie_acquise_id` | TEXT | non | → magie.id | « Magie acq » (S3) ; NULL = pas de magie acquise (facultative, guide « Personnage ») |
 | `caracteristique_magie_id` | TEXT | non | → caracteristique.id | point de caractéristique de la magie innée quand elle ne le fixe pas (magie.caracteristique_id NULL : Potentiel Illimité, « AU CHOIX ou ALEATOIRE ») ; NULL sinon |
-| `dieu_choisi_id` | TEXT | non | → dieu.id | « Dieu choisi » (S5) ; le dieu inné se déduit de la magie innée (magie_dieu), il n'est pas stocké |
 | `metier_id` | TEXT | non | → metier.id | don de la ligne « M » (C41, « Métier ? ») ; NULL = sans métier |
 | `mode_classe` | TEXT | oui |  | « Mono classe » / « Bi classe » (BDD!K26) : figé à la création (la fiche le fige dès 201 XP) ; règle de progression : décision R2 |
 | `xp` | INTEGER | oui |  | « TOTAL XP » (S11) ; le niveau global s'en déduit (v_personnage_niveau) |
@@ -3357,6 +3356,7 @@ Une fiche de personnage : le haut de l'onglet Personnage (identité, magies, ali
 | `mode_hyper` | INTEGER | oui |  |  |
 | `mode_hyper_100` | INTEGER | oui |  |  |
 | `mode_hyper_semaine` | INTEGER | non |  |  |
+| `biographie` | TEXT | non |  |  |
 
 ### `personnage_portrait`
 
@@ -3369,6 +3369,26 @@ Portrait d'une fiche (demande du propriétaire, migration 0031 ; migration 0183,
 | `x` | REAL | non |  |  |
 | `y` | REAL | non |  |  |
 | `zoom` | REAL | non |  |  |
+
+### `personnage_dieu`
+
+Dieux choisis par le personnage (« Dieu choisi », S5) : une ligne par dieu, dans l'ordre de `rang`, un dieu au plus une fois par fiche ; aucune ligne : rien de choisi (« Pas de Dieu choisi » est un dieu de la table `dieu`, donc une ligne). Quelles réponses restent seules : le service. Le dieu inné se déduit de la magie innée (magie_dieu), il n'est pas stocké.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `personnage_id` | TEXT | oui | PK 1, → personnage.id |  |
+| `dieu_id` | TEXT | oui | PK 2, → dieu.id |  |
+| `rang` | INTEGER | oui |  |  |
+
+### `personnage_biographie_image`
+
+Images de la biographie d'une fiche, une ligne par image ; le texte (personnage.biographie) la cite par `empreinte` (lib/portrait.mjs#empreinte de la data URL). La même image citée deux fois n'a qu'une ligne. Le nombre d'images au plus par fiche se vérifie dans le service : une image déposée avant l'enregistrement du texte peut y être en plus de celles qu'il cite encore.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `personnage_id` | TEXT | oui | PK 1, → personnage.id |  |
+| `empreinte` | TEXT | oui | PK 2 |  |
+| `image` | TEXT | oui |  |  |
 
 ### `personnage_partage`
 
@@ -3636,13 +3656,13 @@ Membres d'un groupe et fiche inscrite (demande du propriétaire) : un joueur peu
 
 ### `galerie_image`
 
-Image de la galerie : qui l'a faite, qui l'a mise en ligne, si elle est floutée, retirée ou supprimée ; jamais le fichier. L'identifiant dit l'image, et les deux sites parlent de la même ligne : portrait:<empreinte> (un prétiré ou le bestiaire la porte, ou l'a portée : une seule ligne, où qu'elle serve), fiche:<fiche>:<empreinte> (portrait d'une autre fiche), illustration:<empreinte>, site:<clé>. Une ligne dont l'image n'est plus en place est sans effet. Deux dates, une par groupe de champs, départagent les deux sites : le tag d'un côté (`modifiee_le` : titre, genre, nom, proprietaire et les liens), ce qu'un Créateur décide de l'autre (`moderee_le` : floutee, retiree_le, supprimee_le).
+Image de la galerie : qui l'a faite, qui l'a mise en ligne, si elle est floutée, retirée ou supprimée ; jamais le fichier. L'identifiant dit l'image, et les deux sites parlent de la même ligne : portrait:<empreinte> (un prétiré ou le bestiaire la porte, ou l'a portée : une seule ligne, où qu'elle serve), fiche:<fiche>:<empreinte> (portrait ou image de biographie d'une autre fiche), illustration:<empreinte>, site:<clé>. Une ligne dont l'image n'est plus en place est sans effet. Deux dates, une par groupe de champs, départagent les deux sites : le tag d'un côté (`modifiee_le` : titre, genre, nom, proprietaire et les liens), ce qu'un Créateur décide de l'autre (`moderee_le` : floutee, retiree_le, supprimee_le).
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | oui | PK |  |
 | `source` | TEXT | oui |  | 'site' : le logo et les écus, des fichiers du code |
-| `personnage_id` | TEXT | non | → personnage.id | source 'fiche' : la fiche dont c'est (ou c'était) le portrait |
+| `personnage_id` | TEXT | non | → personnage.id | source 'fiche' : la fiche dont c'est (ou c'était) le portrait ou une image de biographie |
 | `empreinte` | TEXT | non |  | portrait et fiche : lib/portrait.mjs#empreinte de la data URL ; illustration : début du sha256 des octets reçus ; NULL : image du code |
 | `titre` | TEXT | non |  | d'une illustration ; NULL : sans titre |
 | `genre` | TEXT | non |  | NULL : aucun tag écrit, le service le calcule |

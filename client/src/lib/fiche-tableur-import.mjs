@@ -65,6 +65,7 @@ import {
   armureParPartie, aUnLivre, bouclierDe, jetDuSortPrepare, partiesDeLArmure, sortsDesLivres, refusMagieAcquise, soliditeDuBouclierAEcrire, sortPrepare, trouver, armeDeLaLigne,
   modeHyperDe, actionsDeLaFiche,
 } from './fiche-moteur.mjs';
+import { lignesDeDieux, melangeDeDieux } from './dieux-seuls.mjs';
 import { coutEnUneCase } from './sort-cout.mjs';
 import { valeurAuNm } from './sort-maitrise.mjs';
 import { recollerLeTexte, sansLaCoupure } from './tableur-mesure.mjs';
@@ -200,7 +201,7 @@ export function lireLaNote(texte) {
     } else if (lue.nom === 'accessoire') {
       if ((valeurs.accessoires ??= []).some((a) => a.emplacement === lue.emplacement)) doubles.push(ligne);
       else valeurs.accessoires.push({ emplacement: lue.emplacement, valeur: lue.valeur });
-    } else if (['evenement', 'entrainementTexte', 'maitriseChoix', 'donObtenu', 'specialisationMagique', 'acquisChoix', 'resistanceChoix', 'sortPrepare', 'compteurAction'].includes(lue.nom)) (valeurs[lue.nom] ??= []).push(lue.valeur);
+    } else if (['evenement', 'entrainementTexte', 'maitriseChoix', 'donObtenu', 'specialisationMagique', 'autreDieu', 'acquisChoix', 'resistanceChoix', 'sortPrepare', 'compteurAction'].includes(lue.nom)) (valeurs[lue.nom] ??= []).push(lue.valeur);
     else if (valeurs[lue.nom]) doubles.push(ligne);
     else valeurs[lue.nom] = [lue.valeur];
   }
@@ -529,7 +530,7 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
   Object.assign(f, {
     surnom: texte(d.surnom) || null,
     lieu_origine: texte(d.lieuOrigine) || null,
-    race_id: null, ethnie_id: null, magie_innee_id: null, magie_acquise_id: null, caracteristique_magie_id: null, dieu_choisi_id: null, metier_id: null,
+    race_id: null, ethnie_id: null, magie_innee_id: null, magie_acquise_id: null, caracteristique_magie_id: null, metier_id: null,
     bouclier_classe_id: null, bouclier_materiau_id: null, bouclier_amelioration_id: null, bouclier_solidite: null, sante_actuelle: null, chakra_actuel: null, barriere_actuelle: null, corruption: null, barre4_actuelle: null,
     notes: null, evenements: null, posture_id: null, symbiose_magie_id: null,
   });
@@ -545,7 +546,16 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
     f.ethnie_id = unSeul(retrouver(ethniesDeLaRace(regles, f.race_id), texteEthnie), 'Ethnie', texteEthnie,
       { ou: race ? `parmi les ethnies de la race ${race.nom}` : 'sans race reconnue' })?.id ?? null;
   }
-  if (texte(d.dieuChoisi)) f.dieu_choisi_id = unSeul(retrouver(regles.dieux, texte(d.dieuChoisi)), 'Dieu choisi', texte(d.dieuChoisi))?.id ?? null;
+  // les dieux (R478) : le premier dans sa case, les suivants en lignes « Autre dieu choisi » de la note ; une réponse seule ne se mêle à rien
+  const dieux = [];
+  for (const [ecrit, quoi] of [[texte(d.dieuChoisi), 'Dieu choisi'], ...notee('autreDieu').map((v) => [v, 'Autre dieu choisi'])]) {
+    const dieu = ecrit ? unSeul(retrouver(regles.dieux, ecrit), quoi, ecrit) : null;
+    if (!dieu) continue;
+    if (dieux.includes(dieu.id)) perdu(`${quoi} : « ${ecrit} » déjà choisi`);
+    else if (melangeDeDieux([...dieux, dieu.id])) perdu(`${quoi} : « ${ecrit} » (une réponse qui reste seule ne s’ajoute pas à un autre dieu, décision R478)`);
+    else dieux.push(dieu.id);
+  }
+  f.dieux = lignesDeDieux(dieux);
   for (const [champ, adresse, quoi] of [['alignement_loyal', d.loyal, 'Alignement (loyal)'], ['alignement_chaotique', d.chaotique, 'Alignement (chaotique)'],
     ['alignement_bon', d.bon, 'Alignement (bon)'], ['alignement_mauvais', d.mauvais, 'Alignement (mauvais)'],
     ['bourse_pp', d.bourseP, `Bourse (${BOURSE.bourse_pp})`], ['bourse_ro', d.bourseO, `Bourse (${BOURSE.bourse_ro})`], ['bourse_rf', d.bourseF, `Bourse (${BOURSE.bourse_rf})`]]) {

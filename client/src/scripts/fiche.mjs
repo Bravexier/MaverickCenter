@@ -62,6 +62,9 @@ import {
 } from '../lib/fiche-moteur.mjs';
 import { creatureAuNpm, FPVSIA, vautAuNpm } from '../lib/creature-npm.mjs';
 import { listeDeChoix } from './liste-choix.mjs';
+import { creerBiographie } from './fiche-biographie.mjs';
+import { normaliserBiographie, referencesDesImages, sansImage } from '../lib/biographie.mjs';
+import { choisirAuRang, estReponseSeule, idsDesDieux, lignesDeDieux } from '../lib/dieux-seuls.mjs';
 import { chargerLesReglesDeLaFiche } from '../lib/fiche-regles-source.mjs';
 import { chakraActuelDe, coutDuMoment, coutsAnnexes, gesteDuSort, phraseDeDepense, reglageLibre, sortsChargeables, sortsDesTuiles } from '../lib/fiche-tuiles-sorts.mjs';
 
@@ -95,6 +98,9 @@ let nouvelleFiche = null;
 // le tag du portrait (lib/fiche-tag.mjs ; R447) : celui qu'on montre, et celui que le prochain enregistrement dépose ; jamais dans `fiche`
 let portraitTag = null;
 let tagDepose = null;
+/** La biographie (R479, scripts/fiche-biographie.mjs) et le texte que le service a en base : elle ne part que si la saisie en diffère. */
+let biographie = null;
+let bioEnBase = null;
 let retourVenu = false;   // « Retour » mène à la liste d'où l'on vient (adresse de la page précédente)
 /**
  * Le service a refusé le dernier enregistrement de la fiche à l'écran (toute réponse non OK : version changée entre-temps 409, requête trop volumineuse
@@ -393,6 +399,88 @@ function construireAlignement() {
     jauge.dataset.cran = String(cran);
     [...jauge.children].forEach((c, i) => c.classList.toggle('alignement__cran--actif', i === cran));
   }
+}
+
+// ------------------------------------------------------------------ dieux choisis (R478) : une ligne par dieu, « + » et « ✕ » ; aucun calcul n'en dépend
+// Ce que la fiche ne porte pas : la ligne ajoutée par « + » pas encore choisie (`ajout`), et le choix en cours (`edition`) : une liste native parcourue au
+// clavier choisit chaque option au passage, et passer par une réponse seule ne doit pas effacer les autres dieux. Tant que le focus reste sur la ligne,
+// chaque choix repart de la liste d'avant (`avant`).
+let dieuxChoisis = { fiche: null, ajout: false, edition: null };
+
+function construireDieuxChoisis() {
+  if (dieuxChoisis.fiche !== fiche) dieuxChoisis = { fiche, ajout: false, edition: null };
+  const { ajout, edition } = dieuxChoisis;
+  const ids = idsDesDieux(fiche.dieux);
+  let valeurs = ids.length ? [...ids] : [''];
+  if (edition) {
+    valeurs = [...edition.avant];
+    valeurs[edition.index] = edition.valeur;
+  } else if (ajout && ids.length && !ids.some(estReponseSeule)) valeurs.push('');
+  const bloc = $('dieux-choisis');
+  while (bloc.children.length < valeurs.length) bloc.append(ligneDeDieu(bloc.children.length));
+  while (bloc.children.length > valeurs.length) bloc.lastElementChild.remove();
+  const lecture = ficheEnLectureSeule(fiche, peutEcrire);
+  const seulEnCours = edition && estReponseSeule(edition.valeur);
+  [...bloc.children].forEach((rangee, i) => {
+    const [choix, moins, plus] = rangee.children;
+    const valeur = valeurs[i] ?? '';
+    rangee.hidden = Boolean(seulEnCours) && i !== edition.index;
+    // un dieu ne se choisit qu'une fois : ceux des autres lignes manquent à la liste
+    const pris = new Set(rangee.hidden ? [] : valeurs.filter((v, j) => v && j !== i && !seulEnCours));
+    const proposes = regles.dieux.filter((d) => !pris.has(d.id)).map((d) => [d.id, d.nom]);
+    if (valeur && !proposes.some(([d]) => d === valeur)) proposes.push([valeur, trouver(regles.dieux, valeur)?.nom ?? valeur]);
+    const cleDesOptions = proposes.map(([d]) => d).join('|');
+    if (choix.dataset.options !== cleDesOptions) {
+      choix.dataset.options = cleDesOptions;
+      choix.replaceChildren(option('', '—'), ...proposes.map(([d, nom]) => option(d, nom)));
+    }
+    if (choix.value !== valeur) choix.value = valeur;
+    choix.disabled = lecture;
+    attribut(choix, 'aria-label', i ? `Dieu choisi n° ${i + 1}` : 'Dieu choisi');
+    attribut(moins, 'aria-label', valeur ? `Retirer ${trouver(regles.dieux, valeur)?.nom ?? valeur}` : 'Retirer la ligne');
+    moins.hidden = !valeur && valeurs.length === 1;
+    plus.hidden = i !== valeurs.length - 1 || !valeur || estReponseSeule(valeur)
+      || !regles.dieux.some((d) => !estReponseSeule(d.id) && !valeurs.includes(d.id));
+  });
+}
+
+function ligneDeDieu(index) {
+  const choix = el('select', {});
+  const moins = el('button', { type: 'button', title: 'Retirer ce dieu' }, '✕');
+  const plus = el('button', { type: 'button', title: 'Ajouter un dieu', 'aria-label': 'Ajouter un dieu' }, '+');
+  const rangee = el('div', { class: 'dieux-choisis__ligne' }, choix, moins, plus);
+  const focaliser = (i) => $('dieux-choisis').children[i]?.querySelector('select').focus();
+  choix.addEventListener('input', () => {
+    const avant = dieuxChoisis.edition?.index === index ? dieuxChoisis.edition.avant : idsDesDieux(fiche.dieux);
+    dieuxChoisis.edition = { index, avant, valeur: choix.value };
+    if (choix.value && index >= avant.length) dieuxChoisis.ajout = false;
+    fiche.dieux = lignesDeDieux(choisirAuRang(avant, index, choix.value));
+    changer();
+  });
+  rangee.addEventListener('focusout', (ev) => {
+    if (!dieuxChoisis.edition || rangee.contains(ev.relatedTarget)) return;
+    dieuxChoisis.edition = null;
+    construireDieuxChoisis();   // en place : les lignes gardées ne sont pas refaites, le clic ou le focus qui suit trouve sa cible
+  });
+  moins.addEventListener('click', () => {
+    const valeur = choix.value;
+    dieuxChoisis.edition = null;
+    if (valeur) {
+      fiche.dieux = lignesDeDieux(idsDesDieux(fiche.dieux).filter((d) => d !== valeur));
+      changer();
+    } else {
+      dieuxChoisis.ajout = false;
+      construireDieuxChoisis();
+    }
+    focaliser(Math.max(0, Math.min(index, $('dieux-choisis').children.length) - 1));
+  });
+  plus.addEventListener('click', () => {
+    dieuxChoisis.edition = null;
+    dieuxChoisis.ajout = true;
+    construireDieuxChoisis();
+    focaliser($('dieux-choisis').children.length - 1);
+  });
+  return rangee;
 }
 
 // ------------------------------------------------------------------ magies et dieux
@@ -4278,6 +4366,7 @@ function rafraichir() {
   // les dons « Variable » du Mage Bleu (décision R181) : leur liste, leurs options libres et leur état, lus par le bloc des dons obtenus
   calcul.donsVariables = donsVariables(regles, fiche);
   for (const champ of racine.querySelectorAll('[data-champ]')) poser(champ, fiche[champ.dataset.champ]);
+  construireDieuxChoisis();
   // cadres des blocs dans la couleur de la magie innée, en dégradé vers celle de la magie acquise (demande du propriétaire ; fiche.css, « cadres »)
   const innee = trouver(regles.magies, fiche.magie_innee_id);
   const acquise = trouver(regles.magies, fiche.magie_acquise_id);
@@ -4315,6 +4404,8 @@ function rafraichir() {
   construireCeinture();
   construireActions();
   construirePortrait();
+  const sansImagePartie = biographie.poser(fiche.biographie);   // une image qui n'existe plus : retirée, le texte suit
+  if (sansImagePartie !== undefined) fiche.biographie = sansImagePartie;
   for (const liste of synchros.values()) for (const s of liste) s();
   construireBandeau();
   construireControles();
@@ -4355,6 +4446,7 @@ function etatDesBoutons() {
   const sansEcriture = lecture || (id === null && nouveauPretireInterdit(niveauDeSession, nouvelleFiche));
   racine.toggleAttribute('data-lecture-seule', lecture);
   if (lecture) for (const c of racine.querySelectorAll('.fiche-zone input, .fiche-zone select, .fiche-zone textarea')) c.disabled = true;
+  biographie.lecture(lecture);
   $('fiche-enregistrer').hidden = sansEcriture;
   $('fiche-enregistrer').disabled = !modifie && id !== null;
   $('fiche-supprimer').hidden = id === null || sansEcriture;
@@ -4590,7 +4682,7 @@ const nomsDesRetraits = () => ({
   },
 });
 
-function appliquer(donnees) {
+function appliquer(donnees, { saisieBio } = {}) {
   // une fiche d'avant (le service retombé sur sa base d'avant : docs/serveur.md) est convertie ici ; ce qu'elle perd est noté, daté, dans ses notes,
   // et la fiche est à enregistrer (sinon la conversion et ses notes se perdraient)
   const brute = donnees.personnage;
@@ -4607,9 +4699,70 @@ function appliquer(donnees) {
   version = fiche[CHAMP_VERSION];
   controlesDeLaBase = donnees.controles ?? null;
   modifie = convertie !== brute && (convertie?.notes ?? null) !== (brute?.notes ?? null);
+  // R479 : la saisie que le service n'a pas prise reste à l'écran
+  bioEnBase = normaliserBiographie(brute?.biographie);
+  biographie.chargee(bioEnBase);
+  if (saisieBio !== undefined && saisieBio !== bioEnBase) {
+    fiche.biographie = saisieBio;
+    modifie = true;
+  }
   enregistrementRefuse = false;
   armureEnSuspens = null;   // une autre fiche (ou la fiche enregistrée) : son armure hors de la liste est retirée aussitôt (rafraichir)
   rafraichir();
+}
+
+/** POST ou PUT de la fiche ; `bio` ({ texte }) : la biographie part avec elle, sinon le champ est absent (inchangée en base). */
+async function envoyerLaFiche(bio) {
+  const corps = aEnvoyer();
+  delete corps.biographie;
+  if (bio) corps.biographie = bio.texte;
+  const { methode, adresse } = requeteDEnregistrement(API, id, nouvelleFiche);
+  const reponse = await fetch(adresse, { method: methode, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpsAvecLeTag({ ...corps, [CHAMP_VERSION]: version }, { portrait: fiche.portrait, tagDepose })) });
+  return { reponse, donnees: await reponse.json().catch(() => ({})) };
+}
+
+/** La fiche enregistrée remplace celle de la page. */
+function recevoirLaFiche(donnees, options) {
+  serviceJoignable = true;   // il répond de nouveau : Télécharger suit de nouveau l'enregistrement
+  appliquer(donnees, options);
+  nouvelleFiche = null;   // R322 : la fiche existe au compte, les enregistrements suivants sont des PUT sur ?id=
+  history.replaceState(null, '', `?id=${encodeURIComponent(id)}`);
+}
+
+/**
+ * Dépose les images de la biographie, une par une (R479) : { echec } (le message du premier refus, ou null) et `parties`, les images que la galerie a
+ * supprimées depuis (410, R449), retirées de la saisie.
+ */
+async function deposerLesImages(images) {
+  const parties = [];
+  for (const { ref, image, tag, remise } of images) {
+    try {
+      const reponse = await fetch(`${API}personnages/${encodeURIComponent(id)}/biographie/`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image, tag, remise }) });
+      if (reponse.status === 410) {
+        parties.push(ref);
+        biographie.disparue(ref);
+        continue;
+      }
+      if (reponse.ok) biographie.deposee(ref);
+      else return { parties, echec: (await reponse.json().catch(() => ({}))).erreur ?? `image refusée (erreur ${reponse.status})` };
+    } catch {
+      return { parties, echec: 'une image n’a pas pu être envoyée' };
+    }
+  }
+  return { parties, echec: null };
+}
+
+/** R452 : les images enregistrées que la galerie floute ; sans réponse, elles restent voilées jusqu'au clic. */
+async function lireLesImagesAFlouter() {
+  if (!referencesDesImages(bioEnBase).length) return;
+  try {
+    // la liste de la galerie tait une image retirée : la fiche, qui la montre encore, demande le flou à la route de la fiche
+    const reponse = await fetch(`${API}personnages/${encodeURIComponent(id)}/biographie/`, { headers: { Accept: 'application/json' } });
+    if (!reponse.ok) return;
+    biographie.flouter(new Set((await reponse.json()).floutees));
+  } catch {
+    // service injoignable : les images restent voilées
+  }
 }
 
 async function enregistrer() {
@@ -4619,18 +4772,42 @@ async function enregistrer() {
   arreterLeChoix();
   message('Enregistrement…', 'attente');
   try {
-    const { methode, adresse } = requeteDEnregistrement(API, id, nouvelleFiche);
-    const reponse = await fetch(adresse, { method: methode, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpsAvecLeTag({ ...aEnvoyer(), [CHAMP_VERSION]: version }, { portrait: fiche.portrait, tagDepose })) });
-    const donnees = await reponse.json().catch(() => ({}));
+    // R479 : la biographie ne part que changée, dans son format et sur une page ; ses images neuves d'abord (le service ne cite pas une image absente)
+    biographie.effacerLAvis();
+    let texte = biographie.texte();
+    let envoyer = texte !== bioEnBase;
+    let refus = null;
+    if (envoyer) {
+      const problemes = await biographie.problemes();
+      if (problemes.length) { envoyer = false; refus = problemes; }
+    }
+    let images = envoyer ? biographie.aDeposer(texte) : [];
+    if (images.length && id !== null) {
+      const { echec, parties } = await deposerLesImages(images);
+      for (const ref of parties) texte = sansImage(texte, ref);
+      if (echec) { envoyer = false; refus = [echec]; }
+      images = [];
+    }
+    // une fiche pas encore créée n'a pas d'adresse pour ses images : d'abord la fiche, sans biographie, puis les images, puis la biographie
+    const enDeuxFois = images.length > 0;
+    let { reponse, donnees } = await envoyerLaFiche(envoyer && !enDeuxFois ? { texte } : null);
+    if (reponse.ok && enDeuxFois) {
+      recevoirLaFiche(donnees, { saisieBio: biographie.texte() });
+      const { echec, parties } = await deposerLesImages(images);
+      for (const ref of parties) texte = sansImage(texte, ref);
+      if (echec) refus = [echec];
+      else ({ reponse, donnees } = await envoyerLaFiche({ texte }));
+    }
     if (reponse.ok) {
-      serviceJoignable = true;   // il répond de nouveau : Télécharger suit de nouveau l'enregistrement
-      appliquer(donnees);
-      nouvelleFiche = null;   // R322 : la fiche existe au compte, les enregistrements suivants sont des PUT sur ?id=
-      history.replaceState(null, '', `?id=${encodeURIComponent(id)}`);
+      if (donnees.biographie_refusee) refus = donnees.biographie_refusee.problemes ?? [donnees.biographie_refusee.message];
+      const saisie = biographie.texte();
+      recevoirLaFiche(donnees, { saisieBio: refus || saisie !== texte ? saisie : undefined });
+      lireLesImagesAFlouter();
       // les erreurs seules sont « à revoir » ; un avertissement (décision R170) est dit à part
       const g = controlesParGravite(controlesDeLaBase === null ? null : [...controlesDeLaBase, ...controlesDArmeDeBase(fiche, regles), ...controlesDuBouclier()]);
       const avertis = g.avertissements ? `${g.avertissements} avertissement${g.avertissements > 1 ? 's' : ''}` : '';
-      message(g.erreurs ? `Enregistré : ${g.erreurs} règle${g.erreurs > 1 ? 's' : ''} à revoir${avertis ? `, ${avertis}` : ''} (au-dessus du bandeau).`
+      if (refus) message(`Enregistré, sauf la biographie : ${refus.join(' ; ')}. Votre saisie reste à l’écran.`, 'erreur');
+      else message(g.erreurs ? `Enregistré : ${g.erreurs} règle${g.erreurs > 1 ? 's' : ''} à revoir${avertis ? `, ${avertis}` : ''} (au-dessus du bandeau).`
         : avertis ? `Enregistré ✓ (${avertis}, au-dessus du bandeau).` : 'Enregistré ✓', 'ok');
       return;
     }
@@ -4640,7 +4817,15 @@ async function enregistrer() {
       const n = nouveauxRetraits(fiche.notes, donnees.personnage.notes).length;
       const avertissement = n ? `Les règles ont changé : ${n} élément(s) retiré(s) de cette fiche depuis son ouverture (voir les notes après rechargement). ` : '';
       message(`${avertissement}${donnees.erreur} `, 'erreur');
-      $('fiche-message').append(el('button', { type: 'button', onclick: () => { appliquer({ personnage: donnees.personnage, portrait_tag: donnees.portrait_tag }); message('Fiche rechargée : les modifications non enregistrées sont perdues.', 'attente'); } }, 'Recharger la fiche'));
+      $('fiche-message').append(el('button', { type: 'button', onclick: () => {
+        // R479 : une biographie saisie ne se perd pas en silence
+        const saisie = biographie.texte();
+        const garder = saisie !== bioEnBase;
+        appliquer({ personnage: donnees.personnage, portrait_tag: donnees.portrait_tag }, { saisieBio: garder ? saisie : undefined });
+        lireLesImagesAFlouter();
+        message(garder ? 'Fiche rechargée : les autres modifications non enregistrées sont perdues. Votre biographie reste à l’écran et remplacera celle enregistrée au prochain « Enregistrer ».'
+          : 'Fiche rechargée : les modifications non enregistrées sont perdues.', 'attente');
+      } }, 'Recharger la fiche'));
     } else if (nouvelleFiche && messageDeNouvelleFiche(reponse.status, donnees)) {
       // R322 : la porte ou le droit refuse la création ; la saisie reste à l'écran
       message(messageDeNouvelleFiche(reponse.status, donnees), 'erreur');
@@ -4674,6 +4859,7 @@ async function charger(identifiant) {
       return;
     }
     appliquer(donnees);
+    lireLesImagesAFlouter();
     message(ficheEnLectureSeule(fiche, peutEcrire) ? (fiche.nature === 'detachee' ? 'Fiche détachée d’un compte effacé : en lecture seule.' : 'Prétiré en lecture seule : seul un Créateur le modifie. Vous pouvez en faire une copie.') : '', ficheEnLectureSeule(fiche, peutEcrire) ? 'attente' : '');
   } catch {
     serviceJoignable = false;
@@ -4990,13 +5176,17 @@ function remplacerLaFiche(nouvelle, cible) {
   // une `progression` d'un fichier d'avant : ses gains en deux totaux (R73) ; une armure par emplacement : l'armure de la fiche, les autres pièces notées
   // (R95) ; des matériaux de bouclier, des accessoires Ceinture ou Autre, un nom ou un effet hors table : notés (R96, R97)
   if (cible === 'creer') nouvelleFiche = modeDeLaFicheVierge(nouvelleFiche, fiche);   // R322 : lu avant que la fiche soit remplacée
+  const bio = biographie.texte();   // R479 : le classeur ne la porte pas, une mise à jour la garde
   fiche = { ...ficheVide(''), ...sansPartiesRetirees(nouvelle, { instant: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), noms: nomsDesRetraits() }) };
   versionInventaire += 1;   // une autre fiche : ses lignes d'inventaire sont d'autres objets
   for (const cle of Object.keys(PARTIES_DE_FICHE)) if (!Array.isArray(fiche[cle])) fiche[cle] = [];
+  fiche.biographie = cible === 'creer' ? null : bio;
   controlesDeLaBase = null;
   if (cible === 'creer') {
     id = null;
     version = null;
+    bioEnBase = null;
+    biographie.oublier();
     enregistrementRefuse = false;   // un autre prétiré, jamais envoyé (une mise à jour du prétiré ouvert garde son identifiant et sa version : le refus reste noté)
     history.replaceState(null, '', adresseDeLaFicheVierge(racine.dataset.fiche, nouvelleFiche));
   }
@@ -5173,7 +5363,6 @@ function indexerNoms() {
 }
 
 function remplirListesFixes() {
-  $('dieux').append(...regles.dieux.map((d) => option(d.id, d.nom)));
   // l'infobulle d'un métier : ce qu'il apporte, ses champs tels qu'écrits dans la base (`apport`, lib/fiche-regles.mjs ; infobulleDeMetier), sur sa
   // ligne de la liste dessinée par le site (listeDeChoix : demande du propriétaire)
   $('metiers').append(...regles.metiers.map((m) => el('option', { value: m.id, title: infobulleDeMetier(m) }, m.nom)));
@@ -5222,6 +5411,12 @@ function retenirLeSousOnglet() {
 }
 
 async function demarrer() {
+  biographie = creerBiographie({
+    cadre: $('etape-biographie'),
+    source: (ref) => `${API}personnages/${encodeURIComponent(id)}/biographie/${ref}/`,
+    surChange: (texte) => { fiche.biographie = texte; changer(); },
+    signaler: (texte) => message(texte, 'erreur'),
+  });
   collerLeBandeau();
   retenirLeSousOnglet();
   try {

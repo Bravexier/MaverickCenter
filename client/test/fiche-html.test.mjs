@@ -35,7 +35,7 @@ test('/fiche/ : le bandeau et cinq onglets dans la couleur de leur partie du gui
   assert.deepEqual(zones, [['bandeau', 'couleur-partie-jouer'], ['identite', 'couleur-partie-creer'], ['jeu', 'couleur-partie-jouer'], ['equipement', 'couleur-partie-decouvrir'], ['progression', 'couleur-partie-progresser'], ['notes', 'couleur-partie-plus-loin']]);
   for (const [, classe] of zones) assert.ok(html.includes(`.${classe}{`), `${classe} : dans une feuille de la page`);
   assert.doesNotMatch(html, /style="[^"]*--etape/, 'plus de --etape en style');
-  for (const champ of ['nom', 'surnom', 'lieu_origine', 'xp', 'metier_id', 'dieu_choisi_id', 'caracteristique_magie_id', 'bourse_pp', 'notes', 'evenements', 'gains_sante', 'gains_chakra']) {
+  for (const champ of ['nom', 'surnom', 'lieu_origine', 'xp', 'metier_id', 'caracteristique_magie_id', 'bourse_pp', 'notes', 'evenements', 'gains_sante', 'gains_chakra']) {
     assert.match(html, new RegExp(`data-champ="${champ}"`), champ);
   }
   // plus de statut (brouillon, validé, archivé : demande du propriétaire, migration 0038) : les contrôles signalent, n'empêchent jamais d'enregistrer
@@ -57,7 +57,7 @@ test('/fiche/ en bandeau et cinq onglets (refonte visuelle du 2026-12-05, ordre 
   const fiche = html.slice(html.indexOf('<div class="fiche" id="fiche"'));
   const jetons = [...fiche.matchAll(/<(?:section|div) class="[^"]*" id="(zone|etape)-([a-z-]+)"/g)].map((m) => (m[1] === 'zone' ? `[${m[2]}]` : m[2]));
   assert.deepEqual(jetons, ['[bandeau]', 'attributs',
-    '[identite]', 'portrait', 'identite', 'race',
+    '[identite]', 'portrait', 'identite', 'race', 'biographie',
     '[jeu]', 'caracteristiques', 'jeu-onglets', 'armes', 'sorts', 'actions', 'passifs', 'ceinture', 'posture',
     '[equipement]', 'armure', 'bouclier', 'resistances', 'accessoires', 'bourse', 'inventaire', 'preparer',
     '[progression]', 'progression', 'choix', 'entrainement', 'jeu',
@@ -124,7 +124,8 @@ test('/fiche/ : chaque champ dans son bloc (demandes du propriétaire)', options
   const portrait = bloc('portrait');
   const identite = bloc('identite');
   const race = bloc('race');
-  for (const champ of ['nom', 'surnom', 'lieu_origine', 'metier_id', 'dieu_choisi_id']) assert.match(identite, new RegExp(`data-champ="${champ}"`), `identité : ${champ}`);
+  for (const champ of ['nom', 'surnom', 'lieu_origine', 'metier_id']) assert.match(identite, new RegExp(`data-champ="${champ}"`), `identité : ${champ}`);
+  assert.match(identite, /id="dieux-choisis"/, 'identité : les dieux choisis, une liste par dieu (R478)');
   for (const champ of ['alignement_loyal', 'alignement_chaotique', 'alignement_bon', 'alignement_mauvais']) assert.match(portrait, new RegExp(`data-champ="${champ}"`), `alignement : ${champ}`);
   // la mise en page du 2026-11-13 (demande du propriétaire) : le métier à droite du lieu d'origine, l'alignement sous le portrait, chaque classe avec sa
   // spécialité à côté, chaque magie avec sa spécialisation à côté (montrée pour un bi-magie seul, R236 (3))

@@ -115,7 +115,7 @@ const EVENEMENTS = [
 function ficheRiche() {
   const f = {
     ...ficheVide('Aldric'), surnom: 'le Gris', lieu_origine: 'Londolor', race_id: 'races/humain', ethnie_id: 'races/humain#ethnie:humain-central',
-    magie_innee_id: 'magies/magie-de-la-necromancie', magie_acquise_id: 'magies/magie-du-feu', dieu_choisi_id: 'morfot', metier_id: 'metiers/enchanteur',
+    magie_innee_id: 'magies/magie-de-la-necromancie', magie_acquise_id: 'magies/magie-du-feu', dieux: [{ dieu_id: 'morfot', rang: 1 }], metier_id: 'metiers/enchanteur',
     mode_classe: 'mono', xp: xpDuNiveau(NIVEAU_RICHE) + 100, alignement_loyal: 8, alignement_chaotique: 1, alignement_bon: 2, alignement_mauvais: 9,
     bourse_pp: 1, bourse_ro: 245, bourse_rf: 50, sante_actuelle: 10, corruption: 3, barre4_actuelle: 4, posture_id: 'guide/postures#posture:focus',
     notes: 'Notes du joueur\nDeuxième ligne\n\n', evenements: `${EVENEMENTS.slice(0, 3).join('\n')}\n\n${EVENEMENTS.slice(3).join('\n')}`,
@@ -1249,11 +1249,13 @@ test('export déterministe et sans effet sur la fiche', () => {
 test('le module n’importe que des modules réservés à la page /fiche/ (pas de module partagé, pas d’import dynamique)', () => {
   const source = readFileSync(new URL('../src/lib/fiche-tableur-export.mjs', import.meta.url), 'utf8');
   const imports = [...source.matchAll(/^import [^;]*? from '([^']+)';/gm)].map((m) => m[1]);
-  const permis = ['./fiche-moteur.mjs', './sort-maitrise.mjs', './sort-cout.mjs', './fiche-format.mjs', './fiche-tableur-cases.mjs', './degats-texte.mjs', './tableur-mesure.mjs'];
+  const permis = ['./fiche-moteur.mjs', './sort-maitrise.mjs', './sort-cout.mjs', './fiche-format.mjs', './fiche-tableur-cases.mjs', './degats-texte.mjs', './tableur-mesure.mjs', './dieux-seuls.mjs'];
   assert.deepEqual(imports.filter((x) => !permis.includes(x)), []);
   assert.doesNotMatch(source, /\bimport\(/);
   // lib/degats-texte.mjs : seul src/scripts/fiche.mjs l'importe parmi les scripts de page, et il n'importe rien
   assert.doesNotMatch(readFileSync(new URL('../src/lib/degats-texte.mjs', import.meta.url), 'utf8'), /^import /m);
+  // lib/dieux-seuls.mjs (les dieux choisis, décision R478) : il n'importe rien
+  assert.doesNotMatch(readFileSync(new URL('../src/lib/dieux-seuls.mjs', import.meta.url), 'utf8'), /^import /m);
   // lib/sort-cout.mjs (les deux coûts d'un sort en une case, décision R105) : de même
   assert.doesNotMatch(readFileSync(new URL('../src/lib/sort-cout.mjs', import.meta.url), 'utf8'), /^import /m);
 });

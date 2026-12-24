@@ -16,6 +16,9 @@
 //                                   fiche de joueur : son seul propriétaire (R351), sinon 403 (404 si elle n'est pas vue) ; ni nature, ni propriétaire, ni visibilité
 //   DELETE /api/personnages/<id>/   supprime une fiche (corps { version })  → { supprime } ; 409 si elle a changé entre-temps ; mêmes droits qu'un PUT
 //   GET  /api/personnages/<id>/portrait/   l'image du portrait (ses octets, pas du JSON) ; 304 si l'empreinte est celle qu'a le navigateur (ETag) ; 404 si la fiche n'est pas vue
+//   PUT  /api/personnages/<id>/biographie/   { image: data URL, tag } : une image de la biographie (R479 ; `tag` obligatoire si elle est neuve, R446), une par une ; mêmes droits qu'un PUT → 201 { empreinte } (200 : déjà là)
+//   GET  /api/personnages/<id>/biographie/   { floutees: [empreinte] } : les images de la biographie que la galerie floute (R452) ; 404 si la fiche n'est pas vue
+//   GET  /api/personnages/<id>/biographie/<empreinte>/   ses octets ; 404 si la fiche n'est pas vue
 //   PUT  /api/personnages/<id>/proprietaire/   { utilisateur_id } → { id, nature: 'joueur', proprietaire: { id, nom_affichage }, visibilite } : range le prétiré au compte (R318) ;
 //                                   OU range une fiche détachée au compte d'un autre joueur (R431 : compte de niveau Joueur, MJ ou Créateur, visibilité remise à 'privee') ;
 //                                   session Créateur seulement (403 sinon, et 403 sur une fiche de joueur : R351) ; 400 si le compte n'existe pas (ou, pour une fiche détachée, est un Observateur), 404 si la fiche n'existe pas ; un prétiré garde sa visibilité
@@ -190,7 +193,7 @@ import { actualiser, figerPaquet } from './paquet.mjs';
 import { lireLActivation } from './paquets-de-la-production.mjs';
 import { creerLesInterrupteursDeGithub, estUnDossier, etatDeLaBascule2 } from './bascule-2-etat.mjs';
 import {
-  ErreurFiche, MESSAGE_CREATION_AU_COMPTE, MESSAGE_PRETIRE_AU_CREATEUR, estCreateur as appelantCreateur, appelantDe, controlesDe, copierUnPretire, droitsSurLaFiche, enregistrerFiche, lireFiche, lirePartage, listerFiches, niveauDe, peutRanger, peutSeRattacher, portraitDeFiche, proprietaireDe, reglerLaVisibilite, remplacerLePartage, supprimerFiche, transfererFiche,
+  ErreurFiche, MESSAGE_CREATION_AU_COMPTE, MESSAGE_PRETIRE_AU_CREATEUR, estCreateur as appelantCreateur, appelantDe, controlesDe, copierUnPretire, deposerImageDeBiographie, imageDeBiographie, imagesFlouteesDeBiographie, droitsSurLaFiche, enregistrerFiche, lireFiche, lirePartage, listerFiches, niveauDe, peutRanger, peutSeRattacher, portraitDeFiche, proprietaireDe, reglerLaVisibilite, remplacerLePartage, supprimerFiche, transfererFiche,
 } from './fiches.mjs';
 import { CHAMP_VERSION } from '../src/lib/fiche-format.mjs';
 import {
@@ -336,6 +339,7 @@ export function traiter(requete, service) {
   if (ressource === 'galerie') return traiterGalerie(requete, service, brut, reste, permis, params, acces);
   if (ressource !== 'personnages') return erreur(404, 'Adresse inconnue.');
   if (reste.length) {
+    if (brut !== undefined && reste[0] === 'biographie' && reste.length <= 2) return traiterBiographie(requete, service, brut, reste[1], permis);
     if (reste.length !== 1 || brut === undefined) return erreur(404, 'Adresse inconnue.');
     if (reste[0] === 'portrait') return traiterPortrait(requete, service, brut, permis);
     if (reste[0] === 'proprietaire') return traiterProprietaire(requete, service, brut, permis);
@@ -579,6 +583,44 @@ function traiterPortrait(requete, service, brut, permis) {
     const octets = portrait.octets();
     if (!octets) return erreur(404, 'Pas de portrait pour cette fiche.');
     return { statut: 200, corps: null, brut: octets, entetes: { ...cache, 'Content-Type': portrait.type } };
+  });
+}
+
+/**
+ * Les images de la biographie d'une fiche (R479), hors de son JSON. PUT /api/personnages/<id>/biographie/ { image: data URL, tag } : dépose une image (droits
+ * d'écriture de la fiche, idempotent) → 201 { empreinte } (200 si déjà là). GET /api/personnages/<id>/biographie/<empreinte>/ : ses octets, 304 si le
+ * navigateur l'a ; 404 si la fiche n'est pas vue.
+ */
+function traiterBiographie(requete, service, brut, ref, permis) {
+  const refus = ref === undefined ? permis('GET', 'PUT') : permis('GET');
+  if (refus) return refus;
+  const id = idDeFiche(brut);
+  if (id === null) return erreur(404, 'Fiche introuvable.');
+  const { db, refus: indisponible } = baseOuRefus(service, 'La base des fiches n’est pas disponible pour le moment.');
+  if (indisponible) return indisponible;
+  const appelant = appelantDeLaRequete(service, requete.entetes ?? {});
+  if (ref === undefined && (requete.methode === 'GET' || requete.methode === 'HEAD')) {
+    const floutees = imagesFlouteesDeBiographie(db, id, appelant);
+    return floutees === null ? erreur(404, 'Fiche introuvable.') : json(200, { floutees });
+  }
+  if (ref !== undefined) {
+    const image = /^[0-9a-f]{16}$/.test(ref) ? imageDeBiographie(db, id, ref, appelant) : null;
+    if (!image) return erreur(404, 'Image introuvable.');
+    // la visibilité de la fiche peut changer : l'image se revérifie à chaque demande
+    return reponseVersionnee(requete.entetes, image.empreinte, (cache) => {
+      const octets = image.octets();
+      if (!octets) return erreur(404, 'Image introuvable.');
+      return { statut: 200, corps: null, brut: octets, entetes: { ...cache, 'Content-Type': image.type } };
+    });
+  }
+  if (!appelantCreateur(appelant) && droitsSurLaFiche(db, id, appelant)?.nature === 'pretire') return erreur(403, MESSAGE_PRETIRE_AU_CREATEUR);
+  const { valeur, refus: interdit } = lireEcriture(requete);
+  if (interdit) return interdit;
+  return repondre(ErreurFiche, () => {
+    const t0 = performance.now();
+    const { empreinte: deposee, nouvelle } = deposerImageDeBiographie(db, id, valeur?.image, appelant, { tag: valeur?.tag ?? null, remise: valeur?.remise === true });
+    service.evenement?.('fiche', { duree_ms: performance.now() - t0, detail: { action: 'modification' } });
+    return json(nouvelle ? 201 : 200, { empreinte: deposee });
   });
 }
 

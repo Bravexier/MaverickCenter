@@ -96,7 +96,7 @@ test('REFUSEE : les fiches ne passent pas dans le contenu à livrer (un dieu abs
   assert.equal(x.base.verdict, 'refusee');
   const texte = texteDeLaBascule2(x);
   assert.match(texte, /base de la production : NON refaite/);
-  assert.match(texte, /problème : personnage\.dieu_choisi_id = « … » absent de dieu/);
+  assert.match(texte, /problème : personnage_dieu\.dieu_id = « … » absent de dieu/);
   sansMarque(texte, m.marques);
   sansMarque(JSON.stringify(x), m.marques);
 });

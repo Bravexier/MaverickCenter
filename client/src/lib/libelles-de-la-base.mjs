@@ -136,6 +136,7 @@ export const NOMS_DES_TABLES = Object.freeze({
   // les fiches de personnage (section 13) qui citent une table écrite : jamais écrites par l'édition des règles
   personnage: 'Fiche de personnage',
   personnage_acquis_choix: 'Acquis choisi du personnage',
+  personnage_dieu: 'Dieu choisi du personnage',
   personnage_caracteristique: 'Caractéristique du personnage',
   personnage_competence: 'Compétence du personnage',
   personnage_entrainement: 'Entraînement du personnage',
@@ -235,6 +236,7 @@ const geler = (o) => Object.freeze(Object.fromEntries(Object.entries(o).map(([k,
 
 /** Le nom des colonnes propres à une table (sans libellé dans TABLES, ou dont le nom commun ne dit pas assez). */
 export const NOMS_DES_COLONNES = geler({
+  personnage: { biographie: 'Biographie' },
   creature: { bloc_id: 'Bloc d’invocation', invocation_id: 'Invocation' },
   arme_type: { de: 'Dé de dégâts', de_regle: 'Règle du dé', portee_min: 'Portée minimale', portee_max: 'Portée maximale', portee_brut: 'Portée (telle qu’écrite)' },
   baton_magique: { recette_id: 'Recette' },

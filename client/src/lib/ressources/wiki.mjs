@@ -521,6 +521,8 @@ export const HORS_RESSOURCE = {
   personnage_accessoire: `Accessoires d’une fiche et leurs choix (partie de la fiche, R54, R97) : ${FICHES}.`,
   personnage_objet: `Objets du sac (inventaire) et de la ceinture (trois emplacements) d’une fiche, un lieu par ligne (partie de la fiche, R60, R89) : ${FICHES}.`,
   personnage_sort_prepare: `Le sort préparé d’une fiche, un seul (partie de la fiche, R115, R172, R182) : ${FICHES}.`,
+  personnage_dieu: `Dieux choisis d’une fiche, dans l’ordre choisi ; une réponse seule (« Pas de Dieu choisi », « Agnostique »…) ne se mêle à aucun autre (partie de la fiche, R478) : ${FICHES}.`,
+  personnage_biographie_image: `Images de la biographie d’une fiche, hors de son JSON, déposées une par une (partie de la fiche, R479) : ${FICHES}.`,
   personnage_portrait: `Le portrait d’une fiche : l’image et son cadrage, une ligne par fiche qui a une image (partie de la fiche) : ${FICHES}.`,
   personnage_action_usage: `Compteurs entamés des actions d’une fiche (usages restants ; une action absente est au maximum ; partie de la fiche, R173) : ${FICHES}.`,
   groupe: `Groupe de jeu (one-shot, campagne) : ${FICHES} ; dépend des comptes, aucun code ne le remplit encore.`,
