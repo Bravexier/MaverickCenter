@@ -304,7 +304,8 @@ export function routeNormalisee(adresse) {
     case 'personnages':
       if (seul(1)) return r('personnages');
       if (seul(2)) return r('personnages', '{id}');
-      return seul(3) && (c === 'portrait' || c === 'proprietaire' || c === 'visibilite' || c === 'partage' || c === 'copie') ? r('personnages', '{id}', c) : ROUTE_INCONNUE;
+      if (c === 'biographie' && seul(4)) return r('personnages', '{id}', c, '{empreinte}');
+      return seul(3) && (c === 'biographie' || c === 'portrait' || c === 'proprietaire' || c === 'visibilite' || c === 'partage' || c === 'copie') ? r('personnages', '{id}', c) : ROUTE_INCONNUE;
     case 'galerie':
       if (seul(1)) return r('galerie');
       if (seul(2)) return r('galerie', b === 'monstres' ? b : '{id}');
@@ -1296,7 +1297,7 @@ export function colonnesImagesDe(db) {
   const candidates = [
     ...Object.keys(TABLES).flatMap((table) => colonnesImage(table).map((colonne) => ({ table, colonne }))),
     ...TABLES_FICHES.map((table) => ({ table, colonne: 'portrait' })), // (une base d'avant la migration 0183 : colonne de personnage)
-    { table: 'personnage_portrait', colonne: 'image' },
+    { table: 'personnage_portrait', colonne: 'image' }, { table: 'personnage_biographie_image', colonne: 'image' },
     { table: 'galerie_fichier', colonne: 'contenu' }, { table: 'galerie_fichier', colonne: 'vignette' },
   ];
   const vues = new Set();

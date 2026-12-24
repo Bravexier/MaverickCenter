@@ -12,6 +12,8 @@ export const SENTINELLES = Object.freeze({
   idCompte: 'zqx-compte-sentinelle',
   idGroupe: 'zqx-groupe-sentinelle',
   idJoueur: 'zqx-fiche-sentinelle',
+  biographie: 'ZqxBiographieSentinelle',
+  image: 'ZqxImageSentinelle',
 });
 
 /**
@@ -30,6 +32,10 @@ export function poserDesFiches(db) {
     VALUES (?, 'joueur', ?, 'privee', ?, 'mono', 0, 0, 0, 0, 0, 0, 0, 0, 0, ?, ?, ?, ?)`).run(SENTINELLES.idJoueur, SENTINELLES.idCompte, SENTINELLES.joueur, instant, instant, race, metier);
   db.prepare("INSERT INTO groupe_membre (groupe_id, utilisateur_id, role, personnage_id, rejoint_le) VALUES (?, ?, 'joueur', ?, ?)")
     .run(SENTINELLES.idGroupe, SENTINELLES.idCompte, SENTINELLES.idJoueur, instant);
+  // la biographie et son image (R476) : rien n'en sort non plus
+  db.prepare('UPDATE personnage SET biographie = ? WHERE id = ?').run(SENTINELLES.biographie, SENTINELLES.idJoueur);
+  db.prepare('INSERT INTO personnage_biographie_image (personnage_id, empreinte, image) VALUES (?, ?, ?)')
+    .run(SENTINELLES.idJoueur, '0123456789abcdef', `data:image/png;base64,${SENTINELLES.image}`);
   return { race, metier, pretire, fiches: 2 };
 }
 

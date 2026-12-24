@@ -73,7 +73,7 @@ test('le classement : seul le nécessaire est ouvert, la lecture (session MJ ou 
     ],
     lecture: [
       ['GET', '/api/tipeee/'], ['POST', '/api/classeur/'], ['POST', '/api/metriques/page/'],
-      ['GET', '/api/personnages/'], ['GET', '/api/personnages/essai/'], ['GET', '/api/personnages/essai/portrait/'],
+      ['GET', '/api/personnages/'], ['GET', '/api/personnages/essai/'], ['GET', '/api/personnages/essai/portrait/'], ['GET', '/api/personnages/essai/biographie/0123456789abcdef/'],
       ['GET', '/api/galerie/'], ['GET', '/api/galerie/essai/image/'], ['GET', '/api/galerie/essai/vignette/'], ['GET', '/api/galerie/monstres/'],
       ['GET', '/api/utilisateurs/'], // R318 : la porte laisse la lecture ; le service exige une session Créateur
       ['GET', '/api/edition/en-attente/'], ['GET', '/api/edition/listes/'], ['GET', '/api/edition/pages/'], ['GET', '/api/edition/mots-cles/'],
@@ -91,7 +91,7 @@ test('le classement : seul le nécessaire est ouvert, la lecture (session MJ ou 
     pretire: [['POST', '/api/personnages/'], ['POST', '/api/galerie/']], // R400, R456 : créer un prétiré, ajouter une image : session Créateur ou clé de dépôt (jamais la clé de lecture)
     copie: [['POST', '/api/personnages/essai/copie/']], // R320, R360 : « Copier le prétiré » ; au dev, dès une session MJ, jamais une clé
     // R430, R432 : modifier SA fiche, son « Visible par », ses destinataires ; au dev, dès une session Joueur, jamais une clé (le propriétaire est exigé par le service)
-    sa_fiche: [['PUT', '/api/personnages/essai/'], ['PUT', '/api/personnages/essai/visibilite/'], ['GET', '/api/personnages/essai/partage/'], ['PUT', '/api/personnages/essai/partage/'], ['PUT', '/api/galerie/essai/']],
+    sa_fiche: [['PUT', '/api/personnages/essai/'], ['PUT', '/api/personnages/essai/visibilite/'], ['GET', '/api/personnages/essai/partage/'], ['PUT', '/api/personnages/essai/partage/'], ['PUT', '/api/personnages/essai/biographie/'], ['PUT', '/api/galerie/essai/']],
     ecriture: [
       // R356 : la page Debug et ses tables (fiches, comptes, groupes) sont à un Créateur seul : ni la clé de lecture, ni un MJ
       ['GET', '/api/debug/journal/'], ['GET', '/api/debug/metriques/'], ['GET', '/api/debug/metriques/requetes/'], ['GET', '/api/debug/metriques/export/'],
@@ -126,7 +126,7 @@ test('toute méthode d’écriture d’une route connue est « ecriture », sauf
     '/api/edition/lignes', '/api/edition/race', '/api/edition/classe', '/api/edition/bestiaire', '/api/edition/portrait', '/api/edition/evenement']);
   for (const [m, c] of routesDeLEntete().filter(([m]) => m !== 'GET')) {
     const chemin = cheminSansFin(c);
-    const attendu = chemin === '/api/deconnexion' ? 'ouverte' : POST_QUI_LISENT.has(chemin) ? 'lecture' : PROPOSITIONS.has(chemin) ? 'proposition' : /^\/api\/personnages\/[^/]+\/copie$/.test(chemin) ? 'copie' : (m === 'PUT' && (/^\/api\/personnages\/[^/]+(\/(visibilite|partage))?$/.test(chemin) || /^\/api\/galerie\/[^/]+$/.test(chemin))) ? 'sa_fiche' : (m === 'POST' && (chemin === '/api/personnages' || chemin === '/api/galerie')) ? 'pretire' : 'ecriture'; // R400 : la création d'un prétiré, aussi par la clé de dépôt; // R360 : la copie d'un prétiré, dès le MJ
+    const attendu = chemin === '/api/deconnexion' ? 'ouverte' : POST_QUI_LISENT.has(chemin) ? 'lecture' : PROPOSITIONS.has(chemin) ? 'proposition' : /^\/api\/personnages\/[^/]+\/copie$/.test(chemin) ? 'copie' : (m === 'PUT' && (/^\/api\/personnages\/[^/]+(\/(visibilite|partage|biographie))?$/.test(chemin) || /^\/api\/galerie\/[^/]+$/.test(chemin))) ? 'sa_fiche' : (m === 'POST' && (chemin === '/api/personnages' || chemin === '/api/galerie')) ? 'pretire' : 'ecriture'; // R400 : la création d'un prétiré, aussi par la clé de dépôt; // R360 : la copie d'un prétiré, dès le MJ
     assert.equal(classer(m, c).classe, attendu, `${m} ${c}`);
   }
 });

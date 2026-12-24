@@ -157,6 +157,16 @@ function formesDAvantDeLaProduction(prod, dev) {
       if (p?.portrait !== null && p?.portrait !== undefined) ecrire.run(id, p.portrait, p.portrait_x, p.portrait_y, p.portrait_zoom);
     });
   }
+  // production d'avant la migration 0196 : son dieu choisi devient la seule ligne de la fiche (la biographie et les images du dev, que la production n'a pas, restent)
+  if (tDev.has('personnage_dieu') && !tProd.has('personnage_dieu') && colonnesDe(prod, 'personnage').includes('dieu_choisi_id')) {
+    const lire = prod.prepare('SELECT dieu_choisi_id AS dieu FROM personnage WHERE id = ?');
+    const ecrire = dev.prepare('INSERT INTO personnage_dieu (personnage_id, dieu_id, rang) VALUES (?, ?, 1)');
+    reprises.push((id) => {
+      dev.prepare('DELETE FROM personnage_dieu WHERE personnage_id = ?').run(id);
+      const dieu = lire.get(id)?.dieu;
+      if (dieu) ecrire.run(id, dieu);
+    });
+  }
   if (tDev.has('personnage_objet') && !tProd.has('personnage_objet')) {
     for (const [ancienne, lieu] of [['personnage_inventaire', 'sac'], ['personnage_ceinture', 'ceinture']]) {
       if (!tProd.has(ancienne)) continue;

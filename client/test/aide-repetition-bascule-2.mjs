@@ -76,7 +76,7 @@ export function creerMonde(t, changerDev = () => {}, changerCopie = () => {}) {
  */
 export const metierRetire = (db) => db.prepare("UPDATE personnage SET metier_id = 'zz-metier-retire'").run();
 /** Les fiches citent un dieu absent du contenu : une race, une classe ou une magie absente est un retrait (R424), pas un dieu ; les fiches ne passent pas, la production garde sa base. */
-export const dieuAbsent = (db) => db.prepare("UPDATE personnage SET dieu_choisi_id = 'zz-dieu-absent'").run();
+export const dieuAbsent = (db) => db.prepare("INSERT INTO personnage_dieu (personnage_id, dieu_id, rang) SELECT id, 'zz-dieu-absent', 1 FROM personnage").run();
 /** Une ligne qui vise une entité absente : le contrôle du contenu (garde-fou 18) la nomme par table, identifiant et règle. */
 export const ligneOrpheline = (db) => db.prepare(`INSERT INTO ecart_source (id, entite_table, entite_id, champ, nature, source_a, detail, origine, source_ref)
   VALUES ('metier:zz-absent:nom:valeur_absente:fiche', 'metier', 'zz-absent', 'nom', 'valeur_absente', 'fiche', 'essai', (SELECT id FROM famille ORDER BY id LIMIT 1), 'essai')`).run();
