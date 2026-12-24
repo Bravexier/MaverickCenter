@@ -9,14 +9,16 @@
 import { randomUUID } from 'node:crypto';
 import {
   CHAMPS_DU_SORT_PREPARE, COLONNES_JSON_DE_PARTIE, LIEUX_DES_OBJETS, SOUS_OBJETS_DE_LA_FICHE, TABLES_D_OBJETS_D_AVANT, colonnesDeLaSourceDeMaitrise, armuresAvecArmure, bouclierAvecMatiere, entrainementAvecLignes, CHAMP_VERSION, COLONNES_DU_SERVICE, COLONNES_RETIREES, PARTIES_DE_FICHE, ficheVide, livresAvecLivresDesSorts,
-  maitrisesAvecChoix, nmDuMjAvecCadeaux, progressionAvecGains, sansPartiesRetirees,
+  maitrisesAvecChoix, nmDuMjAvecCadeaux, progressionAvecGains, sansPartiesRetirees, IMAGES_DE_LA_FICHE, dieuChoisiHorsDesDieux,
 } from '../src/lib/fiche-format.mjs';
+import { melangeDeDieux, estReponseSeule } from '../src/lib/dieux-seuls.mjs';
 import { memeTag, verifierLeTag } from '../src/lib/galerie.mjs';
+import { ecrireLaBiographie, lireLImage, purgerLesImages, rangerLImage, refusDeLImage } from './fiches-biographie.mjs';
 import { cadrageDe, dimensionsDuPortrait, empreinte, estUnPortrait, octetsDuPortrait, styleDuCadrage } from '../src/lib/portrait.mjs';
 import { clesRompues } from './base-vivante.mjs';
 import { noterLesRetraits, nouveauxRetraitsDeFiches, retirerLesArmuresHorsRegle } from './fiches-retraits.mjs';
 import { poidsPortableDeLaBase } from '../src/lib/poids-portable-db.mjs';
-import { aLaGalerie, ecrireLeTag, lireLaLigne, moderer, noterLeDepot, peutChangerLeTag, placeDuPortrait, retenirLImageDuSite, tagDe, tagDuPortrait } from './galerie-tags.mjs';
+import { aLaGalerie, ecrireLeTag, lireLaLigne, moderer, noterLeDepot, peutChangerLeTag, placeDeLImage, placeDuPortrait, retenirLImageDuSite, retenirLesImagesDeBiographie, tagDe, tagDuPortrait } from './galerie-tags.mjs';
 import { instant } from './instant.mjs';
 import { ErreurHttp, empreinteCourte } from './partage.mjs';
 
@@ -50,6 +52,7 @@ export const DEPART_DES_COLONNES_AJOUTEES = Object.freeze({
     symbiose_magie_id: null,
     nm_mj: 0,
     mode_hyper: 0, mode_hyper_100: 0, mode_hyper_semaine: null,
+    biographie: null,
   }),
   personnage_arme: Object.freeze({ durabilite: null, type_degats_choisi: null }),
   // (le sort préparé : table personnage_sort_prepare depuis la migration 0183, mais les champs du JSON restent ceux-ci : une base d'avant les a en colonnes)
@@ -236,6 +239,11 @@ function lireLaFiche(db, id) {
   if (!ligne) return null;
   const fiche = { ...ligneAvecLePortrait(db, ligne), ...Object.fromEntries(Object.keys(PARTIES_DE_FICHE).map((cle) => [cle, []])) };
   for (const [cle, table] of partiesDeLaBase(db)) fiche[cle] = lignesDeLaPartie(db, id, cle, table);
+  // base d'avant la migration 0196 (le service y retombe si la reconstruction échoue) : le dieu choisi est une colonne, rendu comme la liste
+  if (!aLaTable(db, 'personnage_dieu') && 'dieu_choisi_id' in fiche) {
+    fiche.dieux = fiche.dieu_choisi_id === null ? [] : [{ dieu_id: fiche.dieu_choisi_id, rang: 1 }];
+    delete fiche.dieu_choisi_id;
+  }
   fiche[CHAMP_VERSION] = versionDe(fiche);
   return fiche;
 }
@@ -269,7 +277,8 @@ export function supprimerFiche(db, id, version, appelant = SANS_SESSION) {
     if (version !== avant[CHAMP_VERSION]) {
       throw new ErreurFiche(409, 'Cette fiche a été modifiée entre-temps : rechargez-la avant de la supprimer.', { personnage: avant });
     }
-    retenirLImageDuSite(db, id); // un prétiré : son image reste « du site » sur les copies (R447)
+    retenirLImageDuSite(db, id);
+    retenirLesImagesDeBiographie(db, id); // un prétiré : ses images restent « du site » sur les copies (R447)
     db.prepare('DELETE FROM personnage WHERE id = ?').run(id);
     db.exec('COMMIT');
   } catch (e) {
@@ -296,7 +305,8 @@ export function transfererFiche(db, id, utilisateurId) {
     if (!f) throw new ErreurFiche(404, 'Fiche introuvable.');
     const compte = db.prepare('SELECT niveau FROM utilisateur WHERE id = ?').get(utilisateurId);
     if (!compte) throw new ErreurFiche(400, 'Ce compte n’existe pas.');
-    retenirLImageDuSite(db, id); // avant de quitter les prétirés, sinon son image deviendrait celle d'un joueur
+    retenirLImageDuSite(db, id);
+    retenirLesImagesDeBiographie(db, id); // avant de quitter les prétirés, sinon ses images deviendraient celles d'un joueur
     if (f.nature === 'detachee') {
       if (!NIVEAUX_QUI_COPIENT.includes(compte.niveau)) throw new ErreurFiche(400, MESSAGE_RANGER_A_UN_JOUEUR);
       db.prepare("UPDATE personnage SET nature = 'joueur', proprietaire_id = ?, visibilite = 'privee' WHERE id = ?").run(utilisateurId, id);
@@ -386,8 +396,8 @@ export function copierUnPretire(db, id, appelant = SANS_SESSION, { maintenant = 
     db.exec('PRAGMA defer_foreign_keys = ON'); // les parties se posent après la ligne, et se relisent ensemble à la fin
     db.prepare(`INSERT INTO personnage (${colonnes.map((c) => `"${c}"`).join(', ')}) SELECT ${colonnes.map((c) => (c in valeursDuService ? '?' : `"${c}"`)).join(', ')} FROM personnage WHERE id = ?`)
       .run(...jetons, id);
-    // les tables de détail, une fois chacune (personnage_objet porte le sac et la ceinture), puis les sous-objets 1:1 (le sort préparé, le portrait)
-    const tables = new Set([...partiesDeLaBase(db).map(([, table]) => table), ...Object.keys(SOUS_OBJETS_DE_LA_FICHE).filter((t) => aLaTable(db, t))]);
+    // les tables de détail, une fois chacune (personnage_objet porte le sac et la ceinture), puis les sous-objets 1:1 (le sort préparé, le portrait) et les images de la biographie
+    const tables = new Set([...partiesDeLaBase(db).map(([, table]) => table), ...[...Object.keys(SOUS_OBJETS_DE_LA_FICHE), ...IMAGES_DE_LA_FICHE].filter((t) => aLaTable(db, t))]);
     for (const table of tables) {
       const cols = colonnesDeDetail(db, table).map((c) => `"${c}"`).join(', ');
       db.prepare(`INSERT INTO "${table}" (personnage_id${cols ? `, ${cols}` : ''}) SELECT ?${cols ? `, ${cols}` : ''} FROM "${table}" WHERE personnage_id = ?`).run(nouvelle, id);
@@ -558,7 +568,7 @@ export function listerFiches(db, appelant = SANS_SESSION) {
            p.race_id, r.nom AS race, p.ethnie_id, e.nom AS ethnie,
            p.magie_innee_id, mi.nom AS magie_innee, p.magie_acquise_id, ma.nom AS magie_acquise,
            msi.nom AS magie_innee_specialisation, msa.nom AS magie_acquise_specialisation,
-           p.dieu_choisi_id, d.nom AS dieu, p.metier_id, me.nom AS metier,
+           p.metier_id, me.nom AS metier,
            n.niveau_global, n.niveau_classe_1, n.niveau_classe_2, p.cree_le, p.modifie_le
     FROM personnage p
     ${portrait.jointure}
@@ -570,7 +580,6 @@ export function listerFiches(db, appelant = SANS_SESSION) {
     LEFT JOIN magie_specialisation msi ON msi.id = psi.specialisation_id AND msi.magie_id = psi.magie_id
     LEFT JOIN personnage_specialisation_magie psa ON psa.personnage_id = p.id AND psa.magie_id = p.magie_acquise_id
     LEFT JOIN magie_specialisation msa ON msa.id = psa.specialisation_id AND msa.magie_id = psa.magie_id
-    LEFT JOIN dieu d ON d.id = p.dieu_choisi_id
     LEFT JOIN metier me ON me.id = p.metier_id
     LEFT JOIN v_personnage_niveau n ON n.personnage_id = p.id
     LEFT JOIN utilisateur pu ON pu.id = p.proprietaire_id
@@ -580,11 +589,16 @@ export function listerFiches(db, appelant = SANS_SESSION) {
     proprietaire: proprietaire_id === null ? null : { id: proprietaire_id, nom_affichage: proprietaire_nom },
     a_moi: proprietaire_id !== null && proprietaire_id === appelant.utilisateur,
     peut_ranger: peutRanger(r.nature, appelant),
-    portrait: portraitDansLaListe(db, { id: r.id, portrait_cle, portrait_x, portrait_y, portrait_zoom }), classes: [], anomalies: 0,
+    portrait: portraitDansLaListe(db, { id: r.id, portrait_cle, portrait_x, portrait_y, portrait_zoom }), dieux: [], classes: [], anomalies: 0,
   }));
   const parId = new Map(fiches.map((f) => [f.id, f]));
   // fiches supprimées : leur entrée part (pas celle d'une fiche que cet appelant ne voit pas : un autre la demandera)
   for (const id of IMAGES.keys()) if (!parId.has(id) && !db.prepare('SELECT 1 FROM personnage WHERE id = ?').get(id)) IMAGES.delete(id);
+  // les dieux choisis, dans leur ordre (R478) ; base d'avant la migration 0196 : la colonne
+  const dieux = aLaTable(db, 'personnage_dieu')
+    ? 'SELECT x.personnage_id AS id, x.dieu_id, d.nom FROM personnage_dieu x JOIN dieu d ON d.id = x.dieu_id ORDER BY x.personnage_id, x.rang'
+    : 'SELECT p.id, d.id AS dieu_id, d.nom FROM personnage p JOIN dieu d ON d.id = p.dieu_choisi_id';
+  for (const { id, dieu_id, nom } of db.prepare(dieux).all()) parId.get(id)?.dieux.push({ dieu_id, nom });
   for (const c of db.prepare(`
     SELECT pc.personnage_id, pc.rang, pc.classe_id, c.nom AS classe, pc.specialite_id, s.nom AS specialite
     FROM personnage_classe pc JOIN classe c ON c.id = pc.classe_id LEFT JOIN specialite s ON s.id = pc.specialite_id
@@ -613,6 +627,66 @@ export function portraitDeFiche(db, id, appelant = SANS_SESSION) {
     type: image.type,
     octets: () => octetsDuPortrait(db.prepare(`SELECT ${portrait.image} AS portrait FROM personnage p ${portrait.jointure} WHERE p.id = ?`).get(id)?.portrait),
   };
+}
+
+/**
+ * Dépose une image de la biographie de la fiche `id` (R479), avec les droits d'écriture de la fiche (404 invisible, 403 sinon). Idempotent ; l'image non citée
+ * par le texte disparaît au prochain enregistrement de la fiche (purgerLesImages). Elle n'entre pas dans la `version`.
+ * Erreurs : ErreurFiche (400 image refusée, 403, 404, 409 trop d'images, 503 base sans la table).
+ * @returns {{ empreinte: string, nouvelle: boolean }}
+ */
+export function deposerImageDeBiographie(db, id, image, appelant = SANS_SESSION, { tag: recu = null, remise = false, maintenant = new Date() } = {}) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    ficheAEcrire(db, id, appelant);
+    if (!aLaTable(db, 'personnage_biographie_image') || !aLaGalerie(db)) throw new ErreurFiche(503, 'Les images de biographie ne sont pas disponibles pour le moment.');
+    const refus = refusDeLImage(image);
+    if (refus) throw new ErreurFiche(400, `L’image n’a pas été enregistrée : ${refus}.`, { problemes: [refus] });
+    // R449 : une image que la page remet d'elle-même (Ctrl+Z, fiche rechargée) ne revient pas d'une suppression ; un choix neuf de l'image, si
+    if (remise && placesDeLImage(id, empreinte(image)).some((place) => lireLaLigne(db, place)?.supprimee_le)) {
+      throw new ErreurFiche(410, 'Cette image a été supprimée de la galerie.');
+    }
+    const { tag, problemes } = recu === null ? { tag: null, problemes: [] } : verifierLeTag(recu);
+    // R446 : une image neuve sur cette fiche dit qui l'a faite ; la redéposer ne le redemande pas
+    if (!problemes.length && !tag && !lireLImage(db, id, empreinte(image))) problemes.push('Dites qui a fait cette image : un artiste ou une IA.');
+    if (problemes.length) throw new ErreurFiche(400, `L’image n’a pas été enregistrée : ${problemes.join(' ; ')}`, { problemes });
+    const rangee = rangerLImage(db, id, image);
+    if (rangee.refus) throw new ErreurFiche(409, `L’image n’a pas été enregistrée : ${rangee.refus}.`, { problemes: [rangee.refus] });
+    if (rangee.nouvelle) noterLImageDeposee(db, id, image, tag, appelant, maintenant);
+    else if (tag) {
+      // un redépôt ne remplace jamais un tag écrit (corrigé depuis dans la galerie) ; il n'écrit que celui qui manque
+      const { place, ligne, peut } = imageEnPlace(db, id, image, appelant);
+      if (peut && !ligne?.tag && !memeTag(tag, tagDe(db, place, ligne))) ecrireLeTag(db, place, { tag }, { maintenant });
+    }
+    db.exec('COMMIT');
+    return rangee;
+  } catch (e) {
+    annuler(db);
+    throw e;
+  }
+}
+
+/** Les deux places qu'une image de biographie peut prendre dans la galerie (R447). */
+const placesDeLImage = (id, ref) => [{ source: 'portrait', empreinte: ref }, { source: 'fiche', personnage_id: id, empreinte: ref }];
+
+/**
+ * R452 : les empreintes des images de biographie de la fiche `id` que la galerie floute, retirées de la galerie comprises (sa liste les tait) ; null si
+ * `appelant` ne voit pas la fiche.
+ */
+export function imagesFlouteesDeBiographie(db, id, appelant = SANS_SESSION) {
+  if (!droitsSurLaFiche(db, id, appelant)) return null;
+  if (!aLaTable(db, 'personnage_biographie_image')) return [];
+  return db.prepare('SELECT empreinte FROM personnage_biographie_image WHERE personnage_id = ? ORDER BY empreinte').all(id)
+    .map((l) => l.empreinte)
+    .filter((ref) => placesDeLImage(id, ref).some((place) => lireLaLigne(db, place)?.floutee));
+}
+
+/** L'image `ref` de la biographie de la fiche `id` si `appelant` voit la fiche : `{ empreinte, type, octets() }`, ou null (R451 : invisible = absente). */
+export function imageDeBiographie(db, id, ref, appelant = SANS_SESSION) {
+  if (!droitsSurLaFiche(db, id, appelant)) return null;
+  const image = lireLImage(db, id, ref);
+  if (!image) return null;
+  return { empreinte: ref, type: image.slice('data:'.length, image.indexOf(';')), octets: () => octetsDuPortrait(image) };
 }
 
 /** Valeur d'une cellule : texte, nombre, booléen (0/1) ou null ; « "" » vaut null (champ laissé vide). */
@@ -802,6 +876,30 @@ function verifierForme(db, entree, problemes) {
 /** Le refus d'un tag changé sur une image inchangée par qui ne le peut pas (R448). */
 const TAG_D_UN_AUTRE = 'Seuls un Créateur et la personne qui a mis cette image en ligne changent son tag.';
 
+/** La place de l'image `image` posée sur la fiche `id`, sa ligne, et si `appelant` peut en changer le tag. */
+function imageEnPlace(db, id, image, appelant) {
+  const { nature, proprietaire_id: joueur } = db.prepare('SELECT nature, proprietaire_id FROM personnage WHERE id = ?').get(id);
+  const place = placeDeLImage(db, id, image, nature);
+  const ligne = lireLaLigne(db, place);
+  const peut = peutChangerLeTag({ ligne, joueurId: place.source === 'fiche' ? joueur : null }, appelant);
+  return { nature, place, ligne, peut };
+}
+
+/** Une image neuve sur la fiche `id`, portrait ou biographie (R447) : le dépôt est noté dans la galerie, avec le tag reçu. */
+function noterLImageDeposee(db, id, image, tag, appelant, maintenant) {
+  const { nature, place, ligne, peut } = imageEnPlace(db, id, image, appelant);
+  // une image du site sur la fiche d'un joueur n'est pas à lui : aucun dépôt ne s'y note (ni ligne, ni date : le bestiaire ne retient rien, et qui la
+  // met en ligne ensuite reste à noter) ; supprimée auparavant, elle revient (C2, 8)
+  if (place.source === 'portrait' && nature !== 'pretire') {
+    if (ligne?.supprimee_le) moderer(db, place, { supprimee: false }, { maintenant });
+    return;
+  }
+  // le tag montré, renvoyé tel quel, ne s'écrit pas (C2, 6) ; un tag déjà écrit ne se remplace que par qui le peut (la clé de dépôt, qui crée des
+  // prétirés, ne modifie pas : R456)
+  const garde = !tag || (ligne?.tag && !peut) || memeTag(tag, tagDe(db, place, ligne));
+  noterLeDepot(db, place, garde ? {} : { tag }, { auteur: appelant.utilisateur, maintenant });
+}
+
 /**
  * Le tag du portrait enregistré (R447), après ecrireLePortrait et dans sa transaction ; il n'entre pas dans la fiche, donc pas dans sa `version`. Image
  * neuve : le dépôt est noté. La même image : seul un tag différent de celui montré s'écrit (sinon le tag par défaut se figerait), et seulement de qui le peut.
@@ -810,24 +908,11 @@ function ecrireLeTagDuPortrait(db, id, imageDAvant, tag, appelant, maintenant) {
   const image = db.prepare('SELECT image FROM personnage_portrait WHERE personnage_id = ?').get(id)?.image ?? null;
   const neuve = image !== imageDAvant;
   if (!image || (!neuve && !tag)) return; // rien à chercher : un enregistrement ordinaire n'écrit rien de plus
-  const place = placeDuPortrait(db, id);
-  if (!place) return;
-  const ligne = lireLaLigne(db, place);
-  const { nature, proprietaire_id: joueur } = db.prepare('SELECT nature, proprietaire_id FROM personnage WHERE id = ?').get(id);
-  const peut = peutChangerLeTag({ ligne, joueurId: place.source === 'fiche' ? joueur : null }, appelant);
   if (neuve) {
-    // une image du site sur la fiche d'un joueur n'est pas à lui : aucun dépôt ne s'y note (ni ligne, ni date : le bestiaire ne retient rien, et qui la
-    // met en ligne ensuite reste à noter) ; supprimée auparavant, elle revient (C2, 8)
-    if (place.source === 'portrait' && nature !== 'pretire') {
-      if (ligne?.supprimee_le) moderer(db, place, { supprimee: false }, { maintenant });
-      return;
-    }
-    // le tag montré, renvoyé tel quel, ne s'écrit pas (C2, 6) ; un tag déjà écrit ne se remplace que par qui le peut (la clé de dépôt, qui crée des
-    // prétirés, ne modifie pas : R456)
-    const garde = !tag || (ligne?.tag && !peut) || memeTag(tag, tagDe(db, place, ligne));
-    noterLeDepot(db, place, garde ? {} : { tag }, { auteur: appelant.utilisateur, maintenant });
+    noterLImageDeposee(db, id, image, tag, appelant, maintenant);
     return;
   }
+  const { place, ligne, peut } = imageEnPlace(db, id, image, appelant);
   if (memeTag(tag, tagDe(db, place, ligne))) return;
   if (!peut) throw new ErreurFiche(403, TAG_D_UN_AUTRE);
   ecrireLeTag(db, place, { tag }, { maintenant });
@@ -874,7 +959,7 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
   const rattacher = auCompte && id === null;
   if (rattacher && !peutSeRattacher(appelant)) throw new ErreurFiche(403, MESSAGE_CREATION_AU_COMPTE);
   if (progressionAvecGains(recue) || armuresAvecArmure(recue) || bouclierAvecMatiere(recue) || entrainementAvecLignes(recue) || nmDuMjAvecCadeaux(recue)
-    || maitrisesAvecChoix(recue) || livresAvecLivresDesSorts(recue)) {
+    || maitrisesAvecChoix(recue) || livresAvecLivresDesSorts(recue) || dieuChoisiHorsDesDieux(recue)) {
     throw new ErreurFiche(409, PAGE_D_AVANT);
   }
   const nomDans = (table) => (x) => db.prepare(`SELECT nom FROM "${table}" WHERE id = ?`).get(x)?.nom ?? null;
@@ -902,7 +987,7 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
   const arme = db.prepare('SELECT a.nom, f.nom AS famille FROM arme a LEFT JOIN arme_famille f ON f.id = a.famille_id WHERE a.id = ?');
   const armeElementaire = db.prepare('SELECT nom FROM arme_elementaire WHERE id = ?');
   const niveau = db.prepare('SELECT niveau FROM amelioration_equipement WHERE id = ?');
-  const entree = sansPartiesRetirees(recue, {
+  let entree = sansPartiesRetirees(recue, {
     instant: instant(maintenant), notes, armureDouble: false,
     noms: {
       armure: nomDans('armure'), emplacement: nomDans('armure_emplacement'), ressource: nomDans('ressource'), accessoire: (x) => libelle.get(x)?.libelle ?? null,
@@ -910,6 +995,12 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
       arme: (x) => objet(arme.get(x)), armeElementaire: (x) => objet(armeElementaire.get(x)), niveau: (x) => niveau.get(x)?.niveau ?? null,
     },
   });
+  // base d'avant la migration 0196 : la liste des dieux redevient la colonne, qui n'en garde qu'un
+  if (Array.isArray(entree?.dieux) && !aLaTable(db, 'personnage_dieu') && colonnesDe(db, 'personnage').includes('dieu_choisi_id')) {
+    if (entree.dieux.length > 1) problemes.push('dieux : cette base n’en garde qu’un pour le moment, les autres seraient perdus');
+    const { dieux, ...reste } = entree;
+    entree = { ...reste, dieu_choisi_id: dieux[0]?.dieu_id ?? null };
+  }
   verifierForme(db, entree, problemes);
   if (problemes.length) throw new ErreurFiche(400, 'La fiche n’a pas été enregistrée.', { problemes });
 
@@ -930,7 +1021,8 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
     const modifiables = colonnesModifiables(db);
     const ligne = {};
     for (const c of modifiables) {
-      if (c in entree) ligne[c] = valeurDeCellule(entree[c], c, problemes);
+      // la biographie s'écrit à part (R479) : refusée, la précédente reste et le reste de la fiche s'enregistre
+      if (c !== 'biographie' && c in entree) ligne[c] = valeurDeCellule(entree[c], c, problemes);
     }
     if (problemes.length) throw new ErreurFiche(400, 'La fiche n’a pas été enregistrée.', { problemes });
     if (creation) {
@@ -1031,11 +1123,25 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
         }
       }
     }
+    // R478 : une réponse seule (« Pas de Dieu choisi », « Agnostique »…) ne se mêle à aucun autre choix
+    if (!problemes.length && 'dieux' in entree && aLaTable(db, 'personnage_dieu')) {
+      const choisis = db.prepare('SELECT x.dieu_id, d.nom FROM personnage_dieu x JOIN dieu d ON d.id = x.dieu_id WHERE x.personnage_id = ? ORDER BY x.rang').all(id);
+      if (melangeDeDieux(choisis.map((c) => c.dieu_id))) {
+        const seule = choisis.find((c) => estReponseSeule(c.dieu_id));
+        problemes.push(`dieux : « ${seule.nom} » reste seul, sans autre dieu (décision R478)`);
+      }
+    }
     if (problemes.length) throw new ErreurFiche(400, 'La fiche n’a pas été enregistrée.', { problemes });
     // décision R165 : jamais deux armures (l'élément d'une fiche d'avant devient l'armure), ni une armure « Familier », ni une armure élémentaire d'une
     // magie que le personnage n'a pas, ni une armure trop lourde (le poids portable de la fiche enregistrée : classe, niveau, dons, race, magie innée
     // de l'envoi) : retirées et notées, datées, dans la fiche enregistrée (envoi complet ou partiel, qui garde les colonnes absentes) ; la réponse
     // rend la fiche et ses notes
+    let biographieRefusee = null;
+    if ('biographie' in entree && colonnesDe(db, 'personnage').includes('biographie')) {
+      const refus = ecrireLaBiographie(db, id, entree.biographie);
+      if (refus.length) biographieRefusee = { message: 'La biographie n’a pas été enregistrée ; le reste de la fiche l’est.', problemes: refus };
+    }
+    purgerLesImages(db, id);
     const portable = poidsPortable === undefined ? poidsPortableDeLaBase(db) : poidsPortable;
     noterLesRetraits(db, retirerLesArmuresHorsRegle(db, nouveauxRetraitsDeFiches(), { personnage: id, poidsPortable: portable }), t);
 
@@ -1046,7 +1152,7 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
       throw new ErreurFiche(400, 'La fiche n’a pas été enregistrée.', { problemes: [expliquer(e.message)] });
     }
     ouverte = false;
-    return { personnage: lireLaFiche(db, id), controles, niveau: niveauDe(db, id) };
+    return { personnage: lireLaFiche(db, id), controles, niveau: niveauDe(db, id), ...(biographieRefusee ? { biographie_refusee: biographieRefusee } : {}) };
   } finally {
     if (ouverte) annuler(db);
   }

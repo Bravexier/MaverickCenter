@@ -66,7 +66,7 @@ export function monde(t, { avecKit = true, avecBaseDev = true } = {}) {
   if (avecKit) { mkdirSync(join(kit, 'client', 'src', 'lib'), { recursive: true }); copyFileSync(join(SCRIPTS, '..', 'src', 'lib', 'fiche-format.mjs'), join(kit, 'client', 'src', 'lib', 'fiche-format.mjs')); }
   if (avecKit) {
     mkdirSync(join(kit, 'client', 'serveur'), { recursive: true });
-    for (const f of ['scripts/synchro-galerie.mjs', 'scripts/synchro-galerie-lib.mjs', 'serveur/galerie-tags.mjs', 'serveur/partage.mjs', 'serveur/instant.mjs', 'src/lib/galerie.mjs', 'src/lib/portrait.mjs']) {
+    for (const f of ['scripts/synchro-galerie.mjs', 'scripts/synchro-galerie-lib.mjs', 'serveur/galerie-tags.mjs', 'serveur/partage.mjs', 'serveur/instant.mjs', 'src/lib/biographie.mjs', 'src/lib/galerie.mjs', 'src/lib/portrait.mjs']) {
       copyFileSync(join(SCRIPTS, '..', f), join(kit, 'client', f));
     }
   }

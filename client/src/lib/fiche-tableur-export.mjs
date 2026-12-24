@@ -48,6 +48,7 @@ import {
   CASES_CARACTERISTIQUES, CASES_COMPETENCES, CASES_POSTURES, CASES_RESISTANCES, DONS, EMPLACEMENTS_DU_MODELE, LONGUEUR_MAX_D_UNE_CASE, MAITRISES,
   ANCIEN_NOM_DU_SITE, MARQUEUR_DES_NOTES, ORDINATEUR, REMPLISSAGE_DE_ATTEINT, casesDesDes, casesDuDon, cle,
 } from './fiche-tableur-cases.mjs';
+import { idsDesDieux } from './dieux-seuls.mjs';
 import { coutEnUneCase } from './sort-cout.mjs';
 import { modesAuNm, valeurAuNm } from './sort-maitrise.mjs';
 import { ajusterLeTexte, sansLaCoupure, tientDans } from './tableur-mesure.mjs';
@@ -90,6 +91,8 @@ export const CLES_DE_LA_NOTE = Object.freeze({
   // la spécialisation magique choisie pour une magie (décision R236, personnage_specialisation_magie) : « <magie> : <spécialisation> » (texteDeLaSpecialisation,
   // lireSpecialisation), une par magie choisie ; le modèle n'a pas de case pour elle (il date d'avant la Magie V10)
   specialisationMagique: 'Spécialisation magique',
+  // les dieux choisis après le premier (R478), une ligne par dieu dans l'ordre choisi : la case « Dieu choisi » (S5) n'en tient qu'un
+  autreDieu: 'Autre dieu choisi',
   // un choix d'acquis d'un don (décision R104) : « <don> : <compétence> » (« X ou Y »), « <don> : Arc 6, Calme 4 » (« à répartir au choix »),
   // « <don> : <compétence> (<famille d'armes>) » (l'arme choisie, décision R119 : « Flétrisseur (Tueur) : Arme Légère (DAGUES) » ; la famille est celle
   // de la maîtrise au choix de la classe du don, calculée, décision R152 : l'import ne la relit pas)
@@ -1072,7 +1075,8 @@ export function cellulesDeLaFiche(regles, fiche, { date = 'JJ/MM/AAAA', zones = 
   ecrire(O.mauvais, entier(f.alignement_mauvais));
   // le dieu inné : les dieux de la magie innée, comme la page (construireMagies)
   if (innee) ecrire(O.dieuInne, (innee.dieux ?? []).map((d) => trouver(regles.dieux, d)?.nom ?? d).join(', '));
-  ecrire(O.dieuChoisi, nomDe(regles.dieux, f.dieu_choisi_id), RELUE);
+  const [premierDieu, ...autresDieux] = idsDesDieux(f.dieux);
+  ecrire(O.dieuChoisi, nomDe(regles.dieux, premierDieu), RELUE);
   ecrire(O.bourseP, entier(f.bourse_pp));
   ecrire(O.bourseO, entier(f.bourse_ro));
   ecrire(O.bourseF, entier(f.bourse_rf));
@@ -1366,6 +1370,7 @@ export function cellulesDeLaFiche(regles, fiche, { date = 'JJ/MM/AAAA', zones = 
   for (const p of variables.perdus) {
     if (p.don && p.classe && p.entree) noter(K.donObtenu, texteDuDonObtenu({ don: p.don.nom, classe: p.classe.nom, entree: p.entree.nom, magie: nomDeMagie(p.entree) }));
   }
+  for (const d of autresDieux) noter(K.autreDieu, nomDe(regles.dieux, d));
   // les spécialisations magiques choisies (décision R236), une par magie dans l'ordre des règles : le tableur de la V15.2.2 n'a pas de case pour elles
   for (const x of specialisationsChoisies(regles, f)) noter(K.specialisationMagique, texteDeLaSpecialisation(x));
   // ceux d'une armure cassée compris (décisions R157, R158) : gardés comme à l'enregistrement (acquisChoixGardes)

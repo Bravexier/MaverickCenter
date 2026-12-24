@@ -47,7 +47,7 @@ function creerMonde(t, changerDev = () => {}) {
   const poses = poserDesFiches(p);
   // les fiches citent un dieu (la référence que R42 et R424 ne retirent pas)
   poses.dieu = p.prepare('SELECT id FROM dieu ORDER BY id LIMIT 1').get().id;
-  p.prepare('UPDATE personnage SET dieu_choisi_id = ?').run(poses.dieu);
+  p.prepare('INSERT INTO personnage_dieu (personnage_id, dieu_id, rang) SELECT id, ?, 1 FROM personnage').run(poses.dieu);
   p.close();
   const dev = new DatabaseSync(d('dev', 'db', 'vivante.db'));
   dev.exec('PRAGMA foreign_keys = OFF');
@@ -104,7 +104,7 @@ test('REFUSEE : une référence que R42 ne retire pas (le dieu) : la production 
   const x = repeter({ source: m.d('dev', 'db', 'vivante.db'), travail, version: '0.5.0' });
   assert.equal(x.verdict, 'refusee');
   assert.equal(sha(join(travail, 'prod', 'vivante.db')), copie, 'la base gardée telle quelle');
-  assert.ok(x.refus.problemes.some((p) => /^personnage\.dieu_choisi_id = « … » absent de dieu \(2 ligne\(s\)\)$/.test(p)), x.refus.problemes.join(' | '));
+  assert.ok(x.refus.problemes.some((p) => /^personnage_dieu\.dieu_id = « … » absent de dieu \(2 ligne\(s\)\)$/.test(p)), x.refus.problemes.join(' | '));
   const texte = texteDeLaRepetition(x);
   assert.match(texte, /^REFUSEE : la production garderait sa base/);
   assert.equal(texte.includes(m.poses.dieu), false, 'la valeur citée ne sort pas');
@@ -171,7 +171,7 @@ test('repetition-prod.sh : REFUSEE (code 1, la production garderait sa base) ; -
   let r = lancer('--garder');
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /== la production GARDERAIT SA BASE/);
-  assert.match(r.out, /problème : personnage\.dieu_choisi_id = « … » absent de dieu/);
+  assert.match(r.out, /problème : personnage_dieu\.dieu_id = « … » absent de dieu/);
   sansMarque(r.out, m.marques);
   assert.equal(restes(m).length, 1, '--garder : le dossier de travail reste');
   assert.match(r.out, /dossier de travail gardé : /);

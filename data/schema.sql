@@ -24,7 +24,7 @@
 --     L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 195;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 196;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -4551,7 +4551,6 @@ CREATE TABLE personnage (
   magie_acquise_id      TEXT    REFERENCES magie(id), -- « Magie acq » (S3) ; NULL = pas de magie acquise (facultative, guide « Personnage »)
   caracteristique_magie_id TEXT REFERENCES caracteristique(id),   -- point de caractéristique de la magie innée quand elle ne le fixe pas
                                                     -- (magie.caracteristique_id NULL : Potentiel Illimité, « AU CHOIX ou ALEATOIRE ») ; NULL sinon
-  dieu_choisi_id        TEXT    REFERENCES dieu(id),  -- « Dieu choisi » (S5) ; le dieu inné se déduit de la magie innée (magie_dieu), il n'est pas stocké
   metier_id             TEXT    REFERENCES metier(id),   -- don de la ligne « M » (C41, « Métier ? ») ; NULL = sans métier
   mode_classe           TEXT    NOT NULL CHECK (mode_classe IN ('mono', 'bi')),   -- « Mono classe » / « Bi classe » (BDD!K26) : figé à la création
                                                     -- (la fiche le fige dès 201 XP) ; règle de progression : décision R2
@@ -4625,6 +4624,9 @@ CREATE TABLE personnage (
   mode_hyper_100        INTEGER NOT NULL DEFAULT 0 CHECK (mode_hyper_100 IN (0, 1))
                           CONSTRAINT personnage_mode_hyper_100_avec_mode_hyper CHECK (mode_hyper_100 = 0 OR mode_hyper = 1),
   mode_hyper_semaine    INTEGER CHECK (mode_hyper_semaine IS NULL OR mode_hyper_semaine >= 0),
+  -- biographie : le lore du personnage, écrit par son joueur, en Markdown restreint que le service vérifie ; NULL : aucune (jamais de texte vide). La limite
+  -- d'une page A4 est mesurée par la page /fiche/ ; ce CHECK n'est qu'un garde-fou, en caractères (balisage et références d'images compris).
+  biographie            TEXT CONSTRAINT personnage_biographie_longueur CHECK (biographie IS NULL OR length(biographie) BETWEEN 1 AND 6000),
   CHECK ((nature = 'joueur') = (proprietaire_id IS NOT NULL)),   -- seule la fiche d'un joueur a un propriétaire ; un prétiré et une fiche détachée n'en ont pas
   CHECK (nature <> 'pretire' OR visibilite = 'tous'),         -- « Les prétirés sont visibles par tous »
   CHECK (magie_acquise_id IS NULL OR magie_acquise_id <> magie_innee_id)
@@ -4642,6 +4644,29 @@ CREATE TABLE personnage_portrait (
   x             REAL CHECK (x IS NULL OR x BETWEEN 0 AND 1),
   y             REAL CHECK (y IS NULL OR y BETWEEN 0 AND 1),
   zoom          REAL CHECK (zoom IS NULL OR zoom BETWEEN 1 AND 4)
+) STRICT;
+
+-- Dieux choisis par le personnage (« Dieu choisi », S5) : une ligne par dieu, dans l'ordre de `rang`, un dieu au plus une fois par fiche ; aucune ligne :
+-- rien de choisi (« Pas de Dieu choisi » est un dieu de la table `dieu`, donc une ligne). Quelles réponses restent seules : le service. Le dieu inné se
+-- déduit de la magie innée (magie_dieu), il n'est pas stocké.
+CREATE TABLE personnage_dieu (
+  personnage_id TEXT    NOT NULL REFERENCES personnage(id) ON DELETE CASCADE,
+  dieu_id       TEXT    NOT NULL REFERENCES dieu(id),
+  rang          INTEGER NOT NULL CHECK (rang >= 1),
+  PRIMARY KEY (personnage_id, dieu_id),
+  UNIQUE (personnage_id, rang)
+) STRICT, WITHOUT ROWID;
+
+CREATE INDEX personnage_dieu_dieu ON personnage_dieu (dieu_id);   -- « les fiches qui ont ce dieu » (retrait d'un dieu, R42)
+
+-- Images de la biographie d'une fiche, une ligne par image ; le texte (personnage.biographie) la cite par `empreinte` (lib/portrait.mjs#empreinte de la
+-- data URL). La même image citée deux fois n'a qu'une ligne. Le nombre d'images au plus par fiche se vérifie dans le service : une image déposée avant
+-- l'enregistrement du texte peut y être en plus de celles qu'il cite encore.
+CREATE TABLE personnage_biographie_image (
+  personnage_id TEXT NOT NULL REFERENCES personnage(id) ON DELETE CASCADE,
+  empreinte     TEXT NOT NULL CHECK (length(empreinte) = 16 AND empreinte NOT GLOB '*[^0-9a-f]*'),
+  image         TEXT NOT NULL CHECK (image GLOB 'data:image/*' AND length(image) <= 300000),
+  PRIMARY KEY (personnage_id, empreinte)
 ) STRICT;
 
 -- Utilisateurs à qui le propriétaire montre sa fiche en plus de sa visibilité (« un utilisateur spécifique », plusieurs possibles).
@@ -5083,12 +5108,12 @@ END;
 
 -- Image de la galerie : qui l'a faite, qui l'a mise en ligne, si elle est floutée, retirée ou supprimée ; jamais le fichier. L'identifiant dit l'image, et les
 -- deux sites parlent de la même ligne : portrait:<empreinte> (un prétiré ou le bestiaire la porte, ou l'a portée : une seule ligne, où qu'elle serve),
--- fiche:<fiche>:<empreinte> (portrait d'une autre fiche), illustration:<empreinte>, site:<clé>. Une ligne dont l'image n'est plus en place est sans effet. Deux dates, une par groupe de champs, départagent les deux sites : le tag d'un côté
+-- fiche:<fiche>:<empreinte> (portrait ou image de biographie d'une autre fiche), illustration:<empreinte>, site:<clé>. Une ligne dont l'image n'est plus en place est sans effet. Deux dates, une par groupe de champs, départagent les deux sites : le tag d'un côté
 -- (`modifiee_le` : titre, genre, nom, proprietaire et les liens), ce qu'un Créateur décide de l'autre (`moderee_le` : floutee, retiree_le, supprimee_le).
 CREATE TABLE galerie_image (
   id                 TEXT    NOT NULL PRIMARY KEY CHECK (length(id) > 0),
   source             TEXT    NOT NULL CHECK (source IN ('illustration', 'portrait', 'fiche', 'site')),   -- 'site' : le logo et les écus, des fichiers du code
-  personnage_id      TEXT    REFERENCES personnage(id) ON DELETE CASCADE,   -- source 'fiche' : la fiche dont c'est (ou c'était) le portrait
+  personnage_id      TEXT    REFERENCES personnage(id) ON DELETE CASCADE,   -- source 'fiche' : la fiche dont c'est (ou c'était) le portrait ou une image de biographie
   empreinte          TEXT    CHECK (empreinte IS NULL OR (length(empreinte) = 16 AND empreinte NOT GLOB '*[^0-9a-f]*')),   -- portrait et fiche : lib/portrait.mjs#empreinte de la
                                                                             -- data URL ; illustration : début du sha256 des octets reçus ; NULL : image du code
   titre              TEXT    CHECK (titre IS NULL OR length(titre) > 0),   -- d'une illustration ; NULL : sans titre

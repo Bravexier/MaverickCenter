@@ -62,7 +62,7 @@ export function ficheDuFilRouge(p) {
     ethnie_id: p.ethnie,
     magie_innee_id: p.magie,
     magie_acquise_id: p.acquise,
-    dieu_choisi_id: p.dieu,
+    dieux: p.dieu ? [{ dieu_id: p.dieu, rang: 1 }] : [],
     metier_id: p.metier,
     classes: [{ rang: 1, classe_id: p.classe, specialite_id: null }],
     caracteristiques: Object.entries(p.caracteristiques).map(([caracteristique_id, base]) => ({ caracteristique_id, base, croix: 0 })),
@@ -140,7 +140,7 @@ export function ficheSansLesAbsents(regles, p) {
     ...choix,
     ethnie_id: regles.ethnies.find((e) => e.id === choix.ethnie_id && e.race_id === race.id)?.id ?? null,
     magie_acquise_id: acquise?.id ?? null,
-    dieu_choisi_id: trouver(regles.dieux, choix.dieu_choisi_id)?.id ?? null,
+    dieux: choix.dieux.filter((d) => trouver(regles.dieux, d.dieu_id)),
     metier_id: trouver(regles.metiers, choix.metier_id)?.id ?? null,
     sorts: choix.sorts.filter((s) => {
       const sort = trouver(regles.sorts, s.sort_id);
@@ -164,7 +164,7 @@ function personnageDe(db, regles, p) {
   const innee = trouver(regles.magies, fiche.magie_innee_id);
   const ethnie = trouver(regles.ethnies, fiche.ethnie_id);
   const acquise = trouver(regles.magies, fiche.magie_acquise_id);
-  const dieuChoisi = trouver(regles.dieux, fiche.dieu_choisi_id);
+  const dieuChoisi = trouver(regles.dieux, fiche.dieux[0]?.dieu_id);
   const metier = trouver(regles.metiers, fiche.metier_id);
 
   const depart = db.prepare(

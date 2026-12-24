@@ -416,7 +416,7 @@ test('fiche auto de Lucien : tout ce que le classeur choisit est repris, chaque 
   const f = r.fiche;
   const v = (a) => lue(LUCIEN, a);
   const remarques = verifierLeCommun(LUCIEN, r);
-  assert.equal(f.dieu_choisi_id, selon(regles.dieux, v('S5'))[0]?.id ?? null, '« Pas de Dieu choisi » est un dieu de la liste');
+  assert.equal(f.dieux[0]?.dieu_id ?? null, selon(regles.dieux, v('S5'))[0]?.id ?? null, '« Pas de Dieu choisi » est un dieu de la liste');
   // le métier (décision R72, « Lucien : Connaissance 3 (au lieu de 4) ») : le classeur comptait « 4% Connaissance » (L41) ; l'acquis se calcule
   // (décision R104) : celui de la base y entre, avec les dons, l'entraînement et les accessoires
   assert.match(v('L41'), /^4% Connaissance\./);
@@ -490,7 +490,7 @@ test('fiche auto de Louise : bi-magie, amélioration écrite « +N (effet) », a
   const remarques = verifierLeCommun(LOUISE, r);
   assert.ok(v('S3'), 'deux magies');
   assert.equal(v('I11'), '', 'la classe 2 sans spécialité écrite');
-  assert.equal(f.dieu_choisi_id, null);
+  assert.deepEqual(f.dieux, []);
   // le métier (décision R72, « Louise : Esquive 3, Réflexe 3, Ruse 0 (au lieu de 2) ») : le classeur comptait « +2% Reflexe, Esquive et Ruse » (L41),
   // l'acquis se calcule (décision R104) : les bonus de la base y entrent (verifierLesAcquis, la remarque de synthèse)
   assert.match(v('L41'), /Reflexe, Esquive et Ruse/);
@@ -691,7 +691,7 @@ test('modèle ordinateur : une fiche écrite par la page dans l’ancienne écri
   assert.ok(plus.length >= 2, plus.map((k) => k.id).join());
   assert.deepEqual(f.acquis_choix, []);
   assert.ok(M.choixEnAttente(regles, f).some((c) => c.libelle === 'Acquis Adaptation humaine : 10 % à répartir'));
-  assert.deepEqual([f.nom, f.surnom, f.lieu_origine, f.race_id, f.magie_innee_id, f.ethnie_id, f.dieu_choisi_id, f.xp, f.mode_classe],
+  assert.deepEqual([f.nom, f.surnom, f.lieu_origine, f.race_id, f.magie_innee_id, f.ethnie_id, f.dieux[0]?.dieu_id ?? null, f.xp, f.mode_classe],
     ['Essai', 'Le Test', 'Champieu', 'races/humain', magie('Feu').id, 'races/humain#ethnie:humain-central', parNom(regles.dieux, 'Mirada').id, xpDuNiveau(5), 'mono']);
   assert.deepEqual([f.alignement_loyal, f.alignement_chaotique, f.alignement_bon, f.alignement_mauvais, f.bourse_pp, f.bourse_ro, f.bourse_rf], [8, 1, 2, 3, 1, 245, 50]);
   // la spécialité d'après la cartouche « Épéiste » (I9 vide) ; le don à choix Duelliste
@@ -937,7 +937,7 @@ test('anciennes graphies : retrouvées par le dernier segment de l’identifiant
     I2: 'Drakos', S2: magie('Sang').nom, C40: 'Drakos Bordeau', S5: 'Athéiste', A9: guerrier.nom, I9: maitreDArme.nom, G9: 20, W8: 10, C43: 'Contre coup', AA26: 'Pavoi',
   }));
   const f = r.fiche;
-  assert.deepEqual([f.ethnie_id, f.dieu_choisi_id, f.bouclier_classe_id], [bordeaux.id, athee.id, pavois.id]);
+  assert.deepEqual([f.ethnie_id, f.dieux[0]?.dieu_id, f.bouclier_classe_id], [bordeaux.id, athee.id, pavois.id]);
   assert.deepEqual(f.capacites, [{ capacite_id: contrecoup.id }]);
   assert.deepEqual(r.nonRepris, []);
   // « Vague de cadavre » : un sort trouvé par le dernier segment de son identifiant, quel que soit son nom actuel

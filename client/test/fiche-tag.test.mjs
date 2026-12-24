@@ -70,12 +70,14 @@ test('R447, src/scripts/fiche.mjs : la boîte porte le tag, pour une image chois
 });
 
 test('src/scripts/fiche.mjs : le tag est lu de la réponse, envoyé à côté de la fiche, une seule fois, et retiré avec le portrait', () => {
-  const appliquer = entre('function appliquer(donnees)', '\n}');
+  const appliquer = entre('function appliquer(donnees, ', '\n}');
   assert.match(appliquer, /portraitTag = donnees\.portrait_tag \?\? null;/);
   assert.match(appliquer, /tagDepose = null;/, 'déposé, il ne repart pas à chaque enregistrement');
+  const envoyer = entre('async function envoyerLaFiche(', '\n}');
+  assert.match(envoyer, /const corps = aEnvoyer\(\);/);
+  assert.match(envoyer, /body: JSON\.stringify\(corpsAvecLeTag\(\{ \.\.\.corps, \[CHAMP_VERSION\]: version \}, \{ portrait: fiche\.portrait, tagDepose \}\)\)/);
   const enregistrer = entre('async function enregistrer()', '\n}');
-  assert.match(enregistrer, /body: JSON\.stringify\(corpsAvecLeTag\(\{ \.\.\.aEnvoyer\(\), \[CHAMP_VERSION\]: version \}, \{ portrait: fiche\.portrait, tagDepose \}\)\)/);
-  assert.match(enregistrer, /appliquer\(\{ personnage: donnees\.personnage, portrait_tag: donnees\.portrait_tag \}\)/, '« Recharger la fiche » garde le tag');
+  assert.match(enregistrer, /appliquer\(\{ personnage: donnees\.personnage, portrait_tag: donnees\.portrait_tag \}, \{ saisieBio: [^}]+\}\)/, '« Recharger la fiche » garde le tag');
   const retirer = entre("$('portrait-retirer').addEventListener", 'changer();');
   assert.match(retirer, /portraitTag = null;\s*tagDepose = null;/);
 });

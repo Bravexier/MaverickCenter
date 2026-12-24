@@ -5,6 +5,7 @@
 // Une image a une « place » : { source: 'portrait' | 'illustration', empreinte }, { source: 'fiche', personnage_id, empreinte } ou { source: 'site', cle }.
 // Sans les tables (base d'avant la migration 0194, rendue quand une reconstruction échoue), les lectures rendent null et les écritures n'écrivent rien :
 // c'est à l'appelant de refuser ce qui serait perdu (aLaGalerie).
+import { sansImage } from '../src/lib/biographie.mjs';
 import { LOGO, memeTag, tagParDefaut } from '../src/lib/galerie.mjs';
 import { empreinte as empreinteDuPortrait, estUnPortrait, octetsDuPortrait } from '../src/lib/portrait.mjs';
 import { ErreurHttp, empreinteCourte } from './partage.mjs';
@@ -40,10 +41,17 @@ const PORTE_PAR_LE_SITE = [
   'SELECT 1 FROM monstre_espece WHERE portrait IS NOT NULL AND octet_length(portrait) = octet_length(?1) AND portrait = ?1 LIMIT 1',
 ];
 
-/** Une image (data URL) est « du site » dès qu'un prétiré ou le bestiaire la porte, ou qu'une ligne portrait:<empreinte> existe (C2, 1). */
+/** Vrai si la base porte les images de biographie (migration 0196). */
+export const aLesImagesDeBiographie = (db) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'personnage_biographie_image'").get());
+
+// par l'empreinte, qui dit le contenu : la clé (personnage_id, empreinte) évite de lire les images
+const PORTE_PAR_UNE_BIOGRAPHIE_DE_PRETIRE = "SELECT 1 FROM personnage p JOIN personnage_biographie_image b ON b.personnage_id = p.id WHERE p.nature = 'pretire' AND b.empreinte = ? LIMIT 1";
+
+/** Une image (data URL) est « du site » dès qu'un prétiré (portrait ou biographie) ou le bestiaire la porte, ou qu'une ligne portrait:<empreinte> existe (C2, 1). */
 export function estDuSite(db, image) {
   if (typeof image !== 'string' || !image) return false;
   if (PORTE_PAR_LE_SITE.some((sql) => db.prepare(sql).get(image))) return true;
+  if (aLesImagesDeBiographie(db) && db.prepare(PORTE_PAR_UNE_BIOGRAPHIE_DE_PRETIRE).get(empreinteDuPortrait(image))) return true;
   return aLaGalerie(db) && Boolean(db.prepare('SELECT 1 FROM galerie_image WHERE id = ?').get(`portrait:${empreinteDuPortrait(image)}`));
 }
 
@@ -57,9 +65,13 @@ function portraitDe(db, personnageId) {
 export function placeDuPortrait(db, personnageId) {
   if (!aLaGalerie(db)) return null;
   const f = portraitDe(db, personnageId);
-  if (!f) return null;
-  const empreinte = empreinteDuPortrait(f.image);
-  return f.nature === 'pretire' || estDuSite(db, f.image) ? { source: 'portrait', empreinte } : { source: 'fiche', personnage_id: personnageId, empreinte };
+  return f ? placeDeLImage(db, personnageId, f.image, f.nature) : null;
+}
+
+/** La place d'une image (data URL) posée sur une fiche, portrait ou biographie (R447) : une seule carte et un seul tag pour les deux. */
+export function placeDeLImage(db, personnageId, image, nature) {
+  const empreinte = empreinteDuPortrait(image);
+  return nature === 'pretire' || estDuSite(db, image) ? { source: 'portrait', empreinte } : { source: 'fiche', personnage_id: personnageId, empreinte };
 }
 
 /** Le tag écrit d'une ligne (ou null), avec ses liens. */
@@ -198,38 +210,62 @@ export function moderer(db, place, { floutee, retiree, supprimee }, { maintenant
   return true;
 }
 
-/**
- * À appeler AVANT qu'un prétiré perde son image (portrait changé ou retiré, fiche supprimée ou rangée à un compte) : elle reste « du site » sur les fiches
- * qui la gardent (C2, 1). Vrai si la ligne a été créée.
- */
-export function retenirLImageDuSite(db, personnageId) {
-  if (!aLaGalerie(db)) return false;
-  const f = portraitDe(db, personnageId);
-  if (f?.nature !== 'pretire') return false;
-  const place = { source: 'portrait', empreinte: empreinteDuPortrait(f.image) };
+/** La ligne portrait:<empreinte> d'une image du site, créée vide si elle manque. Vrai si elle a été créée. */
+function retenirLEmpreinte(db, empreinte) {
+  const place = { source: 'portrait', empreinte };
   if (db.prepare('SELECT 1 FROM galerie_image WHERE id = ?').get(idDeLaPlace(place))) return false;
   ecrire(db, place, {});
   return true;
 }
 
 /**
- * Suppression totale (C2, 9), pour une place `portrait` ou `fiche` : le portrait quitte chaque fiche qui le porte, sauf une fiche détachée (R313 (2)) ;
- * rien d'autre de la fiche ne change que `modifie_le`. Seule exception à R351. En SQL ici : l'enregistrement d'une fiche refuserait celle d'un joueur.
- * Rend le nombre de fiches changées ; ne touche ni au bestiaire, ni à la ligne.
+ * À appeler AVANT qu'un prétiré change ou perde son portrait : il reste « du site » sur les fiches qui le gardent (C2, 1). Vrai si la ligne a été créée.
+ */
+export function retenirLImageDuSite(db, personnageId) {
+  if (!aLaGalerie(db)) return false;
+  const f = portraitDe(db, personnageId);
+  return f?.nature === 'pretire' && retenirLEmpreinte(db, empreinteDuPortrait(f.image));
+}
+
+/** De même AVANT qu'un prétiré perde des images de biographie : toutes, sauf celles dont l'empreinte est dans `sauf` (celles qu'il garde). */
+export function retenirLesImagesDeBiographie(db, personnageId, { sauf = [] } = {}) {
+  if (!aLaGalerie(db) || !aLesImagesDeBiographie(db)) return;
+  const sql = "SELECT b.empreinte FROM personnage_biographie_image b JOIN personnage p ON p.id = b.personnage_id WHERE p.id = ? AND p.nature = 'pretire'";
+  for (const { empreinte } of db.prepare(sql).all(personnageId)) if (!sauf.includes(empreinte)) retenirLEmpreinte(db, empreinte);
+}
+
+/**
+ * Suppression totale (C2, 9), pour une place `portrait` ou `fiche` : l'image quitte chaque fiche qui la porte, en portrait ou dans sa biographie (la ligne
+ * de l'image et sa citation dans le texte), sauf une fiche détachée (R313 (2)) ; rien d'autre de la fiche ne change que `modifie_le`. Seule exception à
+ * R351. En SQL ici : l'enregistrement d'une fiche refuserait celle d'un joueur. Rend le nombre de fiches changées ; ne touche ni au bestiaire, ni à la ligne.
  */
 export function retirerDesFiches(db, place, { maintenant = new Date() } = {}) {
   if (!aLaGalerie(db) || (place.source !== 'portrait' && place.source !== 'fiche')) return 0;
-  const sql = "SELECT pp.personnage_id, pp.image FROM personnage_portrait pp JOIN personnage p ON p.id = pp.personnage_id WHERE p.nature <> 'detachee'";
-  const lignes = place.source === 'fiche' ? db.prepare(`${sql} AND p.id = ?`).iterate(place.personnage_id) : db.prepare(sql).iterate();
-  const fiches = [];
-  for (const l of lignes) if (empreinteDuPortrait(l.image) === place.empreinte) fiches.push(l.personnage_id);
+  const seule = place.source === 'fiche' ? ' AND p.id = ?' : '';
+  const parametres = place.source === 'fiche' ? [place.personnage_id] : [];
+  const fiches = new Set();
+  const portraits = `SELECT pp.personnage_id, pp.image FROM personnage_portrait pp JOIN personnage p ON p.id = pp.personnage_id WHERE p.nature <> 'detachee'${seule}`;
+  const aOter = [];
+  for (const l of db.prepare(portraits).iterate(...parametres)) if (empreinteDuPortrait(l.image) === place.empreinte) aOter.push(l.personnage_id);
   const oter = db.prepare('DELETE FROM personnage_portrait WHERE personnage_id = ?');
-  const dater = db.prepare('UPDATE personnage SET modifie_le = ? WHERE id = ?');
-  for (const id of fiches) {
+  for (const id of aOter) {
     oter.run(id);
-    dater.run(instant(maintenant), id);
+    fiches.add(id);
   }
-  return fiches.length;
+  if (aLesImagesDeBiographie(db)) {
+    const porteuses = db.prepare(`SELECT p.id, p.biographie FROM personnage_biographie_image b JOIN personnage p ON p.id = b.personnage_id
+      WHERE p.nature <> 'detachee' AND b.empreinte = ?${seule}`).all(place.empreinte, ...parametres);
+    const effacer = db.prepare('DELETE FROM personnage_biographie_image WHERE personnage_id = ? AND empreinte = ?');
+    const reecrire = db.prepare('UPDATE personnage SET biographie = ? WHERE id = ?');
+    for (const { id, biographie } of porteuses) {
+      effacer.run(id, place.empreinte);
+      reecrire.run(sansImage(biographie, place.empreinte), id);
+      fiches.add(id);
+    }
+  }
+  const dater = db.prepare('UPDATE personnage SET modifie_le = ? WHERE id = ?');
+  for (const id of fiches) dater.run(instant(maintenant), id);
+  return fiches.size;
 }
 
 /** Le tag du portrait d'une fiche dont la visibilité est déjà vérifiée : { …Tag, modifiable } (C6), ou null sans portrait. */

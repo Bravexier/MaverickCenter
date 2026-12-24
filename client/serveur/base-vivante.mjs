@@ -344,7 +344,7 @@ function convertirLesColonnesRetirees(db, retraits) {
 /**
  * Les lignes que la migration 0183 a rangées ailleurs (COLONNES_DEPLACEES, TABLES_DEPLACEES ; relecture du 2026-12-14, F5, F11, F12), d'une ancienne base qui
  * a encore l'ancienne forme, reprises dans la nouvelle comme la migration : le sort préparé (les colonnes `prepare*` de personnage_sort, une ligne par sort
- * préparé), le portrait (les quatre colonnes de personnage, une ligne par fiche qui a une image), le sac et la ceinture (personnage_inventaire et
+ * préparé), le portrait (les quatre colonnes de personnage, une ligne par fiche qui a une image), le dieu choisi (migration 0196), le sac et la ceinture (personnage_inventaire et
  * personnage_ceinture, dans personnage_objet : `nom` copié tel quel). Rien ne change dans le JSON d'une fiche. Une
  * ancienne base déjà à la nouvelle forme n'a rien à convertir. Rend les problèmes.
  */
@@ -368,6 +368,11 @@ function convertirLesFormesDAvant(db) {
   if (colonnes(db, 'ancienne', 'personnage').includes('portrait') && colonnes(db, 'main', 'personnage_portrait').length) {
     faire('personnage.portrait', () => db.exec(`INSERT INTO main.personnage_portrait (personnage_id, image, x, y, zoom)
       SELECT id, portrait, portrait_x, portrait_y, portrait_zoom FROM ancienne.personnage WHERE portrait IS NOT NULL`));
+  }
+  // le dieu choisi seul (migration 0196, R478) : une ligne de rang 1 ; un dieu absent des règles reste une référence rompue, qui bloque comme avant
+  if (colonnes(db, 'ancienne', 'personnage').includes('dieu_choisi_id') && colonnes(db, 'main', 'personnage_dieu').length) {
+    faire('personnage.dieu_choisi_id', () => db.exec(`INSERT INTO main.personnage_dieu (personnage_id, dieu_id, rang)
+      SELECT id, dieu_choisi_id, 1 FROM ancienne.personnage WHERE dieu_choisi_id IS NOT NULL`));
   }
   for (const [ancienne, lieu] of [['personnage_inventaire', 'sac'], ['personnage_ceinture', 'ceinture']]) {
     if (!colonnes(db, 'ancienne', ancienne).length || !colonnes(db, 'main', 'personnage_objet').length) continue;
@@ -414,7 +419,7 @@ function convertirLesTablesRetirees(db, retraits) {
  * (vivante.json : `logique`, `reconstruction`) : sans l'augmenter, un changement de cette logique ne s'appliquerait qu'à la prochaine livraison des règles.
  * Une base d'avant ce réglage (vivante.json sans `reconstruction`) garde l'ancienne règle : refaite quand le fichier des règles change.
  */
-export const VERSION_DE_LA_RECONSTRUCTION = 2;
+export const VERSION_DE_LA_RECONSTRUCTION = 3;
 // (Pas augmentée pour `migration_recue` : la production porte les fiches des joueurs, on ne refait pas la base pour noter une table. Elle se remplit à la prochaine
 // reconstruction naturelle, quand les règles ou le contenu changent ; d'ici là, une table vide veut dire « migrations <= user_version présumées reçues ».)
 

@@ -1337,8 +1337,8 @@ test('clesRompues : restreinte à une fiche, colonnes NULL ignorées', () => {
   const { chemin } = preparerBaseVivante({ regles: REGLES, dossier });
   remplir(chemin);
   const db = new DatabaseSync(chemin);
-  db.exec("PRAGMA foreign_keys = OFF; UPDATE personnage SET dieu_choisi_id = 'dieux/inconnu', ethnie_id = NULL WHERE id = 'p2'");
-  assert.deepEqual(clesRompues(db, 'personnage'), [{ table: 'personnage', colonnes: ['dieu_choisi_id'], parent: 'dieu', valeur: 'dieux/inconnu', lignes: 1 }]);
+  db.exec("PRAGMA foreign_keys = OFF; UPDATE personnage SET metier_id = 'metiers/inconnu', ethnie_id = NULL WHERE id = 'p2'");
+  assert.deepEqual(clesRompues(db, 'personnage'), [{ table: 'personnage', colonnes: ['metier_id'], parent: 'metier', valeur: 'metiers/inconnu', lignes: 1 }]);
   assert.deepEqual(clesRompues(db, 'personnage', { ou: 't.id = ?', valeurs: ['p1'] }), []);
   db.close();
 });

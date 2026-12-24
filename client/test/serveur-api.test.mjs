@@ -11,7 +11,7 @@ import { traiter } from '../serveur/api.mjs';
 import { TABLES_VIVANTES, ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { DEPART_DES_COLONNES_AJOUTEES, PAGE_D_AVANT, enregistrerFiche, expliquer, LIGNES_MAX, lireFiche, listerFiches, ordreDe } from '../serveur/fiches.mjs';
 import { demarrerService, guetteur } from '../serveur/service.mjs';
-import { COLONNES_DU_SERVICE, COLONNES_RETIREES, HORS_FICHE, PARTIES_DE_FICHE, PARTIES_RETIREES, SOUS_OBJETS_DE_LA_FICHE, CHAMPS_DU_SORT_PREPARE, TABLES_RETIREES, ficheVide, jourDuRetrait } from '../src/lib/fiche-format.mjs';
+import { COLONNES_DU_SERVICE, COLONNES_RETIREES, HORS_FICHE, IMAGES_DE_LA_FICHE, PARTIES_DE_FICHE, PARTIES_RETIREES, SOUS_OBJETS_DE_LA_FICHE, CHAMPS_DU_SORT_PREPARE, TABLES_RETIREES, ficheVide, jourDuRetrait } from '../src/lib/fiche-format.mjs';
 import { adresseDuPortrait } from '../src/lib/personnages-liste.mjs';
 import { empreinte } from '../src/lib/portrait.mjs';
 import { poserUneArmeElementaire } from './aide-armes-elementaires.mjs';
@@ -64,7 +64,7 @@ test('format : chaque table qui cite une fiche est une partie de la fiche ou exp
   // le sac et la ceinture sont deux listes de la même table (personnage_objet, 0183) ; le portrait est un sous-objet 1:1 à la racine du JSON (SOUS_OBJETS_DE_LA_FICHE) ;
   // le sort préparé, lui, cite personnage_sort et non personnage
   const tablesDesParties = [...new Set(Object.values(PARTIES_DE_FICHE))];
-  assert.deepEqual([...citent].sort(), [...tablesDesParties, ...HORS_FICHE, ...Object.keys(SOUS_OBJETS_DE_LA_FICHE).filter((t) => t !== 'personnage_sort_prepare')].sort());
+  assert.deepEqual([...citent].sort(), [...tablesDesParties, ...HORS_FICHE, ...IMAGES_DE_LA_FICHE, ...Object.keys(SOUS_OBJETS_DE_LA_FICHE).filter((t) => t !== 'personnage_sort_prepare')].sort());
   assert.ok(Object.keys(SOUS_OBJETS_DE_LA_FICHE).every((t) => TABLES_VIVANTES.includes(t)));
   const colonnes = db.prepare('PRAGMA table_info(personnage)').all();
   for (const cle of Object.keys(ficheVide())) {
@@ -673,6 +673,7 @@ test('colonnes ajoutées par les migrations 0045, 0055, 0060, 0061, 0066, 0067, 
       symbiose_magie_id: null,
       nm_mj: 0,
       mode_hyper: 0, mode_hyper_100: 0, mode_hyper_semaine: null,
+      biographie: null,
     },
     personnage_arme: { durabilite: null, type_degats_choisi: null },
     personnage_sort: { prepare: 0, prepare_jet: null, prepare_posture_id: null, prepare_hyper: 0, prepare_cent: 0, prepare_critique: null },

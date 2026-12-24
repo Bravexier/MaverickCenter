@@ -90,11 +90,17 @@ test('R322 : /fiche/ : le mode vient de l’adresse, le premier enregistrement e
   const code = sansCommentaires(lire('../src/scripts/fiche.mjs'));
   assert.match(code, /nouvelleFiche = nouvelleFicheDemandee\(location\.search\)/);
   const enregistrer = code.slice(code.indexOf('async function enregistrer()'), code.indexOf('async function charger('));
-  assert.match(enregistrer, /requeteDEnregistrement\(API, id, nouvelleFiche\)/, 'adresse et verbe : un seul endroit');
-  assert.match(enregistrer, /method: methode/);
+  // l'envoi et la réception sont à part : une fiche neuve avec des images de biographie s'enregistre en deux fois (R479)
+  const envoyer = code.slice(code.indexOf('async function envoyerLaFiche('), code.indexOf('function recevoirLaFiche('));
+  assert.match(envoyer, /requeteDEnregistrement\(API, id, nouvelleFiche\)/);
+  assert.equal(code.match(/requeteDEnregistrement\(API/g).length, 1, 'adresse et verbe : un seul endroit');
+  assert.match(envoyer, /method: methode/);
+  assert.match(enregistrer, /await envoyerLaFiche\(/);
   assert.ok(!/personnages\/\$\{encodeURIComponent\(id\)\}/.test(enregistrer), 'l’adresse n’est plus bâtie à la main');
   // la bascule : le mode s'éteint dès que l'id est connu, et l'adresse devient ?id=<id>
-  assert.match(enregistrer, /appliquer\(donnees\);\s*nouvelleFiche = null;\s*history\.replaceState\(null, '', `\?id=\$\{encodeURIComponent\(id\)\}`\)/);
+  const recevoir = code.slice(code.indexOf('function recevoirLaFiche('), code.indexOf('async function enregistrer()'));
+  assert.match(enregistrer, /if \(reponse\.ok\) \{[^}]*recevoirLaFiche\(donnees, /);
+  assert.match(recevoir, /appliquer\(donnees, options\);\s*nouvelleFiche = null;\s*history\.replaceState\(null, '', `\?id=\$\{encodeURIComponent\(id\)\}`\)/);
   // un refus : le message dit, la saisie reste (rien n'appelle appliquer ni ne réinitialise la fiche dans cette branche)
   const branche = enregistrer.slice(enregistrer.indexOf('nouvelleFiche && messageDeNouvelleFiche'), enregistrer.indexOf('else if (donnees.erreur)'));
   assert.match(branche, /message\(messageDeNouvelleFiche\(reponse\.status, donnees\), 'erreur'\)/);

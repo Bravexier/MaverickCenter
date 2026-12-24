@@ -6,7 +6,7 @@ import { enregistrer } from './edition.mjs';
 import { SANS_SESSION, estCreateur, imageDuPortrait } from './fiches.mjs';
 import { cleDesReglesDeLaFiche } from './regles-de-la-fiche.mjs';
 import {
-  ErreurGalerie, ecrireLeTag, idDeLaPlace, lireLaLigne, lireToutesLesLignes, moderer, noterLeDepot, peutChangerLeTag, placeDeLId, retirerDesFiches, tagDe,
+  ErreurGalerie, aLesImagesDeBiographie, ecrireLeTag, idDeLaPlace, lireLaLigne, lireToutesLesLignes, moderer, noterLeDepot, peutChangerLeTag, placeDeLId, retirerDesFiches, tagDe,
 } from './galerie-tags.mjs';
 import { IDS_DES_ECUS } from '../src/lib/ecus.mjs';
 import {
@@ -85,6 +85,31 @@ function portraitsVus(db, appelant) {
   });
 }
 
+// le type et les dimensions d'une image de biographie, par base et par empreinte (qui dit son contenu) : la liste ne relit pas les images
+const FORMES = new WeakMap();
+
+/** Les images de biographie (R479) des prétirés et des fiches que l'appelant voit (R451), comme portraitsVus, avec leur fiche. */
+function biographiesVues(db, appelant) {
+  if (!aLesImagesDeBiographie(db)) return [];
+  const vues = db.prepare(`
+    SELECT p.id, p.nom, p.nature, p.proprietaire_id, b.empreinte
+    FROM personnage p JOIN personnage_biographie_image b ON b.personnage_id = p.id
+    WHERE p.nature = 'pretire' OR p.id IN (SELECT personnage_id FROM v_personnage_visible WHERE utilisateur_id = ?)
+    ORDER BY p.cree_le, p.id, b.empreinte`).all(appelant.utilisateur);
+  if (!FORMES.has(db)) FORMES.set(db, new Map());
+  const formes = FORMES.get(db);
+  const lire = db.prepare('SELECT image FROM personnage_biographie_image WHERE personnage_id = ? AND empreinte = ?');
+  return vues.map((f) => {
+    let forme = formes.get(f.empreinte);
+    if (!forme) {
+      const { image } = lire.get(f.id, f.empreinte);
+      forme = { type: image.slice('data:'.length, image.indexOf(';')), dimensions: dimensionsDuPortrait(image) };
+      formes.set(f.empreinte, forme);
+    }
+    return { ...f, ...forme, biographie: true };
+  });
+}
+
 const grouper = (liste, cle) => {
   const groupes = new Map();
   for (const element of liste) {
@@ -104,13 +129,16 @@ function inventaire(db, appelant) {
   };
   const deFiche = (f) => ({
     titre: f.nom, de: { id: f.id, nom: f.nom }, a_moi: f.proprietaire_id !== null && f.proprietaire_id === appelant.utilisateur,
-    empreinte: f.empreinte, type: f.type, dimensions: f.dimensions, octets: { fiche: f.id },
+    empreinte: f.empreinte, type: f.type, dimensions: f.dimensions, octets: f.biographie ? { biographie: f.id } : { fiche: f.id },
   });
 
-  // les portraits : un prétiré ou le bestiaire, sinon une ligne portrait:<E>, fait l'image « du site » (C2, 1) : une carte, où qu'elle serve
+  // les images des fiches, portraits et biographies : un prétiré ou le bestiaire, sinon une ligne portrait:<E>, fait l'image « du site » (C2, 1) : une
+  // carte, où qu'elle serve. Une fiche ne porte qu'une fois la même image (son portrait l'emporte) : la suppression totale compte des fiches
   // jamais l'image par défaut, le logo enregistré comme portrait (R480) : il n'a que sa carte, site:logo
   const montree = ({ empreinte }) => !EMPREINTES_DU_LOGO.has(empreinte);
-  const fiches = portraitsVus(db, appelant).filter(montree);
+  const portraits = portraitsVus(db, appelant);
+  const enPortrait = new Set(portraits.map((f) => `${f.id}|${f.empreinte}`));
+  const fiches = [...portraits, ...biographiesVues(db, appelant).filter((f) => !enPortrait.has(`${f.id}|${f.empreinte}`))].filter(montree);
   const parImage = grouper(fiches, (f) => f.empreinte);
   const bestiaire = grouper(imagesDuBestiaire(db).filter(montree), (m) => m.empreinte);
   const duSite = new Set(fiches.filter((f) => f.nature === 'pretire').map((f) => f.empreinte));
@@ -280,10 +308,11 @@ export function tirerAuHasard(db, n, { hasard = Math.random } = {}) {
 export function imageDeLaGalerie(db, id, appelant, { vignette = false } = {}) {
   const carte = inventaire(db, appelant).get(id);
   if (!visible(carte, appelant) || !carte.octets || (vignette && !carte.vignette)) return null;
-  const { fiche, table, illustration } = carte.octets;
+  const { fiche, biographie, table, illustration } = carte.octets;
   const octets = () => {
     if (illustration) return db.prepare(`SELECT ${vignette ? 'vignette' : 'contenu'} AS o FROM galerie_fichier WHERE image_id = ?`).get(illustration)?.o ?? null;
     if (fiche) return octetsDuPortrait(db.prepare('SELECT image FROM personnage_portrait WHERE personnage_id = ?').get(fiche)?.image);
+    if (biographie) return octetsDuPortrait(db.prepare('SELECT image FROM personnage_biographie_image WHERE personnage_id = ? AND empreinte = ?').get(biographie, carte.empreinte)?.image);
     // `table` : 'monstre' ou 'monstre_espece', posé par imagesDuBestiaire
     return octetsDuPortrait(db.prepare(`SELECT portrait FROM ${table} WHERE id = ?`).get(carte.octets.id)?.portrait);
   };
