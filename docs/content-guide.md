@@ -1598,7 +1598,8 @@ la recherche n'y lit aucun texte. Le service la crée (`serveur/edition-notions.
 - **Vers le bestiaire** (R457, site de dev) : « Ajouter au bestiaire », dans l'image en grand, pose une illustration comme portrait des cartes choisies d'une espèce, celle du
   titre étant proposée ; l'image garde une seule carte et un seul tag. Une image floutée n'y va pas.
 - **Tag** : chaque image a son badge, vert pour un artiste, bleu pour une IA (R445, R446 ; `lib/galerie.mjs`, `scripts/tag-image.mjs`). Une image qui montre de la nudité est floutée
-  jusqu'au clic (R452). Le logo et les écus sont des fichiers du code (R453).
+  jusqu'au clic (R452). Le logo et les écus sont des fichiers du code (R453). L'image par défaut d'une fiche ou d'un
+  monstre, le logo enregistré comme portrait, n'entre pas dans la galerie (R480 ; `EMPREINTES_DU_LOGO`).
 - **Accueil** (`/`) : texte de bienvenue et cercle des quinze écus (R390 (2)), puis la partie « Galerie » (R455 : une image tirée au hasard avec son tag, 7 s par image,
   pause au survol, au clavier, onglet caché ou hors écran, aucun geste du doigt ; absente sans service, sans script ou en version portable), puis « Par où commencer ? », puis les
   liens Discord et Tipeee et l'encart.

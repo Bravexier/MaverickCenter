@@ -10,7 +10,7 @@ import {
 } from './galerie-tags.mjs';
 import { IDS_DES_ECUS } from '../src/lib/ecus.mjs';
 import {
-  CONTENU_MAX, COTE_MAX, COTE_VIGNETTE, LOGO, TEXTE_DU_LIEN_DES_ECUS, TEXTE_MAX, VIGNETTE_MAX, memeTag, verifierLeTag,
+  CONTENU_MAX, COTE_MAX, COTE_VIGNETTE, EMPREINTES_DU_LOGO, LOGO, TEXTE_DU_LIEN_DES_ECUS, TEXTE_MAX, VIGNETTE_MAX, memeTag, verifierLeTag,
 } from '../src/lib/galerie.mjs';
 import { dimensionsDesOctets, empreinte as empreinteDuPortrait, estUnPortrait, dimensionsDuPortrait, octetsDuPortrait } from '../src/lib/portrait.mjs';
 
@@ -108,9 +108,11 @@ function inventaire(db, appelant) {
   });
 
   // les portraits : un prétiré ou le bestiaire, sinon une ligne portrait:<E>, fait l'image « du site » (C2, 1) : une carte, où qu'elle serve
-  const fiches = portraitsVus(db, appelant);
+  // jamais l'image par défaut, le logo enregistré comme portrait (R480) : il n'a que sa carte, site:logo
+  const montree = ({ empreinte }) => !EMPREINTES_DU_LOGO.has(empreinte);
+  const fiches = portraitsVus(db, appelant).filter(montree);
   const parImage = grouper(fiches, (f) => f.empreinte);
-  const bestiaire = grouper(imagesDuBestiaire(db), (m) => m.empreinte);
+  const bestiaire = grouper(imagesDuBestiaire(db).filter(montree), (m) => m.empreinte);
   const duSite = new Set(fiches.filter((f) => f.nature === 'pretire').map((f) => f.empreinte));
   for (const e of bestiaire.keys()) duSite.add(e);
   for (const l of lignes.values()) if (l.source === 'portrait') duSite.add(l.empreinte);

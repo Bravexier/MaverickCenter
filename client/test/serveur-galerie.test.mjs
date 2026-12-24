@@ -8,7 +8,7 @@ import { ajouterUneImage, tirerAuHasard } from '../serveur/galerie.mjs';
 import { empreinteCourte } from '../serveur/partage.mjs';
 import { placeDuPortrait, retenirLImageDuSite, tagDuPortrait } from '../serveur/galerie-tags.mjs';
 import { empreinte } from '../src/lib/portrait.mjs';
-import { LOGO, TAG_DES_ECUS, TEXTE_DU_LIEN_DES_ECUS } from '../src/lib/galerie.mjs';
+import { EMPREINTES_DU_LOGO, LOGO, TAG_DES_ECUS, TEXTE_DU_LIEN_DES_ECUS } from '../src/lib/galerie.mjs';
 import { poserUnCompte } from './aide-compte-d-essai.mjs';
 import { IMAGES, mondeDeLaGalerie } from './aide-galerie.mjs';
 
@@ -99,6 +99,22 @@ test('R451 : le portrait d’une fiche privée n’est listé et servi qu’à s
     assert.equal(m.une(de, id), undefined, de);
     assert.equal(m.appel('GET', adresse(id, 'image/'), { de }).statut, 404, de);
   }
+});
+
+test('R480 : l’image par défaut (le logo enregistré comme portrait) n’entre pas dans la galerie, d’où qu’elle vienne', (t) => {
+  const m = mondeDeLaGalerie(t, { edition: false });
+  EMPREINTES_DU_LOGO.add(E(IMAGES.webp)); // une image d'essai tient lieu de logo
+  t.after(() => EMPREINTES_DU_LOGO.delete(E(IMAGES.webp)));
+  const fiches = [m.joueur('u-a', 'Une', IMAGES.webp), m.joueur('u-a', 'Deux', IMAGES.webp, 'tous')];
+  m.pretire('Prétiré', IMAGES.webp);
+  m.monstre('bete', IMAGES.webp);
+  const montree = deFiche(m.joueur('u-a', 'Trois', IMAGES.jpeg), IMAGES.jpeg);
+  for (const de of ['a', 'createur']) {
+    assert.deepEqual(m.liste(de).map((i) => i.id).sort(), [montree, 'site:logo'].sort(), de);
+    for (const id of [site(IMAGES.webp), ...fiches.map((f) => deFiche(f, IMAGES.webp))]) assert.equal(m.appel('GET', adresse(id, 'image/'), { de }).statut, 404, id);
+  }
+  assert.deepEqual(tirerAuHasard(m.db, 12).images, []);
+  assert.equal(m.portrait(fiches[0]), IMAGES.webp, 'la fiche garde son image');
 });
 
 test('R445 : une image du site, une carte et une ligne, où qu’elle serve', (t) => {
