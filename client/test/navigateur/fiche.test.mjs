@@ -364,3 +364,42 @@ test('R476, R355 : un prétiré montre sa biographie et ses images en lecture se
   assert.equal(await imageChargee(page), true);
   assert.deepEqual([...erreurs, ...maitre.erreurs], []);
 });
+
+test('R476 : un classeur importé en mise à jour garde la biographie ; une fiche changée ailleurs ne fait pas perdre la saisie', async (t) => {
+  const { page, contexte, erreurs } = await ficheVierge(t, { niveau: 'joueur' });
+  await remplir(page, 'Essai de conflit');
+  await page.locator(ZONE).click();
+  await page.keyboard.type('Récit gardé.');
+  await enregistrer(page);
+  await page.locator('#fiche-message[data-ton="ok"]').waitFor();
+  await page.locator('#fiche-telecharger-choix').click();
+  const [fichier] = await Promise.all([page.waitForEvent('download'), page.locator('#fiche-telecharger').click()]);
+  await page.locator('#fiche-importer-choix').click();
+  const [choix] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#importer-choix .fiche-bouton-fichier').click()]);
+  await choix.setFiles(await fichier.path());
+  await page.locator('#import-cible-maj').click();
+  await page.locator('#fiche-message[data-ton="attente"]').waitFor();
+  assert.equal((await page.locator(ZONE).innerText()).trim(), 'Récit gardé.');
+  await page.locator('#fiche-enregistrer').click();
+  await page.locator('#fiche-message[data-ton="ok"]').waitFor();
+  // une autre session enregistre, puis celle-ci : 409, et la saisie reste après « Recharger la fiche »
+  const autre = await contexte.newPage();
+  await autre.goto(page.url());
+  await autre.waitForFunction((champ) => document.querySelector(champ).value !== '', NOM);
+  await autre.locator(NOM).fill('Essai de conflit, ailleurs');
+  await autre.locator('#fiche-enregistrer').click();
+  await autre.locator('#fiche-message[data-ton="ok"]').waitFor();
+  await page.locator(ZONE).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Suite saisie.');
+  await page.locator('#fiche-enregistrer').click();
+  await page.getByRole('button', { name: 'Recharger la fiche' }).click();
+  assert.equal(await page.locator(NOM).inputValue(), 'Essai de conflit, ailleurs');
+  assert.equal((await page.locator(ZONE).innerText()).trim(), 'Récit gardé. Suite saisie.');
+  await page.locator('#fiche-enregistrer').click();
+  await page.locator('#fiche-message[data-ton="ok"]').waitFor();
+  await page.reload();
+  await page.waitForFunction((zone) => document.querySelector(zone).textContent.includes('Suite saisie.'), ZONE);
+  // le 409 lui-même est signalé par le navigateur en console
+  assert.deepEqual(erreurs.filter((e) => !e.includes('409')), []);
+});
