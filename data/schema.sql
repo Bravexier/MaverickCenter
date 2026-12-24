@@ -681,9 +681,8 @@ CREATE TABLE posture_effet (
 
 -- Jets sur lesquels compte un bonus de réussite critique lié à une posture (décision R180, migration 0087). Une ligne = une compétence où le bonus
 -- compte. `bonus` dit d'où vient le bonus :
---   'posture'         : l'effet de la posture elle-même (« +5% à la réussite critique », posture_effet) : Offensif sur Arc, Arbalète, Arme légère,
---                       Arme lourde, Magie et Concentration (« Le +5 % de l'Offensive ne compte que pour les jets d'attaque (Arc, Arbalète, Arme
---                       légère, Arme lourde, Magie, Concentration). ») ; Défensif sur Esquive et Parade (« quand on esquive ou pare », R180 (4),
+--   'posture'         : l'effet de la posture elle-même (« +5% à la réussite critique », posture_effet) : Offensif sur toutes les compétences
+--                       (« Oui, tous les jets », décision R473, qui remplace R180 (3) : les seuls jets d'attaque) ; Défensif sur Esquive et Parade (« quand on esquive ou pare », R180 (4),
 --                       confirmé par R182 (2)). Liste propre au critique : le −10 % de l'Offensif reste sur ses cinq compétences (R100,
 --                       lib/posture-texte.mjs#COMPETENCES_D_ATTAQUE).
 --   La valeur 'don_de_posture' (un don passif écrit « (Posture X) », « Sci du Crit » : les six jets de l'Offensif, choix provisoire de R180) est

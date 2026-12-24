@@ -1,7 +1,7 @@
 ---
 name: zone-fiche-acquis
-description: "Fiche /fiche/ : acquis calculé des compétences (R104 : entraînement, dons, armure, métier, accessoire, plafond R41), acquis à choisir, bonus de l'arme choisie (R119, R152), entraînement, métier (R33 à R40). À charger avant de lire, modifier ou relire ces calculs, acquis-texte.mjs ou leurs tests."
-paths: ["client/src/lib/acquis-texte.mjs", "client/test/fiche-acquis.test.mjs", "client/test/fiche-arme-choisie.test.mjs"]
+description: "Fiche /fiche/ : acquis calculé des compétences (R104 : entraînement, dons, armure, métier, accessoire, plafond R41), acquis à choisir, bonus de l'arme choisie (R119, R152), entraînement, métier (R33 à R40), objets de départ. À charger avant de lire, modifier ou relire ces calculs, acquis-texte.mjs ou leurs tests."
+paths: ["client/src/lib/acquis-texte.mjs", "client/test/fiche-acquis.test.mjs", "client/test/fiche-arme-choisie.test.mjs", "client/test/fiche-objets-de-classe.test.mjs"]
 user-invocable: false
 ---
 # Fiche : acquis, entraînement, métier
@@ -41,6 +41,7 @@ Noyau (fichiers, invariants communs) : skill `zone-fiche`. Détail : `docs/chara
 - Une croix retire 20 à l'artisanat, deux le rendent inutilisable (R39). Un rang à choix se choisit sous le métier (`bonusDuMetier`, `choixDeMetierValables`). La compétence d'artisanat s'affiche (`artisanatDe`).
 - Le menu du métier est une liste du site : l'infobulle de chaque métier donne ce qu'il apporte, colonnes de `/metiers/` (`infobulleDeMetier`, `regles.metiers[].apport`, jamais lu par un calcul).
 - Ses objets de départ entrent dans l'inventaire au choix du métier (`inventaireSelonLeMetier`, `choisirObjetDeMetier`). Page `/metiers/` : skill `zone-metiers`.
+- Objets de départ de la classe (guide « Inventaire (Sac à dos) ») : `objetsDesClasses`, `inventaireSelonLesClasses`, `prendreObjetDeClasse` (lib/fiche-moteur.mjs), bloc `#classe-objets-bloc`. Une classe : ajoutés à son choix ; bi-classé : autant qu'une classe en donne, parmi les deux ; la seconde classe d'un mono-classé (niveau 11) n'en donne pas. Réclamés dans les choix à faire (nature `classe_objet`) au niveau 1 seulement. Dans scripts/fiche.mjs, tout changement de classe passe par `changerDeClasses`. Test `fiche-objets-de-classe`.
 
 ## Tests
 `test/fiche-acquis.test.mjs` (dont les dons « Chef… », R267 (2)), `fiche-arme-choisie`, et `fiche-moteur` (skill `zone-fiche`).

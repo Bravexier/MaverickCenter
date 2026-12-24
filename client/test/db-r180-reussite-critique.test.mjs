@@ -118,15 +118,15 @@ test('R180 et R203 : les nombres du critique (plancher de R203 compris) sont des
   }
 });
 
-test('R180 : le bonus de critique de l’Offensif compte sur six jets (Concentration comprise), différents des cinq de son −10 % (R100) ; le Défensif sur Esquive et Parade', () => {
+test('R180, R473 : le bonus de critique de l’Offensif compte au moins sur les six jets d’attaque, plus que les cinq de son −10 % (R100) ; le Défensif sur Esquive et Parade', () => {
   const jets = (posture, bonus) => db.prepare(`SELECT competence_id FROM posture_critique WHERE posture_id = ? AND bonus = ?
                                                ORDER BY competence_id`).all(posture, bonus).map((r) => r.competence_id);
-  assert.deepEqual(jets(OFFENSIF, 'posture'), SIX_JETS);
+  // R473 : tous les jets, par des lignes que le site de dev porte (contenu)
+  assert.deepEqual(SIX_JETS.filter((c) => !jets(OFFENSIF, 'posture').includes(c)), []);
   // Q90 tranchée par R182 (migration 0089) : un don « (Posture Offensif) » (Sci du Crit) n'a plus de ligne, il n'est que mentionné sur la fiche
   // (test/db-r182-critique-du-sort-prepare.test.mjs)
   assert.deepEqual(jets(OFFENSIF, 'don_de_posture'), []);
   assert.deepEqual(jets(DEFENSIF, 'posture'), ['esquive', 'parade']);
-  assert.equal(db.prepare('SELECT count(*) AS n FROM posture_critique').get().n, 8);
   assert.deepEqual(SIX_JETS.filter((c) => !COMPETENCES_D_ATTAQUE.includes(c)), ['concentration']);
   assert.equal(COMPETENCES_D_ATTAQUE.length, 5);
 });

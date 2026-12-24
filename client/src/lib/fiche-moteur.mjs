@@ -4114,7 +4114,7 @@ export function postureDuMoment(regles, fiche, { cent: centForce } = {}) {
     if (s.uneSeule && s.magie) s.inactive = s.possibles.find((m) => m.id !== s.magie.id) ?? null;
   }
   // la réussite critique (décision R180) : chaque ligne « +N% à la réussite critique » d'une posture active, sur les compétences de cette posture
-  // (posture_critique, 'posture' : Offensif ses six jets d'attaque, Défensif Esquive et Parade ; en Mode Hyper 100 %, les deux), jamais une liste
+  // (posture_critique, 'posture' : Offensif tous les jets (R473), Défensif Esquive et Parade ; en Mode Hyper 100 %, les deux), jamais une liste
   // écrite ici ; un don de posture (Sci du Crit) n'est que mentionné (décision R182 (3) : critiqueDe, sur `noms`)
   r.critique = actives.flatMap((p) => lignesDe(p).filter((l) => l.chiffre?.cible === 'critique' && !(cent && l.inconvenient))
     .map((l) => ({ posture: p.nom, valeur: l.chiffre.valeur, competences: p.critique?.posture ?? [] })));

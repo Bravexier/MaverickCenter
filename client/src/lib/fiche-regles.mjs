@@ -636,8 +636,8 @@ function reglesDeLaBase(db) {
   const lignesDePosture = lignes(db, "SELECT posture_id, rang, texte, inconvenient FROM posture_effet WHERE version = 'fiche' ORDER BY posture_id, rang");
   const effetsDePosture = parCle(lignesDePosture, 'posture_id', (r) => r.texte);
   const inconvenientsDePosture = parCle(lignesDePosture.filter((r) => r.inconvenient === 1), 'posture_id', (r) => r.rang);
-  // les compétences où compte le bonus de réussite critique de la posture elle-même (décision R180, table posture_critique : Offensif, ses six jets
-  // d'attaque ; Défensif, Esquive et Parade) ; un don écrit pour une posture (Sci du Crit) n'y a plus de ligne : il n'est que mentionné (R182, Q90)
+  // les compétences où compte le bonus de réussite critique de la posture elle-même (table posture_critique : Offensif, toutes les compétences,
+  // R473 ; Défensif, Esquive et Parade, R180) ; un don écrit pour une posture (Sci du Crit) n'y a plus de ligne : il n'est que mentionné (R182, Q90)
   const critiqueDesPostures = parCle(lignes(db, 'SELECT posture_id, bonus, competence_id FROM posture_critique ORDER BY posture_id, bonus, competence_id'), 'posture_id');
   const critiqueDe = (id, bonus) => (critiqueDesPostures.get(id) ?? []).filter((r) => r.bonus === bonus).map((r) => r.competence_id);
   const postures = lignes(db, 'SELECT id, nom FROM posture ORDER BY ordre')

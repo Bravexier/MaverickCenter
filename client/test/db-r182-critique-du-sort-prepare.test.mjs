@@ -94,7 +94,6 @@ test('R182 : la plage figée se note de 1 à 15 (4 avec un accessoire maudit, R1
 test('R182 (Q90) : posture_critique n’a plus aucune ligne de don de posture ; son CHECK refuse « don_de_posture » ; les lignes de la posture restent', (t) => {
   assert.equal(db.prepare("SELECT count(*) AS n FROM posture_critique WHERE bonus <> 'posture'").get().n, 0);
   assert.deepEqual(db.prepare('SELECT DISTINCT bonus FROM posture_critique').all().map((r) => r.bonus), ['posture']);
-  assert.equal(db.prepare('SELECT count(*) AS n FROM posture_critique').get().n, 8, 'Offensif sur six jets, Défensif sur Esquive et Parade (R180)');
   const sql = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'posture_critique'").get().sql;
   assert.ok(sql.includes("CHECK (bonus IN ('posture'))"), sql);
   const { base } = copie(t);
