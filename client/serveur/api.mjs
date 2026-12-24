@@ -192,7 +192,7 @@ import { actualiser, figerPaquet } from './paquet.mjs';
 import { lireLActivation } from './paquets-de-la-production.mjs';
 import { creerLesInterrupteursDeGithub, estUnDossier, etatDeLaBascule2 } from './bascule-2-etat.mjs';
 import {
-  ErreurFiche, MESSAGE_CREATION_AU_COMPTE, MESSAGE_PRETIRE_AU_CREATEUR, estCreateur as appelantCreateur, appelantDe, controlesDe, copierUnPretire, deposerImageDeBiographie, imageDeBiographie, droitsSurLaFiche, enregistrerFiche, lireFiche, lirePartage, listerFiches, niveauDe, peutRanger, peutSeRattacher, portraitDeFiche, proprietaireDe, reglerLaVisibilite, remplacerLePartage, supprimerFiche, transfererFiche,
+  ErreurFiche, MESSAGE_CREATION_AU_COMPTE, MESSAGE_PRETIRE_AU_CREATEUR, estCreateur as appelantCreateur, appelantDe, controlesDe, copierUnPretire, deposerImageDeBiographie, imageDeBiographie, imagesFlouteesDeBiographie, droitsSurLaFiche, enregistrerFiche, lireFiche, lirePartage, listerFiches, niveauDe, peutRanger, peutSeRattacher, portraitDeFiche, proprietaireDe, reglerLaVisibilite, remplacerLePartage, supprimerFiche, transfererFiche,
 } from './fiches.mjs';
 import { CHAMP_VERSION } from '../src/lib/fiche-format.mjs';
 import {
@@ -591,13 +591,17 @@ function traiterPortrait(requete, service, brut, permis) {
  * navigateur l'a ; 404 si la fiche n'est pas vue.
  */
 function traiterBiographie(requete, service, brut, ref, permis) {
-  const refus = permis(ref === undefined ? 'PUT' : 'GET');
+  const refus = ref === undefined ? permis('GET', 'PUT') : permis('GET');
   if (refus) return refus;
   const id = idDeFiche(brut);
   if (id === null) return erreur(404, 'Fiche introuvable.');
   const { db, refus: indisponible } = baseOuRefus(service, 'La base des fiches n’est pas disponible pour le moment.');
   if (indisponible) return indisponible;
   const appelant = appelantDeLaRequete(service, requete.entetes ?? {});
+  if (ref === undefined && (requete.methode === 'GET' || requete.methode === 'HEAD')) {
+    const floutees = imagesFlouteesDeBiographie(db, id, appelant);
+    return floutees === null ? erreur(404, 'Fiche introuvable.') : json(200, { floutees });
+  }
   if (ref !== undefined) {
     const image = /^[0-9a-f]{16}$/.test(ref) ? imageDeBiographie(db, id, ref, appelant) : null;
     if (!image) return erreur(404, 'Image introuvable.');
@@ -613,7 +617,7 @@ function traiterBiographie(requete, service, brut, ref, permis) {
   if (interdit) return interdit;
   return repondre(ErreurFiche, () => {
     const t0 = performance.now();
-    const { empreinte: deposee, nouvelle } = deposerImageDeBiographie(db, id, valeur?.image, appelant, { tag: valeur?.tag ?? null });
+    const { empreinte: deposee, nouvelle } = deposerImageDeBiographie(db, id, valeur?.image, appelant, { tag: valeur?.tag ?? null, remise: valeur?.remise === true });
     service.evenement?.('fiche', { duree_ms: performance.now() - t0, detail: { action: 'modification' } });
     return json(nouvelle ? 201 : 200, { empreinte: deposee });
   });

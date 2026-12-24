@@ -3,7 +3,7 @@
 // jamais un texte de fiche ne passe par innerHTML. Aucune couleur ici : styles/fiche/fiche.css.
 import {
   BIOGRAPHIE_MAX, IMAGES_DE_BIOGRAPHIE_MAX, IMAGE_DE_BIOGRAPHIE_MAX, controlerBiographie, ecrireBiographie, lireBiographie, longueurDeBiographie,
-  normaliserBiographie, referencesDesImages,
+  normaliserBiographie, referencesDesImages, sansImage,
 } from '../lib/biographie.mjs';
 import { blocsDeLArbre, blocsDuTexteBrut } from '../lib/biographie-arbre.mjs';
 import { empreinte } from '../lib/portrait.mjs';
@@ -22,6 +22,8 @@ const el = (tag, attributs = {}, ...enfants) => {
   return e;
 };
 
+const IMAGE_PARTIE = 'Une image n’est plus sur cette fiche (retirée ou supprimée de la galerie) : elle a été retirée de la biographie. Pour la remettre, choisissez-la de nouveau avec « Image ».';
+
 /**
  * @param {{ cadre: Element, source: (ref: string) => string, surChange: (texte: string|null) => void, signaler: (texte: string) => void }} options
  *   `source` : l'adresse d'une image déjà enregistrée ; `surChange` : la saisie a changé ; `signaler` : une image refusée.
@@ -38,12 +40,18 @@ export function creerBiographie({ cadre, source, surChange, signaler }) {
   /** Le texte de la zone, normalisé (null : vide). */
   let courant = null;
   let lectureSeule = false;
-  /** Les images choisies et pas encore enregistrées : empreinte → { image (data URL), tag }. Jamais redéposées une fois en base. */
+  /**
+   * Les images à déposer : empreinte → { image (data URL), tag, remise }. Une image en base n'y est plus. `remise` : elle a déjà été sur la fiche, son
+   * dépôt ne doit pas la faire revenir d'une suppression de la galerie (R449).
+   */
   const enAttente = new Map();
+  /** Les images choisies depuis l'ouverture, gardées pour les remettre (Ctrl+Z après un enregistrement, fiche rechargée). */
+  const memoire = new Map();
   /** Les empreintes citées par le texte enregistré. */
   let enBase = new Set();
-  /** R452 : les images enregistrées à flouter ; null tant que la galerie n'a pas répondu (toutes voilées). */
-  let floutees = null;
+  /** R452 : les images que la galerie floute, et si le service a répondu (avant : toutes les images en base voilées). */
+  const floues = new Set();
+  let reponduDuFlou = false;
   const devoilees = new Set();
   let choisie = null;   // l'image dont les boutons de position et de taille sont montrés
   let selection = null;   // la dernière sélection faite dans la zone (un bouton de la barre la retrouve)
@@ -85,10 +93,10 @@ export function creerBiographie({ cadre, source, surChange, signaler }) {
   function voiler() {
     for (const f of zone.querySelectorAll('figure[data-bio-ref]')) {
       const ref = f.dataset.bioRef;
-      const voile = enBase.has(ref) && !enAttente.has(ref) && !devoilees.has(ref) && (floutees === null || floutees.has(ref));
+      const voile = !devoilees.has(ref) && (floues.has(ref) || (enBase.has(ref) && !reponduDuFlou));
       f.classList.toggle('biographie-image--voilee', voile);
       f.querySelector('span')?.remove();
-      if (voile && floutees) f.append(el('span', {}, 'Nudité : cliquer pour voir'));
+      if (voile && reponduDuFlou) f.append(el('span', {}, 'Nudité : cliquer pour voir'));
     }
   }
 
@@ -152,9 +160,37 @@ export function creerBiographie({ cadre, source, surChange, signaler }) {
     }
   }
 
+  const avis = (texte) => { $('#bio-avis').textContent = texte; };
+
+  /** La zone ne montre que des images en base ou à déposer : une autre est remise à déposer si la page l'a encore, sinon retirée en le disant. */
+  function accorder() {
+    let retiree = false;
+    for (const f of zone.querySelectorAll('figure[data-bio-ref]')) {
+      const ref = f.dataset.bioRef;
+      if (enBase.has(ref) || enAttente.has(ref)) continue;
+      const gardee = memoire.get(ref);
+      if (gardee) {
+        enAttente.set(ref, { ...gardee, remise: true });
+        f.querySelector('img').src = gardee.image;
+      } else {
+        if (f === choisie) choisir(null);
+        f.remove();
+        retiree = true;
+      }
+    }
+    if (!retiree) return false;
+    fermerLaZone();
+    avis(IMAGE_PARTIE);
+    return true;
+  }
+
+  const texteDeLaZone = () => normaliserBiographie(ecrireBiographie(blocsDeLArbre(zone, { images: connues(), titres: TITRES_DE_LA_ZONE })));
+
   /** La zone a changé : son texte, et la fiche si le texte n'est plus le même. */
   function lire() {
-    const texte = normaliserBiographie(ecrireBiographie(blocsDeLArbre(zone, { images: connues(), titres: TITRES_DE_LA_ZONE })));
+    accorder();
+    voiler();
+    const texte = texteDeLaZone();
     if (texte === courant) return;
     courant = texte;
     etat();
@@ -347,7 +383,7 @@ export function creerBiographie({ cadre, source, surChange, signaler }) {
     const presse = ev.clipboardData;
     const html = presse?.getData('text/html');
     // un document inerte : rien n'est chargé ni exécuté
-    const blocs = html ? blocsDeLArbre(new DOMParser().parseFromString(html, 'text/html').body, { images: connues() }) : blocsDuTexteBrut(presse?.getData('text/plain'));
+    const blocs = html ? blocsDeLArbre(new DOMParser().parseFromString(html, 'text/html').body, { images: new Set([...connues(), ...memoire.keys()]) }) : blocsDuTexteBrut(presse?.getData('text/plain'));
     coller(blocs);
     lire();
   });
@@ -450,7 +486,8 @@ export function creerBiographie({ cadre, source, surChange, signaler }) {
     if (!enBase.has(ref) && !enAttente.has(ref)) {
       const tag = await demanderLeTag(image);
       if (!tag) return;
-      enAttente.set(ref, { image, tag });
+      enAttente.set(ref, { image, tag, remise: false });
+      memoire.set(ref, { image, tag });
     }
     insererApres(figure({ ref, position: 'centre', taille: 'moyenne' }, { active: true }));
     lire();
@@ -486,12 +523,20 @@ export function creerBiographie({ cadre, source, surChange, signaler }) {
   return {
     /** Le texte de la saisie (null : vide). */
     texte: () => courant,
-    /** Aligne la zone sur `texte` sans rien redessiner quand elle le porte déjà (le curseur reste). */
+    /**
+     * Aligne la zone sur `texte` sans rien redessiner quand elle le porte déjà (le curseur reste). Rend le texte sans les images qui n'existent plus quand il
+     * en a fallu retirer, sinon undefined.
+     */
     poser(texte) {
       const t = normaliserBiographie(texte);
-      if (t === courant && zone.firstChild) return;
-      courant = t;
-      redessiner(courant);
+      if (t !== courant || !zone.firstChild) {
+        courant = t;
+        redessiner(courant);
+      }
+      if (!accorder()) return undefined;
+      courant = texteDeLaZone();
+      etat();
+      return courant;
     },
     /** Le texte enregistré que le service vient de rendre : ses images sont en base, et ne seront plus jamais déposées. */
     chargee(texte) {
@@ -499,20 +544,42 @@ export function creerBiographie({ cadre, source, surChange, signaler }) {
       for (const ref of enBase) enAttente.delete(ref);
     },
     /** Les images à déposer avant d'enregistrer `texte`. */
-    aDeposer: (texte) => referencesDesImages(texte).filter((ref) => enAttente.has(ref)).map((ref) => enAttente.get(ref)),
+    aDeposer: (texte) => referencesDesImages(texte).filter((ref) => enAttente.has(ref)).map((ref) => ({ ref, ...enAttente.get(ref) })),
+    /** L'image est déposée : un nouveau dépôt ne la ferait plus revenir d'une suppression. */
+    deposee(ref) {
+      const attente = enAttente.get(ref);
+      if (attente) attente.remise = true;
+    },
+    /** Le service dit l'image supprimée de la galerie : elle quitte la saisie, en le disant. */
+    disparue(ref) {
+      enAttente.delete(ref);
+      memoire.delete(ref);
+      enBase.delete(ref);
+      lire();
+      courant = sansImage(courant, ref);
+      avis(IMAGE_PARTIE);
+    },
+    effacerLAvis: () => avis(''),
     problemes,
     /** Une autre fiche : ses images ne sont pas celles d'avant. */
     oublier() {
       enAttente.clear();
       enBase = new Set();
-      floutees = null;
+      memoire.clear();
+      floues.clear();
+      reponduDuFlou = false;
       devoilees.clear();
+      avis('');
       courant = null;
       redessiner(null);
     },
-    /** R452 : les empreintes à flouter jusqu'au clic. */
+    /** R452 : parmi les images en base, celles à flouter jusqu'au clic ; une image floutée le reste si elle quitte la base puis revient. */
     flouter(refs) {
-      floutees = refs;
+      reponduDuFlou = true;
+      for (const ref of enBase) {
+        if (refs.has(ref)) floues.add(ref);
+        else floues.delete(ref);
+      }
       voiler();
     },
     lecture(oui) {

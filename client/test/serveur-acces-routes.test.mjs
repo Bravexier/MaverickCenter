@@ -73,7 +73,7 @@ test('le classement : seul le nécessaire est ouvert, la lecture (session MJ ou 
     ],
     lecture: [
       ['GET', '/api/tipeee/'], ['POST', '/api/classeur/'], ['POST', '/api/metriques/page/'],
-      ['GET', '/api/personnages/'], ['GET', '/api/personnages/essai/'], ['GET', '/api/personnages/essai/portrait/'], ['GET', '/api/personnages/essai/biographie/0123456789abcdef/'],
+      ['GET', '/api/personnages/'], ['GET', '/api/personnages/essai/'], ['GET', '/api/personnages/essai/portrait/'], ['GET', '/api/personnages/essai/biographie/'], ['GET', '/api/personnages/essai/biographie/0123456789abcdef/'],
       ['GET', '/api/galerie/'], ['GET', '/api/galerie/essai/image/'], ['GET', '/api/galerie/essai/vignette/'], ['GET', '/api/galerie/monstres/'],
       ['GET', '/api/utilisateurs/'], // R318 : la porte laisse la lecture ; le service exige une session Créateur
       ['GET', '/api/edition/en-attente/'], ['GET', '/api/edition/listes/'], ['GET', '/api/edition/pages/'], ['GET', '/api/edition/mots-cles/'],

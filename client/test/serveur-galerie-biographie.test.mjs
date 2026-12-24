@@ -119,3 +119,37 @@ test('R449 : la suppression totale retire la ligne image et sa citation de chaqu
   assert.deepEqual(m.images(detachee), [E(IMAGES.png)]);
   assert.notEqual(m.lire(copie, 'a').version, version, 'un envoi d’avant ne la remet pas');
 });
+
+test('R449 : une image que la page remet d’elle-même (`remise`) ne revient pas d’une suppression totale ; choisie de nouveau, si', (t) => {
+  const m = monde(t);
+  const id = m.joueur('u-a', 'Héroïne', null);
+  const remettre = () => m.req('PUT', url(id, 'biographie/'), { de: 'a', corps: { image: IMAGES.png, tag: IA, remise: true } });
+  m.deposer(id, IMAGES.png);
+  m.ecrireTexte(id, citer(IMAGES.png));
+  // purgée par un enregistrement, pas supprimée : elle se remet
+  m.ecrireTexte(id, 'Sans image.');
+  assert.deepEqual(m.images(id), []);
+  assert.equal(remettre().statut, 201);
+  m.ecrireTexte(id, citer(IMAGES.png));
+  const carte = m.une('createur', deFiche(id, IMAGES.png));
+  assert.equal(m.req('DELETE', `${galerie(carte.id)}?totale=1`, { de: 'createur', corps: { version: carte.version } }).statut, 200);
+  assert.equal(remettre().statut, 410);
+  assert.deepEqual(m.images(id), []);
+  assert.ok(m.lignes().find((l) => l.id === carte.id).supprimee_le, 'la suppression tient');
+  assert.equal(m.deposer(id, IMAGES.png).statut, 201);
+});
+
+test('R452 : la fiche dit ses images floutées, retirées de la galerie comprises, à qui la voit', (t) => {
+  const m = monde(t);
+  const id = m.joueur('u-a', 'Héroïne', null);
+  m.deposer(id, IMAGES.png);
+  m.ecrireTexte(id, citer(IMAGES.png));
+  const floutees = (de) => m.req('GET', url(id, 'biographie/'), { de });
+  assert.deepEqual(floutees('a').corps, { floutees: [] });
+  const carte = m.une('createur', deFiche(id, IMAGES.png));
+  const floue = m.req('PUT', galerie(carte.id), { de: 'createur', corps: { version: carte.version, floutee: true } }).corps.image;
+  assert.equal(m.req('DELETE', galerie(carte.id), { de: 'createur', corps: { version: floue.version } }).statut, 200);
+  assert.equal(m.une('a', carte.id), undefined, 'la liste de la galerie la tait à son joueur');
+  assert.deepEqual(floutees('a').corps, { floutees: [E(IMAGES.png)] });
+  assert.equal(floutees('b').statut, 404);
+});

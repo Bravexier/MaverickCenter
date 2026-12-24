@@ -635,13 +635,17 @@ export function portraitDeFiche(db, id, appelant = SANS_SESSION) {
  * Erreurs : ErreurFiche (400 image refusée, 403, 404, 409 trop d'images, 503 base sans la table).
  * @returns {{ empreinte: string, nouvelle: boolean }}
  */
-export function deposerImageDeBiographie(db, id, image, appelant = SANS_SESSION, { tag: recu = null, maintenant = new Date() } = {}) {
+export function deposerImageDeBiographie(db, id, image, appelant = SANS_SESSION, { tag: recu = null, remise = false, maintenant = new Date() } = {}) {
   db.exec('BEGIN IMMEDIATE');
   try {
     ficheAEcrire(db, id, appelant);
     if (!aLaTable(db, 'personnage_biographie_image') || !aLaGalerie(db)) throw new ErreurFiche(503, 'Les images de biographie ne sont pas disponibles pour le moment.');
     const refus = refusDeLImage(image);
     if (refus) throw new ErreurFiche(400, `L’image n’a pas été enregistrée : ${refus}.`, { problemes: [refus] });
+    // R449 : une image que la page remet d'elle-même (Ctrl+Z, fiche rechargée) ne revient pas d'une suppression ; un choix neuf de l'image, si
+    if (remise && placesDeLImage(id, empreinte(image)).some((place) => lireLaLigne(db, place)?.supprimee_le)) {
+      throw new ErreurFiche(410, 'Cette image a été supprimée de la galerie.');
+    }
     const { tag, problemes } = recu === null ? { tag: null, problemes: [] } : verifierLeTag(recu);
     // R446 : une image neuve sur cette fiche dit qui l'a faite ; la redéposer ne le redemande pas
     if (!problemes.length && !tag && !lireLImage(db, id, empreinte(image))) problemes.push('Dites qui a fait cette image : un artiste ou une IA.');
@@ -660,6 +664,21 @@ export function deposerImageDeBiographie(db, id, image, appelant = SANS_SESSION,
     annuler(db);
     throw e;
   }
+}
+
+/** Les deux places qu'une image de biographie peut prendre dans la galerie (R447). */
+const placesDeLImage = (id, ref) => [{ source: 'portrait', empreinte: ref }, { source: 'fiche', personnage_id: id, empreinte: ref }];
+
+/**
+ * R452 : les empreintes des images de biographie de la fiche `id` que la galerie floute, retirées de la galerie comprises (sa liste les tait) ; null si
+ * `appelant` ne voit pas la fiche.
+ */
+export function imagesFlouteesDeBiographie(db, id, appelant = SANS_SESSION) {
+  if (!droitsSurLaFiche(db, id, appelant)) return null;
+  if (!aLaTable(db, 'personnage_biographie_image')) return [];
+  return db.prepare('SELECT empreinte FROM personnage_biographie_image WHERE personnage_id = ? ORDER BY empreinte').all(id)
+    .map((l) => l.empreinte)
+    .filter((ref) => placesDeLImage(id, ref).some((place) => lireLaLigne(db, place)?.floutee));
 }
 
 /** L'image `ref` de la biographie de la fiche `id` si `appelant` voit la fiche : `{ empreinte, type, octets() }`, ou null (R451 : invisible = absente). */

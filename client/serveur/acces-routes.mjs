@@ -51,7 +51,7 @@ const TABLE = [
   [LECTURE, /^\/api\/personnages\/[^/]+$/, 'lecture'],
   [LECTURE, /^\/api\/personnages\/[^/]+\/portrait$/, 'lecture'],
   // les images de la biographie (R476) : lues comme le portrait ; déposées par le propriétaire comme sa fiche (R430)
-  [LECTURE, /^\/api\/personnages\/[^/]+\/biographie\/[^/]+$/, 'lecture'],
+  [LECTURE, /^\/api\/personnages\/[^/]+\/biographie(\/[^/]+)?$/, 'lecture'],
   [['PUT'], /^\/api\/personnages\/[^/]+\/biographie$/, 'sa_fiche'],
   [['POST'], /^\/api\/personnages$/, 'pretire'], // R400 ; aussi `?nature=joueur` (R322 : la chaîne de requête est retirée avant le classement) : le service exige alors une session, au site de dev le Créateur seul
   [['PUT'], /^\/api\/personnages\/[^/]+$/, 'sa_fiche'], // R430 : le propriétaire modifie sa fiche au site de dev (le service garde R351, R355, R313 (2)) ; un prétiré reste au Créateur

@@ -54,6 +54,20 @@ test('gras et italique imbriqués, dans les deux sens ; une marque sans fermetur
   assert.equal(ecrireBiographie([{ type: 'paragraphe', contenu: [t('x'), { type: 'gras', contenu: [t(' y '), { type: 'gras', contenu: [t('z')] }] }] }]), 'x **y z**');
 });
 
+test('un `+` que seuls des blancs séparent du bord d’une marque est échappé : « Force + » souligné ou gras se relit tel quel', () => {
+  for (const type of ['souligne', 'gras', 'italique']) {
+    for (const [dedans, apres] of [['Force + ', 'x'], [' + Force', 'x'], ['Force +', '+ x'], ['+ ', 'x']]) {
+      const blocs = [{ type: 'paragraphe', contenu: [{ type, contenu: [t(dedans)] }, t(apres)] }];
+      const texte = ecrireBiographie(blocs);
+      const relu = lireBiographie(texte);
+      const plat = (contenu) => contenu.map((n) => (n.type === 'texte' ? n.valeur : plat(n.contenu))).join('');
+      assert.equal(plat(relu.blocs[0].contenu), (dedans + apres).trim(), texte);
+      assert.equal(relu.blocs[0].contenu.find((n) => n.type !== 'texte')?.type, type, texte);
+      assert.equal(ecrireBiographie(relu.blocs), texte);
+    }
+  }
+});
+
 test('refus : HTML, lien, image extérieure ou mal placée, position inconnue, caractère nul', () => {
   for (const [texte, motif] of [
     ['<script>x</script>', /HTML/], ['a <br> b', /HTML/], ['<!-- c -->', /HTML/], ['<http://x.fr>', /HTML/],

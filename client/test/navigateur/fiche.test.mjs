@@ -403,3 +403,68 @@ test('R476 : un classeur importé en mise à jour garde la biographie ; une fich
   // le 409 lui-même est signalé par le navigateur en console
   assert.deepEqual(erreurs.filter((e) => !e.includes('409')), []);
 });
+
+test('R476, R449 : une image revenue par Ctrl+Z est redéposée ; supprimée de la galerie, ou que la page n’a plus, elle est retirée en le disant', async (t) => {
+  const { page, contexte } = await ficheVierge(t, { niveau: 'joueur' });
+  await remplir(page, 'Essai d’image revenue');
+  await ecrireUneBiographie(page);
+  await enregistrer(page);
+  await page.locator('#fiche-message[data-ton="ok"]').waitFor();
+  const figure = page.locator(`${ZONE} figure`);
+  const enregistrerSurPlace = async () => {
+    await page.locator('#fiche-enregistrer').click();
+    await page.locator('#fiche-message[data-ton="ok"]').waitFor();
+  };
+  const effacerTout = async () => {
+    await page.locator(`${ZONE} h4`).click();   // un clic au milieu de la zone tomberait sur l'image
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('Récit.');
+    await figure.waitFor({ state: 'detached' });
+    await enregistrerSurPlace();   // l'image n'est plus citée : le service la purge
+  };
+  const annuler = async () => {
+    await page.locator(ZONE).click();
+    for (let i = 0; i < 20 && !(await figure.count()); i += 1) await page.keyboard.press('Control+z');
+  };
+
+  await effacerTout();
+  await annuler();
+  await figure.waitFor();
+  assert.equal(await imageChargee(page), true);
+  await enregistrerSurPlace();
+  await page.reload();
+  await figure.waitFor();
+  assert.equal(await imageChargee(page), true, 'redéposée');
+
+  // la page rechargée n'a plus les octets : une autre session retire l'image, la saisie d'ici la cite encore
+  const autre = await contexte.newPage();
+  await autre.goto(page.url());
+  await autre.locator(`${ZONE} figure`).click();
+  await autre.locator('#bio-image-outils .retirer').click();
+  await autre.locator('#fiche-enregistrer').click();
+  await autre.locator('#fiche-message[data-ton="ok"]').waitFor();
+  await page.locator(`${ZONE} h4`).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Suite.');
+  await page.locator('#fiche-enregistrer').click();
+  await page.getByRole('button', { name: 'Recharger la fiche' }).click();
+  await figure.waitFor({ state: 'detached' });
+  assert.match(await page.locator('#bio-avis').innerText(), /retirée de la biographie/);
+  assert.match(await page.locator(ZONE).innerText(), /Suite\./);
+  await enregistrerSurPlace();
+
+  // supprimée de la galerie (410) : la page ne la fait pas revenir et le dit
+  await page.locator('#bio-fichier').setInputFiles(IMAGE);
+  const boite = page.locator('#bio-image-dialogue');
+  await boite.locator('label', { hasText: 'Un artiste' }).click();
+  await boite.locator('button[value="ok"]').click();
+  await figure.waitFor();
+  await page.route('**/biographie/', (route) => (route.request().method() === 'PUT' ? route.fulfill({ status: 410, contentType: 'application/json', body: '{}' }) : route.continue()));
+  await enregistrerSurPlace();
+  await figure.waitFor({ state: 'detached' });
+  assert.match(await page.locator('#bio-avis').innerText(), /retirée de la biographie/);
+  await page.unroute('**/biographie/');
+  await page.reload();
+  await page.waitForFunction((zone) => document.querySelector(zone).textContent.includes('Suite.'), ZONE);
+  assert.equal(await figure.count(), 0);
+});

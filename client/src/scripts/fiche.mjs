@@ -63,7 +63,7 @@ import {
 import { creatureAuNpm, FPVSIA, vautAuNpm } from '../lib/creature-npm.mjs';
 import { listeDeChoix } from './liste-choix.mjs';
 import { creerBiographie } from './fiche-biographie.mjs';
-import { normaliserBiographie, referencesDesImages } from '../lib/biographie.mjs';
+import { normaliserBiographie, referencesDesImages, sansImage } from '../lib/biographie.mjs';
 import { choisirAuRang, estReponseSeule, idsDesDieux, lignesDeDieux } from '../lib/dieux-seuls.mjs';
 import { chargerLesReglesDeLaFiche } from '../lib/fiche-regles-source.mjs';
 import { chakraActuelDe, coutDuMoment, coutsAnnexes, gesteDuSort, phraseDeDepense, reglageLibre, sortsChargeables, sortsDesTuiles } from '../lib/fiche-tuiles-sorts.mjs';
@@ -4404,7 +4404,8 @@ function rafraichir() {
   construireCeinture();
   construireActions();
   construirePortrait();
-  biographie.poser(fiche.biographie);
+  const sansImagePartie = biographie.poser(fiche.biographie);   // une image qui n'existe plus : retirée, le texte suit
+  if (sansImagePartie !== undefined) fiche.biographie = sansImagePartie;
   for (const liste of synchros.values()) for (const s of liste) s();
   construireBandeau();
   construireControles();
@@ -4728,28 +4729,37 @@ function recevoirLaFiche(donnees, options) {
   history.replaceState(null, '', `?id=${encodeURIComponent(id)}`);
 }
 
-/** Dépose les images de la biographie, une par une (R476) ; le message du premier refus, ou null. */
+/**
+ * Dépose les images de la biographie, une par une (R476) : { echec } (le message du premier refus, ou null) et `parties`, les images que la galerie a
+ * supprimées depuis (410, R449), retirées de la saisie.
+ */
 async function deposerLesImages(images) {
-  for (const { image, tag } of images) {
+  const parties = [];
+  for (const { ref, image, tag, remise } of images) {
     try {
-      const reponse = await fetch(`${API}personnages/${encodeURIComponent(id)}/biographie/`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image, tag }) });
-      if (!reponse.ok) return (await reponse.json().catch(() => ({}))).erreur ?? `image refusée (erreur ${reponse.status})`;
+      const reponse = await fetch(`${API}personnages/${encodeURIComponent(id)}/biographie/`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image, tag, remise }) });
+      if (reponse.status === 410) {
+        parties.push(ref);
+        biographie.disparue(ref);
+        continue;
+      }
+      if (reponse.ok) biographie.deposee(ref);
+      else return { parties, echec: (await reponse.json().catch(() => ({}))).erreur ?? `image refusée (erreur ${reponse.status})` };
     } catch {
-      return 'une image n’a pas pu être envoyée';
+      return { parties, echec: 'une image n’a pas pu être envoyée' };
     }
   }
-  return null;
+  return { parties, echec: null };
 }
 
 /** R452 : les images enregistrées que la galerie floute ; sans réponse, elles restent voilées jusqu'au clic. */
 async function lireLesImagesAFlouter() {
-  const refs = referencesDesImages(bioEnBase);
-  if (!refs.length) return;
+  if (!referencesDesImages(bioEnBase).length) return;
   try {
-    const reponse = await fetch(`${API}galerie/`, { headers: { Accept: 'application/json' } });
+    // la liste de la galerie tait une image retirée : la fiche, qui la montre encore, demande le flou à la route de la fiche
+    const reponse = await fetch(`${API}personnages/${encodeURIComponent(id)}/biographie/`, { headers: { Accept: 'application/json' } });
     if (!reponse.ok) return;
-    const floues = new Set((await reponse.json()).images.filter((i) => i.floutee).map((i) => i.id));
-    biographie.flouter(new Set(refs.filter((ref) => floues.has(`portrait:${ref}`) || floues.has(`fiche:${id}:${ref}`))));
+    biographie.flouter(new Set((await reponse.json()).floutees));
   } catch {
     // service injoignable : les images restent voilées
   }
@@ -4763,7 +4773,8 @@ async function enregistrer() {
   message('Enregistrement…', 'attente');
   try {
     // R476 : la biographie ne part que changée, dans son format et sur une page ; ses images neuves d'abord (le service ne cite pas une image absente)
-    const texte = biographie.texte();
+    biographie.effacerLAvis();
+    let texte = biographie.texte();
     let envoyer = texte !== bioEnBase;
     let refus = null;
     if (envoyer) {
@@ -4772,7 +4783,8 @@ async function enregistrer() {
     }
     let images = envoyer ? biographie.aDeposer(texte) : [];
     if (images.length && id !== null) {
-      const echec = await deposerLesImages(images);
+      const { echec, parties } = await deposerLesImages(images);
+      for (const ref of parties) texte = sansImage(texte, ref);
       if (echec) { envoyer = false; refus = [echec]; }
       images = [];
     }
@@ -4781,7 +4793,8 @@ async function enregistrer() {
     let { reponse, donnees } = await envoyerLaFiche(envoyer && !enDeuxFois ? { texte } : null);
     if (reponse.ok && enDeuxFois) {
       recevoirLaFiche(donnees, { saisieBio: biographie.texte() });
-      const echec = await deposerLesImages(images);
+      const { echec, parties } = await deposerLesImages(images);
+      for (const ref of parties) texte = sansImage(texte, ref);
       if (echec) refus = [echec];
       else ({ reponse, donnees } = await envoyerLaFiche({ texte }));
     }

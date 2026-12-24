@@ -56,7 +56,9 @@ pour un personnage courant.
    est déposée à l'enregistrement, avant la biographie (fiche neuve : la fiche, les images, puis la biographie). La jauge « Page remplie : N % » mesure une
    page A4 aux marges de 2 cm (17 × 25,7 cm), corps de 11 pt, dans un gabarit caché : même valeur sur tout écran. Au-delà de 100 %, ou hors des limites du
    service, la biographie n'est pas envoyée : la saisie reste, le reste de la fiche s'enregistre. Environ 3 900 à 4 500 caractères de texte courant tiennent sur
-   la page (selon les paragraphes) : la jauge arrête avant les 6 000 caractères. Une image floutée dans la galerie l'est ici jusqu'au clic (R452). La
+   la page (selon les paragraphes) : la jauge arrête avant les 6 000 caractères. Une image floutée dans la galerie l'est ici jusqu'au clic (R452), même retirée de la galerie. Une image revenue dans la
+   saisie (Ctrl+Z après un enregistrement, fiche rechargée) est redéposée si la page l'a encore et que la galerie ne l'a pas supprimée (R449) ; sinon elle est
+   retirée de la saisie, et un message le dit. La
    biographie s'imprime avec la fiche, sans barre d'outils ; elle n'est pas dans le tableur (dit dans la fenêtre « Télécharger »), et un classeur importé en
    mise à jour ne l'efface pas. Un prétiré en lecture seule la montre sans la modifier.
 4. **Progression** : la jauge d'XP et les gains de niveau · **Choix** (ce que donne le métier et ses choix, le +1 d'une magie au choix,

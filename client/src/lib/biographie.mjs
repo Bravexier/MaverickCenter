@@ -176,8 +176,9 @@ export function lireBiographie(texte) {
 
 /** Un texte littéral, échappé pour être relu tel quel. */
 function echapper(valeur) {
-  // `+` seulement quand il pourrait former `++` (« +2 en force » s'écrit tel quel)
-  return String(valeur).replace(/[\\*_[<]/g, '\\$&').replace(/\+(?=\+)|(?<=\+)\+|^\+|\+$/g, '\\+');
+  // `+` seulement quand il pourrait former `++` (« +2 en force » s'écrit tel quel) ; les blancs d'un bord passent hors d'une marque (ecrireLigne) : un `+`
+  // qu'eux seuls séparent du bord la toucherait
+  return String(valeur).replace(/[\\*_[<]/g, '\\$&').replace(/\+(?=\+)|(?<=\+)\+|(?<=^\s*)\+|\+(?=\s*$)/g, '\\+');
 }
 
 /** Protège le début d'une ligne d'un paragraphe de ce qui en ferait un autre bloc. */
