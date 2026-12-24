@@ -279,6 +279,12 @@ test('boucliers : la forme et, sous elle, les améliorations, la matière à cô
   assert.ok(html.includes(`<style>${cssDesFamilles(['armure', 'poids'])}</style>`), 'la feuille des types et des poids (les types de dégâts : la feuille de chaque page)');
   assert.doesNotMatch(main, /style="[^"]*--t\b/, 'plus de --t en style');
 
+  // le bouclier amalgame (décision R481) : la limite de la base, que le script lit ; sa composition, que le script remplit, sous la fiche et hors de la zone
+  // annoncée (chaque geste y change une ligne)
+  assert.ok(armures.materiauxDifferentsMax > 1, 'la limite de matériaux différents');
+  const composeur = p.slice(p.indexOf('</section>', p.indexOf('data-fiche="bouclier"')) + '</section>'.length).trimStart();
+  assert.match(composeur, new RegExp(`^<section class="pcompo" data-composition data-differents-max="${armures.materiauxDifferentsMax}" aria-label="[^"]+" hidden></section>\\s*<p [^>]*role="status" data-annonce></p>`));
+
   // à côté : la fiche ; la liste des poids reste (mode modification, sans JavaScript), ses champs modifiables, mais plus en lecture (styles/armures/armures.css)
   assert.match(p, /<section class="pfiche" data-fiche="bouclier" aria-label="Fiche du bouclier" aria-live="polite">/);
   assert.ok(p.indexOf('id="poids-de-bouclier"') > p.indexOf('data-fiche="bouclier"'));

@@ -33,6 +33,36 @@ const TABLES_RETIREES_PAR_LA_0139 = [
   'CREATE TABLE lien_candidat (page_id TEXT NOT NULL, position INTEGER NOT NULL, candidat_page_id TEXT NOT NULL, PRIMARY KEY (page_id, position, candidat_page_id)) STRICT',
 ];
 
+const MIGRATION_0197 = '0197-bouclier-a-plusieurs-materiaux.sql';
+
+/**
+ * La forme d'avant la 0197 (R481) sur une base neuve : `personnage.bouclier_materiau_id` présente, `personnage_bouclier_materiau` absente. Les migrations
+ * d'avant qui recréent v_personnage_controle lisent cette colonne. La vue, qui lit la table, devient un remplaçant que la migration rejouée retire.
+ * `appliquerLa0197` redonne ensuite la structure de data/schema.sql.
+ */
+export function remettreLeBouclierDAvant0197(db) {
+  db.exec(`DROP VIEW v_personnage_controle;
+    DROP TABLE personnage_bouclier_materiau;
+    ALTER TABLE personnage ADD COLUMN bouclier_materiau_id TEXT REFERENCES materiau_bouclier(ressource_id);
+    CREATE VIEW v_personnage_controle AS SELECT 1 AS personnage_id`);
+}
+
+/** Joue la migration 0197 sur une base remise à la forme d'avant puis migrée. */
+export function appliquerLa0197(db) {
+  db.exec(readFileSync(join(racine, 'data', 'migrations', MIGRATION_0197), 'utf8'));
+}
+
+/** Le texte d'une vue v_personnage_controle courante, ses contrôles du bouclier remis dans leur forme d'avant la 0197 (lue dans la 0190). */
+export function vueDuControleDAvant0197(vue) {
+  const bloc = (sql) => {
+    const debut = sql.indexOf('  -- Bouclier (décision');
+    const fin = sql.indexOf('  -- Posture Symbiose');
+    if (debut < 0 || fin < debut) throw new Error('contrôles du bouclier introuvables dans la vue');
+    return sql.slice(debut, fin);
+  };
+  return vue.replace(bloc(vue), bloc(readFileSync(join(racine, 'data', 'migrations', '0190-fiches-detachees.sql'), 'utf8')));
+}
+
 /** Exécute le SQL d'une ancienne migration sur `db`, avec les tables que la 0139 a retirées posées vides le temps du rejeu (et retirées ensuite si la base ne les avait pas). */
 export function executerUneAncienneMigration(db, sql) {
   const presentes = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name));

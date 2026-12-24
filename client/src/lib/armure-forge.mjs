@@ -1,5 +1,5 @@
 // Une armure ou un bouclier forgé (pages Armures et Boucliers (/ressources/armures/, /ressources/bouclier/), demandes du propriétaire, 2026-10-15) : ce que la page
-// affiche une fois choisis les deux matériaux d'une armure (ou une armure particulière) et son amélioration, ou la forme et la matière d'un bouclier et
+// affiche une fois choisis les deux matériaux d'une armure (ou une armure particulière) et son amélioration, ou la forme et les matériaux d'un bouclier et
 // son amélioration.
 //   - Armure : elle ne se fabrique plus pièce par pièce, seulement complète (décision R93, demande du propriétaire du 2026-10-16, qui remplace le prix
 //     d'une pièce de R75) ; AP, AM, solidité, résistances et faiblesses sont ceux de l'armure de la grille ; son prix est la fabrication de l'armure
@@ -8,9 +8,10 @@
 //     amélioration +N coûte les niveaux +1 à +N (« il faut faire toutes les étapes une à une ») et donne l'AP, l'AM et les crans écrits au niveau N,
 //     pour l'armure entière (décision R77) ; une armure particulière n'a que le prix écrit de l'armure entière et s'améliore aussi (décision R80) ; un
 //     « Matériau » d'une amélioration d'armure est compté sans prix (la source ne dit pas lequel des deux matériaux de l'armure : rien n'en est déduit).
-//   - Bouclier : une forme + une matière (décision R78) ; prix et défense ceux du bouclier préfabriqué (calculés d'après la forme et la matière : R207 (1)), solidité celle de la matière ; une amélioration +N
-//     coûte les niveaux +1 à +N, donne l'AP écrit au niveau N et les crans de tous les niveaux +1 à +N (« cumulés », décision R76) ; ses matériaux (1 aux
-//     +2 et +4, R76) sont la matière du bouclier, achetée ou fournie.
+//   - Bouclier : une forme et autant d'unités de matériau que sa classe, d'un à trois matériaux différents (décision R481) ; AP, AM et prix sont la somme de
+//     ceux de chaque unité (le prix, plus celui de la forme : R207 (1)), la solidité est leur moyenne arrondie à l'inférieur, le poids le plus lourd ; une
+//     amélioration +N coûte les niveaux +1 à +N, donne l'AP écrit au niveau N et les crans de tous les niveaux +1 à +N (« cumulés », décision R76) ; ses
+//     matériaux (1 aux +2 et +4, R76) sont du matériau majoritaire, au choix en cas d'égalité (R481), acheté ou fourni.
 //   - Armure élémentaire (décision R165) : une armure transformée par une pièce élémentaire devient l'armure de sa magie et de son poids ; AP, AM et
 //     effets écrits, solidité de la pièce (« Chaque pièce élémentaire possède 4 crans », plus le cran de la ligne de son amélioration : 5 au +4 et au
 //     +5), **aucun prix** (« inestimable ») ; son amélioration +N coûte les lignes +1 à +N, en gemmes de la magie (qualité écrite : commune, raffinée,
@@ -205,24 +206,94 @@ export function forgerArmure(armure, ameliorations, niveau = 0, composition = nu
   };
 }
 
+// ------------------------------------------------------------------------------------------------------------------------------------------------
+// Le bouclier composé (décision R481) : sa composition est une liste [{ materiau_id, quantite }], dont la somme des quantités vaut la classe de sa forme. La
+// première ligne est le matériau principal : elle complète les autres jusqu'à la classe. Un seul matériau : le bouclier de la liste ; plusieurs : un bouclier
+// amalgame. lib/fiche-moteur.mjs ne peut pas importer ce module (deux scripts de page ne partagent jamais un module) et refait ces calculs :
+// test/bouclier-amalgame.test.mjs compare les deux.
+// ------------------------------------------------------------------------------------------------------------------------------------------------
+
+/** Combien de matériaux différents admet un bouclier de cette classe : `maximum` (constante 'bouclier.materiaux_differents_max'), dans la limite de sa classe. */
+export const materiauxPossibles = (classe, maximum) => Math.max(1, Math.min(classe, maximum));
+
 /**
- * Le bouclier forgé (décision R78 : une forme + une matière).
- * @param {{ ap: number | null, am: number | null, prix: number | null }} bouclier  le bouclier préfabriqué : sa défense et son prix, calculés d'après
- *   sa forme et sa matière (décision R207 (1), E6 : defenseDuBouclier, prixDuBouclier ; bouclier.ap, am, prix les gardent, recalculés par le service)
- * @param {{ nom: string, solidite: number, prix_ro: number | null }} matiere  la matière (fiche des matières pour boucliers ; prix de la ressource, R62)
+ * La composition d'un bouclier après un geste, toujours remise à sa classe. Les gestes (`ligne` : la place dans la liste, 0 pour le principal) :
+ *   - { type: 'materiau', ligne, materiau_id } : le matériau d'une ligne (sans aucune ligne : tout le bouclier) ; vide, la ligne s'en va (au principal : tout) ;
+ *   - { type: 'ajouter', materiau_id } : une unité d'un autre matériau, si la classe en admet un de plus ;
+ *   - { type: 'quantite', ligne, delta } : des unités prises au principal, ou rendues ;
+ *   - { type: 'retirer', ligne } : la ligne s'en va ;
+ *   - null : aucun, la composition remise à la classe (une autre forme).
+ * Un matériau n'a qu'une ligne, chaque ligne au moins une unité ; ce que la classe n'admet pas part de la fin de la liste.
+ */
+export function composerBouclier(composition, classe, maximum, geste = null) {
+  let lignes = (composition ?? []).map(({ materiau_id, quantite }) => ({ materiau_id, quantite }));
+  const { type, ligne: i } = geste ?? {};
+  if (type === 'materiau' && !geste.materiau_id) lignes = i === 0 ? [] : lignes.filter((_, j) => j !== i);
+  else if (type === 'materiau' && lignes[i]) lignes[i].materiau_id = geste.materiau_id;
+  else if (type === 'materiau' || (type === 'ajouter' && lignes.length < materiauxPossibles(classe, maximum))) lignes.push({ materiau_id: geste.materiau_id, quantite: 1 });
+  else if (type === 'quantite' && i > 0 && lignes[i]) lignes[i].quantite += Math.min(geste.delta, lignes[0].quantite - 1);
+  else if (type === 'retirer') lignes = lignes.filter((_, j) => j !== i);
+  lignes = lignes.filter((l, j) => l.materiau_id && lignes.findIndex((x) => x.materiau_id === l.materiau_id) === j).slice(0, materiauxPossibles(classe, maximum));
+  // chaque ligne après la principale garde ce qu'elle a, en laissant une unité à la principale et à chacune des suivantes ; la principale prend le reste
+  let reste = classe;
+  for (let j = 1; j < lignes.length; j += 1) {
+    lignes[j].quantite = Math.max(1, Math.min(lignes[j].quantite, reste - (lignes.length - j)));
+    reste -= lignes[j].quantite;
+  }
+  if (lignes.length) lignes[0].quantite = reste;
+  return lignes;
+}
+
+/** Le ou les matériaux majoritaires d'une composition (R481 (5)) : ceux qui ont le plus d'unités ; plusieurs en cas d'égalité, au choix. */
+export function materiauxMajoritaires(composition) {
+  const plus = Math.max(...composition.map((l) => l.quantite));
+  return composition.filter((l) => l.quantite === plus);
+}
+
+/**
+ * Ce que vaut un bouclier d'après ses matériaux, sans son amélioration (R481 (2) à (4)) : AP et AM, la somme de ceux de chaque unité (null quand aucun matériau
+ * n'en écrit) ; prix en RO, la somme des unités et la forme (null si un prix manque) ; solidité, leur moyenne arrondie à l'inférieur (`moyenne` : avant
+ * l'arrondi) ; poids, le plus lourd de ceux qu'a la même forme faite d'un seul de ces matériaux (null si l'un manque). null sans matériau.
+ * @param {{ quantite: number, ap: number | null, am: number | null, solidite: number, prix_ro: number | null, poids: { force_min: number } | null }[]} materiaux
+ * @param {number | null} prixForme  bouclier_classe.prix
+ */
+export function bouclierDesMateriaux(materiaux, prixForme) {
+  if (!materiaux.length) return null;
+  const manque = (x) => x === null || x === undefined;
+  const somme = (cle) => materiaux.reduce((s, m) => s + m.quantite * (m[cle] ?? 0), 0);
+  const defense = (cle) => (materiaux.every((m) => manque(m[cle])) ? null : somme(cle));
+  const unites = materiaux.reduce((s, m) => s + m.quantite, 0);
+  return {
+    ap: defense('ap'),
+    am: defense('am'),
+    solidite: Math.floor(somme('solidite') / unites),
+    moyenne: somme('solidite') / unites,
+    prix: manque(prixForme) || materiaux.some((m) => manque(m.prix_ro)) ? null : arrondi(somme('prix_ro') + prixForme),
+    poids: materiaux.some((m) => manque(m.poids)) ? null : materiaux.map((m) => m.poids).reduce((lourd, p) => (p.force_min > lourd.force_min ? p : lourd)),
+  };
+}
+
+/** Les matériaux d'un bouclier, écrits comme le propriétaire les compte : « 2 Fer, 1 Mythril, 2 Bois ». */
+export const ecritureDesMateriaux = (materiaux) => materiaux.map((m) => `${m.quantite} ${m.nom}`).join(', ');
+
+/**
+ * Le bouclier forgé : ses matériaux (décision R481) et son amélioration (R76).
+ * @param {{ ap: number | null, am: number | null, solidite: number, prix: number | null }} bouclier  sans amélioration (bouclierDesMateriaux, ou le bouclier de
+ *   la liste et la solidité de son matériau : defenseDuBouclier et prixDuBouclier, recalculés par le service, donnent les mêmes valeurs)
+ * @param {{ nom: string, prix_ro: number | null }} materiau  celui des améliorations : le majoritaire, au choix en cas d'égalité (materiauxMajoritaires)
  * @param {{ niveau: number, cout_ro: number | null, cout_materiaux: number | null, bonus_ap: number | null, bonus_am: number | null, bonus_cran: number | null }[]} ameliorations
  * @param {number} niveau amélioration choisie (0 : aucune)
  */
-export function forgerBouclier(bouclier, matiere, ameliorations, niveau = 0) {
+export function forgerBouclier(bouclier, materiau, ameliorations, niveau = 0) {
   const amelioration = ameliorationDeBouclier(ameliorations, niveau);
   const ap = { bouclier: bouclier.ap ?? 0, amelioration: amelioration.bonus_ap };
   ap.total = ap.bouclier + ap.amelioration;
   const am = { bouclier: bouclier.am ?? 0, amelioration: amelioration.bonus_am };
   am.total = am.bouclier + am.amelioration;
-  const solidite = { matiere: matiere?.solidite ?? 0, amelioration: amelioration.bonus_cran };
-  solidite.total = solidite.matiere + solidite.amelioration;
-  const prixMatiere = matiere?.prix_ro ?? null;
-  const fournis = bouclier.prix === null || bouclier.prix === undefined ? null : bouclier.prix + amelioration.ro;
+  const solidite = { bouclier: bouclier.solidite ?? 0, amelioration: amelioration.bonus_cran };
+  solidite.total = solidite.bouclier + solidite.amelioration;
+  const prixMateriau = materiau?.prix_ro ?? null;
+  const fournis = bouclier.prix === null || bouclier.prix === undefined ? null : arrondi(bouclier.prix + amelioration.ro);
   return {
     ap,
     am,
@@ -232,10 +303,10 @@ export function forgerBouclier(bouclier, matiere, ameliorations, niveau = 0) {
       bouclier: bouclier.prix ?? null,
       amelioration: amelioration.ro,
       materiaux: amelioration.materiaux,
-      prix_matiere: prixMatiere,
-      // les matériaux de l'amélioration fournis, ou achetés (la matière du bouclier : R76)
+      prix_materiau: prixMateriau,
+      // les matériaux de l'amélioration fournis, ou achetés (R76, R481 (5))
       ro_materiaux_fournis: fournis,
-      ro_total: fournis === null || (amelioration.materiaux && prixMatiere === null) ? null : fournis + amelioration.materiaux * (prixMatiere ?? 0),
+      ro_total: fournis === null || (amelioration.materiaux && prixMateriau === null) ? null : arrondi(fournis + amelioration.materiaux * (prixMateriau ?? 0)),
     },
   };
 }

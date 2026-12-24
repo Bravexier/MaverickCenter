@@ -8,8 +8,8 @@
 // n'a plus de statut « validé » qui les rendait bloquantes : demande du propriétaire, migration 0038).
 import { randomUUID } from 'node:crypto';
 import {
-  CHAMPS_DU_SORT_PREPARE, COLONNES_JSON_DE_PARTIE, LIEUX_DES_OBJETS, SOUS_OBJETS_DE_LA_FICHE, TABLES_D_OBJETS_D_AVANT, colonnesDeLaSourceDeMaitrise, armuresAvecArmure, bouclierAvecMatiere, entrainementAvecLignes, CHAMP_VERSION, COLONNES_DU_SERVICE, COLONNES_RETIREES, PARTIES_DE_FICHE, ficheVide, livresAvecLivresDesSorts,
-  maitrisesAvecChoix, nmDuMjAvecCadeaux, progressionAvecGains, sansPartiesRetirees, IMAGES_DE_LA_FICHE, dieuChoisiHorsDesDieux,
+  CHAMPS_DU_SORT_PREPARE, COLONNES_JSON_DE_PARTIE, LIEUX_DES_OBJETS, SOUS_OBJETS_DE_LA_FICHE, TABLES_D_OBJETS_D_AVANT, colonnesDeLaSourceDeMaitrise, armuresAvecArmure, bouclierAvecMatiere, bouclierSansSesMateriaux, entrainementAvecLignes, CHAMP_VERSION, COLONNES_DU_SERVICE, COLONNES_RETIREES, PARTIES_DE_FICHE, ficheVide, livresAvecLivresDesSorts,
+  maitrisesAvecChoix, materiauxDuBouclierDAvant, nmDuMjAvecCadeaux, progressionAvecGains, sansPartiesRetirees, IMAGES_DE_LA_FICHE, dieuChoisiHorsDesDieux,
 } from '../src/lib/fiche-format.mjs';
 import { melangeDeDieux, estReponseSeule } from '../src/lib/dieux-seuls.mjs';
 import { memeTag, verifierLeTag } from '../src/lib/galerie.mjs';
@@ -33,7 +33,7 @@ const DEPART_DES_COLONNES_RETIREES_DE_DETAIL = Object.freeze({ personnage_compet
 /**
  * Colonnes que les règles ont ajoutées à la section 13, par table, avec leur valeur de départ (celle d'une fiche vide) : celles de la migration 0045
  * (gains de niveau en deux totaux, R73 ; durabilité d'une arme, R74 ; son entraînement en texte, R71, retiré par la migration 0062 :
- * COLONNES_RETIREES), de la migration 0055 (l'armure de la fiche, R95), de la migration 0060 (le bouclier forme + matière, R96) et de la migration
+ * COLONNES_RETIREES), de la migration 0055 (l'armure de la fiche, R95), de la migration 0060 (le bouclier : amélioration et solidité, R96) et de la migration
  * 0061 (la magie de la Symbiose, R100), de la migration 0081 (le type de dégâts choisi d'une arme élémentaire, R167), de la migration 0066 (les NM du MJ de la fiche, R118) et de la migration 0067 (le sort préparé, son jet et sa
  * posture, R115) et de la migration 0071 (la magie d'une résistance au choix, R137), et de la migration 0084 (le Mode Hyper, le Mode Hyper 100 % et le compteur de la semaine, R172), et de la migration 0086 (un sort préparé en Mode Hyper ou au Mode Hyper 100 %, R172, Q82), et de la migration 0089 (la réussite critique figée du sort préparé, R182). L'arme choisie d'un choix d'acquis (R119, migration 0067) n'en est
  * plus : la migration 0076 l'a retirée (R152, COLONNES_RETIREES).
@@ -48,7 +48,7 @@ export const DEPART_DES_COLONNES_AJOUTEES = Object.freeze({
   personnage: Object.freeze({
     gains_sante: 0, gains_chakra: 0,
     armure_id: null, armure_amelioration_id: null, armure_elementaire_id: null, armure_amelioration_elementaire_id: null,
-    bouclier_materiau_id: null, bouclier_amelioration_id: null, bouclier_solidite: null,
+    bouclier_amelioration_id: null, bouclier_solidite: null,
     symbiose_magie_id: null,
     nm_mj: 0,
     mode_hyper: 0, mode_hyper_100: 0, mode_hyper_semaine: null,
@@ -70,7 +70,7 @@ function ajouteeSansRien(table, colonne, valeur) {
 /** Message d'un envoi qui porte les deux formes des gains de niveau (progressionAvecGains de src/lib/fiche-format.mjs). */
 export const PAGE_D_AVANT = 'La page vient d’une version précédente du site : rien n’a été enregistré. Rechargez-la, puis saisissez de nouveau ce '
   + 'que vous avez changé depuis le dernier enregistrement (les gains de niveau se saisissent désormais en deux totaux, santé et chakra ; '
-  + 'l’armure est une seule armure complète, avec la solidité de chacune de ses parties ; le bouclier a une forme et une matière ; '
+  + 'l’armure est une seule armure complète, avec la solidité de chacune de ses parties ; le bouclier a une forme et ses matériaux ; '
   + 'les accessoires n’ont plus que six emplacements, sans nom ni effet hors table ; l’entraînement se note en lignes et l’acquis se calcule ; '
   + 'les NM du MJ se notent pour toute la fiche, à côté de la limite des NM, et plus sort par sort ; les maîtrises d’armes se choisissent '
   + 'désormais par source, une famille par point à choisir, et leurs dés se calculent ; un livre de sort se note à part de la liste des sorts).';
@@ -233,6 +233,24 @@ function lignesDeLaPartie(db, id, cle, table) {
   return db.prepare(`SELECT ${cols} FROM "${de}" WHERE personnage_id = ? ORDER BY ${ordreDe(db, table)}`).all(id).map((r) => ({ ...r }));
 }
 
+/** Les unités de matériau que demande la forme de bouclier `id` (bouclier_classe.classe, R481), ou null. */
+const classeDuBouclier = (db, id) => (typeof id === 'string' ? db.prepare('SELECT classe FROM bouclier_classe WHERE id = ?').get(id)?.classe ?? null : null);
+
+/**
+ * Une base d'avant la migration 0197 (le service y retombe si la reconstruction échoue) garde le matériau unique du bouclier en colonne
+ * (`bouclier_materiau_id`) : lireLaFiche le rend comme la liste d'aujourd'hui, et la liste d'une fiche y retourne quand la colonne sait la dire (aucun
+ * matériau, ou un seul qui donne toute la classe). Une autre reste dans l'envoi : verifierForme la refuse plutôt que d'en perdre.
+ */
+function materiauEnColonne(db, entree, formeEnregistree) {
+  const liste = entree?.bouclier_materiaux;
+  if (!Array.isArray(liste) || !colonnesDe(db, 'personnage').includes('bouclier_materiau_id')) return entree;
+  const forme = 'bouclier_classe_id' in entree ? entree.bouclier_classe_id : formeEnregistree;
+  const dite = materiauxDuBouclierDAvant(liste[0]?.materiau_id, classeDuBouclier(db, forme));
+  if (liste.length !== dite.length || dite.some((l, i) => Number(liste[i].quantite) !== l.quantite)) return entree;
+  const { bouclier_materiaux: _liste, ...reste } = entree;
+  return { ...reste, bouclier_materiau_id: dite[0]?.materiau_id ?? null };
+}
+
 /** La fiche `id` (colonnes à la racine, listes, `version`), sans regarder qui la demande, ou null. */
 function lireLaFiche(db, id) {
   const ligne = db.prepare('SELECT * FROM personnage WHERE id = ?').get(id);
@@ -243,6 +261,10 @@ function lireLaFiche(db, id) {
   if (!aLaTable(db, 'personnage_dieu') && 'dieu_choisi_id' in fiche) {
     fiche.dieux = fiche.dieu_choisi_id === null ? [] : [{ dieu_id: fiche.dieu_choisi_id, rang: 1 }];
     delete fiche.dieu_choisi_id;
+  }
+  if ('bouclier_materiau_id' in fiche) {
+    fiche.bouclier_materiaux = materiauxDuBouclierDAvant(fiche.bouclier_materiau_id, classeDuBouclier(db, fiche.bouclier_classe_id));
+    delete fiche.bouclier_materiau_id;
   }
   fiche[CHAMP_VERSION] = versionDe(fiche);
   return fiche;
@@ -713,6 +735,8 @@ const UNIQUES_DE_LA_FICHE = Object.freeze({
   'personnage_sort_prepare.personnage_id': 'un seul sort préparé par fiche (décision R115)',
   // le sac et la ceinture se rangent dans la même table (migration 0183) ; le JSON, lui, a deux listes d'objets numérotées chacune par `rang`
   'personnage_objet.personnage_id, personnage_objet.lieu, personnage_objet.rang': 'en double (rang)',
+  'personnage_bouclier_materiau.personnage_id, personnage_bouclier_materiau.materiau_id':
+    'un matériau ne figure qu’une fois dans le bouclier : ses unités vont sur la même ligne (décision R481)',
   'personnage_specialisation_magie.personnage_id, personnage_specialisation_magie.magie_id': 'une seule spécialisation par magie de la fiche (décision R236)',
   'personnage_don_obtenu.personnage_id, personnage_don_obtenu.source': 'un don « Variable » n’obtient qu’une entrée (décision R181)',
   'personnage_don_obtenu.personnage_id, personnage_don_obtenu.entree_id':
@@ -728,6 +752,9 @@ const CHECKS_DE_LA_FICHE = Object.freeze({
   '(arme_id IS NULL) <> (arme_elementaire_id IS NULL)': 'une arme est une arme du catalogue (arme_id) ou une arme élémentaire (arme_elementaire_id), l’une des deux (décision R167)',
   'materiau_id IS NULL OR arme_id IS NOT NULL': 'une arme élémentaire n’a pas de matériau (décision R167)',
   'type_degats_choisi IS NULL OR arme_elementaire_id IS NOT NULL': 'un type de dégâts ne se choisit que sur une arme élémentaire (décision R167)',
+  // les matériaux du bouclier (migration 0197, R481) : le rang et la quantité de chaque ligne
+  'rang BETWEEN 1 AND 5': 'le rang d’un matériau du bouclier va de 1 à 5',
+  'quantite >= 1': 'valeur hors des bornes (la quantité est d’au moins 1)',
   // un sort préparé en Mode Hyper ou au 100 % (migration 0086, contrainte nommée : SQLite donne son nom ; depuis la 0183, la ligne de personnage_sort_prepare
   // n'existe que pour le sort préparé : les messages MESSAGE_HYPER_HORS_PREPARE et MESSAGE_CRITIQUE_HORS_PREPARE sont dits par le service, avant d'écrire)
   personnage_sort_prepare_cent_avec_hyper: MESSAGE_CENT_SANS_HYPER,
@@ -929,8 +956,10 @@ function ecrireLeTagDuPortrait(db, id, imageDAvant, tag, appelant, maintenant) {
  * envoyée AVEC les deux totaux (progressionAvecGains : page d'avant 0045 qui a repris les totaux d'une réponse) ne se concilie pas avec eux : refus
  * 409 (PAGE_D_AVANT), rien n'est écrit, plutôt que d'en jeter une sans le dire. De même une liste `armures` (une armure par emplacement, avant la
  * migration 0055) donne l'armure de la fiche, chaque autre pièce une ligne datée dans les notes (décision R95) ; envoyée avec les nouvelles clés de
- * l'armure (armuresAvecArmure) : refus 409. Une liste `bouclier_materiaux` (avant la migration 0060) donne la matière du bouclier (R96 ; avec les
- * nouvelles clés du bouclier, bouclierAvecMatiere : refus 409), et les accessoires d'avant (nom, effet hors table, Ceinture, Autre) sont convertis (R97).
+ * l'armure (armuresAvecArmure) : refus 409. `bouclier_materiau_id` (avant la migration 0197) devient la liste `bouclier_materiaux`, une ligne avec
+ * autant d'unités que la classe de la forme (R481 ; avec une liste qui le contredit, bouclierAvecMatiere : refus 409), et les accessoires d'avant (nom,
+ * effet hors table, Ceinture, Autre) sont convertis (R97). Une page d'avant 0197 rechargée avec la fiche d'aujourd'hui ne lit pas les matériaux du bouclier :
+ * un envoi qui les ferait perdre est refusé (bouclierSansSesMateriaux : 409).
  * Des sorts qui portent leurs NM du MJ (`nm_cadeau`, avant la migration 0066) donnent les NM du MJ de la fiche (R118) ; avec `nm_mj` et des NM du MJ
  * sur un sort (nmDuMjAvecCadeaux) : refus 409. Des sorts qui portent leur livre (`nm_livre`, avant la migration 0082) donnent les livres de la fiche,
  * `livres_sorts` (R169 : livresDesSorts) ; avec `livres_sorts` et un livre sur un sort (livresAvecLivresDesSorts) : refus 409. Des maîtrises d'avant la migration 0076 (`maitrises_armes`, l'arme choisie d'un choix d'acquis) sont notées
@@ -977,7 +1006,9 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
   }
   // les notes enregistrées : une ligne de conversion s'y ajoute quand l'envoi (partiel) n'a pas les siennes ; la version, contrôlée plus bas, garantit
   // qu'elles n'ont pas changé depuis
-  const notes = id === null ? null : db.prepare('SELECT notes FROM personnage WHERE id = ?').get(id)?.notes ?? null;
+  // (la forme enregistrée du bouclier aussi : la quantité d'un matériau d'avant quand l'envoi n'a pas la forme, R481)
+  const enregistree = id === null ? null : db.prepare('SELECT notes, bouclier_classe_id FROM personnage WHERE id = ?').get(id);
+  const notes = enregistree?.notes ?? null;
   const libelle = db.prepare('SELECT libelle FROM accessoire_effet WHERE id = ?');
   const famille = db.prepare('SELECT nom, de_brut AS de, ordre FROM arme_famille WHERE id = ?');
   const don = db.prepare('SELECT k.nom, c.nom AS classe FROM capacite k LEFT JOIN classe c ON c.id = k.classe_id WHERE k.id = ?');
@@ -987,14 +1018,16 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
   const arme = db.prepare('SELECT a.nom, f.nom AS famille FROM arme a LEFT JOIN arme_famille f ON f.id = a.famille_id WHERE a.id = ?');
   const armeElementaire = db.prepare('SELECT nom FROM arme_elementaire WHERE id = ?');
   const niveau = db.prepare('SELECT niveau FROM amelioration_equipement WHERE id = ?');
-  let entree = sansPartiesRetirees(recue, {
-    instant: instant(maintenant), notes, armureDouble: false,
+  const forme = enregistree?.bouclier_classe_id ?? null;
+  let entree = materiauEnColonne(db, sansPartiesRetirees(recue, {
+    instant: instant(maintenant), notes, forme, armureDouble: false,
     noms: {
+      classeDuBouclier: (x) => classeDuBouclier(db, x),
       armure: nomDans('armure'), emplacement: nomDans('armure_emplacement'), ressource: nomDans('ressource'), accessoire: (x) => libelle.get(x)?.libelle ?? null,
       competence: nomDans('competence'), famille: (x) => objet(famille.get(x)), don: (x) => objet(don.get(x)),
       arme: (x) => objet(arme.get(x)), armeElementaire: (x) => objet(armeElementaire.get(x)), niveau: (x) => niveau.get(x)?.niveau ?? null,
     },
-  });
+  }), forme);
   // base d'avant la migration 0196 : la liste des dieux redevient la colonne, qui n'en garde qu'un
   if (Array.isArray(entree?.dieux) && !aLaTable(db, 'personnage_dieu') && colonnesDe(db, 'personnage').includes('dieu_choisi_id')) {
     if (entree.dieux.length > 1) problemes.push('dieux : cette base n’en garde qu’un pour le moment, les autres seraient perdus');
@@ -1016,6 +1049,7 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
       if (entree[CHAMP_VERSION] !== avant[CHAMP_VERSION]) {
         throw new ErreurFiche(409, 'Cette fiche a été modifiée entre-temps : rechargez-la avant de l’enregistrer.', { personnage: avant, portrait_tag: tagDuPortrait(db, id, appelant) });
       }
+      if (bouclierSansSesMateriaux(recue, avant.bouclier_materiaux)) throw new ErreurFiche(409, PAGE_D_AVANT);
     }
     const t = instant(maintenant);
     const modifiables = colonnesModifiables(db);

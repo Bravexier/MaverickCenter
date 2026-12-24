@@ -540,7 +540,7 @@ export const TABLES = {
       cout_brut: { type: 'ligne', libelle: 'Coût (arme, armure : « 1 Matériel + 50 RO », « 100 + 1 Matériau »)', requis: true },
       effet_brut: { type: 'ligne', libelle: 'Effet (arme, armure : « +10 dégâts, +1 cran de solidité », « +4 AP/AM »)', requis: true },
       cout_ro: { type: 'entier', libelle: 'Coût en RO (bouclier)', requis: true, min: 0 },
-      cout_materiaux: { type: 'choix', libelle: 'Coût en matériaux (bouclier : 1 matériau de sa matière, décision R76)', choix: OUI_SEUL, libelleVide: 'Non' },
+      cout_materiaux: { type: 'choix', libelle: 'Coût en matériaux (bouclier : 1 unité de son matériau majoritaire, décisions R76 et R481)', choix: OUI_SEUL, libelleVide: 'Non' },
       bonus_ap: { type: 'entier', libelle: 'AP supplémentaire (bouclier ; vide : aucun)' },
       bonus_cran: { type: 'choix', libelle: '+1 cran de solidité (bouclier)', choix: OUI_SEUL, libelleVide: 'Non' },
     },
@@ -585,7 +585,7 @@ export const TABLES = {
       prix_brut: { type: 'ligne', libelle: 'Prix (RO : « 2,5 »)', requis: true },
     },
   },
-  // un bouclier préfabriqué (une forme et une matière, décision R78) : son nom et son poids (la couleur de sa case dans l'onglet : décision R92, migration
+  // un bouclier préfabriqué (une forme et une matière : le bouclier d'un seul matériau, décision R481) : son nom et son poids (la couleur de sa case dans l'onglet : décision R92, migration
   // 0054 ; un des poids de la liste, lib/armures-db.mjs#poidsDeBouclier, obligatoire : chaque case de la source a une couleur). Son AP, son AM et son prix
   // se calculent d'après sa forme et sa matière (décision R207 (1), E6) : ils restent ici pour que leurs cases (`data-ed-lecture`) suivent la ligne
   // renvoyée, comme ceux de l'armure de la grille, mais le service refuse une valeur changée (serveur/edition-armures.mjs#COLONNES_CALCULEES_DU_BOUCLIER)

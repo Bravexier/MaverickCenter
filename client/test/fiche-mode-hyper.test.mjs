@@ -17,6 +17,7 @@ import { cellulesDeLaFiche, lireLigneDeNote, lireModeHyper, texteDuModeHyper } f
 import { MARQUEUR_DES_NOTES, ORDINATEUR } from '../src/lib/fiche-tableur-cases.mjs';
 import { valeurAuNm } from '../src/lib/sort-maitrise.mjs';
 import { baseDImport, reglesDImport } from './aide-base-d-import.mjs';
+import { bouclierDUn } from './aide-bouclier.mjs';
 
 // les règles (textes et valeurs que le site de dev modifie librement) : épinglées sur leur état d'import (test/aide-base-d-import.mjs)
 const db = baseDImport();
@@ -305,7 +306,7 @@ test('R178 : « naturel » = tout sauf l’armure portée et le bouclier — la 
   const defensif = marcassDeTerre({ posture_id: POSTURE('defensif') });
   assert.equal(M.degatsRecus(regles, defensif, { entrants: 60, type: 'frappe' }).armure, 25 + 6 + 6 + 6 + 8);
   // le bouclier (Bocle Acier, AP 3) : en parade partielle, ajouté à l'armure portée (AP contre un coup physique), jamais une part naturelle
-  const f = marcassDeTerre({ bouclier_classe_id: 'bocle', bouclier_materiau_id: 'ressources/armures#materiau:acier' });
+  const f = marcassDeTerre(bouclierDUn(regles, 'bocle', 'ressources/armures#materiau:acier'));
   assert.equal(M.bouclierDe(regles, f).ap, 3);
   const avec = M.degatsRecus(regles, f, { entrants: 100, type: 'frappe', reduits: true, parade: true });
   assert.deepEqual([avec.armure, avec.etapes[3].texte], [39 + 3, '− AP de l’armure portée (bouclier +3)']);

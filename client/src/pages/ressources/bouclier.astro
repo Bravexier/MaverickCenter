@@ -15,7 +15,7 @@ const db = ouvrirBase();
 const regles = await panneauRendu(db, page.id);
 ---
 
-<Base title={page.nom} description="Boucliers : une forme et une matière font un bouclier, poids, améliorations et liste complète triable." edition={page.chemin}>
+<Base title={page.nom} description="Boucliers : composer un bouclier d’un ou de plusieurs matériaux, poids, améliorations et liste complète triable." edition={page.chemin}>
   <EquipementPage id={page.id}>
     <ArmuresPage armures={chargerArmures(db)} contexte={contexteDesArmures(db)} vue="boucliers" regles={regles} />
   </EquipementPage>

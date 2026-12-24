@@ -122,15 +122,16 @@ test('paramètres de l’adresse (l’état d’une page : ?arme=, ?forme=…) :
   const source = (nom) => readFileSync(new URL(nom, scripts), 'utf8');
   const lus = (texte) => new Set([...texte.matchAll(/params\.get\('([a-z0-9-]+)'\)/g)].map((m) => m[1]));
   // src/scripts/armes.mjs lit aussi « competence » et « depart » par lib/armes-filtres.mjs ; accessoires.mjs, ceux de lib/accessoires-generateur.mjs#PARAMETRES
+  const duBouclier = ['forme', 'matiere', 'amelioration-bouclier', 'renfort-bouclier'];
   const parPage = {
     'ressources/armes/': [...lus(source('armes.mjs')), 'competence', 'depart'],
-    'ressources/armures/': [...lus(source('armures.mjs'))].filter((n) => !['forme', 'matiere', 'amelioration-bouclier'].includes(n)),
-    'ressources/bouclier/': ['forme', 'matiere', 'amelioration-bouclier'],
+    'ressources/armures/': [...lus(source('armures.mjs'))].filter((n) => !duBouclier.includes(n)),
+    'ressources/bouclier/': duBouclier,
   };
   for (const [chemin, attendus] of Object.entries(parPage)) {
     assert.deepEqual(parametres.filter(([, c]) => c === chemin).map(([n]) => n).sort(), [...new Set(attendus)].sort(), chemin);
   }
-  for (const nom of ['forme', 'matiere', 'amelioration-bouclier']) assert.ok(lus(source('armures.mjs')).has(nom), `armures.mjs lit ${nom}`);
+  for (const nom of duBouclier) assert.ok(lus(source('armures.mjs')).has(nom), `armures.mjs lit ${nom}`);
 });
 
 test('R319 : la rubrique Ressources, une entrée par page de l’équipement (son adresse), puis Livres & Parchemins, l’Artisanat, Composants et Autres ; l’ancienne page « Équipement » et « Pièces élémentaires » n’y sont plus', () => {

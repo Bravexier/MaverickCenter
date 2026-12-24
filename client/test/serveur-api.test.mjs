@@ -579,14 +579,34 @@ test('une page d’avant la migration 0055 envoie une armure par emplacement (`a
   assert.match(PAGE_D_AVANT, /l’armure est une seule armure complète/);
 });
 
-test('une page d’avant la migration 0060 envoie des matériaux de bouclier et des accessoires d’avant : la matière du bouclier, les accessoires gardés, le reste noté (R96, R97) ; avec les nouvelles clés du bouclier, refus 409', () => {
-  const [m1, m2] = db.prepare('SELECT m.ressource_id AS id, r.nom FROM materiau_bouclier m JOIN ressource r ON r.id = m.ressource_id ORDER BY m.ordre LIMIT 2').all().map((x) => ({ ...x }));
+test('bouclier amalgame (R481) : enregistré, relu à l’identique, la liste remplacée ; matériau répété refusé avec un message, composition anormale signalée', () => {
+  const [m1, m2, m3] = db.prepare('SELECT ressource_id AS id FROM materiau_bouclier ORDER BY ordre LIMIT 3').all().map((x) => x.id);
+  const { id: forme, classe } = db.prepare('SELECT id, classe FROM bouclier_classe ORDER BY classe DESC LIMIT 1').get();
+  const liste = [{ rang: 1, materiau_id: m1, quantite: classe - 2 }, { rang: 2, materiau_id: m2, quantite: 1 }, { rang: 3, materiau_id: m3, quantite: 1 }];
+  const c = appel('POST', '/api/personnages', { ...ficheConforme('Amalgame'), bouclier_classe_id: forme, bouclier_materiaux: liste });
+  assert.equal(c.statut, 201, JSON.stringify(c.corps));
+  const p = c.corps.personnage;
+  assert.deepEqual(p.bouclier_materiaux, liste);
+  assert.ok(!('bouclier_materiau_id' in p));
+  assert.deepEqual(lire(p.id).personnage, p, 'relu à l’identique');
+  const r = appel('PUT', `/api/personnages/${p.id}`, { version: p.version, bouclier_materiaux: [{ rang: 1, materiau_id: m2, quantite: 1 }] });
+  assert.equal(r.statut, 200, JSON.stringify(r.corps));
+  assert.deepEqual(r.corps.personnage.bouclier_materiaux, [{ rang: 1, materiau_id: m2, quantite: 1 }], 'liste remplacée');
+  assert.ok(r.corps.controles.some((x) => x.regle === 'bouclier_quantites'), 'composition anormale : signalée, jamais refusée');
+  const k = appel('PUT', `/api/personnages/${p.id}`, { version: r.corps.personnage.version, bouclier_materiaux: [{ rang: 1, materiau_id: m1, quantite: 1 }, { rang: 2, materiau_id: m1, quantite: 1 }] });
+  assert.equal(k.statut, 400, JSON.stringify(k.corps));
+  assert.ok(k.corps.problemes.some((x) => x.includes('un matériau ne figure qu’une fois dans le bouclier')), JSON.stringify(k.corps));
+  assert.deepEqual(lire(p.id).personnage, r.corps.personnage, 'rien n’est écrit');
+});
+
+test('une page d’avant envoie `bouclier_materiau_id` et des accessoires d’avant : la ligne prend la classe de la forme (R481), les accessoires gardés, le reste noté (R97) ; avec une liste contradictoire, refus 409', () => {
+  const [m1, m2] = db.prepare('SELECT ressource_id AS id FROM materiau_bouclier ORDER BY ordre LIMIT 2').all().map((x) => x.id);
+  const { id: forme, classe } = db.prepare('SELECT id, classe FROM bouclier_classe ORDER BY classe DESC LIMIT 1').get();
   const effet = db.prepare("SELECT id, libelle FROM accessoire_effet WHERE propriete_id = 'attributs' AND bonus_min IS NULL AND malediction = 0 AND libelle IS NOT NULL ORDER BY id LIMIT 1").get();
-  // la fiche vide d'une page d'avant n'a pas les nouvelles clés du bouclier
-  const { bouclier_materiau_id: _m, bouclier_amelioration_id: _a, bouclier_solidite: _s, ...davant } = ficheConforme('Ancien bouclier');
+  // la fiche vide d'une page d'avant n'a pas la liste des matériaux
+  const { bouclier_materiaux: _l, ...davant } = ficheConforme('Ancien bouclier');
   const c = appel('POST', '/api/personnages', {
-    ...davant, bouclier_classe_id: 'targe',
-    bouclier_materiaux: [{ rang: 1, materiau_id: m1.id, quantite: 1 }, { rang: 2, materiau_id: m2.id, quantite: 1 }],
+    ...davant, bouclier_classe_id: forme, bouclier_materiau_id: m1,
     accessoires: [
       { emplacement: 'chef', nom: 'Couronne', accessoire_effet_id: effet.id, texte: null, valeur: null, maudit: 0 },
       { emplacement: 'ceinture', nom: null, accessoire_effet_id: effet.id, texte: null, valeur: null, maudit: 0 },
@@ -595,69 +615,76 @@ test('une page d’avant la migration 0060 envoie des matériaux de bouclier et 
   });
   assert.equal(c.statut, 201, JSON.stringify(c.corps));
   const p = c.corps.personnage;
-  assert.deepEqual([p.bouclier_classe_id, p.bouclier_materiau_id, 'bouclier_materiaux' in p], ['targe', m1.id, false]);
+  assert.deepEqual([p.bouclier_classe_id, p.bouclier_materiaux, 'bouclier_materiau_id' in p], [forme, [{ rang: 1, materiau_id: m1, quantite: classe }], false]);
   assert.deepEqual(p.accessoires.map((a) => [a.emplacement, a.accessoire_effet_id, 'nom' in a]), [['chef', effet.id, false]]);
   const notes = p.notes.split('\n');
-  assert.equal(notes.length, 4, p.notes);
+  assert.equal(notes.length, 3, p.notes);
   assert.ok(notes.every((l) => /^\[\d{2}\/\d{2}\/\d{4}\] Retrait \(règles modifiées\) : /.test(l)), p.notes);
-  assert.ok(notes.some((l) => l.includes(`« ${m2.nom} »`) && l.includes(`« ${m1.nom} »`)), 'le matériau qui n’est plus dans le bouclier, et sa matière');
   assert.ok(notes.some((l) => l.includes('« Couronne »')), 'le nom perdu');
   assert.ok(notes.some((l) => l.includes('Ceinture')), 'l’accessoire de la Ceinture');
   assert.ok(notes.some((l) => l.includes('Brille la nuit')), 'l’effet hors table seul');
+  // envoi partiel d'une page d'avant sans la forme : la forme enregistrée donne la quantité
+  const partiel = appel('PUT', `/api/personnages/${p.id}`, { version: p.version, bouclier_materiau_id: m2 });
+  assert.equal(partiel.statut, 200, JSON.stringify(partiel.corps));
+  assert.deepEqual(partiel.corps.personnage.bouclier_materiaux, [{ rang: 1, materiau_id: m2, quantite: classe }]);
   const avant = lire(p.id);
-  const k = appel('PUT', `/api/personnages/${p.id}`, { ...avant.personnage, bouclier_materiaux: [{ rang: 1, materiau_id: m2.id, quantite: 1 }] });
+  const k = appel('PUT', `/api/personnages/${p.id}`, { ...avant.personnage, bouclier_materiau_id: m1 });
   assert.deepEqual([k.statut, k.corps], [409, { erreur: PAGE_D_AVANT }]);
   assert.deepEqual(lire(p.id), avant, 'rien n’est écrit');
-  assert.match(PAGE_D_AVANT, /le bouclier a une forme et une matière/);
+  assert.match(PAGE_D_AVANT, /le bouclier a une forme et ses matériaux/);
+  // la même page, rechargée avec la fiche d'aujourd'hui, ne lit pas la liste : ce qu'elle renvoie viderait le bouclier, ou rendrait sa solidité neuve
+  const { bouclier_materiaux: _m, ...sansListe } = avant.personnage;
+  for (const envoi of [sansListe, { ...sansListe, bouclier_materiau_id: null }, { ...sansListe, bouclier_materiau_id: m1 }]) {
+    const perdu = appel('PUT', `/api/personnages/${p.id}`, envoi);
+    assert.deepEqual([perdu.statut, perdu.corps], [409, { erreur: PAGE_D_AVANT }]);
+  }
+  assert.deepEqual(lire(p.id), avant, 'rien n’est écrit');
+  // un envoi partiel qui ne parle pas du bouclier le garde
+  const note = appel('PUT', `/api/personnages/${p.id}`, { version: avant.personnage.version, surnom: 'le Tenace' });
+  assert.deepEqual([note.statut, note.corps.personnage.bouclier_materiaux], [200, avant.personnage.bouclier_materiaux]);
 });
 
-test('repli sur une base vivante d’avant la migration 0060 (sa reconstruction a échoué) : le bouclier vide et les accessoires d’aujourd’hui s’enregistrent ; une matière, absente de la base, est refusée ; les matériaux d’avant restent', () => {
-  const { chemin: avant } = preparerBaseVivante({ regles: REGLES, dossier: join(racine, 'db-avant-0060') });
+test('repli sur une base vivante d’avant la migration 0197 (sa reconstruction a échoué) : le matériau de la colonne se lit et s’enregistre comme la liste d’aujourd’hui ; plusieurs, que la base ne peut pas garder, sont refusés', () => {
+  const { chemin: avant } = preparerBaseVivante({ regles: REGLES, dossier: join(racine, 'db-avant-0197') });
   const ancienne = new DatabaseSync(avant);
-  // les tables d'avant 0060 : trois matériaux de bouclier, huit emplacements d'accessoire avec un nom et un effet hors table ; la vue des contrôles
-  // d'aujourd'hui lit les nouvelles colonnes du bouclier : une vue vide la remplace (ce test ne porte pas sur les contrôles)
+  // la base d'avant 0197 : le matériau unique en colonne, pas de table des matériaux ; la vue des contrôles lit la table : une vue vide la remplace
   ancienne.exec(`DROP VIEW v_personnage_controle;
-    ALTER TABLE personnage DROP COLUMN bouclier_materiau_id;
-    ALTER TABLE personnage DROP COLUMN bouclier_amelioration_id;
-    ALTER TABLE personnage DROP COLUMN bouclier_solidite;
-    CREATE TABLE personnage_bouclier_materiau (
-      personnage_id TEXT NOT NULL REFERENCES personnage(id) ON DELETE CASCADE, rang INTEGER NOT NULL CHECK (rang BETWEEN 1 AND 3),
-      materiau_id TEXT NOT NULL REFERENCES materiau_bouclier(ressource_id), quantite INTEGER NOT NULL CHECK (quantite >= 1),
-      PRIMARY KEY (personnage_id, rang)
-    ) STRICT, WITHOUT ROWID;
-    DROP TABLE personnage_accessoire;
-    CREATE TABLE personnage_accessoire (
-      personnage_id TEXT NOT NULL REFERENCES personnage(id) ON DELETE CASCADE,
-      emplacement TEXT NOT NULL CHECK (emplacement IN ('chef', 'collier', 'bracelet-1', 'bracelet-2', 'bague-1', 'bague-2', 'ceinture', 'autre')),
-      nom TEXT, accessoire_effet_id TEXT REFERENCES accessoire_effet(id), texte TEXT, valeur INTEGER, maudit INTEGER NOT NULL DEFAULT 0 CHECK (maudit IN (0, 1)),
-      competence_id TEXT REFERENCES competence(id), arme_famille_id TEXT REFERENCES arme_famille(id),
-      PRIMARY KEY (personnage_id, emplacement)
-    ) STRICT, WITHOUT ROWID;
+    DROP TABLE personnage_bouclier_materiau;
+    ALTER TABLE personnage ADD COLUMN bouclier_materiau_id TEXT REFERENCES materiau_bouclier(ressource_id);
     CREATE VIEW v_personnage_controle AS SELECT id AS personnage_id, NULL AS regle, NULL AS detail FROM personnage WHERE 0;`);
   ancienne.close();
   const base = ouvrirBaseVivante(avant);
   try {
     const effet = base.prepare("SELECT id FROM accessoire_effet WHERE propriete_id = 'attributs' AND bonus_min IS NULL AND malediction = 0 AND libelle IS NOT NULL ORDER BY id LIMIT 1").get().id;
-    // ce qu'envoie la page à jour : les clés du bouclier vides (ficheVide n'en a pas, la page pose la solidité) et les accessoires d'aujourd'hui
+    // ce qu'envoie la page à jour : la liste vide et les accessoires d'aujourd'hui
     const cree = enregistrerFiche(base, {
-      ...ficheConforme('Repli 0060'), bouclier_classe_id: 'targe', bouclier_materiau_id: null, bouclier_amelioration_id: null, bouclier_solidite: null,
+      ...ficheConforme('Repli 0197'), bouclier_classe_id: 'targe', bouclier_materiaux: [], bouclier_amelioration_id: null, bouclier_solidite: null,
       accessoires: [{ emplacement: 'chef', accessoire_effet_id: effet, valeur: null, maudit: 0, competence_id: null, arme_famille_id: null }],
     });
     const p = cree.personnage;
-    assert.ok(!('bouclier_materiau_id' in p) && !('bouclier_solidite' in p), 'colonnes absentes de la base : ni écrites ni rendues');
-    assert.deepEqual(p.accessoires.map((a) => [a.emplacement, a.accessoire_effet_id]), [['chef', effet]]);
-    // les matériaux que cette base garde encore (sa table d'avant 0060) survivent à un enregistrement : le service n'écrit pas une table qu'il ne connaît plus
-    const m = base.prepare('SELECT ressource_id FROM materiau_bouclier ORDER BY ordre LIMIT 1').get().ressource_id;
-    base.prepare('INSERT INTO personnage_bouclier_materiau VALUES (?, 1, ?, 1)').run(p.id, m);
+    assert.ok(!('bouclier_materiau_id' in p), 'la colonne d’avant n’est pas rendue');
+    assert.deepEqual(p.bouclier_materiaux, []);
+    // le matériau que cette base garde en colonne se lit comme aujourd'hui (la classe de la forme) et survit à un enregistrement
+    const [m, m2] = base.prepare('SELECT ressource_id FROM materiau_bouclier ORDER BY ordre LIMIT 2').all().map((x) => x.ressource_id);
+    const colonne = () => base.prepare('SELECT bouclier_materiau_id AS m FROM personnage WHERE id = ?').get(p.id).m;
+    base.prepare('UPDATE personnage SET bouclier_materiau_id = ? WHERE id = ?').run(m, p.id);
     const lue = lireFiche(base, p.id);
-    assert.equal(enregistrerFiche(base, { ...lue, surnom: 'de secours', bouclier_solidite: null }, { id: p.id }).personnage.surnom, 'de secours');
-    assert.equal(base.prepare('SELECT count(*) AS n FROM personnage_bouclier_materiau WHERE personnage_id = ?').get(p.id).n, 1);
-    // une matière porte quelque chose que la base perdrait : « champ inconnu », rien n'est écrit
+    assert.deepEqual([lue.bouclier_materiaux, 'bouclier_materiau_id' in lue], [[{ rang: 1, materiau_id: m, quantite: 2 }], false]);
+    assert.equal(enregistrerFiche(base, { ...lue, surnom: 'de secours' }, { id: p.id }).personnage.surnom, 'de secours');
+    assert.equal(colonne(), m);
+    // un autre matériau, puis aucun : la colonne les garde
+    const enregistrer = (liste) => enregistrerFiche(base, { version: lireFiche(base, p.id).version, bouclier_materiaux: liste }, { id: p.id }).personnage.bouclier_materiaux;
+    const deM2 = [{ rang: 1, materiau_id: m2, quantite: 2 }];
+    assert.deepEqual([enregistrer([]), colonne()], [[], null]);
+    assert.deepEqual([enregistrer(deM2), colonne()], [deM2, m2]);
+    // ce que la colonne ne sait pas dire (plusieurs matériaux, un compte faux) serait perdu : refusé, rien n'est écrit
     const avantEnvoi = lireFiche(base, p.id);
-    assert.throws(() => enregistrerFiche(base, { version: avantEnvoi.version, bouclier_materiau_id: m }, { id: p.id }), (e) => {
-      assert.deepEqual([e.statut, e.details.problemes], [400, ['champ inconnu « bouclier_materiau_id »']]);
-      return true;
-    });
+    for (const liste of [[{ rang: 1, materiau_id: m, quantite: 1 }, { rang: 2, materiau_id: m2, quantite: 1 }], [{ rang: 1, materiau_id: m, quantite: 1 }], [null]]) {
+      assert.throws(() => enregistrer(liste), (e) => {
+        assert.deepEqual([e.statut, e.details.problemes], [400, ['bouclier_materiaux : pas encore dans cette base, ses lignes seraient perdues']]);
+        return true;
+      });
+    }
     assert.deepEqual(lireFiche(base, p.id), avantEnvoi, 'rien n’est écrit');
   } finally {
     base.close();
@@ -669,7 +696,7 @@ test('colonnes ajoutées par les migrations 0045, 0055, 0060, 0061, 0066, 0067, 
     personnage: {
       gains_sante: 0, gains_chakra: 0,
       armure_id: null, armure_amelioration_id: null, armure_elementaire_id: null, armure_amelioration_elementaire_id: null,
-      bouclier_materiau_id: null, bouclier_amelioration_id: null, bouclier_solidite: null,
+      bouclier_amelioration_id: null, bouclier_solidite: null,
       symbiose_magie_id: null,
       nm_mj: 0,
       mode_hyper: 0, mode_hyper_100: 0, mode_hyper_semaine: null,

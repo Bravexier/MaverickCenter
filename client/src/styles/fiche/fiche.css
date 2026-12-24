@@ -1276,7 +1276,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
   .pastille, .xp__rempli { transition: none; }
 }
 @media print {
-  .site-header, .site-footer, .fiche-barre, .retirer, .dieux-choisis button, .fiche-indisponible, .fiche-retraits, .xp__plus, .xp__ajout, .ajuster, .ajout,
+  .site-header, .site-footer, .fiche-barre, .retirer, .dieux-choisis button, .fiche-indisponible, .fiche-retraits, .xp__plus, .xp__ajout, .ajuster, .ajout, .bouclier__materiau[data-vide],
   .portrait__tag, .portrait__actions, .ceinture__actions, .ceinture__refus, .actions__pied, .fiche-onglets, .jeu-onglets__barre, .recadrage, .import-cible, .tiroir__tete,
   .biographie-outils, .biographie-pied, .biographie-alerte, .biographie-gabarit, .biographie-etalon { display: none !important; }
   .biographie-zone { min-height: 0; padding: 0; border: 0; background: none; }
@@ -1389,8 +1389,17 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .defense__apercu:empty { display: none; }
 .fiche .defense__appliquer { padding: 0.15rem 0.7rem; font-weight: 700; }
 
-/* le bouclier (décision R96) : forme, matière, amélioration ; AP, AM et poids en tuiles (le poids dans la couleur de sa case de l'onglet, R92 ; trop
+/* le bouclier (décision R481) : forme, matériaux (une ligne chacun, leurs quantités alignées), amélioration ; AP, AM et poids en tuiles (le poids dans la couleur de sa case de l'onglet, R92 ; trop
    lourd pour la Force : en rouge), puis la solidité du moment */
+.bouclier__materiaux { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
+.bouclier__materiau { display: grid; grid-template-columns: minmax(0, 1fr) 1.75rem 1.5rem 1.75rem 1.75rem; gap: 0.25rem; align-items: center; margin: 0; }
+.bouclier__materiau[hidden], .bouclier__note[hidden] { display: none; }
+.bouclier__materiau[data-vide] select { grid-column: 1 / -1; color: var(--muted); }
+.bouclier__materiau[data-vide] .bouclier__quantite { display: none; }
+.bouclier__quantite { grid-column: 3; text-align: center; font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.fiche .bouclier__materiau .ajuster { width: 1.75rem; height: 1.75rem; --a: var(--etape); --a-trait: var(--etape-ligne); }
+.fiche .bouclier__materiau .ajuster[aria-disabled='true'] { opacity: 0.45; cursor: help; }
+.bouclier__note { margin: 0; color: var(--muted); font-size: var(--fs-xs); }
 .bouclier__interdit { margin: 0.5rem 0 0; color: var(--danger); font-size: var(--fs-xs); font-weight: 600; }
 .bouclier__tuiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin: 0.5rem 0; padding: 0; list-style: none; }
 .bouclier__tuiles[hidden] { display: none; }

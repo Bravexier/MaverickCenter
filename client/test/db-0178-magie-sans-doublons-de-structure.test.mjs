@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { comparerLesSchemas } from '../serveur/structure-sur-place.mjs';
 import { trouverRacine } from '../src/lib/donnees.mjs';
 import { ecrireUneTrace } from './aide-historique.mjs';
+import { appliquerLa0197, remettreLeBouclierDAvant0197 } from './aide-migration-rejouee.mjs';
 
 const RACINE = trouverRacine();
 const SCHEMA = readFileSync(join(RACINE, 'data', 'schema.sql'), 'utf8');
@@ -25,6 +26,7 @@ const baseNeuve = () => {
 /** La forme d'avant la 0178 : l'ancienne `mode_hyper_effet` (cinq versions), `magie_npm_plafond`, `sort_type.libelle` ; des vues vides que la migration retire. */
 function baseDAvant() {
   const db = baseNeuve();
+  remettreLeBouclierDAvant0197(db);
   db.exec(`DROP VIEW v_personnage_controle; DROP TABLE mode_hyper_effet; DROP TABLE mode_hyper_lecture;
     ALTER TABLE magie DROP COLUMN npm_plafond;
     ALTER TABLE sort_type ADD COLUMN libelle TEXT NOT NULL DEFAULT 'x';
@@ -80,6 +82,7 @@ function migrer() {
   db.exec(MIGRATION);
   // ce que la 0186 retire ensuite de ce que la 0178 pose (la vue des lectures, la copie libelle) : la structure redevient celle de data/schema.sql
   db.exec('DROP VIEW v_mode_hyper_lectures; ALTER TABLE mode_hyper_effet DROP COLUMN libelle;');
+  appliquerLa0197(db);
   return { db, avant };
 }
 

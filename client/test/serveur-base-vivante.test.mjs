@@ -15,6 +15,8 @@ import {
 } from '../serveur/base-vivante.mjs';
 import { enregistrer } from '../serveur/edition.mjs';
 import { lireFiche, listerFiches } from '../serveur/fiches.mjs';
+import { nouveauxRetraitsDeFiches } from '../serveur/fiches-retraits.mjs';
+import { retirerLesElementsDesFiches } from '../serveur/fiches-retraits-elements.mjs';
 import { citationsDesPages } from '../src/lib/citations-db.mjs';
 import { trouverRacine } from '../src/lib/donnees.mjs';
 import { COLONNES_RETIREES, TABLES_RETIREES, gainsDeLaProgression, ligneDeRetrait } from '../src/lib/fiche-format.mjs';
@@ -538,7 +540,7 @@ test('schéma changé : une colonne remplie qui disparaît (hors COLONNES_RETIRE
 });
 
 test('migration 0038 : une base vivante d’avant, dont les fiches ont encore leur statut rempli, est reprise sans blocage, la colonne perdue ; une autre colonne remplie disparue bloque toujours', () => {
-  assert.deepEqual(COLONNES_RETIREES.personnage, ['statut', 'entrainement']);
+  assert.deepEqual(COLONNES_RETIREES.personnage, ['statut', 'entrainement', 'bouclier_materiau_id']);
   const aStatut = (f, t) => valeur(f, `SELECT count(*) AS n FROM pragma_table_info('${t}') WHERE name = 'statut'`).n === 1;
   assert.equal(aStatut(REGLES, 'personnage'), false, 'les règles d’aujourd’hui n’ont plus de statut');
   // les règles d'avant 0038 : la colonne et ses contraintes (data/schema.sql d'alors ; une valeur par défaut, qu'ALTER TABLE exige pour NOT NULL) ;
@@ -775,9 +777,10 @@ test('migration 0055 : une base vivante d’avant, une armure par emplacement, e
   assert.equal(valeur(chemin, "SELECT notes FROM personnage WHERE id = 'p2'").notes.split('\n').length, 1, 'rien ajouté à la reconstruction suivante');
 });
 
-// Les règles d'avant la migration 0060 (data/schema.sql d'alors) : les matériaux du bouclier (personnage_bouclier_materiau) et les accessoires à huit
-// emplacements, avec un nom et un effet hors table. Les colonnes du bouclier de personnage restent (vides : le service d'aujourd'hui les exige).
-const AVANT_0060 = `CREATE TABLE personnage_bouclier_materiau (
+// Les règles d'avant la migration 0060 (data/schema.sql d'alors) : les matériaux du bouclier (personnage_bouclier_materiau, trois rangs) et les accessoires
+// à huit emplacements, avec un nom et un effet hors table. Les colonnes du bouclier de personnage restent (vides : le service d'aujourd'hui les exige).
+const AVANT_0060 = `DROP TABLE personnage_bouclier_materiau;
+  CREATE TABLE personnage_bouclier_materiau (
     personnage_id  TEXT    NOT NULL REFERENCES personnage(id) ON DELETE CASCADE,
     rang           INTEGER NOT NULL CHECK (rang BETWEEN 1 AND 3),
     materiau_id    TEXT    NOT NULL REFERENCES materiau_bouclier(ressource_id),
@@ -800,15 +803,12 @@ const AVANT_0060 = `CREATE TABLE personnage_bouclier_materiau (
     CHECK (accessoire_effet_id IS NOT NULL OR texte IS NOT NULL)
   ) STRICT, WITHOUT ROWID;`;
 
-test('migration 0060 : une base vivante d’avant est reprise ; le bouclier garde son premier matériau (R96), les accessoires de la Ceinture, d’« Autre » ou hors table sont écartés, un nom perdu ; chaque perte notée, datée (R97)', () => {
-  assert.equal(TABLES_RETIREES.personnage_bouclier_materiau, 'bouclier_materiaux');
+test('migration 0060 : une base vivante d’avant est reprise ; le bouclier garde tous ses matériaux (R481), les accessoires de la Ceinture, d’« Autre » ou hors table sont écartés, un nom perdu ; chaque perte notée, datée (R97)', () => {
   assert.deepEqual(COLONNES_RETIREES.personnage_accessoire, ['nom', 'texte']);
-  assert.equal(aLaTable(REGLES, 'personnage_bouclier_materiau'), false, 'les règles d’aujourd’hui n’ont plus la table');
+  assert.equal(TABLES_RETIREES.personnage_bouclier_materiau, undefined, 'la table est de nouveau celle des règles');
   const lire = new DatabaseSync(REGLES, { readOnly: true });
-  const nomDe = (id) => lire.prepare('SELECT nom FROM ressource WHERE id = ?').get(id).nom;
   const [m1, m2] = lire.prepare('SELECT ressource_id FROM materiau_bouclier ORDER BY ordre LIMIT 2').all().map((x) => x.ressource_id);
   const [e1, e2] = lire.prepare("SELECT id, libelle FROM accessoire_effet WHERE propriete_id = 'attributs' AND libelle IS NOT NULL ORDER BY ordre LIMIT 2").all().map((x) => ({ ...x }));
-  const [n1, n2] = [nomDe(m1), nomDe(m2)];
   lire.close();
   const dossier = nouveau('db');
   const { chemin } = preparerBaseVivante({ regles: regles(AVANT_0060), dossier });
@@ -828,17 +828,15 @@ test('migration 0060 : une base vivante d’avant est reprise ; le bouclier gard
 
   const r = preparerBaseVivante({ regles: REGLES, dossier, instant: new Date('2026-10-17T18:00:00Z') });
   assert.equal(r.refaite, true);
-  assert.equal(aLaTable(chemin, 'personnage_bouclier_materiau'), false, 'la table n’est plus dans la base vivante');
   const db = lecture(chemin);
   try {
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
     const p1 = lireFiche(db, 'p1');
-    assert.deepEqual([p1.bouclier_classe_id, p1.bouclier_materiau_id, p1.bouclier_amelioration_id, p1.bouclier_solidite], ['targe', m1, null, null]);
-    assert.equal('bouclier_materiaux' in p1, false);
+    assert.deepEqual([p1.bouclier_classe_id, 'bouclier_materiau_id' in p1, p1.bouclier_amelioration_id, p1.bouclier_solidite], ['targe', false, null, null]);
+    assert.deepEqual(p1.bouclier_materiaux, [{ rang: 1, materiau_id: m1, quantite: 1 }, { rang: 2, materiau_id: m2, quantite: 1 }]);
     assert.deepEqual(p1.accessoires.map((a) => [a.emplacement, a.accessoire_effet_id, 'nom' in a, 'texte' in a]), [['chef', e1.id, false, false], ['collier', e2.id, false, false]]);
-    // dans l'ordre des retraits (ordreDesRetraits : par nature, le matériau avant les accessoires, puis par nom ou emplacement)
+    // dans l'ordre des retraits (ordreDesRetraits : par nature, puis par nom ou emplacement)
     assert.deepEqual(p1.notes.split('\n'), [
-      `[17/10/2026] Retrait (règles modifiées) : le matériau de bouclier « ${n2} » (×1) n’est plus dans le bouclier : un bouclier n’a plus qu’une forme et une matière (« ${n1} », son premier matériau). Adaptez la fiche.`,
       `[17/10/2026] Retrait (règles modifiées) : l’accessoire de l’emplacement Bague 1 (effet hors table « Brille la nuit ») n’est plus porté : la fiche n’a plus d’emplacement Ceinture ni Autre, et un accessoire a toujours un effet de la table des accessoires. Adaptez la fiche.`,
       `[17/10/2026] Retrait (règles modifiées) : l’accessoire de l’emplacement Ceinture (effet « ${e1.libelle} ») n’est plus porté : la fiche n’a plus d’emplacement Ceinture ni Autre, et un accessoire a toujours un effet de la table des accessoires. Adaptez la fiche.`,
       `[17/10/2026] Retrait (règles modifiées) : l’accessoire « Collier du vent » (Collier, effet « ${e2.libelle} ») reste porté avec son effet : la fiche ne garde plus le nom d’un accessoire ni son effet hors table.`
@@ -847,12 +845,53 @@ test('migration 0060 : une base vivante d’avant est reprise ; le bouclier gard
   } finally {
     db.close();
   }
-  assert.equal(valeur(r.archive, 'SELECT count(*) AS n FROM personnage_bouclier_materiau').n, 2, 'l’archive garde les matériaux');
   assert.equal(valeur(r.archive, 'SELECT count(*) AS n FROM personnage_accessoire').n, 4, 'et les accessoires d’avant');
   // une reconstruction suivante ne convertit plus rien
   const suivante = preparerBaseVivante({ regles: regles("UPDATE race SET nom = 'Humain (suite)' WHERE id = 'races/humain'"), dossier });
   assert.equal(suivante.refaite, true);
-  assert.equal(valeur(chemin, "SELECT notes FROM personnage WHERE id = 'p1'").notes.split('\n').length, 4, 'rien ajouté à la reconstruction suivante');
+  assert.equal(valeur(chemin, "SELECT notes FROM personnage WHERE id = 'p1'").notes.split('\n').length, 3, 'rien ajouté à la reconstruction suivante');
+});
+
+test('migration 0197 (R481) : une base vivante d’avant a le matériau unique en colonne ; il devient une ligne avec autant d’unités que la classe de la forme, 1 sans forme, sans rien noter ; un matériau supprimé retire sa ligne', () => {
+  assert.ok(COLONNES_RETIREES.personnage.includes('bouclier_materiau_id'));
+  const [m1, m2] = [0, 1].map((i) => valeur(REGLES, 'SELECT ressource_id AS id FROM materiau_bouclier ORDER BY ordre LIMIT 1 OFFSET ?', i).id);
+  const { id: forme, classe } = valeur(REGLES, 'SELECT id, classe FROM bouclier_classe ORDER BY classe DESC LIMIT 1');
+  const dossier = nouveau('db');
+  const { chemin } = preparerBaseVivante({ regles: regles(), dossier });
+  remplir(chemin);
+  // la base vivante ramenée à sa forme d'avant 0197 : le matériau unique en colonne, sans la table (les règles d'aujourd'hui l'exigent)
+  const ecrire = new DatabaseSync(chemin);
+  ecrire.exec(`DROP VIEW v_personnage_controle; DROP TABLE personnage_bouclier_materiau;
+    ALTER TABLE personnage ADD COLUMN bouclier_materiau_id TEXT REFERENCES materiau_bouclier(ressource_id);
+    CREATE VIEW v_personnage_controle AS SELECT id AS personnage_id, NULL AS regle, NULL AS detail FROM personnage WHERE 0;`);
+  ecrire.prepare("UPDATE personnage SET bouclier_classe_id = ?, bouclier_materiau_id = ? WHERE id = 'p1'").run(forme, m1);
+  ecrire.prepare("UPDATE personnage SET bouclier_materiau_id = ? WHERE id = 'p2'").run(m2);
+  ecrire.close();
+  const r = preparerBaseVivante({ regles: regles("UPDATE race SET nom = 'Humain (suite)' WHERE id = 'races/humain'"), dossier });
+  assert.equal(r.refaite, true);
+  const db = lecture(chemin);
+  try {
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+    // (p2 est la fiche privée d'un joueur : lue dans la table, sans session)
+    const p1 = lireFiche(db, 'p1');
+    assert.deepEqual(p1.bouclier_materiaux, [{ rang: 1, materiau_id: m1, quantite: classe }]);
+    assert.deepEqual(db.prepare("SELECT rang, materiau_id, quantite FROM personnage_bouclier_materiau WHERE personnage_id = 'p2'").all().map((l) => ({ ...l })), [{ rang: 1, materiau_id: m2, quantite: 1 }]);
+    assert.ok(!('bouclier_materiau_id' in p1));
+    assert.equal(p1.notes, null, 'rien de perdu, rien de noté');
+  } finally {
+    db.close();
+  }
+  // le matériau disparaît des règles : sa ligne part, la forme reste
+  const suppression = new DatabaseSync(chemin);
+  try {
+    const acc = retirerLesElementsDesFiches(suppression, new Map([['materiau_bouclier', [m1]]]), nouveauxRetraitsDeFiches());
+    assert.equal(suppression.prepare("SELECT count(*) AS n FROM personnage_bouclier_materiau WHERE personnage_id = 'p1'").get().n, 0);
+    assert.equal(suppression.prepare("SELECT bouclier_classe_id AS f FROM personnage WHERE id = 'p1'").get().f, forme);
+    assert.equal(suppression.prepare("SELECT count(*) AS n FROM personnage_bouclier_materiau WHERE personnage_id = 'p2'").get().n, 1);
+    assert.equal(acc.size, 1, 'une fiche notée');
+  } finally {
+    suppression.close();
+  }
 });
 
 // Une base vivante d'avant la migration 0062 (écrite par le service d'alors) : l'entraînement en texte (personnage.entrainement, R71) et l'acquis saisi

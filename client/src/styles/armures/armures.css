@@ -1,6 +1,6 @@
 /* Chargé uniquement depuis components/armures/ArmuresPage.astro (?raw) : les pages Armures et Boucliers (/ressources/armures/, /ressources/bouclier/ ;
    leur cadre commun : styles/equipement/equipement.css). Dans chacune, les tableaux de sélection (deux matériaux ; une forme, ses améliorations sous
-   elle, et une matière) puis la liste classique (les boucliers : un seul tableau replié, triable), et à côté, dans un panneau qui suit le défilement,
+   elle, et un matériau) puis la liste classique (les boucliers : un seul tableau replié, triable), et à côté, dans un panneau qui suit le défilement,
    la fiche de l'armure ou du bouclier choisi (sur un écran étroit, il passe par-dessus la page), avec la pièce et l'amélioration pour une armure. Les
    cases « Matière » dans la couleur du type (vert léger, jaune intermédiaire, rouge lourd : capture de l'onglet), le poids d'un bouclier dans la
    couleur de sa case (vert, jaune, orange, rouge : classeur original) : chaque case porte la classe de sa couleur (lib/palette-css.mjs, familles
@@ -45,7 +45,7 @@ html:not(.js) .armures :is(.js-seul-ligne, .pfiche) { display: none; }
 .armures-cote { display: grid; gap: 1rem; min-width: 0; align-content: start; }
 /* au bout de son défilement, la molette fait défiler la page (pas d'`overscroll-behavior: contain` : demande du propriétaire, 2026-10-16, test/defilement.test.mjs) */
 @media (min-width: 80rem) { html.js .armures-cote { position: sticky; top: 0.75rem; max-height: calc(100vh - 1.5rem); overflow-y: auto; } }
-/* boucliers : la forme et, directement sous elle, les améliorations (demande du propriétaire, 2026-10-16) ; la matière à côté */
+/* boucliers : la forme et, directement sous elle, les améliorations (demande du propriétaire, 2026-10-16) ; le matériau à côté */
 .armures-colonne { display: grid; gap: 1rem; align-content: start; min-width: 0; }
 /* la liste des poids (à côté, sous la fiche) ne s'affiche plus (« Pas besoin de tableau pour l'expliquer ») : le poids est dans la liste et la fiche,
    sa Force minimum en infobulle ; elle reste sans JavaScript (pas de fiche) et en mode modification (nom et Force se modifient) */
@@ -127,6 +127,8 @@ th[aria-sort]:not([aria-sort="none"]) .ptri { color: var(--pro); }
 .pmat.est-choisie > :not(.pmat__nom) { background: color-mix(in srgb, var(--pro) 16%, var(--surface)); }
 .pmat.est-choisie > .pmat__nom { box-shadow: inset 0 0 0 3px var(--pro), inset 0 0 0 5px var(--surface); }
 .pmat.est-choisie .pmat__choisir::after { content: ' ✓'; }
+/* bouclier amalgame (R481) : chaque matériau choisi dit son nombre d'unités */
+.pmat.est-choisie .pmat__choisir[data-quantite]::after { content: ' × ' attr(data-quantite); }
 
 /* Pastilles : type, matériau, poids d'un bouclier (couleur de sa case : décision R92, « Requiert N Force minimum » en infobulle), défense (AP / AM),
    résistances et faiblesses */
@@ -152,6 +154,8 @@ th[aria-sort]:not([aria-sort="none"]) .ptri { color: var(--pro); }
 .pfiche__tete h2 { margin: 0; font-size: 1.4rem; line-height: 1.2; }
 .pfiche__sous-titre { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin: 0.35rem 0 0; color: var(--muted); font-size: var(--fs-md); }
 .pfiche__forge { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; margin: 0.35rem 0 0; font-size: var(--fs-md); }
+/* un matériau d'un bouclier et son nombre d'unités, ensemble (décision R481) */
+.pfiche__materiau { display: inline-flex; gap: 0.3rem; align-items: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pfiche__niveau { padding: 0.05rem 0.6rem; border-radius: var(--radius-sm); border: 1px solid var(--pro-line); font-weight: 600; }
 .pfiche__tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 0.5rem; margin: 0.7rem 0 0; }
 /* une tuile est un bouton : son infobulle (components/Infobulles.astro) s'ouvre au survol, au clic, au toucher et au clavier */
@@ -172,6 +176,29 @@ th[aria-sort]:not([aria-sort="none"]) .ptri { color: var(--pro); }
 .pfiche__etiquette { font-weight: 700; margin-right: 0.25rem; }
 .pfiche__ou { color: var(--muted); }
 
+/* Les matériaux du bouclier choisi (décision R481), sous sa fiche : une ligne par matériau. Le premier, le principal, complète les autres jusqu'à la classe :
+   sa quantité est sans bouton ; celle des suivants se règle par − et +. Les quantités restent alignées. */
+.pcompo { display: grid; gap: 0.55rem; padding: 0.75rem 0.85rem 0.85rem; border: 1px solid var(--pro-line); border-radius: var(--radius-md); background: var(--pro-soft); }
+.pcompo__tete { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.1rem 0.75rem; }
+.pcompo__titre { margin: 0; font-size: 1.05rem; line-height: 1.2; }
+.pcompo__compte { color: var(--muted); font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+.pcompo__lignes { display: grid; gap: 0.4rem; }
+.pcompo__ligne { display: grid; grid-template-columns: minmax(0, 1fr) 7.4rem 2.4rem; gap: 0.4rem; align-items: center; }
+.pcompo :is(select, button) { font: inherit; font-size: var(--fs-md); min-height: 2.4rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); cursor: pointer; }
+.pcompo select { width: 100%; min-width: 0; padding: 0.2rem 0.5rem; text-overflow: ellipsis; }
+.pcompo :is(select, button):hover { border-color: var(--pro); }
+.pcompo :is(select, button):focus-visible { outline: 2px solid var(--pro); outline-offset: 1px; }
+.pcompo button { padding: 0; width: 2.4rem; font-weight: 700; line-height: 1; }
+.pcompo button[aria-disabled="true"] { opacity: 0.45; cursor: help; border-color: var(--border); }
+.pcompo__quantite { display: grid; grid-template-columns: 2.4rem 1fr 2.4rem; align-items: center; text-align: center; }
+.pcompo__quantite strong { grid-column: 2; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.pcompo__note { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+/* un matériau de trop choisi dans le tableau : la limite de la classe, rappelée */
+.pcompo__note[data-rappel] { color: var(--pro); font-weight: 700; }
+/* ce que seul un lecteur d'écran entend : le matériau que la limite refuse */
+.pcompo__annonce { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.pcompo__renfort { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.6rem; align-items: center; padding-top: 0.55rem; border-top: 1px solid var(--pro-line); font-size: var(--fs-md); }
+
 /* Écran étroit : une fois une armure ou un bouclier choisi, la fiche et ses tableaux passent par-dessus la page */
 @media (max-width: 79.99rem) {
   html.js .armures-vue:not(.est-ouverte) .armures-cote { display: none; }
@@ -181,14 +208,14 @@ th[aria-sort]:not([aria-sort="none"]) .ptri { color: var(--pro); }
 /* Mode modification du site de dev (src/scripts/edition/armures.mjs) : ni sélection ni fiche ; tous les tableaux visibles, les uns sous les autres */
 body.ed-mode .armures-vue { grid-template-columns: minmax(0, 1fr) !important; }
 body.ed-mode .armures-cote { display: grid !important; position: static !important; max-height: none !important; overflow: visible !important; padding: 0 !important; background: none !important; }
-body.ed-mode .armures :is(.pfiche, .pamelioration--aucune, .armures-aide) { display: none !important; }
+body.ed-mode .armures :is(.pfiche, .pcompo, .pamelioration--aucune, .armures-aide) { display: none !important; }
 body.ed-mode .armures :is(.pmat, .armure, .pamelioration, .forme, .bouclier) { cursor: default; }
 body.ed-mode .armures :is(.pmat, .armure, .pamelioration, .forme, .bouclier).est-choisie > :not(.pmat__nom) { background: none; box-shadow: none; }
 body.ed-mode .armures :is(.pmat__choisir, .armure__choisir, .pamelioration__choisir, .forme__choisir, .bouclier__choisir, .ptri) { pointer-events: none; }
 body.ed-mode .armures .armure__effet .ed-saisie { min-width: 18rem; }
 
 @media print {
-  .armures .pfiche, .armures-aide { display: none !important; }
+  .armures :is(.pfiche, .pcompo), .armures-aide { display: none !important; }
   .armures-vue { grid-template-columns: minmax(0, 1fr) !important; }
   .armures-cote { display: grid !important; position: static !important; max-height: none !important; }
   .armures-panneau { display: block !important; }

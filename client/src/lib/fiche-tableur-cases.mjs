@@ -152,6 +152,7 @@ export const ORDINATEUR = Object.freeze({
     colonnes: Object.freeze({ casque: 'AI', torse: 'AJ', 'bras-gauche': 'AK', 'bras-droit': 'AL', 'jambe-gauche': 'AM', 'jambe-droit': 'AN' }),
     lignes: Object.freeze({ ap: 22, am: 23, solidite: 24 }),
   }),
+  // bouclier : `composition`, les matériaux puis l'amélioration (« 2 Fer, 1 Mythril, 2 Bois · niv. 2 — … », décision R481)
   bouclier: Object.freeze({ nom: 'AA26', composition: 'AF26', classe: 'AK26', ap: 'AN26', am: 'AS26', solidite: 'AX26' }),
   accessoires: Object.freeze({ chef: 'AD29', collier: 'AL29', 'bracelet-1': 'AD32', 'bracelet-2': 'AL32', 'bague-1': 'AD35', 'bague-2': 'AL35' }),
   ceinture: Object.freeze(['AR29', 'AR32', 'AR35']),

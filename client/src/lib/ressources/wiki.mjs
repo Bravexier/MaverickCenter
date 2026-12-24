@@ -518,6 +518,7 @@ export const HORS_RESSOURCE = {
   personnage_maitrise_choix: `Choix de maîtrise d’armes d’une fiche, une famille par point à choisir de chaque source ; les points et les dés se calculent (partie de la fiche, R148 à R153) : ${FICHES}.`,
   personnage_arme: `Armes d’une fiche (partie de la fiche) : ${FICHES}.`,
   personnage_armure_partie: `Solidité du moment des parties de l’armure d’une fiche (partie de la fiche ; décision R95) : ${FICHES}.`,
+  personnage_bouclier_materiau: `Matériaux du bouclier d’une fiche et leur nombre d’unités, une ligne par matériau (partie de la fiche, R481) : ${FICHES}.`,
   personnage_accessoire: `Accessoires d’une fiche et leurs choix (partie de la fiche, R54, R97) : ${FICHES}.`,
   personnage_objet: `Objets du sac (inventaire) et de la ceinture (trois emplacements) d’une fiche, un lieu par ligne (partie de la fiche, R60, R89) : ${FICHES}.`,
   personnage_sort_prepare: `Le sort préparé d’une fiche, un seul (partie de la fiche, R115, R172, R182) : ${FICHES}.`,

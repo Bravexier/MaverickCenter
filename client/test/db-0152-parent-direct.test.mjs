@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { trouverRacine } from '../src/lib/donnees.mjs';
+import { vueDuControleDAvant0197 } from './aide-migration-rejouee.mjs';
 
 const racine = trouverRacine();
 const lire = (chemin) => readFileSync(join(racine, ...chemin), 'utf8');
@@ -236,7 +237,8 @@ test('structure : la base d\'avant, après les trois migrations, a la structure 
   assert.equal(schema.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'classe_annexe'").get().n, 0);
   // la vue du schéma est celle de la 0153 (le corps d'une vue se compare mot à mot : db-schema, aide-migration-rejouee), sauf la lecture des magies innées que la
   // 0162 a confiée à v_race_magie_innee (le texte d'avant est remis pour la comparaison)
-  const vueDAujourdhui = schema.prepare("SELECT sql FROM sqlite_master WHERE name = 'v_personnage_controle'").get().sql;
+  // la 0197 a réécrit les contrôles du bouclier (R481) : leur forme d'avant est remise pour la comparaison
+  const vueDAujourdhui = vueDuControleDAvant0197(schema.prepare("SELECT sql FROM sqlite_master WHERE name = 'v_personnage_controle'").get().sql);
   // la 0178 a monté le plafond de NPM dans magie.npm_plafond (B11) : le texte d'avant (table magie_npm_plafond) est remis pour la comparaison
   const vueDuSchema = vueDAujourdhui
     .replace('magie.npm_plafond : le Potentiel', 'magie_npm_plafond : le Potentiel')

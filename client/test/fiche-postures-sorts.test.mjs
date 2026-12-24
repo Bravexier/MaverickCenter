@@ -12,6 +12,7 @@ import { effetDePosture } from '../src/lib/posture-texte.mjs';
 import { bonusDeSortsEcrits } from '../src/lib/sort-bonus-texte.mjs';
 import { valeurAuNm } from '../src/lib/sort-maitrise.mjs';
 import { baseDImport, reglesDImport } from './aide-base-d-import.mjs';
+import { bouclierDUn } from './aide-bouclier.mjs';
 
 // les règles (textes et valeurs que le site de dev modifie librement) : épinglées sur leur état d'import (test/aide-base-d-import.mjs)
 const db = baseDImport();
@@ -165,7 +166,7 @@ test('Symbiose (R112) : « Utiliser » grisé à la ceinture, sauf un parchemin 
   const armure = regles.armures.find((x) => x.ap >= 2 && Number(x.solidite_uni) !== 1);
   const equipe = {
     accessoires: [{ emplacement: 'chef', accessoire_effet_id: acc.id, valeur: null, maudit: 0 }], armure_id: armure.id,
-    bouclier_classe_id: 'ecu', bouclier_materiau_id: 'ressources/armures#materiau:fer', ...ceinture(regles.ceinture.batons[0].nom),
+    ...bouclierDUn(regles, 'ecu', 'ressources/armures#materiau:fer'), ...ceinture(regles.ceinture.batons[0].nom),
   };
   const enSymbiose = symbiose(equipe);
   const sans = fiche(equipe);

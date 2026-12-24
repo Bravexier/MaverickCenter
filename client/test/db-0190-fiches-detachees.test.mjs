@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { appliquerLa0197, remettreLeBouclierDAvant0197 } from './aide-migration-rejouee.mjs';
 
 const SCHEMA = readFileSync(new URL('../../data/schema.sql', import.meta.url), 'utf8');
 const MIGRATION = readFileSync(new URL('../../data/migrations/0190-fiches-detachees.sql', import.meta.url), 'utf8');
@@ -14,6 +15,7 @@ const MIGRATION_0196 = readFileSync(new URL('../../data/migrations/0196-fiche-di
 function baseAvant() {
   const db = new DatabaseSync(':memory:');
   db.exec(SCHEMA);
+  remettreLeBouclierDAvant0197(db);
   db.exec('PRAGMA foreign_keys = OFF');
   const vues = db.prepare("SELECT name, sql FROM sqlite_master WHERE type='view' AND sql LIKE '%personnage%' ORDER BY rowid").all();
   for (const v of [...vues].reverse()) db.exec(`DROP VIEW ${v.name}`);
@@ -95,6 +97,7 @@ test('0190 : la migration reconstruit personnage sans perdre de ligne et donne l
   poser(avant, 'p-det', { nature: 'detachee', visibilite: 'privee' });
   assert.deepEqual(avant.prepare("SELECT name FROM sqlite_master WHERE type='view' ORDER BY name").all(), vuesAvant);
   assert.equal(avant.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='index' AND name = 'personnage_proprietaire'").get().n, 1);
+  appliquerLa0197(avant);
   // Mêmes colonnes dans le même ordre, mêmes déclencheurs et mêmes vues que le schéma.
   const courant = new DatabaseSync(':memory:');
   courant.exec(SCHEMA);

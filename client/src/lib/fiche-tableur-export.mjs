@@ -39,7 +39,7 @@
 import { RAISONS } from './degats-texte.mjs';
 import { ARMURE_ENTIERE, PARTIES_DE_FICHE, gainsDeLaProgression } from './fiche-format.mjs';
 import {
-  EMPLACEMENTS_ACCESSOIRES, accessoiresDesSorts, acquisChoixGardes, alignementDe, artisanatDe, bouclierDe, attaqueADeuxArmes, attributsDe, bonusDuMetier, budgetCaracteristiques,
+  EMPLACEMENTS_ACCESSOIRES, accessoiresDesSorts, acquisChoixGardes, alignementDe, artisanatDe, bouclierDe, ecritureDesMateriauxDuBouclier, attaqueADeuxArmes, attributsDe, bonusDuMetier, budgetCaracteristiques,
   caracteristiquesCompletes, caracteristiquesDe, choixEnAttente, classesDe, competencesDe, degatsDArme, donDeBase, donsAcquis, donsDeRace, durabiliteDArme,
   armureParPartie, emplacementsDeSorts, livresDe, maitriseDesSorts, maitrisesParFamille, modeHyperDe, nmDuSort, npmDesSorts, partiesDeLArmure, progressionXp, resistancesDe, sortPrepare,
   sourcesDeMaitrise, trouver, valeursDuMoment, armeDeLaLigne, actionsDeLaFiche, donsVariables,
@@ -1014,12 +1014,12 @@ const PLACES_INVENTAIRE = ORDINATEUR.inventaire.colonnes.length * ORDINATEUR.inv
 const PLACES_EVENEMENTS = DONS.evenements.length;
 
 /**
- * L'AP et l'AM du bouclier (bouclierDe) que le modèle ordinateur écrit en AN26 et AS26 : ceux du bouclier de la liste, 0 cassé (décision R108 : « Bouclier
- * à 0 : ses AP/AM cessent-ils de compter, comme une arme cassée ? Oui ») ; null sans bouclier de la liste (une forme sans matière). Calculés : l'import
- * ne les relit pas, il compare ce qu’écrit le classeur à ce calcul (lib/fiche-tableur-import.mjs). { ap, am, casse } | null.
+ * L'AP et l'AM du bouclier (bouclierDe) que le modèle ordinateur écrit en AN26 et AS26 : ceux du bouclier complet, 0 cassé (décision R108 : « Bouclier
+ * à 0 : ses AP/AM cessent-ils de compter, comme une arme cassée ? Oui ») ; null sans bouclier complet (sans matériau, ou d'autres unités que la classe de
+ * sa forme : R481). Calculés : l'import ne les relit pas et dit une autre valeur (lib/fiche-tableur-import.mjs).
  */
 export function apAmDuBouclier(bouclier) {
-  if (!bouclier?.bouclier) return null;
+  if (!bouclier?.complet) return null;
   const casse = Boolean(bouclier.solidite?.cassee);
   return { ap: casse ? 0 : bouclier.ap, am: casse ? 0 : bouclier.am, casse };
 }
@@ -1186,14 +1186,19 @@ export function cellulesDeLaFiche(regles, fiche, { date = 'JJ/MM/AAAA', zones = 
     armure = lignesDArmure(regles, f, options).join('\n');
   }
   ecrire(O.armure.bonus, armure, RELUE);
-  // le bouclier (décision R96 : une forme et une matière) : la forme en AA26, la matière et l'amélioration en AF26 (« Fer · niv. 2 — +4 AP… », comme une
-  // ligne d'armure), relues ; la classe, l'AP et l'AM que la fiche calcule (0 cassé : ils ne comptent plus, décision R108) ; la solidité du moment
-  // « N / M » en AX26, relue (comme une arme, R74)
+  // le bouclier (décision R481 : une forme et un à trois matériaux) : la forme en AA26 ; en AF26 ses matériaux et l'amélioration (« Fer · niv. 2 —
+  // +4 AP… », « 2 Fer, 1 Mythril, 2 Bois · niv. 2 — … », comme une ligne d'armure), le nom seul quand un matériau donne toute la classe ; sa classe en
+  // AK26, son AP et son AM en AN26 et AS26 (calculés), la solidité du moment « N / M » en AX26 (relue) ; d'un bouclier incomplet, ses matériaux seuls
   const bouclier = bouclierDe(regles, f);
   ecrire(O.bouclier.nom, bouclier?.forme.nom ?? f.bouclier_classe_id, RELUE);
-  if (bouclier?.matiere) {
+  if (bouclier?.materiaux.length) {
     const amelioration = trouver(regles.ameliorations ?? [], f.bouclier_amelioration_id);
-    ecrire(O.bouclier.composition, [bouclier.matiere.nom, ...(amelioration ? [texteDAmelioration(amelioration)] : [])].join(SEPARATEUR_D_ARMURE), RELUE);
+    // (un matériau absent de la liste s'écrit par son identifiant, dans l'ordre des rangs comme bouclierDe)
+    const ids = f.bouclier_materiaux.filter((l) => l?.materiau_id).sort((a, b) => entier(a.rang) - entier(b.rang)).map((l) => l.materiau_id);
+    const materiaux = bouclier.materiaux.map((m, i) => (m.id ? m : { ...m, nom: ids[i] }));
+    const unSeul = materiaux.length === 1 && materiaux[0].quantite === bouclier.forme.classe;
+    const composition = unSeul ? materiaux[0].nom : ecritureDesMateriauxDuBouclier(materiaux);
+    ecrire(O.bouclier.composition, [composition, ...(amelioration ? [texteDAmelioration(amelioration)] : [])].join(SEPARATEUR_D_ARMURE), RELUE);
   }
   if (bouclier) ecrire(O.bouclier.classe, bouclier.forme.classe);
   const defenseDuBouclier = apAmDuBouclier(bouclier);

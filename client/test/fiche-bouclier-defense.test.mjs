@@ -1,7 +1,8 @@
-// Le bouclier de la fiche (décision R96 : « Forme + matière », comme la page Boucliers, /ressources/bouclier/), la défense totale et les dégâts
+// Le bouclier de la fiche (décision R481 : une forme et ses matériaux, comme la page Boucliers, /ressources/bouclier/), la défense totale et les dégâts
 // reçus (décision R98), la liste des effets d'accessoire (décision R97) et les propositions du sac (demande du propriétaire du 2026-10-17 : « un
 // véritable autocomplete […] à partir de 2 caractères »). Le bouclier de la fiche refait le calcul de lib/armure-forge.mjs#forgerBouclier (le moteur ne
-// peut pas l'importer : deux scripts de page ne partagent jamais un module) : comparé ici sur TOUTES les formes × matières × améliorations 0 à 5.
+// peut pas l'importer : deux scripts de page ne partagent jamais un module) : comparé ici sur TOUTES les formes × matériaux × améliorations 0 à 5 ;
+// les boucliers amalgames : bouclier-amalgame.test.mjs.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -9,6 +10,7 @@ import { forgerBouclier } from '../src/lib/armure-forge.mjs';
 import { ficheVide } from '../src/lib/fiche-format.mjs';
 import * as M from '../src/lib/fiche-moteur.mjs';
 import { baseDImport, reglesDImport } from './aide-base-d-import.mjs';
+import { bouclierDUn } from './aide-bouclier.mjs';
 
 // les règles (textes et valeurs que le site de dev modifie librement) : épinglées sur leur état d'import (test/aide-base-d-import.mjs)
 const db = baseDImport();
@@ -18,14 +20,14 @@ const AMELIORATIONS = lignes("SELECT * FROM amelioration_equipement WHERE cible 
 const ameliorationDuNiveau = (n) => regles.ameliorations.find((a) => a.cible === 'bouclier' && a.niveau === n);
 const fiche = (x = {}) => ({ ...ficheVide('Essai'), race_id: 'races/humain', ...x });
 
-test('bouclierDe (R96) : AP, AM et solidité de la page Équipement (forgerBouclier) pour chaque forme, matière et amélioration ; le poids du bouclier de la liste', () => {
+test('bouclierDe (R481) : d’un seul matériau, le nom, l’AP, l’AM et la solidité de la page Boucliers (forgerBouclier) pour chaque forme, matériau et amélioration ; le poids de la liste', () => {
   let n = 0;
   for (const b of lignes('SELECT b.*, m.solidite FROM bouclier b JOIN materiau_bouclier m ON m.ressource_id = b.materiau_id')) {
     for (const niveau of [0, 1, 2, 3, 4, 5]) {
-      const f = fiche({ bouclier_classe_id: b.classe_id, bouclier_materiau_id: b.materiau_id, bouclier_amelioration_id: ameliorationDuNiveau(niveau)?.id ?? null });
-      const page = forgerBouclier(b, { solidite: b.solidite, prix_ro: null }, AMELIORATIONS, niveau);
+      const f = fiche({ ...bouclierDUn(regles, b.classe_id, b.materiau_id), bouclier_amelioration_id: ameliorationDuNiveau(niveau)?.id ?? null });
+      const page = forgerBouclier(b, { prix_ro: null }, AMELIORATIONS, niveau);
       const x = M.bouclierDe(regles, f);
-      assert.deepEqual([x.bouclier.id, x.ap, x.am, x.solidite.max], [b.id, page.ap.total, page.am.total, page.solidite.total], `${b.nom} +${niveau}`);
+      assert.deepEqual([x.complet, x.amalgame, x.nom, x.ap, x.am, x.solidite.max], [true, false, b.nom, page.ap.total, page.am.total, page.solidite.total], `${b.nom} +${niveau}`);
       assert.equal(x.poids?.id ?? null, b.poids_id, b.nom);
       n += 1;
     }
@@ -36,9 +38,9 @@ test('bouclierDe (R96) : AP, AM et solidité de la page Équipement (forgerBoucl
 test('bouclierDe : forme seule, solidité du moment bornée, Force minimum du poids (« il est nécessaire d’avoir le score de Force ou plus »)', () => {
   assert.equal(M.bouclierDe(regles, fiche()), null, 'sans forme');
   const seule = M.bouclierDe(regles, fiche({ bouclier_classe_id: 'ecu' }));
-  assert.deepEqual([seule.forme.id, seule.matiere, seule.bouclier, seule.solidite, seule.ap], ['ecu', null, null, null, 0]);
+  assert.deepEqual([seule.forme.id, seule.materiaux, seule.complet, seule.manque, seule.solidite, seule.ap], ['ecu', [], false, 4, null, 0]);
   const lourd = lignes("SELECT b.classe_id, b.materiau_id, p.force_min FROM bouclier b JOIN bouclier_poids p ON p.id = b.poids_id WHERE p.force_min >= 3 LIMIT 1")[0];
-  const f = fiche({ bouclier_classe_id: lourd.classe_id, bouclier_materiau_id: lourd.materiau_id });
+  const f = fiche(bouclierDUn(regles, lourd.classe_id, lourd.materiau_id));
   const avecForce = (base) => ({ ...f, caracteristiques: regles.caracteristiques.map((k) => ({ caracteristique_id: k.id, base: k.id === 'force' ? base : 1, croix: 0 })) });
   assert.equal(M.bouclierDe(regles, avecForce(lourd.force_min - 1)).forceManquante, true);
   assert.equal(M.bouclierDe(regles, avecForce(lourd.force_min)).forceManquante, false);
@@ -46,17 +48,26 @@ test('bouclierDe : forme seule, solidité du moment bornée, Force minimum du po
   assert.equal(M.soliditeDuBouclierAEcrire(regles, f, max), null, 'au maximum : rien d’enregistré');
   assert.equal(M.soliditeDuBouclierAEcrire(regles, f, max + 3), null);
   assert.equal(M.soliditeDuBouclierAEcrire(regles, f, -2), 0);
-  assert.equal(M.soliditeDuBouclierAEcrire(regles, fiche({ bouclier_classe_id: 'ecu' }), 1), null, 'sans matière, pas de solidité');
+  assert.equal(M.soliditeDuBouclierAEcrire(regles, fiche({ bouclier_classe_id: 'ecu' }), 1), null, 'sans matériau, pas de solidité');
+  // une composition fausse (R481) : signalée, jamais réparée en silence, sa solidité abîmée reste donc aussi
+  const fausse = fiche({ bouclier_classe_id: 'ecu', bouclier_materiaux: [{ rang: 1, materiau_id: lourd.materiau_id, quantite: 1 }], bouclier_solidite: 1 });
+  assert.equal(M.bouclierDe(regles, fausse).complet, false);
+  assert.equal(M.soliditeDuBouclierAEcrire(regles, fausse, 1), 1);
+  assert.equal(M.soliditeDuBouclierAEcrire(regles, fausse, null), null);
   const casse = M.bouclierDe(regles, { ...f, bouclier_solidite: 0 }).solidite;
   assert.deepEqual([casse.actuelle, casse.cassee], [0, true]);
 });
 
-test('bouclierApresChoix : une autre forme ou matière est neuve ; sans forme, rien ; une autre amélioration borne la solidité', () => {
-  const f = fiche({ bouclier_classe_id: 'ecu', bouclier_materiau_id: 'ressources/armures#materiau:fer', bouclier_amelioration_id: ameliorationDuNiveau(5).id, bouclier_solidite: 4 });
-  assert.equal(M.bouclierApresChoix(regles, f, 'bouclier_materiau_id', 'ressources/armures#materiau:bois').bouclier_solidite, null);
-  assert.equal(M.bouclierApresChoix(regles, f, 'bouclier_classe_id', 'targe').bouclier_solidite, null);
+test('bouclierApresChoix : une autre forme ou un autre matériau, le bouclier est neuf ; sans forme, rien ; une autre amélioration borne la solidité', () => {
+  const f = fiche({ ...bouclierDUn(regles, 'ecu', 'ressources/armures#materiau:fer'), bouclier_amelioration_id: ameliorationDuNiveau(5).id, bouclier_solidite: 4 });
+  const BOIS = 'ressources/armures#materiau:bois';
+  const enBois = M.bouclierApresChoix(regles, f, 'bouclier_materiaux', { type: 'materiau', ligne: 0, materiau_id: BOIS });
+  assert.deepEqual([enBois.bouclier_materiaux, enBois.bouclier_solidite], [[{ rang: 1, materiau_id: BOIS, quantite: 4 }], null]);
+  const targe = M.bouclierApresChoix(regles, f, 'bouclier_classe_id', 'targe');
+  assert.deepEqual([targe.bouclier_materiaux, targe.bouclier_solidite], [[{ rang: 1, materiau_id: 'ressources/armures#materiau:fer', quantite: 2 }], null], 'le matériau reste, à la classe de la nouvelle forme');
   assert.deepEqual(M.bouclierApresChoix(regles, f, 'bouclier_classe_id', ''),
-    { bouclier_classe_id: null, bouclier_materiau_id: null, bouclier_amelioration_id: null, bouclier_solidite: null });
+    { bouclier_classe_id: null, bouclier_materiaux: [], bouclier_amelioration_id: null, bouclier_solidite: null });
+  assert.deepEqual(M.bouclierApresChoix(regles, f, 'bouclier_amelioration_id', '').bouclier_materiaux, f.bouclier_materiaux, 'une amélioration ne touche pas aux matériaux');
   // Fer : solidité 3 ; +5 : +2 crans (R76), 5 ; sans amélioration : 3, la solidité 4 enregistrée devient « à son maximum »
   assert.equal(M.bouclierApresChoix(regles, f, 'bouclier_amelioration_id', '').bouclier_solidite, null);
   assert.equal(M.bouclierApresChoix(regles, f, 'bouclier_amelioration_id', ameliorationDuNiveau(4).id).bouclier_solidite, null, '+4 : 4 crans, 4 = le maximum');
@@ -81,7 +92,7 @@ test('defenseDe (R98) : base, accessoires, armure portée et son amélioration ;
     assert.equal(e.ap.total, base.ap + (element.ap ?? 0) + ameliorationElement.bonus_ap);
     assert.equal(e.element.id, element.id);
   }
-  const b = M.defenseDe(regles, { ...f, bouclier_classe_id: 'ecu', bouclier_materiau_id: 'ressources/armures#materiau:fer' });
+  const b = M.defenseDe(regles, { ...f, ...bouclierDUn(regles, 'ecu', 'ressources/armures#materiau:fer') });
   assert.equal(b.ap.total, d.ap.total, 'le bouclier ne compte qu’en parade partielle');
   assert.ok(b.bouclier.ap > 0);
   // les accessoires « Les AP de base augmentent de 5 »
@@ -115,7 +126,7 @@ test('degatsRecus (R98) : la formule du guide (« Les dégâts ») — armure, d
   const am = M.defenseDe(regles, feu).am.total;
   assert.equal(M.degatsRecus(regles, feu, { entrants: 41, type: 'magies/magie-du-feu' }).recus, Math.floor(Math.max(0, 41 - am) * mult));
   // le bouclier : seulement en parade partielle au bouclier
-  const b = fiche({ bouclier_classe_id: 'ecu', bouclier_materiau_id: 'ressources/armures#materiau:fer' });
+  const b = fiche(bouclierDUn(regles, 'ecu', 'ressources/armures#materiau:fer'));
   const sans = M.degatsRecus(regles, b, { entrants: 30, type: 'taille', reduits: true }).recus;
   const parade = M.degatsRecus(regles, b, { entrants: 30, type: 'taille', reduits: true, parade: true }).recus;
   assert.equal(sans - parade, Math.floor(30 / 2) - Math.floor(Math.max(0, 30 - M.bouclierDe(regles, b).ap) / 2));
@@ -164,7 +175,7 @@ test('degatsRecus (R98, R155) : grande résistance ÷ 3 exactement, puis arrondi
 });
 
 test('R108 : un bouclier cassé (solidité 0) ne compte plus, même en parade partielle au bouclier ; réparé, il compte de nouveau', () => {
-  const b = fiche({ bouclier_classe_id: 'ecu', bouclier_materiau_id: 'ressources/armures#materiau:fer' });
+  const b = fiche(bouclierDUn(regles, 'ecu', 'ressources/armures#materiau:fer'));
   const casse = { ...b, bouclier_solidite: 0 };
   assert.equal(M.bouclierDe(regles, casse).solidite.cassee, true);
   const d = M.defenseDe(regles, casse);
@@ -197,8 +208,7 @@ test('R108, la page (src/scripts/fiche.mjs, lue comme un texte) : les tuiles AP 
   assert.match(corps, /ses AP et AM ne comptent plus, même en parade partielle \(décision R108\)/);
   assert.match(corps, /Réparé : \$\{b\.ap\} AP/);
   assert.match(corps, /Réparé : \$\{b\.am\} AM/);
-  assert.match(corps, /\.\.\.\(casse \? \[\] : \['Comptés en parade partielle/);
-  assert.match(corps, /infobulle\(tuileAm\.li, casse \? .* : 'Comptés en parade partielle'\);/);
+  assert.equal(corps.match(/\.\.\.\(casse \? \[\] : \['Comptés en parade partielle/g)?.length, 2, 'l’AP et l’AM');
   // grisées comme les autres valeurs cassées de la page (la pastille d'une arme : .objet__des[data-cassee])
   const css = readFileSync(new URL('../src/styles/fiche/fiche.css', import.meta.url), 'utf8');
   const regle = (selecteur) => new RegExp(`${selecteur.replace(/[.[\]]/g, '\\$&')} \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
@@ -207,7 +217,7 @@ test('R108, la page (src/scripts/fiche.mjs, lue comme un texte) : les tuiles AP 
     assert.match(regle(s), /color: var\(--muted\)/, s);
   }
   // le moteur garde les valeurs du bouclier entier (l'infobulle « Réparé : … ») et dit qu'il est cassé ; la défense ne le compte plus
-  const casse = fiche({ bouclier_classe_id: 'ecu', bouclier_materiau_id: 'ressources/armures#materiau:fer', bouclier_solidite: 0 });
+  const casse = fiche({ ...bouclierDUn(regles, 'ecu', 'ressources/armures#materiau:fer'), bouclier_solidite: 0 });
   const b = M.bouclierDe(regles, casse);
   assert.deepEqual([b.solidite.cassee, b.ap > 0], [true, true]);
   assert.equal(M.degatsRecus(regles, casse, { entrants: 30, type: 'taille', reduits: true, parade: true }).armure,

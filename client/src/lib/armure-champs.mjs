@@ -174,7 +174,7 @@ export function analyserAmeliorationDeProtection(cible, coutBrut, effetBrut) {
 /**
  * Les cases d'une amélioration de bouclier, chacune modifiable sur le site de dev (demande du propriétaire, 2026-10-17 : « Le +1matériaux devrai être
  * dans le cout (une 2e collonne cout matériaux boolean) Les effet séparés en deux autres colones aussi, Valeur d'AP supplémentaire, et Solidité + 1 ou
- * non ») : le coût en RO, le coût en matériaux (oui : 1 matériau de la matière du bouclier, décision R76 ; non : NULL), l'AP supplémentaire, le cran de
+ * non ») : le coût en RO, le coût en matériaux (oui : 1 unité du matériau majoritaire du bouclier, décisions R76 et R481 ; non : NULL), l'AP supplémentaire, le cran de
  * solidité (oui : 1 ; non : NULL). Le coût et l'effet écrits (`cout_brut`, `effet_brut`) en sont refaits (textesDeLAmeliorationDeBouclier), jamais
  * saisis. Les améliorations d'arme et d'armure gardent leur coût et leur effet écrits comme cases.
  */

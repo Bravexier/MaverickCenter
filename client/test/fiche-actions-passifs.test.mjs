@@ -9,6 +9,7 @@ import { ficheVide } from '../src/lib/fiche-format.mjs';
 import * as M from '../src/lib/fiche-moteur.mjs';
 import { poserUneArmeElementaire, reglesAvecArmesElementaires } from './aide-armes-elementaires.mjs';
 import { baseDImport, reglesDImport } from './aide-base-d-import.mjs';
+import { bouclierDUn } from './aide-bouclier.mjs';
 
 // les règles (textes et valeurs que le site de dev modifie librement) : épinglées sur leur état d'import (test/aide-base-d-import.mjs)
 // les 42 armes élémentaires (R401) ne sont pas dans l'état d'import : trois armes d'essai, leurs capacités écrites ici (nom, mode, limite d'usage) ;
@@ -280,7 +281,7 @@ test('passifs d’équipement (« Oui, dans ce lot D ») : l’effet secondaire 
   const f = fiche({
     accessoires: [], armure_elementaire_id: null, armure_id: base.id, armure_amelioration_id: niveau('armure', 2).id,
     armes: [{ rang: 1, arme_id: arme.id, materiau_id: argent.id, amelioration_id: niveau('arme', 3).id }, { rang: 2, arme_elementaire_id: AE('masse:feu'), amelioration_id: niveau('arme', 1).id }],
-    bouclier_classe_id: regles.boucliers[0].id, bouclier_materiau_id: 'ressources/armures#materiau:fer', bouclier_amelioration_id: niveau('bouclier', 4).id,
+    ...bouclierDUn(regles, regles.boucliers[0].id, 'ressources/armures#materiau:fer'), bouclier_amelioration_id: niveau('bouclier', 4).id,
   });
   const p = M.passifsDeLaFiche(regles, f).equipement.filter((x) => ['materiau', 'amelioration'].includes(x.origine));
   const bouclier = M.bouclierDe(regles, f).nom;

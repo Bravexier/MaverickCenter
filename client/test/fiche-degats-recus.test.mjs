@@ -10,6 +10,7 @@ import * as M from '../src/lib/fiche-moteur.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { reglesDImport } from './aide-base-d-import.mjs';
+import { bouclierDUn } from './aide-bouclier.mjs';
 
 const db = ouvrirBase({ sansExemples: false });
 const regles = JSON.parse(JSON.stringify(chargerReglesDeFiche(db))); // tel que la page le reçoit
@@ -118,7 +119,7 @@ test('R171 : un type physique sans élément et « Magique » + élément donnen
     humain: fiche(),
     feu: fiche({ magie_innee_id: FEU, armure_id: resiste.id, armure_parties: [{ emplacement_id: 'bras-droit', solidite: 0 }] }),
     faible: fiche({ magie_innee_id: GLACE, magie_acquise_id: 'magies/magie-de-la-terre', armure_id: faible.id }),
-    fenrir: fiche({ race_id: 'races/fenrir', ethnie_id: 'races/fenrir#ethnie:fenrir-de-glace', magie_innee_id: GLACE, bouclier_classe_id: 'ecu', bouclier_materiau_id: 'ressources/armures#materiau:fer' }),
+    fenrir: fiche({ race_id: 'races/fenrir', ethnie_id: 'races/fenrir#ethnie:fenrir-de-glace', magie_innee_id: GLACE, ...bouclierDUn(regles, 'ecu', 'ressources/armures#materiau:fer') }),
     symbiose: fiche({ magie_innee_id: FEU, magie_acquise_id: GLACE, posture_id: POSTURE('symbiose'), symbiose_magie_id: GLACE }),
     defensif: fiche({ magie_innee_id: FEU, posture_id: POSTURE('defensif'), xp: xpDuNiveau(regles, 9), armure_elementaire_id: element.id }),
   };

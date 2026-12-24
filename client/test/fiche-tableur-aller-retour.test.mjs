@@ -240,8 +240,9 @@ function ficheRiche() {
     armure_elementaire_id: trouve('armures_elementaires', (a) => a.magie_id === 'magies/magie-du-feu' && a.categorie === 'Intermédiaire', 'armure élémentaire du Feu, intermédiaire').id,
     armure_amelioration_elementaire_id: trouve('ameliorations', (a) => a.cible === 'armure_elementaire' && a.niveau === 1, 'armure élémentaire 1').id,
     armure_parties: [{ emplacement_id: 'torse', solidite: 0 }, { emplacement_id: 'jambe-droit', solidite: 2 }],
-    // le bouclier (décision R96) : une forme, une matière, son amélioration, la solidité du moment
-    bouclier_classe_id: regles.boucliers[0].id, bouclier_materiau_id: 'ressources/armures#materiau:fer',
+    // le bouclier (décision R481) : une forme, ses matériaux, son amélioration, la solidité du moment
+    bouclier_classe_id: regles.boucliers[0].id,
+    bouclier_materiaux: [{ rang: 1, materiau_id: 'ressources/armures#materiau:fer', quantite: regles.boucliers[0].classe }],
     bouclier_amelioration_id: trouve('ameliorations', (a) => a.cible === 'bouclier' && a.niveau === 4, 'bouclier 4').id, bouclier_solidite: 2,
     // six emplacements, un effet de la table chacun (décision R97)
     accessoires: [
@@ -890,6 +891,19 @@ test('bouclier cassé (décision R108) : 0 AP et 0 AM écrits, sa solidité « 0
   const r = await verifier(f, 'bouclier cassé');
   assert.equal(r.fiche.bouclier_solidite, 0);
   assert.deepEqual([r.cellules[ORDINATEUR.bouclier.ap], r.cellules[ORDINATEUR.bouclier.am]], [0, 0]);
+});
+
+test('bouclier amalgame (décision R481) : composition, ordre, amélioration et solidité du moment reviennent, point fixe', async () => {
+  const pavois = regles.boucliers.find((b) => b.classe >= 3);
+  const m = (nom, quantite) => ({ materiau_id: `ressources/armures#materiau:${nom}`, quantite });
+  const materiaux = [m('bois', pavois.classe - 2), m('mythril', 1), m('fer', 1)].map((x, i) => ({ rang: i + 1, ...x }));
+  const f = { ...ficheRiche(), bouclier_classe_id: pavois.id, bouclier_materiaux: materiaux, bouclier_solidite: 1 };
+  const r = await verifier(f, 'bouclier amalgame');
+  assert.deepEqual(r.fiche.bouclier_materiaux, materiaux);
+  assert.equal(r.fiche.bouclier_solidite, 1);
+  const b = M.bouclierDe(regles, f);
+  assert.ok(r.cellules[ORDINATEUR.bouclier.composition].startsWith(`${M.ecritureDesMateriauxDuBouclier(b.materiaux)} · `));
+  assert.deepEqual([r.cellules[ORDINATEUR.bouclier.ap], r.cellules[ORDINATEUR.bouclier.am]], [b.ap, b.am]);
 });
 
 test('santé du moment négative (décision R171 : « Peut devenir négative ») : « -13 / M » écrite, relue telle quelle, point fixe', async () => {
