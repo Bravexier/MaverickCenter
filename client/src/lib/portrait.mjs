@@ -157,6 +157,16 @@ export function empreinte(texte) {
   return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
 }
 
+/** Les tailles du logo dans les classeurs d'origine du propriétaire : des PNG bien plus grands que celui du modèle du site (320 px de haut). */
+const TAILLES_DU_LOGO_D_ORIGINE = [[3021, 3038], [2486, 2500]];
+
+/** Le logo d'un classeur d'origine (R480), reconnu à son format et à sa taille exacte : l'import n'en fait pas un portrait. */
+export function estLeLogoDOrigine(octets) {
+  if (octets?.[0] !== 0x89) return false; // un PNG
+  const d = dimensionsDesOctets(octets);
+  return TAILLES_DU_LOGO_D_ORIGINE.some(([largeur, hauteur]) => d?.largeur === largeur && d.hauteur === hauteur);
+}
+
 /** L'extension du fichier d'un portrait (« webp », « jpg », « png ») d'après son format ; null si ce n'en est pas un. */
 export const extensionDuPortrait = (donnees) => EXTENSIONS[FORMAT.exec(String(donnees ?? ''))?.[1]] ?? null;
 

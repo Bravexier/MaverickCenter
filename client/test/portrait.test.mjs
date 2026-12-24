@@ -9,7 +9,7 @@ import { chargerMonstres } from '../src/lib/bestiaire-db.mjs';
 import { htmlDeCarteMonstre, htmlDuPortrait } from '../src/lib/bestiaire-rendu.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import {
-  bornerCadrage, CADRAGE_PAR_DEFAUT, cadrageDe, carreDuCadrage, dimensionsDesOctets, dimensionsDuPortrait, empreinte, estUnPortrait, extensionDuPortrait,
+  bornerCadrage, CADRAGE_PAR_DEFAUT, cadrageDe, carreDuCadrage, dimensionsDesOctets, dimensionsDuPortrait, empreinte, estLeLogoDOrigine, estUnPortrait, extensionDuPortrait,
   fichierDuPortrait, kiloOctetsDuPortrait, LONGUEUR_MAX_PORTRAIT, octetsDuPortrait, PORTRAIT_MAX, resumeDuPortrait, styleDuCadrage,
 } from '../src/lib/portrait.mjs';
 import { cheminsDesPortraits, reponseDuPortrait, TYPES_DE_PORTRAIT } from '../src/lib/portraits-publies.mjs';
@@ -51,6 +51,21 @@ test('dimensions : WebP simple avec ou sans perte (VP8, VP8L), JPEG progressif, 
   assert.deepEqual(dimensionsDesOctets(jpeg), { largeur: 200, hauteur: 300 });
   assert.equal(dimensionsDesOctets(Uint8Array.from([0xff, 0xd8, 0x00, ...new Array(40).fill(0)])), null, 'segment sans marque');
   assert.deepEqual([...octetsDuPortrait(IMAGES.png, 8)].slice(0, 8), [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 'seuls les premiers octets sont décodés');
+});
+
+test('R480 : le logo d’un classeur d’origine se reconnaît à son format et à sa taille exacte', () => {
+  const pngDe = (largeur, hauteur, signature = '\x89PNG\r\n\x1a\n') => {
+    const o = Buffer.alloc(33);
+    o.write(`${signature}\0\0\0\rIHDR`, 'latin1');
+    o.writeUInt32BE(largeur, 16);
+    o.writeUInt32BE(hauteur, 20);
+    return new Uint8Array(o);
+  };
+  assert.deepEqual(dimensionsDesOctets(pngDe(3021, 3038)), { largeur: 3021, hauteur: 3038 });
+  for (const taille of [[3021, 3038], [2486, 2500]]) assert.equal(estLeLogoDOrigine(pngDe(...taille)), true, String(taille));
+  for (const taille of [[3038, 3021], [3021, 3037], [772, 777]]) assert.equal(estLeLogoDOrigine(pngDe(...taille)), false, String(taille));
+  assert.equal(estLeLogoDOrigine(pngDe(3021, 3038, 'GIF89a\0\0')), false, 'pas un PNG');
+  for (const rien of [null, undefined, new Uint8Array(), new Uint8Array([0x89])]) assert.equal(estLeLogoDOrigine(rien), false);
 });
 
 test('cadrage : centré sans zoom par défaut ; zoom de 1 à 4 ; le carré reste dans l’image', () => {
