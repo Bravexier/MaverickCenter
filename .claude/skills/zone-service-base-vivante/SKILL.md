@@ -18,7 +18,7 @@ Le service, l'API et l'accès : skill `zone-service`. Tables de la section 13 : 
 
 ## Reconstruction
 - La base vivante n'est refaite que si `serveur/empreintes.mjs#empreinteLogique` change (SQL de tout `sqlite_master`, tables de fiches comprises ; `user_version` ; lignes de toutes les tables hors `TABLES_VIVANTES`) ou si `VERSION_DE_LA_RECONSTRUCTION` (`base-vivante.mjs`) change. Dans le doute (empreinte absente, calcul en échec), elle est refaite.
-- **Tout changement de la logique de `preparerBaseVivante` (CONVERSIONS, LIGNES_ECARTEES, COLONNES_CONVERTIES, retraits R42, armures R165) augmente `VERSION_DE_LA_RECONSTRUCTION`** : sinon il attend la livraison suivante des règles. Il vaut 2 (R424/M2).
+- **Tout changement de la logique de `preparerBaseVivante` (CONVERSIONS, LIGNES_ECARTEES, COLONNES_CONVERTIES, retraits R42, armures R165) augmente `VERSION_DE_LA_RECONSTRUCTION`** : sinon il attend la livraison suivante des règles. Il vaut 3 (0196, R475).
 - `preparerBaseVivante` note dans `migration_recue` les migrations reçues (`reconstruction` ou `sur_place` : skill `base-sqlite`), sans arrêter la reconstruction si la note échoue ; `migration_recue` n'entre pas dans le compte de l'archivage. Sur le site de dev, `vivante.json` garde `tables_regles`.
 - Archive : `vivante-<horodatage>-v<version>.db` (`-inconnue` si la version manque) ; les anciens noms sont purgés avec les nouveaux.
 

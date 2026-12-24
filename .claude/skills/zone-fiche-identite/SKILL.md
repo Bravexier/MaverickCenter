@@ -20,10 +20,11 @@ Page et moteur : skill `zone-fiche`. Tables : skill `zone-fiches-base`. Images d
 - En bas de l'onglet (`#etape-biographie`) : `scripts/fiche-biographie.mjs`. `lib/biographie.mjs` est le seul format (Markdown restreint, limites), pour la page et le service ; `lib/biographie-arbre.mjs` lit la zone de saisie et le collage. `biographie-arbre` n'est importé que par `fiche-biographie`, lui-même importé seulement par `scripts/fiche.mjs` (skill `site-version-portable`).
 - Aucun texte de fiche ne passe par `innerHTML` ; le collage est lu dans un document inerte ; rien n'entre par glisser-déposer.
 - La page n'envoie `biographie` que si elle a changé. La saisie n'est jamais écrasée par une réponse (refus, frappe pendant l'envoi, rechargement après `409`).
-- Une image demande « artiste ou IA » (R446) et se dépose à l'enregistrement, avant le texte (fiche neuve : la fiche, les images, la biographie). Une image déjà enregistrée n'est jamais redéposée : elle reviendrait après sa suppression dans la galerie.
+- Une image demande « artiste ou IA » (R446) et se dépose à l'enregistrement, avant le texte (fiche neuve : la fiche, les images, la biographie). Une image en base n'est jamais redéposée.
+- Une image revenue dans la saisie (Ctrl+Z, « Recharger la fiche ») se redépose avec `remise` si la page l'a encore : `410` si la galerie l'a supprimée, elle ne revient jamais d'elle-même (R449) ; la choisir de nouveau, si. Sur un `410`, ou si la page ne l'a plus, elle est retirée avec un avis dans `#bio-avis` : jamais de perte silencieuse.
 - Service (`serveur/fiches-biographie.mjs`, `fiches.mjs#deposerImageDeBiographie`) : le dépôt exige un tag sur une image neuve pour la fiche et ne réécrit jamais un tag écrit (R446).
 - La jauge « Page remplie » mesure un gabarit caché à polices et dimensions fixes (A4, marges de 2 cm, 11 pt) : même valeur sur tout écran. Une page tient environ 3 900 à 4 500 caractères : la jauge arrête bien avant les 6 000 de la base. Au-delà de 100 %, la biographie n'est pas envoyée, le reste de la fiche s'enregistre.
-- La fiche floute jusqu'au clic les images de biographie que la galerie floute (R452), pas le portrait.
+- La fiche floute jusqu'au clic les images de biographie que la galerie floute (R452), pas le portrait. Elle le demande à `GET /api/personnages/<id>/biographie/` (`{ floutees }`, droits de lecture de la fiche), jamais à la liste de la galerie, qui tait les images retirées ; sans réponse, elles restent voilées.
 - Hors du classeur : un import en mise à jour ne l'efface pas.
 
 ## Tests
