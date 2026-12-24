@@ -1,4 +1,4 @@
-// La fiche /fiche/ en bandeau et quatre onglets (refonte visuelle du 2026-12-05, maquette validée par le propriétaire ; aucun calcul, aucune règle ni aucun
+// La fiche /fiche/ en bandeau et cinq onglets (refonte visuelle du 2026-12-05, maquette validée par le propriétaire ; aucun calcul, aucune règle ni aucun
 // format enregistré ne change) : « En jeu », « Équipement », « Identité », « Progression ». Ce que la refonte ajoute : la pastille « N choix » de l'onglet
 // « Progression » (le nombre de choix en attente, `choixEnAttente`, remplace le tiroir « Choix à faire » fixé en bas de l'écran), les onglets et leurs panneaux,
 // les identifiants que le script lit, conservés. Source de la page et du script (aucun site construit, aucune base : le test tourne partout) ; le rendu construit
@@ -44,10 +44,10 @@ test('le tiroir « Choix à faire » du bas de l’écran n’existe plus : ni b
   assert.ok(page.indexOf('id="choix-tete"') > page.indexOf('id="zone-progression"'), 'dans l’onglet « Progression »');
 });
 
-test('quatre onglets (components/Onglets.astro), chacun vers son panneau ; les sous-onglets d’« En jeu » (R173 : actions puis passifs)', () => {
+test('cinq onglets, « Notes » en dernier (R474) (components/Onglets.astro), chacun vers son panneau ; les sous-onglets d’« En jeu » (R173 : actions puis passifs)', () => {
   const groupe = (nom) => page.match(new RegExp(`<nav class="[^"]*" data-onglets="${nom}"[^>]*>([^]*?)</nav>`))?.[1] ?? '';
   const liens = (html) => [...html.matchAll(/<a class="onglet[^"]*" id="onglet-([a-z]+)" href="#([a-z-]+)">([^<]*)/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(liens(groupe('Parties de la fiche')), [['identite', 'zone-identite'], ['jeu', 'zone-jeu'], ['equipement', 'zone-equipement'], ['progression', 'zone-progression']]);
+  assert.deepEqual(liens(groupe('Parties de la fiche')), [['identite', 'zone-identite'], ['jeu', 'zone-jeu'], ['equipement', 'zone-equipement'], ['progression', 'zone-progression'], ['notes', 'zone-notes']]);
   assert.deepEqual(liens(groupe('Armes, sorts, actions et passifs')), [['armes', 'etape-armes'], ['sorts', 'etape-sorts'], ['actions', 'etape-actions'], ['passifs', 'etape-passifs']]);
   for (const html of [groupe('Parties de la fiche'), groupe('Armes, sorts, actions et passifs')]) {
     assert.equal([...html.matchAll(/class="onglet is-active"/g)].length, 1, 'un seul onglet ouvert au départ');
@@ -76,6 +76,7 @@ test('chaque bloc est dans son onglet, avec ses identifiants (le script les lit,
     equipement: ['etape-armure', 'armures', 'etape-bouclier', 'bouclier', 'etape-resistances', 'resistances', 'etape-accessoires', 'accessoires', 'etape-bourse', 'etape-inventaire', 'inventaire', 'etape-preparer', 'sorts', 'budget-sorts', 'budget-nm', 'nm-mj'],
     identite: ['etape-portrait', 'portrait', 'alignement-resultat', 'etape-identite', 'metiers', 'dieux', 'etape-race', 'choix-race', 'choix-magie-innee', 'choix-classe-1', 'bi-classe'],
     progression: ['etape-progression', 'xp', 'gains-sante', 'etape-controles', 'controles', 'controles-compte', 'etape-choix', 'maitrises', 'dons', 'etape-entrainement', 'entrainement', 'etape-jeu'],
+    notes: ['etape-notes'],
   };
   for (const [onglet, liste] of Object.entries(attendus)) {
     const html = panneau(onglet);
@@ -89,6 +90,30 @@ test('chaque bloc est dans son onglet, avec ses identifiants (le script les lit,
   // un identifiant, un seul : la page ne dédouble aucun id lu par le script
   const tous = [...page.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(tous.filter((id, i) => tous.indexOf(id) !== i), [], 'aucun identifiant en double');
+});
+
+test('R474 : les notes ont leur onglet, les événements restent dans « Progression » ; le lien de la bannière des retraits mène aux notes', () => {
+  const place = (champ) => [...page.matchAll(new RegExp(`data-champ="${champ}"`, 'g'))].map((m) => page.slice(0, m.index).match(/id="zone-([a-z]+)"(?![^]*id="zone-)/)[1]);
+  assert.deepEqual(place('notes'), ['notes']);
+  assert.deepEqual(place('evenements'), ['progression']);
+  const cible = source('construireRetraits').match(/href: '#([a-z-]+)'/)[1];
+  assert.ok(page.indexOf(`id="${cible}"`) > page.indexOf('id="zone-notes"'), `#${cible} est dans l’onglet « Notes »`);
+});
+
+test('R474 : le cadre des notes grandit avec le texte (le calque reçoit ce que montre la case)', () => {
+  const contexte = {};
+  vm.runInNewContext(`${source('poser')}\nglobalThis.f = poser;`, contexte);
+  const cadre = { dataset: {} };
+  const champ = { type: 'textarea', value: '', closest: (s) => (s === '.champ-extensible' ? cadre : null) };
+  contexte.f(champ, 'une ligne\nune autre');
+  assert.deepEqual([champ.value, cadre.dataset.texte], ['une ligne\nune autre', 'une ligne\nune autre']);
+  champ.value = 'saisi';   // la frappe a déjà changé la case : le calque suit quand même
+  contexte.f(champ, 'saisi');
+  assert.equal(cadre.dataset.texte, 'saisi');
+  contexte.f(champ, null);
+  assert.equal(cadre.dataset.texte, '');
+  assert.match(page, /<div class="champ-extensible"><textarea data-champ="notes"/);
+  assert.match(css, /\.champ-extensible::after \{ content: attr\(data-texte\) ' '; visibility: hidden; \}/);
 });
 
 test('le script lit seulement des identifiants que la page pose (ou qu’il crée lui-même) : aucun bloc déplacé n’a perdu son id', () => {

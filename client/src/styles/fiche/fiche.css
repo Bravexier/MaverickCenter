@@ -1,6 +1,6 @@
 /* Chargé uniquement depuis pages/fiche/index.astro (?raw) : la fiche de personnage (création et modification d'un prétiré).
-   Refonte visuelle du 2026-12-05 : un bandeau toujours visible (identité en résumé, attributs, 2ᵉ ligne des attributs et dégâts reçus) puis quatre onglets
-   (En jeu, Équipement, Identité, Progression ; components/Onglets.astro) à la place des quatre zones empilées, chacun teinté de sa couleur (--etape : une
+   Refonte visuelle du 2026-12-05 : un bandeau toujours visible (identité en résumé, attributs, 2ᵉ ligne des attributs et dégâts reçus) puis cinq onglets
+   (Identité, Détails, Équipement, Progression, Notes ; components/Onglets.astro) à la place des quatre zones empilées, chacun teinté de sa couleur (--etape : une
    partie du guide, la classe de sa partie `.couleur-partie-…` posée sur le panneau, lib/palette-css.mjs#classeDePartie) ; dans un panneau, des blocs dont le
    cadre prend la couleur de la magie innée, en dégradé vers l'acquise (demande du propriétaire) ; races, magies et classes en PASTILLES comme sur /races/,
    /magies/ et /classes/ (pilule bordée et teintée de la couleur, point de couleur, nom en gras), la choisie pleine, celles que les règles ferment grisées et
@@ -233,7 +233,7 @@ html.js .fiche-panneau:not(.is-active), html.js .jeu-panneau:not(.is-active) { d
 .attributs-ligne2 .defense { margin: 0; gap: 0.3rem; }
 .attributs-ligne2 .defense__degats { padding-top: 0.3rem; }
 
-/* les onglets des quatre parties (components/Onglets.astro) */
+/* les onglets des cinq parties (components/Onglets.astro) */
 .fiche-onglets { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0 0.3rem; border-bottom: 2px solid var(--border); }
 .fiche-onglets .onglet {
   display: inline-flex;
@@ -268,7 +268,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
   #etape-preparer { grid-column: 1 / -1; }
   /* Identité : portrait et alignement | nom, surnom, lieu, métier, dieu | race, magies, classes */
   .zone-identite { grid-template-columns: minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1.5fr); }
-  /* Progression : progression, contrôle | choix, maîtrises | entraînement, notes */
+  /* Progression : progression, contrôle | choix, maîtrises | entraînement, événements */
   .zone-progression { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr) minmax(0, 1fr); }
 }
 /* le cadre à sous-onglets d'En jeu : la barre tient la place du titre d'un bloc (même dégradé des magies) */
@@ -386,7 +386,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .fiche-message a { margin-left: 0.35rem; }
 
 /* ----------------------------------------------------------------- onglet Progression : trois colonnes de cadres (progression et contrôle ; choix et
-   maîtrises d'armes ; entraînement, notes et événements) */
+   maîtrises d'armes ; entraînement et événements) */
 .parametres__pile { display: grid; gap: 0.6rem; align-content: start; }
 .bourse { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* les maîtrises d'armes dans le cadre « Choix » (demande du propriétaire du 2026-10-23) : en bas du cadre, sous les deux piles */
@@ -514,6 +514,24 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .fiche-champ--large { grid-column: 1 / -1; }
 .fiche-champ--ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .fiche-champ textarea { min-height: 4.5rem; resize: vertical; }
+/* un texte qui grandit avec ce qu'on écrit (les notes, R474) : un calque invisible porte le même texte (`data-texte`, scripts/fiche.mjs#poser) et donne sa
+   hauteur à la case ; il la garde juste même dans un onglet fermé, où une mesure par le script vaudrait 0 */
+.champ-extensible { display: grid; }
+.champ-extensible > textarea, .champ-extensible::after {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  min-height: min(60vh, 32rem);
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  font: inherit;
+  font-size: var(--fs-md);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fiche .champ-extensible > textarea { padding: 0.6rem 0.75rem; overflow: hidden; resize: none; }
+.champ-extensible::after { content: attr(data-texte) ' '; visibility: hidden; }
 .fiche-coche { display: flex; align-items: center; gap: 0.4rem; font-size: var(--fs-md); }
 .fiche input[type='number'] { max-width: 6.5rem; }
 .fiche input[aria-invalid='true'], .fiche select[aria-invalid='true'] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }

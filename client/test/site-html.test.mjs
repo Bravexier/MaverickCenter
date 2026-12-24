@@ -1103,7 +1103,7 @@ test('couleurs des parties du guide : jamais en style sur une page construite, t
   const ouvertures = [['regles/index.html', ongletsDuPlan[0]], ...ongletsDuPlan.map((o) => [`regles/${o.id}/index.html`, o])]
     .filter(([, o]) => PAGES_DE_LA_CREATION.pages.includes(o.ouverture)).map(([rel]) => [rel, ['creer']]);
   const attendues = { 'index.html': ['decouvrir', 'creer'],
-    'fiche/index.html': ['creer', 'jouer', 'decouvrir', 'progresser'], 'decouvrir/index.html': ['decouvrir'], 'decouvrir/l-univers/index.html': ['decouvrir'],
+    'fiche/index.html': ['creer', 'jouer', 'decouvrir', 'progresser', 'plus-loin'], 'decouvrir/index.html': ['decouvrir'], 'decouvrir/l-univers/index.html': ['decouvrir'],
     ...Object.fromEntries(creation), ...Object.fromEntries(ouvertures) };
   for (const [rel, parties] of Object.entries(attendues)) {
     assert.deepEqual([...(parPage.get(rel) ?? [])].sort(), [...new Set(parties)].map((p) => `couleur-partie-${p}`).sort(), rel);

@@ -15,17 +15,17 @@ import { classeDAlignement, classeDePartie, cssDesFamilles, cssDesSecondsRangs, 
 // 2026-12-05 (maquette validée par le propriétaire ; aucun calcul, aucune règle ni aucun format enregistré ne change) : un bandeau toujours visible
 // (le portrait cerclé avec le médaillon du niveau, le nom, le surnom, le lieu et le métier, les pastilles de race, d'ethnie, de magie, de classe et
 // d'alignement ; à droite les attributs — santé, barrière, chakra, 4ᵉ barre, corruption — et, sur la 2ᵉ ligne (demande du propriétaire, 2026-10-29), AP, AM,
-// initiative, vitesse, nage puis les dégâts reçus (R98, R171)), et quatre onglets à la place des anciennes zones I à IV empilées, dans l'ordre
-// « Identité » (ouvert au départ), « Détails », « Équipement », « Progression » (R350, qui renomme « En jeu » en « Détails ») ; « Détails » (id `jeu`)
+// initiative, vitesse, nage puis les dégâts reçus (R98, R171)), et cinq onglets à la place des anciennes zones I à IV empilées, dans l'ordre
+// « Identité » (ouvert au départ), « Détails », « Équipement », « Progression » (R350, qui renomme « En jeu » en « Détails »), « Notes » (R474) ; « Détails » (id `jeu`)
 // (caractéristiques et compétences ; un cadre à sous-onglets Armes, Sorts, Actions puis Passifs (R173) avec la ceinture dessous ; postures et Mode
 // Hyper), « Équipement » (armure, bouclier, résistances et faiblesses ; accessoires et bourse ; sac), « Identité » (portrait et alignement ; nom, surnom, lieu
 // d'origine, métier, dieu ; race, ethnie, magies, classes) et « Progression » (XP, gains de niveau, contrôle des règles ; choix, dont les maîtrises d'armes
-// (demande du propriétaire du 2026-10-23) ; entraînement (R104, demande du 2026-10-29), notes et événements). Le tiroir « Choix à faire » en bas d'écran est
+// (demande du propriétaire du 2026-10-23) ; entraînement (R104, demande du 2026-10-29), événements) et « Notes » (les notes seules, sur toute la largeur : R474). Le tiroir « Choix à faire » en bas d'écran est
 // supprimé : l'onglet Progression porte une pastille « N choix » tant qu'il en reste (src/scripts/fiche.mjs#pastilleDesChoix), les champs à choisir gardent
 // leur surlignage. Compacte (demandes du propriétaire) : les choix (race, ethnie, magies, classes, spécialités) dans des menus déroulants, caractéristiques,
 // compétences et valeurs du moment en curseurs. Les règles viennent de la base (/fiche/regles.json, lib/fiche-regles.mjs), les calculs de
 // lib/fiche-moteur.mjs, l'enregistrement du service des personnages (/api/, docs/serveur.md). Le formulaire est construit par src/scripts/fiche.mjs. CSS :
-// styles/fiche/fiche.css, inséré ici (?raw) ; onglets : components/Onglets.astro (deux groupes : les quatre parties et les sous-onglets d'En jeu ; l'ancre de
+// styles/fiche/fiche.css, inséré ici (?raw) ; onglets : components/Onglets.astro (deux groupes : les cinq parties et les sous-onglets d'En jeu ; l'ancre de
 // l'onglet choisi s'écrit dans l'adresse, un lien vers un élément d'un panneau fermé l'ouvre). La barre (demandes du propriétaire, 2026-10-15, réordonnée le
 // 2026-12-04) : « Télécharger » ouvre un dialogue : fichier pour
 // le PC (le classeur au modèle V15.2.2, nommé d'après le personnage ; le modèle est servi à /fiche/modele.xlsx : data-modele, pages/fiche/modele.xlsx.ts)
@@ -41,6 +41,7 @@ const ZONES = [
   { id: 'jeu', titre: 'Détails', partie: 'jouer' },
   { id: 'equipement', titre: 'Équipement', partie: 'decouvrir' },
   { id: 'progression', titre: 'Progression', partie: 'progresser' },
+  { id: 'notes', titre: 'Notes', partie: 'plus-loin' },
 ];
 const classeDeZone = (id: string) => classeDePartie(ZONES.find((z) => z.id === id)!.partie);
 // l'aide du champ « Entraînement » (décision R71) : le paragraphe du guide qui en dit les limites, tel que la base l'écrit (null s'il n'y est plus)
@@ -146,7 +147,7 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
       </div>
     </section>
 
-    {/* Les quatre parties, en onglets (components/Onglets.astro) ; la pastille « N choix » de « Progression » (src/scripts/fiche.mjs#construireChoixEnAttente) ne
+    {/* Les cinq parties, en onglets (components/Onglets.astro) ; la pastille « N choix » de « Progression » (src/scripts/fiche.mjs#construireChoixEnAttente) ne
         se montre que s'il reste des choix à faire (choixEnAttente), et remplace le tiroir « Choix à faire » d'avant. */}
     <Onglets />
     <nav class="fiche-onglets" data-onglets="Parties de la fiche" aria-label="Parties de la fiche">
@@ -154,6 +155,7 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
       <a class="onglet" id="onglet-jeu" href="#zone-jeu">Détails</a>
       <a class="onglet" id="onglet-equipement" href="#zone-equipement">Équipement</a>
       <a class="onglet" id="onglet-progression" href="#zone-progression">Progression <span class="onglet__compte onglet__compte--attente" id="choix-compte" hidden></span></a>
+      <a class="onglet" id="onglet-notes" href="#zone-notes">Notes</a>
     </nav>
 
 
@@ -412,7 +414,7 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
       </div>
     </section>
 
-    {/* ===================================================================== Progression : XP, gains, contrôle | choix | entraînement, notes */}
+    {/* ===================================================================== Progression : XP, gains, contrôle | choix | entraînement, événements */}
     <section class:list={['fiche-zone fiche-panneau', classeDeZone('progression')]} id="zone-progression" aria-labelledby="onglet-progression">
       <div class="fiche-zone__grille zone-progression">
         <div class="zpr-colonne">
@@ -522,14 +524,27 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
             <p class="fiche-aide" id="entrainement-aide">{entrainement && <Fragment><cite>{entrainement.titre}</cite> : « {entrainement.texte} » </Fragment>}Les points d’une compétence s’ajoutent à son acquis ; un livre de sort donne un NM à son sort, qui ne compte pas dans le décompte des NM, et attend tant que le sort n’est pas choisi ; un texte libre note un don évènementiel ou ce que le MJ accorde.</p>
           </div>
         </section>
-        <section class="fiche-etape" id="etape-jeu" aria-labelledby="titre-notes">
-          <h3 id="titre-notes">Notes et événements</h3>
+        <section class="fiche-etape" id="etape-jeu" aria-labelledby="titre-evenements">
+          <h3 id="titre-evenements">Événements</h3>
           <div class="fiche-etape__corps">
-            <label class="fiche-champ"><span>Notes</span><textarea data-champ="notes" rows="8"></textarea></label>
             <label class="fiche-champ"><span>Événements</span><textarea data-champ="evenements" rows="8"></textarea></label>
           </div>
         </section>
         </div>
+      </div>
+    </section>
+
+
+    {/* ===================================================================== Notes (décision R474) : le texte seul, sur toute la largeur ; le cadre grandit avec lui
+        (`.champ-extensible` : src/scripts/fiche.mjs#poser donne le texte au calque qui fait la hauteur). Du texte simple : les notes partent dans le tableur. */}
+    <section class:list={['fiche-zone fiche-panneau', classeDeZone('notes')]} id="zone-notes" aria-labelledby="onglet-notes">
+      <div class="fiche-zone__grille zone-notes">
+        <section class="fiche-etape" id="etape-notes" aria-labelledby="titre-notes">
+          <h3 id="titre-notes">Notes</h3>
+          <div class="fiche-etape__corps">
+            <div class="champ-extensible"><textarea data-champ="notes" rows="16" aria-labelledby="titre-notes"></textarea></div>
+          </div>
+        </section>
       </div>
     </section>
 

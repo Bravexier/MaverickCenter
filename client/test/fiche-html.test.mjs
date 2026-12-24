@@ -26,13 +26,13 @@ const lire = (rel) => readFileSync(join(dist, rel), 'utf8');
 
 const BLOC = /<(?:section|div) class="fiche-etape[^"]*" id="etape-([a-z]+)"/g;
 
-test('/fiche/ : le bandeau et quatre onglets dans la couleur de leur partie du guide, les données à lire (règles, service) et le script', options, () => {
+test('/fiche/ : le bandeau et cinq onglets dans la couleur de leur partie du guide, les données à lire (règles, service) et le script', options, () => {
   const html = lire('fiche/index.html');
   assert.match(html, /<div class="fiche" id="fiche" data-regles="\/fiche\/regles\.json" data-modele="\/fiche\/modele\.xlsx" data-api="\/api\/" data-personnages="\/personnages\/" data-pretires="\/pretires\/" data-fiche="\/fiche\/">/);
   // la couleur du bandeau et de chaque panneau d'onglet (refonte visuelle du 2026-12-05) : la classe de sa partie (lib/palette-css.mjs#classeDePartie), dans la
   // feuille de la page, jamais un style (ni --etape)
   const zones = [...html.matchAll(/<section class="fiche-zone(?: fiche-panneau)?(?: is-active)? (couleur-partie-[a-z-]+)" id="zone-([a-z]+)" aria-labelledby/g)].map((m) => [m[2], m[1]]);
-  assert.deepEqual(zones, [['bandeau', 'couleur-partie-jouer'], ['identite', 'couleur-partie-creer'], ['jeu', 'couleur-partie-jouer'], ['equipement', 'couleur-partie-decouvrir'], ['progression', 'couleur-partie-progresser']]);
+  assert.deepEqual(zones, [['bandeau', 'couleur-partie-jouer'], ['identite', 'couleur-partie-creer'], ['jeu', 'couleur-partie-jouer'], ['equipement', 'couleur-partie-decouvrir'], ['progression', 'couleur-partie-progresser'], ['notes', 'couleur-partie-plus-loin']]);
   for (const [, classe] of zones) assert.ok(html.includes(`.${classe}{`), `${classe} : dans une feuille de la page`);
   assert.doesNotMatch(html, /style="[^"]*--etape/, 'plus de --etape en style');
   for (const champ of ['nom', 'surnom', 'lieu_origine', 'xp', 'metier_id', 'dieu_choisi_id', 'caracteristique_magie_id', 'bourse_pp', 'notes', 'evenements', 'gains_sante', 'gains_chakra']) {
@@ -52,7 +52,7 @@ test('/fiche/ : le bandeau et quatre onglets dans la couleur de leur partie du g
   assert.match(html, /@media print\s*\{[^}]*\.fiche-retraits[^}]*display:\s*none/, 'masquée à l’impression');
 });
 
-test('/fiche/ en bandeau et quatre onglets (refonte visuelle du 2026-12-05, ordre de R350) : identité, détails, équipement, progression ; les blocs gardent leurs identifiants', options, () => {
+test('/fiche/ en bandeau et cinq onglets (refonte visuelle du 2026-12-05, ordre de R350, « Notes » de R474) : identité, détails, équipement, progression, notes ; les blocs gardent leurs identifiants', options, () => {
   const html = lire('fiche/index.html');
   const fiche = html.slice(html.indexOf('<div class="fiche" id="fiche"'));
   const jetons = [...fiche.matchAll(/<(?:section|div) class="[^"]*" id="(zone|etape)-([a-z-]+)"/g)].map((m) => (m[1] === 'zone' ? `[${m[2]}]` : m[2]));
@@ -60,12 +60,13 @@ test('/fiche/ en bandeau et quatre onglets (refonte visuelle du 2026-12-05, ordr
     '[identite]', 'portrait', 'identite', 'race',
     '[jeu]', 'caracteristiques', 'jeu-onglets', 'armes', 'sorts', 'actions', 'passifs', 'ceinture', 'posture',
     '[equipement]', 'armure', 'bouclier', 'resistances', 'accessoires', 'bourse', 'inventaire', 'preparer',
-    '[progression]', 'progression', 'controles', 'choix', 'entrainement', 'jeu']);
+    '[progression]', 'progression', 'controles', 'choix', 'entrainement', 'jeu',
+    '[notes]', 'notes']);
   assert.ok(!fiche.includes('fiche-zones-nav') && !fiche.includes('fiche-etapes'), 'ni pastilles des zones ni sommaire des blocs');
   assert.doesNotMatch(fiche, /id="choix-(?:aller|reduire)"|est-tiroir|zone-parametres|zone-portee|zone-situation/, 'plus de tiroir « Choix à faire » ni de zones empilées');
-  // les onglets (components/Onglets.astro) : les quatre parties, puis les sous-onglets d'« En jeu » (R173 : les actions, puis les passifs) ; chacun mène à son panneau
+  // les onglets (components/Onglets.astro) : les cinq parties, puis les sous-onglets d'« En jeu » (R173 : les actions, puis les passifs) ; chacun mène à son panneau
   const onglets = [...fiche.matchAll(/<a class="onglet[^"]*" id="onglet-([a-z]+)" href="#([a-z-]+)"/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(onglets, [['identite', 'zone-identite'], ['jeu', 'zone-jeu'], ['equipement', 'zone-equipement'], ['progression', 'zone-progression'],
+  assert.deepEqual(onglets, [['identite', 'zone-identite'], ['jeu', 'zone-jeu'], ['equipement', 'zone-equipement'], ['progression', 'zone-progression'], ['notes', 'zone-notes'],
     ['armes', 'etape-armes'], ['sorts', 'etape-sorts'], ['actions', 'etape-actions'], ['passifs', 'etape-passifs']]);
   assert.match(fiche, /<nav class="fiche-onglets" data-onglets="Parties de la fiche"/);
   assert.match(fiche, /<nav class="jeu-onglets__barre" data-onglets="Armes, sorts, actions et passifs"/);
@@ -245,9 +246,11 @@ test('/fiche/ : chaque champ dans son bloc (demandes du propriétaire)', options
   assert.ok(html.indexOf('id="etape-bourse"') > html.indexOf('id="etape-accessoires"') && html.indexOf('id="etape-inventaire"') > html.indexOf('id="etape-bourse"') && html.indexOf('id="etape-inventaire"') < html.indexOf('id="zone-progression"'));
   assert.match(bloc('inventaire'), /<table class="fiche-table" id="inventaire"><\/table>/, 'le sac');
   for (const champ of ['bourse_pp', 'bourse_ro', 'bourse_rf']) assert.match(bloc('bourse'), new RegExp(`data-champ="${champ}"`), champ);
-  const jeu = bloc('jeu');
-  assert.match(jeu, /data-champ="notes"/);
-  assert.match(jeu, /data-champ="evenements"/);
+  // les événements dans « Progression », les notes seules dans leur onglet (décision R474)
+  assert.match(bloc('jeu'), /data-champ="evenements"/);
+  assert.doesNotMatch(bloc('jeu'), /data-champ="notes"/);
+  assert.match(bloc('notes'), /data-champ="notes"/);
+  assert.doesNotMatch(bloc('notes'), /data-champ="evenements"/);
   assert.match(bloc('controles'), /<ul class="controles" id="controles">/);
   // le recadrage du portrait
   assert.match(html, /<dialog class="recadrage" id="recadrage" aria-labelledby="titre-recadrage">/);

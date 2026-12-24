@@ -110,6 +110,28 @@ test('le classeur téléchargé, importé dans une fiche vierge, rend le même p
   assert.deepEqual([...erreurs, ...autre.erreurs], []);
 });
 
+test('R474 : le cadre des notes grandit avec le texte, sans ascenseur ; enregistrées puis rouvertes, elles tiennent encore dans leur cadre', async (t) => {
+  const { page, erreurs } = await ficheVierge(t);
+  await remplir(page, 'Notes longues');
+  const notes = page.locator('[data-champ="notes"]');
+  const mesure = () => notes.evaluate((e) => ({ haut: e.offsetHeight, reste: e.scrollHeight - e.clientHeight }));
+  const texte = Array.from({ length: 60 }, (_, i) => `ligne ${i + 1}`).join('\n');
+  await page.locator('a[href="#zone-notes"]').click();
+  const vide = await mesure();
+  await notes.fill(texte);
+  const plein = await mesure();
+  assert.ok(plein.haut > vide.haut, `${vide.haut} px vide, ${plein.haut} px rempli`);
+  assert.ok(plein.reste <= 1, `${plein.reste} px de texte caché`);
+  await enregistrer(page);
+  await page.goto(`${page.url().split('#')[0]}#etape-notes`);
+  await page.reload();
+  await page.locator('#fiche-enregistrer:enabled').waitFor();
+  assert.equal(await notes.isVisible(), true, 'l’ancre d’un bloc de l’onglet « Notes » l’ouvre');
+  assert.equal(await notes.inputValue(), texte);
+  assert.ok((await mesure()).reste <= 1);
+  assert.deepEqual(erreurs, []);
+});
+
 test('quitter une fiche modifiée demande confirmation ; une fois enregistrée, non', async (t) => {
   const { page } = await ficheVierge(t);
   const demandes = [];

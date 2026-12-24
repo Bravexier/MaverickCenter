@@ -13,12 +13,12 @@ des Règles ; sa page ouvre tout de même la rubrique Personnages (`autres` de `
 
 ## La page `/fiche/`
 
-La fiche est rangée en un **bandeau** et **quatre onglets** (avant le 2026-12-05 : quatre zones empilées, maquette du 2026-10-11) ; le bandeau et chaque
+La fiche est rangée en un **bandeau** et **cinq onglets** (avant le 2026-12-05 : quatre zones empilées, maquette du 2026-10-11) ; le bandeau et chaque
 onglet gardent la couleur d'une partie du guide pour leurs accents (la classe de sa partie, `.couleur-partie-<id>`,
 posée par la page : `docs/content-guide.md`, « Couleurs du site : la palette en classes »), et chaque bloc le cadre aux couleurs des magies :
 
 Depuis la **refonte visuelle du 2026-12-05** (maquette validée par le propriétaire ; aucun calcul, aucune règle, aucun format enregistré ni aucune API ne
-change), la page n'empile plus quatre zones : un **bandeau** toujours visible, puis **quatre onglets** (`components/Onglets.astro`, rôles ARIA et clavier ;
+change), la page n'empile plus quatre zones : un **bandeau** toujours visible, puis **cinq onglets** (quatre à la refonte, « Notes » depuis R474 ; `components/Onglets.astro`, rôles ARIA et clavier ;
 l'ancre de l'onglet choisi s'écrit dans l'adresse, et un lien vers un élément d'un panneau fermé ouvre son onglet). Un panneau fermé reste dans la page : ses
 éléments se calculent comme avant ; sans JavaScript et à l'impression, les panneaux se suivent. Chaque onglet tient dans environ 1440×900 sans défilement de page
 pour un personnage courant.
@@ -47,9 +47,11 @@ pour un personnage courant.
 4. **Progression** : la jauge d'XP et les gains de niveau, le **contrôle des règles** · **Choix** (ce que donne le métier et ses choix, le +1 d'une magie au choix,
    la spécialité, les dons de classe à choisir, ce que donnent la race et les magies ; dessous, les **maîtrises d'armes** : « La partie maitrise d'arme vont
    déscendre dans l'encart des "choix" », 2026-10-23) · l'**entraînement** (« Le tableau d'entrainement devrait être dans un onglet à part à coté des choix. »,
-   2026-10-29 ; `#etape-entrainement`), les notes et événements. L'onglet « Progression » porte la pastille **« N choix »**, visible seulement s'il reste des
+   2026-10-29 ; `#etape-entrainement`), les **événements**. L'onglet « Progression » porte la pastille **« N choix »**, visible seulement s'il reste des
    choix à faire (`pastilleDesChoix`, même calcul que `choixEnAttente`) ; le compteur du contrôle (règles à revoir, avertissements à part, décision R170) est dans
    le titre de son cadre.
+5. **Notes** (R474) : les notes seules, sur toute la largeur, dans un cadre qui grandit avec le texte (`.champ-extensible`) ; du texte simple, il part dans la
+   case NOTE du tableur. Le lien « Voir les notes » de la bannière des retraits (R42) ouvre cet onglet.
 
 La page prend plus de largeur que les autres (100rem au plus) ; sur un écran étroit, les colonnes d'un onglet passent l'une sous l'autre. Le panneau d'un menu déroulant
 s'étend sur toute sa rangée de menus. **Compacte** (demandes du propriétaire) : pas de lien vers le guide ;

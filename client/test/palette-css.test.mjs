@@ -1507,7 +1507,7 @@ test('les feuilles des parties du guide lisent les propriétés que pose la clas
   assert.ok(accueilPage.includes("classe: classeDePartie(partieDeLaPage(e.id)),") && accueilPage.includes("<li class:list={['accueil-debut__carte', c.classe]}>"));
   const fichePage = lire('src/pages/fiche/index.astro');
   assert.ok(fichePage.includes('const classeDeZone = (id: string) => classeDePartie(ZONES.find((z) => z.id === id)!.partie);'));
-  assert.equal(fichePage.match(/<section class:list=\{\['fiche-zone(?: fiche-panneau)?(?: is-active)?', classeDeZone\('[a-z]+'\)\]\}/g)?.length, 5, 'le bandeau et les quatre onglets');
+  assert.equal(fichePage.match(/<section class:list=\{\['fiche-zone(?: fiche-panneau)?(?: is-active)?', classeDeZone\('[a-z]+'\)\]\}/g)?.length, 6, 'le bandeau et les cinq onglets');
   for (const [f, source] of [['PageDuGuide.astro', page], ['Sommaire.astro', sommaire], ['index.astro', accueilPage], ['fiche/index.astro', fichePage]]) {
     assert.doesNotMatch(source, /--couleur-partie|--sommaire-couleur|--etape:|style=\{`--c:/, f);
   }
@@ -1563,7 +1563,7 @@ test('lisibilité des parties du guide dans les deux thèmes : le blanc sur leur
   // les parties du bandeau et de chaque onglet de la fiche (pages/fiche/index.astro ; refonte visuelle du 2026-12-05) ; l'onglet « En jeu » porte les sorts (la marque « préparé »).
   // Les onglets eux-mêmes (barre des parties) sont neutres : des jetons du thème, aucune couleur de partie à mesurer
   const zones = Object.fromEntries([...lire('src/pages/fiche/index.astro').matchAll(/\{ id: '([a-z]+)', titre: '[^']*', partie: '([a-z-]+)' \}/g)].map((m) => [m[1], m[2]]));
-  assert.deepEqual(zones, { bandeau: 'jouer', jeu: 'jouer', equipement: 'decouvrir', identite: 'creer', progression: 'progresser' });
+  assert.deepEqual(zones, { bandeau: 'jouer', jeu: 'jouer', equipement: 'decouvrir', identite: 'creer', progression: 'progresser', notes: 'plus-loin' });
   // les rubriques sous une page (la pastille d'un lien, texte coloré sur la teinte douce) : la partie des pages qui en ont
   const partiesDesRubriques = new Set(Object.keys(RUBRIQUES_SOUS_LA_PAGE).map(partieDeLaPage));
   assert.deepEqual([...partiesDesRubriques], ['decouvrir']);
