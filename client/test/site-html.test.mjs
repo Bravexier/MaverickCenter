@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { IDS_DES_ECUS } from '../src/lib/ecus.mjs';
+import { estExclue, TITRE_DE_L_ACCUEIL } from '../src/lib/referencement.mjs';
 import { adresseDeLaPageEnBase, anciennesAdresses } from '../src/lib/adresses-db.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
@@ -325,7 +326,7 @@ test('R184, R319 (5) : les onglets des Règles (Fiche de personnage aux Personna
   // (la page d'ouverture de chaque onglet se lit dans la table : elle se change sur le site de dev, R385)
   const ouvertureDe = (onglet) => base.prepare('SELECT ouverture_page_id AS p FROM regles_onglet WHERE id = ?').get(onglet).p;
   for (const [rel, onglet] of [['regles/index.html', onglets[0]], ...onglets.map((o) => [`regles/${o}/index.html`, o])]) {
-    assert.ok(lire(rel).includes(`<link rel="canonical" href="/${cheminDePage(ouvertureDe(onglet))}">`), `${rel} : l’adresse canonique de sa page d’ouverture`);
+    assert.ok(lire(rel).includes(`<link rel="canonical" href="https://maverick-jdr.com/${cheminDePage(ouvertureDe(onglet))}">`), `${rel} : l’adresse canonique de sa page d’ouverture`);
   }
 });
 
@@ -755,7 +756,7 @@ test('balise des pages (métriques du navigateur, page Debug) : sur chaque page 
 
 test('/maintenance/ : « En travaux, merci de revenir dans quelques minutes », menus grisés et inertes, les étapes ; hors du menu', options, () => {
   const html = lire('maintenance/index.html');
-  assert.match(html, /<title>Maintenance en cours — Maverick Center<\/title>/);
+  assert.match(html, /<title>(\[TEST\] )?Maintenance en cours — Maverick JDR<\/title>/);
   assert.match(html, /<header class="site-header site-header--maintenance"><div class="site-header__inner" inert>/, 'ni clic ni clavier dans l’en-tête');
   assert.match(html, /<h1>Maintenance en cours<\/h1>/);
   assert.match(html, /<p class="maintenance__message">En travaux, merci de revenir dans quelques minutes\.<\/p>/);
@@ -1170,4 +1171,40 @@ test('chaque page construite écrit au plus une fois la feuille des onglets', op
     return n > 1 ? [`${relative(dist, f)} : × ${n}`] : [];
   });
   assert.deepEqual(doubles, []);
+});
+
+test('R476 : référencement — noindex, canonique unique et absolue, titres distincts, descriptions, sitemap de la seule production', options, () => {
+  const prod = construitEnProduction();
+  const titres = new Map();
+  const indexables = [];
+  const fautes = [];
+  const pages = readdirSync(dist, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.html') && !f.startsWith('_'));
+  for (const rel of pages) {
+    const html = readFileSync(join(dist, rel), 'utf8');
+    const tete = html.slice(0, html.indexOf('</head>'));
+    const chemin = rel.replace(/index\.html$/, '');
+    const noindex = tete.includes('<meta name="robots" content="noindex, follow">');
+    const canoniques = [...tete.matchAll(/<link rel="canonical" href="([^"]*)"/g)].map((m) => m[1]);
+    if (noindex !== (!prod || estExclue(chemin))) fautes.push(`${rel} : noindex = ${noindex}`);
+    if (rel === '404.html') { if (canoniques.length) fautes.push(`${rel} : canonique`); continue; }
+    if (canoniques.length !== 1 || !canoniques[0].startsWith('https://maverick-jdr.com/')) fautes.push(`${rel} : canonique ${canoniques}`);
+    if (!/<meta name="description" content="[^"]+">/.test(tete)) fautes.push(`${rel} : sans description`);
+    if (noindex || canoniques[0] !== new URL(chemin, 'https://maverick-jdr.com/').href) continue;
+    indexables.push(canoniques[0]);
+    const titre = tete.match(/<title>([^<]*)<\/title>/)[1];
+    // entre types de page : deux fiches d'un même type au même nom sont un homonyme du contenu, pas un défaut du code
+    const autre = titres.get(titre);
+    if (autre && autre.split('/')[0] !== rel.split('/')[0]) fautes.push(`titre « ${titre} » : ${autre} et ${rel}`);
+    titres.set(titre, rel);
+  }
+  assert.deepEqual(fautes, []);
+  const accueil = lire('index.html');
+  assert.ok(accueil.includes(`${TITRE_DE_L_ACCUEIL}</title>`));
+  assert.match(accueil, /<meta name="description" content="[^"]*Maverick JDR/);
+  assert.equal(existsSync(join(dist, 'sitemap.xml')), prod);
+  if (prod) {
+    const listees = [...readFileSync(join(dist, 'sitemap.xml'), 'utf8').matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]);
+    assert.deepEqual(listees.sort(), indexables.sort());
+    assert.ok(listees.includes('https://maverick-jdr.com/') && listees.includes('https://maverick-jdr.com/fiche/'));
+  }
 });

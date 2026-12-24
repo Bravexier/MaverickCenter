@@ -4286,7 +4286,7 @@ function rafraichir() {
   poserTeinte(racine, innee ? [innee.classe, (acquise ?? innee).classe_2] : []);
   const titre = titreDeLaFiche(fiche, id, id === null ? modeSelonLeNiveau(nouvelleFiche, niveauDeSession) : null);   // « Nouveau personnage » pour une fiche de joueur vierge (R322)
   $('fiche-titre').textContent = titre;
-  document.title = `${titre} — Fiche de personnage — Maverick Center`;
+  document.title = `${titre} — Fiche de personnage — Maverick JDR`;
   construireXp();
   construireRaces();
   construireAlignement();

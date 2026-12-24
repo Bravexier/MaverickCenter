@@ -415,7 +415,8 @@ test('les pages nommées par le plan : « Par où commencer ? », L’univers et
   assert.equal(existe.get(LIENS_ET_RENCONTRE.page), undefined, 'pas une page du wiki');
   assert.equal(LIENS_ET_RENCONTRE.titre, 'Accueil');
   const accueil = readFileSync(new URL('../src/pages/index.astro', import.meta.url), 'utf8');
-  assert.ok(accueil.includes(`<Base title="${LIENS_ET_RENCONTRE.titre}" edition={LIENS_ET_RENCONTRE.page}>`), 'le titre de l’accueil, et son mode modification');
+  const gabarit = accueil.match(/<Base [^>]*>/)[0];
+  assert.ok(gabarit.includes(`title="${LIENS_ET_RENCONTRE.titre}"`) && gabarit.includes('edition={LIENS_ET_RENCONTRE.page}'), 'le titre de l’accueil, et son mode modification');
   assert.deepEqual(LIENS_ET_RENCONTRE.liens.map((l) => [l.id, l.libelle, l.url]), [
     ['discord', 'Serveur Discord « L’univers de Maverick »', 'https://discord.gg/GMGBnjzfMk'],
     ['tipeee', 'Maverick JDR sur Tipeee', 'https://fr.tipeee.com/maverickjdr'],

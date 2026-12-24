@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 471 décisions, de R1 à R475, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 472 décisions, de R1 à R476, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -477,3 +477,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R473 | Le +5 % de critique de l'Offensif compte sur tous les… |
 | R474 | Onglet « Notes » de la fiche (2026-12-24). Les notes e… |
 | R475 | Contrôle des règles en ligne au-dessus du bandeau, et… |
+| R476 | La production est ouverte au référencement par les mot… |

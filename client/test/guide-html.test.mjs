@@ -30,6 +30,7 @@ import { chargerPlanDesRegles } from '../src/lib/plan-des-regles-db.mjs';
 import { cheminDePage } from '../src/lib/metiers.mjs';
 import { chargerModeHyper } from '../src/lib/guide-db.mjs';
 import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
+import { titreDOnglet } from '../src/lib/referencement.mjs';
 import { chargerFilRouge } from '../src/lib/guide-fil-rouge.mjs';
 import { baseDImport, texteDImport } from './aide-base-d-import.mjs';
 import { htmlParLignes, premiersMotsAffiches, texteAffiche } from './aide-texte-affiche.mjs';
@@ -249,16 +250,16 @@ test('R184 : chaque onglet des Règles, à gauche le menu latéral de ses entré
     }
     // /regles/<onglet>/ montre sa page d'ouverture ; son adresse canonique reste /regles/<slug>/ (pas deux pages du même texte pour la recherche)
     const html = lire(onglet.chemin.slice(0, -1)).html;
-    assert.match(html, new RegExp(`<link rel="canonical" href="/${cheminDePage(onglet.ouverture)}">`), onglet.chemin);
-    assert.match(html, new RegExp(`<title>${echappe(onglet.titre)} — Maverick Center</title>`), onglet.chemin);
+    assert.match(html, new RegExp(`<link rel="canonical" href="https://maverick-jdr\\.com/${cheminDePage(onglet.ouverture)}">`), onglet.chemin);
+    assert.match(html, new RegExp(`<title>${echappe(titreDOnglet(onglet.titre, onglet.chemin)).replace(/[()]/g, '\\$&')}</title>`), onglet.chemin);
     const marquee = entreesDeLaListe(menuDuSite(html)).filter((e) => e.href === `/${onglet.chemin}`).map((e) => [e.courant, onglet.id === 'fiche-de-personnage' ? null : e.libelle]);
     assert.deepEqual(marquee, [['page', onglet.id === 'fiche-de-personnage' ? null : onglet.titre]], `${onglet.chemin} : l’entrée du menu du site, la page elle-même (libellé : le titre de l’onglet, sauf la Fiche de personnage, au nom de l’arborescence)`);
-    for (const p of pages) assert.doesNotMatch(lire(cheminDePage(p.id)).html, /rel="canonical"/, `${p.id} : à sa propre adresse, pas de canonique`);
+    for (const p of pages) assert.ok(lire(cheminDePage(p.id)).html.includes(`<link rel="canonical" href="https://maverick-jdr.com/${cheminDePage(p.id)}">`), `${p.id} : à sa propre adresse, sa propre canonique`);
   }
   // /regles/ : le premier onglet du plan, ouvert sur sa page d'ouverture
   const regles = lire('regles').html;
-  assert.match(regles, new RegExp(`<link rel="canonical" href="/${cheminDePage(onglets[0].ouverture)}">`));
-  assert.match(regles, new RegExp(`<title>${echappe(onglets[0].titre)} — Maverick Center</title>`));
+  assert.match(regles, new RegExp(`<link rel="canonical" href="https://maverick-jdr\\.com/${cheminDePage(onglets[0].ouverture)}">`));
+  assert.match(regles, new RegExp(`<title>${echappe(titreDOnglet(onglets[0].titre, 'regles/'))}</title>`));
   assert.deepEqual(entreesDeLaListe(menuDuSite(regles)).filter((e) => e.href === `/${onglets[0].chemin}`).map((e) => e.courant), ['true'], 'R319 : l’entrée du premier onglet, marquée');
   // une entrée « bientôt » : aucune aujourd'hui (R184, bilan) ; son rendu (grisée, sans lien) est épinglé par test/livres.test.mjs et le composant
   for (const onglet of onglets) {

@@ -29,7 +29,7 @@ procédure n'efface une base : un script qui hésite refuse, il ne répare pas.
 | --- | --- | --- |
 | `db/` des deux instances (copie cohérente, sans `essai-de-structure/`), dont `db/source` | `site/`, `docker-compose.yml`, `nginx.conf`, `sauvegarde/`, `acces/`, `bascule.sh` (les installateurs) | Mot de passe SSH : aucun (clé) |
 | `.env`, `.github-token`, `mise-a-jour.env`, `mise-a-jour.log`, `installateur-courant/` de chaque instance | `.htpasswd` des instances et `/etc/caddy/maverick.env` : `instances.sh` refait la paire (ils ne servent qu'entre Caddy et nginx, personne ne les connaît) | Le DNS ; les clés SSH |
-| `secrets/` du site de dev (`acces.json` : clé de lecture, clé de dépôt ; `discord.json` : application Discord, rôles, secret des sessions ; `github-actions-token`) et de la production (`discord.json`) | Unités systemd (volume, sauvegardes), `Caddyfile`, `robots.txt` | Le crontab de root (2 lignes) |
+| `secrets/` du site de dev (`acces.json` : clé de lecture, clé de dépôt ; `discord.json` : application Discord, rôles, secret des sessions ; `github-actions-token`) et de la production (`discord.json`) | Unités systemd (volume, sauvegardes), `Caddyfile` | Le crontab de root (2 lignes) |
 | `metriques/` (sans `volume-hote.json`) | Docker, Caddy, restic (paquets) | |
 | `/etc/maverick-sauvegardes/` (accès au stockage, **phrase de chiffrement**, réglages) | | |
 | les certificats et la clé de compte de Caddy (`/var/lib/caddy/.local/share/caddy`, sans `locks/`) | | |

@@ -26,7 +26,7 @@ test('les scripts sont de la syntaxe bash valide', { skip: skipBash }, () => {
   }
 });
 
-test('Caddyfile : normal sur 8080, test sur 8081 (les ports des installateurs), www redirigé, rien d\'indexé', () => {
+test('Caddyfile : normal sur 8080, test sur 8081 (les ports des installateurs), www redirigé', () => {
   const c = lire('Caddyfile');
   assert.match(c, /^\{\$MAVERICK_DOMAINE:maverick-jdr\.com\} \{/m, 'le domaine principal est le serveur normal');
   assert.match(c, /^dev\.\{\$MAVERICK_DOMAINE:maverick-jdr\.com\} \{/m, 'dev.<domaine> est le serveur de test');
@@ -41,11 +41,9 @@ test('Caddyfile : normal sur 8080, test sur 8081 (les ports des installateurs), 
   assert.match(test_, /\{\$MAVERICK_ACCES_TEST\}/);
   assert.match(test_, /header Cache-Control "no-store"/, 'le test ne garde aucune copie dans le navigateur');
   assert.doesNotMatch(normal, /no-store/, 'la production garde le cache normal');
-  assert.match(c, /X-Robots-Tag "noindex, nofollow"/);
   // page d'où vient chaque appel /api/ (métriques, docs/serveur.md) : l'adresse n'est donnée qu'au site lui-même, et Caddy dit la même chose que nginx
   assert.match(c, /^\t\tReferrer-Policy "same-origin"$/m);
   assert.match(readFileSync(join(vps, '..', 'nginx.conf'), 'utf8'), /^ {4}add_header Referrer-Policy "same-origin" always;$/m);
-  assert.match(c, /handle \/robots\.txt/);
   assert.doesNotMatch(c, /0\.0\.0\.0|^:808[01]\s*\{/m, 'jamais d\'accès direct aux ports des instances');
 });
 
@@ -71,6 +69,29 @@ test('Caddyfile : le site de dev est fermé par la connexion Discord (forward_au
   // la production : aucune porte
   assert.doesNotMatch(normal, /forward_auth|handle_response|\/connexion|verifier/);
   assert.match(normal, /reverse_proxy 127\.0\.0\.1:8080/);
+});
+
+test('Référencement (R476) : la production est indexable, le site de dev et tout autre hébergement ne le sont pas', () => {
+  const c = lire('Caddyfile');
+  const commun = c.match(/^\(maverick_commun\) \{\n([\s\S]*?)\n\}/m)[1];
+  const normal = c.match(/^\{\$MAVERICK_DOMAINE[^\n]*\{\n([\s\S]*?)\n\}/m)[1];
+  const dev = c.match(/^dev\.\{\$MAVERICK_DOMAINE[^\n]*\{\n([\s\S]*?)\n\}/m)[1];
+  // le corps envoyé pour /robots.txt, avec le domaine par défaut
+  const robots = (bloc) => bloc.match(/handle \/robots\.txt \{\n\t\trespond "([^"]*)" 200\n\t\}/)[1].replaceAll('{$MAVERICK_DOMAINE:maverick-jdr.com}', 'maverick-jdr.com');
+  // rien de commun aux deux sites : chacun dit son indexation
+  assert.doesNotMatch(commun, /^\s*(?:X-Robots-Tag|handle \/robots)/m);
+  // nginx (NAS, instances) garde noindex par défaut
+  assert.match(readFileSync(join(vps, '..', 'nginx.conf'), 'utf8'), /^ {4}add_header X-Robots-Tag "noindex, nofollow" always;$/m);
+  // production : l'en-tête reçu de nginx est ôté et Caddy n'en pose aucun ; tout est ouvert sauf /api/ (les pages en noindex doivent rester lisibles)
+  assert.match(normal, /reverse_proxy 127\.0\.0\.1:8080 \{[^}]*\{\$MAVERICK_ACCES_NORMAL\}"[^}]*?\n\t+header_down -X-Robots-Tag\n/);
+  assert.doesNotMatch(normal, /^\s*(?:header\s+)?X-Robots-Tag /m);
+  assert.deepEqual(robots(normal).split('\n').filter(Boolean), ['User-agent: *', 'Disallow: /api/', 'Sitemap: https://maverick-jdr.com/sitemap.xml']);
+  // site de dev : en-tête posé sur tout le bloc, jamais ôté, robots.txt entièrement fermé (servi avant la porte Discord)
+  assert.match(dev, /^\theader X-Robots-Tag "noindex, nofollow"$/m);
+  assert.doesNotMatch(dev, /header_down/);
+  assert.deepEqual(robots(dev).split('\n').filter(Boolean), ['User-agent: *', 'Disallow: /']);
+  // plus de robots.txt écrit sur le serveur
+  assert.doesNotMatch(c + lire('outils.sh'), /maverick-racine/);
 });
 
 test('Caddyfile : HTTP/3 coupé, et Caddy redémarré, jamais rechargé (le Caddy d’Ubuntu laisse l’ancien serveur HTTP/3 avaler la connexion QUIC suivante, 2026-11-27)', () => {
