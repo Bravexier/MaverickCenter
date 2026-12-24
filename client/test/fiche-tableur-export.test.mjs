@@ -1254,7 +1254,7 @@ test('le module n’importe que des modules réservés à la page /fiche/ (pas d
   assert.doesNotMatch(source, /\bimport\(/);
   // lib/degats-texte.mjs : seul src/scripts/fiche.mjs l'importe parmi les scripts de page, et il n'importe rien
   assert.doesNotMatch(readFileSync(new URL('../src/lib/degats-texte.mjs', import.meta.url), 'utf8'), /^import /m);
-  // lib/dieux-seuls.mjs (les dieux choisis, décision R475) : il n'importe rien
+  // lib/dieux-seuls.mjs (les dieux choisis, décision R478) : il n'importe rien
   assert.doesNotMatch(readFileSync(new URL('../src/lib/dieux-seuls.mjs', import.meta.url), 'utf8'), /^import /m);
   // lib/sort-cout.mjs (les deux coûts d'un sort en une case, décision R105) : de même
   assert.doesNotMatch(readFileSync(new URL('../src/lib/sort-cout.mjs', import.meta.url), 'utf8'), /^import /m);

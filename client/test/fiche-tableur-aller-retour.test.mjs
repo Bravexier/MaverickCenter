@@ -519,7 +519,7 @@ test('compteurs d’actions (décision R173) : chaque compteur entamé dans la n
   assert.deepEqual(relu.fiche.actions_usage.map((u) => u.action_id), ['race:don-de-base:races/humain', 'capacite:capacites/barde-prestation']);
 });
 
-test('plusieurs dieux (R475) : le premier dans sa case, les suivants en lignes « Autre dieu choisi », dans l’ordre ; deux allers-retours sans perte ni doublon ; un mélange ou un doublon écrit à la main est dit', async () => {
+test('plusieurs dieux (R478) : le premier dans sa case, les suivants en lignes « Autre dieu choisi », dans l’ordre ; deux allers-retours sans perte ni doublon ; un mélange ou un doublon écrit à la main est dit', async () => {
   const [a, b, c] = regles.dieux.filter((d) => !estReponseSeule(d.id));
   const seule = regles.dieux.find((d) => estReponseSeule(d.id));
   const dieux = lignesDeDieux([c.id, a.id, b.id]);
@@ -530,7 +530,7 @@ test('plusieurs dieux (R475) : le premier dans sa case, les suivants en lignes �
   const encore = await verifier(r.fiche, 'trois dieux, second aller-retour');
   assert.deepEqual(encore.fiche.dieux, dieux);
   assert.equal(encore.cellules[ORDINATEUR.note], r.cellules[ORDINATEUR.note]);
-  // importé dans une fiche existante, un classeur ne porte pas la biographie : absente de l'envoi, elle reste en base (R476)
+  // importé dans une fiche existante, un classeur ne porte pas la biographie : absente de l'envoi, elle reste en base (R479)
   assert.ok(!('biographie' in r.fiche));
   const cellules = { ...r.cellules, [ORDINATEUR.note]: `${r.cellules[ORDINATEUR.note]}\nAutre dieu choisi : ${a.nom}\nAutre dieu choisi : ${seule.nom}` };
   const classeur = await lireClasseur(await ecrireXlsx(MODELE, { cellules, remplis: r.remplis, alignements: r.alignements, descriptionImage: 'logo', titre: f.nom }), { nom: 'essai.xlsx' });

@@ -91,7 +91,7 @@ export const CLES_DE_LA_NOTE = Object.freeze({
   // la spécialisation magique choisie pour une magie (décision R236, personnage_specialisation_magie) : « <magie> : <spécialisation> » (texteDeLaSpecialisation,
   // lireSpecialisation), une par magie choisie ; le modèle n'a pas de case pour elle (il date d'avant la Magie V10)
   specialisationMagique: 'Spécialisation magique',
-  // les dieux choisis après le premier (R475), une ligne par dieu dans l'ordre choisi : la case « Dieu choisi » (S5) n'en tient qu'un
+  // les dieux choisis après le premier (R478), une ligne par dieu dans l'ordre choisi : la case « Dieu choisi » (S5) n'en tient qu'un
   autreDieu: 'Autre dieu choisi',
   // un choix d'acquis d'un don (décision R104) : « <don> : <compétence> » (« X ou Y »), « <don> : Arc 6, Calme 4 » (« à répartir au choix »),
   // « <don> : <compétence> (<famille d'armes>) » (l'arme choisie, décision R119 : « Flétrisseur (Tueur) : Arme Légère (DAGUES) » ; la famille est celle

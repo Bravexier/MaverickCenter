@@ -1,6 +1,6 @@
 ---
 name: zone-fiche-identite
-description: "Onglet Identité de /fiche/ : plusieurs dieux choisis (R475) et biographie mise en forme avec images (R476), page et service (format, dépôt, jauge d'une page). À charger avant de lire, modifier ou relire ces modules ou leurs tests."
+description: "Onglet Identité de /fiche/ : plusieurs dieux choisis (R478) et biographie mise en forme avec images (R479), page et service (format, dépôt, jauge d'une page). À charger avant de lire, modifier ou relire ces modules ou leurs tests."
 paths: ["client/src/lib/dieux-seuls.mjs", "client/src/lib/biographie.mjs", "client/src/lib/biographie-arbre.mjs", "client/src/scripts/fiche-biographie.mjs", "client/serveur/fiches-biographie.mjs", "client/test/dieux-seuls.test.mjs", "client/test/biographie.test.mjs", "client/test/biographie-arbre.test.mjs", "client/test/serveur-fiches-biographie.test.mjs", "client/test/db-0196-fiche-dieux-et-biographie.test.mjs"]
 user-invocable: false
 ---
@@ -11,12 +11,12 @@ Page et moteur : skill `zone-fiche`. Tables : skill `zone-fiches-base`. Images d
 ## À lire
 `docs/character-generator.md`, « La page `/fiche/` », onglet « Identité » ; `docs/serveur.md`, « Une fiche en JSON » et « Biographie ».
 
-## Dieux choisis (R475)
+## Dieux choisis (R478)
 - Une liste native par dieu dans `#dieux-choisis`, sans `data-champ` (`scripts/fiche.mjs#construireDieuxChoisis`). « + » ajoute, « ✕ » retire ; ni doublon ni maximum, ordre conservé ; aucun calcul n'en dépend, le dieu inné ne change pas.
 - « Pas de Dieu choisi », « Agnostique », « Athée » et « Ni Dieu Ni Maître » restent seuls, sans « + » : la liste, par identifiants, est dans `lib/dieux-seuls.mjs` seul, lu par la page, le service (`400` sur un mélange) et l'import du tableur.
 - Une liste native parcourue au clavier choisit chaque option au passage : tant que le focus reste sur la ligne, chaque valeur repart de la liste d'avant le choix, sinon passer par une réponse seule effacerait les autres dieux.
 
-## Biographie (R476)
+## Biographie (R479)
 - En bas de l'onglet (`#etape-biographie`) : `scripts/fiche-biographie.mjs`. `lib/biographie.mjs` est le seul format (Markdown restreint, limites), pour la page et le service ; `lib/biographie-arbre.mjs` lit la zone de saisie et le collage. `biographie-arbre` n'est importé que par `fiche-biographie`, lui-même importé seulement par `scripts/fiche.mjs` (skill `site-version-portable`).
 - Aucun texte de fiche ne passe par `innerHTML` ; le collage est lu dans un document inerte ; rien n'entre par glisser-déposer.
 - La page n'envoie `biographie` que si elle a changé. La saisie n'est jamais écrasée par une réponse (refus, frappe pendant l'envoi, rechargement après `409`).

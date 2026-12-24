@@ -50,7 +50,7 @@ const TABLE = [
   [LECTURE, /^\/api\/personnages$/, 'lecture'],
   [LECTURE, /^\/api\/personnages\/[^/]+$/, 'lecture'],
   [LECTURE, /^\/api\/personnages\/[^/]+\/portrait$/, 'lecture'],
-  // les images de la biographie (R476) : lues comme le portrait ; déposées par le propriétaire comme sa fiche (R430)
+  // les images de la biographie (R479) : lues comme le portrait ; déposées par le propriétaire comme sa fiche (R430)
   [LECTURE, /^\/api\/personnages\/[^/]+\/biographie(\/[^/]+)?$/, 'lecture'],
   [['PUT'], /^\/api\/personnages\/[^/]+\/biographie$/, 'sa_fiche'],
   [['POST'], /^\/api\/personnages$/, 'pretire'], // R400 ; aussi `?nature=joueur` (R322 : la chaîne de requête est retirée avant le classement) : le service exige alors une session, au site de dev le Créateur seul

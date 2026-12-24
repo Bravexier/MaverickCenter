@@ -14,7 +14,7 @@ Avant de toucher un sujet, son skill :
 - skill `zone-fiche-equipement` : armes (R167), maîtrises, sac, ceinture, accessoires ;
 - skill `zone-fiche-armure` : armure, bouclier, défense et dégâts reçus ;
 - skill `zone-fiche-situation` : postures, Mode Hyper, résistances ;
-- skill `zone-fiche-identite` : dieux choisis (R475), biographie (R476).
+- skill `zone-fiche-identite` : dieux choisis (R478), biographie (R479).
 Autres : format d'une fiche, section 13, retraits R42, base vivante (skills `zone-fiches-base`, `zone-service`) ; tableur (`zone-fiche-tableur`) ; `/personnages/` et `/pretires/` (`zone-personnages-liste`).
 
 ## Fichiers

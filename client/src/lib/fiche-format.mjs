@@ -20,7 +20,7 @@ export const TABLES_FICHES = Object.freeze([
 /** Clé du JSON → table de détail. Toute table de la section 13 qui cite `personnage` en fait partie, sauf HORS_FICHE (test serveur-fiches). */
 export const PARTIES_DE_FICHE = Object.freeze({
   classes: 'personnage_classe',
-  // les dieux choisis (R475, migration 0196) : { dieu_id, rang } dans l'ordre choisi ; aucune ligne = rien choisi ; une réponse seule (lib/dieux-seuls.mjs) ne se mêle à rien
+  // les dieux choisis (R478, migration 0196) : { dieu_id, rang } dans l'ordre choisi ; aucune ligne = rien choisi ; une réponse seule (lib/dieux-seuls.mjs) ne se mêle à rien
   dieux: 'personnage_dieu',
   // la spécialisation magique choisie par magie (décision R236, migration 0118) : { magie_id, specialisation_id } ; une ligne = un choix fait, aucune
   // ligne = choix en attente ; celle d'un mono-magie ou d'un Potentiel Illimité est gardée, sans effet
@@ -92,7 +92,7 @@ export const CHAMPS_DU_SORT_PREPARE = Object.freeze({
 });
 
 /**
- * Les images de la biographie (R476) : elles citent la fiche et en font partie (copie d'un prétiré, synchronisation, base vivante), mais ne voyagent
+ * Les images de la biographie (R479) : elles citent la fiche et en font partie (copie d'un prétiré, synchronisation, base vivante), mais ne voyagent
  * pas dans son JSON (leur poids dépasse CORPS_MAX) : une route les dépose une par une et sert leurs octets.
  */
 export const IMAGES_DE_LA_FICHE = Object.freeze(['personnage_biographie_image']);
@@ -136,7 +136,7 @@ export const COLONNES_RETIREES = Object.freeze({
  * CONVERSIONS_DE_FORME) ; ce ne sont ni des COLONNES_RETIREES ni des TABLES_RETIREES : le JSON garde ces champs et ces clés.
  */
 export const COLONNES_DEPLACEES = Object.freeze({
-  // `dieu_choisi_id` : la migration 0196 l'a rangé dans personnage_dieu (R475) ; le JSON, lui, a changé (`dieux`) : un envoi d'avant est converti (dieuChoisiEnDieux)
+  // `dieu_choisi_id` : la migration 0196 l'a rangé dans personnage_dieu (R478) ; le JSON, lui, a changé (`dieux`) : un envoi d'avant est converti (dieuChoisiEnDieux)
   personnage: Object.freeze(['portrait', 'portrait_x', 'portrait_y', 'portrait_zoom', 'dieu_choisi_id']),
   personnage_sort: Object.freeze(['prepare', 'prepare_jet', 'prepare_posture_id', 'prepare_hyper', 'prepare_cent', 'prepare_critique']),
 });
@@ -642,7 +642,7 @@ export function sansPartiesRetirees(fiche, { instant = null, noms = {}, notes = 
   const transformee = armureDouble && deuxArmures(fiche);
   // décisions R167, R401 : un élément posé sur une arme du catalogue, l'amélioration de l'élément
   const armesElementaires = Array.isArray(fiche.armes) && fiche.armes.some(armeDAvant0081);
-  // décision R475 : le dieu choisi seul (`dieu_choisi_id`) devient la liste `dieux`
+  // décision R478 : le dieu choisi seul (`dieu_choisi_id`) devient la liste `dieux`
   const unDieu = 'dieu_choisi_id' in fiche;
   if (!Object.keys(PARTIES_RETIREES).some((cle) => cle in fiche) && !accessoires && !entrainement && !acquis && !cadeaux && !livres && !armesChoisies
     && !transformee && !armesElementaires && !unDieu) return fiche;
@@ -716,7 +716,7 @@ export function sansPartiesRetirees(fiche, { instant = null, noms = {}, notes = 
   return reste;
 }
 
-/** Vrai si l'envoi porte les deux formes du dieu choisi et qu'elles ne s'accordent pas (page d'avant la migration 0196, R475) : on ne devine pas. */
+/** Vrai si l'envoi porte les deux formes du dieu choisi et qu'elles ne s'accordent pas (page d'avant la migration 0196, R478) : on ne devine pas. */
 export const dieuChoisiHorsDesDieux = (fiche) => Array.isArray(fiche?.dieux) && fiche.dieux.length > 0 && !vide(fiche.dieu_choisi_id)
   && !fiche.dieux.some((d) => d?.dieu_id === fiche.dieu_choisi_id);
 

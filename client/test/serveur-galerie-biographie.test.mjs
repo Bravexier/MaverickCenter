@@ -1,4 +1,4 @@
-// Les images de biographie dans la galerie (R447, R449, R451, R476) : le dépôt et son tag, une seule carte avec le portrait, les droits sur les images,
+// Les images de biographie dans la galerie (R447, R449, R451, R479) : le dépôt et son tag, une seule carte avec le portrait, les droits sur les images,
 // l'image « du site » d'un prétiré et la suppression totale. Base sans contenu : test/aide-galerie.mjs.
 //   node --test test/serveur-galerie-biographie.test.mjs
 import assert from 'node:assert/strict';

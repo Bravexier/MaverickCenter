@@ -1,4 +1,4 @@
-// La biographie d'une fiche (personnage.biographie, R476) : un Markdown restreint, lu, écrit et contrôlé ici, par la page /fiche/ comme par le service.
+// La biographie d'une fiche (personnage.biographie, R479) : un Markdown restreint, lu, écrit et contrôlé ici, par la page /fiche/ comme par le service.
 // Sans dépendance (navigateur, build et service) : rien du DOM ; la page rend les blocs de `lireBiographie` avec createElement et textContent, et écrit son
 // texte avec `ecrireBiographie` depuis les mêmes blocs.
 //

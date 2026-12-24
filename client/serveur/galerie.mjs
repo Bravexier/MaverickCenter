@@ -88,7 +88,7 @@ function portraitsVus(db, appelant) {
 // le type et les dimensions d'une image de biographie, par base et par empreinte (qui dit son contenu) : la liste ne relit pas les images
 const FORMES = new WeakMap();
 
-/** Les images de biographie (R476) des prétirés et des fiches que l'appelant voit (R451), comme portraitsVus, avec leur fiche. */
+/** Les images de biographie (R479) des prétirés et des fiches que l'appelant voit (R451), comme portraitsVus, avec leur fiche. */
 function biographiesVues(db, appelant) {
   if (!aLesImagesDeBiographie(db)) return [];
   const vues = db.prepare(`

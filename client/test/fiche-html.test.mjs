@@ -125,7 +125,7 @@ test('/fiche/ : chaque champ dans son bloc (demandes du propriétaire)', options
   const identite = bloc('identite');
   const race = bloc('race');
   for (const champ of ['nom', 'surnom', 'lieu_origine', 'metier_id']) assert.match(identite, new RegExp(`data-champ="${champ}"`), `identité : ${champ}`);
-  assert.match(identite, /id="dieux-choisis"/, 'identité : les dieux choisis, une liste par dieu (R475)');
+  assert.match(identite, /id="dieux-choisis"/, 'identité : les dieux choisis, une liste par dieu (R478)');
   for (const champ of ['alignement_loyal', 'alignement_chaotique', 'alignement_bon', 'alignement_mauvais']) assert.match(portrait, new RegExp(`data-champ="${champ}"`), `alignement : ${champ}`);
   // la mise en page du 2026-11-13 (demande du propriétaire) : le métier à droite du lieu d'origine, l'alignement sous le portrait, chaque classe avec sa
   // spécialité à côté, chaque magie avec sa spécialisation à côté (montrée pour un bi-magie seul, R236 (3))

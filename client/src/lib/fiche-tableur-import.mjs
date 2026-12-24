@@ -546,13 +546,13 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
     f.ethnie_id = unSeul(retrouver(ethniesDeLaRace(regles, f.race_id), texteEthnie), 'Ethnie', texteEthnie,
       { ou: race ? `parmi les ethnies de la race ${race.nom}` : 'sans race reconnue' })?.id ?? null;
   }
-  // les dieux (R475) : le premier dans sa case, les suivants en lignes « Autre dieu choisi » de la note ; une réponse seule ne se mêle à rien
+  // les dieux (R478) : le premier dans sa case, les suivants en lignes « Autre dieu choisi » de la note ; une réponse seule ne se mêle à rien
   const dieux = [];
   for (const [ecrit, quoi] of [[texte(d.dieuChoisi), 'Dieu choisi'], ...notee('autreDieu').map((v) => [v, 'Autre dieu choisi'])]) {
     const dieu = ecrit ? unSeul(retrouver(regles.dieux, ecrit), quoi, ecrit) : null;
     if (!dieu) continue;
     if (dieux.includes(dieu.id)) perdu(`${quoi} : « ${ecrit} » déjà choisi`);
-    else if (melangeDeDieux([...dieux, dieu.id])) perdu(`${quoi} : « ${ecrit} » (une réponse qui reste seule ne s’ajoute pas à un autre dieu, décision R475)`);
+    else if (melangeDeDieux([...dieux, dieu.id])) perdu(`${quoi} : « ${ecrit} » (une réponse qui reste seule ne s’ajoute pas à un autre dieu, décision R478)`);
     else dieux.push(dieu.id);
   }
   f.dieux = lignesDeDieux(dieux);

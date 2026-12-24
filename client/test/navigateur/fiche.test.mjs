@@ -163,7 +163,7 @@ test('sans réseau, Enregistrer garde la saisie et le dit ; le réseau revenu, l
   await page.waitForFunction((champ) => document.querySelector(champ).value === 'Essai sans réseau', NOM);
 });
 
-test('R475 : « + » ajoute un dieu, « ✕ » le retire ; une réponse seule, parcourue au clavier, n’efface rien une fois dépassée ; choisie, elle reste seule', async (t) => {
+test('R478 : « + » ajoute un dieu, « ✕ » le retire ; une réponse seule, parcourue au clavier, n’efface rien une fois dépassée ; choisie, elle reste seule', async (t) => {
   const { page, erreurs } = await ficheVierge(t, TELEPHONE);
   await remplir(page, 'Essai des dieux');
   const listes = page.locator('#dieux-choisis select:visible');
@@ -199,7 +199,7 @@ test('R475 : « + » ajoute un dieu, « ✕ » le retire ; une réponse seule, p
   assert.deepEqual(erreurs, []);
 });
 
-// ------------------------------------------------------------------ la biographie (R476)
+// ------------------------------------------------------------------ la biographie (R479)
 const ZONE = '#bio-zone';
 /** Le site sert le thème sombre (layouts/Base.astro) ; le clair, celui de ses jetons, se pose ici comme le ferait un choix de thème. */
 const enThemeClair = (page) => page.addInitScript(() => document.addEventListener('readystatechange', () => { document.documentElement.dataset.theme = 'light'; }));
@@ -240,7 +240,7 @@ async function ecrireUneBiographie(page) {
   await page.locator(`${ZONE} figure`).waitFor();
 }
 
-test('R476 : la biographie saisie avec sa mise en forme et une image est rendue au rechargement ; la jauge est la même sur téléphone et sur ordinateur, dans les deux thèmes', async (t) => {
+test('R479 : la biographie saisie avec sa mise en forme et une image est rendue au rechargement ; la jauge est la même sur téléphone et sur ordinateur, dans les deux thèmes', async (t) => {
   const { page, erreurs, contexte } = await ficheVierge(t);
   await remplir(page, 'Essai de biographie');
   await ecrireUneBiographie(page);
@@ -286,7 +286,7 @@ test('R476 : la biographie saisie avec sa mise en forme et une image est rendue 
   assert.deepEqual(erreurs, []);
 });
 
-test('R476 : une biographie de plus d’une page ne part pas, reste à l’écran, et le reste de la fiche s’enregistre', async (t) => {
+test('R479 : une biographie de plus d’une page ne part pas, reste à l’écran, et le reste de la fiche s’enregistre', async (t) => {
   const { page, erreurs } = await ficheVierge(t);
   await remplir(page, 'Essai trop long');
   await page.locator(ZONE).click();
@@ -311,7 +311,7 @@ test('R476 : une biographie de plus d’une page ne part pas, reste à l’écra
   assert.deepEqual(erreurs, []);
 });
 
-test('R476 : un collage depuis Google Docs ou Word garde titres, gras, italique et listes, et rien d’autre', async (t) => {
+test('R479 : un collage depuis Google Docs ou Word garde titres, gras, italique et listes, et rien d’autre', async (t) => {
   const { page, erreurs } = await ficheVierge(t);
   const dehors = [];
   page.on('request', (r) => { if (!r.url().startsWith(site.adresse)) dehors.push(r.url()); });
@@ -341,7 +341,7 @@ test('R476 : un collage depuis Google Docs ou Word garde titres, gras, italique 
   assert.deepEqual(erreurs, []);
 });
 
-test('R476, R355 : un prétiré montre sa biographie et ses images en lecture seule, et sa copie les emporte', async (t) => {
+test('R479, R355 : un prétiré montre sa biographie et ses images en lecture seule, et sa copie les emporte', async (t) => {
   const maitre = await site.page(t, { niveau: 'createur' });
   await maitre.page.goto('/fiche/');
   await maitre.page.locator('#races button').first().waitFor({ state: 'attached' });
@@ -365,7 +365,7 @@ test('R476, R355 : un prétiré montre sa biographie et ses images en lecture se
   assert.deepEqual([...erreurs, ...maitre.erreurs], []);
 });
 
-test('R476 : un classeur importé en mise à jour garde la biographie ; une fiche changée ailleurs ne fait pas perdre la saisie', async (t) => {
+test('R479 : un classeur importé en mise à jour garde la biographie ; une fiche changée ailleurs ne fait pas perdre la saisie', async (t) => {
   const { page, contexte, erreurs } = await ficheVierge(t, { niveau: 'joueur' });
   await remplir(page, 'Essai de conflit');
   await page.locator(ZONE).click();
@@ -404,7 +404,7 @@ test('R476 : un classeur importé en mise à jour garde la biographie ; une fich
   assert.deepEqual(erreurs.filter((e) => !e.includes('409')), []);
 });
 
-test('R476, R449 : une image revenue par Ctrl+Z est redéposée ; supprimée de la galerie, ou que la page n’a plus, elle est retirée en le disant', async (t) => {
+test('R479, R449 : une image revenue par Ctrl+Z est redéposée ; supprimée de la galerie, ou que la page n’a plus, elle est retirée en le disant', async (t) => {
   const { page, contexte } = await ficheVierge(t, { niveau: 'joueur' });
   await remplir(page, 'Essai d’image revenue');
   await ecrireUneBiographie(page);

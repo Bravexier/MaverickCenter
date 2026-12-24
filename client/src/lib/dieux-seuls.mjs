@@ -1,4 +1,4 @@
-// Les réponses qui restent seules quand une fiche choisit ses dieux (R475 ; propriétaire, 2026-12-24 : « Oui, seuls aussi » pour « Athée » et « Ni Dieu Ni
+// Les réponses qui restent seules quand une fiche choisit ses dieux (R478 ; propriétaire, 2026-12-24 : « Oui, seuls aussi » pour « Athée » et « Ni Dieu Ni
 // Maître ») : les choisir retire les autres dieux, et aucun ne s'ajoute à côté. UNE seule liste, lue par la page /fiche/ et par le service (qui refuse un
 // mélange). Des identifiants figés de la table `dieu`, jamais des noms. Sans dépendance.
 export const REPONSES_SEULES = Object.freeze(['pas-de-dieu-choisi', 'agnostique', 'atheiste', 'ni-dieu-ni-maitre']);

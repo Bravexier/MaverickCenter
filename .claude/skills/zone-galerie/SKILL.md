@@ -26,7 +26,7 @@ user-invocable: false
 - Deux dates : `modifiee_le` (tag : titre, genre, nom, propriétaire, liens) et `moderee_le` (flou, retrait, suppression). Une ligne sans tag ne porte pas de date de tag.
 - `mise_en_ligne_par` et `_le` : le premier dépôt seulement. Une image supprimée redéposée revient, flou et retrait inchangés. Une image que le bestiaire porte déjà ne devient pas une illustration : `deja`, rien ne change (`409` si elle est retirée et l'appelant n'est pas Créateur).
 
-- Une image de biographie (R447, R476) prend les places d'un portrait (`fiche:` ou `portrait:`), sans table de galerie de plus : la même image en portrait et en biographie ne fait qu'une carte et un tag, et la fiche ne compte qu'une fois. Posée sur un prétiré, elle est « du site » ; `retenirLesImagesDeBiographie` s'appelle avant qu'il la perde (purge, suppression, rangement à un compte).
+- Une image de biographie (R447, R479) prend les places d'un portrait (`fiche:` ou `portrait:`), sans table de galerie de plus : la même image en portrait et en biographie ne fait qu'une carte et un tag, et la fiche ne compte qu'une fois. Posée sur un prétiré, elle est « du site » ; `retenirLesImagesDeBiographie` s'appelle avant qu'il la perde (purge, suppression, rangement à un compte).
 
 ## Droits (C8, vérifiés dans le service : la production n'a ni porte ni clé)
 - Voir : qui lit le site pour illustration, code et image d'un prétiré ou du bestiaire ; sinon qui voit une fiche qui la porte (R451). Invisible = `404`.

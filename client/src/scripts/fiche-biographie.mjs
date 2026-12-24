@@ -1,4 +1,4 @@
-// La biographie de la fiche (R476), en bas de l'onglet « Identité » : saisie mise en forme (contenteditable et barre d'outils), images, collage nettoyé et
+// La biographie de la fiche (R479), en bas de l'onglet « Identité » : saisie mise en forme (contenteditable et barre d'outils), images, collage nettoyé et
 // jauge « Page remplie ». Importé par scripts/fiche.mjs seul. Le texte enregistré est celui de lib/biographie.mjs ; la zone est dessinée nœud par nœud, et
 // jamais un texte de fiche ne passe par innerHTML. Aucune couleur ici : styles/fiche/fiche.css.
 import {

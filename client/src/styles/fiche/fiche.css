@@ -1289,7 +1289,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
   .choix__panneau { display: none; }
 }
 
-/* ----------------------------------------------------------------- la biographie (R476), en bas de l'onglet « Identité », sur toute la largeur */
+/* ----------------------------------------------------------------- la biographie (R479), en bas de l'onglet « Identité », sur toute la largeur */
 #etape-biographie { grid-column: 1 / -1; }
 .biographie__corps { display: grid; gap: 0.4rem; min-width: 0; }
 .biographie-outils { display: flex; flex-wrap: wrap; gap: 0.25rem; }

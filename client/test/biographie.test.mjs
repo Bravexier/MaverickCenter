@@ -1,4 +1,4 @@
-// Le format de la biographie d'une fiche (R476 ; src/lib/biographie.mjs), partagé par la page et le service : lecture, écriture, contrôle, retrait d'une image.
+// Le format de la biographie d'une fiche (R479 ; src/lib/biographie.mjs), partagé par la page et le service : lecture, écriture, contrôle, retrait d'une image.
 //   node --test test/biographie.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

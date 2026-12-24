@@ -594,7 +594,7 @@ export function listerFiches(db, appelant = SANS_SESSION) {
   const parId = new Map(fiches.map((f) => [f.id, f]));
   // fiches supprimées : leur entrée part (pas celle d'une fiche que cet appelant ne voit pas : un autre la demandera)
   for (const id of IMAGES.keys()) if (!parId.has(id) && !db.prepare('SELECT 1 FROM personnage WHERE id = ?').get(id)) IMAGES.delete(id);
-  // les dieux choisis, dans leur ordre (R475) ; base d'avant la migration 0196 : la colonne
+  // les dieux choisis, dans leur ordre (R478) ; base d'avant la migration 0196 : la colonne
   const dieux = aLaTable(db, 'personnage_dieu')
     ? 'SELECT x.personnage_id AS id, x.dieu_id, d.nom FROM personnage_dieu x JOIN dieu d ON d.id = x.dieu_id ORDER BY x.personnage_id, x.rang'
     : 'SELECT p.id, d.id AS dieu_id, d.nom FROM personnage p JOIN dieu d ON d.id = p.dieu_choisi_id';
@@ -630,7 +630,7 @@ export function portraitDeFiche(db, id, appelant = SANS_SESSION) {
 }
 
 /**
- * Dépose une image de la biographie de la fiche `id` (R476), avec les droits d'écriture de la fiche (404 invisible, 403 sinon). Idempotent ; l'image non citée
+ * Dépose une image de la biographie de la fiche `id` (R479), avec les droits d'écriture de la fiche (404 invisible, 403 sinon). Idempotent ; l'image non citée
  * par le texte disparaît au prochain enregistrement de la fiche (purgerLesImages). Elle n'entre pas dans la `version`.
  * Erreurs : ErreurFiche (400 image refusée, 403, 404, 409 trop d'images, 503 base sans la table).
  * @returns {{ empreinte: string, nouvelle: boolean }}
@@ -1021,7 +1021,7 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
     const modifiables = colonnesModifiables(db);
     const ligne = {};
     for (const c of modifiables) {
-      // la biographie s'écrit à part (R476) : refusée, la précédente reste et le reste de la fiche s'enregistre
+      // la biographie s'écrit à part (R479) : refusée, la précédente reste et le reste de la fiche s'enregistre
       if (c !== 'biographie' && c in entree) ligne[c] = valeurDeCellule(entree[c], c, problemes);
     }
     if (problemes.length) throw new ErreurFiche(400, 'La fiche n’a pas été enregistrée.', { problemes });
@@ -1123,12 +1123,12 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
         }
       }
     }
-    // R475 : une réponse seule (« Pas de Dieu choisi », « Agnostique »…) ne se mêle à aucun autre choix
+    // R478 : une réponse seule (« Pas de Dieu choisi », « Agnostique »…) ne se mêle à aucun autre choix
     if (!problemes.length && 'dieux' in entree && aLaTable(db, 'personnage_dieu')) {
       const choisis = db.prepare('SELECT x.dieu_id, d.nom FROM personnage_dieu x JOIN dieu d ON d.id = x.dieu_id WHERE x.personnage_id = ? ORDER BY x.rang').all(id);
       if (melangeDeDieux(choisis.map((c) => c.dieu_id))) {
         const seule = choisis.find((c) => estReponseSeule(c.dieu_id));
-        problemes.push(`dieux : « ${seule.nom} » reste seul, sans autre dieu (décision R475)`);
+        problemes.push(`dieux : « ${seule.nom} » reste seul, sans autre dieu (décision R478)`);
       }
     }
     if (problemes.length) throw new ErreurFiche(400, 'La fiche n’a pas été enregistrée.', { problemes });

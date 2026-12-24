@@ -527,7 +527,7 @@ test('200 paires de bases tirées au hasard (graine fixe) : chaque ligne est cel
   for (const [nom, n] of Object.entries(vus)) assert.ok(n > 10, `${nom} : ${n}`);
 });
 
-test('R449, R476 : la suppression totale reçue retire aussi l’image d’une biographie et sa citation ; la copie des fiches qui la remet est rattrapée', () => {
+test('R449, R479 : la suppression totale reçue retire aussi l’image d’une biographie et sa citation ; la copie des fiches qui la remet est rattrapée', () => {
   const [dev, prod] = deux();
   const ref = empreinte(A);
   const texte = `Avant\n\n![centre moyenne](image:${ref})\n\nAprès`;

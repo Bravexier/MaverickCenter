@@ -1,4 +1,4 @@
-// Plusieurs dieux choisis (R475) et biographie avec ses images (R476) par le service des fiches : enregistrement et relecture, réponses seules, format et
+// Plusieurs dieux choisis (R478) et biographie avec ses images (R479) par le service des fiches : enregistrement et relecture, réponses seules, format et
 // limites (une biographie refusée ne bloque pas le reste), images déposées une par une (droits, octets, purge), copie d'un prétiré, envoi d'avant
 // (`dieu_choisi_id`), reprise d'une base d'avant la migration 0196 par la base vivante et par la synchro des fiches. Aucune valeur de règle n'est figée.
 //   node --test test/serveur-fiches-biographie.test.mjs
@@ -62,7 +62,7 @@ function monde(t) {
   return { db, appel, creer, modifier, deposer, voir, images, dossier };
 }
 
-test('R475 : plusieurs dieux enregistrés dans l’ordre choisi, relus, listés ; retirés par une liste vide', (t) => {
+test('R478 : plusieurs dieux enregistrés dans l’ordre choisi, relus, listés ; retirés par une liste vide', (t) => {
   const m = monde(t);
   const { personnage: p } = m.creer({ dieux: liste(C, A, B) });
   assert.deepEqual(p.dieux, liste(C, A, B));
@@ -73,7 +73,7 @@ test('R475 : plusieurs dieux enregistrés dans l’ordre choisi, relus, listés 
   assert.deepEqual(m.modifier(p, { dieux: [] }).corps.personnage.dieux, []);
 });
 
-test('R475 : une réponse seule ne se mêle à rien, un doublon est refusé ; rien n’est écrit', (t) => {
+test('R478 : une réponse seule ne se mêle à rien, un doublon est refusé ; rien n’est écrit', (t) => {
   const m = monde(t);
   const { personnage: p } = m.creer({ dieux: liste(A) });
   for (const seule of REPONSES_SEULES) {
@@ -97,7 +97,7 @@ test('envoi d’avant (`dieu_choisi_id`) : converti au rang 1 ; en désaccord av
   assert.deepEqual(m.modifier(q, { dieu_choisi_id: null }).corps.personnage.dieux, []);
 });
 
-test('R476 : biographie enregistrée et relue ; refusée (trop longue, HTML, image absente), la précédente reste et le reste s’enregistre', (t) => {
+test('R479 : biographie enregistrée et relue ; refusée (trop longue, HTML, image absente), la précédente reste et le reste s’enregistre', (t) => {
   const m = monde(t);
   let { personnage: p } = m.creer({ biographie: '# Enfance\r\n\r\nNé **sous** la pluie.' });
   assert.equal(p.biographie, '# Enfance\n\nNé **sous** la pluie.');
@@ -119,7 +119,7 @@ test('R476 : biographie enregistrée et relue ; refusée (trop longue, HTML, ima
   assert.deepEqual([neuve.personnage.biographie, Boolean(neuve.biographie_refusee)], [null, true]);
 });
 
-test('R476 : dépôt idempotent, octets servis, version inchangée ; les images non citées partent à chaque enregistrement', (t) => {
+test('R479 : dépôt idempotent, octets servis, version inchangée ; les images non citées partent à chaque enregistrement', (t) => {
   const m = monde(t);
   let { personnage: p } = m.creer();
   const premier = m.deposer(p.id, IMAGES.png);
@@ -148,7 +148,7 @@ test('R476 : dépôt idempotent, octets servis, version inchangée ; les images 
   assert.deepEqual(m.images(p.id), []);
 });
 
-test('R476 : images refusées (type, poids, octets), et au plus 8 déposées', (t) => {
+test('R479 : images refusées (type, poids, octets), et au plus 8 déposées', (t) => {
   const m = monde(t);
   const { personnage: p } = m.creer();
   const png = IMAGES.png.split(',')[1];
@@ -165,7 +165,7 @@ test('R476 : images refusées (type, poids, octets), et au plus 8 déposées', (
   assert.equal(m.deposer(p.id, variante(0)).statut, 200, 'une image déjà là ne compte pas deux fois');
 });
 
-test('R451, R476 : droits sur les images d’une fiche privée, ouverte à tous, d’un prétiré', (t) => {
+test('R451, R479 : droits sur les images d’une fiche privée, ouverte à tous, d’un prétiré', (t) => {
   const m = monde(t);
   const { personnage: p } = m.creer();
   m.deposer(p.id, IMAGES.png);

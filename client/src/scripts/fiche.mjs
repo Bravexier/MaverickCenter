@@ -98,7 +98,7 @@ let nouvelleFiche = null;
 // le tag du portrait (lib/fiche-tag.mjs ; R447) : celui qu'on montre, et celui que le prochain enregistrement dépose ; jamais dans `fiche`
 let portraitTag = null;
 let tagDepose = null;
-/** La biographie (R476, scripts/fiche-biographie.mjs) et le texte que le service a en base : elle ne part que si la saisie en diffère. */
+/** La biographie (R479, scripts/fiche-biographie.mjs) et le texte que le service a en base : elle ne part que si la saisie en diffère. */
 let biographie = null;
 let bioEnBase = null;
 let retourVenu = false;   // « Retour » mène à la liste d'où l'on vient (adresse de la page précédente)
@@ -401,7 +401,7 @@ function construireAlignement() {
   }
 }
 
-// ------------------------------------------------------------------ dieux choisis (R475) : une ligne par dieu, « + » et « ✕ » ; aucun calcul n'en dépend
+// ------------------------------------------------------------------ dieux choisis (R478) : une ligne par dieu, « + » et « ✕ » ; aucun calcul n'en dépend
 // Ce que la fiche ne porte pas : la ligne ajoutée par « + » pas encore choisie (`ajout`), et le choix en cours (`edition`) : une liste native parcourue au
 // clavier choisit chaque option au passage, et passer par une réponse seule ne doit pas effacer les autres dieux. Tant que le focus reste sur la ligne,
 // chaque choix repart de la liste d'avant (`avant`).
@@ -4699,7 +4699,7 @@ function appliquer(donnees, { saisieBio } = {}) {
   version = fiche[CHAMP_VERSION];
   controlesDeLaBase = donnees.controles ?? null;
   modifie = convertie !== brute && (convertie?.notes ?? null) !== (brute?.notes ?? null);
-  // R476 : la saisie que le service n'a pas prise reste à l'écran
+  // R479 : la saisie que le service n'a pas prise reste à l'écran
   bioEnBase = normaliserBiographie(brute?.biographie);
   biographie.chargee(bioEnBase);
   if (saisieBio !== undefined && saisieBio !== bioEnBase) {
@@ -4730,7 +4730,7 @@ function recevoirLaFiche(donnees, options) {
 }
 
 /**
- * Dépose les images de la biographie, une par une (R476) : { echec } (le message du premier refus, ou null) et `parties`, les images que la galerie a
+ * Dépose les images de la biographie, une par une (R479) : { echec } (le message du premier refus, ou null) et `parties`, les images que la galerie a
  * supprimées depuis (410, R449), retirées de la saisie.
  */
 async function deposerLesImages(images) {
@@ -4772,7 +4772,7 @@ async function enregistrer() {
   arreterLeChoix();
   message('Enregistrement…', 'attente');
   try {
-    // R476 : la biographie ne part que changée, dans son format et sur une page ; ses images neuves d'abord (le service ne cite pas une image absente)
+    // R479 : la biographie ne part que changée, dans son format et sur une page ; ses images neuves d'abord (le service ne cite pas une image absente)
     biographie.effacerLAvis();
     let texte = biographie.texte();
     let envoyer = texte !== bioEnBase;
@@ -4818,7 +4818,7 @@ async function enregistrer() {
       const avertissement = n ? `Les règles ont changé : ${n} élément(s) retiré(s) de cette fiche depuis son ouverture (voir les notes après rechargement). ` : '';
       message(`${avertissement}${donnees.erreur} `, 'erreur');
       $('fiche-message').append(el('button', { type: 'button', onclick: () => {
-        // R476 : une biographie saisie ne se perd pas en silence
+        // R479 : une biographie saisie ne se perd pas en silence
         const saisie = biographie.texte();
         const garder = saisie !== bioEnBase;
         appliquer({ personnage: donnees.personnage, portrait_tag: donnees.portrait_tag }, { saisieBio: garder ? saisie : undefined });
@@ -5176,7 +5176,7 @@ function remplacerLaFiche(nouvelle, cible) {
   // une `progression` d'un fichier d'avant : ses gains en deux totaux (R73) ; une armure par emplacement : l'armure de la fiche, les autres pièces notées
   // (R95) ; des matériaux de bouclier, des accessoires Ceinture ou Autre, un nom ou un effet hors table : notés (R96, R97)
   if (cible === 'creer') nouvelleFiche = modeDeLaFicheVierge(nouvelleFiche, fiche);   // R322 : lu avant que la fiche soit remplacée
-  const bio = biographie.texte();   // R476 : le classeur ne la porte pas, une mise à jour la garde
+  const bio = biographie.texte();   // R479 : le classeur ne la porte pas, une mise à jour la garde
   fiche = { ...ficheVide(''), ...sansPartiesRetirees(nouvelle, { instant: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), noms: nomsDesRetraits() }) };
   versionInventaire += 1;   // une autre fiche : ses lignes d'inventaire sont d'autres objets
   for (const cle of Object.keys(PARTIES_DE_FICHE)) if (!Array.isArray(fiche[cle])) fiche[cle] = [];

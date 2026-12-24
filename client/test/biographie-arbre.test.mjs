@@ -1,4 +1,4 @@
-// R476 : d'une zone de saisie ou d'un HTML collé aux blocs de la biographie (lib/biographie-arbre.mjs), sur des nœuds d'essai (sans navigateur).
+// R479 : d'une zone de saisie ou d'un HTML collé aux blocs de la biographie (lib/biographie-arbre.mjs), sur des nœuds d'essai (sans navigateur).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { blocsDeLArbre, blocsDuTexteBrut } from '../src/lib/biographie-arbre.mjs';

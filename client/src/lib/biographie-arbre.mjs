@@ -1,4 +1,4 @@
-// D'un arbre de nœuds (la zone de saisie de la biographie, ou le HTML d'un collage lu par DOMParser) aux blocs de lib/biographie.mjs (R476). Sans dépendance :
+// D'un arbre de nœuds (la zone de saisie de la biographie, ou le HTML d'un collage lu par DOMParser) aux blocs de lib/biographie.mjs (R479). Sans dépendance :
 // seuls `nodeType`, `nodeName`, `childNodes`, `data` et `getAttribute` sont lus. Importé par scripts/fiche-biographie.mjs seul.
 // Un collage depuis Word ou Google Docs garde titres, gras, italique, souligné et listes ; polices, couleurs, liens et images extérieures sont perdus : seule
 // une image dont la figure porte l'empreinte d'une image de la fiche (`images`) est reprise.

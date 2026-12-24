@@ -1,4 +1,4 @@
-// La biographie d'une fiche dans la base vivante (R476, migration 0196) : le texte (personnage.biographie) et ses images (personnage_biographie_image), qui ne
+// La biographie d'une fiche dans la base vivante (R479, migration 0196) : le texte (personnage.biographie) et ses images (personnage_biographie_image), qui ne
 // voyagent pas dans le JSON de la fiche. Le format et les limites sont ceux de src/lib/biographie.mjs, partagés avec la page ; les droits sont vérifiés par
 // l'appelant (serveur/fiches.mjs), et les écritures se font dans sa transaction.
 import {

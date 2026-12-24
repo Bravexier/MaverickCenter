@@ -369,7 +369,7 @@ function convertirLesFormesDAvant(db) {
     faire('personnage.portrait', () => db.exec(`INSERT INTO main.personnage_portrait (personnage_id, image, x, y, zoom)
       SELECT id, portrait, portrait_x, portrait_y, portrait_zoom FROM ancienne.personnage WHERE portrait IS NOT NULL`));
   }
-  // le dieu choisi seul (migration 0196, R475) : une ligne de rang 1 ; un dieu absent des règles reste une référence rompue, qui bloque comme avant
+  // le dieu choisi seul (migration 0196, R478) : une ligne de rang 1 ; un dieu absent des règles reste une référence rompue, qui bloque comme avant
   if (colonnes(db, 'ancienne', 'personnage').includes('dieu_choisi_id') && colonnes(db, 'main', 'personnage_dieu').length) {
     faire('personnage.dieu_choisi_id', () => db.exec(`INSERT INTO main.personnage_dieu (personnage_id, dieu_id, rang)
       SELECT id, dieu_choisi_id, 1 FROM ancienne.personnage WHERE dieu_choisi_id IS NOT NULL`));
