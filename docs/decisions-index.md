@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 469 décisions, de R1 à R473, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 470 décisions, de R1 à R474, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -475,3 +475,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R471 | Créatures invoquées (questions 29 à 31 et 36). |
 | R472 | Noms d'états dans le bestiaire et les magies (question… |
 | R473 | Le +5 % de critique de l'Offensif compte sur tous les… |
+| R474 | Onglet « Notes » de la fiche (2026-12-24). Les notes e… |

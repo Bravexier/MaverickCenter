@@ -158,6 +158,9 @@ function poser(champ, valeur) {
   else {
     const texte = valeur === null || valeur === undefined ? '' : String(valeur);
     if (champ.value !== texte) champ.value = texte;
+    // un champ qui grandit avec son texte (les notes, R474) : le même texte au calque qui lui donne sa hauteur (fiche.css, `.champ-extensible`)
+    const cadre = champ.closest('.champ-extensible');
+    if (cadre && cadre.dataset.texte !== texte) cadre.dataset.texte = texte;
   }
 }
 
@@ -4129,7 +4132,7 @@ function construireRetraits() {
   const r = resumeDesRetraits(fiche.notes);
   banniere.hidden = !r;
   banniere.replaceChildren();
-  if (r) banniere.append(`${r.texte} `, el('a', { href: '#etape-jeu' }, 'Voir les notes'));
+  if (r) banniere.append(`${r.texte} `, el('a', { href: '#etape-notes' }, 'Voir les notes'));
 }
 
 /** L'instant des lignes ajoutées aux notes (ISO 8601 UTC à la seconde, le format des colonnes `*_le` : lib/fiche-format.mjs#ligneDeRetrait). */

@@ -149,7 +149,7 @@ export const FAMILLES_DU_MENU = Object.freeze(['classe']);
 
 /**
  * Les familles d'une zone que la fiche de personnage pose (pages/fiche/index.astro) : toutes, sauf celles des onglets de l'équipement hors le poids (ni
- * les niveaux des accessoires) ; plus les parties du guide (la couleur de ses quatre zones).
+ * les niveaux des accessoires) ; plus les parties du guide (la couleur de ses onglets).
  */
 export const FAMILLES_DE_LA_FICHE = Object.freeze(['posture', 'alignement', 'classe', 'race', 'palier', 'mode', 'neutre', 'poids', 'partie']);
 
