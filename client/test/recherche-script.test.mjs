@@ -64,7 +64,7 @@ async function charger(adresse, { avant, elementsHs = false, indexHs = false } =
     el('section', { id: 'mots-cles' }, el('small', { id: 'nombre-mots-cles' }), liste, el('p', { id: 'aucun-mot-cle', hidden: '' })),
     vue,
     el('section', { id: 'pages-trouvees', hidden: '' }, el('ul', { id: 'results' }))));
-  document.title = 'Recherche — Maverick Center';
+  document.title = 'Recherche — Maverick JDR';
   avant?.(document);
   const chargements = { n: 0, elements: 0 };
   Object.assign(globalThis, {
@@ -155,13 +155,13 @@ test('un clic sur un mot-clé : ses pages (aucun événement), l’adresse suit 
   assert.equal(p.$('vue-du-mot-cle-compte').textContent, '1 page.');
   assert.equal(p.$('vue-du-mot-cle-pages').children[0].children[0].href, '/races/elfe/');
   assert.equal(p.$('vue-du-mot-cle-definition').hidden, true, 'pas encore décrit : pas de définition');
-  assert.equal(p.document.title, 'Mot-clé « Peuple » — Recherche — Maverick Center');
+  assert.equal(p.document.title, 'Mot-clé « Peuple » — Recherche — Maverick JDR');
   p.retour();
   await attendre();
   assert.equal(p.adresse(), '/recherche/');
   assert.equal(p.vue.hidden, true);
   assert.equal(p.$('mots-cles').hidden, false);
-  assert.equal(p.document.title, 'Recherche — Maverick Center');
+  assert.equal(p.document.title, 'Recherche — Maverick JDR');
   // « Tous les mots-clés » : la liste, une entrée de plus dans l'historique
   cliquer(p.liste.children[1].children[0], p.liste);
   await attendre();
@@ -291,7 +291,7 @@ test('R233 (1), (9) : un synonyme d’un mot-clé (l’ancienne abréviation com
   await attendre();
   assert.equal(p.adresse(), '/recherche/?mot-cle=armure-magique', 'la clé dans l’adresse');
   assert.equal(p.$('titre-mot-cle').textContent, 'Mot-clé « Armure magique »', 'le libellé seul (R233 (9))');
-  assert.equal(p.document.title, 'Mot-clé « Armure magique » — Recherche — Maverick Center');
+  assert.equal(p.document.title, 'Mot-clé « Armure magique » — Recherche — Maverick JDR');
   assert.equal(p.$('vue-du-mot-cle-definition').textContent, 'Protège des sorts.');
   // une monnaie (R183) : « Ricken d’or » et son icône, au titre comme dans la définition ; aucune abréviation visible (R63)
   cliquer(p.$('tous-les-mots-cles'), p.vue);
@@ -300,7 +300,7 @@ test('R233 (1), (9) : un synonyme d’un mot-clé (l’ancienne abréviation com
   await attendre();
   assert.ok(p.$('titre-mot-cle').querySelector('.piece.piece--ro'), 'l’icône au titre');
   assert.equal(p.$('titre-mot-cle').textContent, 'Mot-clé « Ricken d’or  »');
-  assert.equal(p.document.title, 'Mot-clé « Ricken d’or » — Recherche — Maverick Center', 'le titre de l’onglet : sans icône ni abréviation');
+  assert.equal(p.document.title, 'Mot-clé « Ricken d’or » — Recherche — Maverick JDR', 'le titre de l’onglet : sans icône ni abréviation');
   const definition = p.$('vue-du-mot-cle-definition');
   assert.equal(definition.hidden, false);
   assert.ok(definition.querySelector('.piece.piece--ro') && definition.querySelector('.piece.piece--rf'), 'les monnaies de la définition en icônes');
@@ -373,7 +373,7 @@ test('R309 §8 : un mot-clé de sort sans page qui le cite montre son élément,
   assert.equal(p.$('vue-du-mot-cle-pages').hidden, true);
   assert.doesNotMatch(p.vue.textContent, /Aucune page/);
   assert.equal(p.$('vue-du-mot-cle-compte').hidden, true, 'rien à compter : l’élément suffit');
-  assert.equal(p.document.title, 'Mot-clé « Boule de feu » — Recherche — Maverick Center');
+  assert.equal(p.document.title, 'Mot-clé « Boule de feu » — Recherche — Maverick JDR');
   // un type de sort : un nom, sans adresse ni texte
   const zone = await charger('/recherche/?mot-cle=zone', { avant: ancres });
   const type = zone.$('vue-du-mot-cle-element-liste').children[0];

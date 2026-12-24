@@ -154,7 +154,7 @@ test('nginx.conf : /api/ transmis au service (même port, résolu à chaque requ
   assert.match(api, /proxy_set_header Authorization "";/);
   assert.match(api, /client_max_body_size 1m;/);
   assert.match(bloc('location ^~ /_serveur/ {'), /return 404;/);
-  assert.ok(conf.indexOf('auth_basic "Maverick Center";') < conf.indexOf('location /api/'), 'le mot de passe du site protège aussi /api/');
+  assert.ok(conf.indexOf('auth_basic "Maverick JDR";') < conf.indexOf('location /api/'), 'le mot de passe du site protège aussi /api/');
   const compose = YAML.parse(lire('deploy/docker-compose.yml'));
   assert.equal(`http://serveur:${compose.services.serveur.environment.PORT}`, /set \$service (\S+);/.exec(api)[1]);
 });

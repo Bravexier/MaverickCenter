@@ -14,7 +14,7 @@ const portable = process.env.INLINE_CSS === '1';
   <style is:inline set:html={galeriesCss + visionneuseCss}></style>
   {portable ? (
     <h1>Galeries</h1>
-    <p>La galerie se lit sur le site Maverick Center.</p>
+    <p>La galerie se lit sur le site Maverick JDR.</p>
   ) : (
     <div class="galeries" data-api={url('api/')} data-base={url()}>
       <div class="galerie-tete">

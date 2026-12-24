@@ -886,6 +886,22 @@ test('les personnages fil rouge du guide : relus tels quels, point fixe', async 
   for (const p of FIL_ROUGE) await verifier(ficheDuFilRouge(p), p.id);
 });
 
+test('classeur exporté sous l’ancien nom du site : relu comme un nouveau, le bloc généré ni pris pour des notes ni dupliqué au réexport', async () => {
+  const fiche = { ...ficheDuFilRouge(FIL_ROUGE[0]), notes: 'Mes notes\n\nsur trois lignes' };
+  const r = await verifier(fiche, 'sous le nom actuel');
+  assert.ok(r.cellules[O.note].includes('Maverick JDR :') && r.cellules[O.note].includes('depuis Maverick JDR.'));
+  const note = r.cellules[O.note].replaceAll('Maverick JDR', 'Maverick Center');
+  const octets = await ecrireXlsx(MODELE, { cellules: { ...r.cellules, [O.note]: note }, remplis: r.remplis, alignements: r.alignements, descriptionImage: 'logo', titre: fiche.nom });
+  const classeur = await lireClasseur(octets, { nom: 'essai.xlsx' });
+  const relu = ficheDuClasseur(regles, classeur.feuille('Personnage'), { nomFichier: 'essai.xlsx', date: DATE, logo: LOGO, empreintePortrait: null });
+  assert.equal(relu.fiche.notes, fiche.notes);
+  assert.deepEqual(relu.nonRepris, []);
+  assert.deepEqual(relu.remarques, []);
+  assert.deepEqual(canonique(relu.fiche), canonique(r.fiche));
+  // le réexport écrit le bloc une seule fois, au nom actuel
+  assert.deepEqual(cellulesDeLaFiche(regles, relu.fiche, { date: DATE, zones: ZONES }).cellules, r.cellules);
+});
+
 test('aujourd’hui (la base courante, noms, textes et valeurs du site de dev compris) : les personnages fil rouge relus tels quels, point fixe', async () => {
   const dImport = regles;
   const courante = ouvrirBase({ sansExemples: false });

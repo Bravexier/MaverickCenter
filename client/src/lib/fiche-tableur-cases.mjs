@@ -249,4 +249,10 @@ export function dispositionDe(texte) {
 }
 
 /** Ligne qui sépare, dans la case NOTE, les notes du joueur des informations que le modèle n'a pas de case pour écrire (relue à l'import). */
-export const MARQUEUR_DES_NOTES = '——— Maverick Center : ce que le modèle n’a pas de case pour écrire ———';
+export const MARQUEUR_DES_NOTES = '——— Maverick JDR : ce que le modèle n’a pas de case pour écrire ———';
+
+/** Le nom du site dans les classeurs exportés avant son renommage : les joueurs gardent ces fichiers, l'import les relit comme les nouveaux. */
+export const ANCIEN_NOM_DU_SITE = 'Maverick Center';
+
+/** Les marqueurs que l'import reconnaît : celui que l'export écrit, et celui des anciens classeurs. */
+export const MARQUEURS_DES_NOTES_LUS = [MARQUEUR_DES_NOTES, MARQUEUR_DES_NOTES.replace('Maverick JDR', ANCIEN_NOM_DU_SITE)];
