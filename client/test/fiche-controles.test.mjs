@@ -100,4 +100,8 @@ test('la pastille dit un signe et un mot (jamais la seule couleur) ; l’erreur 
     assert.doesNotMatch(texte, /choix/i, 'ne se confond pas avec « N choix »');
   }
   assert.match(pastilleDesControles(['erreur', 'erreur']).texte, /\(2\)/);
+  // posée au-dessus du bloc, dans une marge réservée : sur le bloc, elle couvrait la valeur à corriger (gain de chakra)
+  const css = readFileSync(new URL('../src/styles/fiche/fiche.css', import.meta.url), 'utf8');
+  assert.match(css, /\.fiche \[data-a-revoir\] \{[^}]*margin-top: /);
+  assert.match(css.match(/\.fiche \[data-a-revoir\]::after \{[^}]*\}/)[0], /bottom: calc\(100% \+ /);
 });

@@ -241,13 +241,14 @@ html.js .fiche-panneau:not(.is-active), html.js .jeu-panneau:not(.is-active) { d
 .controles li > button::after { content: ' →'; color: var(--muted); }
 .fiche .controles li > button:hover { text-decoration: underline; }
 /* la pastille « où corriger » : un signe et un mot (jamais la seule couleur), distincte de « N choix », posée sur le bloc à corriger par
-   fiche.mjs#poserLesPastillesDeControle (attribut : elle survit à un bloc redessiné) */
-.fiche [data-a-revoir] { position: relative; outline: 2px solid var(--danger); outline-offset: 2px; }
+   fiche.mjs#poserLesPastillesDeControle (attribut : elle survit à un bloc redessiné) ; au-dessus du bloc, dans une marge réservée : elle ne couvre
+   jamais la valeur à corriger */
+.fiche [data-a-revoir] { position: relative; margin-top: 1.7rem; outline: 2px solid var(--danger); outline-offset: 2px; }
 .fiche [data-a-revoir]::after {
   content: attr(data-a-revoir);
   position: absolute;
   z-index: 1;
-  top: -0.75em;
+  bottom: calc(100% + 2px);
   right: 0.4rem;
   padding: 0 0.5rem;
   border: 2px solid var(--surface);
