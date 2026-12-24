@@ -159,8 +159,8 @@ export const RESSOURCES = [
         parent: { posture_id: 'id' },
         tri: 'bonus',
         description:
-          'Les compétences sur lesquelles compte le bonus de réussite critique de la posture elle-même (« posture » : l’Offensif sur ses six ' +
-          'jets d’attaque, le Défensif sur Esquive et Parade), décision R180. Un don « (Posture …) » (Sci du Crit) n’y a pas de ligne : il ne ' +
+          'Les compétences sur lesquelles compte le bonus de réussite critique de la posture elle-même (« posture » : l’Offensif sur ' +
+          'toutes les compétences, décision R473 ; le Défensif sur Esquive et Parade, décision R180). Un don « (Posture …) » (Sci du Crit) n’y a pas de ligne : il ne ' +
           'compte qu’avec une arme de contact et n’est que mentionné sur la fiche (décision R182).',
       },
     ],

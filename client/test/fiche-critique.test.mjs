@@ -151,7 +151,7 @@ test('R180 (4) : le Défensif ne donne son +5 qu’à Esquive et Parade', () => 
   assert.deepEqual(M.lignesDuCritique(cs.find((c) => c.id === 'parade').critique), ['Réussite critique : +5 % (1 à 10)', '+5 % (posture Défensif)']);
 });
 
-test('R180 (3) : en Offensif, les six jets ont +5 ; Concentration sans le −10 ; Médecine rien', () => {
+test('R180 (3), à l’import (R473 l’étend à tous les jets sur le site de dev) : en Offensif, les six jets ont +5 ; Concentration sans le −10 ; Médecine rien', () => {
   const cs = Object.fromEntries(M.competencesDe(regles, fiche({ posture_id: POSTURE('offensif') })).map((c) => [c.id, c]));
   for (const c of Object.values(cs)) {
     const six = [...COMPETENCES_D_ATTAQUE, 'concentration'].includes(c.id);
@@ -160,6 +160,19 @@ test('R180 (3) : en Offensif, les six jets ont +5 ; Concentration sans le −10 
   assert.deepEqual([cs.concentration.posture, cs.concentration.critique.bonus], [0, 5]);
   assert.deepEqual([cs.medecine.posture, cs.medecine.critique.bonus], [0, 0]);
   assert.deepEqual([cs.arc.posture, cs.arc.critique.bonus], [-10, 5]);
+});
+
+test('R473 : l’Offensif sur toutes les compétences donne +5 à chaque jet, sans étendre son −10 ; au Mode Hyper 100 %, Esquive et Parade ont aussi celui du Défensif', () => {
+  const toutes = regles.competences.map((c) => c.id);
+  const r = { ...regles, postures: regles.postures.map((p) => (p.id === POSTURE('offensif') ? { ...p, critique: { posture: toutes } } : p)) };
+  const cs = M.competencesDe(r, fiche({ posture_id: POSTURE('offensif') }));
+  assert.deepEqual(cs.map((c) => c.id).sort(), [...toutes].sort());
+  for (const c of cs) {
+    assert.deepEqual(origines(c), [['posture', 5]], c.id);
+    assert.equal(c.posture, COMPETENCES_D_ATTAQUE.includes(c.id) ? -10 : 0, c.id);
+  }
+  const cent = M.competencesDe(r, fiche({ xp: xpDuNiveau(10), mode_hyper: 1, mode_hyper_100: 1 }));
+  for (const c of cent) assert.equal(c.critique.plage, ['esquive', 'parade'].includes(c.id) ? 15 : 10, c.id);
 });
 
 test('R180, R172 : le Mode Hyper 100 % cumule l’Offensif et le Défensif, sans le −10', () => {
