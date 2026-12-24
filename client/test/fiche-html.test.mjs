@@ -60,7 +60,7 @@ test('/fiche/ en bandeau et cinq onglets (refonte visuelle du 2026-12-05, ordre 
     '[identite]', 'portrait', 'identite', 'race',
     '[jeu]', 'caracteristiques', 'jeu-onglets', 'armes', 'sorts', 'actions', 'passifs', 'ceinture', 'posture',
     '[equipement]', 'armure', 'bouclier', 'resistances', 'accessoires', 'bourse', 'inventaire', 'preparer',
-    '[progression]', 'progression', 'controles', 'choix', 'entrainement', 'jeu',
+    '[progression]', 'progression', 'choix', 'entrainement', 'jeu',
     '[notes]', 'notes']);
   assert.ok(!fiche.includes('fiche-zones-nav') && !fiche.includes('fiche-etapes'), 'ni pastilles des zones ni sommaire des blocs');
   assert.doesNotMatch(fiche, /id="choix-(?:aller|reduire)"|est-tiroir|zone-parametres|zone-portee|zone-situation/, 'plus de tiroir « Choix à faire » ni de zones empilées');
@@ -70,9 +70,9 @@ test('/fiche/ en bandeau et cinq onglets (refonte visuelle du 2026-12-05, ordre 
     ['armes', 'etape-armes'], ['sorts', 'etape-sorts'], ['actions', 'etape-actions'], ['passifs', 'etape-passifs']]);
   assert.match(fiche, /<nav class="fiche-onglets" data-onglets="Parties de la fiche"/);
   assert.match(fiche, /<nav class="jeu-onglets__barre" data-onglets="Armes, sorts, actions et passifs"/);
-  // la pastille « N choix » est sur l'onglet « Progression », cachée tant que le script n'a rien compté ; le compteur du contrôle, dans son cadre
+  // la pastille « N choix » est sur l'onglet « Progression », cachée tant que le script n'a rien compté ; le contrôle des règles, en ligne avant le bandeau
   assert.match(fiche, /id="onglet-progression" href="#zone-progression">Progression <span class="onglet__compte onglet__compte--attente" id="choix-compte" hidden><\/span>/);
-  assert.match(fiche, /id="controles-compte" hidden><\/span>/);
+  assert.ok(fiche.indexOf('id="fiche-controles"') > 0 && fiche.indexOf('id="fiche-controles"') < fiche.indexOf('id="zone-bandeau"'), 'au-dessus du bandeau');
   // un onglet fermé reste dans la page (ses éléments se calculent comme avant), seulement masqué sous `html.js` ; sans JavaScript, les panneaux se suivent
   assert.match(html, /html\.js \.fiche-panneau:not\(\.is-active\)[^{]*\{\s*display:\s*none/);
   assert.ok(!/class="num"/.test(fiche), 'aucun numéro de bloc');
@@ -251,7 +251,7 @@ test('/fiche/ : chaque champ dans son bloc (demandes du propriétaire)', options
   assert.doesNotMatch(bloc('jeu'), /data-champ="notes"/);
   assert.match(bloc('notes'), /data-champ="notes"/);
   assert.doesNotMatch(bloc('notes'), /data-champ="evenements"/);
-  assert.match(bloc('controles'), /<ul class="controles" id="controles">/);
+  assert.match(html, /<ul class="controles" id="controles">/);
   // le recadrage du portrait
   assert.match(html, /<dialog class="recadrage" id="recadrage" aria-labelledby="titre-recadrage">/);
 });
@@ -285,8 +285,8 @@ test('/fiche/ compacte (demandes du propriétaire) : pas de lien vers le guide, 
 
 test('/fiche/ : la barre Retour, Importer, Télécharger | Supprimer, Assigner à, Visible par, Enregistrer (demande du propriétaire, 2026-12-04) ; les dialogues de choix, « import-cible » et « import-en-ligne »', options, () => {
   const html = lire('fiche/index.html');
-  // la barre s'arrête avant le partage (R432 : bloc `fiche-partage-champ`, sous la barre)
-  const barre = html.slice(html.indexOf('<div class="fiche-barre"'), html.indexOf('id="fiche-partage-champ"'));
+  // la barre s'arrête avant la bannière « indisponible »
+  const barre = html.slice(html.indexOf('<div class="fiche-barre"'), html.indexOf('id="fiche-indisponible"'));
   // l'ordre de gauche à droite : les contrôles de la barre, dans l'ordre du HTML (Copier et Supprimer : cachés quand ils ne s'appliquent pas)
   const ordre = [...barre.matchAll(/<(?:a|button|label)[^>]* id="([a-z-]+)"/g)].map((m) => m[1]);
   assert.deepEqual(ordre, ['fiche-retour', 'fiche-importer-choix', 'fiche-telecharger-choix', 'fiche-copier',

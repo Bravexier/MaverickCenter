@@ -22,7 +22,7 @@ user-invocable: false
 
 ## Choix du propriétaire
 - Barre : à gauche Retour, Importer, Télécharger (chacun ouvre un dialogue : `#importer-choix` = Importer (PC) / Importer (en ligne), `#telecharger-choix` = Télécharger (PC) / Exporter Google Sheets ; `preparerLesChoix`) ; à droite Supprimer, Assigner à, Visible par, Enregistrer. Plus de « Nouveau » ni de badge du niveau. Ni JSON ni « Imprimer » (demande du propriétaire).
-- Partage (R432) : « Visible par » ouvre `<details id="fiche-partage-champ">` (logique `lib/fiche-visibilite.mjs`, `scripts/fiche.mjs`), pour le propriétaire seul : jamais un prétiré, une détachée ni la version portable. Seuls les membres de ses groupes sont proposés ; un destinataire hors groupe doit être décoché avant d'enregistrer.
+- Partage (R475, qui modifie R432) : la fiche ne propose aucun choix de destinataires ; il sera automatique avec les membres du groupe (E9). L'API `/partage/` et la table `personnage_partage` restent. L'effet de « Privé » sur ce partage n'est pas tranché : à demander au propriétaire en E9.
 - « Télécharger » : le .xlsx nommé d'après le personnage seul, grisé tant que la fiche n'est pas enregistrée telle qu'elle est (`etatDesExports`), sauf service muet ou dernier enregistrement refusé.
 - « Exporter » : une nouvelle feuille Google Sheets dans le Drive de la personne ; identifiant client `SITE_GOOGLE_CLIENT_ID` au build (variable GitHub `GOOGLE_CLIENT_ID`), bouton grisé sans lui.
 - Le portrait d'un classeur ouvre la boîte du portrait, qui demande son auteur (skill `zone-galerie`) ; fermée sans valider, il est laissé de côté et les notes le disent.

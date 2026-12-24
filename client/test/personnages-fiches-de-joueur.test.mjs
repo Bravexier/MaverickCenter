@@ -248,49 +248,9 @@ test('R431, R433 : la réponse du rangement met la fiche à jour (fiche de joueu
   assert.ok(messageDeRangement('X', 'Alice').includes('Alice'));
 });
 
-test('R432 : la zone de partage ne se propose qu’au propriétaire d’une fiche de joueur, avec une session (ni prétiré, ni détachée, ni version portable)', () => {
-  assert.equal(reglages.peutPartager('joueur', true, 'joueur'), true);
-  assert.equal(reglages.peutPartager('joueur', true, 'createur'), true);
-  assert.equal(reglages.peutPartager('joueur', false, 'createur'), false, 'R351 : la fiche d’un autre, un Créateur non plus');
-  assert.equal(reglages.peutPartager('pretire', true, 'createur'), false);
-  assert.equal(reglages.peutPartager('detachee', false, 'createur'), false);
-  assert.equal(reglages.peutPartager('joueur', true, null), false, 'version portable ou visiteur : pas de niveau');
-});
-
-test('R432 : les cases viennent des possibles et des destinataires', () => {
-  const corps = {
-    id: 'f',
-    possibles: [{ id: 'u2', nom_affichage: 'bob' }, { id: 'u1', nom_affichage: 'Alice' }],
-    destinataires: [{ id: 'u1', nom_affichage: 'Alice' }, { id: 'u9', nom_affichage: 'Parti' }],
-  };
-  const { lignes, aucunGroupe } = reglages.lignesDuPartage(corps);
-  assert.equal(aucunGroupe, false);
-  assert.deepEqual(lignes.map((l) => l.id), ['u1', 'u2', 'u9'], 'triées par nom sans la casse');
-  assert.deepEqual(lignes.map((l) => l.coche), [true, false, true]);
-  assert.deepEqual(reglages.partageAEnvoyer(lignes, ['u1', 'u2']), { ok: true, utilisateurs: ['u1', 'u2'] });
-  assert.deepEqual(reglages.partageAEnvoyer(lignes, []), { ok: true, utilisateurs: [] }, 'tout décoché : plus aucun partage');
-});
-
-test('R432 : sans membre de groupe à qui montrer la fiche, aucune case et un message ; une réponse illisible ne casse rien', () => {
-  const vide = reglages.lignesDuPartage({ id: 'f', possibles: [], destinataires: [] });
-  assert.deepEqual(vide, { lignes: [], aucunGroupe: true });
-  assert.ok(reglages.MESSAGE_PARTAGE_SANS_GROUPE.length > 0);
-  assert.deepEqual(reglages.lignesDuPartage(null), { lignes: [], aucunGroupe: true });
-  assert.deepEqual(reglages.lignesDuPartage({ possibles: 'x', destinataires: [null, { nom_affichage: 'sans id' }] }).lignes, []);
-});
-
-test('R432 : les messages d’un partage qui échoue sont distincts selon le statut et disent que rien n’a changé', () => {
-  const messages = [null, 401, 403, 404, 400, 500].map((statut) => reglages.messageDuPartage('ecriture', statut, null));
-  assert.equal(new Set(messages).size, messages.length);
-  assert.ok(reglages.messageDuPartage('ecriture', 400, { erreur: 'compte hors groupe' }).includes('compte hors groupe'));
-  assert.notEqual(reglages.messageDuPartage('lecture', 500), reglages.messageDuPartage('ecriture', 500));
-});
-
-test('R432 : la page de la fiche porte la zone de partage, que le script de la fiche pilote par ses routes (jamais celui de la liste)', () => {
+test('la fiche ne propose plus le partage à des joueurs précis (demande du propriétaire : il suivra les groupes) : ni zone, ni appel aux routes /partage/', () => {
   const page = readFileSync(new URL('../src/pages/fiche/index.astro', import.meta.url), 'utf8');
-  for (const id of ['fiche-partage-champ', 'fiche-partage-texte', 'fiche-partage-liste', 'fiche-partage-enregistrer']) assert.ok(page.includes(`id="${id}"`), id);
+  assert.doesNotMatch(page, /fiche-partage|Montrer à des membres de mes groupes/);
   const fiche = readFileSync(new URL('../src/scripts/fiche.mjs', import.meta.url), 'utf8');
-  assert.ok(fiche.includes('/partage/`') && fiche.includes("'partage/'"), 'GET et PUT du partage');
-  const liste = readFileSync(new URL('../src/scripts/personnages.mjs', import.meta.url), 'utf8');
-  assert.ok(!liste.includes('partage/'), 'le partage se règle sur la fiche');
+  assert.doesNotMatch(fiche, /partage\//, 'le service garde ses routes, la page ne les appelle plus');
 });

@@ -19,7 +19,7 @@ import { classeDAlignement, classeDePartie, cssDesFamilles, cssDesSecondsRangs, 
 // « Identité » (ouvert au départ), « Détails », « Équipement », « Progression » (R350, qui renomme « En jeu » en « Détails »), « Notes » (R474) ; « Détails » (id `jeu`)
 // (caractéristiques et compétences ; un cadre à sous-onglets Armes, Sorts, Actions puis Passifs (R173) avec la ceinture dessous ; postures et Mode
 // Hyper), « Équipement » (armure, bouclier, résistances et faiblesses ; accessoires et bourse ; sac), « Identité » (portrait et alignement ; nom, surnom, lieu
-// d'origine, métier, dieu ; race, ethnie, magies, classes) et « Progression » (XP, gains de niveau, contrôle des règles ; choix, dont les maîtrises d'armes
+// d'origine, métier, dieu ; race, ethnie, magies, classes) et « Progression » (XP, gains de niveau ; choix, dont les maîtrises d'armes
 // (demande du propriétaire du 2026-10-23) ; entraînement (R104, demande du 2026-10-29), événements) et « Notes » (les notes seules, sur toute la largeur : R474). Le tiroir « Choix à faire » en bas d'écran est
 // supprimé : l'onglet Progression porte une pastille « N choix » tant qu'il en reste (src/scripts/fiche.mjs#pastilleDesChoix), les champs à choisir gardent
 // leur surlignage. Compacte (demandes du propriétaire) : les choix (race, ethnie, magies, classes, spécialités) dans des menus déroulants, caractéristiques,
@@ -91,22 +91,18 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
       </span>
     </div>
 
-    {/* R432 : partage à des membres de ses groupes, sous « Visible par » ; montré par le script (lib/fiche-visibilite.mjs#peutPartager) au seul propriétaire d'une fiche de joueur enregistrée ;
-        les cases viennent de GET /api/personnages/<id>/partage/, l'enregistrement est PUT du même chemin */}
-    <details class="fiche-partage" id="fiche-partage-champ" hidden>
-      <summary>Montrer à des membres de mes groupes</summary>
-      <div class="fiche-partage__corps">
-        <p class="fiche-partage__texte" id="fiche-partage-texte" role="status"></p>
-        <ul class="fiche-partage__liste" id="fiche-partage-liste"></ul>
-        <button type="button" id="fiche-partage-enregistrer" disabled>Enregistrer le partage</button>
-      </div>
-    </details>
-
     <p class="banner fiche-indisponible" id="fiche-indisponible" hidden></p>
     {/* éléments retirés par un changement de règles (décision R42) : d'après les lignes datées des notes (src/scripts/fiche.mjs#construireRetraits) */}
     <p class="banner fiche-retraits" id="fiche-retraits" role="status" hidden></p>
     <noscript><p class="banner">Cette page a besoin de JavaScript pour construire la fiche et l’enregistrer.</p></noscript>
 
+
+    {/* « Contrôle des règles » : en ligne, directement au-dessus du bandeau et visible depuis tous les onglets (demande du propriétaire) ; chaque règle à revoir
+        mène à l'endroit à corriger, qui porte une pastille (src/scripts/fiche.mjs#construireControles, lib/fiche-controles.mjs#endroitsDuControle) */}
+    <section class="fiche-regles" id="fiche-controles" aria-labelledby="titre-controles">
+      <h2 class="fiche-regles__titre" id="titre-controles" title="Ce que la base sait contrôler, vérifié à chaque enregistrement. Toute fiche est contrôlée, même inachevée : une règle enfreinte est signalée, elle n’empêche pas d’enregistrer.">Contrôle des règles</h2>
+      <ul class="controles" id="controles"><li>La fiche n’a pas encore été enregistrée.</li></ul>
+    </section>
 
     {/* ===================================================================== Bandeau : toujours visible, quel que soit l'onglet, et collé sous la barre
         (remplie par src/scripts/fiche.mjs#construireBandeau : le portrait de l'onglet Identité, le niveau, le nom, le surnom, le lieu et le métier, les pastilles
@@ -414,7 +410,7 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
       </div>
     </section>
 
-    {/* ===================================================================== Progression : XP, gains, contrôle | choix | entraînement, événements */}
+    {/* ===================================================================== Progression : XP, gains | choix | entraînement, événements */}
     <section class:list={['fiche-zone fiche-panneau', classeDeZone('progression')]} id="zone-progression" aria-labelledby="onglet-progression">
       <div class="fiche-zone__grille zone-progression">
         <div class="zpr-colonne">
@@ -445,13 +441,6 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
                 <output class="gains__total" id="gains-sante-potentiel" for="gains-sante" hidden></output>
               </div>
             </div>
-          </div>
-        </section>
-        <section class="fiche-etape" id="etape-controles" aria-labelledby="titre-controles">
-          <h3 id="titre-controles">Contrôle des règles <span class="onglet__compte" id="controles-compte" hidden></span></h3>
-          <div class="fiche-etape__corps">
-            <p class="fiche-aide">Ce que la base sait contrôler, vérifié à chaque enregistrement. Toute fiche est contrôlée, même inachevée : une règle enfreinte est signalée, elle n’empêche pas d’enregistrer.</p>
-            <ul class="controles" id="controles"><li>La fiche n’a pas encore été enregistrée.</li></ul>
           </div>
         </section>
         </div>
