@@ -62,6 +62,8 @@ import {
 } from '../lib/fiche-moteur.mjs';
 import { creatureAuNpm, FPVSIA, vautAuNpm } from '../lib/creature-npm.mjs';
 import { listeDeChoix } from './liste-choix.mjs';
+import { creerBiographie } from './fiche-biographie.mjs';
+import { normaliserBiographie, referencesDesImages } from '../lib/biographie.mjs';
 import { choisirAuRang, estReponseSeule, idsDesDieux, lignesDeDieux } from '../lib/dieux-seuls.mjs';
 import { chargerLesReglesDeLaFiche } from '../lib/fiche-regles-source.mjs';
 import { chakraActuelDe, coutDuMoment, coutsAnnexes, gesteDuSort, phraseDeDepense, reglageLibre, sortsChargeables, sortsDesTuiles } from '../lib/fiche-tuiles-sorts.mjs';
@@ -96,6 +98,9 @@ let nouvelleFiche = null;
 // le tag du portrait (lib/fiche-tag.mjs ; R447) : celui qu'on montre, et celui que le prochain enregistrement dépose ; jamais dans `fiche`
 let portraitTag = null;
 let tagDepose = null;
+/** La biographie (R476, scripts/fiche-biographie.mjs) et le texte que le service a en base : elle ne part que si la saisie en diffère. */
+let biographie = null;
+let bioEnBase = null;
 let retourVenu = false;   // « Retour » mène à la liste d'où l'on vient (adresse de la page précédente)
 /**
  * Le service a refusé le dernier enregistrement de la fiche à l'écran (toute réponse non OK : version changée entre-temps 409, requête trop volumineuse
@@ -4399,6 +4404,7 @@ function rafraichir() {
   construireCeinture();
   construireActions();
   construirePortrait();
+  biographie.poser(fiche.biographie);
   for (const liste of synchros.values()) for (const s of liste) s();
   construireBandeau();
   construireControles();
@@ -4439,6 +4445,7 @@ function etatDesBoutons() {
   const sansEcriture = lecture || (id === null && nouveauPretireInterdit(niveauDeSession, nouvelleFiche));
   racine.toggleAttribute('data-lecture-seule', lecture);
   if (lecture) for (const c of racine.querySelectorAll('.fiche-zone input, .fiche-zone select, .fiche-zone textarea')) c.disabled = true;
+  biographie.lecture(lecture);
   $('fiche-enregistrer').hidden = sansEcriture;
   $('fiche-enregistrer').disabled = !modifie && id !== null;
   $('fiche-supprimer').hidden = id === null || sansEcriture;
@@ -4674,7 +4681,7 @@ const nomsDesRetraits = () => ({
   },
 });
 
-function appliquer(donnees) {
+function appliquer(donnees, { saisieBio } = {}) {
   // une fiche d'avant (le service retombé sur sa base d'avant : docs/serveur.md) est convertie ici ; ce qu'elle perd est noté, daté, dans ses notes,
   // et la fiche est à enregistrer (sinon la conversion et ses notes se perdraient)
   const brute = donnees.personnage;
@@ -4691,9 +4698,61 @@ function appliquer(donnees) {
   version = fiche[CHAMP_VERSION];
   controlesDeLaBase = donnees.controles ?? null;
   modifie = convertie !== brute && (convertie?.notes ?? null) !== (brute?.notes ?? null);
+  // R476 : la saisie que le service n'a pas prise reste à l'écran
+  bioEnBase = normaliserBiographie(brute?.biographie);
+  biographie.chargee(bioEnBase);
+  if (saisieBio !== undefined && saisieBio !== bioEnBase) {
+    fiche.biographie = saisieBio;
+    modifie = true;
+  }
   enregistrementRefuse = false;
   armureEnSuspens = null;   // une autre fiche (ou la fiche enregistrée) : son armure hors de la liste est retirée aussitôt (rafraichir)
   rafraichir();
+}
+
+/** POST ou PUT de la fiche ; `bio` ({ texte }) : la biographie part avec elle, sinon le champ est absent (inchangée en base). */
+async function envoyerLaFiche(bio) {
+  const corps = aEnvoyer();
+  delete corps.biographie;
+  if (bio) corps.biographie = bio.texte;
+  const { methode, adresse } = requeteDEnregistrement(API, id, nouvelleFiche);
+  const reponse = await fetch(adresse, { method: methode, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpsAvecLeTag({ ...corps, [CHAMP_VERSION]: version }, { portrait: fiche.portrait, tagDepose })) });
+  return { reponse, donnees: await reponse.json().catch(() => ({})) };
+}
+
+/** La fiche enregistrée remplace celle de la page. */
+function recevoirLaFiche(donnees, options) {
+  serviceJoignable = true;   // il répond de nouveau : Télécharger suit de nouveau l'enregistrement
+  appliquer(donnees, options);
+  nouvelleFiche = null;   // R322 : la fiche existe au compte, les enregistrements suivants sont des PUT sur ?id=
+  history.replaceState(null, '', `?id=${encodeURIComponent(id)}`);
+}
+
+/** Dépose les images de la biographie, une par une (R476) ; le message du premier refus, ou null. */
+async function deposerLesImages(images) {
+  for (const { image, tag } of images) {
+    try {
+      const reponse = await fetch(`${API}personnages/${encodeURIComponent(id)}/biographie/`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image, tag }) });
+      if (!reponse.ok) return (await reponse.json().catch(() => ({}))).erreur ?? `image refusée (erreur ${reponse.status})`;
+    } catch {
+      return 'une image n’a pas pu être envoyée';
+    }
+  }
+  return null;
+}
+
+/** R452 : les images enregistrées que la galerie floute ; sans réponse, elles restent voilées jusqu'au clic. */
+async function lireLesImagesAFlouter() {
+  const refs = referencesDesImages(bioEnBase);
+  if (!refs.length) return;
+  try {
+    const reponse = await fetch(`${API}galerie/`, { headers: { Accept: 'application/json' } });
+    if (!reponse.ok) return;
+    const floues = new Set((await reponse.json()).images.filter((i) => i.floutee).map((i) => i.id));
+    biographie.flouter(new Set(refs.filter((ref) => floues.has(`portrait:${ref}`) || floues.has(`fiche:${id}:${ref}`))));
+  } catch {
+    // service injoignable : les images restent voilées
+  }
 }
 
 async function enregistrer() {
@@ -4703,18 +4762,39 @@ async function enregistrer() {
   arreterLeChoix();
   message('Enregistrement…', 'attente');
   try {
-    const { methode, adresse } = requeteDEnregistrement(API, id, nouvelleFiche);
-    const reponse = await fetch(adresse, { method: methode, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpsAvecLeTag({ ...aEnvoyer(), [CHAMP_VERSION]: version }, { portrait: fiche.portrait, tagDepose })) });
-    const donnees = await reponse.json().catch(() => ({}));
+    // R476 : la biographie ne part que changée, dans son format et sur une page ; ses images neuves d'abord (le service ne cite pas une image absente)
+    const texte = biographie.texte();
+    let envoyer = texte !== bioEnBase;
+    let refus = null;
+    if (envoyer) {
+      const problemes = await biographie.problemes();
+      if (problemes.length) { envoyer = false; refus = problemes; }
+    }
+    let images = envoyer ? biographie.aDeposer(texte) : [];
+    if (images.length && id !== null) {
+      const echec = await deposerLesImages(images);
+      if (echec) { envoyer = false; refus = [echec]; }
+      images = [];
+    }
+    // une fiche pas encore créée n'a pas d'adresse pour ses images : d'abord la fiche, sans biographie, puis les images, puis la biographie
+    const enDeuxFois = images.length > 0;
+    let { reponse, donnees } = await envoyerLaFiche(envoyer && !enDeuxFois ? { texte } : null);
+    if (reponse.ok && enDeuxFois) {
+      recevoirLaFiche(donnees, { saisieBio: biographie.texte() });
+      const echec = await deposerLesImages(images);
+      if (echec) refus = [echec];
+      else ({ reponse, donnees } = await envoyerLaFiche({ texte }));
+    }
     if (reponse.ok) {
-      serviceJoignable = true;   // il répond de nouveau : Télécharger suit de nouveau l'enregistrement
-      appliquer(donnees);
-      nouvelleFiche = null;   // R322 : la fiche existe au compte, les enregistrements suivants sont des PUT sur ?id=
-      history.replaceState(null, '', `?id=${encodeURIComponent(id)}`);
+      if (donnees.biographie_refusee) refus = donnees.biographie_refusee.problemes ?? [donnees.biographie_refusee.message];
+      const saisie = biographie.texte();
+      recevoirLaFiche(donnees, { saisieBio: refus || saisie !== texte ? saisie : undefined });
+      lireLesImagesAFlouter();
       // les erreurs seules sont « à revoir » ; un avertissement (décision R170) est dit à part
       const g = controlesParGravite(controlesDeLaBase === null ? null : [...controlesDeLaBase, ...controlesDArmeDeBase(fiche, regles), ...controlesDuBouclier()]);
       const avertis = g.avertissements ? `${g.avertissements} avertissement${g.avertissements > 1 ? 's' : ''}` : '';
-      message(g.erreurs ? `Enregistré : ${g.erreurs} règle${g.erreurs > 1 ? 's' : ''} à revoir${avertis ? `, ${avertis}` : ''} (au-dessus du bandeau).`
+      if (refus) message(`Enregistré, sauf la biographie : ${refus.join(' ; ')}. Votre saisie reste à l’écran.`, 'erreur');
+      else message(g.erreurs ? `Enregistré : ${g.erreurs} règle${g.erreurs > 1 ? 's' : ''} à revoir${avertis ? `, ${avertis}` : ''} (au-dessus du bandeau).`
         : avertis ? `Enregistré ✓ (${avertis}, au-dessus du bandeau).` : 'Enregistré ✓', 'ok');
       return;
     }
@@ -4724,7 +4804,15 @@ async function enregistrer() {
       const n = nouveauxRetraits(fiche.notes, donnees.personnage.notes).length;
       const avertissement = n ? `Les règles ont changé : ${n} élément(s) retiré(s) de cette fiche depuis son ouverture (voir les notes après rechargement). ` : '';
       message(`${avertissement}${donnees.erreur} `, 'erreur');
-      $('fiche-message').append(el('button', { type: 'button', onclick: () => { appliquer({ personnage: donnees.personnage, portrait_tag: donnees.portrait_tag }); message('Fiche rechargée : les modifications non enregistrées sont perdues.', 'attente'); } }, 'Recharger la fiche'));
+      $('fiche-message').append(el('button', { type: 'button', onclick: () => {
+        // R476 : une biographie saisie ne se perd pas en silence
+        const saisie = biographie.texte();
+        const garder = saisie !== bioEnBase;
+        appliquer({ personnage: donnees.personnage, portrait_tag: donnees.portrait_tag }, { saisieBio: garder ? saisie : undefined });
+        lireLesImagesAFlouter();
+        message(garder ? 'Fiche rechargée : les autres modifications non enregistrées sont perdues. Votre biographie reste à l’écran et remplacera celle enregistrée au prochain « Enregistrer ».'
+          : 'Fiche rechargée : les modifications non enregistrées sont perdues.', 'attente');
+      } }, 'Recharger la fiche'));
     } else if (nouvelleFiche && messageDeNouvelleFiche(reponse.status, donnees)) {
       // R322 : la porte ou le droit refuse la création ; la saisie reste à l'écran
       message(messageDeNouvelleFiche(reponse.status, donnees), 'erreur');
@@ -4758,6 +4846,7 @@ async function charger(identifiant) {
       return;
     }
     appliquer(donnees);
+    lireLesImagesAFlouter();
     message(ficheEnLectureSeule(fiche, peutEcrire) ? (fiche.nature === 'detachee' ? 'Fiche détachée d’un compte effacé : en lecture seule.' : 'Prétiré en lecture seule : seul un Créateur le modifie. Vous pouvez en faire une copie.') : '', ficheEnLectureSeule(fiche, peutEcrire) ? 'attente' : '');
   } catch {
     serviceJoignable = false;
@@ -5074,13 +5163,17 @@ function remplacerLaFiche(nouvelle, cible) {
   // une `progression` d'un fichier d'avant : ses gains en deux totaux (R73) ; une armure par emplacement : l'armure de la fiche, les autres pièces notées
   // (R95) ; des matériaux de bouclier, des accessoires Ceinture ou Autre, un nom ou un effet hors table : notés (R96, R97)
   if (cible === 'creer') nouvelleFiche = modeDeLaFicheVierge(nouvelleFiche, fiche);   // R322 : lu avant que la fiche soit remplacée
+  const bio = biographie.texte();   // R476 : le classeur ne la porte pas, une mise à jour la garde
   fiche = { ...ficheVide(''), ...sansPartiesRetirees(nouvelle, { instant: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), noms: nomsDesRetraits() }) };
   versionInventaire += 1;   // une autre fiche : ses lignes d'inventaire sont d'autres objets
   for (const cle of Object.keys(PARTIES_DE_FICHE)) if (!Array.isArray(fiche[cle])) fiche[cle] = [];
+  fiche.biographie = cible === 'creer' ? null : bio;
   controlesDeLaBase = null;
   if (cible === 'creer') {
     id = null;
     version = null;
+    bioEnBase = null;
+    biographie.oublier();
     enregistrementRefuse = false;   // un autre prétiré, jamais envoyé (une mise à jour du prétiré ouvert garde son identifiant et sa version : le refus reste noté)
     history.replaceState(null, '', adresseDeLaFicheVierge(racine.dataset.fiche, nouvelleFiche));
   }
@@ -5305,6 +5398,12 @@ function retenirLeSousOnglet() {
 }
 
 async function demarrer() {
+  biographie = creerBiographie({
+    cadre: $('etape-biographie'),
+    source: (ref) => `${API}personnages/${encodeURIComponent(id)}/biographie/${ref}/`,
+    surChange: (texte) => { fiche.biographie = texte; changer(); },
+    signaler: (texte) => message(texte, 'erreur'),
+  });
   collerLeBandeau();
   retenirLeSousOnglet();
   try {

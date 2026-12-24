@@ -49,6 +49,16 @@ pour un personnage courant.
    côté de la dernière, ajoute une ligne ; « ✕ » retire un dieu. Ni doublon (un dieu choisi manque aux autres listes) ni maximum ; aucun calcul n'en
    dépend. « Pas de Dieu choisi », « Agnostique », « Athée » et « Ni Dieu Ni Maître » restent seuls (`lib/dieux-seuls.mjs`, lu aussi par le service) : pas de
    « + », et les choisir retire les autres dieux (au clavier, ils reviennent tant que le focus n'a pas quitté la ligne). Le dieu inné ne change pas.
+   **Biographie** (R476, `#etape-biographie`), en bas de l'onglet sur toute la largeur (`scripts/fiche-biographie.mjs`, format : `lib/biographie.mjs` ;
+   zone de saisie et HTML collé lus par `lib/biographie-arbre.mjs`) : titres, sous-titres, gras, italique, souligné, listes, citation, séparation et images
+   (à gauche, au centre, à droite ; trois tailles), saisis dans la mise en forme avec la barre d'outils ou Ctrl+B, I, U. Un collage garde titres, gras, italique,
+   souligné et listes ; polices, couleurs, liens et images extérieures sont perdus. Une image demande « artiste ou IA » (R446), arrive dans la galerie (R447) et
+   est déposée à l'enregistrement, avant la biographie (fiche neuve : la fiche, les images, puis la biographie). La jauge « Page remplie : N % » mesure une
+   page A4 aux marges de 2 cm (17 × 25,7 cm), corps de 11 pt, dans un gabarit caché : même valeur sur tout écran. Au-delà de 100 %, ou hors des limites du
+   service, la biographie n'est pas envoyée : la saisie reste, le reste de la fiche s'enregistre. Environ 3 900 à 4 500 caractères de texte courant tiennent sur
+   la page (selon les paragraphes) : la jauge arrête avant les 6 000 caractères. Une image floutée dans la galerie l'est ici jusqu'au clic (R452). La
+   biographie s'imprime avec la fiche, sans barre d'outils ; elle n'est pas dans le tableur (dit dans la fenêtre « Télécharger »), et un classeur importé en
+   mise à jour ne l'efface pas. Un prétiré en lecture seule la montre sans la modifier.
 4. **Progression** : la jauge d'XP et les gains de niveau · **Choix** (ce que donne le métier et ses choix, le +1 d'une magie au choix,
    la spécialité, les dons de classe à choisir, ce que donnent la race et les magies ; dessous, les **maîtrises d'armes** : « La partie maitrise d'arme vont
    déscendre dans l'encart des "choix" », 2026-10-23) · l'**entraînement** (« Le tableau d'entrainement devrait être dans un onglet à part à coté des choix. »,

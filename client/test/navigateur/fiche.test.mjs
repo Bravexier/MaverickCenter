@@ -3,6 +3,7 @@
 // Aucun texte ni aucune valeur du contenu n'est figé : on compare la page à elle-même, avant et après un geste.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { REPONSES_SEULES } from '../../src/lib/dieux-seuls.mjs';
 import { ouvrirLeSite } from './aide-navigateur.mjs';
 
@@ -126,7 +127,7 @@ test('R474 : le cadre des notes grandit avec le texte, sans ascenseur ; enregist
   await enregistrer(page);
   await page.goto(`${page.url().split('#')[0]}#etape-notes`);
   await page.reload();
-  await page.locator('#fiche-enregistrer:enabled').waitFor();
+  await page.waitForFunction(() => document.querySelector('[data-champ="notes"]').value !== '');
   assert.equal(await notes.isVisible(), true, 'l’ancre d’un bloc de l’onglet « Notes » l’ouvre');
   assert.equal(await notes.inputValue(), texte);
   assert.ok((await mesure()).reste <= 1);
@@ -196,4 +197,170 @@ test('R475 : « + » ajoute un dieu, « ✕ » le retire ; une réponse seule, p
   await page.locator(NOM).focus();
   assert.deepEqual([await choisis(), await plus.count()], [[seule], 0]);
   assert.deepEqual(erreurs, []);
+});
+
+// ------------------------------------------------------------------ la biographie (R476)
+const ZONE = '#bio-zone';
+/** Le site sert le thème sombre (layouts/Base.astro) ; le clair, celui de ses jetons, se pose ici comme le ferait un choix de thème. */
+const enThemeClair = (page) => page.addInitScript(() => document.addEventListener('readystatechange', () => { document.documentElement.dataset.theme = 'light'; }));
+const IMAGE = fileURLToPath(new URL('../../public/logo.webp', import.meta.url));
+const structure = (page) => page.locator(ZONE).evaluate((z) => [...z.children].filter((e) => e.textContent.trim() || e.matches('figure, hr'))
+  .map((e) => [e.localName, e.textContent.trim(), [...e.querySelectorAll('b, i, u, li')].map((x) => `${x.localName}:${x.textContent}`), e.dataset.position ?? '', e.dataset.taille ?? '']));
+const jauge = async (page) => {
+  await page.waitForTimeout(400);
+  return Number(/(\d+) %/.exec(await page.locator('#bio-jauge').innerText())[1]);
+};
+const imageChargee = (page) => page.locator(`${ZONE} figure img`).evaluate((i) => i.decode().then(() => i.naturalWidth > 0));
+
+/** Un titre, un paragraphe à mots en gras et en italique, deux puces et une image, saisis comme à la main. */
+async function ecrireUneBiographie(page) {
+  await page.locator(ZONE).click();
+  await page.locator('#bio-outils [data-bio="titre1"]').click();
+  await page.keyboard.type('Les origines');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Né au ');
+  await page.keyboard.press('Control+b');
+  await page.keyboard.type('nord');
+  await page.keyboard.press('Control+b');
+  await page.keyboard.type(', parti à l’');
+  await page.locator('#bio-outils [data-bio="italique"]').click();
+  await page.keyboard.type('aube');
+  await page.locator('#bio-outils [data-bio="italique"]').click();
+  await page.keyboard.press('Enter');
+  await page.locator('#bio-outils [data-bio="puces"]').click();
+  await page.keyboard.type('une dette');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('un serment');
+  await page.locator('#bio-fichier').setInputFiles(IMAGE);
+  const boite = page.locator('#bio-image-dialogue');
+  await boite.waitFor();
+  assert.equal(await boite.locator('button[value="ok"]').isDisabled(), true, 'R446 : artiste ou IA, sans valeur par défaut');
+  await boite.locator('label', { hasText: 'Un artiste' }).click();
+  await boite.locator('button[value="ok"]').click();
+  await page.locator(`${ZONE} figure`).waitFor();
+}
+
+test('R476 : la biographie saisie avec sa mise en forme et une image est rendue au rechargement ; la jauge est la même sur téléphone et sur ordinateur, dans les deux thèmes', async (t) => {
+  const { page, erreurs, contexte } = await ficheVierge(t);
+  await remplir(page, 'Essai de biographie');
+  await ecrireUneBiographie(page);
+  await page.locator(`${ZONE} figure`).click();
+  await page.locator('#bio-image-outils [data-position="gauche"]').click();
+  await page.locator('#bio-image-outils [data-taille="petite"]').click();
+  const saisie = await structure(page);
+  assert.deepEqual(saisie.map(([e]) => e), ['h4', 'p', 'ul', 'figure']);
+  assert.deepEqual(saisie[1][2], ['b:nord', 'i:aube']);
+  assert.deepEqual(saisie[2][2], ['li:une dette', 'li:un serment']);
+  const pourcent = await jauge(page);
+  assert.ok(pourcent > 0 && pourcent <= 100, `${pourcent} %`);
+  const depots = [];
+  page.on('request', (r) => { if (r.method() === 'PUT' && r.url().endsWith('/biographie/')) depots.push(r.url()); });
+  await enregistrer(page);
+  await page.locator('#fiche-message[data-ton="ok"]').waitFor();
+  assert.equal(depots.length, 1, 'fiche neuve : la fiche, puis son image, puis la biographie');
+  // une saisie de plus ne redépose pas l'image enregistrée
+  await page.locator(NOM).fill('Essai de biographie, bis');
+  await page.locator('#fiche-enregistrer').click();
+  await page.locator('#fiche-message[data-ton="ok"]').waitFor();
+  assert.equal(depots.length, 1);
+  const adresse = page.url();
+  await page.reload();
+  await page.locator(`${ZONE} figure`).waitFor();
+  assert.deepEqual(await structure(page), saisie);
+  assert.equal(await imageChargee(page), true);
+  assert.equal(await jauge(page), pourcent);
+  for (const { theme, ...options } of [TELEPHONE, { theme: 'light' }, { ...TELEPHONE, theme: 'light' }]) {
+    const autre = await site.page(t, { ...options });
+    if (theme) await enThemeClair(autre.page);
+    await autre.contexte.addCookies(await contexte.cookies());
+    await autre.page.goto(adresse);
+    await autre.page.locator(`${ZONE} figure`).waitFor();
+    await imageChargee(autre.page);
+    assert.equal(await autre.page.locator('html').getAttribute('data-theme'), theme ?? 'dark');
+    assert.equal(await jauge(autre.page), pourcent, JSON.stringify([theme, options]));
+    assert.equal(await autre.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, 'déborde de l’écran');
+    assert.deepEqual(autre.erreurs, []);
+  }
+  await page.emulateMedia({ media: 'print' });
+  assert.deepEqual([await page.locator('#bio-outils').isVisible(), await page.locator(ZONE).isVisible()], [false, true]);
+  assert.deepEqual(erreurs, []);
+});
+
+test('R476 : une biographie de plus d’une page ne part pas, reste à l’écran, et le reste de la fiche s’enregistre', async (t) => {
+  const { page, erreurs } = await ficheVierge(t);
+  await remplir(page, 'Essai trop long');
+  await page.locator(ZONE).click();
+  await page.keyboard.type('Avant.');
+  await enregistrer(page);
+  await page.locator(ZONE).click();
+  for (let i = 0; i < 70; i += 1) {
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('x');
+  }
+  assert.ok(await jauge(page) > 100);
+  await page.locator(NOM).fill('Essai trop long, renommé');
+  await page.locator('#fiche-enregistrer').click();
+  await page.locator('#fiche-message[data-ton="erreur"]').waitFor();
+  assert.ok((await page.locator('#fiche-message').innerText()).includes('biographie'));
+  assert.equal((await structure(page)).length, 71, 'la saisie reste à l’écran');
+  assert.equal(await page.locator('#fiche-enregistrer').isEnabled(), true, 'la biographie reste à enregistrer');
+  page.on('dialog', (d) => d.accept());
+  await page.reload();
+  await page.waitForFunction((champ) => document.querySelector(champ).value === 'Essai trop long, renommé', NOM);
+  assert.equal(await page.locator(ZONE).innerText().then((x) => x.trim()), 'Avant.');
+  assert.deepEqual(erreurs, []);
+});
+
+test('R476 : un collage depuis Google Docs ou Word garde titres, gras, italique et listes, et rien d’autre', async (t) => {
+  const { page, erreurs } = await ficheVierge(t);
+  const dehors = [];
+  page.on('request', (r) => { if (!r.url().startsWith(site.adresse)) dehors.push(r.url()); });
+  const html = `<html><body><b style="font-weight:normal" id="docs-internal-guid-1">
+    <h1><span style="font-family:Arial;color:#ff0000;font-weight:400">Titre collé</span></h1>
+    <p><span style="font-weight:700">gras</span><span> et </span><span style="font-style:italic">penché</span> <a href="https://exemple.invalid">lien</a></p>
+    <ul><li><p><span>premier</span></p></li><li><p><span>second</span></p></li></ul></b>
+    <p class="MsoListParagraph" style="mso-list:l0 level1 lfo1"><span style="mso-list:Ignore">1.<span> </span></span>numéro de Word</p>
+    <p><img src="https://exemple.invalid/image.png" onerror="window.pirate = true"><script>window.pirate = true</script></p>
+    <table><tr><td onclick="window.pirate = true">case</td></tr></table></body></html>`;
+  await page.locator(ZONE).click();
+  await page.locator(ZONE).evaluate((z, source) => {
+    const presse = new DataTransfer();
+    presse.setData('text/html', source);
+    z.dispatchEvent(new ClipboardEvent('paste', { clipboardData: presse, bubbles: true, cancelable: true }));
+  }, html);
+  assert.deepEqual((await structure(page)).map(([e, texte, marques]) => [e, texte, marques]), [
+    ['h4', 'Titre collé', []],
+    ['p', 'gras et penché lien', ['b:gras', 'i:penché']],
+    ['ul', 'premiersecond', ['li:premier', 'li:second']],
+    ['ol', 'numéro de Word', ['li:numéro de Word']],
+    ['p', 'case', []],
+  ]);
+  const restes = await page.locator(ZONE).evaluate((z) => [z.querySelectorAll('img, a, script, table, [style], [onclick]').length, Boolean(window.pirate)]);
+  assert.deepEqual(restes, [0, false]);
+  assert.deepEqual(dehors, []);
+  assert.deepEqual(erreurs, []);
+});
+
+test('R476, R355 : un prétiré montre sa biographie et ses images en lecture seule, et sa copie les emporte', async (t) => {
+  const maitre = await site.page(t, { niveau: 'createur' });
+  await maitre.page.goto('/fiche/');
+  await maitre.page.locator('#races button').first().waitFor({ state: 'attached' });
+  await remplir(maitre.page, 'Prétiré biographe');
+  await ecrireUneBiographie(maitre.page);
+  await enregistrer(maitre.page);
+  await maitre.page.locator('#fiche-message[data-ton="ok"]').waitFor();
+  const attendue = await structure(maitre.page);
+  const { page, erreurs } = await site.page(t);
+  await enThemeClair(page);
+  await page.goto(maitre.page.url());
+  await page.locator(`${ZONE} figure`).waitFor();
+  assert.deepEqual([await page.locator(ZONE).getAttribute('contenteditable'), await page.locator('#bio-outils').isVisible()], ['false', false]);
+  assert.deepEqual(await structure(page), attendue);
+  assert.equal(await imageChargee(page), true);
+  await page.locator('#fiche-copier').click();
+  await page.waitForURL((u) => u.search !== new URL(maitre.page.url()).search);
+  await page.locator(`${ZONE}[contenteditable="true"] figure`).waitFor();
+  assert.deepEqual(await structure(page), attendue);
+  assert.equal(await imageChargee(page), true);
+  assert.deepEqual([...erreurs, ...maitre.erreurs], []);
 });
