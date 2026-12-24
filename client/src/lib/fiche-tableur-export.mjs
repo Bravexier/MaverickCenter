@@ -46,7 +46,7 @@ import {
 } from './fiche-moteur.mjs';
 import {
   CASES_CARACTERISTIQUES, CASES_COMPETENCES, CASES_POSTURES, CASES_RESISTANCES, DONS, EMPLACEMENTS_DU_MODELE, LONGUEUR_MAX_D_UNE_CASE, MAITRISES,
-  MARQUEUR_DES_NOTES, ORDINATEUR, REMPLISSAGE_DE_ATTEINT, casesDesDes, casesDuDon, cle,
+  ANCIEN_NOM_DU_SITE, MARQUEUR_DES_NOTES, ORDINATEUR, REMPLISSAGE_DE_ATTEINT, casesDesDes, casesDuDon, cle,
 } from './fiche-tableur-cases.mjs';
 import { coutEnUneCase } from './sort-cout.mjs';
 import { modesAuNm, valeurAuNm } from './sort-maitrise.mjs';
@@ -239,8 +239,8 @@ export function texteDeLEntrainement(regles, f) {
 // ------------------------------------------------------------------ lignes de la note
 
 /** La ligne de la note qui date l'export (information). */
-export const ligneDExport = (date) => `Exporté le ${date} depuis Maverick Center.`;
-const LIGNE_D_EXPORT = /^Exporté le (.+?) depuis Maverick Center\.?$/;
+export const ligneDExport = (date) => `Exporté le ${date} depuis Maverick JDR.`;
+const LIGNE_D_EXPORT = new RegExp(`^Exporté le (.+?) depuis (?:Maverick JDR|${ANCIEN_NOM_DU_SITE})\\.?$`);
 
 /** « <clé> : <valeur> ». */
 export const ligneDeNote = (cle_, valeur) => `${cle_}${SEPARATEUR_DE_CLE}${valeur}`;

@@ -929,7 +929,7 @@ export function descriptionOpenApi(catalogue) {
   return {
     openapi: '3.1.0',
     info: {
-      title: 'Maverick Center — API du service',
+      title: 'Maverick JDR — API du service',
       version: String(catalogue.version ?? 'développement'),
       description:
         'L’API REST /api/v1/ : un CRUD pour chaque élément du jeu rangé dans la base (registre lib/ressources.mjs), ouvert sur le site de dev seulement ' +

@@ -104,7 +104,7 @@ PROPRIETES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
               '<dcterms:modified xsi:type="dcterms:W3CDTF">2026-09-01T13:24:06Z</dcterms:modified></cp:coreProperties>')
 APPLICATION = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
                '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" '
-               'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>Maverick Center</Application></Properties>')
+               'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><Application>Maverick JDR</Application></Properties>')
 
 
 def main():

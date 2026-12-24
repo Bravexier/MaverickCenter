@@ -70,7 +70,7 @@ import { valeurAuNm } from './sort-maitrise.mjs';
 import { recollerLeTexte, sansLaCoupure } from './tableur-mesure.mjs';
 import {
   CASES_CARACTERISTIQUES, CASES_COMPETENCES, CASES_POSTURES, casesDesDes, casesDuDon, cle, DONS, dispositionDe, EMPLACEMENTS_DU_MODELE, lettresDeColonne,
-  CASES_AP_AM_DE_L_ARMURE, LONGUEUR_MAX_D_UNE_CASE, MAITRISES, MARQUEUR_DES_NOTES, MODELE_DE_LA_SOLIDITE, ORDINATEUR, REMPLISSAGE_DE_ATTEINT,
+  CASES_AP_AM_DE_L_ARMURE, LONGUEUR_MAX_D_UNE_CASE, MAITRISES, MARQUEURS_DES_NOTES_LUS, MODELE_DE_LA_SOLIDITE, ORDINATEUR, REMPLISSAGE_DE_ATTEINT,
   TITRE_DE_L_INVENTAIRE,
 } from './fiche-tableur-cases.mjs';
 import {
@@ -180,9 +180,9 @@ const segmentsDe = (texte) => String(texte ?? '').split(/\n| · /).map((l) => l.
  */
 export function lireLaNote(texte) {
   const lignes = texteBrut(texte).split('\n');
-  const repere = cle(MARQUEUR_DES_NOTES);
+  const reperes = new Set(MARQUEURS_DES_NOTES_LUS.map(cle));
   let i = -1;
-  for (let k = lignes.length - 1; k >= 0 && i < 0; k -= 1) if (lignes[k].trim() === MARQUEUR_DES_NOTES || cle(lignes[k]) === repere) i = k;
+  for (let k = lignes.length - 1; k >= 0 && i < 0; k -= 1) if (reperes.has(cle(lignes[k]))) i = k;
   const avant = i < 0 ? [...lignes] : lignes.slice(0, i);
   while (avant.length && !avant[avant.length - 1].trim()) avant.pop();
   const valeurs = {};

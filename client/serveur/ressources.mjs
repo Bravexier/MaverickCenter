@@ -978,7 +978,7 @@ function ressourceDecrite(db, r, { lesListes, exemples }) {
 export function catalogue(db, { version = null, exemples = false } = {}) {
   const lesListes = listes(db);
   return {
-    api: 'Maverick Center — API REST v1 (site de dev)',
+    api: 'Maverick JDR — API REST v1 (site de dev)',
     version,
     documentation: `${PREFIXE_V1}openapi.json`,
     modules: MODULES.map((m) => ({ cle: m.cle, libelle: m.libelle, ressources: m.ressources.map((r) => r.cle).filter((c) => SERVIE.has(c)) })),

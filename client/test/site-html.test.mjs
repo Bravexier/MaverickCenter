@@ -197,7 +197,7 @@ test('la page 404 renvoie les anciennes adresses /wiki/… vers les nouvelles', 
 test('en-tête : le logo à la place du titre, les rubriques à côté sur une seule ligne ; le menu latéral hors de la bande, à gauche de la page ; le logo en icône', options, () => {
   const html = lire('index.html');
   const entete = html.slice(html.indexOf('<header'), html.indexOf('</header>'));
-  assert.match(entete, /<a class="brand" href="\/"><img src="\/logo\.webp" alt="Maverick Center" width="\d+" height="\d+"\s*\/?><\/a>/);
+  assert.match(entete, /<a class="brand" href="\/"><img src="\/logo\.webp" alt="Maverick JDR" width="\d+" height="\d+"\s*\/?><\/a>/);
   assert.ok(entete.indexOf('class="site-nav"') > entete.indexOf('class="site-header__menu"'), 'les rubriques dans la même bande que le logo');
   assert.ok(!entete.includes('site-nav__items') && !entete.includes('<nav class="menu-site'), 'R319 (1) : plus de deuxième ligne dans l’en-tête');
   // le bouton à trois barres du tiroir (écran étroit) est dans l'en-tête, avant le logo, caché jusqu'à ce que le script du menu le montre
