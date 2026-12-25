@@ -858,6 +858,22 @@ ne sert qu'à la recherche et aux `[[liens]]`, et suit les tables à chaque modi
   `?arme=arme-elementaire-<type>-<magie>&amelioration=N` (l'ancre de sa ligne) ; un `?materiau=` posé avec elle est ignoré et n'est pas réécrit. Sans
   JavaScript et en mode modification, les deux colonnes de coût se voient ; en mode modification, ses lignes sont en lecture (leur source est la page
   « Pièces élémentaires ») : ni champ, ni Supprimer, et une arme créée prend place avant elles.
+- **Tableau « Armes élémentaires »** (décision R485, qui complète R401 (7) ; demande du propriétaire, 2026-12-25 : « Dans la pages des armes j'aimerai
+  avoir un onglet de plus qui permet de lister toutes les armes élémentaires, triés par magie. On rajouterai après "Bombes" l'option Armes élémentaires.
+  Dedans un tableau avec toutes les armes élémentaires, et au sommet, les filtres, magies par magies cliquables. » ; puis « Ajouter, garder les
+  boutons ») : dans les familles rien ne change (boutons à l'écu, ligne dépliée sous l'arme de base). Après la dernière famille, l'entrée du menu
+  « ARMES ÉLÉMENTAIRES » (son compte, sans dé) montre le dernier tableau (`#armes-elementaires`), absent s'il n'y a aucune arme élémentaire
+  (`components/armes/TableauElementaires.astro`, `lib/armes-rendu.mjs#armesElementairesParMagie`). Toutes les armes élémentaires, **triées par magie**
+  dans l'ordre du menu des magies, puis dans celui des familles du menu. Choix de la session (R485) : colonnes Nom, Arme de base, Compétence, Dégâts,
+  Type de dégâts, Portée, Solidité (ni Origine ni colonnes du mode modification) ; en lecture ; chaque ligne dans la couleur de sa magie, ses effets
+  dessous ; cliquer une arme ouvre la même fiche que sous son arme de base (ligne à son préfixe, `?arme=liste-arme-elementaire-…` ; les anciennes
+  adresses `?arme=arme-elementaire-…` ouvrent toujours la ligne de la famille). Au sommet, « Magie » : un bouton à bascule par magie qui a des armes
+  (l'écu puis le nom, dans sa couleur), plusieurs à la fois, « Toutes » efface, état `?magie=feu,eau` ; ce filtre ne joue que dans ce tableau et ne
+  fait jamais passer à une autre famille. Le filtre Compétence et « Arme de départ » y valent aussi et cachent l'entrée et le tableau quand ils n'y
+  laissent rien ; si les deux filtres ne laissent rien ensemble, un message le dit. Le compte du tableau et de l'entrée suit les deux (« 3 armes sur
+  N ») ; celui de la page reste celui des armes de base. Sans JavaScript, le tableau suit les autres, entier ; en mode modification, pas de filtre, et
+  une famille créée passe avant lui, au menu comme dans les tableaux. Tests : `armes-elementaires-liste.test.mjs`, `armes-html`, `armes-edition`,
+  `armes-menu-familles`.
 - **Mode modification** (site de dev) : rien ne se sélectionne ; **le menu et un seul tableau restent** (comme les onglets d'avant : demande du
   propriétaire, 2026-10-23, « Je veux les onglets aussi », qui remplace pour l'affichage la demande antérieure « Quand le mode Edition est lancé, il
   n'est pas possible de "sélectionner" une arme / matériau / amélioration, mais tous les tableaux sont visibles ») : le titre de la famille affichée

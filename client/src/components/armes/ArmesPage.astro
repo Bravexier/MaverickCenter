@@ -5,12 +5,13 @@ import { attributEd } from '../../lib/edition-modele.mjs';
 import { RENDUS } from '../../lib/edition-rendu.mjs';
 import { ancreDeMateriau, type chargerArmes, type contexteDesArmes } from '../../lib/armes-db.mjs';
 import { COMPETENCES_D_ARME } from '../../lib/arme-champs.mjs';
-import { htmlDuCoutElementaire, htmlDuFiltreDeCompetence, menusDesArmes, MODELE_DE_FAMILLE } from '../../lib/armes-rendu.mjs';
+import { armesElementairesParMagie, htmlDuCoutElementaire, htmlDuFiltreDeCompetence, menusDesArmes, MODELE_DE_FAMILLE } from '../../lib/armes-rendu.mjs';
 import { ameliorationCumulee, ecritureDuCumul, coutElementaireCumule, texteDuCoutElementaire } from '../../lib/arme-forge.mjs';
 import { htmlDeMontant, htmlDePiece, MONNAIES_DU_JEU } from '../../lib/monnaies.mjs';
 import { CLASSE_DES_ARMES_DE_DEPART, classeDeMateriau, cssDesFamilles, cssDesSecondsRangs } from '../../lib/palette-css.mjs';
 import Tableau from '../Tableau.astro';
 import TableauArmes from './TableauArmes.astro';
+import TableauElementaires from './TableauElementaires.astro';
 import EntreeDeFamille from './EntreeDeFamille.astro';
 import PanneauDeRegles from '../equipement/PanneauDeRegles.astro';
 import PiecesElementaires from '../equipement/PiecesElementaires.astro';
@@ -87,6 +88,8 @@ const menus = menusDesArmes(armes.familles);
 // les familles dans l'ordre du menu (mêlée, puis distance) : leurs tableaux se suivent dans cet ordre (sans JavaScript, on les lit ainsi), le premier
 // affiché au départ
 const familles = menus.flatMap((m) => m.familles);
+// toutes les armes élémentaires, triées par magie : le dernier tableau (R485)
+const elementaires = armesElementairesParMagie(armes.familles);
 // filtre par compétence (demande du propriétaire ; lib/armes-filtres.mjs) : un bouton par compétence d'arme, dans la couleur de sa caractéristique
 // (décision R48), qui sert aussi de légende aux pastilles des tableaux
 const FILTRES = Object.keys(COMPETENCES_D_ARME).map((id) => htmlDuFiltreDeCompetence(id, contexte));
@@ -145,6 +148,7 @@ const cumulEnGemmes = (niveau: number) => texteDuCoutElementaire(coutElementaire
 
     <div class="armes-tableaux">
       {familles.map((f) => <TableauArmes famille={f} {contexte} actif={f === familles[0]} soliditeElementaire={armes.solidite_elementaire} />)}
+      {elementaires.length > 0 && <TableauElementaires armes={elementaires} {contexte} solidite={armes.solidite_elementaire} />}
     </div>
 
     <aside class="armes-cote" aria-label="Arme choisie, matériaux et améliorations">

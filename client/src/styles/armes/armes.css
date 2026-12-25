@@ -180,6 +180,13 @@ html.js .arme-suite--elementaire:hover > *, html.js .arme--elementaire.est-chois
 html.js .arme--elementaire.est-choisie > .arme__nom, html.js .arme--elementaire.est-choisie + .arme-suite > .arme-suite__marge {
   box-shadow: inset 4px 0 0 var(--arm), inset 8px 0 0 var(--couleur), inset 9px 0 0 var(--elem-bord); }
 .arme-capacite__nom { font-weight: 700; }
+/* Le filtre par magie du tableau « Armes élémentaires » (R485), en tête du tableau : des boutons à bascule comme ceux de la compétence, l'écu de la magie
+   puis son nom, dans sa couleur (la classe de la magie) ; le message quand les deux filtres ne laissent aucune arme */
+.armes-magies { padding: 0.5rem 0.75rem; }
+/* une magie n’a qu’une couleur : un fond plein, sans le dégradé des compétences */
+.armes .armes-magies__choix { background: var(--couleur); }
+.armes-magies__choix .icone { width: 1.2rem; height: 1.2rem; margin: 0 0.25rem 0 0; vertical-align: -0.3em; }
+.armes-magies__vide { margin: 0; padding: 0.5rem 0.75rem; color: var(--muted); }
 .arme-capacite__mode { font-style: italic; }
 
 .arme__choisir, .materiau__choisir, .amelioration__choisir { all: unset; cursor: pointer; font-weight: 700; line-height: 1.35; }

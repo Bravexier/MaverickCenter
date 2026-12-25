@@ -245,6 +245,20 @@ test('R159 : une famille de l’autre catégorie s’insère à la fin des sienn
   }
 });
 
+test('R485 : une famille créée passe avant « Armes élémentaires », au menu comme dans les tableaux, quelle que soit sa catégorie', async () => {
+  for (const categorie of ['contact', 'distance']) {
+    const p = await charger();
+    p.liste.insertAdjacentHTML('beforeend', '<li class="armes-menu__entree"><a class="menu-site__lien menu-site__lien--famille" id="armes-menu-armes-elementaires" href="#armes-elementaires"></a></li>');
+    p.tableaux.insertAdjacentHTML('beforeend', '<section class="tableau armes-famille" id="armes-elementaires"></section>');
+    const creee = familleCreee({ id: `essai-${categorie}`, nom: `Essai ${categorie}`, categorie });
+    await creerUneFamille(p, fauxEditeur(creee, { table: 'arme_famille' }), { nom: creee.nom, de_brut: 'D6', categorie, cout_libelle: 'Coût' });
+    const menu = p.liste.children.map((li) => li.querySelector('.menu-site__lien--famille')?.getAttribute('href')).filter(Boolean);
+    assert.equal(menu.at(-1), '#armes-elementaires', categorie);
+    assert.ok(menu.includes(`#famille-${creee.id}`), categorie);
+    assert.deepEqual(p.tableaux.children.map((t) => `#${t.id}`), menu, 'les tableaux dans l’ordre du menu');
+  }
+});
+
 test('R159 : un refus du service (400, 409) s’affiche tel quel dans le formulaire, rien n’est inséré', async () => {
   const p = await charger();
   const message = 'Le nom « Épées » est déjà celui de la famille « ÉPÉES » : les maîtrises qui la nomment deviendraient ambiguës.';

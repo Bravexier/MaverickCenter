@@ -101,7 +101,9 @@ function ajouterFamille(ed, famille) {
     const id = tableauDe(li)?.id.replace(/^famille-/, '');
     return choix.find((f) => f.valeur === id)?.categorie;
   };
-  const suivante = sienne < 0 ? null : [...liste.querySelectorAll(':scope > .armes-menu__entree')].find((li) => rang(categorieDe(li)) > sienne) ?? null;
+  // « Armes élémentaires » (R485) reste la dernière entrée et le dernier tableau : une famille créée passe avant
+  const elementaires = document.getElementById('armes-menu-armes-elementaires')?.closest('li') ?? null;
+  const suivante = (sienne < 0 ? null : [...liste.querySelectorAll(':scope > .armes-menu__entree')].find((li) => rang(categorieDe(li)) > sienne)) ?? elementaires;
   const avant = suivante && tableauDe(suivante);
   /** « + Nouvelle famille », en fin de liste : une famille créée s'insère avant lui. */
   const nouvelle = liste.querySelector(':scope > .armes-menu__nouvelle');

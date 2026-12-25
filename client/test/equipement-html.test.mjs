@@ -146,7 +146,8 @@ test('« Pièces élémentaires » fusionnée dans Armes et Armures : son texte,
   // ses tableaux sont déjà sur les deux pages, rendus depuis les tables : les armes élémentaires dans chaque tableau des armes (R167) et la colonne
   // « Coût élémentaire » des améliorations ; le choix des armures élémentaires et leurs améliorations (R165)
   const elementaires = base.prepare('SELECT count(*) AS n FROM arme_elementaire').get().n;
-  assert.equal((main.armes.match(/<tr class="arme arme--elementaire /g) ?? []).length, elementaires, 'toutes les armes élémentaires');
+  // (R485 : le tableau « Armes élémentaires » les redit, ses lignes naissent « est-depliee » : on ne compte que celles des familles)
+  assert.equal((main.armes.match(/<tr class="arme arme--elementaire [\w-]+" /g) ?? []).length, elementaires, 'toutes les armes élémentaires');
   assert.ok(main.armes.includes('class="amelioration__cout-elementaire"'));
   assert.equal((main.armures.match(/<div class="pelem-armure" /g) ?? []).length, base.prepare('SELECT count(*) AS n FROM armure_elementaire').get().n, 'toutes les armures élémentaires');
   assert.ok(main.armures.includes('id="ameliorations-armure-elementaire"'));

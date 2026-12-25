@@ -116,7 +116,7 @@ export const RENVOIS_DES_PAGES_ECLATEES = Object.freeze({
     anciennesAncres: Object.freeze(Object.fromEntries(PAGES_DE_L_EQUIPEMENT.flatMap((p) => [[p.id, p.chemin], [`onglet-${p.id}`, p.chemin]]))),
     // l'état de chaque page dans l'adresse (src/scripts/armes.mjs, armures.mjs, accessoires.mjs : aucun paramètre en commun)
     parametres: Object.freeze([
-      ['arme', ARMES], ['materiau', ARMES], ['amelioration', ARMES], ['competence', ARMES], ['depart', ARMES],
+      ['arme', ARMES], ['materiau', ARMES], ['amelioration', ARMES], ['competence', ARMES], ['depart', ARMES], ['magie', ARMES],
       ['armure', ARMURES], ['materiau1', ARMURES], ['materiau2', ARMURES], ['amelioration-armure', ARMURES], ['element-armure', ARMURES],
       ['poids-armure', ARMURES], ['amelioration-elementaire', ARMURES],
       ['forme', BOUCLIERS], ['matiere', BOUCLIERS], ['amelioration-bouclier', BOUCLIERS], ['renfort-bouclier', BOUCLIERS],

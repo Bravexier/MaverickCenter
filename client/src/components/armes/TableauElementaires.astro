@@ -1,0 +1,52 @@
+---
+import { htmlDesBoutonsDeMagie, htmlDeLigneDArmeElementaire, ID_DE_LA_LISTE_ELEMENTAIRE, TITRE_DE_LA_LISTE_ELEMENTAIRE } from '../../lib/armes-rendu.mjs';
+import type { chargerArmes, contexteDesArmes } from '../../lib/armes-db.mjs';
+import Tableau from '../Tableau.astro';
+
+// Le tableau « Armes élémentaires » (décision R485, qui complète R401 (7) : « un onglet de plus qui permet de lister toutes les armes élémentaires, triés
+// par magie […] au sommet, les filtres, magies par magies cliquables ») : le dernier de `.armes-tableaux`, après les familles, sur le même gabarit et avec
+// les mêmes classes (`armes-famille`), montré par son entrée du menu (lib/armes-rendu.mjs#ancresDesFamilles). En tête, un bouton à bascule par magie qui a
+// des armes (rien sans JavaScript ni en mode modification) ; en lecture : aucun champ. Les lignes : lib/armes-rendu.mjs#htmlDeLigneDArmeElementaire ;
+// le filtre : src/scripts/armes.mjs. Dans les familles, rien ne change : les armes élémentaires restent aussi repliées sous leur arme de base.
+interface Props {
+  /** toutes les armes élémentaires, déjà triées par magie (lib/armes-rendu.mjs#armesElementairesParMagie) */
+  armes: ReturnType<typeof chargerArmes>['familles'][number]['armes_elementaires'];
+  contexte: ReturnType<typeof contexteDesArmes> & { liens?: ReturnType<typeof chargerArmes>['liens'] };
+  solidite: number | null;
+}
+const { armes, contexte, solidite } = Astro.props;
+const n = armes.length;
+---
+
+<Tableau
+  id={ID_DE_LA_LISTE_ELEMENTAIRE}
+  titre={TITRE_DE_LA_LISTE_ELEMENTAIRE}
+  compte={`${n} arme${n > 1 ? 's' : ''}`}
+  repliable={false}
+  niveau={3}
+  bloc="armes-famille"
+  classeTable="armes-table table-donnees--aeree"
+>
+  <Fragment slot="avant">
+    <div class="armes-filtre armes-magies js-seul" role="group" aria-labelledby="armes-magies-titre" data-armes-magies>
+      <span class="armes-filtre__titre" id="armes-magies-titre">Magie</span>
+      <Fragment set:html={htmlDesBoutonsDeMagie(armes)} />
+      <button type="button" class="armes-filtre__tout" data-armes-magies-tout hidden>Toutes</button>
+    </div>
+    <p class="armes-magies__vide" data-armes-magies-vide hidden>Aucune arme élémentaire pour ces filtres.</p>
+  </Fragment>
+  <thead>
+    <tr>
+      <th scope="col">Nom</th>
+      <th scope="col">Arme de base</th>
+      <th scope="col">Compétence</th>
+      <th scope="col">Dégâts</th>
+      <th scope="col">Type de dégâts</th>
+      <th scope="col">Portée</th>
+      <th scope="col">{'{{solidite}}'}</th>
+    </tr>
+  </thead>
+  <tbody>
+    {armes.map((ae) => <Fragment set:html={htmlDeLigneDArmeElementaire(ae, { solidite, liste: true }, contexte)} />)}
+  </tbody>
+</Tableau>

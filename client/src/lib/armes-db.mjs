@@ -55,7 +55,7 @@ export function coutsElementairesCumules(ameliorations) {
  *                   categorie : 'contact' ou 'distance' (arme_famille.categorie, décision R127) — le menu latéral de la page Armes la range (mêlée puis distance) ;
  *                   armes_elementaires (décision R401, migration 0165 : 42 armes, 3 par magie, chacune issue d'UNE arme de base) : celles dont l'arme de base est
  *                   listée dans cette famille, dans l'ordre du tableau (arme_elementaire.ordre), chacune { id, nom, arme_id (l'arme de base), arme_nom, magie_id,
- *                   magie (son nom), deux_mains (booléen : la mention « (deux mains) » du tableau), bonus_degats (« +13 dégâts »), effet (la 1re ligne de la case
+ *                   magie (son nom), magie_ordre (le rang de sa magie, celui du menu des magies : le tri du tableau « Armes élémentaires », R485), deux_mains (booléen : la mention « (deux mains) » du tableau), bonus_degats (« +13 dégâts »), effet (la 1re ligne de la case
  *                   Effet, telle qu'écrite), capacite_nom, capacite_mode, capacite_texte, remarque, de (celui de l'arme de base ; null pour un pugilat « selon la
  *                   Force » : alors de_regle, la règle écrite du type), de_regle, portee_min, portee_max (celles du tableau si elles y sont écrites, sinon celles
  *                   de l'arme de base : arme puis type), portee_ecrite (vrai : la portée vient de l'arme élémentaire), types_degats (ses types physiques,
@@ -79,7 +79,7 @@ export function chargerArmes(db) {
   const competencesDesTypes = lignes(db, `SELECT c.type_id, c.competence_id FROM arme_elementaire_type_competence c JOIN competence k ON k.id = c.competence_id
                                           ORDER BY c.type_id, k.ordre`);
   const degats = lignes(db, 'SELECT arme_elementaire_id, type_degats FROM arme_elementaire_degats ORDER BY arme_elementaire_id, type_degats');
-  const elementaires = lignes(db, `SELECT e.id, e.nom, e.arme_id, a.nom AS arme_nom, a.famille_id, a.type_id, e.magie_id, m.nom AS magie, e.deux_mains, e.bonus_degats,
+  const elementaires = lignes(db, `SELECT e.id, e.nom, e.arme_id, a.nom AS arme_nom, a.famille_id, a.type_id, e.magie_id, m.nom AS magie, m.ordre AS magie_ordre, e.deux_mains, e.bonus_degats,
                                           e.effet_brut AS effet, e.capacite_nom, e.capacite_mode, e.capacite_texte, e.remarque, COALESCE(a.de, t.de) AS de, t.de_regle,
                                           COALESCE(e.portee_min, a.portee_min, t.portee_min) AS portee_min, COALESCE(e.portee_max, a.portee_max, t.portee_max) AS portee_max,
                                           e.portee_min IS NOT NULL AS portee_ecrite, g.ressource_id AS gemme_id, r.nom AS gemme_nom
