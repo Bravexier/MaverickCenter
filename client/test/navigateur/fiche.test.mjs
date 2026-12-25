@@ -2,6 +2,7 @@
 //   npm run build, puis npm run test:navigateur (hors de npm test et de test:cible)
 // Aucun texte ni aucune valeur du contenu n'est figé : on compare la page à elle-même, avant et après un geste.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { REPONSES_SEULES } from '../../src/lib/dieux-seuls.mjs';
@@ -495,4 +496,47 @@ test('R481 : un bouclier amalgame se compose au doigt sur un téléphone, sans q
   await page.waitForFunction((champ) => document.querySelector(champ).value !== '', NOM);
   assert.deepEqual(await lire(), compose);
   assert.deepEqual(erreurs, []);
+});
+
+test('R482 : un portrait que la galerie floute est voilé à l’ouverture, dans la fiche et le bandeau ; un clic ou le clavier le montrent, jusqu’au rechargement', async (t) => {
+  const { page, erreurs } = await ficheVierge(t);
+  await remplir(page, 'Portrait voilé');
+  const { png } = JSON.parse(readFileSync(new URL('../fixtures/portraits.json', import.meta.url), 'utf8'));
+  await page.locator('#portrait-fichier').setInputFiles({ name: 'portrait.png', mimeType: 'image/png', buffer: Buffer.from(png.slice(png.indexOf(',') + 1), 'base64') });
+  const boite = page.locator('#recadrage');
+  await boite.locator('label', { hasText: 'Un artiste' }).click();
+  await boite.locator('#recadrage-valider').click();
+  const bouton = page.locator('#portrait-voile');
+  const voiles = () => page.locator('#portrait-image, #bandeau-portrait').evaluateAll((l) => l.map((i) => getComputedStyle(i).filter !== 'none'));
+  await enregistrer(page);
+  await page.locator('#fiche-message[data-ton="ok"]').waitFor();
+  assert.deepEqual([await bouton.isVisible(), await voiles()], [false, [false, false]], 'une image choisie ici n’est pas voilée');
+  const maitre = await site.page(t, { niveau: 'createur' });
+  await maitre.page.goto('/fiche/');
+  const id = new URL(page.url()).searchParams.get('id');
+  assert.equal(await maitre.page.evaluate(async (fiche) => {
+    const { images } = await (await fetch('/api/galerie/')).json();
+    const carte = images.find((i) => i.id.startsWith(`fiche:${fiche}:`));
+    const r = await fetch(`/api/galerie/${encodeURIComponent(carte.id)}/`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: carte.version, floutee: true }) });
+    return r.status;
+  }, id), 200);
+  const rouvrir = async () => {
+    await page.reload();
+    await bouton.waitFor();
+    assert.deepEqual(await voiles(), [true, true]);
+  };
+  await rouvrir();
+  await bouton.click();
+  assert.deepEqual([await bouton.isVisible(), await voiles()], [false, [false, false]]);
+  await page.locator(NOM).fill('Portrait voilé, bis');
+  await page.locator('#fiche-enregistrer').click();
+  await page.locator('#fiche-message[data-ton="ok"]').waitFor();
+  assert.deepEqual([await bouton.isVisible(), await voiles()], [false, [false, false]], 'enregistrer ne le voile pas de nouveau');
+  await rouvrir();
+  await bouton.press('Enter');
+  assert.deepEqual(await voiles(), [false, false]);
+  await rouvrir();
+  await bouton.press('Space');
+  assert.deepEqual(await voiles(), [false, false]);
+  assert.deepEqual([...erreurs, ...maitre.erreurs], []);
 });

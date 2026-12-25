@@ -153,3 +153,30 @@ test('R452 : la fiche dit ses images floutées, retirées de la galerie comprise
   assert.deepEqual(floutees('a').corps, { floutees: [E(IMAGES.png)] });
   assert.equal(floutees('b').statut, 404);
 });
+
+test('R482 : la fiche dit, à côté d’elle, que la galerie floute son portrait ; faux sans portrait, sans ligne et après un changement d’image', (t) => {
+  const m = monde(t);
+  const flouter = (carte) => {
+    const { version } = m.une('createur', carte);
+    assert.equal(m.req('PUT', galerie(carte), { de: 'createur', corps: { version, floutee: true } }).statut, 200);
+  };
+  const ecrire = (id, de, corps) => m.req('PUT', url(id), { de, corps: { version: m.lire(id, de).version, ...corps } });
+  const dit = (id, de) => m.req('GET', url(id), { de }).corps.portrait_floute;
+  assert.equal(dit(m.joueur('u-b', 'Sans portrait', null), 'b'), false);
+  const joueur = m.joueur('u-a', 'Alice', IMAGES.png);
+  const pretire = m.pretire('Prétiré', IMAGES.jpeg);
+  for (const [id, de, carte] of [[joueur, 'a', deFiche(joueur, IMAGES.png)], [pretire, 'createur', site(IMAGES.jpeg)]]) {
+    assert.equal(dit(id, de), false);
+    flouter(carte);
+    const lue = m.req('GET', url(id), { de }).corps;
+    assert.deepEqual([lue.portrait_floute, 'portrait_floute' in lue.personnage], [true, false]);
+    assert.equal(ecrire(id, de, { surnom: 'Un' }).corps.portrait_floute, true);
+    const conflit = m.req('PUT', url(id), { de, corps: { version: lue.version, surnom: 'Deux' } });
+    assert.deepEqual([conflit.statut, conflit.corps.portrait_floute], [409, true]);
+  }
+  assert.equal(ecrire(joueur, 'a', { portrait: IMAGES.webp }).corps.portrait_floute, false, 'image neuve');
+  assert.equal(ecrire(joueur, 'a', { portrait: null }).corps.portrait_floute, false, 'portrait retiré');
+  assert.equal(ecrire(joueur, 'a', { portrait: IMAGES.png }).corps.portrait_floute, true, 'la même image revenue');
+  m.db.prepare('DELETE FROM galerie_image').run();
+  assert.equal(dit(joueur, 'a'), false, 'sans ligne dans la galerie');
+});

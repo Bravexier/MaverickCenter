@@ -7,12 +7,12 @@
 //   POST /api/maintenance/lever/    { lot } → lève la maintenance des deux serveurs (site de dev seulement : il tient le lancement)
 //   GET  /api/personnages/          résumé de chaque prétiré et des fiches de joueur que la session voit (R318 ; nature, proprietaire, visibilite, a_moi ; du portrait,
 //                                   son empreinte et son cadrage seulement) : sans session (clé de lecture comprise), les prétirés seuls
-//   POST /api/personnages/          crée un prétiré (session Créateur, R355 ; ou, au site de dev seul, la clé de dépôt, R400 ; 403 sinon) → 201, { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire, portrait_tag } ; `portrait_tag` (R447), à la racine du corps : l’auteur du portrait, rangé dans la galerie, jamais dans la fiche
+//   POST /api/personnages/          crée un prétiré (session Créateur, R355 ; ou, au site de dev seul, la clé de dépôt, R400 ; 403 sinon) → 201, { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire, portrait_tag, portrait_floute } ; `portrait_tag` (R447), à la racine du corps : l’auteur du portrait, rangé dans la galerie, jamais dans la fiche ; `portrait_floute` (R482) : la galerie floute ce portrait, jamais dans la fiche non plus
 //   POST /api/personnages/?nature=joueur   crée une fiche de joueur (R322 : « + » de « Mes personnages »), même corps et même réponse (201) : nature 'joueur', au compte de la
 //                                   session, visibilite 'privee' ; session Joueur, MJ ou Créateur en production, le Créateur seul au site de dev (porte : classe `ecriture`) ; 403 sans
 //                                   session (clé comprise), Observateur ou compte absent, avant toute lecture du corps ; 400 pour toute autre `nature`
-//   GET  /api/personnages/<id>/     une fiche                             → { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire, portrait_tag } ; 404 pour une fiche de joueur que la session ne voit pas
-//   PUT  /api/personnages/<id>/     modifie une fiche (avec sa `version`) → { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire, portrait_tag } ; 409 si elle a changé entre-temps ;
+//   GET  /api/personnages/<id>/     une fiche                             → { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire, portrait_tag, portrait_floute } ; 404 pour une fiche de joueur que la session ne voit pas
+//   PUT  /api/personnages/<id>/     modifie une fiche (avec sa `version`) → { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire, portrait_tag, portrait_floute } ; 409 si elle a changé entre-temps ;
 //                                   fiche de joueur : son seul propriétaire (R351), sinon 403 (404 si elle n'est pas vue) ; ni nature, ni propriétaire, ni visibilité
 //   DELETE /api/personnages/<id>/   supprime une fiche (corps { version })  → { supprime } ; 409 si elle a changé entre-temps ; mêmes droits qu'un PUT
 //   GET  /api/personnages/<id>/portrait/   l'image du portrait (ses octets, pas du JSON) ; 304 si l'empreinte est celle qu'a le navigateur (ETag) ; 404 si la fiche n'est pas vue
@@ -193,7 +193,7 @@ import { actualiser, figerPaquet } from './paquet.mjs';
 import { lireLActivation } from './paquets-de-la-production.mjs';
 import { creerLesInterrupteursDeGithub, estUnDossier, etatDeLaBascule2 } from './bascule-2-etat.mjs';
 import {
-  ErreurFiche, MESSAGE_CREATION_AU_COMPTE, MESSAGE_PRETIRE_AU_CREATEUR, estCreateur as appelantCreateur, appelantDe, controlesDe, copierUnPretire, deposerImageDeBiographie, imageDeBiographie, imagesFlouteesDeBiographie, droitsSurLaFiche, enregistrerFiche, lireFiche, lirePartage, listerFiches, niveauDe, peutRanger, peutSeRattacher, portraitDeFiche, proprietaireDe, reglerLaVisibilite, remplacerLePartage, supprimerFiche, transfererFiche,
+  ErreurFiche, MESSAGE_CREATION_AU_COMPTE, MESSAGE_PRETIRE_AU_CREATEUR, estCreateur as appelantCreateur, appelantDe, controlesDe, copierUnPretire, deposerImageDeBiographie, imageDeBiographie, imagesFlouteesDeBiographie, portraitFloute, droitsSurLaFiche, enregistrerFiche, lireFiche, lirePartage, listerFiches, niveauDe, peutRanger, peutSeRattacher, portraitDeFiche, proprietaireDe, reglerLaVisibilite, remplacerLePartage, supprimerFiche, transfererFiche,
 } from './fiches.mjs';
 import { CHAMP_VERSION } from '../src/lib/fiche-format.mjs';
 import {
@@ -375,7 +375,7 @@ export function traiter(requete, service) {
   // la fiche et ce que l'appelant en fait (le propriétaire, « à moi », « je peux l'écrire »), pour les pages
   const avecLesDroits = (corps, ficheId) => {
     const droits = droitsSurLaFiche(db, ficheId, appelant);
-    return { ...corps, proprietaire: proprietaireDe(db, ficheId), a_moi: Boolean(droits?.a_moi), peut_ecrire: Boolean(droits?.peut_ecrire), peut_ranger: peutRanger(droits?.nature, appelant), portrait_tag: tagDuPortrait(db, ficheId, appelant) };
+    return { ...corps, proprietaire: proprietaireDe(db, ficheId), a_moi: Boolean(droits?.a_moi), peut_ecrire: Boolean(droits?.peut_ecrire), peut_ranger: peutRanger(droits?.nature, appelant), portrait_tag: tagDuPortrait(db, ficheId, appelant), portrait_floute: portraitFloute(db, ficheId) };
   };
 
   if (methode === 'GET') {

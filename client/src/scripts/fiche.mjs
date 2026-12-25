@@ -97,6 +97,9 @@ let utilisateurs = null;
 let nouvelleFiche = null;
 // le tag du portrait (lib/fiche-tag.mjs ; R447) : celui qu'on montre, et celui que le prochain enregistrement dépose ; jamais dans `fiche`
 let portraitTag = null;
+// R482 : un portrait que la galerie floute est voilé jusqu'au clic : ce qu'en dit le service, et les images montrées (ou choisies ici) sur la fiche ouverte
+let portraitFloute = false;
+const portraitsMontres = new Set();
 let tagDepose = null;
 /** La biographie (R479, scripts/fiche-biographie.mjs) et le texte que le service a en base : elle ne part que si la saisie en diffère. */
 let biographie = null;
@@ -3999,15 +4002,37 @@ function construirePortrait() {
   }
   const cadrage = cadrageDuPortrait();
   const cle = `${p.length}:${p.slice(-48)}:${cadrage.x}:${cadrage.y}:${cadrage.zoom}`;
-  if (vignette.cle === cle) return;
+  if (vignette.cle === cle) {
+    if (vignette.posee) voilerLePortrait();   // pas avant : l'image d'avant est encore à l'écran
+    return;
+  }
   vignette = { cle };
-  dessinerVignette(p, cadrage).then((url) => { if (vignette.cle === cle) poserLeVisuel(url); }).catch(() => { poserLeVisuel(image.dataset.defaut); });
+  const poser = (url) => {
+    vignette.posee = true;
+    poserLeVisuel(url);
+  };
+  dessinerVignette(p, cadrage).then((url) => { if (vignette.cle === cle) poser(url); }).catch(() => { poser(image.dataset.defaut); });
 }
 
 /** Le visuel du portrait, dans l'onglet « Identité » et dans le bandeau (le même carré cadré). */
 function poserLeVisuel(src) {
   $('portrait-image').src = src;
   $('bandeau-portrait').src = src;
+  voilerLePortrait();
+}
+
+/** R482 : le voile du portrait, dans l'onglet « Identité » (avec son bouton) et dans le bandeau (sans texte : son bloc est aria-hidden). */
+function voilerLePortrait() {
+  const voile = portraitFloute && Boolean(fiche.portrait) && !portraitsMontres.has(fiche.portrait);
+  $('portrait').classList.toggle('portrait--voile', voile);
+  $('bandeau-portrait').classList.toggle('bandeau__image--voilee', voile);
+  $('portrait-voile').hidden = !voile;
+}
+
+function montrerLePortrait() {
+  if (!fiche.portrait) return;
+  portraitsMontres.add(fiche.portrait);
+  voilerLePortrait();
 }
 
 /** Le cadrage enregistré (centré, sans zoom quand la fiche n'en a pas). */
@@ -4020,6 +4045,7 @@ const cadrageDuPortrait = () => cadrageDe({ x: fiche.portrait_x, y: fiche.portra
 async function recadrerPortrait(source, cadrage, { neuve = false } = {}) {
   const c = await ouvrirRecadrage(source, cadrage, optionsDeLaBoite({ neuve, portraitTag }));
   if (!c) return;
+  if (neuve) portraitsMontres.add(source);
   Object.assign(fiche, { portrait: source, portrait_x: c.x, portrait_y: c.y, portrait_zoom: c.zoom });
   ({ portraitTag, tagDepose } = apresLaBoite({ neuve, tag: c.tag, portraitTag, tagDepose }));
   changer();
@@ -4760,6 +4786,8 @@ function appliquer(donnees, { saisieBio } = {}) {
   ficheChargee = brute ?? null;
   if ('a_moi' in donnees) aMoi = donnees.a_moi === true;
   portraitTag = donnees.portrait_tag ?? null;
+  portraitFloute = donnees.portrait_floute === true;
+  if (id !== null && brute?.id !== id) portraitsMontres.clear();   // une autre fiche
   tagDepose = null;
   peutEcrire = donnees.peut_ecrire !== false;
   const convertie = sansPartiesRetirees(brute, { instant: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), noms: nomsDesRetraits() });
@@ -4892,7 +4920,7 @@ async function enregistrer() {
         // R479 : une biographie saisie ne se perd pas en silence
         const saisie = biographie.texte();
         const garder = saisie !== bioEnBase;
-        appliquer({ personnage: donnees.personnage, portrait_tag: donnees.portrait_tag }, { saisieBio: garder ? saisie : undefined });
+        appliquer({ personnage: donnees.personnage, portrait_tag: donnees.portrait_tag, portrait_floute: donnees.portrait_floute }, { saisieBio: garder ? saisie : undefined });
         lireLesImagesAFlouter();
         message(garder ? 'Fiche rechargée : les autres modifications non enregistrées sont perdues. Votre biographie reste à l’écran et remplacera celle enregistrée au prochain « Enregistrer ».'
           : 'Fiche rechargée : les modifications non enregistrées sont perdues.', 'attente');
@@ -5308,6 +5336,7 @@ async function importerClasseur(octets, nomFichier) {
       if (c) {
         Object.assign(nouvelle, { portrait: image, portrait_x: c.x, portrait_y: c.y, portrait_zoom: c.zoom });
         tagDuClasseur = c.tag;
+        portraitsMontres.add(image);
       } else refus = 'Portrait du classeur : laissé de côté (personne n’a dit qui a fait l’image)';
     } catch {
       refus = `Portrait du classeur (${lu.image.type || 'image'}) : illisible ou trop lourd pour la fiche`;
@@ -5621,6 +5650,8 @@ async function demarrer() {
       fichierPortrait.click();
     }
   });
+  $('portrait-voile').addEventListener('click', montrerLePortrait);
+  $('bandeau-portrait').addEventListener('click', montrerLePortrait);
   $('portrait-recadrer').addEventListener('click', () => fiche.portrait && recadrerPortrait(fiche.portrait, cadrageDuPortrait()));
   $('portrait-retirer').addEventListener('click', () => {
     Object.assign(fiche, { portrait: null, portrait_x: null, portrait_y: null, portrait_zoom: null });

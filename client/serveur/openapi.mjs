@@ -434,7 +434,7 @@ function cheminsDuService() {
         responses: { 200: reponse('Les prétirés.', objet), 503: ref('responses', 'Indisponible') },
       },
       post: {
-        operationId: 'creer_personnage', tags: [SERVICE], summary: 'Créer un prétiré', description: 'Crée un prétiré (format de src/lib/fiche-format.mjs) → 201, { personnage, controles, niveau, portrait_tag }. `portrait_tag` facultatif : l’auteur du portrait (R447), rangé dans la galerie, jamais dans la fiche.',
+        operationId: 'creer_personnage', tags: [SERVICE], summary: 'Créer un prétiré', description: 'Crée un prétiré (format de src/lib/fiche-format.mjs) → 201, { personnage, controles, niveau, portrait_tag, portrait_floute }. `portrait_tag` facultatif : l’auteur du portrait (R447), rangé dans la galerie, jamais dans la fiche. `portrait_floute` : la galerie floute ce portrait (R482).',
         requestBody: { required: true, ...json(objet, { example: { nom: 'Essai de l’API' } }) },
         responses: { 201: reponse('Créé.', objet), 400: ref('responses', 'Requete'), 403: ref('responses', 'Fermee'), 415: ref('responses', 'TypeDeCorps'), 503: ref('responses', 'Indisponible') },
       },
@@ -442,11 +442,11 @@ function cheminsDuService() {
     '/personnages/{id}/': {
       parameters: [idFiche],
       get: {
-        operationId: 'lire_personnage', tags: [SERVICE], summary: 'Lire un prétiré', description: 'Une fiche, ses contrôles (ils signalent, ils n’empêchent rien), son niveau et `portrait_tag` (l’auteur du portrait, R447 ; null sans portrait).',
+        operationId: 'lire_personnage', tags: [SERVICE], summary: 'Lire un prétiré', description: 'Une fiche, ses contrôles (ils signalent, ils n’empêchent rien), son niveau, `portrait_tag` (l’auteur du portrait, R447 ; null sans portrait) et `portrait_floute` (la galerie floute ce portrait, R482 ; false sans portrait).',
         responses: { 200: reponse('La fiche.', objet), 404: ref('responses', 'Introuvable'), 503: ref('responses', 'Indisponible') },
       },
       put: {
-        operationId: 'modifier_personnage', tags: [SERVICE], summary: 'Modifier un prétiré', description: 'Modifie une fiche : sa `version` (lue) est exigée dans le corps ; 409 si elle a changé entre-temps. Une fiche de joueur : son seul propriétaire (R351), au site de dev aussi dès une session Joueur, MJ ou Créateur (R430) ; un prétiré : une session Créateur (R355) ; une fiche détachée : personne (403, R313 (2)). `portrait_tag` facultatif (auteur du portrait, R447), envoyé seulement quand la boîte vient d’être validée : 400 tag invalide, 403 tag d’un autre sur une image inchangée, 503 sans la galerie ; le 409 le rend à côté de `personnage`.',
+        operationId: 'modifier_personnage', tags: [SERVICE], summary: 'Modifier un prétiré', description: 'Modifie une fiche : sa `version` (lue) est exigée dans le corps ; 409 si elle a changé entre-temps. Une fiche de joueur : son seul propriétaire (R351), au site de dev aussi dès une session Joueur, MJ ou Créateur (R430) ; un prétiré : une session Créateur (R355) ; une fiche détachée : personne (403, R313 (2)). `portrait_tag` facultatif (auteur du portrait, R447), envoyé seulement quand la boîte vient d’être validée : 400 tag invalide, 403 tag d’un autre sur une image inchangée, 503 sans la galerie ; la réponse et le 409 le rendent à côté de `personnage`, avec `portrait_floute` (R482).',
         requestBody: { required: true, ...json(objet, { example: { version: '<version lue>', surnom: 'Essai' } }) },
         responses: { 200: reponse('Modifiée.', objet), 400: ref('responses', 'Requete'), 404: ref('responses', 'Introuvable'), 409: ref('responses', 'Conflit'), 415: ref('responses', 'TypeDeCorps') },
       },

@@ -410,6 +410,12 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 }
 .portrait__image { display: block; width: 100%; height: 100%; object-fit: cover; }
 .portrait[data-vide] .portrait__image { padding: 14%; object-fit: contain; opacity: 0.55; filter: grayscale(0.35); }
+/* R482 : le portrait que la galerie floute, voilé jusqu'au clic, comme les images de la biographie */
+.portrait--voile .portrait__cadre { position: relative; }
+.portrait--voile .portrait__image { filter: blur(22px); transform: scale(1.12); }
+.portrait__voile:not([hidden]) { position: absolute; inset: 0; display: grid; place-content: center; width: 100%; padding: 0.3rem; border: 0; border-radius: inherit; background: color-mix(in srgb, var(--surface) 75%, transparent); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; text-align: center; cursor: pointer; }
+.portrait__voile:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+.bandeau__image--voilee { filter: blur(8px); clip-path: inset(0 round var(--radius-xl)); cursor: pointer; }
 /* qui a fait l'image (scripts/tag-image.mjs) : sous le cadre, jamais plus large que lui ; vide sans portrait, sans laisser d'interligne */
 .portrait__tag { display: flex; justify-content: center; width: 0; min-width: 100%; }   /* `width: 0` : un long nom n'élargit pas la colonne */
 .portrait__tag:empty { display: none; }

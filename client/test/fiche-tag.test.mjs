@@ -77,7 +77,7 @@ test('src/scripts/fiche.mjs : le tag est lu de la réponse, envoyé à côté de
   assert.match(envoyer, /const corps = aEnvoyer\(\);/);
   assert.match(envoyer, /body: JSON\.stringify\(corpsAvecLeTag\(\{ \.\.\.corps, \[CHAMP_VERSION\]: version \}, \{ portrait: fiche\.portrait, tagDepose \}\)\)/);
   const enregistrer = entre('async function enregistrer()', '\n}');
-  assert.match(enregistrer, /appliquer\(\{ personnage: donnees\.personnage, portrait_tag: donnees\.portrait_tag \}, \{ saisieBio: [^}]+\}\)/, '« Recharger la fiche » garde le tag');
+  assert.match(enregistrer, /appliquer\(\{ personnage: donnees\.personnage, portrait_tag: donnees\.portrait_tag, portrait_floute: donnees\.portrait_floute \}, \{ saisieBio: [^}]+\}\)/, '« Recharger la fiche » garde le tag');
   const retirer = entre("$('portrait-retirer').addEventListener", 'changer();');
   assert.match(retirer, /portraitTag = null;\s*tagDepose = null;/);
 });

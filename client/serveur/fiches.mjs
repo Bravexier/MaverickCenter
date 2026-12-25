@@ -703,6 +703,13 @@ export function imagesFlouteesDeBiographie(db, id, appelant = SANS_SESSION) {
     .filter((ref) => placesDeLImage(id, ref).some((place) => lireLaLigne(db, place)?.floutee));
 }
 
+/** R482 : vrai si la galerie floute le portrait de la fiche `id`, dont la visibilité est déjà vérifiée ; faux sans portrait ni galerie. */
+export function portraitFloute(db, id) {
+  if (!aLaGalerie(db) || !portraitEnTable(db)) return false;
+  const image = db.prepare('SELECT image FROM personnage_portrait WHERE personnage_id = ?').get(id)?.image;
+  return Boolean(image) && placesDeLImage(id, empreinte(image)).some((place) => lireLaLigne(db, place)?.floutee);
+}
+
 /** L'image `ref` de la biographie de la fiche `id` si `appelant` voit la fiche : `{ empreinte, type, octets() }`, ou null (R451 : invisible = absente). */
 export function imageDeBiographie(db, id, ref, appelant = SANS_SESSION) {
   if (!droitsSurLaFiche(db, id, appelant)) return null;
@@ -1047,7 +1054,7 @@ export function enregistrerFiche(db, recue, { id = null, maintenant = new Date()
     if (!creation) {
       if (!avant) throw new ErreurFiche(404, 'Fiche introuvable.');
       if (entree[CHAMP_VERSION] !== avant[CHAMP_VERSION]) {
-        throw new ErreurFiche(409, 'Cette fiche a été modifiée entre-temps : rechargez-la avant de l’enregistrer.', { personnage: avant, portrait_tag: tagDuPortrait(db, id, appelant) });
+        throw new ErreurFiche(409, 'Cette fiche a été modifiée entre-temps : rechargez-la avant de l’enregistrer.', { personnage: avant, portrait_tag: tagDuPortrait(db, id, appelant), portrait_floute: portraitFloute(db, id) });
       }
       if (bouclierSansSesMateriaux(recue, avant.bouclier_materiaux)) throw new ErreurFiche(409, PAGE_D_AVANT);
     }
