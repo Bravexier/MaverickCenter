@@ -80,9 +80,9 @@ html.js .armures-vue.est-elementaire .armures-ameliorations--base { display: non
   .armures .armures-table--ameliorations :is(thead th, tbody > tr > *) { padding-left: 0.2rem; padding-right: 0.2rem; font-size: var(--fs-xs); }
   .armures .armures-table--ameliorations :is(thead th, .pamelioration__cout, .pamelioration__materiaux, .pamelioration__ap, .pamelioration__cran) { white-space: normal; }
 }
-/* Boucliers : un tableau de choix tient dans son cadre. La fiche à côté rétrécit ce cadre autant qu'un téléphone (20rem sur un écran de 96rem) : c'est donc sa
-   largeur qui serre le tableau, pas celle de l'écran. Les seuils laissent un peu de marge à ce qu'il faut sans serrer (352px, 401px). */
-[data-vue="bouclier"] .armures-choix .tableau__defile { container-type: inline-size; }
+/* Un tableau de choix tient dans son cadre. La fiche à côté rétrécit ce cadre autant qu'un téléphone (20rem sur un écran de 96rem) : c'est donc sa largeur qui
+   serre le tableau, pas celle de l'écran. Les seuils laissent un peu de marge à ce qu'il faut sans serrer (352px, 401px ; armures : 500px, puis 401px). */
+.armures-choix .tableau__defile { container-type: inline-size; }
 @container (max-width: 22.5rem) {
   .armures .armures-table--ameliorations-bouclier :is(thead th, tbody > tr > *) { padding-left: 0.1rem; padding-right: 0.1rem; font-size: 0.7rem; }
   .armures .armures-table--ameliorations-bouclier .pdef__ap { padding: 0 0.15rem; }
@@ -92,6 +92,23 @@ html.js .armures-vue.est-elementaire .armures-ameliorations--base { display: non
   .armures .armures-table--choix :is(thead th:first-child, .pmat__nom) { min-width: 0; padding-left: 0.5rem; }
   .armures .armures-table--choix .pdef { grid-template-columns: repeat(2, 3.4rem); gap: 0.2rem; }
   .armures .armures-table--choix :is(.pdef__ap, .pdef__am) { padding: 0 0.15rem; }
+}
+/* armures : une colonne de plus (« Prix ×6 »), donc serrées plus tôt, avec les réglages ci-dessus ; puis, dans un cadre étroit, un texte plus petit et un prix en deux
+   monnaies sur deux lignes (310px, pour 318px au plus étroit de deux tableaux côte à côte) */
+@container (max-width: 32.5rem) {
+  [data-vue="armure"] .armures-table--choix :is(thead th, tbody > tr > *) { padding-left: 0.25rem; padding-right: 0.25rem; }
+  [data-vue="armure"] .armures-table--choix :is(thead th:first-child, .pmat__nom) { min-width: 0; padding-left: 0.5rem; }
+  [data-vue="armure"] .armures-table--choix .pdef { grid-template-columns: repeat(2, 3.4rem); gap: 0.2rem; }
+  [data-vue="armure"] .armures-table--choix :is(.pdef__ap, .pdef__am) { padding: 0 0.15rem; }
+}
+@container (max-width: 26rem) {
+  [data-vue="armure"] .armures-table--choix :is(thead th, tbody > tr > *) { padding-left: 0.15rem; padding-right: 0.15rem; font-size: var(--fs-sm); }
+  [data-vue="armure"] .armures-table--choix thead th { font-size: var(--fs-xs); }
+  [data-vue="armure"] .armures-table--choix :is(thead th:first-child, .pmat__nom) { padding-left: 0.5rem; padding-right: 0.35rem; }
+  [data-vue="armure"] .armures-table--choix :is(thead th:nth-child(4), .pmat__prix) { padding-left: 0.3rem; }
+  [data-vue="armure"] .armures-table--choix :is(.pmat__prix, .pmat__prix-armure) { white-space: normal; }
+  [data-vue="armure"] .armures-table--choix .pdef { grid-template-columns: repeat(2, 3.1rem); gap: 0.15rem; }
+  [data-vue="armure"] .armures-table--choix :is(.pdef__ap, .pdef__am) { padding: 0; font-size: var(--fs-xs); }
 }
 .pfiche__effets { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.2rem; }
 /* le coût en gemmes d'une armure élémentaire améliorée : un texte, plus petit qu'un montant */
