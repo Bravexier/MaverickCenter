@@ -313,8 +313,8 @@ test('liste : plus de statut ; du portrait, l’empreinte de l’image et le sty
   const portrait = (p) => liste.find((f) => f.id === p.id).portrait;
   assert.equal(portrait(sans), null);
   // l'image fait 3 × 2 pixels : sans cadrage, le carré du centre ; cadrée (zoom 2, à droite), son carré à elle (lib/portrait.mjs#styleDuCadrage)
-  assert.deepEqual(portrait(centre), { empreinte: empreinte(IMAGES.webp), style: 'width:150%;height:100%;left:-25%;top:0%' });
-  assert.deepEqual(portrait(cadre), { empreinte: empreinte(IMAGES.webp), style: 'width:300%;height:200%;left:-199.99%;top:0%' });
+  assert.deepEqual(portrait(centre), { empreinte: empreinte(IMAGES.webp), style: 'width:150%;height:100%;left:-25%;top:0%', floute: false });
+  assert.deepEqual(portrait(cadre), { empreinte: empreinte(IMAGES.webp), style: 'width:300%;height:200%;left:-199.99%;top:0%', floute: false });
   assert.equal(portrait(jpeg).empreinte, empreinte(IMAGES.jpeg));
   assert.equal(portrait(svg), null, 'un SVG n’est pas un portrait');
   assert.equal(portrait(tronquee), null, 'une image qui ne se décode pas non plus');

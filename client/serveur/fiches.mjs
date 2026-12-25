@@ -18,7 +18,7 @@ import { cadrageDe, dimensionsDuPortrait, empreinte, estUnPortrait, octetsDuPort
 import { clesRompues } from './base-vivante.mjs';
 import { noterLesRetraits, nouveauxRetraitsDeFiches, retirerLesArmuresHorsRegle } from './fiches-retraits.mjs';
 import { poidsPortableDeLaBase } from '../src/lib/poids-portable-db.mjs';
-import { aLaGalerie, ecrireLeTag, lireLaLigne, moderer, noterLeDepot, peutChangerLeTag, placeDeLImage, placeDuPortrait, retenirLImageDuSite, retenirLesImagesDeBiographie, tagDe, tagDuPortrait } from './galerie-tags.mjs';
+import { aLaGalerie, ecrireLeTag, idDeLaPlace, lireLaLigne, moderer, noterLeDepot, peutChangerLeTag, placeDeLImage, placeDuPortrait, retenirLImageDuSite, retenirLesImagesDeBiographie, tagDe, tagDuPortrait } from './galerie-tags.mjs';
 import { instant } from './instant.mjs';
 import { ErreurHttp, empreinteCourte } from './partage.mjs';
 
@@ -567,14 +567,19 @@ export function imageDuPortrait(db, id, cle) {
 
 /**
  * Le portrait d'une fiche dans la liste des personnages : l'empreinte de l'image (adresse de portraitDeFiche, qui change avec elle) et le style qui en
- * montre le carré cadré dans un cadre carré (lib/portrait.mjs#styleDuCadrage, comme les cartes du bestiaire) ; null sans image lisible (le logo).
+ * montre le carré cadré dans un cadre carré (lib/portrait.mjs#styleDuCadrage, comme les cartes du bestiaire), et `floute` (R484 : la galerie floute cette
+ * image, `floutees` = les identifiants de imagesFlouteesDeLaGalerie) ; null sans image lisible (le logo).
  */
-function portraitDansLaListe(db, ligne) {
+function portraitDansLaListe(db, ligne, floutees) {
   const image = imageDuPortrait(db, ligne.id, ligne.portrait_cle);
   if (!image) return null;
   const cadrage = cadrageDe({ x: ligne.portrait_x, y: ligne.portrait_y, zoom: ligne.portrait_zoom });
-  return { empreinte: image.empreinte, style: styleDuCadrage(cadrage, image.dimensions) };
+  const floute = placesDeLImage(ligne.id, image.empreinte).some((place) => floutees.has(idDeLaPlace(place)));
+  return { empreinte: image.empreinte, style: styleDuCadrage(cadrage, image.dimensions), floute };
 }
+
+/** Les identifiants des images que la galerie floute, lus une fois pour toute la liste (jamais gardés : un flou posé ou levé se voit à la demande suivante). */
+const imagesFlouteesDeLaGalerie = (db) => new Set(aLaGalerie(db) ? db.prepare('SELECT id FROM galerie_image WHERE floutee = 1').all().map((l) => l.id) : []);
 
 /**
  * Résumé de chaque fiche que `appelant` voit, pour la recherche : tous les prétirés, plus les fiches de joueur que `v_personnage_visible` ouvre à son
@@ -584,6 +589,7 @@ function portraitDansLaListe(db, ligne) {
  */
 export function listerFiches(db, appelant = SANS_SESSION) {
   const portrait = sqlDuPortrait(db);
+  const floutees = imagesFlouteesDeLaGalerie(db);
   const fiches = db.prepare(`
     SELECT p.id, p.nom, p.surnom, p.lieu_origine, p.xp, p.mode_classe, ${portrait.cle} AS portrait_cle, ${portrait.x} AS portrait_x, ${portrait.y} AS portrait_y, ${portrait.zoom} AS portrait_zoom,
            p.nature, p.visibilite, p.proprietaire_id, pu.nom_affichage AS proprietaire_nom,
@@ -611,7 +617,7 @@ export function listerFiches(db, appelant = SANS_SESSION) {
     proprietaire: proprietaire_id === null ? null : { id: proprietaire_id, nom_affichage: proprietaire_nom },
     a_moi: proprietaire_id !== null && proprietaire_id === appelant.utilisateur,
     peut_ranger: peutRanger(r.nature, appelant),
-    portrait: portraitDansLaListe(db, { id: r.id, portrait_cle, portrait_x, portrait_y, portrait_zoom }), dieux: [], classes: [], anomalies: 0,
+    portrait: portraitDansLaListe(db, { id: r.id, portrait_cle, portrait_x, portrait_y, portrait_zoom }, floutees), dieux: [], classes: [], anomalies: 0,
   }));
   const parId = new Map(fiches.map((f) => [f.id, f]));
   // fiches supprimées : leur entrée part (pas celle d'une fiche que cet appelant ne voit pas : un autre la demandera)

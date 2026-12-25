@@ -6,7 +6,7 @@
 //   GET  /api/maintenance/          ce serveur est-il en maintenance (vraie mise à jour en cours, nouvelle version pas encore ici) ? — maintenance.mjs
 //   POST /api/maintenance/lever/    { lot } → lève la maintenance des deux serveurs (site de dev seulement : il tient le lancement)
 //   GET  /api/personnages/          résumé de chaque prétiré et des fiches de joueur que la session voit (R318 ; nature, proprietaire, visibilite, a_moi ; du portrait,
-//                                   son empreinte et son cadrage seulement) : sans session (clé de lecture comprise), les prétirés seuls
+//                                   son empreinte, son cadrage et `floute`, R484, seulement) : sans session (clé de lecture comprise), les prétirés seuls
 //   POST /api/personnages/          crée un prétiré (session Créateur, R355 ; ou, au site de dev seul, la clé de dépôt, R400 ; 403 sinon) → 201, { personnage, controles, niveau, proprietaire, a_moi, peut_ecrire, portrait_tag, portrait_floute } ; `portrait_tag` (R447), à la racine du corps : l’auteur du portrait, rangé dans la galerie, jamais dans la fiche ; `portrait_floute` (R482) : la galerie floute ce portrait, jamais dans la fiche non plus
 //   POST /api/personnages/?nature=joueur   crée une fiche de joueur (R322 : « + » de « Mes personnages »), même corps et même réponse (201) : nature 'joueur', au compte de la
 //                                   session, visibilite 'privee' ; session Joueur, MJ ou Créateur en production, le Créateur seul au site de dev (porte : classe `ecriture`) ; 403 sans

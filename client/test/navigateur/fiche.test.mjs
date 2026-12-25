@@ -540,3 +540,32 @@ test('R482 : un portrait que la galerie floute est voilé à l’ouverture, dans
   assert.deepEqual(await voiles(), [false, false]);
   assert.deepEqual([...erreurs, ...maitre.erreurs], []);
 });
+
+test('R484 : un portrait que la galerie floute est voilé dans la liste des personnages et celle des prétirés ; le logo de secours ne l’est pas', async (t) => {
+  const { png } = JSON.parse(readFileSync(new URL('../fixtures/portraits.json', import.meta.url), 'utf8'));
+  const { page, erreurs } = await site.page(t, { niveau: 'createur' });
+  await page.goto('/fiche/');
+  const ids = await page.evaluate(async (image) => {
+    const envoyer = async (adresse, method, corps) => (await fetch(adresse, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) })).json();
+    const tag = { genre: 'artiste', nom: null, proprietaire: null, liens: [] };
+    const creer = async (nature, nom) => (await envoyer(`/api/personnages/${nature}`, 'POST', { nom, portrait: image, portrait_tag: tag })).personnage.id;
+    const crees = [await creer('?nature=joueur', 'Voilé de la liste'), await creer('', 'Voilé des prétirés')];
+    const { images } = await (await fetch('/api/galerie/')).json();
+    for (const carte of images.filter((i) => crees.some((id) => i.id.startsWith(`fiche:${id}:`)) || i.id.startsWith('portrait:'))) {
+      await envoyer(`/api/galerie/${encodeURIComponent(carte.id)}/`, 'PUT', { version: carte.version, floutee: true });
+    }
+    return crees;
+  }, png);
+  const portrait = (id) => page.locator(`a.perso[href*="${encodeURIComponent(id)}"] .perso__portrait`);
+  const voile = (id) => portrait(id).locator('img').evaluate((i) => getComputedStyle(i).filter !== 'none');
+  for (const [adresse, id] of [['/personnages/', ids[0]], ['/pretires/', ids[1]]]) {
+    await page.goto(adresse);
+    await portrait(id).waitFor();
+    assert.equal(await voile(id), true, adresse);
+  }
+  await page.route('**/portrait/**', (route) => route.abort());
+  await page.goto('/personnages/');
+  await portrait(ids[0]).and(page.locator('[data-vide]')).waitFor();
+  assert.equal(await voile(ids[0]), false, 'logo de secours');
+  assert.deepEqual(erreurs.filter((e) => !/portrait|ERR_FAILED/.test(String(e))), []);
+});
