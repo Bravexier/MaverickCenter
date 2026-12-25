@@ -91,6 +91,10 @@ export const ENTETES_DE_DEFENSE = {
   faiblesse: { cle: 'vulnerabilite-darmure', texte: 'Faiblesse' },
 };
 
+/** Le nom de la colonne « Solidité » tel que l'écrit son en-tête : la balise du mot-clé pour une armure (le middleware en fait son libellé), le texte pour un bouclier.
+ * Dans une ligne en carte (téléphone), il s'écrit dans la case (`data-label`, styles/armures/armures.css). */
+const LABEL_DE_SOLIDITE = { armure: '{{solidite}}', bouclier: 'Solidité' };
+
 /** La balise `{{clé|texte}}` de l'en-tête `sens` (`resistance` ou `faiblesse`) : rendue par le middleware au build et par mots-cles-vivants sur le site de dev. */
 export const baliseDeLEnteteDeDefense = (sens) => `{{${ENTETES_DE_DEFENSE[sens].cle}|${ENTETES_DE_DEFENSE[sens].texte}}}`;
 
@@ -231,7 +235,7 @@ export function htmlDeLigneDeMateriau(m, role) {
  */
 export function htmlDeLigneDArmure(a, ctx = {}) {
   const cle = { id: a.id };
-  const champ = (classe, colonne, nom) => `<td class="${classe}" data-ed="${ed('armure', cle, colonne)}" data-ed-rendu="${nom}">${rendu(nom, a[colonne], a, ctx)}</td>`;
+  const champ = (classe, colonne, nom, label = null) => `<td class="${classe}"${attribut('label', label)} data-ed="${ed('armure', cle, colonne)}" data-ed-rendu="${nom}">${rendu(nom, a[colonne], a, ctx)}</td>`;
   const particuliere = a.sorte === 'particuliere';
   // une valeur calculée d'une armure de la grille (décision R207 (1), E6) : en lecture, elle suit la ligne que le service renvoie
   const calcule = (classe, colonne, nom) => `<td class="${classe}" data-ed-lecture="${ed('armure', cle, colonne)}" data-ed-rendu="${nom}">${rendu(nom, a[colonne], a, ctx)}</td>`;
@@ -247,10 +251,11 @@ export function htmlDeLigneDArmure(a, ctx = {}) {
     // modifiables pour une armure particulière, la défense écrite (stats_brut) en est refaite par le service ; calculées pour la grille (R207 (1))
     + caseDe('armure__ap', 'ap', 'protection-ap')
     + caseDe('armure__am', 'am', 'protection-am')
-    + champ('armure__solidite', 'solidite', 'armure-solidite')
+    + champ('armure__solidite', 'solidite', 'armure-solidite', LABEL_DE_SOLIDITE.armure)
     + (particuliere
       ? champ('armure__effet', 'effet', 'armure-effet')
-      : champ('armure__resistance', 'resistance_brut', 'armure-resistance') + champ('armure__faiblesse', 'faiblesse_brut', 'armure-faiblesse'))
+      : champ('armure__resistance', 'resistance_brut', 'armure-resistance', ENTETES_DE_DEFENSE.resistance.texte)
+        + champ('armure__faiblesse', 'faiblesse_brut', 'armure-faiblesse', ENTETES_DE_DEFENSE.faiblesse.texte))
     + (particuliere
       ? champ('armure__prix', 'prix_brut', 'protection-prix')
       : `<td class="armure__prix" data-prix-calcule title="${e(titreDuPrix(a, ctx))}">${htmlDuPrix(a.prix_calcule === null || a.prix_calcule === undefined ? '' : String(a.prix_calcule).replace('.', ','))}</td>`)
@@ -320,7 +325,7 @@ export function htmlDeLigneDeBouclier(b, matiere, { forme = null, ordre = null }
     + `<td class="bouclier__matiere">${matiere ? htmlDeMateriau(matiere.nom, matiere.type) : VIDE}</td>`
     + `<td class="bouclier__ap" data-ed-lecture="${ed('bouclier', cle, 'ap')}" data-ed-rendu="protection-ap">${rendu('protection-ap', b.ap, b)}</td>`
     + `<td class="bouclier__am" data-ed-lecture="${ed('bouclier', cle, 'am')}" data-ed-rendu="protection-am">${rendu('protection-am', b.am, b)}</td>`
-    + `<td class="bouclier__solidite"><span class="psol" data-solidite="${solidite}" title="Solidité du matériau">${solidite}</span></td>`
+    + `<td class="bouclier__solidite"${attribut('label', LABEL_DE_SOLIDITE.bouclier)}><span class="psol" data-solidite="${solidite}" title="Solidité du matériau">${solidite}</span></td>`
     + `<td class="bouclier__poids" data-ed="${ed('bouclier', cle, 'poids_id')}" data-ed-rendu="bouclier-poids">${rendu('bouclier-poids', b.poids_id, b, ctx)}</td>`
     + `<td class="bouclier__prix" data-ed-lecture="${ed('bouclier', cle, 'prix_brut')}" data-ed-rendu="protection-prix">${rendu('protection-prix', b.prix_brut, b)}</td>`
     + '</tr>';

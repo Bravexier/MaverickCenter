@@ -916,7 +916,12 @@ page « Équipement » depuis la migration `0053-liens-page-equipement` ; au ren
   des armures : **les armures particulières en premier** (Nom, Type, AP, AM, Solidité « uni », Effet, Prix ; demande du propriétaire, 2026-10-16 : « tu
   met le tableau "Armure particulières" en tout premier de la liste des armures »), puis les armures de la grille par type (Nom, Matériaux, Type, AP,
   AM, Solidité, Résistance, Faiblesse, Prix ; « séparer les colonnes d'AP et d'AM », demande du propriétaire, 2026-10-16, comme dans la liste des
-  boucliers) ; une ligne choisit l'armure (et ses deux matériaux). **L'AP et l'AM sont deux valeurs de la base, chacune dans sa case** (demande du
+  boucliers) ; une ligne choisit l'armure (et ses deux matériaux). Ces listes, comme celle des boucliers, montrent **toutes leurs colonnes, prix compris**, du
+  téléphone au grand écran, sous la forme que permet la largeur de leur cadre : un **tableau**, serré s'il le faut ; sous 58rem (45rem pour les boucliers),
+  **deux rangs par ligne**, l'en-tête rangé comme les lignes ; sous 31,5rem, **une carte par ligne**, le prix en haut à droite, où une valeur que rien d'autre ne
+  nomme (Solidité, Résistance, Faiblesse) porte le nom de sa colonne (`data-label` ; à l'impression, dès les deux rangs), et, sous 20rem (texte agrandi par le
+  lecteur), une carte plus haute. Un contenu plus long que la place de sa colonne passe à la ligne. Une colonne de plus demande sa place dans chaque forme
+  (`grid-area`, `styles/armures/armures.css`). **L'AP et l'AM sont deux valeurs de la base, chacune dans sa case** (demande du
   propriétaire, 2026-10-17 : « C'est en base que les deux devraient être séparées et donc éditable aussi »), **calculées** pour une armure de la grille
   et un bouclier (décision R207 (1), E6), voir « AP et AM » plus bas. Une armure **ne se fabrique plus pièce par pièce, seulement
   complète** (décision R93) : plus de tableau FABRICATION ; les paragraphes des règles de l'onglet sur la création par pièces sont
@@ -965,8 +970,8 @@ page « Équipement » depuis la migration `0053-liens-page-equipement` ; au ren
   qu'il a déjà. Sur un écran étroit (sous 80rem), le panneau couvre le tableau des améliorations : ce bloc en montre alors les niveaux (« Aucune », +1 à +5,
   `[data-geste="amelioration"]`), qui changent l'amélioration sans fermer le panneau. Les tableaux des améliorations et des matériaux **tiennent dans leur
   cadre, sans colonne coupée**, du téléphone (360 px) au grand écran : c'est la largeur de ce cadre qui les serre (`@container`, `styles/armures/armures.css`), pas celle de
-  l'écran, puisque la fiche à côté le rétrécit autant qu'un téléphone. Dessous, **la liste des boucliers d'un seul matériau en un tableau, replié par défaut,
-  triable par toutes ses colonnes** (Nom, Forme, Matériau, **AP et AM séparés**, Solidité, Poids, Prix : un clic sur l'en-tête trie croissant, puis
+  l'écran, puisque la fiche à côté le rétrécit autant qu'un téléphone. Dessous, **la liste des boucliers d'un seul matériau, repliée par défaut, triable par toutes
+  ses colonnes** à toutes les largeurs, sous les mêmes formes que les listes d'armures (Nom, Forme, Matériau, **AP et AM séparés**, Solidité, Poids, Prix : un clic sur l'en-tête trie croissant, puis
   décroissant, puis rend l'ordre de l'onglet ; une valeur absente — prix « ???? », AP ou AM non écrit, bouclier sans poids — va à la fin ; rien dans
   l'adresse ; la part pure dans `lib/armures-tri.mjs`, testée, appliquée par `src/scripts/armures.mjs` ; un poids de bouclier réécrit sur le site de dev
   refait les pastilles des boucliers). Le **poids** de chaque bouclier est **la couleur de fond de sa case dans l'onglet** du classeur original (décision

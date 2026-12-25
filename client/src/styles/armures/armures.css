@@ -141,7 +141,7 @@ th[aria-sort="descending"] .ptri::after { content: '↓'; opacity: 1; }
 th[aria-sort]:not([aria-sort="none"]) .ptri { color: var(--pro); }
 .ptri:focus-visible { outline: 2px solid var(--pro); outline-offset: 2px; border-radius: var(--radius-xs); }
 .armure__remarque { color: var(--pro); cursor: help; margin-left: 0.2rem; }
-.armure__solidite, .bouclier__solidite, .pmat__solidite { text-align: center !important; font-variant-numeric: tabular-nums; }
+.armure__solidite, .bouclier__solidite, .pmat__solidite, .armures-table--liste th:is([data-colonne="solidite"], [data-tri="solidite"]) { text-align: center !important; font-variant-numeric: tabular-nums; }
 .armure__prix, .bouclier__prix, .forme__prix, .pmat__prix, .pmat__prix-armure, .pamelioration__cout { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .armure__effet { min-width: 14rem; white-space: pre-line; font-size: var(--fs-md); }
 .pamelioration__niveau { white-space: nowrap; }
@@ -174,6 +174,94 @@ th[aria-sort]:not([aria-sort="none"]) .ptri { color: var(--pro); }
 .pdef__am { background: color-mix(in srgb, var(--defense-am) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--defense-am) 40%, var(--border)); }
 .pdef__aucune { color: var(--muted); }
 .psol__uni { font-size: var(--fs-xs); color: var(--muted); cursor: help; }
+
+/* Listes des armures et des boucliers : toutes leurs colonnes se voient, prix compris, à la largeur du cadre (la fiche à côté le rétrécit autant qu'un téléphone).
+   Un tableau, serré s'il le faut ; dans un cadre plus étroit, chaque ligne et l'en-tête suivent une même grille (`grid-area` : une colonne a la même place dans les
+   deux), sur deux rangs ; sur un téléphone, une carte, où une valeur que rien d'autre ne nomme porte le nom de sa colonne (`data-label`, lib/armures-rendu.mjs). */
+.armures-listes .tableau__defile { container-type: inline-size; }
+/* un prix en toutes lettres ou un matériau au long nom passe à la ligne au lieu de pousser une colonne hors du cadre ; les autres tiennent sur une ligne */
+.armures-table--liste :is(.armure__materiaux, .armure__prix, .bouclier__prix, .pmat-pastille) { white-space: normal; }
+.armures-table--liste .armure__materiaux { min-width: 13.6rem; }
+.armures-table--liste .armure__prix { min-width: 6.4rem; }
+.armures-table--liste .bouclier__matiere { min-width: 7rem; }
+.armures-table--liste .bouclier__prix { min-width: 8.6rem; }
+/* AP et AM ont chacun leur colonne : une pastille par case, pas la place de deux */
+.armures-table--liste .pdef { grid-template-columns: 4.4rem; }
+.armures-table--liste .pdef__am:first-child { grid-column: 1; }
+.armures-table--liste td[data-label]::before { font-size: var(--fs-xs); color: var(--muted); }
+:is(.armure__nom, .bouclier__nom, th[data-colonne="nom"], th[data-tri="nom"]) { grid-area: nom; }
+:is(.armure__materiaux, th[data-colonne="materiaux"]) { grid-area: materiaux; }
+:is(.armure__type, th[data-colonne="type"]) { grid-area: type; }
+:is(.bouclier__forme, th[data-tri="forme"]) { grid-area: forme; }
+:is(.bouclier__matiere, th[data-tri="matiere"]) { grid-area: matiere; }
+:is(.armure__ap, .bouclier__ap, th[data-colonne="ap"], th[data-tri="ap"]) { grid-area: ap; }
+:is(.armure__am, .bouclier__am, th[data-colonne="am"], th[data-tri="am"]) { grid-area: am; }
+:is(.armure__solidite, .bouclier__solidite, th[data-colonne="solidite"], th[data-tri="solidite"]) { grid-area: solidite; }
+:is(.armure__resistance, th[data-colonne="resistance"]) { grid-area: resistance; }
+:is(.armure__faiblesse, th[data-colonne="faiblesse"]) { grid-area: faiblesse; }
+:is(.armure__effet, th[data-colonne="effet"]) { grid-area: effet; }
+:is(.bouclier__poids, th[data-tri="poids"]) { grid-area: poids; }
+:is(.armure__prix, .bouclier__prix, th[data-colonne="prix"], th[data-tri="prix"]) { grid-area: prix; }
+/* serré : il faut 1124px sans (armures intermédiaires), 915px avec */
+@container (max-width: 72rem) {
+  .armures-table--liste tr > * { padding-left: 0.3rem; padding-right: 0.3rem; }
+  .armures-table--liste tr > :first-child { min-width: 0; padding-left: 0.6rem; }
+  .armures-table--liste tbody > tr > * { font-size: var(--fs-md); }
+  .armures-table--liste .pdef { grid-template-columns: 3.4rem; }
+  .armures-table--liste :is(.pdef__ap, .pdef__am) { padding: 0; }
+  .armures-table--liste .bouclier__forme { white-space: normal; }
+  .armures-table--liste .armure__effet { min-width: 9rem; }
+  .armures-table--liste .armure__materiaux { min-width: 11.6rem; }
+  .armures-table--liste .armure__prix { min-width: 5.2rem; }
+  .armures-table--liste .bouclier__matiere { min-width: 5.6rem; }
+  .armures-table--liste .bouclier__prix { min-width: 7.2rem; }
+  .armures-table--liste :is(.ptype, .pmat-pastille, .ppoids) { padding-left: 0.35rem; padding-right: 0.35rem; }
+}
+/* deux rangs : la ligne, et non plus ses cases, porte le filet, le survol et le choix. Un bouclier a moins à montrer : son tableau tient plus longtemps */
+@container (max-width: 58rem) {
+  .armures-table--liste tr { padding: 0.3rem 0.4rem; break-inside: avoid;
+    grid-template-columns: minmax(9.5rem, 5fr) 3.1rem 3.8rem 3.8rem minmax(3.7rem, 3fr) minmax(6.7rem, 4fr);
+    grid-template-areas: 'nom nom ap am solidite prix' 'materiaux type type resistance resistance faiblesse'; }
+  #armures-particulieres tr { grid-template-areas: 'nom nom ap am solidite prix' 'type effet effet effet effet effet'; }
+  .armures-table--boucliers tr { grid-template-columns: minmax(0, 5fr) 3.8rem 3.8rem minmax(4.6rem, 2fr) minmax(7rem, 3fr);
+    grid-template-areas: 'nom ap am solidite prix' 'forme matiere matiere poids poids'; }
+  .armures-table--liste tr > * { border: 0; }
+  .armures-table--liste thead > tr { background: var(--fond-creux); border-bottom: 1px solid var(--filet-fort); }
+  .armures-table--liste tbody > tr + tr { border-top: 1px solid var(--border); }
+  html.js .armures-table--liste tbody > tr:hover { background: var(--pro-soft); }
+  body:not(.ed-mode) .armures-table--liste tbody > tr.est-choisie { background: color-mix(in srgb, var(--pro) 16%, var(--surface)); box-shadow: inset 4px 0 0 var(--pro); }
+  [data-vue="armure"] .armures-table--liste, [data-vue="armure"] .armures-table--liste :is(thead, tbody) { display: block; }
+  [data-vue="armure"] .armures-table--liste tr { display: grid; }
+  [data-vue="armure"] .armures-table--liste tr > * { display: block; min-width: 0; padding: 0.1rem 0.2rem; box-shadow: none; overflow-wrap: anywhere; }
+  [data-vue="armure"] .armures-table--liste .armure__materiaux { display: flex; flex-wrap: wrap; align-content: start; align-items: center; row-gap: 0.15rem; }
+  [data-vue="armure"] .armures-table--liste .ed-saisie { min-width: 0; }
+}
+@container (max-width: 45rem) {
+  [data-vue="bouclier"] .armures-table--liste, [data-vue="bouclier"] .armures-table--liste :is(thead, tbody) { display: block; }
+  [data-vue="bouclier"] .armures-table--liste tr { display: grid; }
+  [data-vue="bouclier"] .armures-table--liste tr > * { display: block; min-width: 0; padding: 0.1rem 0.2rem; box-shadow: none; overflow-wrap: anywhere; }
+  /* les boutons de tri sont l'un sous l'autre : assez hauts pour un doigt */
+  .armures-table--liste .ptri { min-height: 1.75rem; }
+}
+/* cartes : le prix en haut à droite */
+@container (max-width: 31.5rem) {
+  .armures-table--liste tr { grid-template-columns: 3.6rem 3.6rem minmax(0, 1fr) minmax(0, 1fr) 6.9rem;
+    grid-template-areas: 'nom nom nom nom prix' 'materiaux materiaux materiaux materiaux type' 'ap am solidite solidite solidite' 'resistance resistance resistance faiblesse faiblesse'; }
+  #armures-particulieres tr { grid-template-areas: 'nom nom nom nom prix' 'ap am solidite solidite type' 'effet effet effet effet effet'; }
+  .armures-table--boucliers tr { grid-template-areas: 'nom nom nom nom prix' 'forme forme forme forme matiere' 'ap am solidite solidite poids'; }
+  .armures-table--liste :is(.armure__prix, .armure__type, .bouclier__prix, .bouclier__matiere, .bouclier__poids, th[data-colonne="prix"], th[data-colonne="type"], th[data-tri="prix"], th[data-tri="matiere"], th[data-tri="poids"]) { text-align: right; }
+  .armures-table--liste :is(.armure__solidite, .bouclier__solidite, th[data-colonne="solidite"], th[data-tri="solidite"]) { text-align: left !important; }
+  .armures-table--liste td[data-label]::before { content: attr(data-label) ' '; }
+}
+/* cartes d'un cadre plus étroit encore (texte agrandi par le lecteur) : un ou deux rangs de plus, aucune valeur n'écrase sa voisine */
+@container (max-width: 20rem) {
+  .armures-table--liste tr { grid-template-columns: 3.6rem 3.6rem minmax(0, 1fr);
+    grid-template-areas: 'nom nom nom' 'type type prix' 'materiaux materiaux materiaux' 'ap am solidite' 'resistance resistance resistance' 'faiblesse faiblesse faiblesse'; }
+  #armures-particulieres tr { grid-template-areas: 'nom nom nom' 'type type prix' 'ap am solidite' 'effet effet effet'; }
+  .armures-table--boucliers tr { grid-template-areas: 'nom nom nom' 'forme forme prix' 'matiere matiere poids' 'ap am solidite'; }
+  .armures-table--liste :is(.armure__type, .bouclier__matiere, th[data-colonne="type"], th[data-tri="matiere"]) { text-align: left; }
+  .armures-table--liste .ppoids { white-space: normal; }
+}
 
 /* Fiche de l'armure ou du bouclier choisi (remplie par src/scripts/armures.mjs) : un seul cadre, son bouton Fermer en haut à droite, réduit à son
    minimum comme celle des armes (demande du propriétaire, 2026-10-16) : quatre tuiles dont le détail du calcul est l'infobulle (styles/equipement/
@@ -255,4 +343,8 @@ body.ed-mode .armures .armure__effet .ed-saisie { min-width: 18rem; }
   .armures-vue { grid-template-columns: minmax(0, 1fr) !important; }
   .armures-cote { display: grid !important; position: static !important; max-height: none !important; }
   .armures-panneau { display: block !important; }
+  /* listes : d'une page à l'autre, l'en-tête d'un tableau se répète (un bouton de tri y perdrait son nom), pas celui des deux rangs */
+  .ptri { display: contents; }
+  @container (max-width: 58rem) { [data-vue="armure"] .armures-table--liste td[data-label]::before { content: attr(data-label) ' '; } }
+  @container (max-width: 45rem) { .armures-table--liste td[data-label]::before { content: attr(data-label) ' '; } }
 }
