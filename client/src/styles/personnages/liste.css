@@ -125,6 +125,8 @@
   background: color-mix(in srgb, var(--magie-1, var(--border)) 18%, var(--surface));
 }
 .perso__portrait img { position: absolute; display: block; max-width: none; }
+/* R484 : le portrait que la galerie floute reste voilé dans les listes (la ligne ouvre la fiche, qui permet de le montrer) ; le cadre rogne le flou */
+.perso__portrait[data-voile] img { filter: blur(8px); }
 .perso__portrait[data-vide] img { inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 12%; opacity: 0.8; }
 
 .personnages-vide { padding: 1rem; color: var(--muted); }

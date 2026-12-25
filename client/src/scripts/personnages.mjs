@@ -51,10 +51,12 @@ function portrait(p) {
   img.decoding = 'async';
   const adresse = adresseDuPortrait(racine.dataset.api, p);
   if (adresse) {
+    if (p.portrait.floute) cadre.toggleAttribute('data-voile', true); // R484 : voilé avant que l'image ne se charge
     img.src = adresse;
     img.setAttribute('style', p.portrait.style);
     img.addEventListener('error', () => {
       img.removeAttribute('style');
+      cadre.toggleAttribute('data-voile', false);
       img.src = racine.dataset.logo;
       cadre.toggleAttribute('data-vide', true);
     }, { once: true });

@@ -180,3 +180,20 @@ test('R482 : la fiche dit, à côté d’elle, que la galerie floute son portrai
   m.db.prepare('DELETE FROM galerie_image').run();
   assert.equal(dit(joueur, 'a'), false, 'sans ligne dans la galerie');
 });
+
+test('R484 : la liste des personnages dit, avec chaque portrait, que la galerie le floute, et suit le flou posé ou levé', (t) => {
+  const m = monde(t);
+  const joueur = m.joueur('u-a', 'Alice', IMAGES.png);
+  const pretire = m.pretire('Prétiré', IMAGES.jpeg);
+  const flou = (id) => m.req('GET', '/api/personnages/', { de: 'a' }).corps.personnages.find((p) => p.id === id).portrait.floute;
+  for (const [id, carte] of [[joueur, deFiche(joueur, IMAGES.png)], [pretire, site(IMAGES.jpeg)]]) {
+    assert.equal(flou(id), false);
+    for (const floutee of [true, false]) {
+      const { version } = m.une('createur', carte);
+      assert.equal(m.req('PUT', galerie(carte), { de: 'createur', corps: { version, floutee } }).statut, 200);
+      assert.equal(flou(id), floutee, carte);
+    }
+  }
+  m.db.prepare('DELETE FROM galerie_image').run();
+  assert.equal(flou(joueur), false, 'sans ligne dans la galerie');
+});
