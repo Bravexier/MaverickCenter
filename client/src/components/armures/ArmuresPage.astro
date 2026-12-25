@@ -215,8 +215,9 @@ const cumulEnRo = (cible: 'armure' | 'bouclier', niveau: number) =>
           >
             <thead>
               <tr>
-                <th scope="col">Nom</th><th scope="col">Type</th><th scope="col" title="Armure physique">AP</th><th scope="col" title="Armure magique">AM</th>
-                <th scope="col">{'{{solidite}}'}</th><th scope="col">Effet</th><th scope="col">Prix</th>
+                <th scope="col" data-colonne="nom">Nom</th><th scope="col" data-colonne="type">Type</th>
+                <th scope="col" data-colonne="ap" title="Armure physique">AP</th><th scope="col" data-colonne="am" title="Armure magique">AM</th>
+                <th scope="col" data-colonne="solidite">{'{{solidite}}'}</th><th scope="col" data-colonne="effet">Effet</th><th scope="col" data-colonne="prix">Prix</th>
               </tr>
             </thead>
             <tbody>{armures.particulieres.map((a) => <Fragment set:html={htmlDeLigneDArmure(a, contexte)} />)}</tbody>
@@ -227,10 +228,10 @@ const cumulEnRo = (cible: 'armure' | 'bouclier', niveau: number) =>
                 <Fragment slot="titre"><span class={`ptype ${classeDuTypeDArmure(g.type)}`}>{g.type}</span></Fragment>
                 <thead>
                   <tr>
-                    <th scope="col">Nom</th><th scope="col">Matériaux</th><th scope="col">Type</th>
-                    <th scope="col" title="Armure physique">AP</th><th scope="col" title="Armure magique">AM</th>
-                    <th scope="col">{'{{solidite}}'}</th><th scope="col" data-colonne="resistance">{baliseDeLEnteteDeDefense('resistance')}</th><th scope="col" data-colonne="faiblesse">{baliseDeLEnteteDeDefense('faiblesse')}</th>
-                    <th scope="col" title={`La fabrication de l’armure complète + ${armures.unitesParMateriau} unités de chaque matériau, achetées (décision R93)`}>Prix</th>
+                    <th scope="col" data-colonne="nom">Nom</th><th scope="col" data-colonne="materiaux">Matériaux</th><th scope="col" data-colonne="type">Type</th>
+                    <th scope="col" data-colonne="ap" title="Armure physique">AP</th><th scope="col" data-colonne="am" title="Armure magique">AM</th>
+                    <th scope="col" data-colonne="solidite">{'{{solidite}}'}</th><th scope="col" data-colonne="resistance">{baliseDeLEnteteDeDefense('resistance')}</th><th scope="col" data-colonne="faiblesse">{baliseDeLEnteteDeDefense('faiblesse')}</th>
+                    <th scope="col" data-colonne="prix" title={`La fabrication de l’armure complète + ${armures.unitesParMateriau} unités de chaque matériau, achetées (décision R93)`}>Prix</th>
                   </tr>
                 </thead>
                 <tbody>{g.armures.map((a) => <Fragment set:html={htmlDeLigneDArmure(a, contexte)} />)}</tbody>

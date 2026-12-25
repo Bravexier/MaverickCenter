@@ -149,11 +149,17 @@ test('armures : les armures particulières en premier puis la liste par type, un
   if (motSolidite) {
     // en gras, ou un lien s'il mène à une page (sa page de notion comprise, R309 (7))
     const ouverture = motSolidite.url ? `<a class="mot-cle" href="${motSolidite.url}"` : '<strong class="mot-cle"';
-    assert.ok(listes.includes(`<th scope="col">${ouverture} data-mot-cle="${motSolidite.cle}"`), 'la définition de la solidité en infobulle');
+    assert.ok(listes.includes(`<th scope="col" data-colonne="solidite">${ouverture} data-mot-cle="${motSolidite.cle}"`), 'la définition de la solidité en infobulle');
   } else {
     assert.ok(historiqueSite(db).supprimee('mot_cle', { id: idSolidite }), 'le mot-clé « solidite » manque sans que le site de dev l’ait supprimé');
   }
   assert.ok(entetes.every((e) => e.includes(solidite)), `l’en-tête « ${solidite} » dans chaque liste`);
+  // sur un téléphone, une ligne est une carte : la case porte le nom de sa colonne, celui de l'en-tête (sans son icône éventuelle), armure ou bouclier
+  for (const [classe, liste] of [['armure__solidite', listes], ['bouclier__solidite', panneau('boucliers').split('data-triable')[1]]]) {
+    const nom = liste.match(/<th scope="col" data-(?:colonne|tri)="solidite"[^>]*>(.*?)<\/th>/)[1].replace(/<[^>]+>/g, '').trim();
+    const valeurs = [...liste.matchAll(new RegExp(`<td class="${classe}"[^>]*>`, 'g'))].map((m) => m[0]);
+    assert.ok(valeurs.length > 0 && valeurs.every((v) => v.includes(` data-label="${nom}"`)), `${classe} : « ${nom} » dans chaque case`);
+  }
   // « Résistance » et « Faiblesse » : le texte du mot-clé que la clé du code résout, rendu comme au build (icône éventuelle du mot-clé comprise), sinon nu
   const enteteDe = (sens) => avecLesMotsCles(baliseDeLEnteteDeDefense(sens), db).replace(/<[^>]+>/g, '');
   const [resistance, faiblesse] = ['resistance', 'faiblesse'].map(enteteDe);
@@ -167,6 +173,9 @@ test('armures : les armures particulières en premier puis la liste par type, un
     const motCle = motCleDeLaRef(vocabulaire, ENTETES_DE_DEFENSE[colonne].cle);
     const cases = [...listes.matchAll(new RegExp(`<th scope="col" data-colonne="${colonne}">(.*?)</th>`, 'g'))].map((m) => m[1]);
     assert.equal(cases.length, entetes.length - 1, `l’en-tête « ${texte} » dans chaque liste de la grille`);
+    // sur un téléphone, une ligne est une carte : la case porte le nom de sa colonne (styles/armures/armures.css)
+    const valeurs = [...listes.matchAll(new RegExp(`<td class="armure__${colonne}"[^>]*>`, 'g'))].map((m) => m[0]);
+    assert.ok(valeurs.length > 0 && valeurs.every((v) => v.includes(` data-label="${texte}"`)), `« ${texte} » : son nom dans chaque case`);
     for (const c of cases) {
       assert.ok(c.replace(/<[^>]+>/g, '').includes(texte), `l’en-tête « ${texte} » : son texte`);
       if (motCle) assert.match(c, new RegExp(`^<(?:a|strong) class="mot-cle[ "][^>]*data-mot-cle="${motCle.cle}"`), `« ${texte} » : le mot-clé du glossaire`);

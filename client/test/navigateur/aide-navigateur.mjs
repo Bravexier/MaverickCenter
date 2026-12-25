@@ -4,6 +4,8 @@
 //   const site = await ouvrirLeSite();            le site et le service sur un port libre, une base vivante neuve, un navigateur sans fenêtre
 //   const { page, erreurs } = await site.page(t, { largeur, hauteur, niveau });   un onglet neuf, sa session ; `erreurs` : ce que la console et la page ont signalé
 //   await site.fermer();
+//   await defautsDesListes(page, 'table')         ce qu'un lecteur ne voit pas d'une liste, à la largeur courante : colonne coupée, cachée, recouverte, décalée de son en-tête
+//   await allongerLesListes(page)                 un contenu plus long que celui d'aujourd'hui, comme le site de dev peut en recevoir
 //
 // Navigateur, dans l'ordre : MAVERICK_NAVIGATEUR (chemin d'un Chromium), celui des sessions cloud de Claude, Chrome, Edge. Rien n'est jamais téléchargé.
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -111,3 +113,30 @@ export async function ouvrirLeSite({ lancer = lancerLeNavigateur } = {}) {
     throw e;
   }
 }
+
+/**
+ * Ce qui ne se voit pas dans les listes ouvertes que désigne `selecteur`, à la largeur courante de la fenêtre, quelle que soit leur forme (tableau, rangs, cartes) :
+ * une case dont le contenu sort du cadre ou n'est pas affiché, deux cases d'une ligne l'une sur l'autre, une case décalée de l'en-tête de sa colonne. Une phrase par
+ * liste, colonne et défaut ; aucune : tout se voit. Un écart d'arrondi (1 px, 2 px en hauteur : le texte dépasse sa ligne) n'en est pas un.
+ */
+export const defautsDesListes = (page, selecteur) => page.locator(selecteur).evaluateAll((tables) => [...new Set(tables.flatMap((table) => {
+  const cadre = table.closest('.tableau__defile').getBoundingClientRect();
+  const place = (el) => { const plage = document.createRange(); plage.selectNodeContents(el); return plage.getBoundingClientRect(); };
+  const croise = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 2 && b.top < a.bottom - 2;
+  const colonnes = [...table.tHead.rows[0].cells].map((el) => ({ nom: el.textContent.trim(), boite: el.getBoundingClientRect() }));
+  return [...table.rows].flatMap((ligne) => {
+    const cases = [...ligne.cells].map((el, i) => ({ ...colonnes[i], ecrite: el.textContent.trim() !== '', case: el.getBoundingClientRect(), contenu: place(el) }));
+    return cases.flatMap((c, i) => [
+      c.ecrite && !c.contenu.width && 'n’est pas affichée',
+      c.contenu.width && (c.contenu.left < cadre.left - 1 || c.contenu.right > cadre.right + 1) && 'sort du cadre',
+      (Math.abs(c.case.left - c.boite.left) > 1 || Math.abs(c.case.right - c.boite.right) > 1) && 'n’est pas à la place de son en-tête',
+      ...cases.slice(i + 1).map((autre) => croise(c.contenu, autre.contenu) && `chevauche « ${autre.nom} »`),
+    ].filter(Boolean).map((defaut) => `${table.closest('[id]').id}, « ${c.nom} » ${defaut}`));
+  });
+}))]);
+
+/** Dans la première ligne de chaque liste d'armures ou de boucliers : un prix en toutes lettres et des matériaux au nom de 28 lettres, au lieu des siens. */
+export const allongerLesListes = (page) => page.locator('.armures-table--liste tbody > tr:first-child').evaluateAll((lignes) => lignes.forEach((ligne) => {
+  ligne.querySelector('.pprix').textContent = 'Sur commande uniquement';
+  for (const materiau of ligne.querySelectorAll('.pmat-pastille')) materiau.textContent = 'Acier runique des profondeurs';
+}));

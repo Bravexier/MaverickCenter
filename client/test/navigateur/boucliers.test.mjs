@@ -4,7 +4,7 @@
 // Aucun texte ni aucune valeur du contenu n'est figé : les formes, les matériaux et la limite se lisent sur la page.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { ouvrirLeSite } from './aide-navigateur.mjs';
+import { allongerLesListes, defautsDesListes, ouvrirLeSite } from './aide-navigateur.mjs';
 
 const PAGE = '/ressources/bouclier/';
 let site;
@@ -135,6 +135,56 @@ test('fiche ouverte, du téléphone au grand écran : ni page qui déborde ni co
     // en dessous de 360 px, le cadre d'un tableau défile (dernier recours, comme partout sur le site)
     if (largeur >= 360) assert.deepEqual(coupes, [], `à ${largeur} px, un tableau dépasse de son cadre`);
     assert.equal(await niveauDuPanneau(page, 1).isVisible(), couvert, `à ${largeur} px, tableau des améliorations ${couvert ? 'couvert' : 'visible'}`);
+  }
+  assert.deepEqual(erreurs, []);
+});
+
+test('la liste des boucliers montre toutes ses colonnes, prix compris, du téléphone au grand écran ; sur un téléphone, elle se trie et se choisit au doigt', async (t) => {
+  const { page, erreurs } = await site.page(t, { hasTouch: true });
+  await page.goto(PAGE);
+  await page.locator('#liste-des-boucliers').evaluate((e) => { e.open = true; });
+  for (const largeur of [2560, 1920, 1680, 1600, 1536, 1440, 1366, 1280, 1279, 1024, 768, 692, 390, 320, 360]) {
+    await page.setViewportSize({ width: largeur, height: 900 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `à ${largeur} px, la page déborde de l’écran`);
+    assert.deepEqual(await defautsDesListes(page, '#liste-des-boucliers table'), [], `à ${largeur} px`);
+  }
+  // à 360 px, chaque en-tête, assez haut pour un doigt, trie dans un sens puis dans l'autre, et le troisième appui rend l'ordre de la liste
+  const ordre = () => page.locator('tr.bouclier').evaluateAll((l) => l.map((e) => e.id));
+  const initial = await ordre();
+  for (const colonne of await page.locator('#liste-des-boucliers th[data-tri]').all()) {
+    assert.ok((await colonne.locator('.ptri').boundingBox()).height >= 24, `« ${await colonne.getAttribute('data-tri')} » : au moins 24 px sous le doigt`);
+    const sens = [];
+    for (let appui = 0; appui < 3; appui += 1) {
+      await colonne.locator('.ptri').tap();
+      sens.push(await colonne.getAttribute('aria-sort'));
+    }
+    assert.deepEqual([...sens.slice(0, 2), await ordre()], ['ascending', 'descending', initial], await colonne.getAttribute('data-tri'));
+  }
+  await page.locator('#liste-des-boucliers th[data-tri="prix"] .ptri').tap();
+  const prix = (await page.locator('.bouclier__prix .pprix[data-ro]').evaluateAll((l) => l.map((e) => Number(e.dataset.ro))));
+  assert.deepEqual(prix, prix.toSorted((a, b) => a - b), 'les prix, du plus petit au plus grand');
+  const ligne = page.locator('tr.bouclier').nth(1);
+  await ligne.locator('.bouclier__poids').tap();
+  assert.deepEqual(await page.locator('tr.bouclier.est-choisie').evaluateAll((l) => l.map((e) => e.id)), [await ligne.getAttribute('id')]);
+  // à l'impression, un tableau répète son en-tête d'une page à l'autre, pas les rangs : une valeur y porte alors le nom de sa colonne
+  await page.emulateMedia({ media: 'print' });
+  for (const largeur of [1100, 860, 700]) {
+    await page.setViewportSize({ width: largeur, height: 900 });
+    const cases = await page.locator('.armures-table--liste td[data-label]').evaluateAll((l) => l.map((e) => [getComputedStyle(e.parentElement).display === 'grid', getComputedStyle(e, '::before').content !== 'none']));
+    assert.ok(cases.every(([enRangs, nommee]) => enRangs === nommee), `imprimée à ${largeur} px`);
+  }
+  assert.deepEqual(erreurs, []);
+});
+
+test('liste des boucliers : un contenu plus long que celui d’aujourd’hui, ou un texte agrandi par le lecteur, passe à la ligne sans rien couper ni recouvrir', async (t) => {
+  const { page, erreurs } = await site.page(t);
+  await page.goto(PAGE);
+  await page.locator('#liste-des-boucliers').evaluate((e) => { e.open = true; });
+  await allongerLesListes(page);
+  for (const [largeur, texte] of [[2560, 100], [1920, 100], [1600, 100], [1366, 100], [1280, 100], [360, 100], [390, 125], [360, 150]]) {
+    await page.setViewportSize({ width: largeur, height: 900 });
+    await page.evaluate((taille) => { document.documentElement.style.fontSize = `${taille}%`; }, texte);
+    assert.deepEqual(await defautsDesListes(page, '#liste-des-boucliers table'), [], `à ${largeur} px, texte à ${texte} %`);
   }
   assert.deepEqual(erreurs, []);
 });
