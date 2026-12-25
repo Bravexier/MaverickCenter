@@ -5,7 +5,7 @@
 // avec eux (progressionAvecGains) : le service la refuse (test/serveur-api.test.mjs). De même l'armure par emplacement (personnage_armure, migration
 // 0055) devient une seule armure complète (décision R95 : armureDesArmures), chaque autre pièce notée, datée, dans la fiche (lignesDesPiecesRetirees) ;
 // envoyée avec les nouvelles clés de l'armure, elle est refusée par le service (armuresAvecArmure). Enfin les matériaux du bouclier
-// (personnage_bouclier_materiau, migration 0060) deviennent sa matière (décision R96 : matiereDuBouclier), et les accessoires perdent Ceinture, Autre, nom
+// (`bouclier_materiaux`) sont le format de la fiche (décision R481, migration 0197) : le matériau unique d'avant y passe (materiauxDuBouclierDAvant), et les accessoires perdent Ceinture, Autre, nom
 // et effet hors table (décision R97 : accessoiresGardes), chaque perte notée, datée. Les NM du MJ notés sort par sort (personnage_sort.nm_cadeau,
 // migration 0066) deviennent ceux de la fiche (décision R118 : nmDuMjDesSorts). Les dés par famille (personnage_maitrise_arme, migration 0076) et l'arme
 // choisie d'un choix d'acquis (R119) sont notés en une ligne datée, aucun choix posé (décision R153 : maitrisesDAvant) ; avec les choix de maîtrise,
@@ -16,19 +16,19 @@ import { DatabaseSync } from 'node:sqlite';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { baseDImport } from './aide-base-d-import.mjs';
 import {
-  accessoiresGardes, ARMURE_ENTIERE, armureDesArmures, armuresAvecArmure, bouclierAvecMatiere, COLONNES_DE_L_ARMURE, COLONNES_RETIREES, EMPLACEMENTS_D_ARMURE,
-  matiereDuBouclier, nmDuMjAvecCadeaux, nmDuMjDesSorts, PARTIES_DE_FICHE, PARTIES_RETIREES, TABLES_FICHES, TABLES_RETIREES, ficheVide, gainsDeLaProgression,
-  lignesDesPiecesRetirees, progressionAvecGains, retraitsDuBouclier, sansPartiesRetirees, desEnNotation, maitrisesDAvant, maitrisesAvecChoix, ligneDeRetrait,
+  accessoiresGardes, ARMURE_ENTIERE, armureDesArmures, armuresAvecArmure, bouclierAvecMatiere, bouclierSansSesMateriaux, COLONNES_DE_L_ARMURE, COLONNES_RETIREES, EMPLACEMENTS_D_ARMURE,
+  materiauxDuBouclierDAvant, nmDuMjAvecCadeaux, nmDuMjDesSorts, PARTIES_DE_FICHE, PARTIES_RETIREES, TABLES_FICHES, TABLES_RETIREES, ficheVide, gainsDeLaProgression,
+  lignesDesPiecesRetirees, progressionAvecGains, sansPartiesRetirees, desEnNotation, maitrisesDAvant, maitrisesAvecChoix, ligneDeRetrait,
   ordreDesRetraits, PREFIXE_DES_MAITRISES_D_AVANT, armeDAvant, armeDAvant0081, armesDAvant, livresAvecLivresDesSorts, livresDesSorts,
 } from '../src/lib/fiche-format.mjs';
 import { notationDesDes } from '../src/lib/fiche-moteur.mjs';
 
-test('tables retirées : progression (migration 0045), armures (0055), matériaux du bouclier (0060), maîtrises d’armes (0076), ni table des fiches ni partie ; PARTIES_RETIREES en est l’inverse', () => {
+test('tables retirées : progression (migration 0045), armures (0055), maîtrises d’armes (0076), ni table des fiches ni partie ; PARTIES_RETIREES en est l’inverse', () => {
   assert.deepEqual(TABLES_RETIREES, {
-    personnage_progression: 'progression', personnage_armure: 'armures', personnage_bouclier_materiau: 'bouclier_materiaux', personnage_maitrise_arme: 'maitrises_armes',
+    personnage_progression: 'progression', personnage_armure: 'armures', personnage_maitrise_arme: 'maitrises_armes',
   });
   assert.deepEqual(PARTIES_RETIREES, {
-    progression: 'personnage_progression', armures: 'personnage_armure', bouclier_materiaux: 'personnage_bouclier_materiau', maitrises_armes: 'personnage_maitrise_arme',
+    progression: 'personnage_progression', armures: 'personnage_armure', maitrises_armes: 'personnage_maitrise_arme',
   });
   assert.equal(PARTIES_DE_FICHE.maitrise_choix, 'personnage_maitrise_choix', 'R148 : une famille par point à choisir');
   assert.deepEqual(COLONNES_RETIREES.personnage_acquis_choix, ['arme_famille_id'], 'R152');
@@ -150,14 +150,10 @@ test('armuresAvecArmure : une liste `armures` non vide ET une des nouvelles clé
 const INSTANT = '2026-10-17T10:00:00Z';
 const nomsDEssai = { ressource: (id) => ({ fer: 'Fer', bois: 'Bois', cuir: 'Cuir' })[id] ?? null, accessoire: (id) => `Effet ${id}` };
 
-test('matiereDuBouclier (R96) : le matériau du premier rang ; les autres rendus dans l’ordre des rangs, une ligne de retrait chacun', () => {
-  const conversion = matiereDuBouclier([{ rang: 3, materiau_id: 'cuir', quantite: 1 }, { rang: 1, materiau_id: 'fer', quantite: 2 }, { rang: 2, materiau_id: 'bois', quantite: 1 }]);
-  assert.equal(conversion.materiau_id, 'fer');
-  assert.deepEqual(conversion.retires.map((l) => l.materiau_id), ['bois', 'cuir']);
-  assert.deepEqual(retraitsDuBouclier(conversion, nomsDEssai).map((d) => [d.nature, d.nom, d.quantite, d.matiere]), [
-    ['materiau_bouclier', 'Bois', 1, 'Fer'], ['materiau_bouclier', 'Cuir', 1, 'Fer'],
-  ]);
-  for (const vide of [[], null, undefined, [{ rang: 1, materiau_id: '' }]]) assert.deepEqual(matiereDuBouclier(vide), { materiau_id: null, retires: [] });
+test('materiauxDuBouclierDAvant (R481) : le matériau unique d’avant prend toute la classe de la forme, 1 sans forme ; rien sans matériau', () => {
+  assert.deepEqual(materiauxDuBouclierDAvant('fer', 5), [{ rang: 1, materiau_id: 'fer', quantite: 5 }]);
+  for (const sansForme of [null, undefined]) assert.deepEqual(materiauxDuBouclierDAvant('fer', sansForme), [{ rang: 1, materiau_id: 'fer', quantite: 1 }]);
+  for (const vide of [null, undefined, '']) assert.deepEqual(materiauxDuBouclierDAvant(vide, 3), []);
 });
 
 test('accessoiresGardes (R97) : Ceinture, Autre et effet hors table seul écartés ; nom et effet hors table d’un accessoire gardé retirés ; chaque perte décrite', () => {
@@ -180,35 +176,54 @@ test('accessoiresGardes (R97) : Ceinture, Autre et effet hors table seul écart�
   ]);
 });
 
-test('sansPartiesRetirees (R96, R97) : `bouclier_materiaux` donne la matière, les accessoires d’avant sont convertis ; une ligne datée par perte ; avec les nouvelles clés du bouclier, la liste est jetée', () => {
-  const recue = {
-    nom: 'Erwan', notes: 'Mes notes',
-    bouclier_materiaux: [{ rang: 1, materiau_id: 'fer', quantite: 2 }, { rang: 2, materiau_id: 'bois', quantite: 1 }],
-    accessoires: [{ emplacement: 'ceinture', nom: null, accessoire_effet_id: 'e3', valeur: null, texte: null, maudit: 0 }, { emplacement: 'chef', accessoire_effet_id: 'e1', valeur: null, maudit: 0 }],
-  };
-  const f = sansPartiesRetirees(recue, { instant: INSTANT, noms: nomsDEssai });
-  assert.equal(f.bouclier_materiau_id, 'fer');
-  assert.ok(!('bouclier_materiaux' in f));
-  assert.deepEqual(f.accessoires, [{ emplacement: 'chef', accessoire_effet_id: 'e1', valeur: null, maudit: 0 }]);
-  assert.deepEqual(f.notes.split('\n'), [
-    'Mes notes',
-    '[17/10/2026] Retrait (règles modifiées) : le matériau de bouclier « Bois » (×1) n’est plus dans le bouclier : un bouclier n’a plus qu’une forme et une matière (« Fer », son premier matériau). Adaptez la fiche.',
-    '[17/10/2026] Retrait (règles modifiées) : l’accessoire de l’emplacement Ceinture (effet « Effet e3 ») n’est plus porté : la fiche n’a plus d’emplacement Ceinture ni Autre, et un accessoire a toujours un effet de la table des accessoires. Adaptez la fiche.',
-  ]);
-  assert.equal(recue.bouclier_materiaux.length, 2, 'l’objet reçu n’est pas touché');
-  // déjà au nouveau format : le même objet
-  const nouvelle = { nom: 'Fanny', bouclier_materiau_id: 'fer', accessoires: [{ emplacement: 'chef', accessoire_effet_id: 'e1', valeur: null, maudit: 0 }] };
-  assert.equal(sansPartiesRetirees(nouvelle), nouvelle);
-  // avec les nouvelles clés du bouclier, l'ancienne liste est jetée (le service la refuse avant : bouclierAvecMatiere)
-  assert.deepEqual(sansPartiesRetirees({ nom: 'Gaël', bouclier_materiau_id: 'bois', bouclier_materiaux: [{ rang: 1, materiau_id: 'fer', quantite: 1 }] }), { nom: 'Gaël', bouclier_materiau_id: 'bois' });
+test('sansPartiesRetirees (R481, R97) : `bouclier_materiau_id` devient la liste, la classe de la forme de l’envoi, sinon enregistrée, sinon 1 ; une liste `bouclier_materiaux` passe telle quelle', () => {
+  const noms = { ...nomsDEssai, classeDuBouclier: (id) => ({ pavoi: 5, targe: 2 })[id] ?? null };
+  const lignes = (quantite, materiau_id = 'fer') => [{ rang: 1, materiau_id, quantite }];
+  // une page d'avant : la forme de l'envoi
+  const envoi = { nom: 'Erwan', bouclier_classe_id: 'pavoi', bouclier_materiau_id: 'fer' };
+  assert.deepEqual(sansPartiesRetirees(envoi, { noms, forme: 'targe' }), { nom: 'Erwan', bouclier_classe_id: 'pavoi', bouclier_materiaux: lignes(5) });
+  assert.equal(envoi.bouclier_materiau_id, 'fer', 'l’objet reçu n’est pas touché');
+  // un envoi partiel sans la forme : la forme enregistrée ; une forme envoyée vide, ou inconnue : 1
+  assert.deepEqual(sansPartiesRetirees({ bouclier_materiau_id: 'fer' }, { noms, forme: 'targe' }), { bouclier_materiaux: lignes(2) });
+  assert.deepEqual(sansPartiesRetirees({ bouclier_classe_id: null, bouclier_materiau_id: 'fer' }, { noms, forme: 'targe' }).bouclier_materiaux, lignes(1));
+  assert.deepEqual(sansPartiesRetirees({ bouclier_materiau_id: 'fer' }, { noms }).bouclier_materiaux, lignes(1));
+  // aucun matériau : une liste vide
+  assert.deepEqual(sansPartiesRetirees({ bouclier_materiau_id: null }, { noms }), { bouclier_materiaux: [] });
+  // la liste l'emporte quand les deux sont là ; aucune perte d'une composition, y compris à côté d'une autre ancienne clé
+  const liste = [{ rang: 1, materiau_id: 'fer', quantite: 2 }, { rang: 2, materiau_id: 'bois', quantite: 3 }];
+  assert.deepEqual(sansPartiesRetirees({ bouclier_materiaux: liste, bouclier_materiau_id: 'cuir' }, { noms }), { bouclier_materiaux: liste });
+  const nouvelle = { nom: 'Fanny', bouclier_materiaux: liste };
+  assert.equal(sansPartiesRetirees(nouvelle, { noms }), nouvelle, 'déjà au format : le même objet');
+  const avecAccessoire = sansPartiesRetirees({ ...nouvelle, accessoires: [{ emplacement: 'ceinture', nom: null, accessoire_effet_id: 'e3', valeur: null, texte: null, maudit: 0 }] }, { noms });
+  assert.deepEqual([avecAccessoire.bouclier_materiaux, avecAccessoire.accessoires], [liste, []]);
+  assert.equal(ficheVide().bouclier_materiaux.length, 0);
 });
 
-test('bouclierAvecMatiere : une liste `bouclier_materiaux` non vide ET une des nouvelles clés du bouclier', () => {
-  const materiaux = [{ rang: 1, materiau_id: 'fer', quantite: 1 }];
-  assert.equal(bouclierAvecMatiere({ bouclier_materiaux: materiaux, bouclier_materiau_id: null }), true);
-  assert.equal(bouclierAvecMatiere({ bouclier_materiaux: materiaux, bouclier_solidite: 2 }), true);
-  assert.equal(bouclierAvecMatiere({ bouclier_materiaux: materiaux }), false, 'sans nouvelle clé : la conversion');
-  assert.equal(bouclierAvecMatiere({ bouclier_materiaux: [], bouclier_materiau_id: 'fer' }), false, 'une liste vide : un reste');
+test('bouclierSansSesMateriaux (R481) : la page d’avant qui a repris la fiche d’aujourd’hui ne fait pas perdre les matériaux enregistrés', () => {
+  const un = [{ rang: 1, materiau_id: 'fer', quantite: 5 }];
+  // la page envoie toujours la fiche entière ; celle d'avant n'a pas la liste des matériaux
+  const { bouclier_materiaux: _l, ...entiere } = { ...ficheVide('Erwan'), bouclier_classe_id: 'pavoi', bouclier_solidite: null };
+  assert.equal(bouclierSansSesMateriaux(entiere, un), true, 'une fiche entière sans la liste');
+  assert.equal(bouclierSansSesMateriaux({ ...entiere, bouclier_materiau_id: null }, un), true, 'le matériau unique vide');
+  assert.equal(bouclierSansSesMateriaux({ ...entiere, bouclier_materiau_id: 'fer' }, un), true, 'rechoisi : la solidité serait neuve');
+  assert.equal(bouclierSansSesMateriaux({ ...entiere, bouclier_materiaux: [] }, un), false, 'la page d’aujourd’hui peut retirer les matériaux');
+  assert.equal(bouclierSansSesMateriaux(entiere, []), false, 'rien à perdre');
+  // un envoi partiel fait ce qu'il dit
+  for (const partiel of [{ notes: 'x' }, { nom: 'Erwan', bouclier_solidite: 1 }, { bouclier_materiau_id: null }, { bouclier_materiau_id: 'bois' }]) {
+    assert.equal(bouclierSansSesMateriaux(partiel, un), false, JSON.stringify(partiel));
+  }
+});
+
+test('bouclierAvecMatiere : `bouclier_materiau_id` et une liste qui le contredit', () => {
+  const liste = [{ rang: 1, materiau_id: 'fer', quantite: 3 }];
+  assert.equal(bouclierAvecMatiere({ bouclier_materiaux: liste, bouclier_materiau_id: 'fer' }), false, 'la même chose : la liste l’emporte');
+  assert.equal(bouclierAvecMatiere({ bouclier_materiaux: [], bouclier_materiau_id: null }), false, 'les deux vides');
+  assert.equal(bouclierAvecMatiere({ bouclier_materiaux: liste, bouclier_materiau_id: 'bois' }), true);
+  assert.equal(bouclierAvecMatiere({ bouclier_materiaux: liste, bouclier_materiau_id: null }), true);
+  assert.equal(bouclierAvecMatiere({ bouclier_materiaux: [], bouclier_materiau_id: 'fer' }), true);
+  assert.equal(bouclierAvecMatiere({ bouclier_materiaux: [...liste, { rang: 2, materiau_id: 'bois', quantite: 1 }], bouclier_materiau_id: 'fer' }), true);
+  assert.equal(bouclierAvecMatiere({ bouclier_materiaux: liste }), false);
+  assert.equal(bouclierAvecMatiere({ bouclier_materiau_id: 'fer' }), false);
   for (const autre of [null, undefined, 'texte', [1]]) assert.equal(bouclierAvecMatiere(autre), false);
 });
 

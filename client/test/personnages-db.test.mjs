@@ -29,7 +29,7 @@ const TABLES = [
   'utilisateur', 'utilisateur_role', 'personnage', 'personnage_partage', 'personnage_classe', 'personnage_caracteristique', 'personnage_competence',
   'personnage_entrainement', 'personnage_acquis_choix', 'personnage_resistance_choix', 'personnage_metier_bonus', 'personnage_capacite', 'personnage_don_obtenu', 'personnage_sort',
   'personnage_sort_prepare', 'personnage_portrait', 'personnage_livre_sort',
-  'personnage_maitrise_choix', 'personnage_arme', 'personnage_armure_partie', 'personnage_accessoire', 'personnage_objet',
+  'personnage_maitrise_choix', 'personnage_arme', 'personnage_armure_partie', 'personnage_bouclier_materiau', 'personnage_accessoire', 'personnage_objet',
   'personnage_action_usage', 'groupe',
   'groupe_membre',
 ];
@@ -94,7 +94,7 @@ function personnageValide(id, surcharge = {}) {
 
 // Le contenu qui fait foi (le contenu fourni s'il est posé, sinon data/rows : test/aide-base-de-depart.mjs#lignesDuContenu) ne porte aucune fiche
 // (garde-fou 9 du chantier « base de dev = source de vérité »).
-test('les 24 tables des fiches et des groupes existent et le contenu qui fait foi les garde vides (les fiches réelles vivent dans la base du serveur)', () => {
+test('les tables des fiches et des groupes existent et le contenu qui fait foi les garde vides (les fiches réelles vivent dans la base du serveur)', () => {
   for (const t of TABLES) {
     assert.equal(LIGNES_AU_DEPART[t], 0, t);
     const { source, lignes } = lignesDuContenu(t);
@@ -595,20 +595,22 @@ test('posture Symbiose (R100, migration 0061) : sa magie est la magie innée ou 
   db.prepare("DELETE FROM personnage WHERE id = 'symbiose'").run();
 });
 
-test('équipement : bouclier forme et matière (R96), améliorations du bon genre, valeur d’accessoire dans la fourchette, six emplacements (R97)', () => {
+test('équipement : bouclier forme et matériaux (R481), améliorations du bon genre, valeur d’accessoire dans la fourchette, six emplacements (R97)', () => {
   const [m1] = db.prepare('SELECT ressource_id FROM materiau_bouclier ORDER BY ordre LIMIT 1').all().map((r) => r.ressource_id);
+  const { classe } = db.prepare("SELECT classe FROM bouclier_classe WHERE id = 'targe'").get();
   personnageValide('equipement', { bouclier_classe_id: 'targe' });
-  assert.deepEqual(controle('equipement'), [{ regle: 'bouclier_matiere_manquante', detail: 'targe' }], 'une forme sans matière');
-  db.prepare("UPDATE personnage SET bouclier_materiau_id = ?, bouclier_solidite = 0 WHERE id = 'equipement'").run(m1);
+  assert.deepEqual(controle('equipement'), [{ regle: 'bouclier_matiere_manquante', detail: 'targe' }], 'une forme sans matériau');
+  inserer('personnage_bouclier_materiau', { personnage_id: 'equipement', rang: 1, materiau_id: m1, quantite: classe });
+  db.prepare("UPDATE personnage SET bouclier_solidite = 0 WHERE id = 'equipement'").run();
   assert.deepEqual(controle('equipement'), []);
-  // un couple forme + matière que la liste des boucliers n'écrit pas (la base les a tous : db:check)
+  // un couple forme + matériau que la liste des boucliers n'écrit pas (la base les a tous : db:check)
   db.exec('SAVEPOINT bouclier_retire');
   db.prepare("DELETE FROM bouclier WHERE classe_id = 'targe' AND materiau_id = ?").run(m1);
   assert.deepEqual(controle('equipement'), [{ regle: 'bouclier_inconnu', detail: `targe + ${m1}` }]);
   db.exec('ROLLBACK TO bouclier_retire; RELEASE bouclier_retire');
   assert.deepEqual(controle('equipement'), []);
   db.prepare("UPDATE personnage SET bouclier_classe_id = NULL WHERE id = 'equipement'").run();
-  assert.deepEqual(controle('equipement'), [{ regle: 'bouclier_manquant', detail: m1 }], 'une matière sans forme');
+  assert.deepEqual(controle('equipement'), [{ regle: 'bouclier_manquant', detail: m1 }], 'un matériau sans forme');
   const amelioBouclier = db.prepare("SELECT id FROM amelioration_equipement WHERE cible = 'bouclier' LIMIT 1").get().id;
   const amelioArme = db.prepare("SELECT id FROM amelioration_equipement WHERE cible = 'arme' LIMIT 1").get().id;
   db.prepare("UPDATE personnage SET bouclier_classe_id = 'targe', bouclier_amelioration_id = ? WHERE id = 'equipement'").run(amelioBouclier);
@@ -616,7 +618,8 @@ test('équipement : bouclier forme et matière (R96), améliorations du bon genr
   db.prepare("UPDATE personnage SET bouclier_amelioration_id = ? WHERE id = 'equipement'").run(amelioArme);
   assert.deepEqual(controle('equipement'), [{ regle: 'amelioration_cible', detail: `bouclier : ${amelioArme}` }]);
   assert.throws(() => db.prepare("UPDATE personnage SET bouclier_solidite = -1 WHERE id = 'equipement'").run(), /CHECK/);
-  db.prepare("UPDATE personnage SET bouclier_classe_id = NULL, bouclier_materiau_id = NULL, bouclier_amelioration_id = NULL, bouclier_solidite = NULL WHERE id = 'equipement'").run();
+  db.prepare("DELETE FROM personnage_bouclier_materiau WHERE personnage_id = 'equipement'").run();
+  db.prepare("UPDATE personnage SET bouclier_classe_id = NULL, bouclier_amelioration_id = NULL, bouclier_solidite = NULL WHERE id = 'equipement'").run();
   const unEffet = db.prepare('SELECT id FROM accessoire_effet LIMIT 1').get().id;
   for (const emplacement of ['ceinture', 'autre']) {
     assert.throws(() => inserer('personnage_accessoire', { personnage_id: 'equipement', emplacement, accessoire_effet_id: unEffet, maudit: 0 }), /CHECK/, emplacement);

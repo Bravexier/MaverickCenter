@@ -10,7 +10,7 @@
 // pourquoi. Une table que les règles retirent de la section 13 (TABLES_RETIREES de src/lib/fiche-format.mjs) n'est plus recopiée : ses lignes sont
 // converties (CONVERSIONS : personnage_progression, migration 0045, devient la somme des gains de niveau, personnage.gains_sante et gains_chakra,
 // décision R73 ; personnage_armure, migration 0055, devient l'armure de la fiche, la pièce devenue l'armure complète et chaque autre pièce notées
-// dans la fiche, décision R95 ; personnage_bouclier_materiau, migration 0060, devient la matière du bouclier, chaque autre matériau noté, décision R96 ;
+// dans la fiche, décision R95 ; bouclier_materiau_id, migration 0197, devient la liste personnage_bouclier_materiau, décision R481 ;
 // personnage_maitrise_arme, migration 0076, ses dés notés avec l'arme choisie de R119 en une ligne datée, aucun choix posé, décision R153),
 // l'armure d'une fiche d'avant la migration 0080 (une armure et son élément) devient l'armure élémentaire, et une armure « Familier » ou une armure
 // élémentaire d'une magie absente ou trop lourde pour le poids portable est retirée et notée (décision R165 : retirerLesArmuresHorsRegle de
@@ -25,8 +25,8 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  accessoiresGardes, acquisRetires, armeDAvant, armeElementaireRetiree, colonnesDeLaSourceDeMaitrise, armureDesArmures, COLONNES_DE_L_ARMURE, COLONNES_DEPLACEES, COLONNES_RETIREES, entrainementEnLignes, maitrisesDAvant, matiereDuBouclier,
-  retraitsDeLArmure, retraitsDuBouclier, TABLES_FICHES, TABLES_RETIREES,
+  accessoiresGardes, acquisRetires, armeDAvant, armeElementaireRetiree, colonnesDeLaSourceDeMaitrise, armureDesArmures, COLONNES_DE_L_ARMURE, COLONNES_DEPLACEES, COLONNES_RETIREES, entrainementEnLignes, maitrisesDAvant,
+  retraitsDeLArmure, TABLES_FICHES, TABLES_RETIREES,
 } from '../src/lib/fiche-format.mjs';
 import { CLASSES_DE_TABLES, TABLES_DU_JOURNAL, classeDeLaTable } from '../src/lib/tables-de-la-base.mjs';
 import { rejouerLeJournal } from './edition.mjs';
@@ -85,24 +85,6 @@ export const CONVERSIONS = Object.freeze({
       const conversion = armureDesArmures(lignes);
       ecrire.run(...colonnes.map((c) => conversion.colonnes[c]), id);
       notes.push([id, retraitsDeLArmure(conversion, noms)]);
-    }
-    ajouterLesRetraits(db, retraits, notes);
-  },
-  // le bouclier (décision R96) : la matière est le matériau du premier rang (matiereDuBouclier, comme la migration 0060), chaque autre matériau noté
-  personnage_bouclier_materiau: (db, { retraits }) => {
-    const nom = db.prepare('SELECT nom FROM main.ressource WHERE id = ?');
-    const noms = { ressource: (id) => nom.get(id)?.nom ?? null };
-    const parFiche = new Map();
-    for (const l of db.prepare('SELECT * FROM ancienne.personnage_bouclier_materiau').all()) {
-      if (!parFiche.has(l.personnage_id)) parFiche.set(l.personnage_id, []);
-      parFiche.get(l.personnage_id).push({ ...l });
-    }
-    const ecrire = db.prepare('UPDATE main.personnage SET bouclier_materiau_id = ? WHERE id = ?');
-    const notes = [];
-    for (const [id, lignes] of parFiche) {
-      const conversion = matiereDuBouclier(lignes);
-      ecrire.run(conversion.materiau_id, id);
-      notes.push([id, retraitsDuBouclier(conversion, noms)]);
     }
     ajouterLesRetraits(db, retraits, notes);
   },
@@ -281,6 +263,14 @@ function copierLesChoixDeMaitriseDAvant(db) {
  */
 export const COLONNES_CONVERTIES = Object.freeze({
   personnage: Object.freeze({
+    // décision R481 (migration 0197) : le matériau unique devient la ligne de rang 1, avec autant d'unités que la classe de la forme (1 sans forme) ;
+    // la même reprise que la migration et materiauxDuBouclierDAvant
+    bouclier_materiau_id: (db) => {
+      db.exec(`INSERT INTO main.personnage_bouclier_materiau (personnage_id, rang, materiau_id, quantite)
+        SELECT p.id, 1, p.bouclier_materiau_id, coalesce(c.classe, 1)
+        FROM ancienne.personnage p LEFT JOIN main.bouclier_classe c ON c.id = p.bouclier_classe_id
+        WHERE p.bouclier_materiau_id IS NOT NULL`);
+    },
     entrainement: (db) => {
       const ecrire = db.prepare('INSERT INTO main.personnage_entrainement (personnage_id, rang, competence_id, valeur, texte) VALUES (?, ?, NULL, NULL, ?)');
       for (const p of db.prepare('SELECT id, entrainement FROM ancienne.personnage WHERE entrainement IS NOT NULL').all()) {
@@ -419,7 +409,7 @@ function convertirLesTablesRetirees(db, retraits) {
  * (vivante.json : `logique`, `reconstruction`) : sans l'augmenter, un changement de cette logique ne s'appliquerait qu'à la prochaine livraison des règles.
  * Une base d'avant ce réglage (vivante.json sans `reconstruction`) garde l'ancienne règle : refaite quand le fichier des règles change.
  */
-export const VERSION_DE_LA_RECONSTRUCTION = 3;
+export const VERSION_DE_LA_RECONSTRUCTION = 4;
 // (Pas augmentée pour `migration_recue` : la production porte les fiches des joueurs, on ne refait pas la base pour noter une table. Elle se remplit à la prochaine
 // reconstruction naturelle, quand les règles ou le contenu changent ; d'ici là, une table vide veut dire « migrations <= user_version présumées reçues ».)
 

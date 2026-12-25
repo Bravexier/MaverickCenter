@@ -138,11 +138,9 @@ test('pièce d’armure (décision R95) : une pièce que la fiche ne porte plus,
     `[16/10/2026] ${PREFIXE_DE_RETRAIT}la pièce d’armure « Armure Cuir/Peau » (Torse) reste l’armure de la fiche, sans l’amélioration ni l’élément propres à cette pièce : ${fin}`);
 });
 
-test('matériau de bouclier (R96) et accessoire (R97) : la description, puis la fin de la ligne', () => {
-  const m = { nature: 'materiau_bouclier', id: 'ressources/armures#materiau:bois', nom: 'Bois', quantite: 2, matiere: 'Fer' };
-  assert.equal(descriptionDuRetrait(m), 'le matériau de bouclier « Bois » (×2)');
-  assert.equal(ligneDeRetrait(m, '2026-10-17T12:00:00Z'),
-    `[17/10/2026] ${PREFIXE_DE_RETRAIT}le matériau de bouclier « Bois » (×2) n’est plus dans le bouclier : un bouclier n’a plus qu’une forme et une matière (« Fer », son premier matériau). Adaptez la fiche.`);
+test('matériau de bouclier supprimé (R481) et accessoire (R97) : la description, puis la fin de la ligne', () => {
+  const m = { nature: 'materiau', id: 'ressources/armures#materiau:bois', nom: 'Bois', type: 'bouclier' };
+  assert.equal(descriptionDuRetrait(m), 'le matériau « Bois » (bouclier)');
   const a = { nature: 'accessoire', id: 'collier', nom: 'Collier du vent', emplacement: 'Collier', effet: '+5 Santé', texte: 'Brille', ecarte: false };
   assert.equal(descriptionDuRetrait(a), 'l’accessoire « Collier du vent » (Collier, effet « +5 Santé », effet hors table « Brille »)');
   assert.equal(ligneDeRetrait(a, '2026-10-17T12:00:00Z'),
@@ -195,7 +193,7 @@ test('ordreDesRetraits : métier, spécialité, don, don obtenu (R181), sort, pu
     // R424 (M2) : la race, l'ethnie, la classe et la magie d'abord (ce que la fiche choisit en premier), l'armure, le matériau et l'amélioration après l'arme
     'race', 'ethnie', 'classe', 'magie',
     'metier', 'specialite', 'specialisation_magie', 'capacite', 'don_obtenu', 'sort', 'arme', 'arme_elementaire', 'armure', 'materiau', 'amelioration', 'objet', 'piece_armure',
-    'armure_transformee', 'armure_familier', 'armure_magie_absente', 'armure_trop_lourde', 'materiau_bouclier', 'accessoire', 'acquis', 'maitrise_imposee', 'maitrises_armes',
+    'armure_transformee', 'armure_familier', 'armure_magie_absente', 'armure_trop_lourde', 'accessoire', 'acquis', 'maitrise_imposee', 'maitrises_armes',
   ]);
   const elements = [
     { nature: 'sort', id: 's2', nom: 'Zéphyr' }, { nature: 'sort', id: 's1', nom: 'Aura' }, { nature: 'capacite', id: 'k2', nom: 'Don 10' },

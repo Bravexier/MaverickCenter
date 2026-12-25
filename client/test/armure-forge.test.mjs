@@ -1,4 +1,4 @@
-// L'armure et le bouclier forgés des pages /ressources/armures/ et /ressources/bouclier/ (lib/armure-forge.mjs), décisions R75 à R80 et R93, avec des valeurs écrites ici (pas lues dans
+// L'armure et le bouclier forgés des pages /ressources/armures/ et /ressources/bouclier/ (lib/armure-forge.mjs), décisions R75 à R80, R93 et R481, avec des valeurs écrites ici (pas lues dans
 // la base : le site de dev peut les modifier) — les tableaux d'amélioration des onglets « Armures » et « Bouclier », des armures et des matières de la grille.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -71,20 +71,20 @@ test('décision R80 : une armure particulière a le prix écrit de l’armure en
   assert.equal(forgerArmure({ ap: 30, am: 30, solidite: 5, prix: null }, AMELIORATIONS_D_ARMURE, 2).cout.total, null);
 });
 
-test('décision R78 : un bouclier = une forme + une matière ; sa solidité est celle de la matière ; prix et défense ceux du bouclier préfabriqué', () => {
+test('décision R481 : un bouclier d’un seul matériau garde le prix et la défense de la liste, et la solidité de son matériau (les mélanges : bouclier-amalgame.test.mjs)', () => {
   // « Écu Titane » : Prix 810, +28AP +16AM ; Titane (boucliers) : Solidité 4, 200 RO
-  const titane = { nom: 'Titane', solidite: 4, prix_ro: 200 };
-  const f = forgerBouclier({ ap: 28, am: 16, prix: 810 }, titane, AMELIORATIONS_DE_BOUCLIER, 0);
+  const titane = { nom: 'Titane', prix_ro: 200 };
+  const f = forgerBouclier({ ap: 28, am: 16, prix: 810, solidite: 4 }, titane, AMELIORATIONS_DE_BOUCLIER, 0);
   assert.deepEqual([f.ap.total, f.am.total, f.solidite.total, f.cout.ro_total], [28, 16, 4, 810]);
   // « Bouclier Rond Argent » : prix vide dans la source
-  assert.equal(forgerBouclier({ ap: 15, am: null, prix: null }, { nom: 'Argent', solidite: 3, prix_ro: 35 }, AMELIORATIONS_DE_BOUCLIER, 1).cout.ro_total, null);
+  assert.equal(forgerBouclier({ ap: 15, am: null, prix: null, solidite: 3 }, { nom: 'Argent', prix_ro: 35 }, AMELIORATIONS_DE_BOUCLIER, 1).cout.ro_total, null);
 });
 
-test('décision R76 : amélioration de bouclier, crans cumulés (+1 du +1 au +4, +2 au +5), « + matériaux » = 1 matériau de la matière aux +2 et +4, AP du niveau N', () => {
+test('décision R76 : amélioration de bouclier, crans cumulés (+1 du +1 au +4, +2 au +5), « + matériaux » = 1 unité du matériau aux +2 et +4 (R481 (5)), AP du niveau N', () => {
   for (const [n, crans] of [[1, 1], [2, 1], [3, 1], [4, 1], [5, 2]]) assert.equal(ameliorationDeBouclier(AMELIORATIONS_DE_BOUCLIER, n).bonus_cran, crans, `+${n}`);
   assert.deepEqual(ameliorationDeBouclier(AMELIORATIONS_DE_BOUCLIER, 5), { niveau: 5, ro: 1550, materiaux: 2, bonus_ap: 10, bonus_am: 0, bonus_cran: 2 }, 'la ligne TOTAL : 1550');
-  const titane = { nom: 'Titane', solidite: 4, prix_ro: 200 };
-  const f = forgerBouclier({ ap: 28, am: 16, prix: 810 }, titane, AMELIORATIONS_DE_BOUCLIER, 5);
+  const titane = { nom: 'Titane', prix_ro: 200 };
+  const f = forgerBouclier({ ap: 28, am: 16, prix: 810, solidite: 4 }, titane, AMELIORATIONS_DE_BOUCLIER, 5);
   assert.deepEqual([f.ap.total, f.am.total, f.solidite.total], [38, 16, 6]);
   // 810 + 1 550 RO et 2 titanes fournis, ou 2 760 RO en les achetant
   assert.deepEqual([f.cout.ro_materiaux_fournis, f.cout.materiaux, f.cout.ro_total], [2360, 2, 2760]);

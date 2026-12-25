@@ -468,3 +468,31 @@ test('R479, R449 : une image revenue par Ctrl+Z est redéposée ; supprimée de 
   await page.waitForFunction((zone) => document.querySelector(zone).textContent.includes('Suite.'), ZONE);
   assert.equal(await figure.count(), 0);
 });
+
+test('R481 : un bouclier amalgame se compose au doigt sur un téléphone, sans que la page défile de côté ; enregistré puis rouvert, il est le même', async (t) => {
+  const { page, erreurs } = await ficheVierge(t, TELEPHONE);
+  await page.locator(NOM).fill('Porteur d’un amalgame');
+  const bloc = page.locator('#bouclier');
+  await page.locator(`a[href="#${await bloc.evaluate((b) => b.closest('.fiche-panneau').id)}"]`).click();
+  // la dernière forme de la liste (la plus grande classe), puis un autre matériau tant que la fiche en propose un
+  const forme = bloc.locator('select').first();
+  await forme.selectOption({ index: await forme.locator('option').count() - 1 });
+  const materiau = (i) => bloc.locator('.bouclier__materiau select').nth(i);
+  for (let i = 0; await materiau(i).isVisible(); i += 1) await materiau(i).selectOption({ index: i + 1 });
+  const unites = async () => (await bloc.locator('.bouclier__quantite:visible').allInnerTexts()).map(Number);
+  const avant = await unites();
+  assert.ok(avant.length > 1, 'plusieurs matériaux');
+  // une unité de plus du dernier : le principal (le premier) la donne, le compte ne bouge pas
+  await bloc.locator('.bouclier__materiau:visible').last().getByRole('button', { name: /plus$/ }).tap();
+  assert.deepEqual(await unites(), avant.map((n, i) => n + (i === 0 ? -1 : i === avant.length - 1 ? 1 : 0)));
+  // ce qu'un lecteur d'écran entend : les unités de chaque matériau, telles qu'elles viennent de changer
+  assert.deepEqual((await bloc.locator('output.visuellement-cache').innerText()).match(/\d+/g).map(Number), await unites());
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, 'la page déborde de l’écran');
+  const lire = () => bloc.evaluate((b) => [...b.querySelectorAll('select, .bouclier__quantite, .bouclier__tuile strong, output')].map((e) => e.value || e.textContent));
+  const compose = await lire();
+  await enregistrer(page);
+  await page.reload();
+  await page.waitForFunction((champ) => document.querySelector(champ).value !== '', NOM);
+  assert.deepEqual(await lire(), compose);
+  assert.deepEqual(erreurs, []);
+});

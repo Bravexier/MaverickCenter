@@ -1,8 +1,8 @@
 // Pages Armures et Boucliers, /ressources/armures/ et /ressources/bouclier/ (du 2026-10-16 au 2026-10-29, les onglets de la page /ressources/equipement/ ; demandes du propriétaire, 2026-10-15 : « Je
 // souhaite faire la refonte de l'onglet armure, de la même manière que les Armes » ; « Les deux seront dans la page » ; « les autres armures étant
 // composées de deux matériaux il faut donc deux tables des matériaux à sélectionner pour avoir l'armure ainsi créée. Une liste plus classique est
-// disponible également. Il faut aussi le tableau d'amélioration » ; « Il faut aussi inclure ce fonctionnement pour les boucliers » ; « Pour les
-// bouclier c'est forme + matière ») : chargée depuis les tables de la base, jamais depuis les Markdown des pages « Armures » et « Bouclier » (qui ne
+// disponible également. Il faut aussi le tableau d'amélioration » ; « Il faut aussi inclure ce fonctionnement pour les
+// boucliers ») : chargée depuis les tables de la base, jamais depuis les Markdown des pages « Armures » et « Bouclier » (qui ne
 // servent plus qu'à la recherche et aux [[liens]] : lib/corps-armures.mjs) ; leurs règles (le texte avant les tableaux, copié par la migration 0056)
 // sont les panneaux de règles `armures` et `boucliers` (lib/panneaux-regles-db.mjs). Les pages « Armures » et « Bouclier » ne sont plus construites :
 // leurs liens mènent à leur onglet (lib/metiers.mjs#adresseDePage).
@@ -154,6 +154,7 @@ export const poidsDeBouclier = (db) => lignes(db, 'SELECT * FROM bouclier_poids 
  *   particulieres   : les armures particulières (vêtements, cottes de mailles, armure montagne, armures de familiers) ;
  *   fabricationDeLArmure, fabricationDuBouclier : les lignes « Armure Complète » et « Bouclier » du tableau FABRICATION (armure_emplacement) ;
  *   unitesParMateriau : regle_constante 'armure.unites_par_materiau' (6 : R93), les unités de chaque matériau d'une armure ;
+ *   materiauxDifferentsMax : regle_constante 'bouclier.materiaux_differents_max' (3), les matériaux différents d'un bouclier au plus (décision R481) ;
  *   ameliorations   : { armure: [...], bouclier: [...], armure_elementaire: [...] } (amelioration_equipement, par niveau, toutes ses colonnes : pour une
  *                     armure élémentaire, +1 à +5, cout_brut tel qu'écrit, cout_gemmes et cout_gemmes_qualite — « commune », « raffinee », « parfaite » —
  *                     ou cout_pieces_elementaires, effet_brut, bonus_ap, bonus_am, bonus_cran ; décision R165 (2) : coût cumulé, effet de la ligne) ;
@@ -167,7 +168,7 @@ export const poidsDeBouclier = (db) => lignes(db, 'SELECT * FROM bouclier_poids 
  *                     plus les crans de l'amélioration : R165 (3)) } ;
  *   formes          : les classes de boucliers (Bocle … Pavois), par classe ;
  *   matieres        : les matières des boucliers (materiau_bouclier), dans l'ordre de l'onglet : [{ ligne, cle, nom, type, prix }] ;
- *   boucliers       : les boucliers préfabriqués, par forme puis dans l'ordre des matières, chacun avec `poids_id` (la couleur de sa case : R92) ;
+ *   boucliers       : les boucliers d'un seul matériau, par forme puis dans l'ordre des matières, chacun avec `poids_id` (la couleur de sa case : R92) ;
  *   poids           : les poids de boucliers (poidsDeBouclier) ;
  *   ecarts          : les écarts de la source notés dans le corps de la page « Armures » (ecartsDeLaSource) ;
  *   pages           : { armures, boucliers } : { titre, resume, corps_md } ;
@@ -182,6 +183,9 @@ export function chargerArmures(db) {
   });
   // les unités de chaque matériau d'une armure (regle_constante 'armure.unites_par_materiau' : R93, R207 (1))
   const { unites } = entreesDesCalculs(db);
+  // les matériaux différents qu'un bouclier admet, dans la limite de sa classe (décision R481)
+  const differents = db.prepare("SELECT valeur FROM regle_constante WHERE id = 'bouclier.materiaux_differents_max'").get();
+  if (!differents) throw new Error('regle_constante « bouclier.materiaux_differents_max » absente de la base');
   // le type et l'ordre d'un matériau d'armure sont ceux de son matériau et de sa ressource (migration 0151 : materiau_armure.type et .ordre retirées)
   const materiaux = lignes(db, `SELECT m.*, t.type, r.ordre, r.nom, r.prix_brut AS prix_ressource, r.description, t.type AS type_materiau FROM materiau_armure m
     JOIN ressource r ON r.id = m.ressource_id LEFT JOIN materiau t ON t.ressource_id = m.ressource_id ORDER BY r.ordre`).map(materiau)
@@ -234,6 +238,7 @@ export function chargerArmures(db) {
     fabricationDeLArmure,
     fabricationDuBouclier: emplacement(PIECE_DU_BOUCLIER),
     unitesParMateriau: unites,
+    materiauxDifferentsMax: differents.valeur,
     ameliorations: { armure: ameliorations('armure'), bouclier: ameliorations('bouclier'), armure_elementaire: ameliorations('armure_elementaire') },
     totaux: { armure: total('armure'), bouclier: total('bouclier'), armure_elementaire: total('armure_elementaire') },
     elementaires: { poids: [...POIDS_DES_ARMURES], magies: magiesElementaires, armures: armuresElementaires, solidite_base: solidite.valeur },

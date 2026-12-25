@@ -24,7 +24,7 @@
 --     L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 196;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 197;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -4563,8 +4563,8 @@ CREATE TABLE personnage (
   bourse_ro             INTEGER NOT NULL CHECK (bourse_ro >= 0),
   bourse_rf             INTEGER NOT NULL CHECK (bourse_rf >= 0),
   ambidextrie           INTEGER NOT NULL CHECK (ambidextrie IN (0, 1)),   -- case « Ambidextrie » (AU8)
-  bouclier_classe_id    TEXT    REFERENCES bouclier_classe(id),   -- « Nom Bouclier » (AA26) : la forme du bouclier (Bocle, Targe…) ; sa matière, son
-                                                    -- amélioration et sa solidité du moment : bouclier_materiau_id, bouclier_amelioration_id, bouclier_solidite
+  bouclier_classe_id    TEXT    REFERENCES bouclier_classe(id),   -- « Nom Bouclier » (AA26) : la forme du bouclier (Bocle, Targe…) ; ses matériaux sont
+                                                    -- dans personnage_bouclier_materiau ; son amélioration et sa solidité du moment : bouclier_amelioration_id, bouclier_solidite
   -- État en jeu (valeurs courantes ; les maximums se calculent). NULL = non suivi (au maximum).
   sante_actuelle        INTEGER,
   chakra_actuel         INTEGER CHECK (chakra_actuel IS NULL OR chakra_actuel >= 0),
@@ -4597,13 +4597,10 @@ CREATE TABLE personnage (
   armure_amelioration_id TEXT   REFERENCES amelioration_equipement(id),
   armure_elementaire_id TEXT    REFERENCES armure_elementaire(id),
   armure_amelioration_elementaire_id TEXT REFERENCES amelioration_equipement(id),
-  -- Bouclier porté (décision R96, migration 0060 : « Forme + matière », comme la page Boucliers /ressources/bouclier/ et la décision R78) : la
-  -- forme (bouclier_classe_id, plus haut) et la matière donnent le bouclier de la liste (table bouclier, UNIQUE (classe_id, materiau_id)) : son AP,
-  -- son AM, son poids (R92) ; sa solidité est celle de la matière ; son amélioration +1 à +5 (cible 'bouclier', R76 : AP et crans de solidité) ;
-  -- `bouclier_solidite` : sa solidité du moment, de 0 (cassé) au maximum (la matière et les crans de l'amélioration, calculé par la page, pas ici),
-  -- NULL = à son maximum. Plus de mélange de matériaux (personnage_bouclier_materiau, retirée par 0060 : la base vivante garde le premier matériau
-  -- et note les autres, serveur/base-vivante.mjs, CONVERSIONS).
-  bouclier_materiau_id  TEXT    REFERENCES materiau_bouclier(ressource_id),
+  -- Bouclier porté (décision R481, comme la page Boucliers /ressources/bouclier/) : la forme (bouclier_classe_id, plus haut) et ses matériaux
+  -- (personnage_bouclier_materiau) donnent son AP, son AM, son prix, sa solidité et son poids (lib/armure-forge.mjs#forgerBouclier) ; son amélioration
+  -- +1 à +5 (cible 'bouclier' : AP et crans de solidité) ; `bouclier_solidite` : sa solidité du moment, de 0 (cassé) au maximum (celui des matériaux et
+  -- les crans de l'amélioration, calculé par la page, pas ici), NULL = à son maximum.
   bouclier_amelioration_id TEXT REFERENCES amelioration_equipement(id),
   bouclier_solidite     INTEGER CHECK (bouclier_solidite IS NULL OR bouclier_solidite >= 0),
   -- Magie de la posture Symbiose (décision R100, migration 0061 : « Quand vous avez 2 magies, 1 de ces magies doit être désactivée temporairement ») :
@@ -4983,6 +4980,19 @@ CREATE TABLE personnage_armure_partie (
   PRIMARY KEY (personnage_id, emplacement_id)
 ) STRICT, WITHOUT ROWID;
 
+-- Matériaux du bouclier porté (décision R481) : la forme (personnage.bouclier_classe_id) prend autant d'unités que sa classe, d'un à trois matériaux
+-- différents (regle_constante 'bouclier.materiaux_differents_max'), dans la limite de sa classe. Une ligne par matériau, `quantite` = son nombre
+-- d'unités, `rang` = sa place dans la composition (1 = le matériau principal). Un seul matériau : le bouclier de la liste (table bouclier). La base ne
+-- refuse pas une composition anormale : v_personnage_controle la signale.
+CREATE TABLE personnage_bouclier_materiau (
+  personnage_id TEXT    NOT NULL REFERENCES personnage(id) ON DELETE CASCADE,
+  rang          INTEGER NOT NULL CHECK (rang BETWEEN 1 AND 5),
+  materiau_id   TEXT    NOT NULL REFERENCES materiau_bouclier(ressource_id),
+  quantite      INTEGER NOT NULL CHECK (quantite >= 1),
+  PRIMARY KEY (personnage_id, rang),
+  UNIQUE (personnage_id, materiau_id)
+) STRICT, WITHOUT ROWID;
+
 -- « ACCESSOIRES » (AA28:AY37) : Chef, Collier, Bracelet 1 et 2, Bague 1 et 2 (décision R97, migration 0060 : plus de Ceinture ni d'Autre, ni de nom
 -- donné à l'objet, ni d'effet hors table). Chacun porte un effet de la table des accessoires (propriété en AD29…, effet en AA30…), sa valeur tirée
 -- quand l'effet est une fourchette (une « Compétence X »), et la case « Malédiction » (AD31…).
@@ -5285,7 +5295,7 @@ CREATE VIEW v_personnage_visible AS
   FROM personnage_partage s;
 
 -- Contrôle d'une fiche : une ligne par règle enfreinte (vide = fiche conforme pour ces règles). `regle` est une clé stable ; `detail` dit quoi.
--- Seules des règles écrites dans la base sont vérifiées (matrices de la fiche, onglets, guide, décisions R2, R3, R8, R11, R15, R16, R20, R23, R24, R25, R26, R33, R45, R73, R95, R96,
+-- Seules des règles écrites dans la base sont vérifiées (matrices de la fiche, onglets, guide, décisions R2, R3, R8, R11, R15, R16, R20, R23, R24, R25, R26, R33, R45, R73, R95, R96, R481,
 -- R100, R104, R118, les maîtrises d'armes de R148 à R151, R154, l'armure de R165, les armes élémentaires de R167, les dons « Variable » de R181, le plafond
 -- de NPM de R188, la santé du Potentiel Illimité de R225 et les spécialisations magiques de R236) ; ce qui demande le moteur (bonus de classe, d'équipement, nombre de sorts, poids d'armure portable de R165) n'est pas ici. Toute fiche est
 -- contrôlée, même inachevée : il n'y a plus de statut (demande du propriétaire, migration 0038) ; une ligne signale, elle n'empêche pas d'enregistrer.
@@ -5541,20 +5551,38 @@ CREATE VIEW v_personnage_controle AS
          LEFT JOIN personnage_livre_sort l ON l.personnage_id = ps.personnage_id AND l.sort_id = ps.sort_id
          WHERE ps.personnage_id = n.personnage_id) > v.niveaux_maitrise_cumul + d.nm + p.nm_mj
   UNION ALL
-  -- Bouclier (décision R96) : une forme et une matière ; la matière, l'amélioration ou la solidité n'existent qu'avec la forme, et la forme attend sa matière
-  SELECT p.id, 'bouclier_manquant', COALESCE(p.bouclier_materiau_id, p.bouclier_amelioration_id, CAST(p.bouclier_solidite AS TEXT))
+  -- Bouclier (décision R481) : des matériaux, une amélioration ou une solidité n'existent qu'avec la forme, et la forme attend au moins un matériau
+  SELECT p.id, 'bouclier_manquant', COALESCE((SELECT m.materiau_id FROM personnage_bouclier_materiau m WHERE m.personnage_id = p.id ORDER BY m.rang LIMIT 1),
+                                             p.bouclier_amelioration_id, CAST(p.bouclier_solidite AS TEXT))
   FROM personnage p
-  WHERE p.bouclier_classe_id IS NULL AND COALESCE(p.bouclier_materiau_id, p.bouclier_amelioration_id, CAST(p.bouclier_solidite AS TEXT)) IS NOT NULL
+  WHERE p.bouclier_classe_id IS NULL AND (p.bouclier_amelioration_id IS NOT NULL OR p.bouclier_solidite IS NOT NULL
+    OR EXISTS (SELECT 1 FROM personnage_bouclier_materiau m WHERE m.personnage_id = p.id))
   UNION ALL
   SELECT p.id, 'bouclier_matiere_manquante', p.bouclier_classe_id
   FROM personnage p
-  WHERE p.bouclier_classe_id IS NOT NULL AND p.bouclier_materiau_id IS NULL
+  WHERE p.bouclier_classe_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM personnage_bouclier_materiau m WHERE m.personnage_id = p.id)
   UNION ALL
-  -- la forme et la matière désignent un bouclier de la liste (table bouclier) : un couple que l'onglet Boucliers n'écrit pas est signalé
-  SELECT p.id, 'bouclier_inconnu', p.bouclier_classe_id || ' + ' || p.bouclier_materiau_id
+  -- chaque matériau, avec la forme, désigne un bouclier de la liste (table bouclier) : un couple que l'onglet Boucliers n'écrit pas est signalé
+  SELECT p.id, 'bouclier_inconnu', p.bouclier_classe_id || ' + ' || m.materiau_id
   FROM personnage p
-  WHERE p.bouclier_classe_id IS NOT NULL AND p.bouclier_materiau_id IS NOT NULL
-    AND NOT EXISTS (SELECT 1 FROM bouclier b WHERE b.classe_id = p.bouclier_classe_id AND b.materiau_id = p.bouclier_materiau_id)
+  JOIN personnage_bouclier_materiau m ON m.personnage_id = p.id
+  WHERE p.bouclier_classe_id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM bouclier b WHERE b.classe_id = p.bouclier_classe_id AND b.materiau_id = m.materiau_id)
+  UNION ALL
+  -- autant d'unités que la classe de la forme
+  SELECT p.id, 'bouclier_quantites', SUM(m.quantite) || ' / ' || c.classe
+  FROM personnage p
+  JOIN bouclier_classe c ON c.id = p.bouclier_classe_id
+  JOIN personnage_bouclier_materiau m ON m.personnage_id = p.id
+  GROUP BY p.id, c.classe
+  HAVING SUM(m.quantite) <> c.classe
+  UNION ALL
+  -- pas plus de matériaux différents que la constante (une ligne par matériau)
+  SELECT m.personnage_id, 'bouclier_trop_de_materiaux', COUNT(*) || ' / ' || k.valeur
+  FROM personnage_bouclier_materiau m
+  JOIN regle_constante k ON k.id = 'bouclier.materiaux_differents_max'
+  GROUP BY m.personnage_id, k.valeur
+  HAVING COUNT(*) > k.valeur
   UNION ALL
   -- Posture Symbiose (décision R100) : sa magie est la magie innée ou la magie acquise du personnage, pas le Potentiel Illimité (question Q15)
   SELECT p.id, 'symbiose_magie', p.symbiose_magie_id

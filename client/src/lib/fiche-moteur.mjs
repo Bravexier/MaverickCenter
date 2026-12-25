@@ -3359,11 +3359,12 @@ export function retraitsDeLArmureHorsListe(regles, fiche, { portable = null } = 
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------------------
-// Bouclier porté (décision R96, migration 0060 : « Forme + matière », comme la page Boucliers (/ressources/bouclier/)) : sa forme
-// (fiche.bouclier_classe_id) et sa matière (fiche.bouclier_materiau_id) donnent le bouclier de la liste (regles.boucliers_formes_matieres : AP, AM,
-// poids, décision R92) ; sa solidité est celle de la matière (R78), plus les crans de son amélioration (R76 : « crans cumulés ») ; son amélioration
-// +N ajoute l'AP (et l'AM) écrit au niveau choisi (R76). Le calcul de lib/armure-forge.mjs#forgerBouclier, que ce module ne peut pas importer
-// (src/scripts/armures.mjs l'importe ; test/fiche-bouclier-defense.test.mjs compare les deux sur toute la base). « Le Bouclier permet d'avoir des AP et AM en
+// Bouclier porté (décision R481, migration 0197) : sa forme (fiche.bouclier_classe_id) et ses matériaux (fiche.bouclier_materiaux : [{ rang, materiau_id,
+// quantite }], autant d'unités que la classe de la forme, d'un à trois matériaux différents ; le premier, le principal, complète les autres). AP et AM : la
+// somme de ceux de chaque unité ; solidité : leur moyenne arrondie à l'inférieur, plus les crans de l'amélioration (R76 : « crans cumulés ») ; poids : le plus
+// lourd des boucliers de la même forme faits d'un seul de ces matériaux (regles.boucliers_formes_matieres, R92) ; l'amélioration +N ajoute l'AP (et l'AM)
+// écrit au niveau choisi (R76). Le calcul de lib/armure-forge.mjs (composerBouclier, bouclierDesMateriaux, forgerBouclier), que ce module ne peut pas importer
+// (src/scripts/armures.mjs l'importe ; test/bouclier-amalgame.test.mjs compare les deux). « Le Bouclier permet d'avoir des AP et AM en
 // plus de votre armure mais pour qu'ils soient comptés, ça implique une “Parade partielle” » (guide « Fiche de personnage : Armure/Défense/Bouclier ») :
 // ils ne s'ajoutent qu'aux dégâts reçus en parade partielle (degatsRecus) ; cassé (solidité 0), plus du tout (décision R108 : « Bouclier à 0 : ses AP/AM
 // cessent-ils de compter, comme une arme cassée ? Oui »). « Il est nécessaire d'avoir le score de Force ou plus pour le porter » (règles de l'onglet) :
@@ -3378,20 +3379,62 @@ function ameliorationDuBouclier(regles, id) {
   return { niveau: choisie.niveau, bonus_ap: entier(choisie.bonus_ap), bonus_am: entier(choisie.bonus_am), bonus_cran: faites.reduce((s, a) => s + entier(a.bonus_cran), 0) };
 }
 
+/** Combien de matériaux différents admet un bouclier de cette forme (R481 (1)) : la constante 'bouclier.materiaux_differents_max', dans la limite de sa classe. */
+export const materiauxDuBouclierPossibles = (regles, forme) => Math.max(1, Math.min(entier(forme?.classe), constante(regles, 'bouclier.materiaux_differents_max')));
+
+/** La composition du bouclier de la fiche, dans l'ordre de ses rangs : [{ materiau_id, quantite }]. */
+const compositionDuBouclier = (fiche) => (Array.isArray(fiche?.bouclier_materiaux) ? fiche.bouclier_materiaux : []).filter((l) => l?.materiau_id)
+  .sort((a, b) => entier(a.rang) - entier(b.rang)).map((l) => ({ materiau_id: l.materiau_id, quantite: Math.max(1, Math.round(entier(l.quantite))) }));
+
 /**
- * Le bouclier de la fiche (décision R96) : null sans forme ; sinon { forme, matiere, bouclier (la ligne de la liste, null sans matière), nom,
- * amelioration, ap, am, solidite: { max, actuelle, cassee, detail: [{ nom, valeur }] } | null (sans matière), poids ({ id, nom, force_min, classe :
- * la classe de sa couleur } | null), force (la Force du personnage), forceManquante }.
+ * La composition d'un bouclier après un geste, toujours remise à sa classe : lib/armure-forge.mjs#composerBouclier (les mêmes gestes ; `ligne` : la place
+ * dans la liste, 0 pour le principal) : { type: 'materiau', ligne, materiau_id }, { type: 'ajouter', materiau_id }, { type: 'quantite', ligne, delta },
+ * { type: 'retirer', ligne } ; null : aucun (une autre forme).
+ */
+function composerLeBouclier(composition, classe, possibles, geste = null) {
+  let lignes = composition.map((l) => ({ ...l }));
+  const { type, ligne: i } = geste ?? {};
+  if (type === 'materiau' && !geste.materiau_id) lignes = i === 0 ? [] : lignes.filter((_, j) => j !== i);
+  else if (type === 'materiau' && lignes[i]) lignes[i].materiau_id = geste.materiau_id;
+  else if (type === 'materiau' || (type === 'ajouter' && lignes.length < possibles)) lignes.push({ materiau_id: geste.materiau_id, quantite: 1 });
+  else if (type === 'quantite' && i > 0 && lignes[i]) lignes[i].quantite += Math.min(geste.delta, lignes[0].quantite - 1);
+  else if (type === 'retirer') lignes = lignes.filter((_, j) => j !== i);
+  lignes = lignes.filter((l, j) => l.materiau_id && lignes.findIndex((x) => x.materiau_id === l.materiau_id) === j).slice(0, possibles);
+  let reste = classe;
+  for (let j = 1; j < lignes.length; j += 1) {
+    lignes[j].quantite = Math.max(1, Math.min(lignes[j].quantite, reste - (lignes.length - j)));
+    reste -= lignes[j].quantite;
+  }
+  if (lignes.length) lignes[0].quantite = reste;
+  return lignes;
+}
+
+/** Les matériaux d'un bouclier (bouclierDe), écrits comme le propriétaire les compte : « 2 Fer, 1 Mythril, 2 Bois ». */
+export const ecritureDesMateriauxDuBouclier = (materiaux) => materiaux.map((m) => `${m.quantite} ${m.nom}`).join(', ');
+
+/**
+ * Le bouclier de la fiche (décision R481) : null sans forme ; sinon { forme, materiaux: [{ id, nom, quantite, ap, am, solidite }] (dans l'ordre), complet
+ * (autant d'unités que la classe, pas plus de matériaux différents qu'elle n'en admet, tous connus de la liste : sinon rien ne se calcule), manque (les unités
+ * qui manquent ; négatif, en trop), amalgame (plusieurs matériaux), nom (celui de la liste pour un seul matériau, « Pavois amalgame » pour plusieurs, la forme seule sans matériau), amelioration, ap, am, solidite:
+ * { max, actuelle, cassee, detail: [{ nom, valeur }] } | null (incomplet), poids ({ id, nom, force_min, classe : la classe de sa couleur } | null), force (la
+ * Force du personnage), forceManquante, interdit (bouclierSansClasse) }.
  */
 export function bouclierDe(regles, fiche) {
   const forme = trouver(regles.boucliers ?? [], fiche?.bouclier_classe_id);
   if (!forme) return null;
-  const matiere = trouver(regles.materiaux_bouclier ?? [], fiche.bouclier_materiau_id);
-  const bouclier = matiere ? (regles.boucliers_formes_matieres ?? []).find((b) => b.classe_id === forme.id && b.materiau_id === matiere.id) ?? null : null;
+  const lignes = compositionDuBouclier(fiche).map(({ materiau_id, quantite }) => ({
+    quantite, materiau: trouver(regles.materiaux_bouclier ?? [], materiau_id),
+    seul: (regles.boucliers_formes_matieres ?? []).find((b) => b.classe_id === forme.id && b.materiau_id === materiau_id) ?? null,
+  }));
+  const manque = forme.classe - lignes.reduce((s, l) => s + l.quantite, 0);
+  const complet = lignes.length > 0 && manque === 0 && lignes.length <= materiauxDuBouclierPossibles(regles, forme) && lignes.every((l) => l.materiau && l.seul);
+  const somme = (cle) => lignes.reduce((s, l) => s + l.quantite * entier(l.materiau?.[cle]), 0);
   const amelioration = ameliorationDuBouclier(regles, fiche.bouclier_amelioration_id);
+  const materiaux = lignes.map(({ quantite, materiau: m }) => ({ id: m?.id ?? null, nom: m?.nom ?? '?', quantite, ap: entier(m?.ap), am: entier(m?.am), solidite: entier(m?.solidite) }));
+  const amalgame = lignes.length > 1;
   let solidite = null;
-  if (matiere) {
-    const detail = [{ nom: `Matière : ${matiere.nom}`, valeur: entier(matiere.solidite) }];
+  if (complet) {
+    const detail = [{ nom: amalgame ? `Moyenne des matériaux (${ecritureDesMateriauxDuBouclier(materiaux)})` : `Matériau : ${materiaux[0].nom}`, valeur: Math.floor(somme('solidite') / forme.classe) }];
     if (amelioration?.bonus_cran) detail.push({ nom: `Amélioration niveau ${amelioration.niveau}`, valeur: amelioration.bonus_cran });
     const max = Math.max(0, detail.reduce((t, d) => t + d.valeur, 0));
     const v = fiche.bouclier_solidite;
@@ -3399,12 +3442,13 @@ export function bouclierDe(regles, fiche) {
     const actuelle = enregistree === null ? max : Math.min(max, Math.max(0, enregistree));
     solidite = { max, actuelle, cassee: actuelle === 0, detail };
   }
-  const poids = trouver(regles.poids_bouclier ?? [], bouclier?.poids_id);
+  const lesPoids = complet ? lignes.map((l) => trouver(regles.poids_bouclier ?? [], l.seul.poids_id)) : [];
+  const poids = lesPoids.length && lesPoids.every(Boolean) ? lesPoids.reduce((lourd, p) => (p.force_min > lourd.force_min ? p : lourd)) : null;
   const force = caracteristiquesDe(regles, fiche).find((c) => c.id === 'force');
   return {
-    forme, matiere, bouclier, nom: bouclier?.nom ?? forme.nom, amelioration,
-    ap: bouclier ? entier(bouclier.ap) + (amelioration?.bonus_ap ?? 0) : 0,
-    am: bouclier ? entier(bouclier.am) + (amelioration?.bonus_am ?? 0) : 0,
+    forme, materiaux, complet, manque, amalgame, nom: amalgame ? `${forme.nom} amalgame` : lignes[0]?.seul?.nom ?? forme.nom, amelioration,
+    ap: complet ? somme('ap') + (amelioration?.bonus_ap ?? 0) : 0,
+    am: complet ? somme('am') + (amelioration?.bonus_am ?? 0) : 0,
     solidite, poids, force: force?.valeur ?? null,
     forceManquante: Boolean(poids && force && force.base !== null && force.valeur < poids.force_min),
     interdit: bouclierSansClasse(regles, fiche),
@@ -3471,13 +3515,13 @@ export function effetsDeBouclierDesDons(regles, fiche) {
 }
 
 /**
- * Le bouclier tel que les dons le font jouer (décisions R255, R267) : null sans bouclier de la liste (forme et matière) ; sinon { bouclier (bouclierDe), cassee,
+ * Le bouclier tel que les dons le font jouer (décisions R255, R267) : null sans bouclier complet (sa forme et ses matériaux) ; sinon { bouclier (bouclierDe), cassee,
  * poids (le nombre, POIDS_DU_BOUCLIER), mur: [{ nom, ap, am }] (les dons « defense » : « Les boucliers donnent +2AP et AM »), ap, am (AP et AM du bouclier,
  * les +2 de Mur compris : « le bouclier gagne +2 AP et +2 AM »), effets }. Cassé (solidité 0), ses AP et AM ne comptent plus (R108) : `ap` et `am` à 0.
  */
 export function bouclierDesDons(regles, fiche) {
   const b = bouclierDe(regles, fiche);
-  if (!b?.bouclier) return null;
+  if (!b?.complet) return null;
   const effets = effetsDeBouclierDesDons(regles, fiche);
   const mur = effets.filter((e) => e.cle === 'defense').map((e) => ({ nom: e.nom, ap: e.ap, am: e.am }));
   const cassee = Boolean(b.solidite?.cassee);
@@ -3487,28 +3531,37 @@ export function bouclierDesDons(regles, fiche) {
   };
 }
 
-/** Ce qui s'enregistre comme solidité du moment du bouclier (personnage.bouclier_solidite) : null à son maximum (ou au-delà), sans valeur ou sans matière. */
+/**
+ * Ce qui s'enregistre comme solidité du moment du bouclier (personnage.bouclier_solidite) : null à son maximum (ou au-delà), sans valeur ou sans matériaux.
+ * Une composition fausse (R481 : signalée, jamais réparée en silence) n'a pas de maximum connu : sa solidité reste telle quelle.
+ */
 export function soliditeDuBouclierAEcrire(regles, fiche, valeur) {
-  const max = bouclierDe(regles, fiche)?.solidite?.max ?? null;
-  if (max === null || valeur === null || valeur === undefined || String(valeur).trim() === '' || !Number.isFinite(Number(valeur))) return null;
+  const b = bouclierDe(regles, fiche);
+  if (!b?.materiaux.length || valeur === null || valeur === undefined || String(valeur).trim() === '' || !Number.isFinite(Number(valeur))) return null;
   const crans = Math.max(0, Math.round(Number(valeur)));
-  return crans >= max ? null : crans;
+  return b.solidite && crans >= b.solidite.max ? null : crans;
 }
 
 /**
- * Les colonnes du bouclier de la fiche après le choix de `champ` (bouclier_classe_id, bouclier_materiau_id, bouclier_amelioration_id) à `valeur` :
- * { bouclier_classe_id, bouclier_materiau_id, bouclier_amelioration_id, bouclier_solidite }. Une autre forme ou une autre matière : un bouclier neuf (à
- * son maximum, comme une autre arme : R74) ; sans forme, rien ; une autre amélioration borne la solidité au nouveau maximum.
+ * Le bouclier de la fiche après le choix de `champ` : { bouclier_classe_id, bouclier_materiaux, bouclier_amelioration_id, bouclier_solidite }. `champ` :
+ * bouclier_classe_id ou bouclier_amelioration_id (à `valeur`, un identifiant ou null), ou bouclier_materiaux (`valeur` : un geste de composerLeBouclier). La
+ * composition reste à la classe de la forme. Une autre forme ou d'autres matériaux : un bouclier neuf (à son maximum, comme une autre arme : R74) ; sans
+ * forme, rien ; une autre amélioration borne la solidité au nouveau maximum.
  */
 export function bouclierApresChoix(regles, fiche, champ, valeur) {
   const v = valeur === '' || valeur === undefined ? null : valeur;
+  const avant = compositionDuBouclier(fiche);
   const apres = {
-    bouclier_classe_id: fiche.bouclier_classe_id ?? null, bouclier_materiau_id: fiche.bouclier_materiau_id ?? null,
+    bouclier_classe_id: fiche.bouclier_classe_id ?? null, bouclier_materiaux: [],
     bouclier_amelioration_id: fiche.bouclier_amelioration_id ?? null, bouclier_solidite: fiche.bouclier_solidite ?? null,
-    [champ]: v,
   };
-  if ((champ === 'bouclier_classe_id' || champ === 'bouclier_materiau_id') && v !== (fiche[champ] ?? null)) apres.bouclier_solidite = null;
-  if (!apres.bouclier_classe_id) Object.assign(apres, { bouclier_materiau_id: null, bouclier_amelioration_id: null, bouclier_solidite: null });
+  if (champ !== 'bouclier_materiaux') apres[champ] = v;
+  const forme = trouver(regles.boucliers ?? [], apres.bouclier_classe_id);
+  if (!forme) return { bouclier_classe_id: null, bouclier_materiaux: [], bouclier_amelioration_id: null, bouclier_solidite: null };
+  const composition = champ === 'bouclier_amelioration_id' ? avant
+    : composerLeBouclier(avant, forme.classe, materiauxDuBouclierPossibles(regles, forme), champ === 'bouclier_materiaux' ? v : null);
+  apres.bouclier_materiaux = composition.map((l, i) => ({ rang: i + 1, ...l }));
+  if (apres.bouclier_classe_id !== (fiche.bouclier_classe_id ?? null) || JSON.stringify(composition) !== JSON.stringify(avant)) apres.bouclier_solidite = null;
   apres.bouclier_solidite = soliditeDuBouclierAEcrire(regles, { ...fiche, ...apres }, apres.bouclier_solidite);
   return apres;
 }
@@ -3698,7 +3751,7 @@ export function defenseDe(regles, fiche, attributs = attributsDe(regles, fiche),
     element: portee?.element ?? null,
     partie: touchee ? { ...touchee, cassee: Boolean(etat?.cassee) } : null,
     cassees: (parPartie ?? []).filter((p) => p.cassee).map((p) => ({ id: p.id, nom: p.nom })),
-    bouclier: b?.bouclier ? { nom: b.nom, ap: b.ap, am: b.am, cassee: Boolean(b.solidite?.cassee), mur: Boolean(mur) } : null,
+    bouclier: b?.complet ? { nom: b.nom, ap: b.ap, am: b.am, cassee: Boolean(b.solidite?.cassee), mur: Boolean(mur) } : null,
   };
 }
 

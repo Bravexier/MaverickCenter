@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { trouverRacine } from '../src/lib/donnees.mjs';
+import { remettreLeBouclierDAvant0197 } from './aide-migration-rejouee.mjs';
 
 const SCHEMA = readFileSync(join(trouverRacine(), 'data', 'schema.sql'), 'utf8');
 const MIGRATION = readFileSync(join(trouverRacine(), 'data', 'migrations', '0167-maitrise-arme-un-fait-un-endroit.sql'), 'utf8');
@@ -31,6 +32,7 @@ const sauf = (liste, ...retirees) => liste.filter((f) => !retirees.includes(f));
 function baseAvant() {
   const db = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
   db.exec(SCHEMA);
+  remettreLeBouclierDAvant0197(db);
   for (const v of ['v_personnage_controle', 'v_personnage_maitrise_arme', 'v_personnage_maitrise_part', 'v_personnage_maitrise_choix', 'v_maitrise_arme_part_famille']) db.exec(`DROP VIEW ${v}`);
   for (const t of ['maitrise_arme_part_liste', 'personnage_maitrise_choix', 'maitrise_arme_part']) db.exec(`DROP TABLE ${t}`);
   db.exec(`

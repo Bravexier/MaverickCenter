@@ -1,7 +1,7 @@
 ---
 name: zone-fiche-armure
-description: "Fiche /fiche/ : armure portée, de base ou élémentaire (R95, R165), liste unique et poids portable, solidité par partie (R77), armure cassée (R157, R158), retraits, bouclier (R96, R92), défense AP/AM, dégâts reçus et leur application aux jauges (R98, R108, R155, R171). À charger avant de lire, modifier ou relire ces calculs ou leurs tests."
-paths: ["client/test/fiche-armure*.test.mjs", "client/test/fiche-bouclier-defense.test.mjs", "client/test/boxeur-bouclier.test.mjs", "client/src/lib/bouclier-texte.mjs", "client/test/fiche-degats-recus.test.mjs"]
+description: "Fiche /fiche/ : armure portée, de base ou élémentaire (R95, R165), liste unique et poids portable, solidité par partie (R77), armure cassée (R157, R158), retraits, bouclier à un ou plusieurs matériaux (R481, R92), défense AP/AM, dégâts reçus et leur application aux jauges (R98, R108, R155, R171). À charger avant de lire, modifier ou relire ces calculs ou leurs tests."
+paths: ["client/test/fiche-armure*.test.mjs", "client/test/fiche-bouclier-defense.test.mjs", "client/test/boxeur-bouclier.test.mjs", "client/test/bouclier-amalgame.test.mjs", "client/src/lib/bouclier-texte.mjs", "client/test/fiche-degats-recus.test.mjs"]
 user-invocable: false
 ---
 # Fiche : armure, bouclier, défense
@@ -19,7 +19,8 @@ Noyau : skill `zone-fiche`. Résistances de l'armure élémentaire : skill `zone
 
 ## Bouclier
 - Sans ligne de bouclier dans aucune classe prise ni don qui en donne, `bouclierSansClasse` le signale sans rien retirer ; le Porte-étendard est excepté par son id (R469 (2)).
-- Bouclier forme + matière (R96 : `bouclierDe`, `bouclierApresChoix`, calcul de `lib/armure-forge.mjs#forgerBouclier` recopié).
+- Une forme et un à trois matériaux (R481 ; liste `bouclier_materiaux`), règles et calculs recopiés de `lib/armure-forge.mjs` (skill `zone-armures`). `bouclierDe` rend `complet`, `manque`, `amalgame` ; `bouclierApresChoix` (champ `bouclier_materiaux`) recompose, et une autre forme ou d'autres matériaux font un bouclier neuf (solidité au maximum).
+- Compte d'unités faux ou trop de matériaux (fichier importé) : le bouclier ne vaut rien, la fiche le dit, rien n'est réparé en silence. En lecture seule : ni bouton ni ligne vide.
 - Exception voulue à R96 (R255 (1)) : trois dons du Boxeur, lus dans leur texte entier (`lib/bouclier-texte.mjs`, jamais par le nom), emploient l'AP et l'AM du bouclier hors parade. « Mur » (+2 AP et +2 AM au bouclier, R255 (4)) : toute l'AP et l'AM du bouclier, ces +2 compris, s'ajoutent à la défense à chaque attaque (R267 (1)) ; `defenseDe` les compte une fois, `degatsRecus` ne les rajoute pas en parade partielle. Bouclier d'attaque et Bouragé : skill `zone-fiche-equipement`.
 - Un bouclier cassé n'ajoute rien à Mur, à Bouragé ni à Bouclier d'attaque (R269, R108).
 - Poids (R92) : `regles.json` donne `classe` de chaque poids (`poids_bouclier[].classe`, `couleur-poids-<id>`, ni couleur ni texte), posée avec `teinte-palette` sur la tuile du poids (`poserTeinte(tuilePoids.li, teinteDe(b.poids))`).
@@ -36,4 +37,4 @@ La défense et les dégâts reçus sont dans la 2ᵉ ligne des attributs (bandea
 - Médusain coché d'office (R171 : « Automatique si don + type », `medusainDOffice`) : le don est lu dans son texte (`barriereMoinsToucheeEcrite`), jamais par son nom : « La barrière prend deux fois moins de dégâts physiques » pour un coup physique, « … magiques » pour un coup avec élément. La case se décoche à la main.
 
 ## Tests
-`test/fiche-armure.test.mjs` (compare à `forgerArmure`), `fiche-armure-elementaire` (R165 : poids portable, relevé des dons sur toute la base, liste unique, solidité 4/5, choix, retraits comparés au service), `fiche-armure-cassee` (R157, R158), `fiche-bouclier-defense`, `boxeur-bouclier` (R255, R267 (1) et (3) : lecture des trois dons, défense avec Mur, bouclier cassé), `fiche-degats-recus` (R171 : coup, équivalence aux 17 types, barrière, Médusain d'office), `fiche-mode-hyper` (R172, R177, R178, R186 : case « ignore l'armure », réduction du Marcass, jauges, chakra manquant à 3 santé hors barrière ; skill `zone-fiche-situation`), `fiche-resistances-physiques` (R174 : palier physique dans les dégâts reçus ; skill `zone-fiche-situation`).
+`test/fiche-armure.test.mjs` (compare à `forgerArmure`), `fiche-armure-elementaire` (R165 : poids portable, relevé des dons sur toute la base, liste unique, solidité 4/5, choix, retraits comparés au service), `fiche-armure-cassee` (R157, R158), `fiche-bouclier-defense`, `bouclier-amalgame` (R481), `boxeur-bouclier` (R255, R267 (1) et (3) : lecture des trois dons, défense avec Mur, bouclier cassé), `fiche-degats-recus` (R171 : coup, équivalence aux 17 types, barrière, Médusain d'office), `fiche-mode-hyper` (R172, R177, R178, R186 : case « ignore l'armure », réduction du Marcass, jauges, chakra manquant à 3 santé hors barrière ; skill `zone-fiche-situation`), `fiche-resistances-physiques` (R174 : palier physique dans les dégâts reçus ; skill `zone-fiche-situation`).

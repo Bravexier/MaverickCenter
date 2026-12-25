@@ -184,7 +184,7 @@ export const RESSOURCES = [
     noms: 'Classes de bouclier',
     description:
       'Les classes de boucliers de l’onglet « Bouclier » (Bocle, Targe, Bouclier Rond, Écu, Pavois) : la classe, de 1 à 5 (un bouclier de classe N ' +
-      'demande N matériaux), et le prix (en RO : décision R79) ; un bouclier est une forme et une matière (décision R78) ; le nom et le prix se modifient, ni ' +
+      'demande N matériaux), et le prix (en RO : décision R79) ; un bouclier de la liste est une forme et une seule matière (décision R481) ; le nom et le prix se modifient, ni ' +
       'création ni suppression.',
     table: 'bouclier_classe',
     liste: ['id', 'nom', 'classe', 'prix_brut'],
@@ -209,7 +209,7 @@ export const RESSOURCES = [
     nom: 'Bouclier',
     noms: 'Boucliers',
     description:
-      'Les boucliers préfabriqués de l’onglet « Bouclier » (une classe × une matière, décision R78) : nom, prix, AP et AM, la défense écrite (« +20AP ' +
+      'Les boucliers préfabriqués de l’onglet « Bouclier » (une classe × une matière : le bouclier d’un seul matériau, décision R481) : nom, prix, AP et AM, la défense écrite (« +20AP ' +
       '+25AM », refaite depuis l’AP et l’AM), poids (la couleur de sa case dans l’onglet : décision R92) ; le nom ne suit pas le renommage d’une ' +
       'matière ; l’AP, l’AM et le prix se calculent d’après la forme et la matière (décision R207 : classe × AP ou AM de la matière ; classe × prix ' +
       'de la matière + prix de la forme) et suivent leurs modifications ; le nom et le poids se modifient, ni création ni suppression.',
@@ -263,7 +263,7 @@ export const RESSOURCES = [
     noms: 'Améliorations de bouclier',
     description:
       'Les améliorations de bouclier (+1 à +5) du tableau AMÉLIORATION de l’onglet « Bouclier » : quatre cases se modifient (demande du ' +
-      'propriétaire, 2026-10-17) — le coût en RO, le coût en matériaux (oui : 1 matériau de la matière du bouclier, décision R76 ; non : vide), l’AP ' +
+      'propriétaire, 2026-10-17) — le coût en RO, le coût en matériaux (oui : 1 unité du matériau majoritaire du bouclier, décisions R76 et R481 ; non : vide), l’AP ' +
       'supplémentaire et le cran de solidité (oui : +1 ; les crans se cumulent, R76) ; le service en refait le coût et l’effet écrits (« 100 + 1 ' +
       'Matériau », « +2 AP, +1 cran de solidité ») ; son total est calculé des niveaux (ressource des cibles d’amélioration) ; ni création ni suppression.',
     table: 'amelioration_equipement',

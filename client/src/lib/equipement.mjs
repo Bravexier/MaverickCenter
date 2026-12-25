@@ -119,7 +119,7 @@ export const RENVOIS_DES_PAGES_ECLATEES = Object.freeze({
       ['arme', ARMES], ['materiau', ARMES], ['amelioration', ARMES], ['competence', ARMES], ['depart', ARMES],
       ['armure', ARMURES], ['materiau1', ARMURES], ['materiau2', ARMURES], ['amelioration-armure', ARMURES], ['element-armure', ARMURES],
       ['poids-armure', ARMURES], ['amelioration-elementaire', ARMURES],
-      ['forme', BOUCLIERS], ['matiere', BOUCLIERS], ['amelioration-bouclier', BOUCLIERS],
+      ['forme', BOUCLIERS], ['matiere', BOUCLIERS], ['amelioration-bouclier', BOUCLIERS], ['renfort-bouclier', BOUCLIERS],
       ['emplacement', ACCESSOIRES], ['propriete', ACCESSOIRES], ['effet', ACCESSOIRES], ['acquis', ACCESSOIRES], ['monture', ACCESSOIRES],
       ['gemmes', ACCESSOIRES], ['maudit', ACCESSOIRES], ['detruit', ACCESSOIRES],
     ].map((r) => Object.freeze(r))),

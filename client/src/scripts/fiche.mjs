@@ -46,7 +46,7 @@ import {
   sortsApresChoixDEmplacement, sortsApresPreparation, sortsApresLaSymbiose, nmDuMoment, magieInactiveDuSort,
   refusClasse, refusMagieAcquise, resistancesDe, sortsParNpm, trouver, ecrireValeurDuMoment, valeursDuMoment,
   armureApresChoix, armuresProposees, partiesApresReglage, partiesDeLArmure, partiesValables, poidsPortableDe, retraitsDeLArmureHorsListe,
-  bouclierApresChoix, bouclierDe, catalogueDuSac, defenseDe, degatsRecus, effetDeCompetence, effetsDAccessoireProposes, PARTIE_PAR_DEFAUT, partiesDuCorps, valeurDeCompetenceBornee,
+  bouclierApresChoix, bouclierDe, catalogueDuSac, defenseDe, degatsRecus, ecritureDesMateriauxDuBouclier, effetDeCompetence, effetsDAccessoireProposes, materiauxDuBouclierPossibles, PARTIE_PAR_DEFAUT, partiesDuCorps, valeurDeCompetenceBornee,
   propositionsDuCatalogue, soliditeDuBouclierAEcrire, valeurDEffetDAccessoire,
   appliquerDegatsRecus, CASES_DE_LA_BARRIERE, coupDeDegats, elementsDeDegats, medusainDOffice, TYPES_DE_COUP,
   acquisApresChoix, acquisApresRepartition, acquisChoixValables, acquisDesDons, magieTireeParLeMj, resistanceApresChoix, resistanceChoixValables, entrainementDe, entrainementsAEnregistrer, batonDuSac, contexteDesSorts, degatsDArmeDuMoment, magiesDesBatons, nomDuBaton, postureDuMoment, sortDuMoment,
@@ -3448,10 +3448,10 @@ function construireEquipement() {
       parties);
   });
 
-  // le bouclier (décision R96 : « Forme + matière », comme l'onglet Boucliers) : sa forme, sa matière et son amélioration (bouclierApresChoix : une autre
-  // forme ou matière est neuve) ; puis son AP et son AM (comptés en parade partielle : construireDefense ; cassé, 0 et grisés : R108), son poids (Force
-  // minimum) et sa solidité du moment, un curseur de 0 au maximum (la matière et les crans de l'amélioration), « Cassé » à 0 ; clic droit ou Entrée :
-  // saisir le nombre
+  // le bouclier (décision R481) : sa forme, ses matériaux (autant d'unités que sa classe, d'un à trois matériaux différents : le premier, le principal,
+  // complète les autres, que − et + règlent) et son amélioration (bouclierApresChoix : une autre forme ou d'autres matériaux en font un bouclier neuf) ;
+  // puis son AP et son AM (comptés en parade partielle : construireDefense ; cassé, 0 et grisés : R108), son poids (Force minimum) et sa solidité du
+  // moment, un curseur de 0 au maximum (les matériaux et les crans de l'amélioration), « Cassé » à 0 ; clic droit ou Entrée : saisir le nombre
   reconstruire($('bouclier'), 'fixe', () => {
     const choisir = (champ) => (v) => {
       Object.assign(fiche, bouclierApresChoix(regles, fiche, champ, v));
@@ -3459,8 +3459,52 @@ function construireEquipement() {
     };
     const forme = selecteur(() => fiche.bouclier_classe_id, regles.boucliers.map((b) => option(b.id, `${b.nom} (classe ${b.classe})`)), choisir('bouclier_classe_id'),
       { vide: 'Aucun', etiquette: 'Bouclier : forme' });
-    const matiere = selecteur(() => fiche.bouclier_materiau_id, regles.materiaux_bouclier.map((m) => option(m.id, m.nom)), choisir('bouclier_materiau_id'),
-      { etiquette: 'Bouclier : matière' });
+    // une ligne par matériau que la plus grande classe admet ; après les matériaux pris, une ligne vide en ajoute un, tant que la forme en admet un de plus
+    const composer = choisir('bouclier_materiaux');
+    const lignes = Array.from({ length: Math.max(...regles.boucliers.map((f) => materiauxDuBouclierPossibles(regles, f))) }, (_, i) => {
+      const vide = option('', i ? '+ Ajouter un matériau…' : '—');
+      const materiau = el('select', { onchange: (ev) => composer({ type: 'materiau', ligne: i, materiau_id: ev.target.value || null }) },
+        vide, regles.materiaux_bouclier.map((m) => option(m.id, m.nom)));
+      const quantite = el('strong', { class: 'bouclier__quantite' });
+      // un bouton grisé (aria-disabled : il garde le focus, son infobulle dit pourquoi) ne fait rien
+      const pas = (texte, delta) => {
+        const bouton = el('button', {
+          type: 'button', class: 'ajuster',
+          onclick: () => { if (bouton.getAttribute('aria-disabled') !== 'true') composer({ type: 'quantite', ligne: i, delta }); },
+        }, texte);
+        return bouton;
+      };
+      const [moins, plus] = [pas('−', -1), pas('+', 1)];
+      // retiré, le suivant (ou la ligne vide) prend sa place : le focus va à sa liste
+      const retirer = el('button', { type: 'button', class: 'ajuster', onclick: () => { composer({ type: 'retirer', ligne: i }); materiau.focus(); } }, '×');
+      const li = el('li', { class: 'bouclier__materiau' }, materiau, i ? moins : null, quantite, i ? [plus, retirer] : null);
+      const maj = (b) => {
+        const m = b?.materiaux[i] ?? null;
+        const principal = b?.materiaux[0];
+        // en lecture seule (décision R361), ni bouton ni ligne vide : les listes sont grisées (etatDesBoutons)
+        const lecture = ficheEnLectureSeule(fiche, peutEcrire);
+        li.hidden = i > 0 && !m && (lecture || i !== b?.materiaux.length || i >= materiauxDuBouclierPossibles(regles, b.forme));
+        attribut(li, 'data-vide', !m);
+        materiau.disabled = !b;
+        poser(materiau, m?.id);
+        attribut(materiau, 'aria-label', `Bouclier : ${!i ? 'matériau principal' : m ? `matériau ${i + 1}` : 'ajouter un matériau'}`);
+        // un matériau pris ailleurs dans le bouclier ne se reprend pas
+        for (const o of materiau.options) o.disabled = o === vide ? Boolean(i && m) : o.value !== m?.id && Boolean(b?.materiaux.some((x) => x.id === o.value));
+        quantite.textContent = m ? String(m.quantite) : '';
+        for (const bouton of [moins, plus, retirer]) bouton.hidden = !m || lecture;
+        if (!i || !m) return;
+        for (const [bouton, sens, bord] of [
+          [moins, 'moins', m.quantite > 1 ? '' : 'Au moins une unité : « × » retire ce matériau.'],
+          [plus, 'plus', principal.quantite > 1 || !b.complet ? '' : `Il ne reste qu’une unité de ${principal.nom}, le matériau principal.`],
+        ]) {
+          attribut(bouton, 'aria-label', `Bouclier, ${m.nom} : une unité de ${sens}`);
+          attribut(bouton, 'aria-disabled', bord ? 'true' : null);
+          infobulle(bouton, bord);
+        }
+        attribut(retirer, 'aria-label', `Bouclier : retirer ${m.nom}`);
+      };
+      return { li, maj };
+    });
     const amelioration = selecteur(() => fiche.bouclier_amelioration_id, ameliorations('bouclier'), choisir('bouclier_amelioration_id'), { etiquette: 'Bouclier : amélioration' });
     // trois tuiles posées une fois, focalisables (leur infobulle se lit aussi au clavier, comme celles de la défense)
     const tuile = (nom) => {
@@ -3469,7 +3513,24 @@ function construireEquipement() {
     };
     const [tuileAp, tuileAm, tuilePoids] = [tuile('AP'), tuile('AM'), tuile('Poids')];
     const tuiles = el('ul', { class: 'bouclier__tuiles', 'aria-label': 'Ce que donne le bouclier' }, tuileAp.li, tuileAm.li, tuilePoids.li);
-    const labelMatiere = el('label', { class: 'fiche-champ' }, el('span', {}, 'Matière'), matiere);
+    const titreDesMateriaux = el('span', { id: 'bouclier-materiaux' }, 'Matériaux');
+    const note = el('p', { class: 'bouclier__note' });
+    // ce que seul un lecteur d'écran entend : les unités de chaque matériau, à chaque réglage
+    const annonce = el('output', { class: 'visuellement-cache', 'aria-live': 'polite' });
+    const composition = el('div', { class: 'fiche-champ', role: 'group', 'aria-labelledby': 'bouclier-materiaux' }, titreDesMateriaux,
+      el('ul', { class: 'bouclier__materiaux' }, lignes.map((l) => l.li)), note, annonce);
+    /** Sous les matériaux : ce que fait le principal, ou ce qui n'est pas dans la règle (un fichier importé), signalé sans être réparé. */
+    const noteDesMateriaux = (b) => {
+      if (!b?.materiaux.length) return '';
+      const { classe } = b.forme;
+      const possibles = materiauxDuBouclierPossibles(regles, b.forme);
+      if (b.materiaux.length > possibles) {
+        return `${b.materiaux.length} matériaux différents au lieu de ${possibles} au plus (${ecritureDesMateriauxDuBouclier(b.materiaux)}) : choisissez-les de nouveau.`;
+      }
+      if (b.manque) return `${classe - b.manque} unité${classe - b.manque > 1 ? 's' : ''} de matériau au lieu de ${classe} : choisissez-les de nouveau.`;
+      const [principal] = b.materiaux;
+      return b.amalgame ? `${principal.nom}, le matériau principal, complète les autres jusqu’à ${classe}${principal.quantite === 1 ? ' : il n’en reste qu’une unité' : ''}.` : '';
+    };
     const curseur = el('input', {
       type: 'range', min: '0', step: '1', class: 'curseur', 'aria-label': 'Bouclier : solidité',
       oninput: (ev) => {
@@ -3484,13 +3545,19 @@ function construireEquipement() {
     synchro(() => {
       const b = bouclierDe(regles, fiche);
       interdit.hidden = !b?.interdit;
-      matiere.disabled = !b;
-      amelioration.disabled = !b?.matiere;
-      // une forme sans sa matière : la matière est à choisir (règle bouclier_matiere_manquante)
-      labelMatiere.toggleAttribute('data-a-choisir', Boolean(b && !b.matiere));
-      tuiles.hidden = !b?.bouclier;
-      if (b?.bouclier) {
-        const ecrire = (t, texte) => { if (t.texte.textContent !== texte) t.texte.textContent = texte; };
+      for (const l of lignes) l.maj(b);
+      const ecrireDans = (e, texte) => { if (e.textContent !== texte) e.textContent = texte; };
+      ecrireDans(titreDesMateriaux, b ? `Matériaux (classe ${b.forme.classe} : ${b.forme.classe} unité${b.forme.classe > 1 ? 's' : ''})` : 'Matériaux');
+      ecrireDans(note, noteDesMateriaux(b));
+      note.hidden = !note.textContent;
+      ecrireDans(annonce, b?.amalgame ? ecritureDesMateriauxDuBouclier(b.materiaux) : '');
+      amelioration.disabled = !b?.complet;
+      // une forme sans tous ses matériaux : ils sont à choisir (règles bouclier_matiere_manquante et bouclier_quantites)
+      composition.toggleAttribute('data-a-choisir', Boolean(b && !b.complet));
+      tuiles.hidden = !b?.complet;
+      if (b?.complet) {
+        const ecrire = (t, texte) => ecrireDans(t.texte, texte);
+        const detail = (cle, sigle) => b.materiaux.map((m) => `${m.quantite} × ${m.nom} : ${m.quantite * m[cle]} ${sigle}`);
         // un bouclier cassé (décision R108 : « Bouclier à 0 : ses AP/AM cessent-ils de compter, comme une arme cassée ? Oui ») : ses tuiles AP et AM
         // grisées à 0, comme la pastille d'une arme cassée (l'export écrit aussi 0) ; ses valeurs, réparé, restent en infobulle
         const casse = Boolean(b.solidite?.cassee);
@@ -3498,16 +3565,18 @@ function construireEquipement() {
         for (const t of [tuileAp, tuileAm]) t.li.toggleAttribute('data-cassee', casse);
         ecrire(tuileAp, String(casse ? 0 : b.ap));
         infobulle(tuileAp.li, [...pourquoi, ...(casse ? [`Réparé : ${b.ap} AP`] : []),
-          `${b.nom} : ${entier(b.bouclier.ap)} AP`, ...(b.amelioration?.bonus_ap ? [`Amélioration niveau ${b.amelioration.niveau} : +${b.amelioration.bonus_ap} AP`] : []),
+          b.nom, ...detail('ap', 'AP'), ...(b.amelioration?.bonus_ap ? [`Amélioration niveau ${b.amelioration.niveau} : +${b.amelioration.bonus_ap} AP`] : []),
           ...(casse ? [] : ['Comptés en parade partielle (guide « Fiche de personnage : Armure/Défense/Bouclier »)'])].join('\n'));
         ecrire(tuileAm, String(casse ? 0 : b.am));
-        infobulle(tuileAm.li, casse ? [...pourquoi, `Réparé : ${b.am} AM`].join('\n') : 'Comptés en parade partielle');
+        infobulle(tuileAm.li, [...pourquoi, ...(casse ? [`Réparé : ${b.am} AM`] : []), b.nom, ...detail('am', 'AM'),
+          ...(casse ? [] : ['Comptés en parade partielle'])].join('\n'));
         tuilePoids.li.hidden = !b.poids;
         // la couleur du poids (R92) : sa classe (regles.json : `classe` de chaque poids, famille `poids` de la feuille de la page), jamais un style
         poserTeinte(tuilePoids.li, teinteDe(b.poids));
         if (b.poids) {
           ecrire(tuilePoids, b.poids.nom);
-          infobulle(tuilePoids.li, `Requiert ${b.poids.force_min} Force minimum${b.forceManquante ? ` : Force ${b.force}, trop lourd` : ''}`);
+          infobulle(tuilePoids.li, [`Requiert ${b.poids.force_min} Force minimum${b.forceManquante ? ` : Force ${b.force}, trop lourd` : ''}`,
+            ...(b.amalgame ? ['Le poids du plus lourd de ses matériaux pour cette forme (décision R481)'] : [])].join('\n'));
           tuilePoids.li.dataset.poids = '';
           tuilePoids.li.toggleAttribute('data-trop', b.forceManquante);
         }
@@ -3526,7 +3595,7 @@ function construireEquipement() {
     return el('div', { class: 'objet' },
       el('div', { class: 'fiche-champs' },
         el('label', { class: 'fiche-champ' }, el('span', {}, 'Forme'), forme),
-        labelMatiere,
+        composition,
         el('label', { class: 'fiche-champ' }, el('span', {}, 'Amélioration'), amelioration)),
       interdit,
       tuiles, soliditeLigne);
@@ -4092,8 +4161,8 @@ function construireCeinture() {
 }
 
 // ------------------------------------------------------------------ contrôles rendus par le service
-/** Un détail de contrôle (« classes/guerrier », « force = 5 », « a / b ») avec les noms des règles à la place des identifiants. */
-const avecNoms = (texte) => String(texte).split(/( \/ | : | = |« | »)/).map((x) => noms.get(x) ?? x).join('');
+/** Un détail de contrôle (« classes/guerrier », « force = 5 », « a / b », « a + b ») avec les noms des règles à la place des identifiants. */
+const avecNoms = (texte) => String(texte).split(/( \/ | \+ | : | = |« | »)/).map((x) => noms.get(x) ?? x).join('');
 
 // le bouclier qu'aucune classe prise ne permet (décision R469 (2)) : une règle que la fiche seule sait, comme l'arme de base (controlesDArmeDeBase)
 const controlesDuBouclier = () => (bouclierDe(regles, fiche)?.interdit ? [{ regle: 'bouclier_sans_classe', detail: fiche.bouclier_classe_id }] : []);
@@ -4638,8 +4707,8 @@ function aEnvoyer() {
 }
 
 /**
- * Les noms qui décrivent ce qu'une fiche d'avant perd à sa conversion (sansPartiesRetirees) : une armure, un emplacement d'armure, un matériau de
- * bouclier, un effet d'accessoire ; pour les maîtrises d'avant la refonte (décision R153, lib/fiche-format.mjs#maitrisesDAvant), une famille d'armes
+ * Les noms qui décrivent ce qu'une fiche d'avant perd à sa conversion (sansPartiesRetirees) : une armure, un emplacement d'armure, un matériau,
+ * la classe d'un bouclier, un effet d'accessoire ; pour les maîtrises d'avant la refonte (décision R153, lib/fiche-format.mjs#maitrisesDAvant), une famille d'armes
  * ({ nom, de, ordre }, comme arme_famille : le bandeau, le dé écrit, son rang) et un don ({ nom, classe }).
  */
 const nomsDesRetraits = () => ({
@@ -4667,6 +4736,8 @@ const nomsDesRetraits = () => ({
   amelioration: (x) => trouver(regles.ameliorations ?? [], x)?.niveau ?? null,
   emplacement: (x) => trouver(regles.emplacements_armure ?? [], x)?.nom ?? null,
   ressource: (x) => trouver(regles.ressources ?? [], x)?.nom ?? null,
+  // la classe de la forme d'un bouclier : les unités du matériau unique d'une fiche d'avant (décision R481)
+  classeDuBouclier: (x) => trouver(regles.boucliers ?? [], x)?.classe ?? null,
   accessoire: (x) => trouver(regles.accessoires ?? [], x)?.libelle ?? null,
   competence: (x) => trouver(regles.competences ?? [], x)?.nom ?? null,
   famille: (x) => {
@@ -5174,7 +5245,7 @@ function cibleDeLImport() {
 /** La fiche importée remplace celle de la page : mise à jour, elle garde l'identifiant et la version du prétiré ouvert ; nouvelle, elle les oublie. */
 function remplacerLaFiche(nouvelle, cible) {
   // une `progression` d'un fichier d'avant : ses gains en deux totaux (R73) ; une armure par emplacement : l'armure de la fiche, les autres pièces notées
-  // (R95) ; des matériaux de bouclier, des accessoires Ceinture ou Autre, un nom ou un effet hors table : notés (R96, R97)
+  // (R95) ; la matière d'un bouclier d'avant R481 : sa liste de matériaux ; des accessoires Ceinture ou Autre, un nom ou un effet hors table : notés (R97)
   if (cible === 'creer') nouvelleFiche = modeDeLaFicheVierge(nouvelleFiche, fiche);   // R322 : lu avant que la fiche soit remplacée
   const bio = biographie.texte();   // R479 : le classeur ne la porte pas, une mise à jour la garde
   fiche = { ...ficheVide(''), ...sansPartiesRetirees(nouvelle, { instant: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'), noms: nomsDesRetraits() }) };
@@ -5344,8 +5415,9 @@ function preparerImportEnLigne() {
 
 // ------------------------------------------------------------------ démarrage
 function indexerNoms() {
-  // `armes_elementaires` : le détail de la règle arme_elementaire_hors_magie (décision R167) nomme l'arme
-  for (const cle of ['races', 'ethnies', 'magies', 'dieux', 'metiers', 'classes', 'sorts', 'caracteristiques', 'competences', 'armes', 'armes_elementaires', 'armures', 'boucliers', 'accessoires']) {
+  // `armes_elementaires` : le détail de la règle arme_elementaire_hors_magie (décision R167) nomme l'arme ; `materiaux_bouclier` : celui de bouclier_inconnu et
+  // de bouclier_manquant (décision R481) nomme le matériau
+  for (const cle of ['races', 'ethnies', 'magies', 'dieux', 'metiers', 'classes', 'sorts', 'caracteristiques', 'competences', 'armes', 'armes_elementaires', 'armures', 'boucliers', 'materiaux_bouclier', 'accessoires']) {
     for (const x of regles[cle]) noms.set(x.id, x.nom ?? x.libelle ?? x.id);
   }
   for (const c of regles.classes) {

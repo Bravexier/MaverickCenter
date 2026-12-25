@@ -15,7 +15,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { COLONNES_DEPLACEES, TABLES_DEPLACEES } from '../src/lib/fiche-format.mjs';
+import { COLONNES_DEPLACEES, materiauxDuBouclierDAvant, TABLES_DEPLACEES } from '../src/lib/fiche-format.mjs';
 
 export const FORMAT_DE_LA_TRACE = 'maverick-synchro-fiches/1';
 export const FORMAT_DU_RAPPORT = 'maverick-synchro-fiches-rapport/1';
@@ -131,7 +131,8 @@ export function synchroniserLesFiches({ prod: cheminProd, dev: cheminDev, trace:
 }
 
 /**
- * Ce que la migration 0183 a rangé dans d'autres tables (sort préparé, portrait, sac et ceinture) quand la production a encore l'ancienne forme (schéma 182) :
+ * Ce que la migration 0183 a rangé dans d'autres tables (sort préparé, portrait, sac et ceinture) et la migration 0197 (le matériau unique du bouclier, R481)
+ * quand la production a encore l'ancienne forme :
  * `reprendre(id)` lit les lignes de la fiche `id` dans la production et les écrit dans la forme du dev, comme la migration (le `nom` d'un objet n'est gardé que
  * s'il diffère de celui du catalogue du dev). Rien à faire quand la production a déjà les nouvelles tables (la copie générique les couvre) ; rend `reprendre` vide
  * si le dev n'a pas encore la nouvelle forme.
@@ -178,6 +179,16 @@ function formesDAvantDeLaProduction(prod, dev) {
       });
     }
   }
+  if (tDev.has('personnage_bouclier_materiau') && !tProd.has('personnage_bouclier_materiau') && colonnesDe(prod, 'personnage').includes('bouclier_materiau_id')) {
+    const lire = prod.prepare('SELECT bouclier_classe_id AS forme, bouclier_materiau_id AS materiau FROM personnage WHERE id = ?');
+    const classe = dev.prepare('SELECT classe FROM bouclier_classe WHERE id = ?');
+    const ecrire = dev.prepare('INSERT INTO personnage_bouclier_materiau (personnage_id, rang, materiau_id, quantite) VALUES (?, ?, ?, ?)');
+    reprises.push((id) => {
+      dev.prepare('DELETE FROM personnage_bouclier_materiau WHERE personnage_id = ?').run(id);
+      const { forme, materiau } = lire.get(id);
+      for (const l of materiauxDuBouclierDAvant(materiau, forme === null ? null : classe.get(forme)?.classe)) ecrire.run(id, l.rang, l.materiau_id, l.quantite);
+    });
+  }
   return { reprendre: (id) => { for (const r of reprises) r(id); } };
 }
 
@@ -211,7 +222,9 @@ function jouer({ prod, dev, cheminTrace, aBlanc, sauvegardes, accepterProdVide, 
     const dansProd = new Set(colonnesDe(prod, table));
     const gardees = dansDev.filter((c) => dansProd.has(c));
     // ce que la migration 0183 a rangé ailleurs (COLONNES_DEPLACEES) n'est pas perdu : reprise plus bas depuis une production d'avant
-    const perdues = [...dansProd].filter((c) => !dansDev.includes(c) && !(COLONNES_DEPLACEES[table] ?? []).includes(c));
+    const perdues = [...dansProd].filter((c) => !dansDev.includes(c) && !(COLONNES_DEPLACEES[table] ?? []).includes(c)
+      // le matériau unique du bouclier d'une production d'avant la migration 0197, repris en ligne (formesDAvantDeLaProduction)
+      && !(table === 'personnage' && c === 'bouclier_materiau_id' && tablesDe(dev).includes('personnage_bouclier_materiau')));
     if (perdues.length > 0) rapport.colonnes_ignorees[table] = perdues;
     return gardees;
   };

@@ -13,7 +13,7 @@
 export const TABLES_FICHES = Object.freeze([
   'utilisateur', 'utilisateur_role', 'personnage', 'personnage_portrait', 'personnage_dieu', 'personnage_biographie_image', 'personnage_partage', 'personnage_classe', 'personnage_specialisation_magie', 'personnage_caracteristique', 'personnage_competence',
   'personnage_entrainement', 'personnage_acquis_choix', 'personnage_resistance_choix', 'personnage_metier_bonus', 'personnage_capacite',
-  'personnage_don_obtenu', 'personnage_sort', 'personnage_sort_prepare', 'personnage_livre_sort', 'personnage_maitrise_choix', 'personnage_arme', 'personnage_armure_partie', 'personnage_accessoire', 'personnage_objet', 'personnage_action_usage', 'groupe',
+  'personnage_don_obtenu', 'personnage_sort', 'personnage_sort_prepare', 'personnage_livre_sort', 'personnage_maitrise_choix', 'personnage_arme', 'personnage_armure_partie', 'personnage_bouclier_materiau', 'personnage_accessoire', 'personnage_objet', 'personnage_action_usage', 'groupe',
   'groupe_membre', 'galerie_image', 'galerie_lien', 'galerie_fichier',
 ]);
 
@@ -39,6 +39,9 @@ export const PARTIES_DE_FICHE = Object.freeze({
   maitrise_choix: 'personnage_maitrise_choix',
   armes: 'personnage_arme',
   armure_parties: 'personnage_armure_partie',
+  // les matériaux du bouclier (décision R481, migration 0197) : { rang, materiau_id, quantite }, un à trois matériaux, autant d'unités que la classe de la
+  // forme (v_personnage_controle signale les autres cas, jamais refusés)
+  bouclier_materiaux: 'personnage_bouclier_materiau',
   accessoires: 'personnage_accessoire',
   // le sac et la ceinture sont les deux lieux de personnage_objet (migration 0183 : LIEUX_DES_OBJETS) ; le JSON garde ses deux listes
   inventaire: 'personnage_objet',
@@ -121,10 +124,12 @@ export const CHAMP_VERSION = 'version';
  * le niveau passe à l'arme élémentaire, ou il est noté, daté, dans la fiche.
  * `nm_livre` d'un sort (le NM d'un livre de sort, porté par la ligne du sort, décision R26) : le livre se note à part, indépendamment de la liste des
  * sorts (décision R169, migration 0082 : personnage_livre_sort, clé `livres_sorts`), un livre par sort à `nm_livre = 1`, rangé dans l'ordre de la
- * liste (livresDesSorts) ; le NM de chaque sort ne change pas.
+ * liste (livresDesSorts) ; le NM de chaque sort ne change pas. `bouclier_materiau_id` (le matériau unique du bouclier) : les matériaux sont la liste
+ * `bouclier_materiaux` (décision R481, migration 0197 : personnage_bouclier_materiau), le matériau d'avant une ligne de rang 1 avec autant d'unités que la
+ * classe de la forme (materiauxDuBouclierDAvant).
  */
 export const COLONNES_RETIREES = Object.freeze({
-  personnage: Object.freeze(['statut', 'entrainement']), personnage_accessoire: Object.freeze(['nom', 'texte']), personnage_competence: Object.freeze(['acquis']),
+  personnage: Object.freeze(['statut', 'entrainement', 'bouclier_materiau_id']), personnage_accessoire: Object.freeze(['nom', 'texte']), personnage_competence: Object.freeze(['acquis']),
   personnage_sort: Object.freeze(['nm_cadeau', 'nm_livre']), personnage_acquis_choix: Object.freeze(['arme_famille_id']),
   personnage_arme: Object.freeze(['amelioration_elementaire_id']),
 });
@@ -212,14 +217,12 @@ export function acquisRetires(competences, noms = {}) {
  * élément et l'amélioration de l'élément (décision R95, migration 0055 : COLONNES_DE_L_ARMURE de personnage), la ligne du premier emplacement
  * (armureDesArmures) ; la pièce gardée qui devient l'armure complète et chaque autre pièce différente sont notées, datées, dans la fiche
  * (lignesDesPiecesRetirees).
- * `personnage_bouclier_materiau` (jusqu'à trois matériaux et leurs quantités) : le bouclier est une forme et une matière (décision R96, migration 0060 :
- * personnage.bouclier_materiau_id), le matériau du premier rang (matiereDuBouclier) ; chaque autre matériau est noté, daté, dans la fiche.
  * `personnage_maitrise_arme` (les dés par famille d'armes) : plus rien ne se saisit par famille, une famille se choisit par point de chaque source
  * (décision R148, migration 0076 : personnage_maitrise_choix) ; les anciens dés, et l'arme choisie de R119, sont notés en une ligne datée, aucun choix
  * n'est posé (décision R153 : maitrisesDAvant, ligneDeRetrait).
  */
 export const TABLES_RETIREES = Object.freeze({
-  personnage_progression: 'progression', personnage_armure: 'armures', personnage_bouclier_materiau: 'bouclier_materiaux', personnage_maitrise_arme: 'maitrises_armes',
+  personnage_progression: 'progression', personnage_armure: 'armures', personnage_maitrise_arme: 'maitrises_armes',
 });
 export const PARTIES_RETIREES = Object.freeze(Object.fromEntries(Object.entries(TABLES_RETIREES).map(([table, cle]) => [cle, table])));
 
@@ -392,36 +395,38 @@ export function armuresAvecArmure(fiche) {
   return Array.isArray(fiche.armures) && fiche.armures.length > 0 && [...Object.keys(COLONNES_DE_L_ARMURE), 'armure_parties'].some((c) => c in fiche);
 }
 
-/** Colonnes de `personnage` qui portent le bouclier en plus de sa forme (décision R96, migration 0060). */
-export const COLONNES_DU_BOUCLIER = Object.freeze(['bouclier_materiau_id', 'bouclier_amelioration_id', 'bouclier_solidite']);
-
 /**
- * La matière du bouclier d'une ancienne liste `bouclier_materiaux` (lignes de personnage_bouclier_materiau : rang, materiau_id, quantite) dans le format
- * de la migration 0060 (décision R96 : une forme et une matière) : { materiau_id (celui du premier rang ; null sans ligne), retires (les lignes des
- * autres rangs, dans l'ordre) }. La même règle que la reconstruction de la base vivante et que la migration 0060.
+ * La liste `bouclier_materiaux` d'une fiche d'avant la migration 0197, qui ne portait qu'un matériau (`bouclier_materiau_id`) : une ligne de rang 1 avec
+ * autant d'unités que la `classe` de la forme (1 sans forme : v_personnage_controle signale la fiche) ; vide sans matériau. La même règle que la migration
+ * 0197 et que la reconstruction de la base vivante (serveur/base-vivante.mjs).
  */
-export function matiereDuBouclier(lignes) {
-  const tries = (Array.isArray(lignes) ? lignes : []).filter((l) => l && typeof l === 'object' && !vide(l.materiau_id))
-    .sort((a, b) => entierPositif(a.rang) - entierPositif(b.rang));
-  return { materiau_id: tries[0]?.materiau_id ?? null, retires: tries.slice(1) };
+export function materiauxDuBouclierDAvant(materiauId, classe = null) {
+  return vide(materiauId) ? [] : [{ rang: 1, materiau_id: materiauId, quantite: entierPositif(classe) || 1 }];
 }
 
 /**
- * Les descripteurs de retrait (nature « materiau_bouclier ») des matériaux qu'un bouclier converti ne garde pas (`conversion` : le résultat de
- * matiereDuBouclier) ; `noms.ressource(id)` rend le nom d'un matériau (l'id sinon).
- */
-export function retraitsDuBouclier({ materiau_id = null, retires = [] } = {}, noms = {}) {
-  const matiere = materiau_id ? noms.ressource?.(materiau_id) ?? materiau_id : null;
-  return retires.map((l) => ({ nature: 'materiau_bouclier', id: l.materiau_id, nom: noms.ressource?.(l.materiau_id) ?? null, quantite: entierPositif(l.quantite) || null, matiere }));
-}
-
-/**
- * Vrai si la fiche porte à la fois une liste `bouclier_materiaux` non vide (avant la migration 0060) et l'une des nouvelles clés du bouclier
- * (COLONNES_DU_BOUCLIER) : comme armuresAvecArmure, l'envoi d'une page d'avant restée ouverte ; le service refuse (409).
+ * Vrai si la fiche porte à la fois `bouclier_materiau_id` (avant la migration 0197) et une liste `bouclier_materiaux` qui le contredit : la liste n'a pas
+ * ce seul matériau, ou une seule des deux est vide. Comme armuresAvecArmure, l'envoi d'une page d'avant restée ouverte ; le service refuse (409).
  */
 export function bouclierAvecMatiere(fiche) {
   if (!fiche || typeof fiche !== 'object' || Array.isArray(fiche)) return false;
-  return Array.isArray(fiche.bouclier_materiaux) && fiche.bouclier_materiaux.length > 0 && COLONNES_DU_BOUCLIER.some((c) => c in fiche);
+  const liste = fiche.bouclier_materiaux;
+  if (!('bouclier_materiau_id' in fiche) || !Array.isArray(liste)) return false;
+  if (vide(fiche.bouclier_materiau_id)) return liste.length > 0;
+  return liste.length !== 1 || liste[0]?.materiau_id !== fiche.bouclier_materiau_id;
+}
+
+/** Ce que porte toujours une fiche envoyée entière par sa page, et qu'un envoi partiel ne réunit pas. */
+const MARQUES_D_UNE_FICHE_ENTIERE = Object.freeze(['nom', 'caracteristiques', 'bouclier_classe_id', 'bouclier_solidite']);
+
+/**
+ * Vrai si l'envoi `fiche` ferait perdre les `materiaux` (la liste enregistrée) du bouclier : une page d'avant la migration 0197 ne lit pas cette liste ;
+ * rechargée avec la fiche d'aujourd'hui, elle montre un bouclier sans matériau, et le renvoie ainsi, ou d'un matériau rechoisi, à solidité neuve. Elle se
+ * reconnaît à une fiche entière sans `bouclier_materiaux`, que la page d'aujourd'hui envoie toujours ; le service refuse (409). Un envoi partiel fait ce
+ * qu'il dit.
+ */
+export function bouclierSansSesMateriaux(fiche, materiaux) {
+  return Boolean(materiaux?.length) && !('bouclier_materiaux' in fiche) && MARQUES_D_UNE_FICHE_ENTIERE.every((c) => c in fiche);
 }
 
 /** Les emplacements d'accessoire et leur nom ; Ceinture et Autre n'existent plus sur la fiche (décision R97, migration 0060). */
@@ -599,9 +604,9 @@ export function armesDAvant(lignes, noms = {}) {
  * seule la page /fiche/, pour un fichier importé, la jette. De même une liste `armures` (avant la migration 0055) donne l'armure de la fiche
  * (armureDesArmures) quand la fiche n'a aucune des nouvelles clés, et la pièce devenue l'armure complète et chaque pièce qu'elle ne garde pas, une ligne datée de `instant` dans les notes
  * (lignesDesPiecesRetirees, `noms` pour les nommer) ; une liste vide est jetée, une liste non vide avec les nouvelles clés est refusée par le service
- * (armuresAvecArmure) et jetée par la page. De même une liste `bouclier_materiaux` (avant la migration 0060) donne la matière du bouclier
- * (matiereDuBouclier) quand la fiche n'a aucune des nouvelles clés du bouclier (COLONNES_DU_BOUCLIER), chaque autre matériau une ligne datée
- * (retraitsDuBouclier) ; et des accessoires qui portent encore un nom, un effet hors table, ou un emplacement retiré (Ceinture, Autre) sont convertis
+ * (armuresAvecArmure) et jetée par la page. De même `bouclier_materiau_id` (avant la migration 0197) devient la liste `bouclier_materiaux`
+ * (materiauxDuBouclierDAvant : la classe est celle de la forme de l'envoi, sinon de la fiche enregistrée, `forme`, sinon 1), sauf si la fiche a déjà la
+ * liste, qui l'emporte (contradictoires : refusés par le service, bouclierAvecMatiere) ; une liste `bouclier_materiaux` passe telle quelle ; et des accessoires qui portent encore un nom, un effet hors table, ou un emplacement retiré (Ceinture, Autre) sont convertis
  * (accessoiresGardes), ce qu'ils perdent noté. Des sorts qui portent encore leurs NM du MJ (`nm_cadeau`, avant la migration 0066) les perdent : leur
  * somme devient les NM du MJ de la fiche (nmDuMjDesSorts, décision R118) quand elle n'a pas `nm_mj` (avec, positifs : refusés par le service,
  * nmDuMjAvecCadeaux, et jetés par la page). Des sorts qui portent encore leur livre (`nm_livre`, avant la migration 0082) le perdent : chaque sort à
@@ -621,12 +626,13 @@ export function armesDAvant(lignes, noms = {}) {
  *   famille?: (id: string) => { nom: string, de: string | null, ordre: number } | null, don?: (id: string) => { nom: string, classe: string | null } | null,
  *   armureElementaire?: (id: string) => string | null, amelioration?: (id: string) => number | null,
  *   arme?: (id: string) => { nom: string, famille: string | null } | null,
- *   armeElementaire?: (id: string) => { nom: string } | null, niveau?: (id: string) => number | null },
- *   notes?: string | null, armureDouble?: boolean }} [options]
+ *   armeElementaire?: (id: string) => { nom: string } | null, niveau?: (id: string) => number | null,
+ *   classeDuBouclier?: (id: string) => number | null },
+ *   notes?: string | null, forme?: string | null, armureDouble?: boolean }} [options]
  *   `instant` : ISO 8601 UTC à la seconde (la date des lignes ajoutées aux notes) ; sans lui, une pièce retirée n'est pas notée ; `notes` : celles de
- *   la fiche enregistrée, auxquelles les lignes s'ajoutent quand la fiche reçue n'a pas de `notes` (un envoi partiel ne les efface pas)
+ *   la fiche enregistrée, auxquelles les lignes s'ajoutent quand la fiche reçue n'a pas de `notes` (un envoi partiel ne les efface pas) ; `forme` : le `bouclier_classe_id` enregistré, pour un envoi partiel
  */
-export function sansPartiesRetirees(fiche, { instant = null, noms = {}, notes = null, armureDouble = true } = {}) {
+export function sansPartiesRetirees(fiche, { instant = null, noms = {}, notes = null, forme = null, armureDouble = true } = {}) {
   if (!fiche || typeof fiche !== 'object' || Array.isArray(fiche)) return fiche;
   const accessoires = Array.isArray(fiche.accessoires) && fiche.accessoires.some(accessoireAConvertir);
   // décision R104 : l'ancien texte d'entraînement et l'acquis saisi des compétences
@@ -645,8 +651,8 @@ export function sansPartiesRetirees(fiche, { instant = null, noms = {}, notes = 
   // décision R478 : le dieu choisi seul (`dieu_choisi_id`) devient la liste `dieux`
   const unDieu = 'dieu_choisi_id' in fiche;
   if (!Object.keys(PARTIES_RETIREES).some((cle) => cle in fiche) && !accessoires && !entrainement && !acquis && !cadeaux && !livres && !armesChoisies
-    && !transformee && !armesElementaires && !unDieu) return fiche;
-  const { progression, armures, bouclier_materiaux, maitrises_armes, ...reste } = fiche;
+    && !transformee && !armesElementaires && !unDieu && !('bouclier_materiau_id' in fiche)) return fiche;
+  const { progression, armures, maitrises_armes, ...reste } = fiche;
   const retraits = [];
   if (unDieu) {
     const { dieu_choisi_id: dieu } = reste;
@@ -660,10 +666,13 @@ export function sansPartiesRetirees(fiche, { instant = null, noms = {}, notes = 
     Object.assign(reste, conversion.colonnes);
     retraits.push(...retraitsDeLArmure(conversion, noms));
   }
-  if (bouclier_materiaux !== undefined && !COLONNES_DU_BOUCLIER.some((c) => c in reste)) {
-    const conversion = matiereDuBouclier(bouclier_materiaux);
-    reste.bouclier_materiau_id = conversion.materiau_id;
-    retraits.push(...retraitsDuBouclier(conversion, noms));
+  if ('bouclier_materiau_id' in reste) {
+    // décision R481 : le matériau unique devient la liste (la forme de l'envoi, même vide, sinon celle de la fiche enregistrée)
+    if (!('bouclier_materiaux' in reste)) {
+      const idDeForme = 'bouclier_classe_id' in reste ? reste.bouclier_classe_id : forme;
+      reste.bouclier_materiaux = materiauxDuBouclierDAvant(reste.bouclier_materiau_id, vide(idDeForme) ? null : noms.classeDuBouclier?.(idDeForme));
+    }
+    delete reste.bouclier_materiau_id;
   }
   if (accessoires) {
     const conversion = accessoiresGardes(reste.accessoires, noms);
@@ -760,8 +769,7 @@ export const PREFIXE_DE_RETRAIT = 'Retrait (règles modifiées) : ';
  * Natures d'un élément retiré, dans l'ordre des lignes d'une fiche : métier, spécialité, spécialisation magique (R236 : le choix d'une spécialisation
  * de magie que les règles n'ont plus), don, don obtenu (R181 : l'entrée du tableau du Mage Bleu
  * qu'obtenait un don « Variable », l'entrée ou le don supprimés), sort, arme (décision R52 : une arme supprimée, comme R42),
- * arme élémentaire (R167 : un élément posé sur une arme d'avant la migration 0081, qui la transforme ou part ; l'amélioration de l'élément), objet (R60), pièce d'armure (R95 : une fiche ne porte plus qu'une armure complète), matériau de bouclier (R96 : un bouclier n'a plus qu'une forme et une
- * matière), accessoire (R97 : plus d'emplacement Ceinture ni Autre, ni de nom, ni d'effet hors table), acquis saisi (R104), maîtrises d'armes d'avant la
+ * arme élémentaire (R167 : un élément posé sur une arme d'avant la migration 0081, qui la transforme ou part ; l'amélioration de l'élément), objet (R60), pièce d'armure (R95 : une fiche ne porte plus qu'une armure complète), accessoire (R97 : plus d'emplacement Ceinture ni Autre, ni de nom, ni d'effet hors table), acquis saisi (R104), maîtrises d'armes d'avant la
  * refonte (R153 : la dernière ligne, une par fiche). L'armure de la décision R165 (NATURES_DE_L_ARMURE), après les pièces d'armure de R95.
  */
 /**
@@ -773,7 +781,7 @@ export const NATURES_DE_L_ARMURE = Object.freeze(['armure_transformee', 'armure_
 /** Les natures de retrait que ne porte aucune autre décision : un élément supprimé des règles avec sa page (R424, M2). */
 export const NATURES_SUPPRIMEES_AVEC_UNE_PAGE = Object.freeze(['race', 'ethnie', 'classe', 'magie', 'armure', 'materiau', 'amelioration']);
 export const ORDRE_DES_NATURES = Object.freeze([
-  'race', 'ethnie', 'classe', 'magie', 'metier', 'specialite', 'specialisation_magie', 'capacite', 'don_obtenu', 'sort', 'arme', 'arme_elementaire', 'armure', 'materiau', 'amelioration', 'objet', 'piece_armure', ...NATURES_DE_L_ARMURE, 'materiau_bouclier', 'accessoire', 'acquis',
+  'race', 'ethnie', 'classe', 'magie', 'metier', 'specialite', 'specialisation_magie', 'capacite', 'don_obtenu', 'sort', 'arme', 'arme_elementaire', 'armure', 'materiau', 'amelioration', 'objet', 'piece_armure', ...NATURES_DE_L_ARMURE, 'accessoire', 'acquis',
   'maitrise_imposee', 'maitrises_armes',
 ]);
 
@@ -817,7 +825,6 @@ const positif = (n) => typeof n === 'number' && n > 0;
  *   pièce      : « la pièce d'armure « Armure Cuir/Peau » (Torse) » : une pièce que la fiche ne porte plus, elle n'a plus qu'une armure (décision R95) ;
  *                avec `devenue`, la pièce gardée, devenue l'armure complète de la fiche (armureDesArmures : « transformee ») ; avec `armureGardee`, une
  *                pièce de l'armure gardée, dont l'amélioration ou l'élément propres se perdent ;
- *   matériau   : « le matériau de bouclier « Fer » (×2) » : un matériau que le bouclier ne garde pas, il n'a plus qu'une matière (décision R96) ;
  *   accessoire : « l'accessoire « Bague » (Ceinture, effet « Dégâts magie +2 », effet hors table « Brille la nuit ») » ou, sans nom, « l'accessoire de
  *                l'emplacement Chef (…) » (décision R97) ; avec `ecarte`, l'accessoire n'est plus porté ; sinon il ne perd que son nom et son effet hors table ;
  *   acquis     : « l'acquis saisi en Arc (7) » : les points d'acquis saisis d'une compétence, l'Acquis se calculant (décision R104 ; `valeur`) ;
@@ -830,9 +837,9 @@ const positif = (n) => typeof n === 'number' && n > 0;
  *                `amelioration` : le niveau ; `parties` : partiesEnTexte. « armure_transformee » : `devenue` (le nom de l'armure élémentaire) et
  *                `amelioration_devenue` ; « armure_magie_absente » : `magie` ; « armure_trop_lourde » : `poids` (celui de l'armure) et `portable` (le poids
  *                portable du personnage), en mots (POIDS_DES_ARMURES).
- * @param {{ nature: 'metier' | 'specialite' | 'specialisation_magie' | 'capacite' | 'don_obtenu' | 'sort' | 'arme' | 'objet' | 'arme_elementaire' | 'piece_armure' | 'armure_transformee' | 'armure_familier' | 'armure_magie_absente' | 'armure_trop_lourde' | 'materiau_bouclier' | 'accessoire' | 'acquis' | 'maitrise_imposee' | 'maitrises_armes', id: string, emplacement?: string | null, famille?: string | null, rang?: number | null, nom?: string | null, classe?: string | null, specialite?: string | null,
+ * @param {{ nature: 'metier' | 'specialite' | 'specialisation_magie' | 'capacite' | 'don_obtenu' | 'sort' | 'arme' | 'objet' | 'arme_elementaire' | 'piece_armure' | 'armure_transformee' | 'armure_familier' | 'armure_magie_absente' | 'armure_trop_lourde' | 'accessoire' | 'acquis' | 'maitrise_imposee' | 'maitrises_armes', id: string, emplacement?: string | null, famille?: string | null, rang?: number | null, nom?: string | null, classe?: string | null, specialite?: string | null,
  *   niveau?: number | null, magie?: string | null, npm?: number | null, nm?: number | null, livre?: boolean, choisi?: boolean,
- *   dons?: string[], devenue?: boolean | string, armureGardee?: boolean, quantite?: number | null, matiere?: string | null, effet?: string | null, texte?: string | null,
+ *   dons?: string[], devenue?: boolean | string, armureGardee?: boolean, effet?: string | null, texte?: string | null,
  *   ecarte?: boolean, valeur?: number, amelioration?: number | string | null, parties?: string | null, amelioration_devenue?: number | string | null,
  *   elementaire?: boolean, poids?: string, portable?: string, cas?: 'retiree' | 'autre_type' | 'amelioration_seule' | 'entree' | 'don' | 'type' | 'magie' | 'deplace', element?: string,
  *   don?: string | null, magie_visee?: 'innee' | 'acquise' | null, vers?: string | null,
@@ -911,9 +918,6 @@ export function descriptionDuRetrait(d) {
     tete = d.nature === 'armure_magie_absente' || (d.nature === 'armure_trop_lourde' && d.elementaire) ? `l’armure élémentaire « ${nom} »` : `l’armure « ${nom} »`;
     if (d.amelioration !== null && d.amelioration !== undefined) parties.push(`amélioration +${d.amelioration}`);
     if (d.parties) parties.push(`solidité ${d.parties}`);
-  } else if (d.nature === 'materiau_bouclier') {
-    tete = `le matériau de bouclier « ${nom} »`;
-    if (positif(d.quantite)) parties.push(`×${d.quantite}`);
   } else if (d.nature === 'accessoire') {
     tete = d.nom ? `l’accessoire « ${d.nom} »` : `l’accessoire de l’emplacement ${d.emplacement ?? d.id}`;
     if (d.nom && d.emplacement) parties.push(d.emplacement);
@@ -995,10 +999,7 @@ export const ligneDeRetrait = (d, instant) => (d.nature === 'maitrises_armes'
           : d.cas === 'autre_type'
             ? 'n’est plus posé : une arme élémentaire est désormais une des 42 armes du tableau, issue d’une arme de base précise (décision R401) ; l’arme garde son matériau et son amélioration. Adaptez la fiche.'
             : 'est retirée : l’arme n’a pas d’élément, et une arme n’a plus qu’un niveau d’amélioration (le sien est gardé). Adaptez la fiche.')
-      : d.nature === 'materiau_bouclier'
-        // décision R96 : le bouclier de la liste, une forme et une matière (le matériau du premier rang)
-        ? `n’est plus dans le bouclier : un bouclier n’a plus qu’une forme et une matière${d.matiere ? ` (« ${d.matiere} », son premier matériau)` : ''}. Adaptez la fiche.`
-        : d.nature === 'accessoire'
+      : d.nature === 'accessoire'
           // décision R97 : six emplacements, un effet de la table des accessoires, ni nom ni effet hors table
           ? (d.ecarte
             ? 'n’est plus porté : la fiche n’a plus d’emplacement Ceinture ni Autre, et un accessoire a toujours un effet de la table des accessoires. Adaptez la fiche.'

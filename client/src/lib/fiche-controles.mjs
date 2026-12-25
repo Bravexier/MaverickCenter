@@ -42,9 +42,12 @@ export const LIBELLES_DES_CONTROLES = Object.freeze({
   sort_nm_plafond: 'Plus de 3 NM sur un sort',
   sort_nm_max: 'NM au-dessus du maximum sur un sort (niveau − 1, plus les NM du MJ ; le NM d’un livre ne compte pas)',
   sorts_nm_total: 'Plus de NM que ceux gagnés par les niveaux et les dons et ceux du MJ (le NM d’un livre ne compte pas)',
-  bouclier_manquant: 'Matière, amélioration ou solidité de bouclier sans sa forme',
-  bouclier_matiere_manquante: 'Bouclier sans sa matière',
-  bouclier_inconnu: 'Forme et matière de bouclier absentes de la liste des boucliers',
+  bouclier_manquant: 'Matériau, amélioration ou solidité de bouclier sans sa forme',
+  bouclier_matiere_manquante: 'Bouclier sans matériau',
+  bouclier_inconnu: 'Matériau absent de la liste des boucliers pour cette forme',
+  // décision R481 : le détail donne « unités / classe » et « matériaux / maximum »
+  bouclier_quantites: 'Bouclier qui n’a pas autant d’unités de matériau que sa classe',
+  bouclier_trop_de_materiaux: 'Trop de matériaux différents dans le bouclier',
   symbiose_magie: 'Magie de la symbiose hors des magies du personnage',
   maitrise_arme_exclue: 'Maîtrise sur des armes de monstres (pas de maîtrise)',
   // maîtrises d'armes (décisions R148 à R151) : messages du cahier des charges de la refonte ; le détail nomme la source, la famille, les points
@@ -177,6 +180,8 @@ export const ENDROITS_DES_CONTROLES = Object.freeze({
   bouclier_manquant: BOUCLIER,
   bouclier_matiere_manquante: BOUCLIER,
   bouclier_inconnu: BOUCLIER,
+  bouclier_quantites: BOUCLIER,
+  bouclier_trop_de_materiaux: BOUCLIER,
   symbiose_magie: ['etape-posture'],
   // le détail d'une maîtrise posée par un accessoire commence par « accessoire:<emplacement> » (v_personnage_controle)
   maitrise_arme_exclue: ({ detail }) => (String(detail ?? '').startsWith('accessoire:') ? ['etape-accessoires'] : MAITRISES),

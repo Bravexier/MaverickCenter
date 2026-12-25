@@ -21,7 +21,7 @@ import type { PanneauRendu } from '../equipement/PanneauDeRegles.astro';
 // 2026-10-29, les onglets Armures et Boucliers de la page « Équipement » ; demandes du propriétaire, 2026-10-15 : « Je souhaite faire la refonte de l'onglet armure, de la même manière que
 // les Armes. […] Les deux seront dans la page » ; « les autres armures étant composées de deux matériaux il faut donc deux tables des matériaux à
 // sélectionner pour avoir l'armure ainsi créée. Une liste plus classique est disponible également. Il faut aussi le tableau d'amélioration » ; « Il faut
-// aussi inclure ce fonctionnement pour les boucliers » ; « Pour les bouclier c'est forme + matière ») : rendus depuis les tables de la base
+// aussi inclure ce fonctionnement pour les boucliers ») : rendus depuis les tables de la base
 // (lib/armures-db.mjs), jamais depuis les Markdown des pages « Armures » et « Bouclier » ; en tête de chaque page, son panneau de règles, replié
 // (components/equipement/PanneauDeRegles.astro, migration 0056 : le texte avant les tableaux de la page, sans la création par pièces que la
 // décision R95 a retirée, migration 0055) ; sur la page Armures, dessous, le texte de la page « Pièces élémentaires » qui touche les armures et les
@@ -36,9 +36,10 @@ import type { PanneauRendu } from '../equipement/PanneauDeRegles.astro';
 //     choisit l'armure ;
 //   - Boucliers (demandes du propriétaire, 2026-10-16) : la forme, et sous elle le tableau des améliorations (« je veux que la table d'amélioration
 //     soit directement sous celui de la forme » ; quatre colonnes depuis le 2026-10-17 : coût en RO, coût en matériaux, AP supplémentaire, +1 cran de
-//     solidité, chacune modifiable), la matière à côté ; une forme et une matière donnent le bouclier préfabriqué (décision R78), sa fiche
-//     à côté, avec son poids (la couleur de sa case dans l'onglet : décision R92, « Requiert N Force minimum » en infobulle) ; dessous, la liste
-//     complète des boucliers en UN tableau, replié par défaut, triable par toutes ses colonnes (AP et AM séparés) ; la liste des poids n'est plus
+//     solidité, chacune modifiable), le matériau à côté ; une forme et un matériau donnent un bouclier de la liste, sa fiche
+//     à côté, avec son poids (la couleur de sa case dans l'onglet : décision R92, « Requiert N Force minimum » en infobulle) ; sous la fiche, ses
+//     matériaux : d'autres s'y ajoutent, avec leurs quantités, pour un bouclier amalgame (décision R481) ; dessous, la liste
+//     complète des boucliers d'un seul matériau en UN tableau, replié par défaut, triable par toutes ses colonnes (AP et AM séparés) ; la liste des poids n'est plus
 //     affichée (« Pas besoin de tableau pour l'expliquer ») : elle reste dans la page pour le mode modification et sans JavaScript.
 // Plus de tableau MATÉRIAUX (prix, description, fabrication) sous les deux panneaux : il est mêlé au tableau des matériaux de la page « Composants », sa
 // seule source (décision R62), où chaque panneau renvoie (demande du propriétaire, 2026-10-16 : « Les onglets Matériaux présent en bas de page de
@@ -313,9 +314,12 @@ const cumulEnRo = (cible: 'armure' | 'bouclier', niveau: number) =>
   {vue === 'boucliers' && (
   <section class="armures-panneau equipement-panneau" id="boucliers" aria-labelledby="titre-boucliers" data-panneau="bouclier">
     <PanneauDeRegles panneau={regles} />
-    <p class="armures-aide js-seul">Choisissez une forme et une matière : le bouclier ainsi créé s’ouvre à côté, avec son amélioration. Un bouclier de la liste, plus bas, se choisit aussi d’un clic.</p>
-    <p class="armures-aide">La page compose un bouclier d’une seule matière (« forme + matière », décision R78) ; les règles ci-dessus permettent d’en mêler jusqu’à 3 différentes.</p>
-    <p class="armures-renvoi">La description et la fabrication de chaque matière sont sur la page <a href={materiauxDesComposants}>Composants</a>, où les matériaux se modifient (décision R62).</p>
+    <p class="armures-aide js-seul">
+      Choisissez une forme et un matériau : le bouclier ainsi créé s’ouvre à côté, avec son amélioration. Il prend autant d’unités de matériau que sa
+      classe : pour un bouclier amalgame, ajoutez-y d’autres matériaux à côté, jusqu’à {armures.materiauxDifferentsMax} différents, dans la limite de sa
+      classe. Un bouclier de la liste, plus bas, se choisit aussi d’un clic.
+    </p>
+    <p class="armures-renvoi">La description et la fabrication de chaque matériau sont sur la page <a href={materiauxDesComposants}>Composants</a>, où les matériaux se modifient (décision R62).</p>
 
     <div class="armures-vue" data-vue="bouclier">
       <div class="armures-principal">
@@ -353,12 +357,12 @@ const cumulEnRo = (cible: 'armure' | 'bouclier', niveau: number) =>
               compte={`+1 à +${armures.ameliorations.bouclier.length}`}
               bloc="armures-bloc"
               classeTable="armures-table armures-table--ameliorations armures-table--ameliorations-bouclier table-donnees--serree"
-              note="Une amélioration +N demande les coûts des niveaux +1 à +N, matériaux compris (1 matériau de la matière du bouclier) ; l’AP est celui écrit au niveau N, les crans de solidité se cumulent (décision R76)."
+              note="Une amélioration +N demande les coûts des niveaux +1 à +N, matériaux compris (1 unité du matériau majoritaire du bouclier, au choix en cas d’égalité : décision R481) ; l’AP est celui écrit au niveau N, les crans de solidité se cumulent (décision R76)."
             >
               <thead>
                 <tr>
                   <th scope="col">Niveau</th><th scope="col" title="Coût en Ricken d’or">Coût</th>
-                  <th scope="col" title="Coût en matériaux : 1 matériau de la matière du bouclier (décision R76)">Matériaux</th>
+                  <th scope="col" title="Coût en matériaux : 1 unité du matériau majoritaire du bouclier, au choix en cas d’égalité (décision R481)">Matériaux</th>
                   <th scope="col" title="Les lignes +1 à +N">Coût cumulé</th>
                   <th scope="col" title="AP supplémentaire : celui du niveau choisi (décision R76)">AP</th>
                   <th scope="col" title="+1 cran de solidité : les crans se cumulent (décision R76)">Solidité</th>
@@ -375,14 +379,14 @@ const cumulEnRo = (cible: 'armure' | 'bouclier', niveau: number) =>
           </div>
           <Tableau
             id="matieres-de-bouclier"
-            titre="Matière"
+            titre="Matériau"
             compte={armures.matieres.length}
             bloc="armures-bloc"
             classeTable="armures-table armures-table--choix table-donnees--serree"
             attributsTable={{ 'data-choix': 'matiere' }}
             note="« Les matériaux n’ont pas les mêmes stats pour les boucliers par rapport aux armures. »"
           >
-            <thead><tr><th scope="col">Matière</th><th scope="col">Défense</th><th scope="col" title="Crans de solidité">Sol.</th><th scope="col">Prix</th></tr></thead>
+            <thead><tr><th scope="col">Matériau</th><th scope="col">Défense</th><th scope="col" title="Crans de solidité">Sol.</th><th scope="col">Prix</th></tr></thead>
             <tbody>{armures.matieres.map((m) => <Fragment set:html={htmlDeLigneDeMateriau(m, 'matiere')} />)}</tbody>
           </Tableau>
         </div>
@@ -399,15 +403,15 @@ const cumulEnRo = (cible: 'armure' | 'bouclier', niveau: number) =>
             classeTable="armures-table armures-table--liste armures-table--boucliers"
             attributsTable={{ 'data-triable': '' }}
           >
-            <p slot="avant" class="tableau__note armures-bloc__note js-seul">Un en-tête trie la colonne (croissant, décroissant, puis l’ordre de l’onglet) ; une ligne choisit le bouclier.</p>
+            <p slot="avant" class="tableau__note armures-bloc__note js-seul">Un en-tête trie la colonne (croissant, décroissant, puis l’ordre de l’onglet) ; une ligne choisit le bouclier. La liste donne les boucliers d’un seul matériau.</p>
             <thead>
               <tr>
                 <th scope="col" data-tri="nom">Nom</th>
                 <th scope="col" data-tri="forme" title="Forme et classe : un bouclier de classe N demande N matériaux">Forme</th>
-                <th scope="col" data-tri="matiere">Matière</th>
+                <th scope="col" data-tri="matiere">Matériau</th>
                 <th scope="col" data-tri="ap" title="Armure physique">AP</th>
                 <th scope="col" data-tri="am" title="Armure magique">AM</th>
-                <th scope="col" data-tri="solidite" title="Crans de solidité : ceux de la matière (décision R78)">Solidité</th>
+                <th scope="col" data-tri="solidite" title="Crans de solidité : ceux du matériau">Solidité</th>
                 <th scope="col" data-tri="poids" title="Le poids du bouclier : la couleur de sa case dans l’onglet ; sa Force minimum en infobulle">Poids</th>
                 <th scope="col" data-tri="prix">Prix</th>
               </tr>
@@ -421,8 +425,12 @@ const cumulEnRo = (cible: 'armure' | 'bouclier', niveau: number) =>
 
       <aside class="armures-cote" aria-label="Bouclier choisi">
         <section class="pfiche" data-fiche="bouclier" aria-label="Fiche du bouclier" aria-live="polite">
-          <p class="pfiche__vide js-seul">Choisissez une forme et une matière, ou un bouclier de la liste.</p>
+          <p class="pfiche__vide js-seul">Choisissez une forme et un matériau, ou un bouclier de la liste.</p>
         </section>
+        {/* les matériaux du bouclier choisi et leurs quantités (décision R481), écrits par le script : hors de la fiche, que les lecteurs d'écran relisent à chaque
+            choix ; `data-differents-max` : les matériaux différents d'un bouclier au plus (regle_constante 'bouclier.materiaux_differents_max') */}
+        <section class="pcompo" data-composition data-differents-max={armures.materiauxDifferentsMax} aria-label="Matériaux du bouclier" hidden></section>
+        <p class="pcompo__annonce" role="status" data-annonce></p>
         {/* la liste des poids : plus affichée (« Pas besoin de tableau pour l'expliquer ») ; reste pour le mode modification (nom, Force) et sans JavaScript */}
         <Tableau
           id="poids-de-bouclier"

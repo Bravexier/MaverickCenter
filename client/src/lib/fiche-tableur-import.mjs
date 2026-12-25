@@ -416,6 +416,18 @@ function sansLesMains(nom) {
   return i >= 0 && /^\s*(?:une|deux|1|2)\b[^()]*mains?\s*$/i.test(brut.slice(i + 1, -1)) ? brut.slice(0, i).trim() : brut;
 }
 
+/**
+ * Un matériau de bouclier écrit (décision R481) : « 2 Fer », « 2× Fer » ou « Fer ×2 » (lireObjet) ; sans quantité, « Fer ». null pour un texte vide ;
+ * { nom, quantite: number | null }.
+ */
+function lireMateriauEcrit(ecrit) {
+  if (!ecrit) return null;
+  const devant = /^(\d+)(?: ?[×xX])?\s+(\S.*)$/.exec(ecrit);
+  if (devant) return { nom: devant[2], quantite: Number(devant[1]) };
+  const derriere = lireObjet(ecrit);
+  return derriere.nom === ecrit ? { nom: ecrit, quantite: null } : derriere;
+}
+
 // ------------------------------------------------------------------ l'import
 
 /**
@@ -532,7 +544,7 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
     surnom: texte(d.surnom) || null,
     lieu_origine: texte(d.lieuOrigine) || null,
     race_id: null, ethnie_id: null, magie_innee_id: null, magie_acquise_id: null, caracteristique_magie_id: null, metier_id: null,
-    bouclier_classe_id: null, bouclier_materiau_id: null, bouclier_amelioration_id: null, bouclier_solidite: null, sante_actuelle: null, chakra_actuel: null, barriere_actuelle: null, corruption: null, barre4_actuelle: null,
+    bouclier_classe_id: null, bouclier_materiaux: [], bouclier_amelioration_id: null, bouclier_solidite: null, sante_actuelle: null, chakra_actuel: null, barriere_actuelle: null, corruption: null, barre4_actuelle: null,
     notes: null, evenements: null, posture_id: null, symbiose_magie_id: null,
   });
 
@@ -1495,28 +1507,44 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
     }
   }
 
-  // ---- bouclier (décision R96 : une forme et une matière) : la forme en AA26 ; la matière en AF26, suivie de l'amélioration (« Fer · niv. 2 — … ») ;
-  // un classeur d'avant (plusieurs matériaux : « Fer ×2, Bois ×1 », ou les trois cases de la fiche auto) donne sa première matière, les autres sont
-  // dites perdues ; la solidité du moment « N / M » en AX26 (modèle ordinateur)
+  // ---- bouclier (décision R481 : une forme et un à trois matériaux) : la forme en AA26 ; les matériaux en AF26, suivis de l'amélioration (« 2 Fer,
+  // 1 Mythril, 2 Bois · niv. 2 — … », aussi « Fer ×2, Mythril ×1 »), ou les trois cases de la fiche auto et leurs quantités ; la solidité du moment
+  // « N / M » en AX26 (modèle ordinateur). Une composition qui ne se lit pas entière est citée, rien n'en est repris
   if (texte(d.bouclier.nom)) f.bouclier_classe_id = unSeul(retrouver(regles.boucliers, texte(d.bouclier.nom)), 'Bouclier', texte(d.bouclier.nom))?.id ?? null;
-  const [matieres, ameliorationDuBouclier] = auto
-    ? [d.bouclier.materiaux.map((m) => texte(m.materiau)).filter(Boolean), null]
-    : (() => {
-      const [composition, ...suite] = texte(d.bouclier.composition).split(SEPARATEUR_D_ARMURE.trim()).map((x) => x.trim());
-      return [String(composition ?? '').split(',').map((x) => lireObjet(x)?.nom).filter(Boolean), suite.join(` ${SEPARATEUR_D_ARMURE.trim()} `) || null];
-    })();
-  for (const nom of matieres) {
-    const materiau = unSeul(retrouver(regles.materiaux_bouclier, nom), 'Bouclier, matériau', nom);
-    if (!materiau) continue;
-    if (!f.bouclier_classe_id) perdu(`Bouclier, matière « ${nom} » sans forme`);
-    else if (f.bouclier_materiau_id) perdu(`Bouclier, matériau : « ${nom} » (un bouclier n’a plus qu’une forme et une matière : décision R96)`);
-    else f.bouclier_materiau_id = materiau.id;
-  }
-  if (ameliorationDuBouclier && f.bouclier_materiau_id) f.bouclier_amelioration_id = amelioration(ameliorationDuBouclier, 'bouclier', 'Bouclier, amélioration');
+  const [composition, ameliorationDuBouclier] = (() => {
+    if (auto) {
+      // (une quantité vide ou nulle : la case n'en dit pas, les emplacements libres de la fiche auto montrent « 0 »)
+      const cases = d.bouclier.materiaux.map((m) => ({ nom: texte(m.materiau), ecrit: texte(m.quantite) })).filter((m) => m.nom)
+        .map((m) => ({ nom: m.nom, ecrit: m.ecrit === '0' ? '' : m.ecrit }));
+      const lus = cases.map((m) => ({ nom: m.nom, quantite: m.ecrit === '' ? null : /^\d+$/.test(m.ecrit) ? Number(m.ecrit) : Number.NaN }));
+      return [{ lus, ecrit: cases.map((m) => (m.ecrit ? `${m.ecrit} ${m.nom}` : m.nom)).join(', ') }, null];
+    }
+    const [debut, ...suite] = texte(d.bouclier.composition).split(SEPARATEUR_D_ARMURE.trim()).map((x) => x.trim());
+    const lus = String(debut ?? '').split(',').map((x) => lireMateriauEcrit(x.trim())).filter(Boolean);
+    return [{ lus, ecrit: texte(d.bouclier.composition) }, suite.join(` ${SEPARATEUR_D_ARMURE.trim()} `) || null];
+  })();
+  if (composition.lus.length) {
+    const forme = trouver(regles.boucliers, f.bouclier_classe_id);
+    const lus = composition.lus.map((l) => ({ ...l, materiau: unSeul(retrouver(regles.materiaux_bouclier, l.nom), 'Bouclier, matériau', l.nom) }));
+    const inconnu = lus.some((l) => !l.materiau);
+    const maximum = regles.constantes['bouclier.materiaux_differents_max'];
+    let refus = null;
+    if (inconnu) refus = 'un matériau n’est pas reconnu';
+    else if (!forme) refus = 'sans forme de bouclier reconnue';
+    else if (lus.some((l) => l.quantite !== null && !(l.quantite >= 1))) refus = 'une quantité illisible';
+    else if (new Set(lus.map((l) => l.materiau.id)).size !== lus.length) refus = 'un même matériau écrit deux fois';
+    else if (lus.length > maximum) refus = `plus de ${maximum} matériaux différents (décision R481)`;
+    else if (lus.length > 1 && lus.some((l) => l.quantite === null)) refus = 'des quantités manquent pour les partager (décision R481)';
+    // (un matériau inconnu seul est déjà cité par unSeul)
+    if (refus && !(inconnu && lus.length === 1 && !ameliorationDuBouclier)) perdu(`Bouclier, matériaux : « ${composition.ecrit} » non repris, ${refus}`);
+    if (!refus) f.bouclier_materiaux = lus.map((l, i) => ({ rang: i + 1, materiau_id: l.materiau.id, quantite: l.quantite ?? forme.classe }));
+  } else if (ameliorationDuBouclier) perdu(`Bouclier, amélioration : « ${ameliorationDuBouclier} » sans matériau`);
+  if (ameliorationDuBouclier && f.bouclier_materiaux.length) f.bouclier_amelioration_id = amelioration(ameliorationDuBouclier, 'bouclier', 'Bouclier, amélioration');
   const soliditeDuBouclier = auto || texte(d.bouclier.solidite) === MODELE_DE_LA_SOLIDITE ? '' : texte(d.bouclier.solidite);
   if (soliditeDuBouclier) {
     const [actuelle] = paireDe(cellule(d.bouclier.solidite));
-    if (!f.bouclier_materiau_id) perdu(`Bouclier, solidité : « ${soliditeDuBouclier} » sans bouclier`);
+    if (!f.bouclier_materiaux.length) perdu(`Bouclier, solidité : « ${soliditeDuBouclier} » sans bouclier`);
+    else if (!bouclierDe(regles, f)?.complet) perdu(`Bouclier, solidité : « ${soliditeDuBouclier} » sans bouclier complet`);
     else if (actuelle === null) perdu(`Bouclier, solidité : « ${soliditeDuBouclier} » illisible`);
     else f.bouclier_solidite = soliditeDuBouclierAEcrire(regles, f, entierDe(actuelle, soliditeDuBouclier, 'Bouclier, solidité'));
   }

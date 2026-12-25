@@ -177,7 +177,7 @@ export const RENDUS_DES_ARMURES = {
   },
   'bouclier-amelioration-materiaux': (valeur) => {
     const n = entierOuNul(valeur);
-    return `<span class="pamel-materiaux" data-materiaux="${n ?? 0}"${n ? ' title="Une unité de la matière du bouclier (décision R76)"' : ''}>${n ? `+${n}&#8239;matériau${n > 1 ? 'x' : ''}` : VIDE}</span>`;
+    return `<span class="pamel-materiaux" data-materiaux="${n ?? 0}"${n ? ' title="Une unité du matériau majoritaire du bouclier, au choix en cas d’égalité (décision R481)"' : ''}>${n ? `+${n}&#8239;matériau${n > 1 ? 'x' : ''}` : VIDE}</span>`;
   },
   'bouclier-amelioration-ap': (valeur) => {
     const n = entierOuNul(valeur);
@@ -271,7 +271,7 @@ export function htmlDeLigneDAmelioration(a, cumul = '') {
 /**
  * La ligne d'une amélioration de bouclier (+1 à +5) : le niveau (bouton : choisir l'amélioration), puis ses quatre cases, chacune modifiable (demande du
  * propriétaire, 2026-10-17 : « Le +1matériaux devrai être dans le cout (une 2e collonne cout matériaux boolean) Les effet séparés en deux autres colones
- * aussi, Valeur d'AP supplémentaire, et Solidité + 1 ou non ») : le coût en RO, le coût en matériaux (1 matériau de la matière du bouclier : R76), l'AP
+ * aussi, Valeur d'AP supplémentaire, et Solidité + 1 ou non ») : le coût en RO, le coût en matériaux (1 unité du matériau majoritaire du bouclier : R76, R481), l'AP
  * supplémentaire, le cran de solidité.
  */
 export function htmlDeLigneDAmeliorationDeBouclier(a, cumul = '') {
@@ -298,9 +298,9 @@ export function htmlDeLigneDeForme(f) {
 }
 
 /**
- * La ligne d'un bouclier préfabriqué de la liste (un seul tableau, triable : demande du propriétaire, 2026-10-16) : son nom (bouton : choisir ce
+ * La ligne d'un bouclier d'un seul matériau, de la liste (un seul tableau, triable : demande du propriétaire, 2026-10-16) : son nom (bouton : choisir ce
  * bouclier), sa forme (nom en lecture, suit son renommage ; « Classe N »), sa matière, son AP et son AM (deux colonnes : « Sépare donc les AP des AM »),
- * sa solidité (celle de la matière : décision R78), son poids (la couleur de sa case dans l'onglet : décision R92, modifiable) et son prix. L'AP, l'AM
+ * sa solidité (celle de son matériau), son poids (la couleur de sa case dans l'onglet : décision R92, modifiable) et son prix. L'AP, l'AM
  * et le prix se calculent d'après la forme et la matière (décision R207 (1), E6 : lib/armure-forge.mjs#defenseDuBouclier, #prixDuBouclier) : en lecture
  * (`data-ed-lecture`, le service les refuse et les recalcule ; la case suit la ligne qu'il renvoie). `b` : la ligne de la table bouclier (avec `matiere`, la clé de sa matière) ; `matiere` :
  * la matière ({ nom, type, ligne }) ; `forme` : la ligne de bouclier_classe ; `ordre` : le rang de la ligne dans l'onglet (`data-ordre`, l'ordre sans
@@ -320,7 +320,7 @@ export function htmlDeLigneDeBouclier(b, matiere, { forme = null, ordre = null }
     + `<td class="bouclier__matiere">${matiere ? htmlDeMateriau(matiere.nom, matiere.type) : VIDE}</td>`
     + `<td class="bouclier__ap" data-ed-lecture="${ed('bouclier', cle, 'ap')}" data-ed-rendu="protection-ap">${rendu('protection-ap', b.ap, b)}</td>`
     + `<td class="bouclier__am" data-ed-lecture="${ed('bouclier', cle, 'am')}" data-ed-rendu="protection-am">${rendu('protection-am', b.am, b)}</td>`
-    + `<td class="bouclier__solidite"><span class="psol" data-solidite="${solidite}" title="Solidité de la matière (décision R78)">${solidite}</span></td>`
+    + `<td class="bouclier__solidite"><span class="psol" data-solidite="${solidite}" title="Solidité du matériau">${solidite}</span></td>`
     + `<td class="bouclier__poids" data-ed="${ed('bouclier', cle, 'poids_id')}" data-ed-rendu="bouclier-poids">${rendu('bouclier-poids', b.poids_id, b, ctx)}</td>`
     + `<td class="bouclier__prix" data-ed-lecture="${ed('bouclier', cle, 'prix_brut')}" data-ed-rendu="protection-prix">${rendu('protection-prix', b.prix_brut, b)}</td>`
     + '</tr>';

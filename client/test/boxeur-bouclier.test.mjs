@@ -10,6 +10,7 @@ import { effetDeBouclierEcrit } from '../src/lib/bouclier-texte.mjs';
 import { ficheVide } from '../src/lib/fiche-format.mjs';
 import * as M from '../src/lib/fiche-moteur.mjs';
 import { reglesDImport } from './aide-base-d-import.mjs';
+import { bouclierAmalgame, bouclierDUn } from './aide-bouclier.mjs';
 
 const regles = reglesDImport(); // tel que la page le reçoit
 const BOXEUR = 'classes/boxeur';
@@ -20,11 +21,11 @@ const pugilat = regles.armes.find((a) => a.famille_id === 'pugilat');
 const nonPugilat = regles.armes.find((a) => a.famille_id !== 'pugilat' && regles.familles_armes.find((f) => f.id === a.famille_id)?.maitrisable !== false);
 const xpDuNiveau = (n) => regles.niveaux.find((l) => l.niveau === n).xp_min;
 
-/** Un Boxeur, au niveau global `niveau`, un bouclier (forme + matière) de la liste, ses armes. */
+/** Un Boxeur, au niveau global `niveau`, un bouclier de la liste (une forme, un matériau), ses armes. */
 const fiche = (niveau, { bouclier = null, armes = [pugilat], solidite = null, ...reste } = {}) => ({
   ...ficheVide('Essai'), race_id: 'races/humain', ethnie_id: 'races/humain#ethnie:humain-central', magie_innee_id: 'magies/magie-du-feu',
   classes: [{ rang: 1, classe_id: BOXEUR, specialite_id: null }], xp: xpDuNiveau(niveau),
-  bouclier_classe_id: bouclier?.classe_id ?? null, bouclier_materiau_id: bouclier?.materiau_id ?? null, bouclier_solidite: solidite,
+  ...(bouclier ? bouclierDUn(regles, bouclier.classe_id, bouclier.materiau_id) : {}), bouclier_solidite: solidite,
   armes: armes.map((a, i) => ({ rang: i + 1, arme_id: a.id, materiau_id: null })), ...reste,
 });
 /** Les règles sans l'effet « Mur » (pour comparer ce qu'il ajoute). */
@@ -125,7 +126,7 @@ test('R267 (3), R255 (2), R269 : dès qu’un bouclier est porté, Bouclier d’
 
 test('R269 (3), R267 (3) : sans bouclier porté, avec une arme qui n’est pas du pugilat, ou le bouclier cassé (rien pour Bouragé, Bouclier d’attaque ni Mur : R108), rien n’est ajouté', () => {
   const b = boucliers[3];
-  // sans bouclier (la forme seule, sans matière, n'est pas un bouclier de la liste)
+  // sans bouclier (la forme seule, sans matériau, n'est pas un bouclier complet)
   assert.deepEqual(lignes(degats(regles, fiche(20)), DONS.attaque), []);
   assert.deepEqual(lignes(degats(regles, fiche(20, { bouclier: { classe_id: b.classe_id, materiau_id: null } })), DONS.bourage), []);
   // une arme d'une autre famille que le pugilat
@@ -173,4 +174,23 @@ test('R267 (1), R255 (1) et (4) : Mur ajoute toute l’AP et l’AM du bouclier,
   // un bouclier cassé n'ajoute plus rien (R108)
   const casse = M.defenseDe(regles, fiche(20, { bouclier: boucliers[0], solidite: 0 }));
   assert.deepEqual([casse.ap.bouclier, casse.am.bouclier, casse.ap.total], [0, 0, M.defenseDe(regles, fiche(20)).ap.total]);
+});
+
+test('R481, R255 : un bouclier amalgame joue comme un autre — son AP et son AM pour Bouclier d’attaque, le poids du plus lourd de ses matériaux pour Bouragé, le tout pour Mur', () => {
+  // la plus grande classe, et trois matériaux de la liste qui n'y ont pas tous le même poids
+  const forme = regles.boucliers.reduce((g, f) => (f.classe > g.classe ? f : g));
+  const lourdeur = (id) => M.POIDS_DU_BOUCLIER[regles.boucliers_formes_matieres.find((b) => b.classe_id === forme.id && b.materiau_id === id).poids_id];
+  const tries = regles.materiaux_bouclier.map((m) => m.id).sort((a, b) => lourdeur(a) - lourdeur(b));
+  const [leger, moyen, lourd] = [tries[0], tries[Math.floor(tries.length / 2)], tries.at(-1)];
+  assert.ok(lourdeur(leger) < lourdeur(lourd), 'des matériaux de poids différents');
+  const f = { ...fiche(20, { classes: [{ rang: 1, classe_id: BOXEUR, specialite_id: dons.get(DONS.bourage).specialite_id }], capacites: [{ capacite_id: DONS.bourage }] }),
+    ...bouclierAmalgame(forme.id, [[leger, forme.classe - 2], [moyen, 1], [lourd, 1]]) };
+  const porte = M.bouclierDe(regles, f);
+  const somme = (cle) => [[leger, forme.classe - 2], [moyen, 1], [lourd, 1]].reduce((s, [id, n]) => s + n * (regles.materiaux_bouclier.find((m) => m.id === id)[cle] ?? 0), 0);
+  assert.deepEqual([porte.complet, porte.amalgame, porte.ap, porte.am], [true, true, somme('ap'), somme('am')]);
+  const dg = degats(regles, f);
+  assert.deepEqual(lignes(dg, DONS.attaque).map((l) => l.valeur), [Math.max(1, Math.floor((porte.ap + porte.am + 4) / 3))], 'Bouclier d’attaque, les +2 de Mur compris, ÷ 3 avec Égide d’assaut');
+  assert.deepEqual(lignes(dg, DONS.bourage).map((l) => l.valeur), [2 * lourdeur(lourd)], 'Bouragé : le plus lourd');
+  const avecMur = M.defenseDe(regles, f);
+  assert.deepEqual([avecMur.ap.bouclier, avecMur.am.bouclier], [porte.ap + 2, porte.am + 2], 'Mur');
 });

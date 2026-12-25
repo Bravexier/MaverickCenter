@@ -145,6 +145,7 @@ export const NOMS_DES_TABLES = Object.freeze({
   personnage_accessoire: 'Accessoire du personnage',
   personnage_arme: 'Arme du personnage',
   personnage_armure_partie: 'Partie d’armure du personnage',
+  personnage_bouclier_materiau: 'Matériau du bouclier du personnage',
   personnage_capacite: 'Don de classe choisi du personnage',
   personnage_classe: 'Classe du personnage',
   personnage_don_obtenu: 'Don obtenu du personnage',

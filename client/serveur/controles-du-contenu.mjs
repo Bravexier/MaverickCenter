@@ -167,11 +167,12 @@ export function controlerLeContenu(db, { heritees = new Set(), types = TYPES } =
     if (r.empreinte !== e) signaler('commentaire_orphelin', r.id, 'empreinte_du_texte', `commentaire_orphelin ${r.id} : empreinte ${r.empreinte} != sha256(texte) ${e}`);
   }
   // (0168 : le plafond de bouclier d'une classe n'est plus stocké, la vue v_classe_depart le calcule : plus rien à comparer)
-  // La liste des boucliers (onglet Boucliers, R78) a un bouclier pour chaque forme et chaque matière : la fiche de personnage en tire celui qu'elle porte
-  // (décision R96, forme + matière ; une fiche dont le couple manque est signalée par la règle bouclier_inconnu de v_personnage_controle).
+  // La liste des boucliers (onglet Boucliers) a un bouclier pour chaque forme et chaque matériau : c'est le bouclier d'un seul matériau, et la fiche de
+  // personnage tire de ces boucliers le poids d'un amalgame (décision R481 ; un couple qui manque est signalé par la règle bouclier_inconnu de
+  // v_personnage_controle).
   for (const r of db.prepare(`SELECT c.id AS classe, m.ressource_id AS matiere FROM bouclier_classe c CROSS JOIN materiau_bouclier m
     WHERE NOT EXISTS (SELECT 1 FROM bouclier b WHERE b.classe_id = c.id AND b.materiau_id = m.ressource_id)`).all()) {
-    signaler('bouclier', `${r.classe}|${r.matiere}`, 'bouclier_par_forme_et_matiere', `bouclier : pas de bouclier pour la forme ${r.classe} et la matière ${r.matiere} (la fiche ne pourrait pas le porter : R96)`);
+    signaler('bouclier', `${r.classe}|${r.matiere}`, 'bouclier_par_forme_et_matiere', `bouclier : pas de bouclier pour la forme ${r.classe} et la matière ${r.matiere} (la fiche ne pourrait pas le porter : R481)`);
   }
 
   // Complétude du lien page ↔ élément, lue sur la vue v_page_entite (migration 0157 ; la table page_entite est retirée, migration 0159) : une table dont TOUS les id sont des ids de page (ou '<id de page>#…') est une table d'entités rattachées à une page ;

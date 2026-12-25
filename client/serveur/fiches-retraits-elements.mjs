@@ -61,7 +61,8 @@ export const ELEMENTS_RETIRES = Object.freeze([
   Object.freeze({
     vise: 'materiau_bouclier', parent: 'materiau_bouclier', cle: 'ressource_id', nom: 'SELECT nom FROM {b}.ressource WHERE id = {id}',
     decrire: (l) => ({ nature: 'materiau', id: l.id, nom: l.nom ?? null, type: 'bouclier' }),
-    refs: [{ table: 'personnage', colonne: 'bouclier_materiau_id', personnage: 'id', pk: ['id'], action: 'vider' }],
+    // la ligne du matériau part, le reste du bouclier reste (v_personnage_controle : bouclier_quantites le signale ; R481)
+    refs: [{ table: 'personnage_bouclier_materiau', colonne: 'materiau_id', personnage: 'personnage_id', pk: ['personnage_id', 'rang'], action: 'supprimer' }],
   }),
   Object.freeze({
     vise: 'amelioration_equipement', parent: 'amelioration_equipement', cle: 'id', nom: 'SELECT cible FROM {b}.amelioration_equipement WHERE id = {id}',

@@ -100,6 +100,8 @@ const CONSTANTES = [
   'critique.plancher',
   // la santé au plus par niveau d'un Potentiel Illimité inné (décision R225, migration 0111 : lib/fiche-moteur.mjs#santeDuPotentiel)
   'potentiel_illimite.sante_max_par_niveau',
+  // le bouclier amalgame (décision R481) : « il n'est pas possible de faire un bouclier avec plus de 3 matériaux différents »
+  'bouclier.materiaux_differents_max',
 ];
 
 /** @param {import('node:sqlite').DatabaseSync} db */
@@ -823,8 +825,8 @@ function reglesDeLaBase(db) {
           };
         });
     })(),
-    // le bouclier (décision R96 : « Forme + matière », comme l'onglet Boucliers et R78) : les formes (`boucliers`, bouclier_classe), les matières (leur
-    // solidité, celle du bouclier : R78), les boucliers de la liste (une forme et une matière : AP, AM, poids R92) et les poids (Force minimum ; `classe` : la
+    // le bouclier (décision R481 : une forme, et autant d'unités de matériau que sa classe) : les formes (`boucliers`, bouclier_classe), les matériaux (AP, AM
+    // et solidité d'une unité), les boucliers d'un seul matériau (leur nom, leur poids : R92) et les poids (Force minimum ; `classe` : la
     // classe de la couleur du poids, lib/palette-css.mjs, famille `poids`, émise par pages/fiche/index.astro, jamais un hex)
     boucliers: lignes(db, 'SELECT id, nom, classe FROM bouclier_classe ORDER BY classe'),
     materiaux_bouclier: lignes(db, 'SELECT ressource_id, ap, am, solidite FROM materiau_bouclier ORDER BY ordre')

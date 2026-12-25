@@ -469,7 +469,7 @@ test('fiche auto de Lucien : tout ce que le classeur choisit est repris, chaque 
   const element = `Élément d'armure déduit de la magie « ${necromancie.nom} » et de la catégorie « ${vetement.type} » : ${elementaire.nom}`;
   assert.ok(r.remarques.includes(element));
   remarques.push(element);
-  assert.deepEqual([f.bouclier_classe_id, f.bouclier_materiau_id], [null, null]);
+  assert.deepEqual([f.bouclier_classe_id, f.bouclier_materiaux], [null, []]);
   assert.equal(f.evenements, `${v('C71')} : ${v('L71')}\n${v('C72')} : ${v('L72')}`);
   // les NM du classeur, plus que les NM gagnés : tous comptés, une remarque
   const nm = M.maitriseDesSorts(regles, f);
@@ -667,7 +667,7 @@ test('modèle ordinateur : une fiche écrite par la page dans l’ancienne écri
   const f = r.fiche;
   // les pièces d'armure d'un classeur d'avant la décision R95 : la fiche garde la première dans l'ordre des emplacements (le casque), devenue l'armure
   // complète (une remarque), le torse va dans nonRepris
-  // ce que la fiche n'a plus (décisions R96, R97) : le nom et l'effet hors table d'un accessoire, la Ceinture et « Autre », le second matériau du bouclier
+  // ce que la fiche n'a plus (décision R97) : le nom et l'effet hors table d'un accessoire, la Ceinture et « Autre »
   assert.deepEqual(r.nonRepris, [
     'Accessoire Chef, nom : « Couronne » (un accessoire n’a plus de nom : décision R97)',
     'Accessoire Bracelet 1, effet hors table : « Porte-bonheur » (décision R97)',
@@ -677,7 +677,6 @@ test('modèle ordinateur : une fiche écrite par la page dans l’ancienne écri
     // décision R401 : l'élément posé sur une arme d'un classeur d'avant n'est pas repris ; l'arme garde matériau et amélioration
     `Arme 1 (${epeeLongue.nom}), élément : « ${epeeDeFeu.nom} » (amélioration de l’élément « niv. 1 — ${amelioration('arme', 1).effet} ») : une arme élémentaire est désormais une des 42 armes du tableau, issue d’une arme de base précise ; non repris (décision R401)`,
     `Armure (Torse : ${torse.nom}) : une fiche ne porte plus qu’une armure complète (décision R95)`,
-    'Bouclier, matériau : « Fer » (un bouclier n’a plus qu’une forme et une matière : décision R96)',
   ]);
   // l'acquis se calcule (décision R104) : les 3 points d'Équilibre que l'acquis écrit a de plus que le calcul (ceux du joueur) ne sont pas repris ; les
   // 10 % à répartir de l'Humain central ne se déduisent pas (ils restent à faire) ; les dons du Guerrier, que la page d'avant ne comptait pas, en
@@ -721,8 +720,9 @@ test('modèle ordinateur : une fiche écrite par la page dans l’ancienne écri
   }]);
   assert.deepEqual([f.armure_id, f.armure_amelioration_id, f.armure_elementaire_id, f.armure_amelioration_elementaire_id, f.armure_parties],
     [casque.id, null, elementaire.id, amelioration('armure_elementaire', 2).id, []]);
-  // le bouclier : la forme et sa première matière (décision R96)
-  assert.deepEqual([f.bouclier_classe_id, f.bouclier_materiau_id], [parNom(regles.boucliers, 'Targe').id, parNom(regles.materiaux_bouclier, 'Bois').id]);
+  // le bouclier : la forme et ses deux matériaux comptés (décision R481)
+  assert.deepEqual([f.bouclier_classe_id, f.bouclier_materiaux], [parNom(regles.boucliers, 'Targe').id,
+    ['Bois', 'Fer'].map((nom, i) => ({ rang: i + 1, materiau_id: parNom(regles.materiaux_bouclier, nom).id, quantite: 1 }))]);
   const vide = { accessoire_effet_id: null, valeur: null, maudit: 0, competence_id: null, arme_famille_id: null };
   assert.deepEqual(f.accessoires, [
     { ...vide, emplacement: 'chef', accessoire_effet_id: competenceA.id, valeur: 7, competence_id: 'equilibre' },
@@ -1322,7 +1322,7 @@ test('AP et AM de la grille de l’armure (décision R108) : calculés, non relu
 
 test('AP et AM du bouclier (AN26, AS26 ; décision R108) : calculés, non relus, 0 cassé ; ceux que le site écrit passent sans rien dire, une autre valeur va dans nonRepris', () => {
   const forme = regles.boucliers.find((b) => b.id === 'ecu');
-  const fiche = { ...ficheVide('Bouclier'), race_id: 'races/humain', magie_innee_id: magie('Feu').id, bouclier_classe_id: forme.id, bouclier_materiau_id: 'ressources/armures#materiau:fer' };
+  const fiche = { ...ficheVide('Bouclier'), race_id: 'races/humain', magie_innee_id: magie('Feu').id, bouclier_classe_id: forme.id, bouclier_materiaux: [{ rang: 1, materiau_id: 'ressources/armures#materiau:fer', quantite: forme.classe }] };
   const entier = M.bouclierDe(regles, fiche);
   assert.ok(entier.ap > 0 && entier.solidite.max > 0, 'un bouclier qui a de l’AP');
   const casse = { ...fiche, bouclier_solidite: 0 };
@@ -1330,7 +1330,7 @@ test('AP et AM du bouclier (AN26, AS26 ; décision R108) : calculés, non relus,
   // écrits par la page : rien à dire, entier (ses valeurs) ou cassé (0)
   for (const f of [fiche, casse]) {
     const r = ficheDuClasseur(regles, deLaPage(f));
-    assert.deepEqual([r.fiche.bouclier_classe_id, r.fiche.bouclier_materiau_id, r.fiche.bouclier_solidite ?? null, r.nonRepris], [forme.id, fiche.bouclier_materiau_id, f.bouclier_solidite ?? null, []]);
+    assert.deepEqual([r.fiche.bouclier_classe_id, r.fiche.bouclier_materiaux, r.fiche.bouclier_solidite ?? null, r.nonRepris], [forme.id, fiche.bouclier_materiaux, f.bouclier_solidite ?? null, []]);
   }
   // un classeur qui écrit 4 AP pour un bouclier cassé (fait à la main, ou d'avant R108) : le site garde le sien (0), et le dit
   let r = ficheDuClasseur(regles, deLaPage(casse, { [ap]: 4, [am]: String(entier.am) }));
@@ -1342,6 +1342,52 @@ test('AP et AM du bouclier (AN26, AS26 ; décision R108) : calculés, non relus,
   // entier, une autre valeur que la sienne ; un texte qui n'est que le nombre passe
   r = ficheDuClasseur(regles, deLaPage(fiche, { [ap]: entier.ap + 5, [am]: String(entier.am) }));
   assert.deepEqual(r.nonRepris, [`Bouclier (AP) : « ${entier.ap + 5} », le site calcule ${entier.ap} (décision R108)`]);
+});
+
+test('matériaux du bouclier (AF26, décision R481) : les écritures lues ; une composition qui ne se lit pas est citée, rien n’en est repris', () => {
+  const forme = regles.boucliers.find((b) => b.classe >= 4);
+  const bocle = regles.boucliers.find((b) => b.classe === 1);
+  const id = (nom) => parNom(regles.materiaux_bouclier, nom).id;
+  const lu = (ecrit, f = forme) => ficheDuClasseur(regles, ordinateur({ AA26: f.nom, AF26: ecrit }));
+  const composition = (...l) => l.map(([nom, quantite], i) => ({ rang: i + 1, materiau_id: id(nom), quantite }));
+  for (const [ecrit, attendu] of [
+    ['Fer', [['Fer', forme.classe]]],
+    ['2 Fer, 1 Mythril, 2 Bois', [['Fer', 2], ['Mythril', 1], ['Bois', 2]]],
+    ['Fer ×2, Mythril ×1', [['Fer', 2], ['Mythril', 1]]],
+    ['1 Fer', [['Fer', 1]]], // une somme différente de la classe est gardée (le contrôle bouclier_quantites la signale)
+  ]) {
+    const r = lu(ecrit);
+    assert.deepEqual([r.fiche.bouclier_materiaux, r.nonRepris], [composition(...attendu), []], ecrit);
+  }
+  const refus = (r, ecrit, quoi) => {
+    assert.deepEqual(r.fiche.bouclier_materiaux, [], ecrit);
+    assert.ok(r.nonRepris.some((l) => l.startsWith(`Bouclier, matériaux : « ${ecrit} » non repris`) && l.includes(quoi)), `${ecrit} : ${r.nonRepris.join(' | ')}`);
+  };
+  refus(lu('Fer, Mythril'), 'Fer, Mythril', 'quantités manquent');
+  refus(lu('2 Fer, Bois'), '2 Fer, Bois', 'quantités manquent');
+  refus(lu('1 Fer, 1 Mythril, 1 Bois, 1 Or'), '1 Fer, 1 Mythril, 1 Bois, 1 Or', `plus de ${regles.constantes['bouclier.materiaux_differents_max']}`);
+  refus(lu('2 Fer, 1 Zzz'), '2 Fer, 1 Zzz', 'pas reconnu');
+  refus(lu('0 Fer'), '0 Fer', 'illisible');
+  refus(lu('1 Fer, 1 Fer'), '1 Fer, 1 Fer', 'deux fois');
+  refus(ficheDuClasseur(regles, ordinateur({ AF26: 'Fer · niv. 2' })), 'Fer · niv. 2', 'sans forme');
+  // un nom inconnu seul n'est cité qu'une fois
+  assert.equal(lu('Zzz').nonRepris.length, 1);
+  // la solidité d'un bouclier incomplet est dite ; un Bocle prend son matériau
+  assert.deepEqual(ficheDuClasseur(regles, ordinateur({ AA26: forme.nom, AF26: '1 Fer', AX26: '2 / 3' })).nonRepris, ['Bouclier, solidité : « 2 / 3 » sans bouclier complet']);
+  assert.deepEqual(lu('Fer', bocle).fiche.bouclier_materiaux, composition(['Fer', 1]));
+});
+
+test('fiche auto : les trois matériaux du bouclier et leurs quantités (AF26, AJ26, AN26 ; AH27, AL27, AP27) sont repris (décision R481)', () => {
+  const forme = regles.boucliers.find((b) => b.classe >= 4);
+  const id = (nom) => parNom(regles.materiaux_bouclier, nom).id;
+  let r = importer(avec(LUCIEN, { AA26: forme.nom, AF26: 'Fer', AH27: '2', AJ26: 'Mythril', AL27: '1', AN26: 'Bois', AP27: '1' }));
+  assert.deepEqual(r.fiche.bouclier_materiaux, [['Fer', 2], ['Mythril', 1], ['Bois', 1]].map(([n, quantite], i) => ({ rang: i + 1, materiau_id: id(n), quantite })));
+  // un seul matériau sans quantité : toute la classe ; les emplacements libres montrent « 0 »
+  r = importer(avec(LUCIEN, { AA26: forme.nom, AF26: 'Fer' }));
+  assert.deepEqual(r.fiche.bouclier_materiaux, [{ rang: 1, materiau_id: id('Fer'), quantite: forme.classe }]);
+  r = importer(avec(LUCIEN, { AA26: forme.nom, AF26: 'Fer', AJ26: 'Bois' }));
+  assert.deepEqual(r.fiche.bouclier_materiaux, []);
+  assert.ok(r.nonRepris.some((l) => l.startsWith('Bouclier, matériaux : « Fer, Bois » non repris')), r.nonRepris.join(' | '));
 });
 
 test('solidité des parties de l’armure (modèle ordinateur, décision R95) : la ligne « Sol. » de la grille relue partie par partie ; une armure à solidité unifiée, la plus basse ; le maximum écrit est dit', () => {

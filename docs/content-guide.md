@@ -886,12 +886,12 @@ ne sert qu'à la recherche et aux `[[liens]]`, et suit les tables à chaque modi
   `armes-edition.test.mjs` (en lecture, arme créée avant elles).
 
 
-## Armures et boucliers (pages `/ressources/armures/` et `/ressources/bouclier/`) : deux matériaux pour une armure, une forme et une matière pour un bouclier
+## Armures et boucliers (pages `/ressources/armures/` et `/ressources/bouclier/`) : deux matériaux pour une armure, une forme et ses matériaux pour un bouclier
 
 Demandes du propriétaire (2026-10-15) : « Je souhaite faire la refonte de l'onglet armure, de la même manière que les Armes. […] Les deux seront dans la
 page » ; « les autres armures étant composées de deux matériaux il faut donc deux tables des matériaux à sélectionner pour avoir l'armure ainsi créée. Une
 liste plus classique est disponible également. Il faut aussi le tableau d'amélioration » ; « Il faut aussi inclure ce fonctionnement pour les
-boucliers » ; « Pour les bouclier c'est forme + matière ». La page est rendue depuis les tables (`lib/armures-db.mjs`, `components/armures/ArmuresPage.astro`,
+boucliers » ; « un bouclier peut avoir jusqu'à 3 matériaux différents (dans la limite de sa classe) » (2026-12-24, décision R481). La page est rendue depuis les tables (`lib/armures-db.mjs`, `components/armures/ArmuresPage.astro`,
 `styles/armures/armures.css`), jamais depuis les Markdown des pages « Armures » et « Bouclier » ; leurs règles sont le panneau de règles de chaque
 page (« Panneaux de règles » plus haut : le texte avant les tableaux, copié par la migration 0056) ; le Markdown ne sert qu'à la recherche et aux
 `[[liens]]`, et suit les tables à chaque modification (`lib/corps-armures.mjs`).
@@ -952,10 +952,16 @@ page « Équipement » depuis la migration `0053-liens-page-equipement` ; au ren
   basculement matériaux/élément). Les 56 armures sont rendues cachées (`[data-armures-elementaires]`), lues par le script. Adresse :
   `?element-armure=<magie>&poids-armure=<poids>&amelioration-elementaire=<niveau>` (ex. `?element-armure=magie-du-feu&poids-armure=leger`).
 - **Boucliers** (demandes du propriétaire, 2026-10-16) : un tableau des **formes** (Bocle, Targe, Bouclier Rond, Écu, Pavois : classe, prix) et,
-  **directement sous lui**, les **améliorations** (+1 à +5, **quatre colonnes** : Coût en RO, Matériaux — oui : 1 matériau de la matière, R76, acheté ou
-  fourni —, AP supplémentaire — celui du niveau N —, Solidité — +1 cran ou non, **crans cumulés** — ; voir « Améliorations de bouclier » plus bas) ; à côté, le tableau des **matières** (fiche des matières pour boucliers). Une forme et une matière donnent le bouclier préfabriqué
-  (décision R78 : prix et défense tels qu'écrits, **solidité de la matière**). Dessous, **la liste des boucliers en un seul tableau, replié par défaut,
-  triable par toutes ses colonnes** (Nom, Forme, Matière, **AP et AM séparés**, Solidité, Poids, Prix : un clic sur l'en-tête trie croissant, puis
+  **directement sous lui**, les **améliorations** (+1 à +5, **quatre colonnes** : Coût en RO, Matériaux — oui : 1 unité du matériau majoritaire, au choix en cas d'égalité, R76, R481, achetée ou
+  fournie —, AP supplémentaire — celui du niveau N —, Solidité — +1 cran ou non, **crans cumulés** — ; voir « Améliorations de bouclier » plus bas) ; à côté, le tableau des **matériaux** (fiche des matières pour boucliers). Une forme et un matériau donnent un bouclier de la liste.
+  **Bouclier amalgame** (décision R481) : un bouclier prend autant d'unités de matériau que sa classe, de trois matériaux différents au plus (constante
+  `bouclier.materiaux_differents_max`), dans la limite de sa classe. Sous la fiche, le bloc « Matériaux » (`[data-composition]`) en ajoute d'autres et règle leurs
+  unités par − et + ; le premier, le **principal**, complète toujours les autres jusqu'à la classe (`lib/armure-forge.mjs#composerBouclier`). L'AP et l'AM sont la
+  somme de ceux de chaque unité, la solidité leur **moyenne à l'inférieur**, le poids celui du **plus lourd** de ses matériaux pour cette forme, le prix celui de
+  chaque unité et de la forme (`bouclierDesMateriaux` ; la fiche de personnage refait le même calcul, comparé par `test/bouclier-amalgame.test.mjs`). Un clic dans le
+  tableau des matériaux change le matériau d'un bouclier qui n'en a qu'un, en ajoute un à un bouclier amalgame (la limite atteinte est rappelée), ou retire celui
+  qu'il a déjà. Dessous, **la liste des boucliers d'un seul matériau en un tableau, replié par défaut,
+  triable par toutes ses colonnes** (Nom, Forme, Matériau, **AP et AM séparés**, Solidité, Poids, Prix : un clic sur l'en-tête trie croissant, puis
   décroissant, puis rend l'ordre de l'onglet ; une valeur absente — prix « ???? », AP ou AM non écrit, bouclier sans poids — va à la fin ; rien dans
   l'adresse ; la part pure dans `lib/armures-tri.mjs`, testée, appliquée par `src/scripts/armures.mjs` ; un poids de bouclier réécrit sur le site de dev
   refait les pastilles des boucliers). Le **poids** de chaque bouclier est **la couleur de fond de sa case dans l'onglet** du classeur original (décision
@@ -963,15 +969,14 @@ page « Équipement » depuis la migration `0053-liens-page-equipement` ; au ren
   posés par la classe `couleur-poids-<id>`, que le script reprend dans la fiche) : une pastille dans cette couleur, dans la liste avec « Requiert N Force minimum » en infobulle, et dans la fiche une cinquième tuile « Poids » dont
   l'infobulle le dit ; la liste des poids n'est plus affichée (« Pas besoin de tableau pour l'expliquer ») : elle reste dans la page pour le mode
   modification et sans JavaScript. À côté, la fiche (réduite comme celle de l'armure : les tuiles AP, AM, solidité, poids, coût, dont l'infobulle donne
-  le détail du calcul, la note R78 / R76 dans celle de la solidité). La page compose un bouclier d'une seule matière ; les règles de l'onglet
-  permettent d'en mêler jusqu'à 3 (non composé ici).
+  le détail du calcul, les notes R481 et R76 dans celle de la solidité).
 - **Tuiles des fiches** (armure, bouclier, arme) : la valeur ne déborde pas de sa tuile ; un coût en plusieurs monnaies (« 4 [PP] 362 [RO] 50 [RF] »)
   passe à la ligne entre deux monnaies, jamais entre un nombre et sa monnaie, et la tuile grandit (demande du propriétaire, 2026-10-16).
 - Les prix de la grille, des boucliers et des formes sont des RO (décision R79, exception à R63) : décomposés en monnaies ; « ???? » et un prix vide
   restent tels qu'écrits, sans calcul. Un écart de la source noté à l'import (la fiche des Écailles en tête de ligne écrit Solidité 4, celle en tête de
   colonne 3) s'affiche sous les tableaux des matériaux, tel qu'écrit (`ecartsDeLaSource`).
 - État dans l'adresse : `?materiau1=…&materiau2=…&amelioration-armure=N` (ou `?armure=<ancre>` pour une armure particulière),
-  `&forme=…&matiere=…&amelioration-bouclier=N` (un ancien `piece=…` est ignoré : R93) ; l'onglet dans l'ancre (`#armures`, `#boucliers`) ; une ancre `#armure-…` ou `#bouclier-…` choisit la ligne.
+  `&forme=…&matiere=…&amelioration-bouclier=N` (`matiere=fer` pour un seul matériau, `matiere=fer.2_mythril.1_bois.2` pour un bouclier amalgame, et `renfort-bouclier=bois` pour le matériau de ses améliorations choisi entre plusieurs à égalité ; un ancien `piece=…` est ignoré : R93) ; l'onglet dans l'ancre (`#armures`, `#boucliers`) ; une ancre `#armure-…` ou `#bouclier-…` choisit la ligne.
 - **AP et AM** (demande du propriétaire, 2026-10-17 : « L'édition des colonne AP et AM est mal pris en compte. C'est en base que les deux devraient être
   séparées et donc éditable aussi » ; « Même remarque sur les AP / AM mais pour les armures ») : les colonnes `ap` et `am`, chacune dans sa case. Depuis
   la décision R207 (1), E6 (« D'après les matériaux (+ cout de fabrication pour le prix) »), le **type, l'AP et l'AM d'une armure de la grille** (le
@@ -987,7 +992,7 @@ page « Équipement » depuis la migration `0053-liens-page-equipement` ; au ren
   `ap` et `am`. Le script de la page lit l'AP dans la case AP et l'AM dans la case AM.
 - **Améliorations de bouclier** (demande du propriétaire, 2026-10-17 : « Le +1matériaux devrai être dans le cout (une 2e collonne cout matériaux boolean)
   Les effet séparés en deux autres colones aussi, Valeur d'AP supplémentaire, et Solidité + 1 ou non ») : quatre cases, chacune une colonne de
-  `amelioration_equipement` — `cout_ro` (entier, obligatoire), `cout_materiaux` (Oui = 1, Non = NULL : 1 matériau de la matière du bouclier, R76),
+  `amelioration_equipement` — `cout_ro` (entier, obligatoire), `cout_materiaux` (Oui = 1, Non = NULL : 1 unité du matériau majoritaire du bouclier, R76, R481),
   `bonus_ap` (entier ; vide = aucun), `bonus_cran` (Oui = 1, Non = NULL ; les crans se cumulent, R76) ; le coût et l'effet écrits (`cout_brut`,
   `effet_brut`) en sont refaits (`textesDeBouclierEcrits` : « 100 + 1 Matériau », « +2 AP, +1 cran de solidité »), gardés tels qu'écrits tant qu'ils se
   lisent exactement en ces cases (`ameliorationDeBouclierExacte` : « 100 » / « +4 AP + matériaux » de la source reste) ; la ligne TOTAL reste les RO seuls.

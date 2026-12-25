@@ -155,8 +155,9 @@ function ficheRiche() {
     armure_id: trouve('armures', (a) => a.am === null && a.solidite >= 3 && Number(a.solidite_uni) !== 1, 'armure sans AM, solidité 3').id,
     armure_amelioration_id: trouve('ameliorations', (a) => a.cible === 'armure' && a.niveau === 1, 'armure 1').id,
     armure_parties: [{ emplacement_id: 'casque', solidite: 1 }, { emplacement_id: 'torse', solidite: 0 }],
-    // le bouclier (décision R96) : une forme, une matière, son amélioration et sa solidité du moment
-    bouclier_classe_id: 'ecu', bouclier_materiau_id: 'ressources/armures#materiau:bois',
+    // le bouclier (décision R481) : une forme, ses matériaux, son amélioration et sa solidité du moment
+    bouclier_classe_id: 'ecu',
+    bouclier_materiaux: [{ rang: 1, materiau_id: 'ressources/armures#materiau:bois', quantite: trouve('boucliers', (b) => b.id === 'ecu', 'écu').classe }],
     bouclier_amelioration_id: trouve('ameliorations', (a) => a.cible === 'bouclier' && a.niveau === 2, 'bouclier 2').id, bouclier_solidite: 1,
     // six emplacements, un effet de la table chacun (décision R97)
     accessoires: [
@@ -381,7 +382,7 @@ test('fiche riche : armes (nom, dégâts, lignes de l’effet, portée, solidit�
   const uniAbimee = cellulesDeLaFiche(regles, { ...riche, armure_id: uni.id, armure_amelioration_id: null, armure_elementaire_id: null, armure_amelioration_elementaire_id: null,
     armure_parties: [{ emplacement_id: ARMURE_COMPLETE, solidite: 1 }] }, { date: DATE }).cellules;
   assert.ok(Object.values(grille(uniAbimee, 'ap')).every((v) => v === M.trouver(regles.armures, uni.id).ap), 'abîmée : la valeur de l’armure');
-  // bouclier (décision R96) : la forme, la matière et l'amélioration, la classe, l'AP et l'AM calculés, la solidité du moment « N / M »
+  // bouclier (décision R481) : la forme, le matériau et l'amélioration, la classe, l'AP et l'AM calculés, la solidité du moment « N / M »
   const bouclier = M.bouclierDe(regles, riche);
   assert.equal(c[ORDINATEUR.bouclier.nom], bouclier.forme.nom);
   const ameliorationDuBouclier = M.trouver(regles.ameliorations, riche.bouclier_amelioration_id);
@@ -393,6 +394,23 @@ test('fiche riche : armes (nom, dégâts, lignes de l’effet, portée, solidit�
   // cassé (solidité 0) : ses AP et AM ne comptent plus (décision R108), 0 ; sa solidité « 0 / M » relue
   const casse = cellulesDeLaFiche(regles, { ...riche, bouclier_solidite: 0 }, { date: DATE }).cellules;
   assert.deepEqual([casse[ORDINATEUR.bouclier.ap], casse[ORDINATEUR.bouclier.am], casse[ORDINATEUR.bouclier.solidite]], [0, 0, `0 / ${bouclier.solidite.max}`]);
+});
+
+test('bouclier amalgame (décision R481) : ses matériaux comptés en AF26 ; incomplet, ses matériaux seuls, aucune valeur', () => {
+  const m = (nom, quantite, rang) => ({ rang, materiau_id: `ressources/armures#materiau:${nom}`, quantite });
+  const forme = regles.boucliers.find((b) => b.classe >= 3);
+  const amalgame = { ...ficheVide('Amalgame'), bouclier_classe_id: forme.id, bouclier_materiaux: [m('mythril', 1, 2), m('fer', forme.classe - 2, 1), m('bois', 1, 3)] };
+  const b = M.bouclierDe(regles, amalgame);
+  const c = cellulesDeLaFiche(regles, amalgame, { date: DATE }).cellules;
+  assert.equal(c[ORDINATEUR.bouclier.composition], M.ecritureDesMateriauxDuBouclier(b.materiaux));
+  assert.equal(c[ORDINATEUR.bouclier.composition].split(', ').length, 3);
+  assert.deepEqual([c[ORDINATEUR.bouclier.ap], c[ORDINATEUR.bouclier.am], c[ORDINATEUR.bouclier.solidite]], [b.ap, b.am, `${b.solidite.max} / ${b.solidite.max}`]);
+
+  // un seul matériau qui ne donne pas toute la classe : sa quantité s'écrit, rien ne se calcule
+  const incomplet = { ...amalgame, bouclier_materiaux: [m('fer', 1, 1)] };
+  const d = cellulesDeLaFiche(regles, incomplet, { date: DATE }).cellules;
+  assert.equal(d[ORDINATEUR.bouclier.composition], `1 ${M.bouclierDe(regles, incomplet).materiaux[0].nom}`);
+  for (const adresse of [ORDINATEUR.bouclier.ap, ORDINATEUR.bouclier.am, ORDINATEUR.bouclier.solidite]) assert.equal(d[adresse], undefined, adresse);
 });
 
 test('R165 : fiche riche avec une armure élémentaire — son nom (Nom Armure et la ligne), son amélioration du tableau élémentaire, six parties de 4 crans (5 au +4), son AP et son AM par partie', () => {

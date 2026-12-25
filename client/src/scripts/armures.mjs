@@ -1,7 +1,8 @@
 // Pages Armures et Boucliers, /ressources/armures/ et /ressources/bouclier/ (components/armures/ArmuresPage.astro : une page chacune depuis le
 // 2026-10-29, le même script ; ce qui manque à la page, l'autre panneau, est ignoré) — demandes du propriétaire (2026-10-15) :
 // « les autres armures étant composées de deux matériaux il faut donc deux tables des matériaux à sélectionner pour avoir l'armure ainsi créée » ;
-// « Il faut aussi inclure ce fonctionnement pour les boucliers » ; « Pour les bouclier c'est forme + matière ».
+// « Il faut aussi inclure ce fonctionnement pour les boucliers » ; puis (2026-12-24) « un bouclier peut avoir jusqu'à 3 matériaux différents (dans la
+// limite de sa classe) ».
 //   - Page Armures : choisir un matériau dans chacun des deux tableaux donne l'armure de la grille (dans un ordre comme dans l'autre) ; une ligne de la
 //     liste choisit l'armure et ses deux matériaux, une armure particulière se choisit seule (sans matériau : la source ne lui donne que le prix de
 //     l'armure entière, décision R80). La fiche s'ouvre à côté : toujours l'armure complète (une armure ne se fabrique plus pièce par pièce, décision
@@ -10,8 +11,11 @@
 //     fournies (R93 ; une armure particulière : son prix écrit, R80) ; l'amélioration en change la défense, la solidité et le coût (lib/armure-forge.mjs,
 //     décision R77). Le prix de chaque armure de la liste est calculé de même au build (lib/armures-db.mjs) ; le script le refait quand un prix de
 //     matériau ou la fabrication est réécrit (mode modification : évènement « armures:rafraichir »).
-//   - Page Boucliers : une forme et une matière donnent le bouclier préfabriqué (décision R78) ; une ligne de la liste choisit les deux ; l'amélioration
-//     en change la défense, la solidité et le coût (R76) ; la fiche montre son poids (la couleur de sa case dans l'onglet, décision R92 ; « Requiert N
+//   - Page Boucliers (décision R481) : une forme et autant d'unités de matériau que sa classe, d'un à trois matériaux différents (constante
+//     'bouclier.materiaux_differents_max', posée par la page : `data-differents-max`). Un matériau choisi dans son tableau fait tout le bouclier ; sous la
+//     fiche, « Ajouter un matériau » en mêle d'autres, dont − et + règlent les unités, le premier matériau complétant toujours jusqu'à la classe
+//     (lib/armure-forge.mjs#composerBouclier). D'un seul matériau, c'est le bouclier de la liste ; une ligne de la liste choisit la forme et ce matériau.
+//     L'amélioration en change la défense, la solidité et le coût (R76), avec du matériau majoritaire, au choix en cas d'égalité ; la fiche montre son poids (la couleur de sa case dans l'onglet, décision R92 ; « Requiert N
 //     Force minimum » dans l'infobulle de la tuile). La liste est un seul tableau, replié, triable par toutes ses colonnes (demande du propriétaire,
 //     2026-10-16) : un clic sur un en-tête trie croissant, puis décroissant, puis rend l'ordre de l'onglet (`data-ordre`) ; une valeur absente (prix
 //     « ???? », AP ou AM non écrit, bouclier sans poids) va toujours à la fin ; rien dans l'adresse (lib/armures-tri.mjs).
@@ -28,13 +32,14 @@
 //     liste) vide le choix élément/poids. Les armures sont lues dans `[data-armures-elementaires]` (components/armures/ArmuresPage.astro).
 // État dans l'adresse : ?materiau1=<clé>&materiau2=<clé>&amelioration-armure=<niveau> (ou ?armure=<ancre d'une armure particulière>, ou
 // ?element-armure=<magie>&poids-armure=<poids>&amelioration-elementaire=<niveau>),
-// &forme=<id>&matiere=<clé>&amelioration-bouclier=<niveau> (aucun paramètre en commun avec ceux de la page Armes, src/scripts/armes.mjs, ni entre les
+// &forme=<id>&matiere=<clé>&amelioration-bouclier=<niveau>, ou &matiere=<clé>.<unités>_<clé>.<unités>… pour un bouclier amalgame, avec
+// &renfort-bouclier=<clé> quand le matériau de ses améliorations est choisi entre plusieurs à égalité (aucun paramètre en commun avec ceux de la page Armes, src/scripts/armes.mjs, ni entre les
 // deux pages : l'ancienne adresse /ressources/equipement/?… mène à la page de son premier paramètre, lib/equipement.mjs#RENVOIS_DES_PAGES_ECLATEES) ;
 // une ancre `#armure-…` ou `#bouclier-…` choisit aussi cette armure ou ce bouclier, puis quitte l'adresse au premier choix. Un ancien `piece=<id>` (le tableau FABRICATION, retiré : décision R93) est ignoré, et quitte l'adresse au choix suivant.
 // Seuls imports : lib/armure-forge.mjs (le calcul) et lib/armures-tri.mjs (le tri de la liste des boucliers), qu'aucun autre script de page n'importe.
 import {
-  choixDArmureApres, ecritureDuCumul, coutDeLaLigneElementaire, coutElementaireEcrit, cumulDesLignes, estElementaire, forgerArmure, forgerArmureElementaire, forgerBouclier, nombre,
-  piecesDuMontant, prixDeLArmure, prixDuBouclier,
+  bouclierDesMateriaux, choixDArmureApres, composerBouclier, ecritureDuCumul, coutDeLaLigneElementaire, coutElementaireEcrit, cumulDesLignes, estElementaire, forgerArmure,
+  forgerArmureElementaire, forgerBouclier, materiauxMajoritaires, materiauxPossibles, nombre, piecesDuMontant, prixDeLArmure, prixDuBouclier,
 } from '../lib/armure-forge.mjs';
 import { ordonner, triSuivant } from '../lib/armures-tri.mjs';
 
@@ -86,7 +91,7 @@ if (racine) {
       bonus_ap: valeurDeLaLigne(l, 'ap'), bonus_am: valeurDeLaLigne(l, 'am'), bonus_cran: valeurDeLaLigne(l, 'cran'),
     }));
 
-  /** Un matériau (ou une matière de bouclier) tel qu'affiché dans un tableau de sélection. */
+  /** Un matériau tel qu'affiché dans un tableau de sélection. */
   function lireMateriau(ligne) {
     if (!ligne) return null;
     const bouton = ligne.querySelector('.pmat__choisir');
@@ -96,6 +101,8 @@ if (racine) {
       couleur: couleurDe(ligne.querySelector('.pmat__nom')),
       prix_ro: nombreOuNul(ligne.querySelector('.materiau-prix')?.dataset.ro),
       solidite: entier(ligne.querySelector('.psol')?.dataset.solidite),
+      ap: entier(ligne.querySelector('.pmat__defense .pdef')?.dataset.ap),
+      am: entier(ligne.querySelector('.pmat__defense .pdef')?.dataset.am),
     };
   }
 
@@ -401,91 +408,179 @@ if (racine) {
   }
 
   // ───────────────────────────────────────────── Boucliers ─────────────────────────────────────────────
-  const B = { vue: racine.querySelector('[data-vue="bouclier"]'), fiche: racine.querySelector('[data-fiche="bouclier"]'), forme: null, matiere: null, niveau: 0, derniere: null };
+  // (décision R481) `composition` : [{ materiau_id (la clé du matériau), quantite }], dont le premier, le principal, complète les autres jusqu'à la classe de la
+  // forme ; sans forme, un seul matériau, qui l'attend. `materiau` : celui des améliorations, quand plusieurs sont majoritaires (au choix) ; `renfort` : le
+  // même, tel que l'adresse l'écrit (null pour le premier, ou quand le choix ne se pose pas).
+  const B = {
+    vue: racine.querySelector('[data-vue="bouclier"]'), fiche: racine.querySelector('[data-fiche="bouclier"]'), composeur: racine.querySelector('[data-composition]'),
+    annonce: racine.querySelector('[data-annonce]'), forme: null, composition: [], materiau: null, renfort: null, niveau: 0, derniere: '',
+  };
   const videDuBouclier = B.fiche?.innerHTML ?? '';
+  const materiauxMax = Number(B.composeur?.dataset.differentsMax);
   const ligneDeForme = (id) => (id ? racine.querySelector(`tr.forme[data-forme="${CSS.escape(id)}"]`) : null);
-  const bouclierChoisi = () =>
-    B.forme && B.matiere
-      ? racine.querySelector(`tr.bouclier[data-forme="${CSS.escape(B.forme.dataset.forme)}"][data-matiere="${CSS.escape(B.matiere.dataset.materiau)}"]`)
-      : null;
+  const classeDuBouclier = () => (B.forme ? Number(B.forme.dataset.classe) : 1);
+  const composer = (geste = null) => { B.composition = composerBouclier(B.composition, classeDuBouclier(), materiauxMax, geste); };
+  /** Vrai quand un bouclier est composé : une forme et ses matériaux. */
+  const compose = () => Boolean(B.forme) && B.composition.length > 0;
+  /** La ligne de la liste : le bouclier de la forme choisie fait du seul matériau `cle`. */
+  const ligneDuBouclier = (cle) => racine.querySelector(`tr.bouclier[data-forme="${CSS.escape(B.forme.dataset.forme)}"][data-matiere="${CSS.escape(cle)}"]`);
+  const bouclierDeLaListe = () => (compose() && B.composition.length === 1 ? ligneDuBouclier(B.composition[0].materiau_id) : null);
+  function choisirDansLaListe(ligne) {
+    Object.assign(B, { forme: ligneDeForme(ligne.dataset.forme), composition: [{ materiau_id: ligne.dataset.matiere, quantite: 1 }] });
+    composer();
+  }
+  /** La composition écrite dans l'adresse : « fer », ou « fer.2_mythril.1_bois.2 » ; un matériau inconnu est ignoré (composer la remet à la classe). */
+  const compositionDeLAdresse = (texte) => (texte ?? '').split('_').map((x) => {
+    const [, cle, quantite] = /^(.*?)(?:\.(\d+))?$/.exec(x);
+    return { materiau_id: cle, quantite: Number(quantite ?? 1) };
+  }).filter((m) => ligneDeMateriau('matiere', m.materiau_id));
+  /** Les matériaux choisis tels qu'affichés, avec leurs unités et le poids qu'aurait la forme choisie faite de ce seul matériau (R92). */
+  const materiauxDuBouclier = () => B.composition.map(({ materiau_id: cle, quantite }) => {
+    const ligne = B.forme ? ligneDuBouclier(cle) : null;
+    const poids = ligne ? lirePoids(ligne) : null;
+    return { ...lireMateriau(ligneDeMateriau('matiere', cle)), quantite, poids: poids && { ...poids, force_min: poids.force } };
+  });
 
   function rendreBouclier() {
     if (!B.fiche) return;
-    const ligne = bouclierChoisi();
-    if (ligne !== B.derniere) remonter(B.vue);
-    B.derniere = ligne;
-    if (!ligne) {
+    // le panneau remonte à la fiche quand le bouclier choisi change, pas quand ses matériaux se règlent dans le panneau (regler)
+    const cleDuChoix = compose() ? `${B.forme.dataset.forme} ${B.composition.map((m) => m.materiau_id).join(' ')}` : '';
+    if (cleDuChoix !== B.derniere) remonter(B.vue);
+    B.derniere = cleDuChoix;
+    const materiaux = materiauxDuBouclier();
+    if (!compose()) {
       B.vue?.classList.remove('est-ouverte');
       B.fiche.removeAttribute('aria-labelledby');
       if (bullesDe('bouclier')) bullesDe('bouclier').innerHTML = '';
-      B.fiche.innerHTML = B.forme || B.matiere
-        ? `<p class="pfiche__vide">${B.forme ? `Forme : <strong>${e(B.forme.querySelector('.forme__choisir')?.textContent.trim())}</strong>. Choisissez la matière.` : `${pastille(lireMateriau(B.matiere))} choisie : choisissez la forme.`}</p>`
+      if (B.composeur) Object.assign(B.composeur, { hidden: true, innerHTML: '' });
+      B.fiche.innerHTML = B.forme || materiaux.length
+        ? `<p class="pfiche__vide">${B.forme ? `Forme : <strong>${e(B.forme.querySelector('.forme__choisir')?.textContent.trim())}</strong>. Choisissez le matériau.` : `${pastille(materiaux[0])} choisi : choisissez la forme.`}</p>`
         : videDuBouclier;
       return;
     }
     B.vue?.classList.add('est-ouverte');
-    const nom = ligne.querySelector('.bouclier__choisir')?.textContent.trim() ?? '';
-    // l'AP et l'AM, chacun dans sa case (rendus « protection-ap », « protection-am »)
-    const { ap, am } = defenseDe(ligne.querySelector('.bouclier__ap'), ligne.querySelector('.bouclier__am'));
-    const prix = prixDe(ligne.querySelector('.bouclier__prix'));
-    const poids = lirePoids(ligne);
-    const m = lireMateriau(B.matiere);
     const forme = B.forme.querySelector('.forme__choisir')?.textContent.trim() ?? '';
     const categorie = B.forme.querySelector('.forme__classe')?.textContent.trim() ?? '';
-    const f = forgerBouclier({ ap, am, prix: prix.ro }, m, ameliorations('bouclier'), B.niveau);
+    const amalgame = materiaux.length > 1;
+    // d'un seul matériau, le bouclier de la liste ; de plusieurs, un bouclier amalgame (le mot du propriétaire)
+    const nom = amalgame ? `${forme} amalgame` : bouclierDeLaListe()?.querySelector('.bouclier__choisir')?.textContent.trim() ?? `${forme} ${materiaux[0].nom}`;
+    const prixForme = prixDe(B.forme.querySelector('.forme__prix')).ro;
+    const bouclier = bouclierDesMateriaux(materiaux, prixForme);
+    const { poids } = bouclier;
+    const majoritaires = materiauxMajoritaires(materiaux);
+    const renfort = majoritaires.find((m) => m.cle === B.materiau) ?? majoritaires[0];
+    const f = forgerBouclier(bouclier, renfort, ameliorations('bouclier'), B.niveau);
     const niveau = B.niveau ? `Amélioration +${B.niveau}` : 'Sans amélioration';
     const c = f.cout;
-    const apLignes = [
-      ligneDeFiche(e(nom), `${signe(f.ap.bouclier)}&#8239;AP`),
-      ...(B.niveau ? [ligneDeFiche(niveau, `${signe(f.ap.amelioration)}&#8239;AP`)] : []),
-      ligneDeFiche('Total', `${f.ap.total}&#8239;AP`, 'eq-bulle__total'),
-    ].join('');
-    const amLignes = [
-      ligneDeFiche(e(nom), `${signe(f.am.bouclier)}&#8239;AM`),
-      ...(B.niveau ? [ligneDeFiche(niveau, `${signe(f.am.amelioration)}&#8239;AM`)] : []),
-      ligneDeFiche('Total', `${f.am.total}&#8239;AM`, 'eq-bulle__total'),
+    const unitesDe = (m) => `${m.quantite} × ${e(m.nom)}`;
+    const lignesDeDefense = (cle, sigle) => [
+      ...materiaux.map((m) => ligneDeFiche(unitesDe(m), `${signe(m.quantite * m[cle])}&#8239;${sigle}`)),
+      ...(B.niveau ? [ligneDeFiche(niveau, `${signe(f[cle].amelioration)}&#8239;${sigle}`)] : []),
+      ligneDeFiche('Total', `${f[cle].total}&#8239;${sigle}`, 'eq-bulle__total'),
     ].join('');
     const soliditeLignes = [
-      ligneDeFiche(`${e(m.nom)} (matière)`, String(f.solidite.matiere)),
+      ...(amalgame
+        ? [...materiaux.map((m) => ligneDeFiche(unitesDe(m), `${m.quantite} × ${m.solidite}`)),
+          ligneDeFiche(`Moyenne à l’inférieur (${materiaux.reduce((s, m) => s + m.quantite * m.solidite, 0)} ÷ ${classeDuBouclier()})`, String(f.solidite.bouclier))]
+        : [ligneDeFiche(e(materiaux[0].nom), String(f.solidite.bouclier))]),
       ...(B.niveau && f.solidite.amelioration ? [ligneDeFiche(`${niveau} (crans des niveaux +1 à +${B.niveau})`, signe(f.solidite.amelioration))] : []),
       ligneDeFiche('Total', `Solidité : ${f.solidite.total}`, 'eq-bulle__total'),
     ].join('');
-    const matieres = c.materiaux ? ` + ${c.materiaux}&#8239;${e(m.nom)}` : '';
     const coutLignes = [
-      ligneDeFiche(e(nom), c.bouclier === null ? e(prix.texte || '—') : ro(c.bouclier)),
+      ...materiaux.map((m) => ligneDeFiche(unitesDe(m), m.prix_ro === null ? '—' : ro(m.quantite * m.prix_ro))),
+      ligneDeFiche(`Forme : ${e(forme)}`, ro(prixForme)),
       ...(B.niveau ? [ligneDeFiche(`${niveau} (niveaux +1 à +${B.niveau})`, ro(c.amelioration))] : []),
-      ...(c.materiaux ? [ligneDeFiche(`Matériaux : ${c.materiaux} × ${e(m.nom)}`, `${c.materiaux} × ${ro(c.prix_matiere)}`)] : []),
+      ...(c.materiaux ? [ligneDeFiche(`Matériaux de l’amélioration : ${c.materiaux} × ${e(renfort.nom)}`, `${c.materiaux} × ${ro(c.prix_materiau)}`)] : []),
       ligneDeFiche('Total', c.ro_materiaux_fournis === null ? '—'
-        : `${ro(c.ro_materiaux_fournis)}${matieres}${c.materiaux && c.ro_total !== null ? ` <span class="pfiche__ou">ou</span> ${ro(c.ro_total)}` : ''}`, 'eq-bulle__total'),
+        : `${ro(c.ro_materiaux_fournis)}${c.materiaux ? ` + ${c.materiaux}&#8239;${e(renfort.nom)}` : ''}${c.materiaux && c.ro_total !== null ? ` <span class="pfiche__ou">ou</span> ${ro(c.ro_total)}` : ''}`, 'eq-bulle__total'),
+    ].join('');
+    const poidsLignes = [
+      ...(amalgame ? materiaux.map((m) => ligneDeFiche(e(m.nom), e(m.poids?.nom ?? '—'))) : []),
+      poids ? ligneDeFiche(e(poids.nom), e(poids.infobulle || '—'), amalgame ? 'eq-bulle__total' : '') : ligneDeFiche('Aucun poids', '—'),
     ].join('');
     const bulles = bullesDe('bouclier');
     if (bulles) {
       bulles.innerHTML = [
-        bulle('bouclier-bulle-ap', 'Armure physique', apLignes),
-        bulle('bouclier-bulle-am', 'Armure magique', amLignes),
-        bulle('bouclier-bulle-solidite', 'Solidité', soliditeLignes, ['La solidité est celle de la matière (décision R78) ; les crans des améliorations se cumulent (R76).']),
-        bulle('bouclier-bulle-cout', 'Coût', coutLignes),
+        bulle('bouclier-bulle-ap', 'Armure physique', lignesDeDefense('ap', 'AP')),
+        bulle('bouclier-bulle-am', 'Armure magique', lignesDeDefense('am', 'AM')),
+        bulle('bouclier-bulle-solidite', 'Solidité', soliditeLignes, [
+          amalgame ? 'La solidité d’un bouclier amalgame est la moyenne de ses matériaux, arrondie à l’inférieur (décision R481).' : '',
+          'Les crans des améliorations se cumulent (R76).']),
+        bulle('bouclier-bulle-cout', 'Coût', coutLignes, [
+          c.materiaux && amalgame ? 'Une amélioration se fait avec le matériau majoritaire du bouclier, au choix en cas d’égalité (décision R481).' : '']),
         // le poids (décision R92) : « Requiert N Force minimum », les mots du propriétaire, dans l'infobulle de la tuile
-        bulle('bouclier-bulle-poids', 'Poids', poids ? ligneDeFiche(e(poids.nom), e(poids.infobulle || '—')) : ligneDeFiche('Aucun poids', '—'),
-          ['Le poids d’un bouclier est la couleur de sa case dans l’onglet (décision R92).']),
+        bulle('bouclier-bulle-poids', 'Poids', poidsLignes, [amalgame
+          ? 'Un bouclier amalgame a le poids du plus lourd de ses matériaux pour cette forme (décision R481).'
+          : 'Le poids d’un bouclier est la couleur de sa case dans l’onglet (décision R92).']),
       ].join('');
     }
-    // un seul cadre réduit : le bouclier, sa forme et sa matière, quatre tuiles
+    // un seul cadre réduit : le bouclier, sa forme et ses matériaux, cinq tuiles
     B.fiche.innerHTML = `
       <header class="pfiche__tete">
         <h2 id="bouclier-fiche-titre">${e(nom)}</h2>
         <button type="button" class="armures-cote__fermer" data-armures-fermer="bouclier">Fermer</button>
       </header>
       <p class="pfiche__sous-titre">${e(forme)} · ${e(categorie)}</p>
-      <p class="pfiche__forge"><span>${e(forme)}</span><span>+</span>${pastille(m)}<span>·</span><span class="pfiche__niveau">${niveau}</span></p>
+      <p class="pfiche__forge"><span>${e(forme)}</span>${materiaux.map((m) => `<span>+</span><span class="pfiche__materiau">${m.quantite} ${pastille(m)}</span>`).join('')}<span>·</span><span class="pfiche__niveau">${niveau}</span></p>
       <div class="pfiche__tuiles">
         ${tuile('bouclier-bulle-ap', 'Armure physique', `${f.ap.total}&#8239;AP`)}
         ${tuile('bouclier-bulle-am', 'Armure magique', `${f.am.total}&#8239;AM`)}
-        ${tuile('bouclier-bulle-solidite', 'Solidité', String(f.solidite.total), 'de la matière')}
+        ${tuile('bouclier-bulle-solidite', 'Solidité', String(f.solidite.total), amalgame ? 'moyenne' : 'du matériau')}
         ${tuile('bouclier-bulle-poids', 'Poids', poids ? `<span class="ppoids ${e(poids.couleur)}" data-poids="${e(poids.id)}">${e(poids.nom)}</span>` : '<span class="vide" aria-label="aucun">—</span>')}
-        ${tuile('bouclier-bulle-cout', 'Coût', c.ro_total === null ? (c.ro_materiaux_fournis === null ? e(prix.texte || '—') : ro(c.ro_materiaux_fournis)) : ro(c.ro_total), c.materiaux ? 'matériaux achetés' : '')}
+        ${tuile('bouclier-bulle-cout', 'Coût', ro(c.ro_total ?? c.ro_materiaux_fournis), c.materiaux ? 'matériaux achetés' : '')}
       </div>`;
     B.fiche.setAttribute('aria-labelledby', 'bouclier-fiche-titre');
+    const aEgalite = c.materiaux && majoritaires.length > 1 ? majoritaires : [];
+    B.renfort = aEgalite.length && renfort !== aEgalite[0] ? renfort.cle : null;
+    rendreLeComposeur(materiaux, aEgalite, renfort);
+  }
+
+  /**
+   * Les matériaux du bouclier et leurs unités (décision R481), sous la fiche : une liste par matériau (un matériau déjà pris n'y est plus proposé), le premier
+   * sans bouton (il complète les autres), les suivants avec − et + (grisés au bord, leur infobulle dit pourquoi) et « Retirer » ; puis « Ajouter un matériau »
+   * tant que la classe en admet un de plus ; enfin `aEgalite`, le matériau des améliorations quand plusieurs sont majoritaires (`renfort` : le choisi).
+   */
+  function rendreLeComposeur(materiaux, aEgalite, renfort) {
+    if (!B.composeur) return;
+    const classe = classeDuBouclier();
+    const possibles = materiauxPossibles(classe, materiauxMax);
+    const pris = new Set(materiaux.map((m) => m.cle));
+    const tous = [...racine.querySelectorAll('[data-choix="matiere"] tr.pmat')].map(lireMateriau);
+    const options = (choisi) => tous.map((m) => `<option value="${e(m.cle)}"${m.cle === choisi ? ' selected' : ''}${m.cle !== choisi && pris.has(m.cle) ? ' disabled' : ''}>${e(m.nom)}</option>`).join('');
+    const [principal] = materiaux;
+    const pas = (m, i, delta, signeDuPas, borne) => `<button type="button" data-geste="quantite" data-ligne="${i}" data-delta="${delta}" aria-label="${e(m.nom)} : une unité de ${delta > 0 ? 'plus' : 'moins'}"${borne ? ` aria-disabled="true" title="${e(borne)}"` : ''}>${signeDuPas}</button>`;
+    const ligne = (m, i) => `<div class="pcompo__ligne" role="group" aria-label="${e(m.nom)} : ${pluriel(m.quantite, 'unité')}">
+        <select data-geste="materiau" data-ligne="${i}" aria-label="${i ? `Matériau ${i + 1}` : 'Matériau principal'}">${options(m.cle)}</select>
+        <span class="pcompo__quantite">${i ? pas(m, i, -1, '−', m.quantite > 1 ? '' : 'Au moins une unité : « Retirer » l’enlève.') : ''}<strong>${m.quantite}</strong>${i ? pas(m, i, 1, '+', principal.quantite > 1 ? '' : `Il ne reste qu’une unité de ${principal.nom}, le matériau principal.`) : ''}</span>
+        ${i ? `<button type="button" data-geste="retirer" data-ligne="${i}" aria-label="Retirer ${e(m.nom)}" title="Retirer">×</button>` : ''}
+      </div>`;
+    const note = possibles === 1 ? 'Un bouclier de classe 1 n’a qu’un matériau.'
+      : materiaux.length === possibles ? `${possibles} matériaux différents au plus${possibles === classe ? ` pour une classe ${classe}` : ''}.`
+        : '';
+    B.composeur.innerHTML = `
+      <div class="pcompo__tete"><h3 class="pcompo__titre">Matériaux</h3><span class="pcompo__compte">Classe ${classe} : ${pluriel(classe, 'unité')}</span></div>
+      <div class="pcompo__lignes">${materiaux.map(ligne).join('')}</div>
+      ${materiaux.length > 1 ? `<p class="pcompo__note">${e(principal.nom)}, le matériau principal, complète les autres jusqu’à ${classe}${principal.quantite === 1 ? ' : il n’en reste qu’une unité' : ''}.</p>` : ''}
+      ${materiaux.length < possibles ? `<select class="pcompo__ajout" data-geste="ajouter" aria-label="Ajouter un matériau"><option value="">+ Ajouter un matériau…</option>${options(null)}</select>` : ''}
+      ${note ? `<p class="pcompo__note" data-limite>${note}</p>` : ''}
+      ${aEgalite.length ? `<label class="pcompo__renfort"><span>Améliorer avec</span><select data-geste="renfort">${aEgalite.map((m) => `<option value="${e(m.cle)}"${m === renfort ? ' selected' : ''}>${e(m.nom)}</option>`).join('')}</select></label>` : ''}`;
+    B.composeur.hidden = false;
+    if (B.annonce) B.annonce.textContent = '';
+  }
+
+  /** Un réglage des matériaux (un bouton ou une liste du panneau) : le bouclier refait, sans remonter le panneau, le focus rendu au même réglage. */
+  function regler(champ) {
+    const { geste: type, ligne, delta } = champ.dataset;
+    if (type === 'renfort') B.materiau = champ.value;
+    else composer({ type, ligne: Number(ligne), delta: Number(delta), materiau_id: champ.value });
+    B.derniere = compose() ? `${B.forme.dataset.forme} ${B.composition.map((m) => m.materiau_id).join(' ')}` : '';
+    apresChoix();
+    // après un ajout, le focus va à la liste du nouveau matériau (au clavier, les flèches continuent d'y parcourir les matériaux) ; après un retrait, à
+    // « Ajouter un matériau »
+    const repere = type === 'ajouter' ? `[data-geste="materiau"][data-ligne="${B.composition.length - 1}"]`
+      : type === 'retirer' ? '[data-geste="ajouter"]'
+        : `[data-geste="${type}"]${ligne === undefined ? '' : `[data-ligne="${ligne}"]`}${delta === undefined ? '' : `[data-delta="${delta}"]`}`;
+    (B.composeur.querySelector(repere) ?? B.composeur.querySelector('select'))?.focus({ preventScroll: true });
   }
 
   // ───────────────────────────────────────────── Tri de la liste des boucliers ─────────────────────────────────────────────
@@ -536,18 +631,18 @@ if (racine) {
   function marquer() {
     const armure = armureChoisie();
     const elementaire = armureElementaireChoisie();
-    const bouclier = bouclierChoisi();
+    const bouclier = bouclierDeLaListe();
     for (const b of racine.querySelectorAll('.pelem__choix')) b.setAttribute('aria-pressed', String(b === A.element || b === A.poids));
     const choisie = (l) => {
       if (l.matches('[data-choix="m1"] tr.pmat')) return l === A.m1;
       if (l.matches('[data-choix="m2"] tr.pmat')) return l === A.m2;
-      if (l.matches('[data-choix="matiere"] tr.pmat')) return l === B.matiere;
+      if (l.matches('[data-choix="matiere"] tr.pmat')) return B.composition.some((m) => m.materiau_id === l.dataset.materiau);
       if (l.matches('tr.armure')) return l === armure;
       if (l.matches('tr.forme')) return l === B.forme;
       if (l.matches('tr.bouclier')) return l === bouclier;
       if (l.matches('tr.pamelioration[data-cible="armure"]')) return Boolean(armure) && Number(l.dataset.niveau) === A.niveau;
       if (l.matches('tr.pamelioration[data-cible="armure_elementaire"]')) return Boolean(elementaire) && Number(l.dataset.niveau) === A.niveauElementaire;
-      if (l.matches('tr.pamelioration[data-cible="bouclier"]')) return Boolean(bouclier) && Number(l.dataset.niveau) === B.niveau;
+      if (l.matches('tr.pamelioration[data-cible="bouclier"]')) return compose() && Number(l.dataset.niveau) === B.niveau;
       return false;
     };
     for (const l of racine.querySelectorAll('tr.pmat, tr.armure, tr.forme, tr.bouclier, tr.pamelioration')) {
@@ -555,13 +650,20 @@ if (racine) {
       l.classList.toggle('est-choisie', oui);
       l.querySelector('button[aria-pressed]')?.setAttribute('aria-pressed', String(oui));
     }
+    // bouclier amalgame : chaque matériau choisi dit ses unités dans son tableau (styles/armures/armures.css)
+    for (const l of racine.querySelectorAll('[data-choix="matiere"] tr.pmat')) {
+      const unitesDuBouclier = compose() && B.composition.length > 1 ? B.composition.find((m) => m.materiau_id === l.dataset.materiau)?.quantite : null;
+      const bouton = l.querySelector('.pmat__choisir');
+      if (unitesDuBouclier) bouton?.setAttribute('data-quantite', String(unitesDuBouclier));
+      else bouton?.removeAttribute('data-quantite');
+    }
   }
 
   function adresse() {
     const p = new URLSearchParams(location.search);
     // `piece` : le paramètre du tableau FABRICATION, retiré (décision R93), effacé d'une ancienne adresse
     for (const k of ['materiau1', 'materiau2', 'armure', 'piece', 'amelioration-armure', 'element-armure', 'poids-armure', 'amelioration-elementaire',
-      'forme', 'matiere', 'amelioration-bouclier']) p.delete(k);
+      'forme', 'matiere', 'amelioration-bouclier', 'renfort-bouclier']) p.delete(k);
     if (A.particuliere) p.set('armure', A.particuliere.id);
     else {
       if (A.m1) p.set('materiau1', A.m1.dataset.materiau);
@@ -572,8 +674,9 @@ if (racine) {
     if (A.poids) p.set('poids-armure', A.poids.dataset.poidsElementaire);
     if (armureElementaireChoisie() && A.niveauElementaire) p.set('amelioration-elementaire', String(A.niveauElementaire));
     if (B.forme) p.set('forme', B.forme.dataset.forme);
-    if (B.matiere) p.set('matiere', B.matiere.dataset.materiau);
-    if (bouclierChoisi() && B.niveau) p.set('amelioration-bouclier', String(B.niveau));
+    if (B.composition.length) p.set('matiere', B.composition.length > 1 ? B.composition.map((m) => `${m.materiau_id}.${m.quantite}`).join('_') : B.composition[0].materiau_id);
+    if (compose() && B.niveau) p.set('amelioration-bouclier', String(B.niveau));
+    if (compose() && B.renfort) p.set('renfort-bouclier', B.renfort);
     const q = p.toString();
     // une ancre de ligne (#bouclier-…), qui a servi au chargement, quitte l'adresse : la requête dit le choix
     history.replaceState(history.state, '', `${location.pathname}${q ? `?${q}` : ''}`);
@@ -602,7 +705,7 @@ if (racine) {
     // le focus revient au tableau d'où vient le choix (le bouton « Fermer » disparaît avec la fiche)
     const retour = quoi === 'armure' ? (A.particuliere ?? A.m1 ?? A.element) : B.forme;
     if (quoi === 'armure') Object.assign(A, choixDArmureApres(A, { genre: 'fermer' }));
-    else Object.assign(B, { forme: null, matiere: null });
+    else Object.assign(B, { forme: null, composition: [], materiau: null });
     rendre();
     adresse();
     (retour?.matches('button') ? retour : retour?.querySelector('button'))?.focus({ preventScroll: true });
@@ -638,9 +741,25 @@ if (racine) {
       apresChoix();
       return;
     }
+    // un matériau fait tout le bouclier ; dans un bouclier amalgame, il s'y ajoute (s'il y a la place) ; recliqué, il s'en va (décision R481)
     if (mat && role === 'matiere') {
-      B.matiere = B.matiere === mat ? null : mat;
+      const cle = mat.dataset.materiau;
+      const ligne = B.composition.findIndex((m) => m.materiau_id === cle);
+      if (ligne >= 0) composer({ type: 'retirer', ligne });
+      else if (B.composition.length < 2) composer({ type: 'materiau', ligne: 0, materiau_id: cle });
+      else if (B.composition.length < materiauxPossibles(classeDuBouclier(), materiauxMax)) composer({ type: 'ajouter', materiau_id: cle });
+      else {
+        const limite = B.composeur?.querySelector('[data-limite]');
+        limite?.setAttribute('data-rappel', '');
+        if (B.annonce) B.annonce.textContent = `${limite?.textContent ?? ''} Retirez-en un pour prendre ${lireMateriau(mat).nom}.`;
+        return;
+      }
       apresChoix();
+      return;
+    }
+    const reglage = cible.closest('[data-composition] button');
+    if (reglage) {
+      if (reglage.getAttribute('aria-disabled') !== 'true') regler(reglage);
       return;
     }
     const armure = cible.closest('tr.armure');
@@ -657,14 +776,15 @@ if (racine) {
     const forme = cible.closest('tr.forme');
     if (forme) {
       B.forme = B.forme === forme ? null : forme;
+      composer();
       apresChoix();
       return;
     }
     const bouclier = cible.closest('tr.bouclier');
     if (bouclier) {
-      if (bouclier === bouclierChoisi()) fermer('bouclier');
+      if (bouclier === bouclierDeLaListe()) fermer('bouclier');
       else {
-        Object.assign(B, { forme: ligneDeForme(bouclier.dataset.forme), matiere: ligneDeMateriau('matiere', bouclier.dataset.matiere) });
+        choisirDansLaListe(bouclier);
         apresChoix();
       }
       return;
@@ -681,12 +801,17 @@ if (racine) {
     }
   });
 
+  racine.addEventListener('change', (ev) => {
+    if (ev.target instanceof Element && ev.target.matches('[data-composition] select')) regler(ev.target);
+  });
+
   document.addEventListener('keydown', (ev) => {
-    if (ev.key !== 'Escape' || enEdition() || ev.defaultPrevented) return;
+    // (dans une liste des matériaux, Échap ne ferme que la liste)
+    if (ev.key !== 'Escape' || enEdition() || ev.defaultPrevented || ev.target.matches?.('[data-composition] select')) return;
     // le panneau de la page (Armures ou Boucliers : une page chacun)
     const panneau = racine.querySelector('.armures-panneau')?.dataset.panneau;
     if (panneau === 'armure' && (armureChoisie() || armureElementaireChoisie())) fermer('armure');
-    else if (panneau === 'bouclier' && bouclierChoisi()) fermer('bouclier');
+    else if (panneau === 'bouclier' && compose()) fermer('bouclier');
   });
 
   // après un enregistrement du mode modification (cellules réécrites) ou à son entrée et à sa sortie (src/scripts/edition/armures.mjs)
@@ -715,8 +840,10 @@ if (racine) {
   if (estElementaire(A)) Object.assign(A, { m1: null, m2: null, particuliere: null });
   A.niveauElementaire = n(params.get('amelioration-elementaire'), 'armure_elementaire');
   B.forme = ligneDeForme(params.get('forme'));
-  B.matiere = ligneDeMateriau('matiere', params.get('matiere'));
+  B.composition = compositionDeLAdresse(params.get('matiere'));
+  composer();
   B.niveau = n(params.get('amelioration-bouclier'), 'bouclier');
+  B.materiau = params.get('renfort-bouclier');
   // une ancre de ligne (#armure-…, #bouclier-…) : on choisit la ligne
   let ancre = null;
   try {
@@ -730,7 +857,7 @@ if (racine) {
     else Object.assign(A, { particuliere: null, m1: ligneDeMateriau('m1', ancre.dataset.m1), m2: ligneDeMateriau('m2', ancre.dataset.m2) });
     ancre.scrollIntoView({ block: 'center' });
   } else if (ancre?.matches('tr.bouclier')) {
-    Object.assign(B, { forme: ligneDeForme(ancre.dataset.forme), matiere: ligneDeMateriau('matiere', ancre.dataset.matiere) });
+    choisirDansLaListe(ancre);
     ancre.scrollIntoView({ block: 'center' });
   }
   rendre();

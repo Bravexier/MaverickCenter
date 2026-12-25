@@ -89,7 +89,8 @@ est retrouvé, et le message de la page le nomme) ; les adresses sont dans `lib/
   0012 a changé le nom, pas l'identifiant `demon-deau-noire` ; depuis la migration 0006, un nom corrigé garde son identifiant), alignement (L5:O5), bourse, XP, classes et spécialités, caractéristiques et croix (cases à cocher), naturel des
   compétences (les maîtrises, « Nd » en AI et AN, ne le sont pas : la fiche les calcule depuis ses choix, R148 ; s'ils dépassent ce calcul, ils sont
   notés, « Maîtrises d'armes avant la refonte : « ÉPÉES 3D10, … » », sans choix posé, R153), armes (nom sans la mention de ses mains, composition, amélioration, élément ; le fer quand la
-  composition manque, R49), armure (AD21, AT20, AS21, AX21), bouclier et ses trois matériaux, accessoires (propriété, effet, valeur — « 18% » ou
+  composition manque, R49), armure (AD21, AT20, AS21, AX21), bouclier, ses trois matériaux et leurs quantités (AF26, AJ26, AN26 et AH27, AL27, AP27 ; R481 : un seul matériau sans
+  quantité donne toute la classe), accessoires (propriété, effet, valeur — « 18% » ou
   0,18 : 18 —, malédiction), ceinture (AQ29, AQ32, AQ35, et leur quantité en AX), inventaire, sorts et NM, dons à choix, métier, événements
   (jusqu'à la dernière ligne écrite ; le type, colonne I, entre dans le texte : « titre (type) : texte »), notes, et l'**entraînement** (L42, lu
   ligne par ligne en compétences et points, décision R104 ; une ligne qui ne se lit pas ainsi, une ligne de texte libre ; Lucien : « 2 Magie |

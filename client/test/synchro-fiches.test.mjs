@@ -245,6 +245,34 @@ describe('synchro des fiches : la galerie (R450)', () => {
   });
 });
 
+describe('synchro des fiches : la production d’avant la migration 0197 (R481)', () => {
+  it('le matériau unique de la production devient une ligne sur le dev (classe de la forme, 1 sans forme), sans être dit ignoré, et remplace celui du dev', (t) => {
+    const m = monde(dossierTemporaire('synchro-bouclier', { t }));
+    const prod = new DatabaseSync(m.prod, { enableForeignKeyConstraints: false });
+    prod.exec(`DROP VIEW v_personnage_controle; DROP TABLE personnage_bouclier_materiau; ALTER TABLE personnage ADD COLUMN bouclier_materiau_id TEXT;`);
+    prod.exec(`UPDATE personnage SET bouclier_classe_id = 'pavoi', bouclier_materiau_id = 'fer' WHERE id = 'P1';
+      UPDATE personnage SET bouclier_materiau_id = 'fer' WHERE id = 'P4';`);
+    prod.close();
+    const dev = new DatabaseSync(m.dev, { enableForeignKeyConstraints: false });
+    dev.exec(`INSERT INTO bouclier_classe (id, nom, classe, prix, prix_brut, categorie_brut, origine, source_ref) VALUES ('pavoi', 'Pavois', 5, 1, '1', 'x', 'equipement', 'essai');
+      INSERT INTO materiau_bouclier (ressource_id, stats_brut, solidite, ordre, origine, source_ref) VALUES ('fer', 'x', 1, 1, 'equipement', 'essai'), ('bois', 'x', 1, 2, 'equipement', 'essai');
+      INSERT INTO personnage_bouclier_materiau VALUES ('P1', 1, 'bois', 3), ('P1', 2, 'fer', 2);`);
+    dev.close();
+    const r = synchroniserLesFiches({ prod: m.prod, dev: m.dev, trace: m.trace });
+    assert.equal(r.colonnes_ignorees.personnage, undefined);
+    assert.deepEqual(r.non_copiees.filter((n) => ['P1', 'P4'].includes(n.id)), []);
+    const lu = ouvrir(m.dev);
+    try {
+      assert.deepEqual(lu.prepare('SELECT personnage_id, rang, materiau_id, quantite FROM personnage_bouclier_materiau ORDER BY 1, 2').all().map((l) => ({ ...l })), [
+        { personnage_id: 'P1', rang: 1, materiau_id: 'fer', quantite: 5 },
+        { personnage_id: 'P4', rang: 1, materiau_id: 'fer', quantite: 1 },
+      ]);
+    } finally {
+      lu.close();
+    }
+  });
+});
+
 describe('synchro des fiches : l\'appelant', () => {
   it('écrit le rapport et rend 0 ; sans argument, rend 2', (t) => {
     const m = monde(dossierTemporaire('synchro-cli', { t }));
