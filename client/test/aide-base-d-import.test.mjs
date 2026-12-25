@@ -372,7 +372,11 @@ test('base d’import de la base construite : historique vide, rien d’écarté
         // une colonne logique d'un lot ancien de mot_cle (libelle, description…) n'est plus une colonne depuis la migration 0136 : elle se défait sur
         // l'élément du mot-clé (cas « sur l'élément », plus bas)
         if (chaine.at(-1) !== e || !actuelle || !(c in actuelle) || !memes(actuelle[c], e.apres[c]) || chaine.some((o, i) => i > 0 && !memes(o.avant[c], chaine[i - 1].apres[c]))) continue;
-        assert.equal(texteDImport(e.table, e.cle, c), h.valeurDImport(e.table, e.cle, c), `${e.table} ${e.texte} ${c}`);
+        // une page ou un sort que le site a ancré à un mot-clé de l'import : sa définition, sa couleur et son icône étaient alors celles du mot-clé (contrat C0)
+        const logique = ['page', 'sort'].includes(e.table) ? { definition: 'description', couleur: 'couleur', icone: 'icone' }[c] : undefined;
+        const ancrage = logique && ops.find((o) => 'mot_cle_id' in o.apres && o.avant.mot_cle_id === null);
+        const dImport = ancrage ? texteDImport('mot_cle', { id: ancrage.apres.mot_cle_id }, logique) : texteDImport(e.table, e.cle, c);
+        assert.equal(dImport, h.valeurDImport(e.table, e.cle, c), `${e.table} ${e.texte} ${c}`);
         comparees += 1;
       }
     }

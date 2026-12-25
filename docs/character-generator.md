@@ -119,6 +119,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   Réduction et dialogue : `src/scripts/portrait.mjs` (CSS `styles/portrait/recadrage.css`, inséré à la première ouverture), partagé avec le portrait des
   monstres du bestiaire (mode modification, `docs/bestiaire.md`) ; bornes, formats et empreinte : `lib/portrait.mjs` (`test/portrait.test.mjs`).
   Le dialogue demande aussi qui a fait l'image, artiste ou IA (R447, `scripts/tag-image.mjs`) : ce tag arrive dans la galerie, à côté de la fiche (`portrait_tag`), jamais dedans ; son badge est sous le cadre.
+  Un portrait flouté dans la galerie est flouté ici jusqu'au clic (R482), dans le cadre et dans le bandeau ; une image choisie sur la page ne l'est pas.
 - **Ceinture** (section « Ceinture » de la page « Inventaire/Sac à dos » du guide, R272 ; migration `0031-fiche-zones`, décision R89) : ses **3 emplacements** d'objets
   rapides, chacun **[objet][quantité]** (`personnage_objet`, `lieu` = `ceinture`, rang 1 à 3). Un emplacement **propose tous les objets du sac** (`suggestionsDeCeinture` :
   « On peut assigner n'importe quel objet de l'inventaire », matériel et objets du MJ compris) et **n'accepte qu'eux** (réponse du propriétaire :

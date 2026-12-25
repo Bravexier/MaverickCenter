@@ -165,6 +165,8 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
           <figure class="portrait" id="portrait">
             <div class="portrait__cadre">
               <img class="portrait__image" id="portrait-image" src={url('logo.webp')} data-defaut={url('logo.webp')} alt="Portrait du personnage (logo en attendant une image)" width="512" height="512" />
+              {/* R482 : un portrait que la galerie floute, voilé jusqu'au clic */}
+              <button type="button" class="portrait__voile" id="portrait-voile" hidden>Nudité : cliquer pour voir</button>
             </div>
             <div class="portrait__tag" id="portrait-tag"></div>
             <figcaption class="portrait__actions">

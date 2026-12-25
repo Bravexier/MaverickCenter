@@ -521,7 +521,7 @@ rend « du site » ; sa ligne est retenue avant que le prétiré la perde (purge
 image **et** sa citation du texte, dans la même transaction, et date la fiche.
 
 **Portraits des fiches** (R447) : `GET`, `POST` et `PUT /api/personnages/…` (et le corps du `409`) rendent `portrait_tag` (`{ genre, nom, proprietaire, liens, modifiable }`,
-`null` sans portrait) à côté de la fiche, jamais dedans : sa forme et sa `version` ne changent pas. Le corps d'un `POST` ou d'un `PUT` peut le porter à la racine ; absent avec
+`null` sans portrait) et `portrait_floute` (R482 : la galerie floute ce portrait ; faux sans portrait ; la page le voile jusqu'au clic) à côté de la fiche, jamais dedans : sa forme et sa `version` ne changent pas. Le corps d'un `POST` ou d'un `PUT` peut le porter à la racine ; absent avec
 une image neuve, le tag est calculé ; un tag différent sur une image inchangée que l'appelant ne peut pas modifier : `403`, rien n'est écrit.
 
 ## Édition des règles (site de dev)
