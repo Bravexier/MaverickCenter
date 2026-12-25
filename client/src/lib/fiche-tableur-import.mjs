@@ -66,6 +66,7 @@ import {
   modeHyperDe, actionsDeLaFiche,
 } from './fiche-moteur.mjs';
 import { lignesDeDieux, melangeDeDieux } from './dieux-seuls.mjs';
+import { estLeLogoDOrigine } from './portrait.mjs';
 import { coutEnUneCase } from './sort-cout.mjs';
 import { valeurAuNm } from './sort-maitrise.mjs';
 import { recollerLeTexte, sansLaCoupure } from './tableur-mesure.mjs';
@@ -1666,7 +1667,7 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
     }
   }
 
-  // ---- portrait (modèle ordinateur) : l'image ancrée en A1, sauf le logo du modèle ; une autre image n'a pas de place
+  // ---- portrait (modèle ordinateur) : l'image ancrée en A1, sauf le logo, du modèle ou d'un classeur d'origine (R480) ; une autre image n'a pas de place
   let image = null;
   let portraitGarde = false;
   if (!auto) {
@@ -1675,7 +1676,7 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
       const description = String(x.description ?? '').trim();
       const marqueeLogo = /^logo/i.test(description) || (!description && cle(x.nom) === 'logo');
       if (x.de !== d.image) perdu(`Image en ${x.de} non reprise : le portrait se place en ${d.image}`);
-      else if (/^portrait/i.test(description) || (!marqueeLogo && !memesOctets(x.octets, logo))) portraits.push(x);
+      else if (/^portrait/i.test(description) || (!marqueeLogo && !memesOctets(x.octets, logo) && !estLeLogoDOrigine(x.octets))) portraits.push(x);
     }
     image = portraits[0] ?? null;
     for (const x of portraits.slice(1)) perdu(`Image en ${x.de} non reprise : une seule image sert de portrait`);

@@ -892,6 +892,16 @@ test('modèle ordinateur : le portrait ancré en A1, sauf le logo du modèle ; u
   assert.equal(lire(image('', logo)).image, null, 'le logo du modèle, octet pour octet');
   assert.equal(lire(image('logo')).image, null, 'marqué « logo » par la page');
   assert.equal(lire(image('', new Uint8Array([9]), 'Logo')).image, null);
+  const pngDe = (largeur, hauteur) => { // l'en-tête d'un PNG de cette taille
+    const o = Buffer.alloc(33);
+    o.write('\x89PNG\r\n\x1a\n\0\0\0\rIHDR', 'latin1');
+    o.writeUInt32BE(largeur, 16);
+    o.writeUInt32BE(hauteur, 20);
+    return new Uint8Array(o);
+  };
+  assert.deepEqual([lire(image('', pngDe(3021, 3038))).image, lire(image('', pngDe(3021, 3038))).nonRepris], [null, []], 'R480 : le logo d’un classeur d’origine');
+  const grand = image('portrait:abc', pngDe(3021, 3038));
+  assert.equal(lire(grand).image, grand, 'marqué « portrait », même de la taille du logo');
   const autre = image('Une photo');
   assert.equal(lire(autre).image, autre, 'une autre image : le portrait');
   const marque = image('portrait:abc', logo);

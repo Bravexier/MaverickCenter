@@ -1199,7 +1199,8 @@ le service est juge, la page ne fait que le dire (le niveau lu dans `window.mave
   oubliés) ou d'annuler, en rappelant la perte des modifications non enregistrées ; sinon, une confirmation s'il y a des modifications. De même
   pour une feuille d'« Importer (en ligne) ». Rien n'est enregistré avant « Enregistrer ». Le **portrait** (`portraitDeLImport`) : celui de la fiche ouverte, avec son cadrage,
   quand le classeur porte son empreinte (exporté par la page avec ce portrait), ou pour une **mise à jour** depuis un classeur sans image (fiche
-  auto, `.csv`, export sans portrait) ; sinon l'image ancrée en A1 qui n'est pas le logo du modèle, réduite comme une image choisie (cadrage par
+  auto, `.csv`, export sans portrait) ; sinon l'image ancrée en A1 qui n'est pas le logo (celui du modèle, ou celui, plus grand, d'un classeur
+  d'origine : `estLeLogoDOrigine`, R480), réduite comme une image choisie (cadrage par
   défaut ; illisible, elle est dite dans les notes et l'on fait comme sans elle) ; un **nouveau prétiré** tiré d'un classeur sans image n'a pas de
   portrait.
 - **Messages** (`messageDImport`, `messageDExport`) : « Classeur importé (modèle ordinateur|auto[, onglet « <nom> »])[ : N informations sans
