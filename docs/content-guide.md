@@ -909,7 +909,9 @@ page « Équipement » depuis la migration `0053-liens-page-equipement` ; au ren
 - **Armures** : deux tableaux des matières de la grille, « Premier matériau » et « Second matériau » (case Matière dans la couleur de son type — vert léger,
   jaune intermédiaire, rouge lourd, relevés sur la capture de l'onglet : `lib/equipement-couleurs.mjs#COULEURS_DES_TYPES`, posés par la classe
   `couleur-armure-<type>` de la palette, jamais un style ; description en infobulle ; défense, solidité, prix, et
-  « Prix ×6 », le prix pour une armure : les 6 unités du matériau qu'elle demande, décision R93 ; demande du propriétaire, 2026-10-16). Un
+  « Prix ×6 », le prix pour une armure : les 6 unités du matériau qu'elle demande, décision R93 ; demande du propriétaire, 2026-10-16). Les deux
+  tableaux **tiennent dans leur cadre, prix compris**, du téléphone (360 px) au grand écran, serrés par la largeur de ce cadre comme ceux des boucliers (plus
+  bas) ; au plus étroit, le texte est plus petit et un prix en deux monnaies passe sur deux lignes. Un
   matériau dans chacun donne l'armure de la grille (dans un ordre ou dans l'autre ; chaque paire de matières a son armure, testé). Dessous, la **liste**
   des armures : **les armures particulières en premier** (Nom, Type, AP, AM, Solidité « uni », Effet, Prix ; demande du propriétaire, 2026-10-16 : « tu
   met le tableau "Armure particulières" en tout premier de la liste des armures »), puis les armures de la grille par type (Nom, Matériaux, Type, AP,
