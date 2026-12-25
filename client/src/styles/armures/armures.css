@@ -40,7 +40,7 @@ html:not(.js) .armures :is(.js-seul-ligne, .pfiche) { display: none; }
 .armures-vue { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 @media (min-width: 80rem) { html.js .armures-vue { grid-template-columns: minmax(0, 1fr) minmax(30rem, 38%); } }
 .armures-principal { display: grid; gap: 0.2rem; min-width: 0; align-content: start; }
-.armures-choix { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1rem; align-items: start; min-width: 0; }
+.armures-choix { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; align-items: start; min-width: 0; }
 .armures-listes { display: grid; gap: 1rem; min-width: 0; }
 .armures-cote { display: grid; gap: 1rem; min-width: 0; align-content: start; }
 /* au bout de son défilement, la molette fait défiler la page (pas d'`overscroll-behavior: contain` : demande du propriétaire, 2026-10-16, test/defilement.test.mjs) */
@@ -74,13 +74,24 @@ html.js .armures-vue:not(.est-elementaire) .armures-ameliorations--elementaire,
 html.js .armures-vue.est-elementaire .armures-ameliorations--base { display: none; }
 .pamelioration__cumul { font-variant-numeric: tabular-nums; }
 /* bouclier : six colonnes (R460) dans un panneau étroit, serrées à toute largeur */
-.armures .armures-table--ameliorations:has([data-cible="bouclier"]) :is(thead th, tbody > tr > *) { padding-left: 0.2rem; padding-right: 0.2rem; font-size: var(--fs-xs); white-space: normal; }
-/* téléphone : les tableaux d'amélioration (jusqu'à six colonnes, R460) se serrent pour tenir */
+.armures .armures-table--ameliorations-bouclier :is(thead th, tbody > tr > *) { padding-left: 0.2rem; padding-right: 0.2rem; font-size: var(--fs-xs); white-space: normal; }
+/* téléphone : les tableaux d'amélioration se serrent pour tenir */
 @media (max-width: 30rem) {
   .armures .armures-table--ameliorations :is(thead th, tbody > tr > *) { padding-left: 0.2rem; padding-right: 0.2rem; font-size: var(--fs-xs); }
   .armures .armures-table--ameliorations :is(thead th, .pamelioration__cout, .pamelioration__materiaux, .pamelioration__ap, .pamelioration__cran) { white-space: normal; }
-  .armures .armures-table--ameliorations:has([data-cible="bouclier"]) :is(thead th, tbody > tr > *) { padding-left: 0.1rem; padding-right: 0.1rem; font-size: 0.66rem; }
-  .armures .armures-table--ameliorations:has([data-cible="bouclier"]) .pamelioration__ap * { padding-left: 0.15rem; padding-right: 0.15rem; }
+}
+/* Boucliers : un tableau de choix tient dans son cadre. La fiche à côté rétrécit ce cadre autant qu'un téléphone (20rem sur un écran de 96rem) : c'est donc sa
+   largeur qui serre le tableau, pas celle de l'écran. Les seuils laissent un peu de marge à ce qu'il faut sans serrer (352px, 401px). */
+[data-vue="bouclier"] .armures-choix .tableau__defile { container-type: inline-size; }
+@container (max-width: 22.5rem) {
+  .armures .armures-table--ameliorations-bouclier :is(thead th, tbody > tr > *) { padding-left: 0.1rem; padding-right: 0.1rem; font-size: 0.7rem; }
+  .armures .armures-table--ameliorations-bouclier .pdef__ap { padding: 0 0.15rem; }
+}
+@container (max-width: 26rem) {
+  .armures .armures-table--choix :is(thead th, tbody > tr > *) { padding-left: 0.25rem; padding-right: 0.25rem; }
+  .armures .armures-table--choix :is(thead th:first-child, .pmat__nom) { min-width: 0; padding-left: 0.5rem; }
+  .armures .armures-table--choix .pdef { grid-template-columns: repeat(2, 3.4rem); gap: 0.2rem; }
+  .armures .armures-table--choix :is(.pdef__ap, .pdef__am) { padding: 0 0.15rem; }
 }
 .pfiche__effets { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.2rem; }
 /* le coût en gemmes d'une armure élémentaire améliorée : un texte, plus petit qu'un montant */
@@ -128,7 +139,7 @@ th[aria-sort]:not([aria-sort="none"]) .ptri { color: var(--pro); }
 .pmat.est-choisie > .pmat__nom { box-shadow: inset 0 0 0 3px var(--pro), inset 0 0 0 5px var(--surface); }
 .pmat.est-choisie .pmat__choisir::after { content: ' ✓'; }
 /* bouclier amalgame (R481) : chaque matériau choisi dit son nombre d'unités */
-.pmat.est-choisie .pmat__choisir[data-quantite]::after { content: ' × ' attr(data-quantite); }
+.pmat.est-choisie .pmat__choisir[data-quantite]::after { content: ' ×\a0' attr(data-quantite); }
 
 /* Pastilles : type, matériau, poids d'un bouclier (couleur de sa case : décision R92, « Requiert N Force minimum » en infobulle), défense (AP / AM),
    résistances et faiblesses */
@@ -198,11 +209,19 @@ th[aria-sort]:not([aria-sort="none"]) .ptri { color: var(--pro); }
 /* ce que seul un lecteur d'écran entend : le matériau que la limite refuse */
 .pcompo__annonce { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .pcompo__renfort { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.6rem; align-items: center; padding-top: 0.55rem; border-top: 1px solid var(--pro-line); font-size: var(--fs-md); }
+/* l'amélioration, quand le panneau couvre son tableau (« Écran étroit », plus bas) */
+.pcompo__amelioration { display: none; gap: 0.4rem; padding-top: 0.55rem; border-top: 1px solid var(--pro-line); }
+.pcompo__niveaux { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.pcompo__niveaux button { flex: 1 1 2rem; width: auto; max-width: 4rem; }
+.pcompo__niveaux button:first-child { flex: none; max-width: none; padding: 0 0.6rem; }
+.pcompo__niveaux button[aria-pressed="true"] { border-color: var(--pro); background: color-mix(in srgb, var(--pro) 16%, var(--surface)); box-shadow: inset 0 0 0 1px var(--pro); }
 
 /* Écran étroit : une fois une armure ou un bouclier choisi, la fiche et ses tableaux passent par-dessus la page */
 @media (max-width: 79.99rem) {
   html.js .armures-vue:not(.est-ouverte) .armures-cote { display: none; }
   html.js .armures-vue.est-ouverte .armures-cote { position: fixed; inset: 0; z-index: 60; max-height: none; overflow-y: auto; overscroll-behavior: contain; padding: 0.75rem 1rem 2rem; background: var(--bg); }
+  /* le panneau couvre alors le tableau des améliorations du bouclier, que « Fermer » ne rendrait qu'en vidant le choix : elles se choisissent dans le panneau */
+  .pcompo__amelioration { display: grid; }
 }
 
 /* Mode modification du site de dev (src/scripts/edition/armures.mjs) : ni sélection ni fiche ; tous les tableaux visibles, les uns sous les autres */

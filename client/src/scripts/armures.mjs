@@ -538,7 +538,8 @@ if (racine) {
   /**
    * Les matériaux du bouclier et leurs unités (décision R481), sous la fiche : une liste par matériau (un matériau déjà pris n'y est plus proposé), le premier
    * sans bouton (il complète les autres), les suivants avec − et + (grisés au bord, leur infobulle dit pourquoi) et « Retirer » ; puis « Ajouter un matériau »
-   * tant que la classe en admet un de plus ; enfin `aEgalite`, le matériau des améliorations quand plusieurs sont majoritaires (`renfort` : le choisi).
+   * tant que la classe en admet un de plus ; puis les niveaux d'amélioration, montrés seulement quand le panneau couvre leur tableau (écran étroit :
+   * styles/armures/armures.css) ; enfin `aEgalite`, le matériau des améliorations quand plusieurs sont majoritaires (`renfort` : le choisi).
    */
   function rendreLeComposeur(materiaux, aEgalite, renfort) {
     if (!B.composeur) return;
@@ -557,21 +558,30 @@ if (racine) {
     const note = possibles === 1 ? 'Un bouclier de classe 1 n’a qu’un matériau.'
       : materiaux.length === possibles ? `${possibles} matériaux différents au plus${possibles === classe ? ` pour une classe ${classe}` : ''}.`
         : '';
+    const niveaux = [0, ...lignesDAmelioration('bouclier').map((l) => Number(l.dataset.niveau))];
     B.composeur.innerHTML = `
       <div class="pcompo__tete"><h3 class="pcompo__titre">Matériaux</h3><span class="pcompo__compte">Classe ${classe} : ${pluriel(classe, 'unité')}</span></div>
       <div class="pcompo__lignes">${materiaux.map(ligne).join('')}</div>
       ${materiaux.length > 1 ? `<p class="pcompo__note">${e(principal.nom)}, le matériau principal, complète les autres jusqu’à ${classe}${principal.quantite === 1 ? ' : il n’en reste qu’une unité' : ''}.</p>` : ''}
       ${materiaux.length < possibles ? `<select class="pcompo__ajout" data-geste="ajouter" aria-label="Ajouter un matériau"><option value="">+ Ajouter un matériau…</option>${options(null)}</select>` : ''}
       ${note ? `<p class="pcompo__note" data-limite>${note}</p>` : ''}
+      <div class="pcompo__amelioration" role="group" aria-labelledby="bouclier-amelioration-titre">
+        <h3 class="pcompo__titre" id="bouclier-amelioration-titre">Amélioration</h3>
+        <div class="pcompo__niveaux">${niveaux.map((n) => `<button type="button" data-geste="amelioration" data-niveau="${n}" aria-pressed="${n === B.niveau}">${n ? `+${n}` : 'Aucune'}</button>`).join('')}</div>
+      </div>
       ${aEgalite.length ? `<label class="pcompo__renfort"><span>Améliorer avec</span><select data-geste="renfort">${aEgalite.map((m) => `<option value="${e(m.cle)}"${m === renfort ? ' selected' : ''}>${e(m.nom)}</option>`).join('')}</select></label>` : ''}`;
     B.composeur.hidden = false;
     if (B.annonce) B.annonce.textContent = '';
   }
 
-  /** Un réglage des matériaux (un bouton ou une liste du panneau) : le bouclier refait, sans remonter le panneau, le focus rendu au même réglage. */
+  /** Un niveau d'amélioration choisi, dans son tableau ou dans le panneau du bouclier ; rechoisi, il s'en va. */
+  const choisirLeNiveau = (etat, niveau) => { etat.niveau = etat.niveau === niveau ? 0 : niveau; };
+
+  /** Un réglage du bouclier (un bouton ou une liste du panneau) : le bouclier refait, sans remonter le panneau, le focus rendu au même réglage. */
   function regler(champ) {
-    const { geste: type, ligne, delta } = champ.dataset;
+    const { geste: type, ligne, delta, niveau } = champ.dataset;
     if (type === 'renfort') B.materiau = champ.value;
+    else if (type === 'amelioration') choisirLeNiveau(B, Number(niveau));
     else composer({ type, ligne: Number(ligne), delta: Number(delta), materiau_id: champ.value });
     B.derniere = compose() ? `${B.forme.dataset.forme} ${B.composition.map((m) => m.materiau_id).join(' ')}` : '';
     apresChoix();
@@ -579,7 +589,7 @@ if (racine) {
     // « Ajouter un matériau »
     const repere = type === 'ajouter' ? `[data-geste="materiau"][data-ligne="${B.composition.length - 1}"]`
       : type === 'retirer' ? '[data-geste="ajouter"]'
-        : `[data-geste="${type}"]${ligne === undefined ? '' : `[data-ligne="${ligne}"]`}${delta === undefined ? '' : `[data-delta="${delta}"]`}`;
+        : `[data-geste="${type}"]${Object.entries({ ligne, delta, niveau }).map(([k, v]) => (v === undefined ? '' : `[data-${k}="${v}"]`)).join('')}`;
     (B.composeur.querySelector(repere) ?? B.composeur.querySelector('select'))?.focus({ preventScroll: true });
   }
 
@@ -793,10 +803,7 @@ if (racine) {
     if (amelioration) {
       const n = Number(amelioration.dataset.niveau);
       if (amelioration.dataset.cible === 'armure_elementaire') A.niveauElementaire = A.niveauElementaire === n ? 0 : n;
-      else {
-        const etat = amelioration.dataset.cible === 'bouclier' ? B : A;
-        etat.niveau = etat.niveau === n ? 0 : n;
-      }
+      else choisirLeNiveau(amelioration.dataset.cible === 'bouclier' ? B : A, n);
       apresChoix();
     }
   });

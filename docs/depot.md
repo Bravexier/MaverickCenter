@@ -41,7 +41,7 @@ Déploiement sous un sous-chemin : `SITE_BASE=/MaverickCenter/ SITE_URL=https://
 
 ## La fiche dans un vrai navigateur
 
-`client/test/navigateur/` ouvre la fiche de personnage dans un vrai navigateur sans fenêtre, sur le site construit et le vrai service (base neuve dans un dossier temporaire, en-têtes de `deploy/nginx.conf`). Il voit ce que le faux DOM ne voit pas : la mise en page sur téléphone, un fichier vraiment choisi ou téléchargé, le clavier, la politique de contenu. Il ouvre aussi la page Boucliers (`boucliers.test.mjs`) : composer un bouclier de plusieurs matériaux, son adresse, le clavier, le téléphone. À lancer après un changement de la fiche ou de cette page qui touche à l'un de ces points.
+`client/test/navigateur/` ouvre la fiche de personnage dans un vrai navigateur sans fenêtre, sur le site construit et le vrai service (base neuve dans un dossier temporaire, en-têtes de `deploy/nginx.conf`). Il voit ce que le faux DOM ne voit pas : la mise en page sur téléphone, un fichier vraiment choisi ou téléchargé, le clavier, la politique de contenu. Il ouvre aussi la page Boucliers (`boucliers.test.mjs`) : composer un bouclier de plusieurs matériaux, son adresse, le clavier, l'améliorer sur un téléphone, ses tableaux sans colonne coupée. À lancer après un changement de la fiche ou de cette page qui touche à l'un de ces points.
 
 Le build demande le contenu : un extrait du site de dev, désigné par `MAVERICK_CONTENU`.
 

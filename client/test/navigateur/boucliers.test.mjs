@@ -1,5 +1,5 @@
 // La page Boucliers dans un vrai navigateur (aide-navigateur.mjs) : composer un bouclier amalgame (décision R481) au clavier et à la souris, le partager par son
-// adresse.
+// adresse, l'améliorer quand la fiche couvre la page (écran étroit) ; aucune colonne coupée à côté de la fiche.
 //   npm run build, puis npm run test:navigateur (hors de npm test et de test:cible)
 // Aucun texte ni aucune valeur du contenu n'est figé : les formes, les matériaux et la limite se lisent sur la page.
 import assert from 'node:assert/strict';
@@ -86,5 +86,55 @@ test('R481 : à égalité, le matériau des améliorations se choisit, et l’ad
   await renfort.selectOption(a);
   assert.doesNotMatch(page.url(), /renfort-bouclier/);
   assert.equal(await avec(), premier);
+  assert.deepEqual(erreurs, []);
+});
+
+/** Les améliorations que propose la fiche ouverte : leurs niveaux, et le bouton de l'un d'eux. */
+const niveauxDuPanneau = (page) => page.locator('[data-geste="amelioration"]').evaluateAll((l) => l.map((e) => e.dataset.niveau));
+const niveauDuPanneau = (page, niveau) => page.locator(`[data-geste="amelioration"][data-niveau="${niveau}"]`);
+
+test('sur un téléphone, l’amélioration se change dans la fiche ouverte, sans rien perdre de la composition ; l’adresse la garde', async (t) => {
+  const { page, erreurs, forme, classe, materiaux } = await pageDesBoucliers(t, { largeur: 360, hauteur: 740, isMobile: true, hasTouch: true });
+  await page.goto(`${PAGE}?forme=${forme}&matiere=${materiaux[0]}.${classe - 1}_${materiaux[1]}.1`);
+  const etat = async () => ({ composition: await composition(page), fiche: await page.locator('[data-fiche="bouclier"]').innerText(), adresse: page.url() });
+  const sans = await etat();
+  const niveaux = await page.locator('tr.pamelioration').evaluateAll((l) => l.map((e) => e.dataset.niveau));
+  assert.deepEqual(await niveauxDuPanneau(page), niveaux, 'les niveaux du tableau, que la fiche couvre');
+  const dernier = niveaux.at(-1);
+  await niveauDuPanneau(page, dernier).tap();
+  const avec = await etat();
+  assert.deepEqual(avec.composition, sans.composition);
+  assert.notEqual(avec.fiche, sans.fiche);
+  assert.equal(new URL(avec.adresse).searchParams.get('amelioration-bouclier'), dernier);
+  assert.equal(await niveauDuPanneau(page, dernier).evaluate((b) => b === document.activeElement && b.getAttribute('aria-pressed') === 'true'), true, 'le bouton touché est pressé et garde le focus');
+  await page.reload();
+  assert.deepEqual(await etat(), avec);
+  await niveauDuPanneau(page, 0).tap();
+  assert.deepEqual(await etat(), sans);
+  assert.deepEqual(erreurs, []);
+});
+
+test('fiche ouverte, du téléphone au grand écran : ni page qui déborde ni colonne coupée dans les tableaux de choix ; l’amélioration se choisit dans son tableau, ou dans la fiche qui le couvre', async (t) => {
+  const { page, erreurs, forme, materiaux, limite } = await pageDesBoucliers(t);
+  // un bouclier amalgame : le tableau des matériaux écrit aussi les unités de chacun
+  await page.goto(`${PAGE}?forme=${forme}&matiere=${materiaux.slice(0, limite).map((cle) => `${cle}.1`).join('_')}`);
+  assert.equal((await composition(page)).length, limite);
+  for (const largeur of [320, 360, 390, 768, 1024, 1279, 1280, 1536, 1600, 1680, 1920]) {
+    await page.setViewportSize({ width: largeur, height: 900 });
+    const { deborde, coupes, couvert } = await page.evaluate(() => {
+      const ligne = document.querySelector('tr.pamelioration button');
+      ligne.scrollIntoView({ block: 'center' });
+      const { x, y, width, height } = ligne.getBoundingClientRect();
+      return {
+        deborde: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        coupes: [...document.querySelectorAll('.armures-choix .tableau__defile')].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.closest('[id]').id),
+        couvert: document.elementFromPoint(x + width / 2, y + height / 2)?.closest('button') !== ligne,
+      };
+    });
+    assert.equal(deborde, 0, `à ${largeur} px, la page déborde de l’écran`);
+    // en dessous de 360 px, le cadre d'un tableau défile (dernier recours, comme partout sur le site)
+    if (largeur >= 360) assert.deepEqual(coupes, [], `à ${largeur} px, un tableau dépasse de son cadre`);
+    assert.equal(await niveauDuPanneau(page, 1).isVisible(), couvert, `à ${largeur} px, tableau des améliorations ${couvert ? 'couvert' : 'visible'}`);
+  }
   assert.deepEqual(erreurs, []);
 });

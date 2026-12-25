@@ -960,7 +960,10 @@ page « Équipement » depuis la migration `0053-liens-page-equipement` ; au ren
   somme de ceux de chaque unité, la solidité leur **moyenne à l'inférieur**, le poids celui du **plus lourd** de ses matériaux pour cette forme, le prix celui de
   chaque unité et de la forme (`bouclierDesMateriaux` ; la fiche de personnage refait le même calcul, comparé par `test/bouclier-amalgame.test.mjs`). Un clic dans le
   tableau des matériaux change le matériau d'un bouclier qui n'en a qu'un, en ajoute un à un bouclier amalgame (la limite atteinte est rappelée), ou retire celui
-  qu'il a déjà. Dessous, **la liste des boucliers d'un seul matériau en un tableau, replié par défaut,
+  qu'il a déjà. Sur un écran étroit (sous 80rem), le panneau couvre le tableau des améliorations : ce bloc en montre alors les niveaux (« Aucune », +1 à +5,
+  `[data-geste="amelioration"]`), qui changent l'amélioration sans fermer le panneau. Les tableaux des améliorations et des matériaux **tiennent dans leur
+  cadre, sans colonne coupée**, du téléphone (360 px) au grand écran : c'est la largeur de ce cadre qui les serre (`@container`, `styles/armures/armures.css`), pas celle de
+  l'écran, puisque la fiche à côté le rétrécit autant qu'un téléphone. Dessous, **la liste des boucliers d'un seul matériau en un tableau, replié par défaut,
   triable par toutes ses colonnes** (Nom, Forme, Matériau, **AP et AM séparés**, Solidité, Poids, Prix : un clic sur l'en-tête trie croissant, puis
   décroissant, puis rend l'ordre de l'onglet ; une valeur absente — prix « ???? », AP ou AM non écrit, bouclier sans poids — va à la fin ; rien dans
   l'adresse ; la part pure dans `lib/armures-tri.mjs`, testée, appliquée par `src/scripts/armures.mjs` ; un poids de bouclier réécrit sur le site de dev
