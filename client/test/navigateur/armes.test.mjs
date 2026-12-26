@@ -1,6 +1,6 @@
 // La page Armes dans un vrai navigateur (aide-navigateur.mjs) : le tableau « Armes élémentaires » (décision R485) et ceux des familles (R487) montrent toutes
 // leurs colonnes et les effets de chaque arme, du téléphone au grand écran ; sous toutes leurs formes, un filtre cache les autres armes et une ligne ouvre sa
-// fiche. En mode modification, les familles gardent leur tableau.
+// fiche. En mode modification, les familles gardent leur tableau. Dans le panneau de l'arme, de même pour le tableau « Améliorations » (R488).
 //   npm run build, puis npm run test:navigateur (hors de npm test et de test:cible)
 // Aucun texte ni aucune valeur du contenu n'est figé : les magies et les armes se lisent sur la page.
 import assert from 'node:assert/strict';
@@ -169,5 +169,109 @@ test('R487 : imprimée sur deux rangs ou en cartes, une valeur que rien d’autr
   await page.emulateMedia({ media: 'screen' });
   await page.evaluate(() => document.body.classList.add('ed-mode'));
   await attendues('en mode modification', [[390, 'table-row, sans nom'], [1280, 'table-row, sans nom'], [1920, 'table-row, sans nom']]);
+  assert.deepEqual(erreurs, []);
+});
+
+const AMELIORATIONS = '#ameliorations-arme';
+/** Dans le tableau Améliorations, ce que la page cache exprès : le coût de l'autre sorte d'arme ; la ligne à part d'un effet, que contrôle `defautsDesAmeliorations`. */
+const COUTS_CACHES = '.amelioration-suite, .armes:not(.armes--elementaire) .amelioration__cout-elementaire, .armes--elementaire .amelioration__cout';
+
+/**
+ * Ce qui ne se voit pas dans le tableau Améliorations (R488) : une colonne (`defautsDesListes`), une partie de l'effet d'un niveau (le bonus aux dégâts, puis le
+ * reste, sur sa ligne à part ou à la suite), ou tout ce qui sort du panneau de l'arme, qui le coupe.
+ */
+const defautsDesAmeliorations = async (page, cas, caches = COUTS_CACHES) => [
+  ...await defautsDesListes(page, `${AMELIORATIONS} table`, caches),
+  ...await page.locator(AMELIORATIONS).evaluate((tableau) => {
+    const panneau = tableau.closest('.armes-cote');
+    const depasse = Math.round(tableau.getBoundingClientRect().right - panneau.getBoundingClientRect().left - panneau.clientLeft - panneau.clientWidth);
+    const mots = (texte) => texte.split(/[\s,;]+/).filter(Boolean).join(' ');
+    return [...tableau.querySelectorAll('tr.amelioration')].filter((ligne) => ligne.firstElementChild.getClientRects().length).flatMap((ligne) => {
+      const effet = ligne.lastElementChild;
+      const suite = ligne.nextElementSibling?.matches('.amelioration-suite') ? ligne.nextElementSibling.lastElementChild : null;
+      const lu = mots([effet, suite].filter((e) => e?.getClientRects().length).map((e) => e.innerText).join(' '));
+      return lu === mots(effet.textContent) ? [] : [`l’effet de « ${ligne.firstElementChild.textContent.trim()} » se lit « ${lu} »`];
+    }).concat(depasse > 0 ? [`le tableau sort de ${depasse} px du panneau`] : []);
+  }),
+].map((defaut) => `${cas} : ${defaut}`);
+
+/** La page Armes, son panneau moins large d'une barre de défilement : le navigateur des tests la cache, elle prend 15 px sous Windows. */
+async function ouvrirLePanneau(t, options) {
+  const { page, erreurs } = await site.page(t, options);
+  await page.goto('/ressources/armes/');
+  await page.locator('.armes-cote').evaluate((panneau) => { panneau.style.borderRight = '15px solid transparent'; });
+  return { page, erreurs };
+}
+/** Choisit une arme, dont le nom devient un seul mot plus large que le panneau : la fiche n'élargit pas les tableaux. */
+const choisirLArme = (page, id) => page.evaluate((id) => {
+  document.getElementById(id).querySelector('.arme__choisir').click();
+  document.getElementById('arme-fiche-titre').textContent = 'Anticonstitutionnellement';
+}, id);
+/** L'arme élémentaire choisie prend une gemme au nom aussi long que le site de dev peut en recevoir, dans son coût comme dans le coût cumulé. */
+const allongerLaGemme = (page) => page.locator(AMELIORATIONS).evaluate((tableau) => {
+  const gemmes = tableau.querySelectorAll('[data-armes-gemme]');
+  const nom = gemmes[0].textContent.trim();
+  for (const e of [...gemmes, ...tableau.querySelectorAll('.amelioration__cumul-el')]) e.textContent = e.textContent.replace(nom, 'd’Aventurine étoilée');
+});
+/** Une arme de base, une arme élémentaire : ce ne sont pas les mêmes coûts. */
+const deuxArmes = (page) => page.locator(`${FAMILLES} tr.arme`).evaluateAll((l) => [false, true].map((elementaire) => l.find((e) => e.matches('.arme--elementaire') === elementaire).id));
+
+test('R488 : du téléphone au grand écran, le tableau Améliorations montre toutes ses colonnes et tout l’effet de chaque niveau, même aux coûts plus longs ou au texte agrandi', async (t) => {
+  const { page, erreurs } = await ouvrirLePanneau(t);
+  const armes = await deuxArmes(page);
+  const defauts = [];
+  // la fenêtre la plus étroite de chaque forme du tableau et des écrans courants, puis un texte agrandi par le lecteur
+  for (const [largeur, texte = 100] of [[320], [390], [482], [640], [1024], [1280], [1538], [1680], [1920], [2000], [2560], [1280, 125], [390, 125], [360, 150]]) {
+    await page.setViewportSize({ width: largeur, height: 900 });
+    await page.evaluate((taille) => { document.documentElement.style.fontSize = `${taille}%`; }, texte);
+    for (const arme of armes) {
+      await choisirLArme(page, arme);
+      defauts.push(...await defautsDesAmeliorations(page, `à ${largeur} px, texte à ${texte} %, ${arme}`));
+    }
+    await allongerLaGemme(page);
+    defauts.push(...await defautsDesAmeliorations(page, `à ${largeur} px, texte à ${texte} %, une gemme au nom plus long`));
+  }
+  assert.deepEqual(defauts, []);
+  assert.deepEqual(erreurs, []);
+});
+
+test('R488 : sous toutes ses formes, un clic sur l’effet d’un niveau le choisit, et le liseré s’arrête avant le nom du niveau', async (t) => {
+  const { page, erreurs } = await ouvrirLePanneau(t);
+  await choisirLArme(page, (await deuxArmes(page))[0]);
+  const niveaux = await page.locator(`${AMELIORATIONS} tr.amelioration`).evaluateAll((lignes) => [lignes.at(-1), lignes[0]].map((ligne) => ligne.dataset.niveau));
+  // l'effet sur sa ligne, quatre colonnes serrées, quatre colonnes larges
+  for (const largeur of [1280, 1600, 1920]) {
+    await page.setViewportSize({ width: largeur, height: 900 });
+    for (const niveau of niveaux) {
+      const ligne = page.locator(`${AMELIORATIONS} tr.amelioration[data-niveau="${niveau}"]`);
+      await ligne.locator('> :last-child').click();
+      assert.ok(await ligne.evaluate((l) => l.classList.contains('est-choisie')), `à ${largeur} px : le niveau ${niveau} choisi`);
+      const [lisere, nom] = await ligne.locator('> :first-child').evaluate((c) => [
+        Number(getComputedStyle(c).boxShadow.match(/ (\d+)px 0px 0px 0px inset/)?.[1] ?? 0), c.querySelector('button').getBoundingClientRect().left - c.getBoundingClientRect().left]);
+      assert.ok(lisere > 0 && lisere < nom, `à ${largeur} px, niveau ${niveau} : un liseré de ${lisere} px, le nom à ${nom} px`);
+    }
+  }
+  assert.deepEqual(erreurs, []);
+});
+
+test('R488 : imprimé, ou sans JavaScript (les deux coûts, sans arme choisie), le tableau Améliorations se lit aussi en entier', async (t) => {
+  const { page, erreurs } = await ouvrirLePanneau(t, { largeur: 1280, hauteur: 900 });
+  const armes = await deuxArmes(page);
+  const defauts = [];
+  await page.emulateMedia({ media: 'print' });
+  for (const arme of armes) {
+    await choisirLArme(page, arme);
+    for (const largeur of [718, 1047]) {
+      await page.setViewportSize({ width: largeur, height: 1000 });
+      defauts.push(...await defautsDesAmeliorations(page, `imprimé sur ${largeur} px, ${arme}`));
+    }
+  }
+  const { page: sansScript } = await site.page(t, { javaScriptEnabled: false });
+  await sansScript.goto('/ressources/armes/');
+  for (const largeur of [320, 360, 640, 1280, 1920]) {
+    await sansScript.setViewportSize({ width: largeur, height: 900 });
+    defauts.push(...await defautsDesAmeliorations(sansScript, `sans JavaScript, à ${largeur} px`, '.amelioration-suite, .amelioration--aucune'));
+  }
+  assert.deepEqual(defauts, []);
   assert.deepEqual(erreurs, []);
 });
