@@ -1,6 +1,7 @@
 // La page Armes dans un vrai navigateur (aide-navigateur.mjs) : le tableau « Armes élémentaires » (décision R485) et ceux des familles (R487) montrent toutes
 // leurs colonnes et les effets de chaque arme, du téléphone au grand écran ; sous toutes leurs formes, un filtre cache les autres armes et une ligne ouvre sa
-// fiche. En mode modification, les familles gardent leur tableau. Dans le panneau de l'arme, de même pour le tableau « Améliorations » (R488).
+// fiche. En mode modification, les familles gardent leur tableau. Dans le panneau de l'arme, de même pour les tableaux « Améliorations » (R488)
+// et « Matériaux » (R490).
 //   npm run build, puis npm run test:navigateur (hors de npm test et de test:cible)
 // Aucun texte ni aucune valeur du contenu n'est figé : les magies et les armes se lisent sur la page.
 import assert from 'node:assert/strict';
@@ -173,6 +174,7 @@ test('R487 : imprimée sur deux rangs ou en cartes, une valeur que rien d’autr
 });
 
 const AMELIORATIONS = '#ameliorations-arme';
+const MATERIAUX = '#materiaux-armes';
 /** Dans le tableau Améliorations, ce que la page cache exprès : le coût de l'autre sorte d'arme ; la ligne à part d'un effet, que contrôle `defautsDesAmeliorations`. */
 const COUTS_CACHES = '.amelioration-suite, .armes:not(.armes--elementaire) .amelioration__cout-elementaire, .armes--elementaire .amelioration__cout';
 
@@ -194,6 +196,9 @@ const defautsDesAmeliorations = async (page, cas, caches = COUTS_CACHES) => [
     }).concat(depasse > 0 ? [`le tableau sort de ${depasse} px du panneau`] : []);
   }),
 ].map((defaut) => `${cas} : ${defaut}`);
+
+/** Les colonnes du tableau Matériaux qui ne se voient pas (R490). */
+const defautsDesMateriaux = async (page, cas) => (await defautsDesListes(page, `${MATERIAUX} table`)).map((defaut) => `matériaux, ${cas} : ${defaut}`);
 
 /** La page Armes, son panneau moins large d'une barre de défilement : le navigateur des tests la cache, elle prend 15 px sous Windows. */
 async function ouvrirLePanneau(t, options) {
@@ -254,7 +259,7 @@ test('R488 : sous toutes ses formes, un clic sur l’effet d’un niveau le choi
   assert.deepEqual(erreurs, []);
 });
 
-test('R488 : imprimé, ou sans JavaScript (les deux coûts, sans arme choisie), le tableau Améliorations se lit aussi en entier', async (t) => {
+test('R488, R490 : imprimés, ou sans JavaScript (les deux coûts, sans arme choisie), les tableaux Améliorations et Matériaux se lisent aussi en entier', async (t) => {
   const { page, erreurs } = await ouvrirLePanneau(t, { largeur: 1280, hauteur: 900 });
   const armes = await deuxArmes(page);
   const defauts = [];
@@ -263,7 +268,7 @@ test('R488 : imprimé, ou sans JavaScript (les deux coûts, sans arme choisie), 
     await choisirLArme(page, arme);
     for (const largeur of [718, 1047]) {
       await page.setViewportSize({ width: largeur, height: 1000 });
-      defauts.push(...await defautsDesAmeliorations(page, `imprimé sur ${largeur} px, ${arme}`));
+      defauts.push(...await defautsDesAmeliorations(page, `imprimé sur ${largeur} px, ${arme}`), ...await defautsDesMateriaux(page, `imprimé sur ${largeur} px, ${arme}`));
     }
   }
   const { page: sansScript } = await site.page(t, { javaScriptEnabled: false });
@@ -271,7 +276,70 @@ test('R488 : imprimé, ou sans JavaScript (les deux coûts, sans arme choisie), 
   for (const largeur of [320, 360, 640, 1280, 1920]) {
     await sansScript.setViewportSize({ width: largeur, height: 900 });
     defauts.push(...await defautsDesAmeliorations(sansScript, `sans JavaScript, à ${largeur} px`, '.amelioration-suite, .amelioration--aucune'));
+    defauts.push(...await defautsDesMateriaux(sansScript, `sans JavaScript, à ${largeur} px`));
   }
   assert.deepEqual(defauts, []);
+  assert.deepEqual(erreurs, []);
+});
+
+test('R490 : du téléphone au grand écran, le tableau Matériaux montre toutes ses colonnes, même à un matériau au nom et au prix plus longs ou au texte agrandi', async (t) => {
+  const { page, erreurs } = await ouvrirLePanneau(t);
+  await choisirLArme(page, (await deuxArmes(page))[0]);
+  const defauts = [];
+  const mesurer = async (cas) => {
+    // la fenêtre la plus étroite de chaque forme du tableau et des écrans courants, puis un texte agrandi par le lecteur
+    for (const [largeur, texte = 100] of [[320], [360], [390], [680], [1024], [1280], [1536], [1920], [2000], [2560], [1280, 125], [390, 125], [360, 150]]) {
+      await page.setViewportSize({ width: largeur, height: 900 });
+      await page.evaluate((taille) => { document.documentElement.style.fontSize = `${taille}%`; }, texte);
+      defauts.push(...await defautsDesMateriaux(page, `à ${largeur} px, texte à ${texte} %, ${cas}`));
+    }
+  };
+  await mesurer('ceux d’aujourd’hui');
+  // un matériau choisi, au nom et au prix plus longs que ceux d'aujourd'hui : le site de dev peut en recevoir
+  await page.locator(`${MATERIAUX} tr.materiau`).last().evaluate((ligne) => {
+    ligne.querySelector('.materiau__choisir').click();
+    ligne.querySelector('.materiau__choisir').textContent = 'Adamantium étoilé';
+    const prix = ligne.querySelector('.montant__part');
+    prix.after(' ', prix.cloneNode(true));
+  });
+  await mesurer('un matériau plus long');
+  assert.deepEqual(defauts, []);
+  assert.deepEqual(erreurs, []);
+});
+
+test('R490 : serré, le tableau Matériaux garde le double filet du matériau choisi hors du texte, et n’y coupe pas « particulier » en deux', async (t) => {
+  const { page, erreurs } = await ouvrirLePanneau(t);
+  await choisirLArme(page, (await deuxArmes(page))[0]);
+  // des noms, des prix et des effets posés ici : ce que le site de dev y change ne compte pas
+  await page.locator(`${MATERIAUX} tr.materiau`).evaluateAll((lignes) => lignes.forEach((ligne) => {
+    ligne.querySelector('.materiau__choisir').textContent = 'Maverium';
+    const prix = ligne.querySelector('.montant__part');
+    if (prix) prix.firstChild.data = '400 ';
+    ligne.querySelector('.materiau-effet').innerHTML = '<span class="materiau-effet__rien">Rien de particulier</span>';
+  }));
+  // des cases serrées, puis un texte plus petit, agrandi par le lecteur sur un téléphone
+  for (const [largeur, texte] of [[1280, 100], [360, 150]]) {
+    await page.setViewportSize({ width: largeur, height: 900 });
+    await page.evaluate((taille) => { document.documentElement.style.fontSize = `${taille}%`; }, texte);
+    for (const rang of [-1, 0]) {
+      const { bords, morceaux } = await page.locator(MATERIAUX).evaluate((tableau, rang) => {
+        const ligne = [...tableau.querySelectorAll('tr.materiau')].at(rang);
+        ligne.querySelector('.materiau__choisir').click();
+        const filet = (c) => Math.max(0, ...[...getComputedStyle(c).boxShadow.matchAll(/ (-?\d+)px 0px 0px 0px inset/g)].map(([, x]) => Math.abs(x)));
+        const effet = ligne.querySelector('.materiau-effet__rien').firstChild;
+        const dernierMot = document.createRange();
+        dernierMot.setStart(effet, effet.data.lastIndexOf(' ') + 1);
+        dernierMot.setEnd(effet, effet.length);
+        return {
+          bords: [ligne, ligne.nextElementSibling].flatMap(({ firstElementChild: premiere, lastElementChild: derniere }) => [
+            ['à gauche', filet(premiere), parseFloat(getComputedStyle(premiere).paddingLeft)], ['à droite', filet(derniere), parseFloat(getComputedStyle(derniere).paddingRight)]]),
+          morceaux: dernierMot.getClientRects().length,
+        };
+      }, rang);
+      const cas = `à ${largeur} px, texte à ${texte} %`;
+      for (const [cote, filet, marge] of bords) assert.ok(filet > 0 && filet < marge, `${cas}, ${cote} : un filet de ${filet} px pour une marge de ${marge} px`);
+      assert.equal(morceaux, 1, `${cas} : « particulier » en ${morceaux} morceaux`);
+    }
+  }
   assert.deepEqual(erreurs, []);
 });
