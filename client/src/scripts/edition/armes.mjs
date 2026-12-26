@@ -185,7 +185,7 @@ function retirer(id) {
 }
 
 function boutonSupprimer(tr) {
-  // une arme élémentaire ne se supprime pas ici (R167 : en lecture)
+  // une arme élémentaire ne se supprime pas ici (R401 ; en lecture, choix du leader-technique)
   if (tr.classList.contains('arme--elementaire')) return;
   const cellule = tr.querySelector('.arme__nom');
   if (!cellule || cellule.querySelector('.ed-supprimer')) return;

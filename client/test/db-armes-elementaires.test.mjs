@@ -1,7 +1,7 @@
-// Armes élémentaires dans la base (décision R167 du propriétaire, migration 0081-r167-armes-elementaires) : le tableau d'amélioration des armes fondu
-// (« Niveau | Coût matériel | Coût élémentaire | Effet »), le type élémentaire de chaque famille, les en-têtes de type de l'onglet « Pièces
-// élémentaires », leurs types physiques, la solidité de base d'une arme élémentaire, l'étiquette des sorts « Fer », le modèle d'arme unique de personnage_arme
-// (et le type physique choisi d'une bombe élémentaire), et les règles arme_elementaire_hors_magie et arme_type_degats_choisi de v_personnage_controle. Les valeurs de l'import se lisent par lib/historique-site.mjs (le site de dev est la source de ce
+// Armes élémentaires dans la base (décisions R167 et R401 du propriétaire, migrations 0081-r167-armes-elementaires et 0165) : le tableau d'amélioration des armes
+// fondu (« Niveau | Coût matériel | Coût élémentaire | Effet »), l'arme de base de chaque arme élémentaire, ses types de dégâts et sa compétence, la solidité de
+// base d'une arme élémentaire, l'étiquette des sorts « Fer », le modèle d'arme unique de personnage_arme (type_degats_choisi y reste inerte) et la règle
+// arme_elementaire_hors_magie de v_personnage_controle. Les valeurs de l'import se lisent par lib/historique-site.mjs (le site de dev est la source de ce
 // qu'il modifie) ; les tests de fiche écrivent dans une COPIE de la base construite (data/rows garde la section 13 vide).
 import assert from 'node:assert/strict';
 import { copyFileSync, readFileSync } from 'node:fs';

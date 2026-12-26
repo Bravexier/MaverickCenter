@@ -591,7 +591,7 @@ const adresseDeLaListe = (vue, parentSegment = null) =>
 function lignesDe(db, vue, filtres = {}, lues = null, autres = { morceaux: [], valeurs: [] }) {
   const ou = [...autres.morceaux];
   const valeurs = [...autres.valeurs];
-  // la condition d'une ressource ; celle d'une dérivée (lib/ressources.mjs : les deux lignes TOTAL des améliorations d'arme, décision R167)
+  // la condition d'une ressource, ou d'un enfant (lib/ressources.mjs)
   const condition = vue.enfant ? vue.enfant.condition : vue.ressource.condition;
   if (condition) {
     const c = conditionSql(vue, condition);

@@ -1260,7 +1260,7 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .armure__partie .objet__solidite-nom { min-width: 6.2rem; }
 .armure__partie[data-cassee] .objet__solidite-nom { color: var(--danger); }
 /* une arme élémentaire (décision R167) : sa liste sur le fond de sa magie (la classe de la magie et `teinte-palette`, comme un sort : la liste dessinée
-   par le site, .liste-choix, plus bas), les groupes et les autres options au fond du site ; sous la liste, son effet (capacité, « Ignore 4 AP », mention)
+   par le site, .liste-choix, plus bas), les groupes et les autres options au fond du site ; sous la liste, son effet (capacité, effet du tableau)
    et le rappel des sorts « Fer » d'un autre élément */
 .objet__effet { display: grid; gap: 0.15rem; margin: 0; color: var(--muted); font-size: var(--fs-xs); }
 .objet__rappels { margin: 0; padding: 0; list-style: none; color: var(--danger); font-size: var(--fs-xs); }

@@ -315,7 +315,7 @@ export function htmlDesEffetsElementaires(ae) {
 /**
  * Les lignes d'une arme élémentaire dans le tableau de sa famille (décision R167 : « les armes élémentaires sont listées directement dans le tableau de
  * leur famille ») : deux `<tr>`, comme une arme du catalogue (htmlDeLigneDArme : `tr.arme`, puis `tr.arme-suite`), qui portent la classe de leur magie
- * (lib/palette-css.mjs#classeDeMagie : le fond, et le texte de texteSurCouleur ; jamais un style). Ses valeurs sont celles de R167 : son nom, le dé de son
+ * (lib/palette-css.mjs#classeDeMagie : le fond, et le texte de texteSurCouleur ; jamais un style). Ses valeurs sont celles de R401 : son nom, le dé de son
  * arme de base (R401 ; Pugilat selon la Force) et sa portée (celle du tableau si écrite, sinon celle de l'arme de base), son bonus (`bonus_degats`), la solidité de base d'une arme élémentaire
  * (4), sa compétence au choix du porteur (celles du type de l'arme de base), ses types de dégâts (physiques du tableau, puis sa magie : htmlDesTypesDeDegatsElementaires), sa capacité ;
  * ni origine, ni prix ; le métier qui l'améliore (le Forgeron, décision R207 (4), Q58 ; « [Métier à définir] » dans la page copiée « Pièces

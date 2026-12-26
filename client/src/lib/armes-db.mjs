@@ -1,8 +1,8 @@
 // Page Armes, /ressources/armes/ (du 2026-10-16 au 2026-10-29, l'onglet Armes de la page /ressources/equipement/ ; demande du propriétaire, 2026-10-13) : chargée depuis les
 // tables de la base, jamais depuis son Markdown (qui ne sert plus qu'à la recherche et aux [[liens]] : lib/corps-armes.mjs). Un tableau par famille
 // d'armes (bandeau de l'onglet), sans les armes de monstres (« Ne pas tenir compte des armes de monstres » : la famille sans maîtrise, décision
-// R45) ; à côté, la fiche de l'arme choisie, les matériaux et les améliorations. Les armes élémentaires (décision R167, migration 0081) sont listées
-// dans le tableau de leur famille (familles[].armes_elementaires), avec la colonne de coût élémentaire du tableau d'amélioration.
+// R45) ; à côté, la fiche de l'arme choisie, les matériaux et les améliorations. Les armes élémentaires (décision R401, migration 0165) sont rangées
+// avec la famille de leur arme de base (familles[].armes_elementaires) ; la colonne de coût élémentaire du tableau d'amélioration est celle de R167.
 // Sans dépendance (sauf lib/corps-armes.mjs, pur) : `chargerArmes` reçoit la base ouverte par lib/donnees.mjs.
 import { MATERIAU_PAR_DEFAUT } from './arme-forge.mjs';
 import { PAGE_DES_ARMES } from './corps-armes.mjs';

@@ -3208,7 +3208,7 @@ function construireEquipement() {
     const optionDElement = (a) => el('option', { value: a.id, class: teinteDe(a).join(' ') || null,
       title: infobulleDArmeElementaire(a, trouver(regles.magies, a.magie_id)) }, a.nom);
     // les groupes du catalogue, la maîtrise la plus haute d'abord (groupesDArmesParMaitrise, demande du propriétaire du 2026-10-23 : puis par ordre
-    // alphabétique à maîtrise égale ; « Autres » à la fin) ; les armes élémentaires proposées à la fin du groupe de leur famille (celle de leur type élémentaire)
+    // alphabétique à maîtrise égale ; « Autres » à la fin) ; les armes élémentaires proposées à la fin du groupe de leur famille (celle de leur arme de base)
     const groupesDuCatalogue = () => groupesDArmesParMaitrise(regles, fiche, calcul.maitrises.familles).map((g) => g.famille);
     const parFamille = new Map(groupesDArmesParMaitrise(regles, fiche, calcul.maitrises.familles).map((g) => [g.famille, el('optgroup', { label: g.nom }, g.armes.map((a) => el('option', { value: a.id, title: infobulleDArme(a) }, a.nom)))]));
     for (const a of armesProposees) {
@@ -3245,8 +3245,8 @@ function construireEquipement() {
       return label;
     };
     const composition = selecteur(() => l()?.materiau_id, regles.materiaux_armes.map((m) => option(m.id, m.nom)), poserChamp('materiau_id'), { etiquette: `Arme ${rang} : composition` });
-    // l'effet d'une arme élémentaire (décision R167) : sa capacité « Nom (mode) : texte », « Ignore 4 AP » de l'arbalète, la mention de l'arme de jet et de
-    // la bombe (effetDeLArmeElementaire, comme la page des armes) ; puis le rappel des sorts « Fer » d'un autre élément (sortsFerDAutreElement)
+    // l'effet d'une arme élémentaire (décision R401) : sa capacité « Nom (mode) : texte », puis l'effet du tableau tel qu'écrit
+    // (effetDeLArmeElementaire, comme la page des armes) ; puis le rappel des sorts « Fer » d'un autre élément (sortsFerDAutreElement)
     const effetDeLArme = el('p', { class: 'objet__effet' });
     const rappels = el('ul', { class: 'objet__rappels' });
     // les dégâts de l'arme, « XDY+Z » (degatsDArme, demande du propriétaire) : les dés de sa maîtrise et son dé, plus les bonus de l'équipement et des dons
@@ -3343,7 +3343,7 @@ function construireEquipement() {
       if (resume.dataset.cle !== cleDuResume) {
         resume.dataset.cle = cleDuResume;
         if (!choisis.length) resume.textContent = element ? 'amélioration, effet en plus…' : 'composition, amélioration…';
-        else resume.replaceChildren(...choisis.flatMap((c, i) => [...(i ? [' · '] : []), typeof c === 'string' ? c : c.motCle ? motCleAffiche(c) : c.texte]));
+        else resume.textContent = choisis.join(' · ');
       }
     });
     // à portée de main (demande du propriétaire) : l'arme et ses dés ; composition (grisée pour une arme élémentaire), amélioration et effet en plus
@@ -4512,7 +4512,7 @@ function rafraichir() {
 
 /**
  * Un mot-clé du glossaire dans un texte que la fiche dessine (typeDeDegatsAffiche) : en gras, sur la couleur de son mot-clé (classe de la palette), sa définition
- * en infobulle du site (`title`, que components/Infobulles.astro déplace) ; sans lien ni tabindex (il est dans un résumé, qui a déjà le focus). Le middleware
+ * en infobulle du site (`title`, que components/Infobulles.astro déplace) ; sans lien ni tabindex (le focus est celui de ce qui le porte). Le middleware
  * (lib/mots-cles-balises.mjs#htmlDeLaBalise) poserait ici un gras sans bulle ; la bulle est voulue (réponse « ok reco » du propriétaire), d'où le `title`. Les balises `{{…}}` ne se rendent pas ici : le navigateur n'a pas le vocabulaire.
  */
 function motCleAffiche({ texte, classe, infobulle }) {
@@ -4738,9 +4738,8 @@ function aEnvoyer() {
  * ({ nom, de, ordre }, comme arme_famille : le bandeau, le dé écrit, son rang) et un don ({ nom, classe }).
  */
 const nomsDesRetraits = () => ({
-  // une arme d'avant la migration 0081, un élément posé sur une arme du catalogue (décision R167, lib/fiche-format.mjs#armeDAvant) : l'arme (son nom, le
-  // bandeau de sa famille et le type élémentaire de celle-ci), l'arme élémentaire (son nom et son type), le niveau d'une amélioration (l'ancienne de
-  // l'élément, absente des règles, se lit dans son identifiant), la ligne d'amélioration d'arme d'un niveau et la solidité de base d'une arme élémentaire
+  // une arme d'avant la migration 0081, un élément posé sur une arme du catalogue (décision R401, lib/fiche-format.mjs#armeDAvant) : l'arme (son nom et sa
+  // famille), l'arme élémentaire (son nom) et le niveau d'une amélioration (l'ancienne de l'élément, absente des règles, se lit dans son identifiant)
   arme: (x) => {
     const a = trouver(regles.armes ?? [], x);
     const f = a ? trouver(regles.familles_armes ?? [], a.famille_id) : null;
@@ -4751,11 +4750,6 @@ const nomsDesRetraits = () => ({
     return a ? { nom: a.nom } : null;
   },
   niveau: (x) => trouver(regles.ameliorations ?? [], x)?.niveau ?? null,
-  ameliorationDArme: (n) => {
-    const a = (regles.ameliorations ?? []).find((y) => y.cible === 'arme' && y.niveau === n);
-    return a ? { id: a.id, bonus_cran: a.bonus_cran ?? null } : null;
-  },
-  soliditeElementaire: regles.constantes?.['piece_elementaire.solidite_base'],
   armure: (x) => trouver(regles.armures ?? [], x)?.nom ?? null,
   // une fiche d'avant la décision R165 (une armure et son « élément ») : l'armure élémentaire qu'elle devient et le niveau des améliorations notées
   armureElementaire: (x) => trouver(regles.armures_elementaires ?? [], x)?.nom ?? null,

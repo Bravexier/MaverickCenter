@@ -120,8 +120,8 @@ export const CHAMP_VERSION = 'version';
  * le NM de chaque sort ne change pas. `arme_famille_id` d'un choix d'acquis (l'arme choisie du bonus « de l'arme choisie », décision R119) : l'arme du
  * bonus est la famille de la maîtrise au choix de la classe (décision R152, migration 0076) ; l'ancienne est notée, datée, avec les anciens dés
  * (décision R153 : maitrisesDAvant) ; la compétence du choix reste. `amelioration_elementaire_id` d'une arme (l'amélioration de l'élément posé sur une
- * arme du catalogue) : une pièce élémentaire transforme l'arme, qui n'a plus qu'un niveau d'amélioration (décision R167, migration 0081 : armeDAvant) ;
- * le niveau passe à l'arme élémentaire, ou il est noté, daté, dans la fiche.
+ * arme du catalogue) : l'élément et son amélioration sont retirés et notés, datés, dans la fiche ; l'arme garde matériau, amélioration et durabilité
+ * (décision R401 : armeDAvant).
  * `nm_livre` d'un sort (le NM d'un livre de sort, porté par la ligne du sort, décision R26) : le livre se note à part, indépendamment de la liste des
  * sorts (décision R169, migration 0082 : personnage_livre_sort, clé `livres_sorts`), un livre par sort à `nm_livre = 1`, rangé dans l'ordre de la
  * liste (livresDesSorts) ; le NM de chaque sort ne change pas. `bouclier_materiau_id` (le matériau unique du bouclier) : les matériaux sont la liste
@@ -581,7 +581,7 @@ export const armeElementaireRetiree = (ligne, nom = null) => ({
 });
 
 /**
- * Les armes d'une fiche dans la forme de la décision R167 (armeDAvant pour chaque ligne d'avant la migration 0081, les autres telles quelles) :
+ * Les armes d'une fiche dans la forme de la décision R401 (armeDAvant pour chaque ligne d'avant la migration 0081, les autres telles quelles) :
  * { lignes, retraits } ; null quand aucune ligne n'est d'avant (rien à convertir).
  */
 export function armesDAvant(lignes, noms = {}) {
@@ -617,8 +617,8 @@ export function armesDAvant(lignes, noms = {}) {
  * Une fiche qui porte une armure ET une armure élémentaire (l'« élément » de R95, avant la décision R165) : l'élément devient l'armure, avec son
  * amélioration, ses parties à leur maximum (armure_parties vide), l'armure d'origine notée (armureTransformee) ; sauf avec `armureDouble: false` (le
  * service, qui fait cette conversion après l'écriture, sur la fiche enregistrée : serveur/fiches-retraits.mjs#retirerLesArmuresHorsRegle).
- * Des armes d'avant la migration 0081 (un élément posé sur une arme du catalogue, `amelioration_elementaire_id`) prennent la forme de la décision R167
- * (armesDAvant : l'arme élémentaire, ou l'arme sans l'élément), ce qu'elles perdent noté (`noms` : ceux d'armeDAvant).
+ * Des armes d'avant la migration 0081 (un élément posé sur une arme du catalogue, `amelioration_elementaire_id`) prennent la forme de la décision R401
+ * (armesDAvant : l'arme sans l'élément), ce qu'elles perdent noté (`noms` : ceux d'armeDAvant).
  * Une fiche sans rien à convertir est rendue telle quelle (le même objet) ; jamais modifiée en place.
  * @param {object} fiche
  * @param {{ instant?: string, noms?: { armure?: (id: string) => string | null, emplacement?: (id: string) => string | null,
@@ -716,7 +716,7 @@ export function sansPartiesRetirees(fiche, { instant = null, noms = {}, notes = 
     retraits.push(conversionR165.retrait);
   }
   if (armesElementaires) {
-    // décision R167 : l'élément du type de l'arme la transforme en arme élémentaire, sinon il part ; l'amélioration de l'élément devient le niveau ou part
+    // décision R401 : l'élément posé sur une arme du catalogue et son amélioration partent, notés
     const conversion = armesDAvant(reste.armes, noms);
     reste.armes = conversion.lignes;
     retraits.push(...conversion.retraits);
@@ -769,7 +769,7 @@ export const PREFIXE_DE_RETRAIT = 'Retrait (règles modifiées) : ';
  * Natures d'un élément retiré, dans l'ordre des lignes d'une fiche : métier, spécialité, spécialisation magique (R236 : le choix d'une spécialisation
  * de magie que les règles n'ont plus), don, don obtenu (R181 : l'entrée du tableau du Mage Bleu
  * qu'obtenait un don « Variable », l'entrée ou le don supprimés), sort, arme (décision R52 : une arme supprimée, comme R42),
- * arme élémentaire (R167 : un élément posé sur une arme d'avant la migration 0081, qui la transforme ou part ; l'amélioration de l'élément), objet (R60), pièce d'armure (R95 : une fiche ne porte plus qu'une armure complète), accessoire (R97 : plus d'emplacement Ceinture ni Autre, ni de nom, ni d'effet hors table), acquis saisi (R104), maîtrises d'armes d'avant la
+ * arme élémentaire (R401 : une ancienne arme élémentaire retirée ; un élément posé sur une arme d'avant la migration 0081, qui part ; l'amélioration de l'élément), objet (R60), pièce d'armure (R95 : une fiche ne porte plus qu'une armure complète), accessoire (R97 : plus d'emplacement Ceinture ni Autre, ni de nom, ni d'effet hors table), acquis saisi (R104), maîtrises d'armes d'avant la
  * refonte (R153 : la dernière ligne, une par fiche). L'armure de la décision R165 (NATURES_DE_L_ARMURE), après les pièces d'armure de R95.
  */
 /**
@@ -818,9 +818,10 @@ const positif = (n) => typeof n === 'number' && n > 0;
  *                fiche pour cette magie, dont la spécialisation n'est plus dans les règles ; la magie redevient « à choisir ») ;
  *   métier     : « le métier « Forgeron » » ;
  *   arme       : « l'arme « Katana » (ÉPÉES, arme 1) » (décision R52) ;
- *   arme élém. : une arme d'avant la migration 0081 (décision R167, armeDAvant ; `cas`) : devenue l'arme élémentaire, « l'arme « Arc long » (ARC, arme 1,
- *                matériau « Titane », amélioration +3) » ; élément d'un autre type, « l'élément « Épée de Sang » de l'arme « Arc long » (ARC, arme 1,
- *                amélioration de l'élément +2) » ; amélioration de l'élément seule, « l'amélioration de l'élément +2 de l'arme « Arc long » (ARC, arme 1) » ;
+ *   arme élém. : (`cas`) une ancienne arme élémentaire (décision R401 : armeElementaireRetiree, « retiree ») ou une arme élémentaire supprimée
+ *                (« supprime »), « l'arme « Dague de grenat » (arme 1) » ; un élément posé sur une arme d'avant la migration 0081 (armeDAvant,
+ *                « autre_type »), « l'élément « Dague de grenat » de l'arme « Arc long » (ARC, arme 1, amélioration de l'élément +2) » ; l'amélioration de
+ *                l'élément seule (« amelioration_seule »), « l'amélioration de l'élément +2 de l'arme « Arc long » (ARC, arme 1) » ;
  *   objet      : « l'objet « Corde (1m) » (inventaire) » : un composant supprimé de la base, que la fiche garde sous son nom (décision R60) ;
  *   pièce      : « la pièce d'armure « Armure Cuir/Peau » (Torse) » : une pièce que la fiche ne porte plus, elle n'a plus qu'une armure (décision R95) ;
  *                avec `devenue`, la pièce gardée, devenue l'armure complète de la fiche (armureDesArmures : « transformee ») ; avec `armureGardee`, une
@@ -843,7 +844,7 @@ const positif = (n) => typeof n === 'number' && n > 0;
  *   ecarte?: boolean, valeur?: number, amelioration?: number | string | null, parties?: string | null, amelioration_devenue?: number | string | null,
  *   elementaire?: boolean, poids?: string, portable?: string, cas?: 'retiree' | 'autre_type' | 'amelioration_seule' | 'entree' | 'don' | 'type' | 'magie' | 'deplace', element?: string,
  *   don?: string | null, magie_visee?: 'innee' | 'acquise' | null, vers?: string | null,
- *   niveau_element?: number | null, niveau_garde?: boolean, materiau?: string | null }} d
+ *   niveau_element?: number | null }} d
  */
 export function descriptionDuRetrait(d) {
   const nom = d.nom ?? d.id;

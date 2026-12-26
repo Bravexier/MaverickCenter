@@ -1858,8 +1858,8 @@ désigner une page et un type de sort (Météo). Les mots-clés sans élément (
   la pastille, pas sa teinte. **Pages de race** : les magies innées (pastilles « disponibles » et « non disponibles » de `RacePage.astro`, de `MagiesDeRace.astro`,
   en-têtes du tableau de `/races/` : `TableauMagiesInnees.astro`) sont liées à leur magie par son nom court, la pastille gardant son lien vers la page de la magie
   (la bulle du mot-clé remplace l'infobulle du nom de page) ; les `liens` sont ceux de `loadMagies()` (`lib/magies.ts`). `classe.magie_innee_id` n'est affiché que par
-  la fiche. **Fiche** : le type de dégâts choisi d'une arme élémentaire (la bombe) est en gras avec l'infobulle de son mot-clé dans le résumé « Arme » (voir
-  `docs/character-generator.md`) ; les commandes de la fiche (listes, `<select>`, pastilles de choix, `<optgroup>`, `title`) restent sans lien (réponse du
+  la fiche. **Fiche** : le mot-clé d'une magie (pastille des magies du bandeau), comme celui d'une caractéristique ou d'une compétence (noms du tableau des
+  compétences), est en gras avec son infobulle (`motCleAffiche`) ; les commandes de la fiche (listes, `<select>`, pastilles de choix, `<optgroup>`, `title`) restent sans lien (réponse du
   propriétaire : une balise ne s'y rend pas). Non liés : la carte d'un monstre (ses cibles sont lues d'un texte), la carte d'une créature dans une infobulle de
   page de magie, les matrices de magies, les champs des éditeurs du mode modification (la section des magies innées d'une race, redessinée après une
   modification, garde ses liens aussitôt : `scripts/edition/races.mjs#htmlMagies` lit `ed.listes.liens`).
