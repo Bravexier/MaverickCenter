@@ -71,7 +71,8 @@ export function demarrer(racine) {
   // un message (refus du service, balise à copier) cite les balises telles qu'écrites, jamais rendues (mots-cles-vivants.mjs)
   annonce.setAttribute('data-mots-cles-bruts', '');
   annonce.hidden = true;
-  document.body.append(annonce);
+  // dans le bloc du crayon, juste au-dessus de lui : sur un téléphone, elle y tient sa place au lieu de couvrir les boutons (styles/edition/edition.css)
+  crayon.before(annonce);
   let minuterie = null;
 
   /** Un message ; genre 'info' (effacé au bout de 6 s), 'avis' (reste affiché : fiches de personnage adaptées, R42) ou 'erreur' (reste affiché). */
@@ -79,7 +80,11 @@ export function demarrer(racine) {
     clearTimeout(minuterie);
     annonce.className = `ed-annonce${genre === 'erreur' ? ' ed-annonce--erreur' : genre === 'avis' ? ' ed-annonce--avis' : ''}`;
     annonce.innerHTML = '';
-    annonce.append(message);
+    // le message dans son élément : long, il y défile, et le « × » reste en place
+    const texte = document.createElement('div');
+    texte.className = 'ed-annonce__texte';
+    texte.append(message);
+    annonce.append(texte);
     const fermer = document.createElement('button');
     fermer.type = 'button';
     fermer.textContent = '×';
