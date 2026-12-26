@@ -152,11 +152,14 @@ test('une arme créée (« + Ajouter une arme ») : à la fin du tableau de sa f
   p.extension.debut(ed);
   const bouton = p.racine.querySelectorAll('.ed-outils-armes button').find((b) => b.textContent === '+ Ajouter une arme');
   assert.ok(bouton, 'le bouton « + Ajouter une arme »');
+  // « {{solidite}} », rendue à la construction dans la case des armes de la page (`data-label` : R487, le nom de la colonne sur une carte)
+  p.panneau.querySelector('.arme__durabilite').dataset.label = 'Solidité rendue';
   cliquer(bouton);
   assert.equal(ed.dernierFormulaire?.titre, 'Nouvelle arme');
   await ed.dernierFormulaire.valider({});
   const lignes = p.panneau.querySelectorAll('tbody tr.arme');
   assert.equal(lignes.at(-1).dataset.arme, nouvelle.id, 'à la fin du tableau de sa famille');
+  assert.equal(lignes.at(-1).querySelector('.arme__durabilite').dataset.label, 'Solidité rendue', 'le nom de sa solidité, comme les autres');
   assert.deepEqual(p.affichees, [p.panneau.id], '« armes:afficher » pour sa famille');
   assert.deepEqual(p.comptes(), ['2 armes', '2 armes']);
   assert.equal(ed.annonces.at(-1), `Arme créée : ${nouvelle.nom}.`);

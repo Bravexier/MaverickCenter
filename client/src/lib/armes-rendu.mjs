@@ -112,6 +112,10 @@ export function htmlDesEffets(effet) {
   return autres ? autres.split('\n').map((l) => `<span class="arme-effet">${e(l)}</span>`).join('') : VIDE;
 }
 
+/** Une valeur en plusieurs morceaux (« D6/D8/D10+13 », « Minotaure/Nain ») passe à la ligne après un « / » quand sa colonne est étroite (R487), jamais dans une
+ * balise du glossaire (« {{…|Espace/Temps}} », que le site ne reconnaîtrait plus). `html` : déjà échappé. */
+const enMorceaux = (html) => html.replace(/\{\{.*?\}\}|\//g, (m) => (m === '/' ? '/<wbr>' : m));
+
 /** Rendus nommés (attribut `data-ed-rendu`), fusionnés dans lib/edition-rendu.mjs#RENDUS : (valeur de la colonne, ligne, contexte) → HTML. */
 export const RENDUS_DES_ARMES = {
   'arme-mains': (valeur) => {
@@ -119,14 +123,14 @@ export const RENDUS_DES_ARMES = {
     return m ? e(m.libelle) : '';
   },
   'arme-competence': (valeur, _ligne, ctx = {}) => htmlDeCompetence(valeur, ctx),
-  'arme-type': (valeur, _ligne, ctx = {}) => e(typeDe(valeur, ctx)?.libelle ?? valeur ?? ''),
+  'arme-type': (valeur, _ligne, ctx = {}) => enMorceaux(e(typeDe(valeur, ctx)?.libelle ?? valeur ?? '')),
   // dégâts de l'arme nue : son dé et son bonus (« D10+5 »)
   'arme-degats': (_valeur, ligne, ctx = {}) => {
     const { de, regle } = deAffiche(ligne, ctx);
     const bonus = ligne.bonus_degats ?? 0;
     const texte = bonus ? `${de}${bonus > 0 ? '+' : '−'}${Math.abs(bonus)}` : de;
     const titre = regle ? ` title="${e(`Dé selon la Force : ${regle}`)}"` : '';
-    return `<span class="arme-degats"${attribut('de', de)}${attribut('bonus', bonus)}${titre}>${e(texte)}</span>`;
+    return `<span class="arme-degats"${attribut('de', de)}${attribut('bonus', bonus)}${titre}>${enMorceaux(e(texte))}</span>`;
   },
   'arme-types-degats': (valeur, _ligne, ctx = {}) => htmlDesTypesDeDegats(valeur, ctx.liens),
   // portée : celle de l'effet, 1 par défaut (décision R50)
@@ -137,7 +141,7 @@ export const RENDUS_DES_ARMES = {
   },
   'arme-effets': (valeur) => htmlDesEffets(valeur),
   'arme-origine': (_valeur, ligne) =>
-    ligne.provenance ? `<span class="arme-origine" title="${e(`${ligne.provenance_mot} ${ligne.provenance}`)}">${e(capitale(ligne.provenance))}</span>` : VIDE,
+    ligne.provenance ? `<span class="arme-origine" title="${e(`${ligne.provenance_mot} ${ligne.provenance}`)}">${enMorceaux(e(capitale(ligne.provenance)))}</span>` : VIDE,
   'arme-cout': (valeur) => `<span class="arme-cout"${attribut('ro', coutEnRo(valeur))}>${valeur ? htmlAvecMonnaies(valeur) : '—'}</span>`,
   'arme-depart': (valeur) => (Number(valeur) === 1 ? 'Oui' : 'Non'),
   // la remarque : une étoile à côté du nom, son texte en infobulle (lu par le script de la page pour la fiche de l'arme) ; rien sans remarque
@@ -214,11 +218,13 @@ export const COLONNES_D_UNE_ARME = 8;
  * cache (styles/armes/armes.css). Chaque champ porte son `data-ed` ; les colonnes tirées de l'effet sont en lecture (`data-ed-lecture`) ; Description,
  * Coût, Effet, Arme de départ et Remarque ne s'affichent qu'en mode modification (`ed-seul`) ; l'étoile de la remarque, à côté du nom, est en lecture
  * (refaite depuis la ligne après un enregistrement : elle part avec une remarque vidée, apparaît avec une remarque saisie). `a` : la ligne de la table arme.
+ * Portée, Solidité et Origine portent le nom de leur colonne (`data-label`, celui de l'en-tête) : dans un cadre étroit, une arme est une carte, où rien d'autre
+ * ne les nomme (R487, styles/armes/armes.css).
  */
 export function htmlDeLigneDArme(a, ctx = {}) {
   const ed = (colonne) => e(attributEd('arme', { id: a.id }, colonne));
   const rendu = (nom, colonne) => RENDUS_DES_ARMES[nom](a[colonne], a, ctx);
-  const tiree = (classe, nom) => `<td class="${classe}" data-ed-lecture="${ed('effet')}" data-ed-rendu="${nom}">${rendu(nom, 'effet')}</td>`;
+  const tiree = (classe, nom, label = null) => `<td class="${classe}"${attribut('label', label)} data-ed-lecture="${ed('effet')}" data-ed-rendu="${nom}">${rendu(nom, 'effet')}</td>`;
   const depart = Number(a.depart_possible) === 1;
   return `<tr class="arme${depart ? ' arme--depart' : ''}" id="${ancreDArme(a.id)}" data-arme="${e(a.id)}"${depart ? ' title="Arme de départ"' : ''}>`
     + '<th scope="row" class="arme__nom">'
@@ -231,9 +237,9 @@ export function htmlDeLigneDArme(a, ctx = {}) {
     + `<td class="arme__type" data-ed="${ed('type_id')}" data-ed-rendu="arme-type">${rendu('arme-type', 'type_id')}</td>`
     + tiree('arme__degats', 'arme-degats')
     + tiree('arme__types', 'arme-types-degats')
-    + tiree('arme__portee', 'arme-portee')
-    + tiree('arme__durabilite', 'arme-durabilite')
-    + tiree('arme__origine', 'arme-origine')
+    + tiree('arme__portee', 'arme-portee', 'Portée')
+    + tiree('arme__durabilite', 'arme-durabilite', '{{solidite}}')
+    + tiree('arme__origine', 'arme-origine', 'Origine')
     + `<td class="arme__description ed-seul" data-ed="${ed('description')}">${e(a.description ?? '')}</td>`
     + `<td class="arme__cout ed-seul" data-ed="${ed('cout_brut')}" data-ed-rendu="arme-cout">${rendu('arme-cout', 'cout_brut')}</td>`
     + `<td class="arme__effet ed-seul" data-ed="${ed('effet')}">${e(a.effet ?? '')}</td>`
@@ -319,8 +325,9 @@ export function htmlDesEffetsElementaires(ae) {
  * `ae` : la ligne (familles[].armes_elementaires) ; `solidite` : chargerArmes().solidite_elementaire.
  * `liste` : la même arme dans le tableau « Armes élémentaires » (R485) : identifiant à son préfixe (ancreDeLaListeElementaire), Nom, Arme de base, Compétence,
  * Dégâts, Type de dégâts, Portée, Solidité, sans Origine ni colonnes du mode modification ; ses lignes naissent dépliées (`est-depliee` : elles se voient
- * toujours) et portent la clé de leur magie (`data-cle-magie`), que son filtre lit. Dans un cadre étroit, chacune est une carte (styles/armes/armes.css) :
- * une valeur que rien d'autre ne nomme y porte le nom de sa colonne (`data-label`, celui de l'en-tête). « D6/D8/D10+13 » y passe à la ligne après un « / ».
+ * toujours) et portent la clé de leur magie (`data-cle-magie`), que son filtre lit.
+ * Dans un cadre étroit, l'une et l'autre sont une carte (R485, R487 : styles/armes/armes.css), où une valeur que rien d'autre ne nomme porte le nom de sa
+ * colonne (`data-label`, celui de l'en-tête).
  */
 export function htmlDeLigneDArmeElementaire(ae, { solidite, liste = false }, ctx = {}) {
   const couleur = classeDeMagie(ae.magie);
@@ -335,8 +342,7 @@ export function htmlDeLigneDArmeElementaire(ae, { solidite, liste = false }, ctx
   const remarque = RENDUS_DES_ARMES['arme-remarque'](ae.remarque);
   const ancre = liste ? ancreDeLaListeElementaire(ae.id) : ancreDArmeElementaire(ae.id);
   const competence = `<td class="arme__competence">${htmlDeCompetencesElementaires(ae.competences, ctx)}</td>`;
-  const nomDeColonne = (nom) => attribut('label', liste ? nom : null);
-  const armeDeBase = `<td class="arme__type"${liste ? nomDeColonne('Arme de base') : ' title="Arme de base"'}>${e(ae.arme_nom ?? '')}</td>`;
+  const armeDeBase = `<td class="arme__type"${liste ? attribut('label', 'Arme de base') : ' title="Arme de base"'}>${e(ae.arme_nom ?? '')}</td>`;
   return `<tr class="arme arme--elementaire ${couleur}${liste ? ' est-depliee' : ''}" id="${ancre}" data-arme="${e(ae.id)}" data-base="${e(ae.arme_id)}" data-elementaire="${e(ae.magie)}"${attribut('cle-magie', liste ? cleDeLaMagie(ae) : null)}${attribut('gemme', ae.gemme?.nom)}>`
     + '<th scope="row" class="arme__nom">'
     + `<span class="arme__libelle"><button type="button" class="arme__choisir" aria-pressed="false" title="${e(`Arme élémentaire : ${ae.magie}`)}">${e(ae.nom)}</button></span>`
@@ -346,11 +352,11 @@ export function htmlDeLigneDArmeElementaire(ae, { solidite, liste = false }, ctx
     + `<span class="arme__note">${remarque}</span>`
     + '</th>'
     + (liste ? armeDeBase + competence : competence + armeDeBase)
-    + `<td class="arme__degats"><span class="arme-degats"${attribut('de', de)}${attribut('bonus', bonus)}${titreDe}>${liste ? degats.replaceAll('/', '/<wbr>') : degats}</span></td>`
+    + `<td class="arme__degats"><span class="arme-degats"${attribut('de', de)}${attribut('bonus', bonus)}${titreDe}>${enMorceaux(degats)}</span></td>`
     + `<td class="arme__types">${htmlDesTypesDeDegatsElementaires(ae, ctx.liens)}</td>`
-    + `<td class="arme__portee"${nomDeColonne('Portée')}><span class="arme-portee" data-portee="${e(portee)}">${e(portee)}</span></td>`
-    + `<td class="arme__durabilite"${nomDeColonne('{{solidite}}')}><span class="arme-durabilite" data-durabilite="${crans}" title="${crans} cran${crans > 1 ? 's' : ''} de solidité">${crans}</span></td>`
-    + (liste ? '' : `<td class="arme__origine">${VIDE}</td>`
+    + `<td class="arme__portee"${attribut('label', 'Portée')}><span class="arme-portee" data-portee="${e(portee)}">${e(portee)}</span></td>`
+    + `<td class="arme__durabilite"${attribut('label', '{{solidite}}')}><span class="arme-durabilite" data-durabilite="${crans}" title="${crans} cran${crans > 1 ? 's' : ''} de solidité">${crans}</span></td>`
+    + (liste ? '' : `<td class="arme__origine"${attribut('label', 'Origine')}>${VIDE}</td>`
       + '<td class="arme__description ed-seul"></td><td class="arme__cout ed-seul"></td><td class="arme__effet ed-seul"></td>'
       + '<td class="arme__depart ed-seul"></td><td class="arme__remarque-texte ed-seul"></td>')
     + '</tr>'

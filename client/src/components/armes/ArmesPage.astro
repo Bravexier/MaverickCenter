@@ -44,8 +44,8 @@ import type { PanneauRendu } from '../equipement/PanneauDeRegles.astro';
 // propriétaire, 2026-10-16 : « Avoir l'endroit de l'arme en permanence visible comme c'est le cas pour l'armure, et avec la même largeur »), le
 // panneau de l'arme, large comme celui des armures (38 %) quand tout tient ; sur écran moyen, plus étroit, jusqu'à 16rem, pour laisser au tableau ses
 // 8 colonnes (réponse du propriétaire, 2026-11-05, à « Que fait-on sur écran moyen ? » : « Panneau de l'arme plus étroit », qui remplace là « avec la
-// même largeur » du 2026-10-16 ; styles/armes/armes.css ; à 1280 px, les familles les plus larges débordent encore un peu, réponse du propriétaire,
-// 2026-11-05 : « Laisser comme ça ») : sa fiche (vide tant qu'aucune arme n'est choisie ; un seul cadre, réduit à trois tuiles,
+// même largeur » du 2026-10-16 ; là où cela ne suffit pas, un tableau change de forme et montre toutes ses colonnes, décision R487, qui remplace le
+// « Laisser comme ça » du 2026-11-05 ; styles/armes/armes.css) : sa fiche (vide tant qu'aucune arme n'est choisie ; un seul cadre, réduit à trois tuiles,
 // le détail de leur calcul dans leur infobulle, puis effets, description et origine) et, dessous, les matériaux (chaque ligne dans la couleur du
 // matériau) et les améliorations côte à côte quand la place le permet : choisir un matériau et une amélioration ajuste les dégâts, la solidité, les
 // effets et le coût de la fiche (src/scripts/armes.mjs, calcul : lib/arme-forge.mjs). L'effet secondaire d'un matériau (ses crans et ses autres effets ; réponse du propriétaire, 2026-11-05 : « Oui, crans à part »)

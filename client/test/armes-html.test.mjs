@@ -474,15 +474,28 @@ test('R485 : « Armes élémentaires », dernière entrée du menu et dernier ta
   assert.deepEqual([...tableau.matchAll(/<tr class="arme arme--elementaire [\w-]+ est-depliee" id="([^"]+)"/g)].map((m) => m[1]), liste.map((ae) => ancreDeLaListeElementaire(ae.id)));
   assert.deepEqual([...tableau.matchAll(/data-armes-magie="([^"]+)"/g)].map((m) => m[1]), [...new Set(liste.map((ae) => cleDeMagieConnue(ae.magie)))]);
   assert.ok(tableau.indexOf('data-armes-magies') < tableau.indexOf('<table'), 'le filtre au sommet');
-  // dans un cadre étroit, une ligne est une carte (styles/armes/armes.css) : le nom que porte une case est celui de sa colonne, tel que l'écrit l'en-tête
-  const colonnes = [...tableau.matchAll(/<th scope="col">(.*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').trim());
-  for (const [ligne] of tableau.matchAll(/<tr class="arme arme--elementaire [\s\S]*?<\/tr>/g)) {
-    const noms = [...ligne.matchAll(/<t[hd] (?:scope="row" )?class="arme__\w+"(?: data-label="([^"]*)")?/g)].map((m) => m[1]);
+  casesNommees(tableau);
+  assert.doesNotMatch(tableau, /data-ed/, 'en lecture');
+});
+
+/** Dans un cadre étroit, une arme est une carte (styles/armes/armes.css) : le nom que porte une case est celui de sa colonne, tel que l'écrit l'en-tête. */
+function casesNommees(tableau) {
+  const colonnes = [...tableau.matchAll(/<th scope="col"(?: class="ed-seul")?>(.*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').trim());
+  const lignes = [...tableau.matchAll(/<tr class="arme[ "][\s\S]*?<\/tr>/g)];
+  assert.ok(lignes.length > 0, 'des armes');
+  for (const [ligne] of lignes) {
+    const noms = [...ligne.matchAll(/<t[hd] (?:scope="row" )?class="arme__[\w-]+(?: ed-seul)?"(?: data-label="([^"]*)")?/g)].map((m) => m[1]);
     assert.equal(noms.length, colonnes.length);
     assert.deepEqual(noms.filter(Boolean), colonnes.filter((_, i) => noms[i]));
     assert.ok(noms.some(Boolean), 'des cases nommées');
   }
-  assert.doesNotMatch(tableau, /data-ed/, 'en lecture');
+}
+
+test('R487 : dans le tableau d’une famille, la portée, la solidité et l’origine d’une arme, élémentaire ou non, portent le nom de leur colonne', options, () => {
+  for (const f of famillesAffichees.filter((x) => x.armes.length > 0)) {
+    const debut = main.indexOf(`id="famille-${f.id}"`);
+    casesNommees(main.slice(debut, main.indexOf('</table>', debut)));
+  }
 });
 
 // Armes élémentaires (décision R167 ; design du propriétaire, 2026-10-23 : « Met juste directement l'arme élémentaire dans chaque tableau. » ; « en
