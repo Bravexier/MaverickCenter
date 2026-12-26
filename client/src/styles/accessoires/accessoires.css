@@ -46,6 +46,14 @@ html.js .acc-vue { grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem); }
 html.js .acc .acc-cote { display: block; position: sticky; top: 0.75rem; max-height: calc(100vh - 1.5rem); overflow-y: auto; min-width: 0; }
 .acc-etapes { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.9rem; align-items: start; }
 
+/* l'accessoire créé sous les tableaux (une seule colonne) : un texte agrandi ne rend pas les étapes plus larges que la page */
+@media (max-width: 64rem) { .acc-etapes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); } }
+/* texte agrandi sur un téléphone : les deux tableaux des étapes se serrent au lieu de dépasser de leur cadre */
+.acc-etapes .tableau__defile { container-type: inline-size; }
+@container (width < 14rem) { .acc-etapes .acc-table :is(thead th, tbody > tr > *) { padding-inline: 0.25rem; } }
+/* plus étroit encore, un long nom se coupe d'un trait d'union */
+@container (width < 12rem) { .acc-etapes .acc-choisir { hyphens: auto; overflow-wrap: anywhere; } }
+
 /* Un bloc (une étape) et une famille d'effets (repliable) */
 .acc-bloc--effets { display: grid; gap: 0.7rem; padding-bottom: 0.8rem; }
 .acc-bloc__etape { font-size: var(--fs-xs); letter-spacing: var(--ls-large); text-transform: uppercase; color: var(--muted); }
@@ -166,17 +174,17 @@ html.js .acc tr.acc-ligne[class*='couleur-niveau-']:hover, .acc tr.acc-ligne[dat
 @container rangs (width < 54.75rem) { #effets-caracteristique .acc-gemmes { white-space: normal; } }
 @container rangs (width < 47rem) { #effets-attributs .acc-gemmes { white-space: normal; } }
 @container rangs (width < 40em) {
-  .acc-effets tr > :first-child { grid-row: 1 / 3; padding-left: 0.7rem; }
+  :is(.acc-effets, [data-table='monture']) tr > :first-child { grid-row: 1 / 3; padding-left: 0.7rem; }
   /* le dé, et son dernier jet dessous : il ne s'étend pas sur la colonne d'à côté */
   .acc-effets thead > tr > :first-child { align-self: center; padding-inline: 0; text-align: center; }
   .acc-effets thead .acc-de { flex-direction: column; gap: 0; }
   .acc-effets .acc-gemmes { line-height: 1.9; }
   .acc-effets .acc-gemme-choix { white-space: nowrap; }
-  .acc-effets .acc-ligne[class*='couleur-niveau-'] { background: var(--acc-teinte); border-top: 1px solid var(--acc-filet); box-shadow: var(--acc-lisere); }
-  html.js .acc-effets .acc-ligne:not([class*='couleur-niveau-']):hover { background: color-mix(in srgb, #000 5%, var(--surface)); }
-  .acc-effets .acc-ligne:not([class*='couleur-niveau-']).est-choisi { background: color-mix(in srgb, var(--acc) 14%, var(--surface)); }
-  .acc-effets .acc-ligne.est-choisi { box-shadow: inset 4px 0 0 var(--acc), inset 0 3px 0 var(--acc), inset 0 -3px 0 var(--acc); }
-  .acc-effets .acc-ligne[class*='couleur-niveau-'].est-choisi { box-shadow: inset 4px 0 0 var(--acc), inset 8px 0 0 var(--couleur),
+  :is(.acc-effets, [data-table='monture']) .acc-ligne[class*='couleur-niveau-'] { background: var(--acc-teinte); border-top: 1px solid var(--acc-filet); box-shadow: var(--acc-lisere); }
+  html.js :is(.acc-effets, [data-table='monture']) .acc-ligne:not([class*='couleur-niveau-']):hover { background: color-mix(in srgb, #000 5%, var(--surface)); }
+  :is(.acc-effets, [data-table='monture']) .acc-ligne:not([class*='couleur-niveau-']).est-choisi { background: color-mix(in srgb, var(--acc) 14%, var(--surface)); }
+  :is(.acc-effets, [data-table='monture']) .acc-ligne.est-choisi { box-shadow: inset 4px 0 0 var(--acc), inset 0 3px 0 var(--acc), inset 0 -3px 0 var(--acc); }
+  :is(.acc-effets, [data-table='monture']) .acc-ligne[class*='couleur-niveau-'].est-choisi { box-shadow: inset 4px 0 0 var(--acc), inset 8px 0 0 var(--couleur),
     inset 9px 0 0 color-mix(in srgb, var(--couleur-texte) 35%, var(--couleur)), inset 0 3px 0 var(--acc), inset 0 -3px 0 var(--acc); }
 }
 @container rangs (34rem <= width < 40em) { .acc-effets .acc-table--competences { --rangs: 2.8rem minmax(0, 1fr) 13.2rem 5.7rem; } .acc-effets .acc-table--competences tr > :nth-child(5) { grid-column: span 2; } }
@@ -184,11 +192,24 @@ html.js .acc tr.acc-ligne[class*='couleur-niveau-']:hover, .acc tr.acc-ligne[dat
   .acc-effets .acc-table--competences tr > :first-child { grid-row: 1 / 4; }
   .acc-effets .acc-table--competences tr > :nth-child(3) { grid-area: 2 / 2 / 3 / 4; }
 }
+/* La monture, de même : le niveau sur deux rangs, la matière et le prix, l'effet dessous ; dans un cadre plus étroit encore (texte agrandi), tout l'un sous
+   l'autre */
+[data-table='monture'] { --place: 20.5rem; --rangs: 5.6rem minmax(0, 1fr) 6rem; }
+@container rangs (width < 40em) { [data-table='monture'] tr > :nth-child(4) { grid-area: 2 / 2 / 3 / 4; } }
+@container rangs (width < 15rem) {
+  [data-table='monture'] .acc-table { --rangs: minmax(0, 1fr); }
+  [data-table='monture'] tr > :nth-child(n) { grid-area: auto; }
+}
 /* un petit téléphone, puis un texte agrandi par le lecteur */
 @container rangs (width < 19rem) { .acc-effets .acc-table { --rangs: 2.5rem minmax(0, 1fr) 5.1rem; } .acc-effets tr > :not(:first-child) { padding-inline: 0.25rem; } }
 @container rangs (width < 16rem) {
   .acc-effets .acc-table { --rangs: 2.5rem minmax(0, 1fr); }
   .acc-effets .acc-acquis__curseur { width: 4rem; }
+  /* texte agrandi : le curseur, la saisie et le dé du bonus passent à la ligne */
+  html.js .acc .acc-effets .acc-acquis { flex-wrap: wrap; }
+  /* de même le long nom d'une gemme et la pastille du niveau */
+  .acc-effets .acc-gemme { white-space: normal; overflow-wrap: anywhere; }
+  .acc .acc-effets .acc-ligne :is(.acc-ligne__niveau, [data-acc-niveau]) { white-space: normal; overflow-wrap: anywhere; }
   .acc-effets tr > :nth-child(n) { grid-column: 2; grid-row: auto; }
   .acc-effets tr > :first-child { grid-area: 1 / 1 / 7 / 2; }
 }

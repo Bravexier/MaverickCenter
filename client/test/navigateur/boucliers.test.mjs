@@ -119,7 +119,7 @@ test('fiche ouverte, du téléphone au grand écran : ni page qui déborde ni co
   // un bouclier amalgame : le tableau des matériaux écrit aussi les unités de chacun
   await page.goto(`${PAGE}?forme=${forme}&matiere=${materiaux.slice(0, limite).map((cle) => `${cle}.1`).join('_')}`);
   assert.equal((await composition(page)).length, limite);
-  for (const largeur of [320, 360, 390, 768, 1024, 1279, 1280, 1536, 1600, 1680, 1920]) {
+  for (const largeur of [320, 340, 360, 390, 768, 1024, 1279, 1280, 1536, 1600, 1680, 1920]) {
     await page.setViewportSize({ width: largeur, height: 900 });
     const { deborde, coupes, couvert } = await page.evaluate(() => {
       const ligne = document.querySelector('tr.pamelioration button');
@@ -132,8 +132,7 @@ test('fiche ouverte, du téléphone au grand écran : ni page qui déborde ni co
       };
     });
     assert.equal(deborde, 0, `à ${largeur} px, la page déborde de l’écran`);
-    // en dessous de 360 px, le cadre d'un tableau défile (dernier recours, comme partout sur le site)
-    if (largeur >= 360) assert.deepEqual(coupes, [], `à ${largeur} px, un tableau dépasse de son cadre`);
+    assert.deepEqual(coupes, [], `à ${largeur} px, un tableau dépasse de son cadre`);
     assert.equal(await niveauDuPanneau(page, 1).isVisible(), couvert, `à ${largeur} px, tableau des améliorations ${couvert ? 'couvert' : 'visible'}`);
   }
   assert.deepEqual(erreurs, []);

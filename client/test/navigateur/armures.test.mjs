@@ -8,7 +8,7 @@ import { allongerLesListes, defautsDesListes, ouvrirLeSite } from './aide-naviga
 
 const PAGE = '/ressources/armures/';
 // 692, 1012 et 1512 px : les fenêtres où les deux tableaux, côte à côte, ont le cadre le plus étroit
-const LARGEURS = [320, 360, 390, 692, 768, 820, 1012, 1279, 1280, 1366, 1440, 1512, 1536, 1600, 1680, 1920, 2560];
+const LARGEURS = [320, 340, 360, 390, 692, 768, 820, 1012, 1279, 1280, 1366, 1440, 1512, 1536, 1600, 1680, 1920, 2560];
 let site;
 before(async () => { site = await ouvrirLeSite(); });
 after(() => site?.fermer());
@@ -29,8 +29,7 @@ test('du téléphone au grand écran, armure choisie ou non : ni page qui débor
         coupes: [...document.querySelectorAll('.armures-choix .tableau__defile')].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.closest('[id]').id),
       }));
       assert.equal(deborde, 0, `${cas}, à ${largeur} px, la page déborde de l’écran`);
-      // en dessous de 360 px, le cadre d'un tableau défile (dernier recours, comme partout sur le site)
-      if (largeur >= 360) assert.deepEqual(coupes, [], `${cas}, à ${largeur} px, un tableau dépasse de son cadre`);
+      assert.deepEqual(coupes, [], `${cas}, à ${largeur} px, un tableau dépasse de son cadre`);
     }
   }
   assert.deepEqual(erreurs, []);

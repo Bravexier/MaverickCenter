@@ -87,6 +87,27 @@ test('R497 : sur un petit téléphone, un long mot d’un nom ou d’un type tie
   }
 });
 
+test('R497 : « Initiative selon l’Agilité » montre toutes ses valeurs, chacune sous son Agilité, sur un petit téléphone ou avec un texte agrandi', async (t) => {
+  const { page, erreurs } = await site.page(t);
+  const tableau = '[aria-label="Initiative selon l’Agilité"] table';
+  const [adresse] = pagesConstruites(/aria-label="Initiative selon l’Agilité"/);
+  await page.goto(adresse);
+  await montrerTout(page, tableau);
+  await page.evaluate(() => document.fonts.ready);
+  for (const [largeur, texte] of [[320, 100], [340, 100], [360, 150], [320, 150], [1280, 100]]) {
+    await page.setViewportSize({ width: largeur, height: 900 });
+    await page.evaluate((taille) => { document.documentElement.style.fontSize = `${taille}%`; }, texte);
+    assert.deepEqual(await defautsDUnePage(page, tableau), [], `à ${largeur} px, texte à ${texte} %`);
+  }
+  // là où il n'était pas coupé, il reste un tableau : un téléphone courant comme un grand écran
+  await page.evaluate(() => { document.documentElement.style.fontSize = '100%'; });
+  for (const largeur of [390, 480, 1280]) {
+    await page.setViewportSize({ width: largeur, height: 900 });
+    assert.equal(await page.locator(tableau).evaluate((table) => getComputedStyle(table.tBodies[0].rows[0]).display), 'table-row', `à ${largeur} px, un tableau`);
+  }
+  assert.deepEqual(erreurs, []);
+});
+
 test('R497 : imprimé, chaque tableau montre toutes ses colonnes', async (t) => {
   const { page, erreurs, aller } = await ouvrir(t);
   await page.emulateMedia({ media: 'print' });
