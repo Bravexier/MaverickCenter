@@ -13,7 +13,7 @@ import { COULEURS_ALIGNEMENTS } from './caracteristiques-postures.mjs';
 import { effetDePosture } from './posture-texte.mjs';
 import { armureNaturelleEcrite, effetsDuModeHyper } from './mode-hyper-texte.mjs';
 import { CLASS_GROUPS, classCategory } from './class-groups.mjs';
-import { competencesDArme, durabiliteDeLArme, porteeDeLArme } from './arme-champs.mjs';
+import { COMPETENCES_D_ARME, competencesDArme, durabiliteDeLArme, porteeDeLArme } from './arme-champs.mjs';
 import { DURABILITE_MIN, MATERIAU_PAR_DEFAUT } from './arme-forge.mjs';
 import { BATON_A_REGLER, contenanceEcrite, effetsDeBaton, exemplairesDeCeintureEcrits, nomDeBaton, sacSansForceEcrit } from './ceinture-texte.mjs';
 import { bonusDeDegatsEcrit, DONS_SANS_DEGATS } from './degats-texte.mjs';
@@ -145,7 +145,10 @@ function reglesDeLaBase(db) {
     .map((c) => ({ ...c, classe: classeDeCaracteristique(c.id) }));
   // celle d'une compétence dont la caractéristique est inconnue : la classe par défaut de la famille (COULEUR_NEUTRE)
   const caracteristique_par_defaut = { classe: classeDeCaracteristique(null) };
-  const competences = lignes(db, 'SELECT id, nom, caracteristique_id FROM competence ORDER BY ordre');
+  // `libelle_arme` : le libellé court des quatre compétences d'arme (« Lourde », « Arc »…), celui de leur pastille sur la page Armes (R48 :
+  // lib/arme-champs.mjs#COMPETENCES_D_ARME), repris par la carte d'une arme portée ; absent des autres compétences
+  const competences = lignes(db, 'SELECT id, nom, caracteristique_id FROM competence ORDER BY ordre')
+    .map((k) => (k.id in COMPETENCES_D_ARME ? { ...k, libelle_arme: COMPETENCES_D_ARME[k.id].libelle } : k));
   // les bonus d'acquis écrits dans le texte d'un don (décision R104, réponse « Lus dans les dons » : lib/acquis-texte.mjs)
   const lireAcquis = lecteurDAcquis(competences);
   // « parmi les autres » hors d'un tableau de dons (décision R124 : les autres lignes du tableau) : aucune compétence nommée, rien n'est deviné
@@ -710,15 +713,16 @@ function reglesDeLaBase(db) {
     // « la portée écrite, 1 par défaut », lib/arme-champs.mjs#porteeDeLArme, d'après arme.portee_min / portee_max), écrite « N » ou « N - M ».
     // `solidite` : les crans de l'arme nue, ceux de la colonne « Solidité » de la page Armes (lib/arme-champs.mjs#durabiliteDeLArme : « 1 seul cran » de
     // son effet, sinon la base de l'onglet, 2, corrigée de « ±N cran », au moins 1) ; null pour une arme de monstre (famille sans maîtrise, décision R45 :
-    // la page Armes ne l'affiche pas et ne lui écrit aucune durabilité). Pas `durabilite` : c'est la solidité du moment d'une arme de la fiche (R74)
+    // la page Armes ne l'affiche pas et ne lui écrit aucune durabilité). Pas `durabilite` : c'est la solidité du moment d'une arme de la fiche (R74).
+    // `competences` : celles de CETTE arme (R48 : arme.competence_brut), les ids de sa pastille sur la page Armes, comme armes_elementaires[].competences
     armes: (() => {
       const types = parCle(lignes(db, 'SELECT arme_id, type_degats FROM arme_degats ORDER BY arme_id, type_degats'), 'arme_id', (r) => r.type_degats);
       const portee = (min, max) => porteeDeLArme({ portee_min: min, portee_max: max }).replace(/^(\d+)-(\d+)$/, '$1 - $2');
       return lignes(db, `SELECT a.id, a.nom, a.famille_id, a.type_id, a.mains, COALESCE(a.de, t.de) AS de, a.bonus_degats, a.effet, a.portee_min, a.portee_max, a.solidite_fixee,
-                                a.solidite_delta, f.maitrisable
+                                a.solidite_delta, a.competence_brut, f.maitrisable
                          FROM arme a JOIN arme_famille f ON f.id = a.famille_id JOIN arme_type t ON t.id = a.type_id ORDER BY a.famille_id, a.ordre`)
-        .map(({ portee_min, portee_max, solidite_fixee, solidite_delta, maitrisable, ...a }) => ({
-          ...a, portee: portee(portee_min, portee_max), types_degats: types.get(a.id) ?? [],
+        .map(({ portee_min, portee_max, solidite_fixee, solidite_delta, competence_brut, maitrisable, ...a }) => ({
+          ...a, competences: competencesDArme(competence_brut).map((k) => k.id), portee: portee(portee_min, portee_max), types_degats: types.get(a.id) ?? [],
           solidite: maitrisable === 1 ? durabiliteDeLArme({ solidite_fixee, solidite_delta }, soliditeDeBase.valeur) : null,
         }));
     })(),

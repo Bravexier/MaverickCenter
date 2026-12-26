@@ -3188,6 +3188,18 @@ const RAPPEL_DES_SORTS_FER = Object.freeze({
   source: 'Page « Pièces élémentaires » : « Les sorts "fer" sont utilisables sur les armes élémentaires mais il faut évidemment qu\'il soit du même élément sinon ça ne marche pas. »',
 });
 
+/**
+ * La pastille de la compétence d'une arme, celle de la page Armes (décision R48) : « Légère », « Lourde / Légère »…, dans la couleur de la caractéristique
+ * de chaque compétence, en dégradé pour deux (pastilleDuBandeau) ; la compétence et sa caractéristique en infobulle, comme sur cette page.
+ */
+function pastilleDeLArme(arme) {
+  const competences = (arme?.competences ?? []).map((id) => trouver(regles.competences, id)).filter(Boolean);
+  if (!competences.length) return null;
+  const caracDe = (k) => trouver(regles.caracteristiques, k.caracteristique_id);
+  return pastilleDuBandeau(competences.map((k) => ({ contenu: k.libelle_arme ?? k.nom, teinte: caracDe(k) ?? regles.caracteristique_par_defaut })),
+    competences.map((k) => `${k.nom} (${caracDe(k)?.nom ?? k.caracteristique_id})`).join(' et '));
+}
+
 function construireEquipement() {
   // la liste de chaque arme (décision R167) : les armes du catalogue, et directement les armes élémentaires des magies du personnage (innée et acquise,
   // jamais le Potentiel Illimité : armesElementairesProposees), dans le groupe de leur famille, chacune sur le fond de sa magie ; une arme élémentaire
@@ -3248,6 +3260,9 @@ function construireEquipement() {
       return label;
     };
     const composition = selecteur(() => l()?.materiau_id, regles.materiaux_armes.map((m) => option(m.id, m.nom)), poserChamp('materiau_id'), { etiquette: `Arme ${rang} : composition` });
+    // « le tag de la catégorie de l'arme » (demande du propriétaire, 2026-12-26) : la pastille de sa compétence (pastilleDeLArme), sur sa propre ligne sous
+    // l'arme choisie (à côté du rang, une carte étroite la coupait et faisait passer les dés à la ligne) ; rien sans arme
+    const competence = el('ul', { class: 'bandeau__pastilles', 'aria-label': `Arme ${rang} : compétence` });
     // l'effet d'une arme élémentaire (décision R401) : sa capacité « Nom (mode) : texte », puis l'effet du tableau tel qu'écrit
     // (effetDeLArmeElementaire, comme la page des armes) ; puis le rappel des sorts « Fer » d'un autre élément (sortsFerDAutreElement)
     const effetDeLArme = el('p', { class: 'objet__effet' });
@@ -3285,6 +3300,12 @@ function construireEquipement() {
       infobulle(choixDArme, element ? `${element.nom} (arme élémentaire, ${trouver(regles.magies, element.magie_id)?.nom ?? element.magie_id})` : '');
       attribut(choixDArme, 'aria-invalid', element && !armesProposees.some((a) => a.id === element.id) ? 'true' : null);
       composition.disabled = !x || Boolean(element);
+      const cleDeCompetence = (arme?.competences ?? []).join();
+      if (competence.dataset.cle !== cleDeCompetence) {
+        competence.dataset.cle = cleDeCompetence;
+        competence.replaceChildren(...[pastilleDeLArme(arme)].filter(Boolean));
+      }
+      competence.hidden = !competence.childElementCount;
       const lignesDEffet = element ? effetDeLArmeElementaire(element) : [];
       if (effetDeLArme.dataset.texte !== lignesDEffet.join('\n')) {
         effetDeLArme.dataset.texte = lignesDEffet.join('\n');
@@ -3353,7 +3374,7 @@ function construireEquipement() {
     // repliés (décision R167 : plus de champ « Élément » ni « Amélioration de l'élément », un seul niveau d'amélioration)
     return el('div', { class: 'objet' }, el('div', { class: 'objet__tete' }, el('h4', {}, `Arme ${rang}`), el('span', { class: 'objet__degats' }, des, etoile)),
       el('label', { class: 'fiche-champ' }, el('span', { class: 'visuellement-cache' }, 'Arme'), listeDeChoix(choixDArme, { cle: `arme-${rang}` })),
-      effetDeLArme, rappels,
+      competence, effetDeLArme, rappels,
       soliditeLigne,
       el('details', { class: 'objet__details' }, el('summary', {}, resume), el('div', { class: 'fiche-champs' },
       champ('Composition', composition),
@@ -4305,7 +4326,8 @@ function construireControles() {
  */
 /**
  * Une pastille du bandeau : ses morceaux ({ contenu, teinte }, séparés par « / »), sur la couleur du premier ; deux couleurs différentes, un dégradé de la
- * première vers la seconde (sa classe de second rang), chaque nom écrit dans la couleur de texte de la sienne, pour rester lisible sur sa moitié.
+ * première vers la seconde (sa classe de second rang), chaque nom écrit dans la couleur de texte de la sienne, pour rester lisible sur sa moitié. Elle
+ * sert aussi à la compétence d'une arme portée (pastilleDeLArme), dans une liste de la même classe.
  */
 function pastilleDuBandeau(morceaux, titre = null) {
   const [premier, second] = morceaux.map((m) => m.teinte);
@@ -4318,7 +4340,8 @@ function pastilleDuBandeau(morceaux, titre = null) {
 
 /**
  * La classe de second rang (`--couleur-2`) d'un élément de couleur : `classe_2` pour une magie (regles.json) ; pour une classe, celle de sa catégorie au
- * second rang (« couleur-classe-magiques » → « couleur-2-classe-magiques », lib/palette-css.mjs#cssDesSecondsRangs, émise par la page).
+ * second rang (« couleur-classe-magiques » → « couleur-2-classe-magiques », lib/palette-css.mjs#cssDesSecondsRangs, émise par la page) ; de même pour la
+ * caractéristique d'une compétence d'arme.
  */
 const secondRang = (x) => x.classe_2 ?? x.classe.replace(/^couleur-/, 'couleur-2-');
 

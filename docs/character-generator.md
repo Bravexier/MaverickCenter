@@ -291,6 +291,10 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   dropdown en fonction de leur niveau de maitrise. (les plus hauts d'abord) ensuite parordre alphabétique si même niveau de maitrise. ») ; le niveau est
   celui des points comptés, 4 au plus (R149 ; `groupesDArmesParMaitrise`), une famille sans maîtrise à 0, les armes sans famille (« Autres ») à la fin.
   L'ordre suit la fiche en direct (un point de maîtrise choisi, une classe, un don, un accessoire) ; l'arme choisie le reste.
+- **Catégorie d'une arme portée** (demande du propriétaire, 2026-12-26 : « mettre le tag de la catégorie de l'arme dans la fiche de personnage ») : sous l'arme
+  choisie, la pastille de sa compétence, celle de la page Armes (décision R48 : Lourde, Légère, Arc ou Arbalète, dans la couleur de leur caractéristique, en
+  dégradé pour deux), la compétence et sa caractéristique en infobulle ; une arme élémentaire montre celles au choix du porteur (R167). Données :
+  `regles.armes[].competences` et `regles.competences[].libelle_arme` ; rendu : `pastilleDeLArme` (`scripts/fiche.mjs`).
 - **Attaque à deux armes** (décision R46, `attaqueADeuxArmes`) : avec deux armes de mêlée, une **étoile** à côté des dégâts de chaque arme donne son malus en
   infobulle (« −10 % si ambidextre ») : −20 % main directrice (l'arme 1), −40 % main secondaire, moitié pour la main qui tient une dague, moitié pour un
   Bimane, cumulables ; Équilibré et Équilibre s'en retranchent (texte des dons), Directrice, Fausse Patte et Ravageur sont signalés. Plus de case « Ambidextrie ».
