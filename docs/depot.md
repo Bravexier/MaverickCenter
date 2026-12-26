@@ -31,7 +31,7 @@ npm run dev        # http://localhost:4321 — relancer après l'ajout d'un NOUV
 npm run serveur    # le service (http://127.0.0.1:8787/api/, base vivante dans var/serveur/) : `npm run dev` lui transmet /api/
 npm run build      # build statique dans dist/ ; un [[lien]] cassé produit un avertissement [wikilinks]
 npm test           # tests (unitaires, service, règles de la base, site construit si dist/ existe)
-npm run test:navigateur   # la fiche, les pages Armes, Armures, Boucliers et de race, les tableaux écrits dans un vrai navigateur, sur le site construit (voir plus bas)
+npm run test:navigateur   # la fiche et les tableaux des pages dans un vrai navigateur, sur le site construit (voir plus bas)
 npm run db:extrait # l'extrait du jour du site de dev (var/extrait/maverick-dev.db) ; le build, les pages et les tests le lisent par MAVERICK_CONTENU
 npm run db:check   # puis db:pages-check, db:doc, db:migrate (sur un extrait : MAVERICK_CONTENU)
 HIDE_EXAMPLES=1 npm run build   # version à montrer, sans les pages `status: example`
@@ -41,7 +41,7 @@ Déploiement sous un sous-chemin : `SITE_BASE=/MaverickCenter/ SITE_URL=https://
 
 ## La fiche dans un vrai navigateur
 
-`client/test/navigateur/` ouvre la fiche de personnage dans un vrai navigateur sans fenêtre, sur le site construit et le vrai service (base neuve dans un dossier temporaire, en-têtes de `deploy/nginx.conf`). Il voit ce que le faux DOM ne voit pas : la mise en page sur téléphone, un fichier vraiment choisi ou téléchargé, le clavier, la politique de contenu. Il ouvre aussi la page Boucliers (`boucliers.test.mjs`) : composer un bouclier de plusieurs matériaux, son adresse, le clavier, l'améliorer sur un téléphone, ses tableaux sans colonne coupée, sa liste triée et choisie au doigt ; et la page Armures (`armures.test.mjs`) : ses deux tableaux de matériaux et ses listes sans colonne coupée, une ligne choisie sous chaque forme ; et la page Armes (`armes.test.mjs`) : le tableau « Armes élémentaires » et ceux des familles sans colonne coupée, leurs filtres et une arme choisie sous chaque forme. Les pages de race (`races.test.mjs`) montrent tous les regards entre leurs peuples, et tous les tableaux écrits en Markdown toutes leurs colonnes (`tableaux-ecrits.test.mjs`) ; sur la page Magies (`magies.test.mjs`), la légende de la carte et les noms de ses pastilles se lisent en entier, menu latéral ouvert ou réduit. À lancer après un changement de la fiche, de ces pages ou de `styles/global/tableaux.css` qui touche à l'un de ces points.
+`client/test/navigateur/` ouvre la fiche de personnage dans un vrai navigateur sans fenêtre, sur le site construit et le vrai service (base neuve dans un dossier temporaire, en-têtes de `deploy/nginx.conf`). Il voit ce que le faux DOM ne voit pas : la mise en page sur téléphone, un fichier vraiment choisi ou téléchargé, le clavier, la politique de contenu. Il ouvre aussi la page Boucliers (`boucliers.test.mjs`) : composer un bouclier de plusieurs matériaux, son adresse, le clavier, l'améliorer sur un téléphone, ses tableaux sans colonne coupée, sa liste triée et choisie au doigt ; et la page Armures (`armures.test.mjs`) : ses deux tableaux de matériaux et ses listes sans colonne coupée, une ligne choisie sous chaque forme ; et la page Armes (`armes.test.mjs`) : le tableau « Armes élémentaires » et ceux des familles sans colonne coupée, leurs filtres et une arme choisie sous chaque forme. Les pages de race (`races.test.mjs`) montrent tous les regards entre leurs peuples, et tous les tableaux écrits en Markdown toutes leurs colonnes (`tableaux-ecrits.test.mjs`) ; sur la page Magies (`magies.test.mjs`), la légende de la carte et les noms de ses pastilles se lisent en entier, menu latéral ouvert ou réduit. Les tableaux rendus depuis la base montrent aussi toutes leurs colonnes, du téléphone au grand écran (`ressources.test.mjs`, `bestiaire.test.mjs`, `sorts.test.mjs`, `regles-et-metiers.test.mjs`). À lancer après un changement de la fiche, de ces pages ou de `styles/global/tableaux.css` qui touche à l'un de ces points.
 
 Le build demande le contenu : un extrait du site de dev, désigné par `MAVERICK_CONTENU`.
 
@@ -57,7 +57,7 @@ npm run test:navigateur                # une à deux minutes
 - **Le navigateur** est celui de la machine (Chromium des sessions cloud, Chrome, Edge, ou `MAVERICK_NAVIGATEUR`). Ne jamais lancer `playwright install`.
 - **Hors de `npm test` et de `test:cible`**, qui ne prennent que `client/test/*.test.mjs`. En CI, le job `navigateur` le lance sur chaque PR, hors du check requis `client` : un échec se lit, il ne bloque pas la fusion.
 - **Playwright est à part** (`client/test/navigateur/package.json`) : `client/node_modules` part en entier dans l'installateur (`deploy/installateur/kit.mjs`), pas `client/test`.
-- **Un scénario de plus** : seulement ce qu'un test sans navigateur ne peut pas voir. Comparer la page à elle-même avant et après un geste, jamais à un texte du contenu ; attendre un état, jamais une durée.
+- **Un scénario de plus** : seulement ce qu'un test sans navigateur ne peut pas voir. Comparer la page à elle-même avant et après un geste, jamais à un texte du contenu ; attendre un état, jamais une durée. `ouvrirLeSite({ edition: true })` ouvre le mode modification à un Créateur.
 
 ## Accès aux sources
 

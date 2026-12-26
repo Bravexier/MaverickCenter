@@ -4,7 +4,7 @@
 // Aucun texte ni aucune valeur du contenu n'est figé.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { defautsDUnePage, montrerTout, ouvrirLeSite } from './aide-navigateur.mjs';
+import { defautsDUnePage, lignesDUnMot, montrerTout, ouvrirLeSite } from './aide-navigateur.mjs';
 
 /** Par page, ses tableaux (R494), et ses noms et ses prix, qu'un contenu à venir peut allonger. */
 const PAGES = {
@@ -71,6 +71,14 @@ for (const [adresse, { tableaux, noms, prix }] of Object.entries(PAGES)) {
     assert.deepEqual(erreurs, []);
   });
 }
+
+test('R497 : sur un téléphone, un long nom de bois tient sur sa ligne dans le tableau des bâtons magiques', async (t) => {
+  const { page } = await ouvrir(t, '/ressources/objets-a-la-ceinture/');
+  for (const largeur of [320, 360, 390]) {
+    await page.setViewportSize({ width: largeur, height: 900 });
+    assert.equal(await lignesDUnMot(page.locator('.batons-table .baton__nom').first(), 'Marronniers'), 1, `à ${largeur} px`);
+  }
+});
 
 test('R494 : sur un téléphone, la recherche des composants cache toujours les autres lignes et un effet d’accessoire se choisit toujours', async (t) => {
   const composants = await site.page(t, { largeur: 390 });

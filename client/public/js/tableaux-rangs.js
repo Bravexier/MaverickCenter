@@ -21,7 +21,8 @@
       var cadre = table.parentElement;
       if (cadre.scrollWidth <= cadre.clientWidth) return;
       var forme = getComputedStyle(table).display;
-      if (forme === 'table') demander(cadre, '--place', (cadre.scrollWidth + 1) / rem);
+      var enveloppe = table.closest('.tableau-enveloppe') || cadre; // un cadre à la largeur de son tableau n'est pas le conteneur
+      if (forme === 'table') demander(enveloppe, '--place', (enveloppe.clientWidth + cadre.scrollWidth - cadre.clientWidth + 1) / rem);
       else if (forme === 'grid' && table.matches('.sorts')) demander(table.closest('.npm'), '--place-rangs', 999);
     });
   }

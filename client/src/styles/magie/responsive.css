@@ -13,5 +13,13 @@
   .sorts .sort__detail > td { display: block; }
   .sort__cout, .sort__portee, .sort__zone { white-space: normal; }
   .sort-detail { padding-inline: 0.8rem; }
+  /* sur le plus étroit, ou avec un texte agrandi, une carte et son détail ne cachent rien (décision R497) ; les D/S gardent leurs 9rem, ou leur plus
+     long mot, tant que la marge de la carte les contient */
+  body:not(.ed-mode) .sorts .sort__main > * { overflow-wrap: break-word; }
+  body:not(.ed-mode) .sorts .sort__main > .sort__dsb { justify-self: start; min-width: min(9rem, 100% + 0.8rem); max-width: calc(100% + 0.8rem); }
+  body:not(.ed-mode) .sorts .sort__main .nm { max-width: 100%; white-space: normal; }
+  body:not(.ed-mode) .sort-detail { grid-template-columns: minmax(0, 1fr); overflow-wrap: break-word; }
+  body:not(.ed-mode) .sort-detail__tete > h4 { min-width: 0; }
+  body:not(.ed-mode) .invoque { grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); }
 }
 .sorts .sort__detail[hidden] { display: none; }

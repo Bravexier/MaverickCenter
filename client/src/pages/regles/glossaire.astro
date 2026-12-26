@@ -35,7 +35,10 @@ const lignes = vocabulaire
   .map((m, i) => htmlDeLaLigneDuGlossaire({ ...m, mentions: mentions.get(m.id) ?? [], lien: liens.get(m.id) ?? null }, { base, categories, masquee: i >= TAILLE_DE_PAGE_DU_GLOSSAIRE }))
   .join('');
 // (« html » en tête : la feuille de la page, plus bas dans le document, a la même règle `display: none` ; celle-ci doit l'emporter)
-const sansScript = 'html .glossaire-table > tbody[hidden] { display: table-row-group; }';
+// tous les mots-clés à la fois, dont de plus longs que ceux d'une page : le tableau demande plus de place (décision R497 ; avec JavaScript, tableaux-rangs.js y veille)
+const sansScript = `html .glossaire-table > tbody[hidden] { display: table-row-group; }
+html .glossaire-tableau { --place: 44rem; }
+@container rangs (width < 40em) { html .glossaire-table > tbody[hidden] { display: block; } }`;
 // « Sans catégorie » : les mots-clés à classer ; l'option n'est dans la liste que s'il y en a (`hidden` sur une option n'est pas respecté par Safari)
 const aClasser = vocabulaire.some((m) => !(m.categories ?? []).length);
 const entete = `<thead><tr>${COLONNES_DU_GLOSSAIRE.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead>`;
@@ -61,7 +64,7 @@ const couleurs = JSON.stringify(choixDesCouleurs(db));
       <span id="glossaire-compte" class="muted" aria-live="polite">{vocabulaire.length} mots-clés</span>
     </form>
     <noscript><p class="banner">Les filtres et les pages demandent JavaScript ; le tableau est complet sans lui.</p></noscript>
-    <Tableau class="glossaire-tableau" classeTable="glossaire-table" attributsTable={{ id: 'liste-mots-cles', 'aria-label': 'Mots-clés du glossaire' }}>
+    <Tableau class="glossaire-tableau" classeTable="glossaire-table table-donnees--rangs" attributsTable={{ id: 'liste-mots-cles', 'aria-label': 'Mots-clés du glossaire' }}>
       <Fragment set:html={entete + lignes} />
     </Tableau>
     <p id="aucun-mot-cle" class="muted" hidden>Aucun mot-clé ne correspond.</p>

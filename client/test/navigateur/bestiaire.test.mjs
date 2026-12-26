@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { fichesDeMonstres } from '../../src/lib/bestiaire-fiches.mjs';
 import { htmlDeFiche } from '../../src/lib/bestiaire-rendu.mjs';
-import { defautsDUnePage, ouvrirLeSite, pagesConstruites } from './aide-navigateur.mjs';
+import { defautsDUnePage, lignesDUnMot, ouvrirLeSite, pagesConstruites } from './aide-navigateur.mjs';
 
 const LISTE = '#monstres .btable';
 const MOYENS = '.bregles__table';
@@ -59,6 +59,13 @@ for (const [nom, tableaux] of Object.entries({ 'la liste des monstres': LISTE, '
     assert.deepEqual(erreurs, []);
   });
 }
+
+test('R497 : sur le téléphone le plus étroit, un long mot d’un nom ou d’un type tient sur sa ligne dans la liste des monstres', async (t) => {
+  const { page } = await ouvrir(t, '/bestiaire/', { largeur: 320 });
+  const ligne = page.locator(`${LISTE} tbody tr`).first();
+  assert.equal(await lignesDUnMot(ligne.locator('.bligne__ouvrir'), 'Tourbillonnant'), 1);
+  assert.equal(await lignesDUnMot(ligne.locator('> :nth-child(2)'), 'Crépusculaire'), 1);
+});
 
 test('R495 : le butin de chaque monstre, du téléphone au grand écran, montre ses trois catégories, même avec un texte agrandi', async (t) => {
   const { page, erreurs } = await site.page(t);

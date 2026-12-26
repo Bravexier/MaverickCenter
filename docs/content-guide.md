@@ -121,10 +121,13 @@ leur cadre à la largeur du tableau, l'alignement que le Markdown écrit gardé 
 le nom de sa colonne. Rien à écrire de plus dans le Markdown : le middleware (`lib/tableaux-ecrits.mjs`) estime la largeur que demande un tableau d'après ses
 mots et choisit la forme de ses fiches (la première colonne en titre ; les noms écrits en première ligne sous un seul titre, comme dans une recette ; des
 colonnes qui sont autant de listes, l'une après l'autre). En mode modification, le tableau reste un tableau, qui défile.
-Un tableau rendu depuis la base montre aussi toutes ses colonnes (R494 : accessoires, composants, objets à la ceinture ; R495 : bestiaire ; les sorts ont leur propre forme, R496, « Un tableau par niveau de puissance magique ») : là où il ne tient plus, chaque
-ligne passe sur plusieurs rangs. Sa table porte `.table-donnees--rangs` ; la feuille de la page écrit la largeur qu'il demande (`--place`) et les colonnes de la
-grille où ses cases se suivent (`--rangs`, l'en-tête compris). Une valeur loin de son en-tête porte le nom de sa colonne (`data-label`). Un nom ou un prix plus
-long, écrit depuis sur le site de dev, relève cette largeur tout seul (`public/js/tableaux-rangs.js`). En mode modification, le tableau défile.
+Un tableau rendu depuis la base montre aussi toutes ses colonnes (R494 : accessoires, composants, objets à la ceinture ; R495 : bestiaire ; R497 : ce que donne
+chaque magie, Mode Hyper, Glossaire, dons de race, métiers ; les sorts ont leur propre forme, R496, « Un tableau par niveau de puissance magique ») : là où il ne
+tient plus, chaque ligne passe sur plusieurs rangs. Sa table porte `.table-donnees--rangs` ; la feuille de la page écrit la largeur qu'il demande (`--place`) et les
+colonnes de la grille où ses cases se suivent (`--rangs`, l'en-tête compris). Une valeur loin de son en-tête porte le nom de sa colonne (`data-label`) ; quand toutes
+le portent, le titre de la colonne se cache sur plusieurs rangs (`data-nomme`). Un cadre à la largeur de son tableau (guide) est pris dans une enveloppe
+(`.tableau-enveloppe`), dont la largeur décide. Un nom ou un prix plus long, écrit depuis sur le site de dev, relève cette largeur tout seul
+(`public/js/tableaux-rangs.js`). En mode modification, le tableau défile.
 La table et ses cases sont sous `:where()` : une règle de page les précise toujours, quel que soit l'ordre des feuilles. Restent à
 part deux grilles dont les colonnes portent le sens : les matrices des magies de `/magies/` et `/races/` (en-têtes verticaux, une colonne teintée
 par magie) et le butin d'une carte de monstre (une colonne par échelle ; il range ses catégories sous le score là où il ne tient plus, et `lib/bestiaire-rendu.mjs`
@@ -490,11 +493,11 @@ Mise en page (pure forme, jamais de règle ajoutée ; `lib/sort-format.mjs`, tes
   son nom **tel que la base l'écrit, en capitales** (aucun `text-transform`, comme les spécialités des classes), sa description et sa remarque (`magie_specialisation`, modifiables sur le site de dev ;
   un cadre vide est caché en lecture), puis ses sorts, un tableau par NPM (les deux spécialisations ont chacune leur NPM 3 : identifiants `#npm-<spécialisation>-<NPM>`, `#specialisation-<spécialisation>`) ; `<spécialisation>` est **l'ancre figée** : le segment de l'identifiant après `#specialisation:`
   (`lib/sort-format.mjs#ancreDeSpecialisation`), jamais le nom ni `nom_cle`, que le service recalcule au renommage (« Identifiants figés, adresses qui suivent »).
-  Les deux spécialisations sont **côte à côte** (R245 (2), classeur : une colonne chacune, `div.specialisations` ; l'une sous l'autre sous 72rem, chaque tableau défile dans son cadre, jamais la page).
+  Les deux spécialisations sont **côte à côte** (R245 (2), classeur : une colonne chacune, `div.specialisations` ; l'une sous l'autre sous 72rem).
   **Zone élargie** (R247 (3), « Elargir la zone sur les cotés pour remplir les espace vides ») : à partir de 72rem, une page qui a des spécialisations (page d'une magie, Potentiel Illimité)
   occupe toute la largeur de la fenêtre, au lieu de rester centrée (`.magie-cadre--large`, posée par `MagiePage.astro` ; `main` jusqu'à `--max-magie-large`, 120rem) ;
   Les autres pages ne changent pas. Dans ce mode, les tableaux sont resserrés (marges des cellules, largeurs minimales du nom et des dégâts levées),
-  aucune colonne retirée, police inchangée ; le défilement du cadre reste le dernier recours (fenêtre étroite). Sous 72rem et à l'impression : une colonne, mise en page d'avant.
+  aucune colonne retirée, police inchangée ; là où ils ne tiennent plus, ils changent de forme (« Largeur », R496, plus bas). Sous 72rem et à l'impression : une colonne, mise en page d'avant.
   **Infobulle sur le titre de chacune** (R245 (1), MAJ-A5, MAJ-A6) : les deux phrases de la règle « CHOSES A SAVOIR » (`regle_magie` `magies#regle:choses-a-savoir`) sur la Super-magie et sur le choix
   des bi-magie, découpées dans la cellule (`lib/sort-format.mjs#phrasesDesSpecialisations` : les puces qui parlent de « super-magie » ou de « bi-magie », mot pour mot), avec le mécanisme de la règle du
   NPM 5 (`Info.astro`) ; les autres phrases ne s'affichent pas. **Chaque onglet du Potentiel Illimité** reprend la même disposition (R249) : deux spécialisations côte à côte dans
@@ -504,8 +507,9 @@ Mise en page (pure forme, jamais de règle ajoutée ; `lib/sort-format.mjs`, tes
   `components/magie/TableauNpm.astro` (une magie, un NPM ; une ligne : `LigneDeSort.astro` ; le comportement au clic : `SortsInteractifs.astro`, une fois par page). Le bonus de niveau de maîtrise (NM, `sort_bonus_maitrise`, voir « Niveaux de maîtrise »
   ci-dessous) qu'une cellule de Coût, Portée, Zone ou D/S écrit entre parenthèses est une **pastille à sa place, à côté de la valeur** (« 55 » puis la pastille « -5/NM », « 5d6 [+3/NM] dégâts sonores » ;
   `marquerBonus` de `lib/sort-maitrise.mjs`). La colonne Type montre les types (`sort_type`), le **mode** de base (`sort_mode` : IC, imparable, inesquivable) puis, en pastille, le mode qui dépend d'un NM (« IC pour 3 NM »).
-  **Largeur** (décision R496) : les six colonnes se voient toutes, sans défiler, de la tablette au grand écran (un téléphone montre des cartes). `lib/sorts-tableau.mjs#placeDesSorts` estime d'après leurs mots la largeur que demandent
-  les tableaux d'un groupe (les sorts communs ; les deux spécialisations) : plus étroits, ils passent tous le Type sous le Nom, puis chaque sort sur trois rangs. En mode modification, ils défilent.
+  **Largeur** (décision R496) : les six colonnes se voient toutes, sans défiler, de la tablette au grand écran (un téléphone montre des cartes, qui ne cachent rien non plus sur le plus étroit ou
+  avec un texte agrandi, R497). `lib/sorts-tableau.mjs#placeDesSorts` estime d'après leurs mots la largeur que demandent les tableaux d'un groupe (les sorts communs ; les deux spécialisations) : plus étroits, ils passent
+  tous le Type sous le Nom, puis chaque sort sur trois rangs. En mode modification, ils défilent.
   Les bonus écrits dans les effets ou la remarque restent dans leur texte, dans le panneau du sort.
   La **règle spéciale d'un niveau** (`regle_magie`, « Règle spéciale pour sort niveau 5 ») est dans l'infobulle de la pastille « i » du titre du tableau concerné, pas sous le tableau. Pas de légende sur la page.
 - **Un clic sur la ligne** (ou `#sort-<slug>` dans l'adresse) **ouvre juste en dessous un panneau** : un seul cadre « **Effets** » qui contient le texte des effets secondaires (`sort.effets`), puis, à la ligne, la remarque du classeur (`sort.remarque`,
@@ -560,7 +564,8 @@ typées lues par `client/src/lib/races-db.mjs`, jamais le Markdown. **Aucun tabl
 
 - **Contenu de l'onglet** (migration `0007-races-onglet`, décision R13) : les colonnes de `race` (migration `0163` : l'ancienne table `race_onglet` y est fondue ; description générale, histoire, description, valeurs de départ, avantages, inconvénients, don de base),
   `race_don` (un don par ethnie du tableau de l'onglet, ou le don unique de la race ; la note de cellule d'un don est dans `remarque`), `race_don_tableau_colonne` / `_ligne` / `_cellule`
-  (le tableau en panneaux du Drakos et du Mort-vivant), `mode_hyper_effet` version `onglet_race` (avec le nom de la capacité, colonne `nom`). Les lignes ont été tirées des pages par
+  (le tableau en panneaux du Drakos et du Mort-vivant, qui montre toutes ses colonnes à toute largeur, décision R497 : là où il ne tient pas, chaque valeur sous le nom de sa colonne ;
+  `RacePage.astro` estime la largeur qu'il demande d'après ses mots), `mode_hyper_effet` version `onglet_race` (avec le nom de la capacité, colonne `nom`). Les lignes ont été tirées des pages par
   `tools/db/races_onglet.py`, qui réécrit chaque section avec le code de l'importeur et exige la page à l'identique (`--verifier` le refait ; `test/races-onglet.test.mjs` le lance).
 - **Matrice de la fiche** (décision R8) : magies innées (`race_magie`), sauf quand l'onglet limite lui-même la magie innée :
   `race_magie.rang_onglet` prime (migration `0162` ; vue `v_race_magie_innee` ; « en inné uniquement » : le Nain, décision R11, et les 13 races hybrides, dont la liste est celle de la matrice). Le test vérifie que la liste affichée est celle de `magies_innees`
@@ -616,6 +621,9 @@ Les cellules sont les rendus de `lib/edition-rendu.mjs` (`metier-bonus`, `metier
 enregistrement : un seul HTML (`test/edition-rendu.test.mjs` le vérifie sur le site construit). Cliquer sur un métier ouvre sous sa ligne sa **description** (et son « Avantage
 possible », sauf s'il se réduit à « … ») ; sans JavaScript, tout est affiché (`lib/metiers.mjs#chargerMetiers`, `contexteDesMetiers`, `components/metier/MetiersTableau.astro`,
 CSS `styles/metier/tableau.css` inséré en `?raw`).
+
+**Largeur** (décision R497) : le tableau montre ses cinq colonnes à toute largeur. Là où elles ne tiennent pas, sur une tablette, un métier passe sur deux rangs à droite de
+son nom (bonus et artisanat, puis caractéristiques et équipement supplémentaire), l'en-tête et ses boutons de tri de même. Un téléphone montre des cartes.
 
 **Champs et liens** (`lib/metier-champs.mjs`, rejoué sur toute la base par `test/metier-champs.test.mjs`) : « Bonus » se découpe sur « , » (rangs) et « OU » (options), et un nom de
 compétence (casse et accents ignorés) la lie ; « +N% dans une compétence sociale au choix » donne une option par compétence de la caractéristique nommée. « Équipement
@@ -1585,7 +1593,7 @@ la recherche n'y lit aucun texte. Le service la crée (`serveur/edition-notions.
   (`niveau_global`), postures, compétences, initiative, ce que donne chaque magie, types de don, entraînement, personnages fil rouge, et
   `relations-des-magies` (le tableau « Relations entre magies » de `/magies/#relations`, par son composant `components/magie/TableauRelationsMagies.astro`,
   juste après le premier paragraphe de « Résistances et faiblesses », R185 (4)), et `mode-hyper` (R187 (2), `chargerModeHyper`, dans « Le mode
-  hyper » sous « Ce qu'il donne ») : deux tableaux, sans intitulé au-dessus, chacun dans sa zone qui défile. Le premier, « Magie | Mono-Magie |
+  hyper » sous « Ce qu'il donne ») : deux tableaux, sans intitulé au-dessus. Le premier, « Magie | Mono-Magie |
   Bi-magie » (lecture `onglet_magie` de `mode_hyper_effet`, R172), a une ligne par magie dans l'ordre de la source, le nom du site en pastille de sa
   couleur liée à sa page ; le Potentiel Illimité y tient une seule case sur les deux colonnes (`colspan="2"`), précédée de son intitulé en gras
   « Forme Complète : ». Le second, « Race | Capacité | Effet » (lecture `onglet_race`, R13, R178), a une ligne par race, le nom lié à sa page. Les
@@ -1986,7 +1994,7 @@ menu déroulant des pages qui le mentionnent : ses mentions au sens de R196, ét
 résumé ne compte qu'elles, une page d'exemple en italique ; « Aucune page » sinon ; réponse T2 : il remplace l'ancien nombre et l'ancien lien vers
 `/recherche/` ; le menu des mentions du mode modification, lui, les garde toutes) — puis **sa définition**, dans une ligne pleine
 largeur sous la sienne (réponse T3 : « dans une ligne en plus au sein de la ligne du tableau » ; balises rendues, monnaies en icônes, R63 ; « Pas encore
-de définition. » sinon ; le texte est dans `div.glossaire-mot__texte`, que la feuille borne à la largeur visible du cadre et colle à son bord quand le cadre défile sur le côté). **Sans définition écrite, la sous-ligne montre le texte de l'élément du mot-clé** (R309 : `span.glossaire-mot__element`), suivi de « Texte de la page — le modifier » (`span.glossaire-mot__origine`, un lien vers l'endroit où il se modifie), jamais recopié ; `data-definition` reste la définition écrite, et `data-ancre` porte la table de l'élément d'un mot-clé ancré. Un mot-clé **coloré** a ses deux lignes en ligne colorée du gabarit, le fond à peine teinté et le **liseré** de sa couleur à
+de définition. » sinon ; le texte est dans `div.glossaire-mot__texte`, que la feuille borne à la largeur visible du cadre et colle à son bord quand le cadre défile sur le côté, en mode modification). Là où ses cinq colonnes ne tiennent pas, un mot-clé garde son icône en premier, sur deux rangs : ses noms et son type, puis son lien et ses pages, l'en-tête de même (décision R497). **Sans définition écrite, la sous-ligne montre le texte de l'élément du mot-clé** (R309 : `span.glossaire-mot__element`), suivi de « Texte de la page — le modifier » (`span.glossaire-mot__origine`, un lien vers l'endroit où il se modifie), jamais recopié ; `data-definition` reste la définition écrite, et `data-ancre` porte la table de l'élément d'un mot-clé ancré. Un mot-clé **coloré** a ses deux lignes en ligne colorée du gabarit, le fond à peine teinté et le **liseré** de sa couleur à
 gauche, comme les matériaux des armes (R234 (1) ; `tr.ligne-couleur` et la classe de sa couleur) ; les deux lignes se survolent ensemble. Une ligne :
 `lib/mots-cles-balises.mjs#htmlDeLaLigneDuGlossaire`, le même HTML au build et dans l'extension de l'éditeur. **Deux filtres** (R234 (4)) : le texte
 (libellé, synonymes, définition écrite ou, à défaut, texte de l'élément, sans casse ni accents ; `?q=` dans l'adresse) et le **type** (une liste déroulante : tous les types, « Sans catégorie »,

@@ -52,7 +52,7 @@ const rendu = (nom: string, m: (typeof metiers)[number], colonne: string) => REN
     <button type="reset">Tout afficher</button>
   </form>
   <div class="metiers-wrap tableau tableau--defile">
-    <table class="metiers-table table-donnees">
+    <table class="metiers-table table-donnees table-donnees--rangs">
       <thead>
         <tr>{colonnes.map((c) => <th scope="col">{c}</th>)}</tr>
       </thead>
@@ -97,6 +97,7 @@ const rendu = (nom: string, m: (typeof metiers)[number], colonne: string) => REN
 <noscript>
   <style>
     .metiers-table .metier__detail[hidden] { display: table-row !important; }
+    @container rangs (width < 40em) { .metiers-table .metier__detail[hidden] { display: block !important; } }
   </style>
 </noscript>
 

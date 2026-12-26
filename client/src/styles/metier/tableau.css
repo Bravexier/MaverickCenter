@@ -68,7 +68,24 @@ html.js .metier-detail__fermer { display: inline-block; }
 .metier-detail__texte { margin: 0; max-width: 52rem; white-space: pre-line; }
 .metier-detail__remarque { color: var(--muted); }
 
+/* Au-dessus du téléphone, là où ses cinq colonnes ne tiennent pas (décision R497 ; gabarit commun : styles/global/tableaux.css), un métier passe sur deux rangs, à
+   droite de son nom : son bonus et son artisanat, puis ses caractéristiques et son équipement ; l'en-tête range ses titres et leur tri de même. */
+.metiers-wrap { --place: 54rem; --rangs: 9.5rem minmax(0, 1fr) minmax(0, 1.38fr); }
+@container rangs (width < 40em) {
+  .metiers-table :is(thead > tr, .metier__main) > :first-child { grid-row: span 2; }
+  .metiers-table .metier__main td[data-label]:not(.metier__caracs)::before { content: none; }
+  .metiers-table .metier__caracs:not(:has(.metier__carac:not(:empty)))::before { font-size: inherit; }
+  .metiers-table .metier__detail { background: var(--met-soft); border-top: 1px dashed var(--met-line); box-shadow: inset 4px 0 0 var(--met); }
+  .metiers-table .metier__detail:not([hidden]), .metiers-table .metier__detail > td { display: block; }
+  .metiers-table.metiers-table.metiers-table .metier__detail > td { padding: 0; }
+}
+@container rangs (width < 32rem) { /* un texte agrandi par le lecteur : le nom au-dessus */
+  .metiers-table { --rangs: minmax(0, 1fr) minmax(0, 1.2fr); }
+  .metiers-table :is(thead > tr, .metier__main) > :first-child { grid-area: auto / 1 / auto / -1; }
+}
+
 @media (max-width: 44rem) {
+  .metiers-wrap { container-name: none !important; } /* les cartes, pas les rangs du gabarit */
   .metiers-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .metiers-table, .metiers-table tbody.metier { display: block; }
   .metiers-table tbody.metier + tbody.metier { border-top: 1px solid var(--border); }
@@ -85,5 +102,6 @@ html.js .metier-detail__fermer { display: inline-block; }
 @media print {
   .metier-detail__fermer { display: none !important; }
   .metiers-table .metier__detail[hidden] { display: table-row; }
+  @container rangs (width < 40em) { .metiers-table .metier__detail[hidden] { display: block; } }
   .metiers-table tbody.metier { break-inside: avoid; }
 }

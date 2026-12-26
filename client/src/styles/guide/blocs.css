@@ -69,9 +69,30 @@
 .guide-table--niveaux tbody tr:nth-child(5n) { border-bottom: 3px solid var(--guide-line); }
 .guide-table--compacte td, .guide-table--compacte th { text-align: center; }
 .guide-table td.guide-nombre { text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* les tableaux du Mode Hyper (bloc mode-hyper) : des phrases ; une case garde une largeur lisible, la zone défile sur un écran étroit */
+/* les tableaux du Mode Hyper (bloc mode-hyper) : des phrases ; une case garde une largeur lisible */
 .guide-table--hyper td { min-width: 14rem; }
 .guide-table--hyper td.guide-hyper__capacite { min-width: 0; white-space: nowrap; font-weight: 600; }
+/* Ce que donne chaque magie et les deux tableaux du Mode Hyper montrent toutes leurs colonnes (décision R497 ; gabarit commun : styles/global/tableaux.css). Là où
+   il ne tient pas, le premier passe d'abord ses titres à la ligne, puis range le chakra et la santé sous la magie et sa caractéristique ; une magie du Mode Hyper,
+   ses deux effets l'un sous l'autre ; une race, son effet sous elle et sa capacité. */
+.guide-enveloppe { margin: 1rem 0 1.25rem; }
+.guide-enveloppe > .guide-defile { margin: 0; }
+.guide-enveloppe--bonus { --place: 29.15rem; --rangs: minmax(0, 11.7rem) minmax(0, 1fr); }
+.guide-enveloppe--hyper-magies { --place: 39.8rem; --rangs: minmax(0, 1fr); }
+.guide-enveloppe--hyper-races { --place: 33.55rem; --rangs: minmax(0, 0.7fr) minmax(0, 1fr); }
+body:not(.ed-mode) .guide-table--bonus thead th { white-space: normal; }
+@container rangs (width < 40em) {
+  .guide-enveloppe > .guide-defile { width: auto; }
+  .guide-table--bonus > * > tr { align-items: center; }
+  .guide-table--bonus td.guide-nombre { text-align: left; white-space: normal; }
+  .guide-table--bonus td.guide-nombre::before { display: inline; margin-right: 0.4rem; }
+  .guide-table--hyper td.guide-hyper__capacite { white-space: normal; }
+  .guide-enveloppe--hyper-races tr > :nth-child(3) { grid-column: 1 / -1; }
+}
+@container rangs (width < 20rem) {
+  .guide-table--bonus { --rangs: repeat(2, minmax(0, 1fr)); }
+  .guide-table--bonus tr > :nth-child(-n + 2) { grid-column: 1 / -1; }
+}
 .guide-gains { margin: 0; padding-left: 1rem; font-size: var(--fs-md); }
 .guide-rate td { color: var(--danger); font-weight: 600; }
 .guide-note { margin: 0.35rem 0 0; color: var(--muted); font-size: var(--fs-md); }

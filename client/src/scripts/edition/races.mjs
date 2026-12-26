@@ -266,6 +266,13 @@ export const races = {
     return ops;
   },
 
+  // un titre réécrit du tableau de dons suit dans les cases de sa colonne, qui portent son nom là où le tableau passe sur plusieurs rangs (décision R497)
+  ligne(_ed, table) {
+    if (table !== 'race_don_tableau_colonne') return;
+    const titres = [...document.querySelectorAll('.race-tableau thead th')].map((th) => th.textContent);
+    for (const { children } of document.querySelectorAll('.race-tableau tbody tr')) [...children].forEach((c, i) => { if (i > 0) c.dataset.label = titres[i]; });
+  },
+
   async apresEnregistrement(ed) {
     await charger(ed);
     if (sectionMagies()) sectionMagies().innerHTML = htmlMagies(ed, donnees.magiesInnees.ids);
