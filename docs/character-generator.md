@@ -83,7 +83,7 @@ d'abord (« Actif (1 fois/combat) », `infobulleDuDonAChoisir`, `texteDuDon`) ; 
 naturel des compétences un curseur (jusqu'au maximum du niveau ; l'**acquis** n'est plus un curseur : le nombre calculé, son détail en infobulle, décision
 R104). Un **clic droit**
 sur un curseur (ou Entrée) le remplace par une case de saisie : le nombre tapé est ramené au maximum au-dessus, au minimum en dessous (`borner`) ; Échap
-abandonne.
+abandonne. L'infobulle de chaque curseur le dit (demande du propriétaire du 2026-12-26 : `AIDE_DE_SAISIE`).
 
 **Listes avec infobulles** (demande du propriétaire : « Il faudrai également une infobulle au survol des choix pour voir ce qu'ils apportent. » ; réponses
 « Liste personnalisée (Recommandé) » et « Métier + sorts, armes élémentaires, armures ») : les menus dont les options ont un texte en base sont des
