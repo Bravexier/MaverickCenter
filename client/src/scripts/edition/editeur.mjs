@@ -71,7 +71,7 @@ export function demarrer(racine) {
   // un message (refus du service, balise à copier) cite les balises telles qu'écrites, jamais rendues (mots-cles-vivants.mjs)
   annonce.setAttribute('data-mots-cles-bruts', '');
   annonce.hidden = true;
-  // dans le bloc du crayon, juste au-dessus de lui : sur un téléphone, elle y tient sa place au lieu de couvrir les boutons (styles/edition/edition.css)
+  // dans le bloc du crayon, juste avant lui : elle se place d'après ce bloc, sans jamais couvrir ses boutons (styles/edition/edition.css)
   crayon.before(annonce);
   let minuterie = null;
 
