@@ -10,12 +10,12 @@
 //                      (une image : { empreinte } ou null, comparée même si `valeurs` ne la contient pas)
 //                      apercu?: [html]  page du guide : son HTML dans l'éditeur, un élément par morceau de texte du corps (lignesEnAttente)
 //   { op: 'creer',     entite, valeurs: { … } }                                                            entite : clé de ENTITES ; une valeur « @i » d'un
-//                      don (specialite_id, avec) ou d'une arme (famille_id : une famille d'armes créée, R159) désigne la ligne créée par l'opération i du
-//                      même lot (ctx.crees)
+//                      don (specialite_id, avec), d'un bonus d'un don (capacite_id, R502) ou d'une arme (famille_id : une famille d'armes créée, R159)
+//                      désigne la ligne créée par l'opération i du même lot (ctx.crees)
 //   { op: 'supprimer', entite, cle: { … } }                                                              entite : métier, spécialité, don, arme ; retiré
 //                      des fiches de personnage qui l'ont, avec une note datée (décision R42 : serveur/fiches-retraits.mjs, réponse `fiches`) ; espèce,
 //                      monstre ; événement, bloc de description, mot-clé (retiré de tout ce qui le porte : serveur/edition-chronologie.mjs) ;
-//                      bloc d'un panneau de règles (pas le dernier : serveur/edition-panneaux.mjs)
+//                      bloc d'un panneau de règles (pas le dernier : serveur/edition-panneaux.mjs) ; bonus d'un don (serveur/edition-don-bonus.mjs)
 //   { op: 'relations', cases: [{ voit, vu, echelle }] }                                                     relations entre peuples (races)
 //   { op: 'magies_innees', race, magies: [ids] }                                                             magies innées d'une race
 //   { op: 'bornes_de_race', race, caracteristique, operateur, valeur }                                       borne de caractéristique d'une race (R324)
@@ -133,6 +133,7 @@ import { contexteDuCorpsDesPotions, domainesDesConsommables, niveauxDAlchimie, r
 import { corpsDeLaPotionApres, ErreurCorpsPotions, estUnePotion, pageDeLaPotion, TABLES_DES_POTIONS } from '../src/lib/corps-potions.mjs';
 import { categoriesDeLaChronologie, domainesDeLaChronologie } from './edition-chronologie.mjs';
 import { domainesDesPanneaux } from './edition-panneaux.mjs';
+import { bonusParDon, domainesDesBonusDesDons, retirerLesBonusDe } from './edition-don-bonus.mjs';
 import { domainesDuPlan, verifierLesOnglets } from './edition-plan.mjs';
 import { estUnePageDeNotion, outilsDesNotions } from './edition-notions.mjs';
 import { raisonsDeProtection } from '../src/lib/pages-protegees.mjs';
@@ -1729,10 +1730,10 @@ function verifierLesDonsQuiSuivent(db, classeId) {
 /**
  * Les règles en données d'un don : les tables qui citent `capacite` en ON DELETE CASCADE, hors des sources de maîtrise d'arme (maitrise_arme_part,
  * capacite_nm_gagne : refaites par le lecteur, suivreLesSourcesDuDon) — la magie que vise un don « Variable » (R181, migration 0088), le plafond de NPM
- * qu'il relève (R188) et la condition d'emplacements de sorts (R189, migration 0097). Toutes citent le don par `capacite_id`. Liste comparée au schéma
- * (test/serveur-edition-regles-du-don.test.mjs) ; scripts/mise-a-jour-github.mjs#TABLES_DES_REGLES_DU_DON la recopie.
+ * qu'il relève (R188), la condition d'emplacements de sorts (R189, migration 0097) et les bonus que la fiche compte (R502, migration 0198). Toutes citent
+ * le don par `capacite_id`. Liste comparée au schéma (test/serveur-edition-regles-du-don.test.mjs).
  */
-export const TABLES_DES_REGLES_DU_DON = Object.freeze(['capacite_condition_emplacements', 'capacite_npm_plafond', 'capacite_variable']);
+export const TABLES_DES_REGLES_DU_DON = Object.freeze(['capacite_condition_emplacements', 'capacite_npm_plafond', 'capacite_variable', 'don_bonus']);
 
 /**
  * Retire les règles en données du don `id` (TABLES_DES_REGLES_DU_DON) en les notant au journal par `w`, avant le don : la cascade du schéma n'en retire
@@ -2176,6 +2177,8 @@ const DOMAINES = {
   metier: METIER, magie: MAGIE, mode_hyper_effet: MODE_HYPER_EFFET, sort: SORT, race: RACE,
   race_don: RACE_DON, race_don_tableau_colonne: tableDeLOnglet('race_don_tableau_colonne'),
   race_don_tableau_cellule: tableDeLOnglet('race_don_tableau_cellule'), peuple: PEUPLE, classe: CLASSE, specialite: SPECIALITE, capacite: CAPACITE,
+  // les bonus chiffrés d'un don, que la fiche compte (R502, serveur/edition-don-bonus.mjs)
+  ...domainesDesBonusDesDons({ refus, ErreurEdition, reference }),
   // une page du guide ou du Codex (titre, texte, résumé) ; une page des Règles créée ou supprimée (serveur/edition-plan.mjs)
   page: { ...PAGE, ...PLAN.page },
   // un onglet des Règles : son titre seulement (R319 (5)) ; le menu latéral d'un onglet : l'onglet d'une page, sa place (serveur/edition-plan.mjs)
@@ -4205,6 +4208,8 @@ function modifier(ctx, op, { exiger = true, gel = true, reecriture = false } = {
     apres = lireUnMotCle(db, avant.id);
   } else apres = w.modifier(table, op.cle, toutes, { apercu });
   if (domaine?.deriver) domaine.deriver(ctx, avant, virtuelles.length ? { ...apres, ...avantLesVirtuelles(avant, virtuelles), ...valeursVirtuelles } : apres, exiger ? annexes : null);
+  // une ligne sans nom à elle (un bonus d'un don) : son domaine la dit en clair, au lieu de sa clé
+  if (domaine?.resume) return domaine.resume(ctx, avant, apres);
   const libelles = [...Object.keys(valeursToutes).map((c) => TABLES[table].colonnes[c].libelle), ...Object.keys(annexes).map((c) => CHAMPS_HORS_COLONNES[table][c].libelle)];
   return `${TABLES[table].libelle} ${avant.nom ?? avant.titre ?? JSON.stringify(op.cle)} : ${libelles.join(', ')}`;
 }
@@ -4411,6 +4416,7 @@ const OPERATIONS_DU_LOT = {
       const element = elementDuMotCle(ctx.db, avant.mot_cle_id);
       if (element && element.table !== 'repere') deplacerLesSynonymes(ctx.db, ctx.w, { table: 'repere', id: avant.mot_cle_id }, element);
     }
+    retirerLesBonusDe(ctx.db, ctx.w, op.table, op.cle.id); // ceux d'un don de race ou d'une entrée du tableau annexe (R502), notés avant lui
     ctx.w.supprimer(op.table, op.cle);
     suivreLeTableauDesDons(ctx, op.table, avant, null);
     if (motCle !== null) ANCRAGE.retirerLeMotCle(ctx, motCle, { adresse, element: avant });
@@ -4796,7 +4802,8 @@ export const pagesDuWiki = (db) => db.prepare("SELECT id, titre FROM page WHERE 
 
 /**
  * L'état vivant d'une race pour sa page (mode modification, ou page construite avant une modification) : ses magies innées (la liste de l'onglet si
- * elle en a une, sinon la matrice : R11, R8) et de quoi calculer ses relations (lib/race-relations.mjs#relationsDeRace), comme lib/races-db.mjs.
+ * elle en a une, sinon la matrice : R11, R8), de quoi calculer ses relations (lib/race-relations.mjs#relationsDeRace), comme lib/races-db.mjs, et les bonus
+ * chiffrés de ses dons (`bonus` : { [id du don]: lignes de don_bonus }, R502).
  */
 export function donneesDeRace(db, raceId) {
   const race = typeof raceId === 'string' ? lireLigne(db, 'race', { id: raceId }) : null;
@@ -4815,6 +4822,8 @@ export function donneesDeRace(db, raceId) {
       echelle: db.prepare('SELECT id, libelle, ordre FROM echelle_relation ORDER BY ordre').all(),
     },
     races: db.prepare('SELECT id, nom FROM race').all(),
+    // les bonus que la fiche compte (R502), par don de la race
+    bonus: bonusParDon(db, 'race_don_id', race.id),
   };
 }
 
@@ -4823,7 +4832,8 @@ export function donneesDeRace(db, raceId) {
  * (toutes les colonnes), les choix (v_capacite_exclusive), les types de don du guide, le bonus d'armure magique d'une classe magique, et les fiches de
  * personnage qui citent chaque spécialité ou don ({ [id]: [libellés] } : celles dont la ligne sera retirée si on la supprime, une information pour la
  * confirmation et plus un blocage, décision R42 ; le nom d'un prétiré, une fiche de joueur sans son nom : libelleDeFiche), et la magie que vise chaque
- * don « Variable » (`variables` : { [id du don]: 'innee' | 'acquise' }, décision R181). La page en tire son plateau de dons par le
+ * don « Variable » (`variables` : { [id du don]: 'innee' | 'acquise' }, décision R181), et les bonus chiffrés de chaque don et de chaque entrée du tableau annexe
+ * (`bonus`, `entreesBonus` : { [id]: lignes de don_bonus }, décision R502). La page en tire son plateau de dons par le
  * même assemblage que le build (lib/classe-assemblage.mjs) et ce qu'elle propose (lib/dons-edition.mjs#permissions).
  */
 export function donneesDeClasse(db, classeId) {
@@ -4871,5 +4881,8 @@ export function donneesDeClasse(db, classeId) {
     amMagique: db.prepare('SELECT am_base FROM categorie_classe WHERE am_base IS NOT NULL').all().map((c) => c.am_base)[0] ?? null,
     fiches,
     variables,
+    // les bonus que la fiche compte (R502), par don et par entrée du tableau annexe de la classe ; vides sur une base d'avant la migration 0198
+    bonus: bonusParDon(db, 'capacite_id', classe.id),
+    entreesBonus: bonusParDon(db, 'entree_id', classe.id),
   };
 }

@@ -270,18 +270,23 @@ export function consequences(etat, { creations = [], donsSupprimes = [], special
   return phrases;
 }
 
+/** Les ids des dons qu'un lot supprime : ceux qui sont marqués, et ceux des spécialités marquées, qui partent avec elles. */
+export const donsQuiPartent = ({ etat, donsSupprimes = [], specialitesSupprimees = [] }) => new Set([
+  ...donsSupprimes, ...(etat.dons ?? []).filter((d) => specialitesSupprimees.includes(d.specialite_id)).map((d) => d.id),
+]);
+
 /**
- * Les opérations d'un lot de la page d'une classe, dans l'ordre qui évite les allers-retours : (1) les modifications de champs, sauf celles des lignes
- * supprimées ; (2) les suppressions de spécialités (une spécialité peut ainsi être remplacée sans dépasser le maximum) ; (3) les créations, dans l'ordre
- * de la file, leurs références « @k » (k-ième création de la file) réécrites en « @i » (i : place de l'opération dans le lot) ; (4) les suppressions de
- * dons (après les créations : un don voisin ne change pas deux fois de nature). Un don d'une spécialité supprimée part avec elle (ni modification, ni
- * suppression à part). Lève une Error (message en français) pour une création qui vise une ligne marquée pour suppression.
+ * Les opérations d'un lot de la page d'une classe, dans l'ordre qui évite les allers-retours : (1) les modifications de champs, bonus des dons compris (R502),
+ * sauf celles des lignes supprimées ; (2) les suppressions de spécialités (une spécialité peut ainsi être remplacée sans dépasser le maximum) ; (3) les
+ * créations, dans l'ordre de la file, leurs références « @k » (k-ième création de la file) réécrites en « @i » (i : place de l'opération dans le lot) ;
+ * (4) les suppressions de dons (après les créations : un don voisin ne change pas deux fois de nature). Un don d'une spécialité supprimée part avec elle
+ * (ni modification, ni suppression à part). Lève une Error (message en français) pour une création qui vise une ligne marquée pour suppression.
  * @param {{ champs?: object[], specialitesSupprimees?: string[], creations?: { entite: string, valeurs: object }[], donsSupprimes?: string[],
  *   etat?: { dons: object[] } }} lot
  */
 export function operationsDuLot({ champs = [], specialitesSupprimees = [], creations = [], donsSupprimes = [], etat = { dons: [] } }) {
   const specSupp = new Set(specialitesSupprimees);
-  const donsDesSpecialites = new Set((etat.dons ?? []).filter((d) => specSupp.has(d.specialite_id)).map((d) => d.id));
+  const donsDesSpecialites = donsQuiPartent({ etat, specialitesSupprimees });
   const donsSupp = new Set(donsSupprimes.filter((id) => !donsDesSpecialites.has(id)));
   const retire = (table, id) => (table === 'specialite' && specSupp.has(id)) || (table === 'capacite' && (donsSupp.has(id) || donsDesSpecialites.has(id)));
   const operations = champs.filter((op) => !(op.op === 'modifier' && retire(op.table, op.cle?.id)));

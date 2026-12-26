@@ -228,6 +228,7 @@ la ressource ne prend que les lignes de la table qui passent sa condition.
 | `classes/` | Classes | `classe` | créer, modifier | `entrees-du-tableau` |
 | `specialites/` | Spécialités | `specialite` | créer, modifier, supprimer | — |
 | `dons-de-classe/` | Dons de classe | `capacite` | créer, modifier, supprimer | — |
+| `bonus-des-dons/` | Bonus des dons | `don_bonus` | créer, modifier, supprimer | — |
 | `objets-de-depart/` | Objets de départ | `objet_depart` | modifier | — |
 | `metiers/` | Métiers | `metier` | créer, modifier, supprimer | — |
 
@@ -475,7 +476,13 @@ innée » / « Magie acquise » ; exigé pour ce type, refusé `400` pour un aut
 sur un don déjà « Variable », `magie` seule change la magie visée. Écrites par la migration seulement (migration 0097) : `capacite_npm_plafond` (le plafond
 de NPM des sorts que relève un don, R188) et `capacite_condition_emplacements` (les dons qui comptent comme une condition d'emplacements de sorts, R189),
 dérivées de `dons-de-classe/` (le plafond de NPM des sorts d'une magie innée, R188, est la colonne `npm_plafond` de `magies/`, posée par la migration 0178). Un don supprimé emporte
-ces deux lignes, notées au journal avant lui (réponse du propriétaire : « Autoriser et journaliser »). Les entrées du tableau du Mage Bleu (`classe_annexe_entree`) sont la sous-ressource `entrees-du-tableau` de `classes/`, en
+ces deux lignes, notées au journal avant lui (réponse du propriétaire : « Autoriser et journaliser »). `don_bonus` (les bonus chiffrés que la fiche compte tout le
+temps, décision R502, migration 0198) n'est la dérivée d'aucune : un bonus vient d'un don de classe, d'une entrée du tableau annexe d'une classe ou d'un don de race, et sa
+ressource `bonus-des-dons/` se crée, se modifie et se supprime ligne par ligne. Un `POST` donne un seul don (`capacite_id`, `entree_id` ou `race_don_id`), `cible` et
+`valeur` ; `pas` et `niveaux` vont ensemble (la progression, R110 ; les vider tous les deux l'enlève), `arme_famille_id` ne vaut que pour la portée et les dégâts des
+armes (vide : toutes les armes), et la Symbiose, qui multiplie, prend 2 au moins, sans progression ni `condition`. La forme se juge sur la ligne entière (`400` qui dit ce qui
+manque : `serveur/edition-don-bonus.mjs`), un don ne donne qu'une fois un même bonus (`409`), et le don d'un bonus ne change pas : on le supprime, on en crée un autre. Un don
+supprimé emporte ses bonus, notés avant lui. Les entrées du tableau du Mage Bleu (`classe_annexe_entree`) sont la sous-ressource `entrees-du-tableau` de `classes/`, en
 lecture seule ; les dons obtenus d'une fiche (`personnage_don_obtenu`) et la spécialisation magique choisie par magie (`personnage_specialisation_magie`, R236) sont des parties de la fiche, hors ressource.
 
 Chaque opération du lot du service est joignable par une ressource (`test/ressources-registre.test.mjs` lit `OPERATIONS` dans
@@ -512,7 +519,7 @@ registre suit tout seul (`capacitesDe`). Une table en lecture seule aujourd'hui 
    `supprimer(ctx, cle, op)` vide les détails (`synchroniser(..., [])`), retire ou détache les fiches qui la citent (`retirerDesFiches`,
    `detacherDesFiches` ; une clé étrangère de la section 13 vers elle va dans `RETRAITS`) et refuse si d'autres règles la citent.
 5. **Registre** : dans `lib/ressources/<module>.mjs`, `ecriture: { creer, supprimer }` (et `parentCreation`, `cleCreee`, `cleSuppression` pour une
-   sous-ressource ou une clé composée ; `exiges`, `limite` pour que l'exemple de la documentation passe ; `champsFiges`, `colonnesFigees` pour ce que
+   sous-ressource ou une clé composée ; `exiges`, `exemple`, `limite` pour que l'exemple de la documentation passe ; `champsFiges`, `colonnesFigees` pour ce que
    la page ne montre pas) ; retirer `lectureSeule` s'il y était. Une table que le service écrit par une opération du lot : `operations` (ou
    `actions`), sa traduction dans `TRADUCTIONS` et son nom dans `OPERATIONS_DU_LOT`. Reporter la capacité dans le tableau ci-dessus.
 6. **Tests** : un test `serveur-edition-<domaine>` (le service) et le test du découpage rejoué sur toute la base ; `serveur-api-v1` vérifie déjà

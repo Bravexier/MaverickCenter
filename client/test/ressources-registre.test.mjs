@@ -35,6 +35,14 @@ test('registre : clés, libellés, modules et entités d’écriture cohérents'
   assert.deepEqual(MODULES.map((m) => m.cle), ['creation', 'regles', 'magie', 'equipement', 'artisanat', 'univers', 'bestiaire', 'wiki']);
 });
 
+test('registre : `ecriture.exemple` ne parle que de champs de l’entité, par une valeur ou par la table où prendre une ligne', () => {
+  const avec = (exemple) => defautsDuRegistre([{ cle: 'creation', ressources: [{ cle: 'essai', nom: 'Essai', noms: 'Essais', description: 'Essai.', table: 'don_bonus', ecriture: { creer: 'don_bonus', exemple } }] }]);
+  assert.deepEqual(avec({ valeur: 1, capacite_id: { ligneDe: 'capacite' } }), []);
+  assert.deepEqual(avec({ inconnu: 1 }), ['creation/essai : champ d’exemple « inconnu » inconnu de l’entité don_bonus']);
+  assert.deepEqual(avec({ capacite_id: { table: 'capacite' } }), ['creation/essai : exemple de « capacite_id » mal formé']);
+  assert.deepEqual(avec({ valeur: null }), ['creation/essai : exemple de « valeur » mal formé']);
+});
+
 test('registre : chaque table du schéma est rangée une fois et une seule (ressource ou hors ressource)', () => {
   const places = new Map();
   const liees = new Map(); // table → [{ r, parent }] : ses places d'extension, d'enfant ou de dérivée

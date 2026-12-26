@@ -305,6 +305,8 @@ test('les exemples de création de la description réussissent tels quels (201),
   }
   // une classe (sans exemple : elle ne se supprime pas) qui a de la place pour des spécialités
   const classe = ok(appel('POST', '/api/v1/classes/', { categorie_id: 'classe-physique-corps-a-corps', nom: nomLibre('Classe des exemples', 'classe', 'classes') }), 201);
+  // le don le plus récent est une action : l'exemple d'un bonus prend quand même un don passif, le seul qui en porte (R502)
+  ok(appel('POST', '/api/v1/dons-de-classe/', { classe_id: classe.element.id, niveau: 1, nom: nomLibre('Action des exemples', 'capacite', 'capacites'), type: 'Action' }), 201);
   const spec = ok(appel('GET', '/api/v1/openapi.json'));
   const creations = operationsDe(spec).filter((o) => o.methode === 'POST' && /^\/v1\/[a-z]/.test(o.chemin) && o.corps?.exemple);
   assert.ok(creations.length >= 15, `${creations.length} créations avec exemple`);
@@ -322,6 +324,11 @@ test('les exemples de création de la description réussissent tels quels (201),
   assert.ok(faites.some(([id]) => id === 'creer_specialites'), 'la spécialité d’exemple');
   assert.equal(JSON.parse(creations.find((o) => o.id === 'creer_specialites').corps.exemple).classe_id, classe.element.id, 'la classe qui a de la place');
   assert.ok(faites.some(([id]) => id === 'creer_dons_de_classe'), 'le don d’exemple (son niveau)');
+  // un bonus d'un don (R502) : un seul des trois dons possibles, une valeur qui n'est pas 0
+  assert.ok(faites.some(([id]) => id === 'creer_bonus_des_dons'), 'le bonus d’exemple');
+  const bonus = JSON.parse(creations.find((o) => o.id === 'creer_bonus_des_dons').corps.exemple);
+  assert.deepEqual(Object.keys(bonus).filter((c) => ['capacite_id', 'entree_id', 'race_don_id'].includes(c)), ['capacite_id']);
+  assert.ok(bonus.valeur, JSON.stringify(bonus));
   // chaque création d'exemple se défait (sinon elle n'aurait pas d'exemple), dans l'ordre inverse
   for (const [id, adresse] of faites.reverse()) {
     const r = appel('DELETE', adresse);

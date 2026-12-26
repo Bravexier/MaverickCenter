@@ -7,7 +7,7 @@
 export function entreesDeLAnnexe(db, classeId = null) {
   const ou = classeId === null ? '' : 'WHERE e.classe_id = ?';
   return db
-    .prepare(`SELECT e.classe_id, e.magie_id, m.nom AS magie, e.rang, e.type_brut, e.nom, e.effet
+    .prepare(`SELECT e.id, e.classe_id, e.magie_id, m.nom AS magie, e.rang, e.type, e.type_brut, e.nom, e.effet
               FROM classe_annexe_entree e JOIN magie m ON m.id = e.magie_id ${ou} ORDER BY e.classe_id, m.ordre, e.rang`)
     .all(...(classeId === null ? [] : [classeId]));
 }
@@ -16,8 +16,9 @@ export function entreesDeLAnnexe(db, classeId = null) {
 export const texteDUneEntree = (e) => `${e.type_brut} ${e.nom}. ${e.effet}`;
 
 /**
- * Les lignes du tableau d'après ses entrées (celles de `entreesDeLAnnexe`, déjà ordonnées) : `{ classe_id, rang (1…, par classe), magie_id, magie, libelle, texte }`.
- * @param {{ classe_id: string, magie_id: string, magie: string, type_brut: string, nom: string, effet: string }[]} entrees
+ * Les lignes du tableau d'après ses entrées (celles de `entreesDeLAnnexe`, déjà ordonnées) : `{ classe_id, rang (1…, par classe), magie_id, magie, libelle,
+ * texte, entrees }`.
+ * @param {{ id?: string, classe_id: string, magie_id: string, magie: string, type_brut: string, nom: string, effet: string }[]} entrees
  */
 export function lignesDeLAnnexe(entrees) {
   const lignes = [];
@@ -27,10 +28,11 @@ export function lignesDeLAnnexe(entrees) {
     if (!l || l.classe_id !== e.classe_id || l.magie_id !== e.magie_id) {
       const rang = (rangs.get(e.classe_id) ?? 0) + 1;
       rangs.set(e.classe_id, rang);
-      l = { classe_id: e.classe_id, rang, magie_id: e.magie_id, magie: e.magie, libelle: e.magie.toLocaleUpperCase('fr'), texte: '' };
+      l = { classe_id: e.classe_id, rang, magie_id: e.magie_id, magie: e.magie, libelle: e.magie.toLocaleUpperCase('fr'), texte: '', entrees: [] };
       lignes.push(l);
       l.texte = texteDUneEntree(e);
     } else l.texte += `\n${texteDUneEntree(e)}`;
+    l.entrees.push(e);
   }
   return lignes;
 }

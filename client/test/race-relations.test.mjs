@@ -183,12 +183,15 @@ test('R489 : redessiné par l’éditeur, le tableau croisé garde sur chaque ca
   globalThis.document = fauxDocument(section);
   globalThis.document.body.append(section);
   // l'éditeur ne reçoit pas le regard de A2 sur A1 : sa case est vide, mais nommée
-  const ed = { base: '/', listes: { magies: [] }, appel: async () => ({
+  const ed = { base: '/', enEdition: true, listes: { magies: [] }, appel: async () => ({
     magiesInnees: { ids: [], source: 'matrice' }, bornes: [], races: [], relations: { peuples, echelle, regards: regards.filter((r) => !(r.peupleId === 'a2' && r.vuPeupleId === 'a1')) },
   }) };
   const cases = () => [.../<tbody>([\s\S]*?)<\/tbody>/.exec(section.innerHTML)[1].matchAll(/<td([^>]*)>([\s\S]*?)<\/td>/g)].map(([, attributs, contenu]) => [/data-label="([^"]*)"/.exec(attributs)?.[1], contenu.replace(/<[^>]+>/g, '')]);
   await races.surcouche(ed, [{ table: 'relation_peuple', cle: {} }]);
   assert.deepEqual(cases(), [[undefined, '—'], ['Aa Deux', 'Ennemie'], ['Aa Un', ''], [undefined, '—']]);
+  const enLecture = section.innerHTML;
+  await races.debut({ ...ed, enEdition: false });
+  assert.equal(section.innerHTML, enLecture, 'repassée en lecture avant la réponse du service, la page n’ouvre rien');
   await races.debut(ed);
   assert.equal(/<tbody>([\s\S]*?)<\/tbody>/.exec(section.innerHTML)[1].match(/<select /g).length, 2, 'un choix par case, sauf celle d’un peuple sur lui-même');
 });
