@@ -1310,13 +1310,10 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
     if (composition && !nommee) ligne.materiau_id = unSeul(retrouver(regles.materiaux_armes, composition), `${quoi}, composition`, composition)?.id ?? null;
     ligne.amelioration_id = amelioration(auto ? texte(cases.amelioration) : lue.amelioration, 'arme', `${quoi}, amélioration`);
     // un classeur d'avant la décision R167 : un élément posé sur une arme du catalogue (« Élément : … » de la case de l'effet, AI17 de la fiche auto) et,
-    // au modèle ordinateur, l'amélioration de l'élément (« Amélioration de l'élément : niv. N — … », son niveau seul : les effets des deux anciens
-    // tableaux sont les mêmes niveau par niveau, R167)
+    // au modèle ordinateur, l'amélioration de l'élément (« Amélioration de l'élément : niv. N — … ») ; ni l'un ni l'autre n'est repris (R401, plus bas)
     const elementEcrit = auto ? texte(cases.element) : lue.element;
     const element = elementEcrit ? unSeul(retrouver(regles.armes_elementaires ?? [], elementEcrit, { autres: () => [] }), `${quoi}, élément`, elementEcrit) : null;
     const ameliorationElementEcrite = auto || !lue.ameliorationElement || ['aucune', 'aucun'].includes(cle(lue.ameliorationElement)) ? null : lue.ameliorationElement;
-    const niveauElement = ameliorationElementEcrite === null ? null
-      : Number(lireNiveauDAmelioration(ameliorationElementEcrite) ?? /^\+?\s*(\d+)/.exec(ameliorationElementEcrite.trim())?.[1] ?? Number.NaN);
     const autres = f.armes.filter((x) => x.rang !== rang);
     let arme;
     if (nommee) {

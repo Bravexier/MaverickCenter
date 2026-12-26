@@ -121,7 +121,7 @@ export const CHAMP_VERSION = 'version';
  * bonus est la famille de la maîtrise au choix de la classe (décision R152, migration 0076) ; l'ancienne est notée, datée, avec les anciens dés
  * (décision R153 : maitrisesDAvant) ; la compétence du choix reste. `amelioration_elementaire_id` d'une arme (l'amélioration de l'élément posé sur une
  * arme du catalogue) : l'élément et son amélioration sont retirés et notés, datés, dans la fiche ; l'arme garde matériau, amélioration et durabilité
- * (décision R401 : armeDAvant).
+ * (migration 0081 ; décision R401 : armeDAvant).
  * `nm_livre` d'un sort (le NM d'un livre de sort, porté par la ligne du sort, décision R26) : le livre se note à part, indépendamment de la liste des
  * sorts (décision R169, migration 0082 : personnage_livre_sort, clé `livres_sorts`), un livre par sort à `nm_livre = 1`, rangé dans l'ordre de la
  * liste (livresDesSorts) ; le NM de chaque sort ne change pas. `bouclier_materiau_id` (le matériau unique du bouclier) : les matériaux sont la liste

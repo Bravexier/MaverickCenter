@@ -4512,7 +4512,7 @@ function rafraichir() {
 
 /**
  * Un mot-clé du glossaire dans un texte que la fiche dessine (typeDeDegatsAffiche) : en gras, sur la couleur de son mot-clé (classe de la palette), sa définition
- * en infobulle du site (`title`, que components/Infobulles.astro déplace) ; sans lien ni tabindex (le focus est celui de ce qui le porte). Le middleware
+ * en infobulle du site (`title`, que components/Infobulles.astro déplace) ; sans lien ni tabindex. Le middleware
  * (lib/mots-cles-balises.mjs#htmlDeLaBalise) poserait ici un gras sans bulle ; la bulle est voulue (réponse « ok reco » du propriétaire), d'où le `title`. Les balises `{{…}}` ne se rendent pas ici : le navigateur n'a pas le vocabulaire.
  */
 function motCleAffiche({ texte, classe, infobulle }) {
