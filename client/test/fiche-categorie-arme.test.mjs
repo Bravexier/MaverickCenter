@@ -26,7 +26,7 @@ function duScript(pastille, r) {
   const fonction = (nom) => script.match(new RegExp(`\\nfunction ${nom}\\([^)]*\\) \\{\\n[\\s\\S]*?\\n\\}\\n`))?.[0];
   const constante = (nom) => script.match(new RegExp(`\\nconst ${nom} = .*;\\n`))?.[0];
   const sources = { el: fonction('el'), teinteDe: constante('teinteDe'), secondRang: constante('secondRang'), pastilleDuBandeau: fonction('pastilleDuBandeau'),
-    TAG_DES_MAINS: constante('TAG_DES_MAINS'), [pastille]: fonction(pastille) };
+    motCleAffiche: fonction('motCleAffiche'), [pastille]: fonction(pastille) };
   for (const [nom, source] of Object.entries(sources)) assert.ok(source, `${nom} introuvable dans src/scripts/fiche.mjs`);
   const contexte = { document: fauxDocument(), Node: Element, trouver, regles: r };
   vm.runInNewContext(`${Object.values(sources).join('\n')}\nglobalThis.f = ${pastille};`, contexte);
@@ -77,18 +77,22 @@ test('une arme élémentaire a la sienne, au choix du porteur (R167)', () => {
 });
 
 /** Ce qui se voit d'un tag de mains : son texte et son infobulle ; null sans tag. */
-const tagVu = (p) => p && [p.firstElementChild.textContent, p.firstElementChild.title || null];
+const tagVu = (p) => p && [p.textContent, p.firstElementChild.firstElementChild?.title || null];
 
-test('les mains : un tag par valeur que la base accepte, dans les mots du propriétaire ; « Mixte » dit en infobulle ce qu’écrit la page Armes', () => {
-  const mains = duScript('pastilleDesMains', regles);
-  assert.deepEqual(MAINS.map((m) => tagVu(mains({ mains: m.valeur }))), [['1 main', null], ['2 mains', null], ['Mixte', 'Une ou deux mains']]);
-  assert.equal(tagVu(mains({ mains: 'une_ou_deux' }))[1].toLowerCase(), MAINS.find((m) => m.valeur === 'une_ou_deux').libelle);
+test('les mains : un tag par valeur que la base accepte, au libellé de la page Armes (R504) ; la définition de son mot-clé en infobulle, sans lien', () => {
+  const lien = { libelle: 'Nom d’essai', description: 'Définition d’essai.' };
+  const sans = duScript('pastilleDesMains', { ...regles, liens: {} });
+  const avec = duScript('pastilleDesMains', { ...regles, liens: { mains: Object.fromEntries(MAINS.map((m) => [m.valeur, lien])) } });
+  for (const m of MAINS) {
+    assert.deepEqual(tagVu(sans({ mains: m.valeur })), [m.affiche, null], 'sans mot-clé : le libellé nu');
+    assert.deepEqual(tagVu(avec({ mains: m.valeur })), [m.affiche, `${lien.libelle}\n${lien.description}`]);
+  }
   // l'arme portée donne bien la valeur de la base ; rien n'est déduit d'une arme dont les mains ne sont pas écrites
   const enBase = new Map(db.prepare('SELECT id, mains FROM arme').all().map((a) => [a.id, a.mains]));
-  for (const a of regles.armes) assert.deepEqual(tagVu(mains(armeDeLaLigne(regles, { arme_id: a.id }))), enBase.get(a.id) ? tagVu(mains({ mains: enBase.get(a.id) })) : null, a.id);
+  for (const a of regles.armes) assert.deepEqual(tagVu(sans(armeDeLaLigne(regles, { arme_id: a.id }))), enBase.get(a.id) ? tagVu(sans({ mains: enBase.get(a.id) })) : null, a.id);
 });
 
-test('les mains d’une arme élémentaire sont celles de la page Armes : « 2 mains » quand son tableau l’écrit (R401), sinon au choix du porteur (R167)', () => {
+test('les mains d’une arme élémentaire sont celles de la page Armes : « Deux mains » quand son tableau l’écrit (R401), sinon au choix du porteur (R167)', () => {
   const { regles: r, posees } = reglesAvecArmesElementaires('mains-arme', poserDesArmesElementaires);
   const mains = duScript('pastilleDesMains', r);
   const vues = new Set();

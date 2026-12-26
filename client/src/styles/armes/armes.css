@@ -166,7 +166,7 @@ html.js .arme--depart + .arme-suite:hover > * { background: var(--depart-fond-fo
    texteSurCouleur), jamais un style. Comme une ligne colorée du gabarit (styles/global/tableaux.css) et les tuiles de la fiche de personnage (demande
    du propriétaire, 2026-10-29 : « Je ne veux plus de ligne entièrement colorées de la couleur de la magie ») : le fond du thème teinté à 12 %, un filet
    de la couleur au-dessus de l'arme et sous ses effets, un liseré de la couleur pleine à gauche des deux lignes, le texte du thème (le texte adouci des
-   mains et des cases vides, mêlé au texte, reste lisible sur la teinte) ; la couleur pleine sur la pastille de sa magie (types de dégâts). Survolée : la
+   cases vides, mêlé au texte, reste lisible sur la teinte) ; la couleur pleine sur la pastille de sa magie (types de dégâts). Survolée : la
    teinte à 20 % ; choisie : la même, et le liseré des armes choisies (--arm) devant celui de la magie ; en mode modification, la teinte et le liseré
    de la magie restent (comme les armes de départ). */
 .arme--elementaire, .arme-suite--elementaire {
@@ -179,7 +179,7 @@ html.js .arme--depart + .arme-suite:hover > * { background: var(--depart-fond-fo
 .arme--elementaire > * { border-top: 1px solid var(--elem-filet); }
 .arme-suite--elementaire > * { border-bottom: 1px solid var(--elem-filet); }
 .arme--elementaire > .arme__nom, .arme-suite--elementaire > .arme-suite__marge { box-shadow: inset 4px 0 0 var(--couleur), inset 5px 0 0 var(--elem-bord); }
-.arme--elementaire :is(.arme__mains, .vide) { color: color-mix(in srgb, var(--text) 50%, var(--muted)); }
+.arme--elementaire .vide { color: color-mix(in srgb, var(--text) 50%, var(--muted)); }
 .arme--elementaire .arme-dgt--magie { background: var(--couleur); color: var(--couleur-texte); border-color: color-mix(in srgb, var(--text) 25%, var(--couleur)); font-weight: 600; }
 /* la magie y est un mot-clé du glossaire (migration 0125 : lib/valeurs-fermees-rendu.mjs) : sur le fond de la couleur pleine, il garde le texte de la pastille, pas sa propre teinte */
 .arme--elementaire .arme-dgt--magie .mot-cle[class*='couleur-'] { color: inherit; }
@@ -268,9 +268,9 @@ body:not(.ed-mode) #armes [id^="famille-"] .tableau__defile { container: famille
   :where(#armes [id^="famille-"]) tr:not(.arme-suite) { display: grid; }
   #armes [id^="famille-"] tr { padding-left: 5px; break-inside: avoid; }
   #armes [id^="famille-"] tr > * { position: static; min-width: 0; padding: 0.4rem 0.3rem; border: 0; box-shadow: none; overflow-wrap: anywhere; }
-  #armes [id^="famille-"] :is(thead th, .arme-dgt) { white-space: normal; }
+  #armes [id^="famille-"] :is(thead th, .arme-dgt, .arme-main) { white-space: normal; }
   #armes [id^="famille-"] :is(.arme__type, .arme__origine) { font-size: var(--fs-md); }
-  #armes [id^="famille-"] :is(.arme-comp, .arme-dgt) { padding-left: 0.35rem; padding-right: 0.35rem; }
+  #armes [id^="famille-"] :is(.arme-comp, .arme-dgt, .arme-main) { padding-left: 0.35rem; padding-right: 0.35rem; }
   #armes [id^="famille-"] .arme__types { padding-right: 0; }
   #armes [id^="famille-"] .arme-suite__marge { display: none; }
   #armes [id^="famille-"] .arme__effets { padding-top: 0; padding-bottom: 0.65rem; }
@@ -304,7 +304,8 @@ body:not(.ed-mode) #armes [id^="famille-"] .tableau__defile { container: famille
 .arme__choisir, .materiau__choisir, .amelioration__choisir { all: unset; cursor: pointer; font-weight: 700; line-height: 1.35; }
 .arme__choisir:hover, .amelioration__choisir:hover { text-decoration: underline dotted; }
 .arme__choisir:focus-visible, .materiau__choisir:focus-visible, .amelioration__choisir:focus-visible { outline: 2px solid var(--arm); outline-offset: 2px; border-radius: var(--radius-xs); }
-.arme__mains { display: block; font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
+.arme__mains { display: block; font-size: var(--fs-xs); font-weight: 400; line-height: 1.45; }
+.arme__mains .arme-main { margin: 0; }
 .arme__mains:empty { display: none; }
 
 /* Les armes élémentaires d'une arme de base (R401 ; demande du propriétaire, 2026-12-17) : repliées sous elle quand JavaScript est là (sans lui, elles se lisent

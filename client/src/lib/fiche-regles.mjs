@@ -13,7 +13,7 @@ import { COULEURS_ALIGNEMENTS } from './caracteristiques-postures.mjs';
 import { effetDePosture } from './posture-texte.mjs';
 import { armureNaturelleEcrite, effetsDuModeHyper } from './mode-hyper-texte.mjs';
 import { CLASS_GROUPS, classCategory } from './class-groups.mjs';
-import { COMPETENCES_D_ARME, competencesDArme, durabiliteDeLArme, porteeDeLArme } from './arme-champs.mjs';
+import { COMPETENCES_D_ARME, competencesDArme, durabiliteDeLArme, MAINS, porteeDeLArme } from './arme-champs.mjs';
 import { DURABILITE_MIN, MATERIAU_PAR_DEFAUT } from './arme-forge.mjs';
 import { BATON_A_REGLER, contenanceEcrite, effetsDeBaton, exemplairesDeCeintureEcrits, nomDeBaton, sacSansForceEcrit } from './ceinture-texte.mjs';
 import { bonusDeDegatsEcrit, DONS_SANS_DEGATS } from './degats-texte.mjs';
@@ -927,6 +927,8 @@ function reglesDeLaBase(db) {
     ordre_postures, mode_hyper, ambidextrie, resistance_paliers, etats, alignements, alignement_par_defaut, race_par_nature, neutre, invocations, ...equipement,
     // le mot-clé du glossaire de chaque type de dégâts et de chaque magie (lib/mots-cles-des-valeurs.mjs, migration 0125) : { degats, magies }, null sans mot-clé
     liens: liensDesValeursFermees(db),
+    // les libellés des mains d'une arme (R504), portés ici : le script de la page n'importe pas arme-champs.mjs
+    libelles_des_mains: Object.fromEntries(MAINS.map((m) => [m.valeur, m.affiche])),
   };
 }
 

@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import { chargerArmes } from '../src/lib/armes-db.mjs';
 import { chargerArmures } from '../src/lib/armures-db.mjs';
 import { chargerInvocations, chargerMonstres } from '../src/lib/bestiaire-db.mjs';
+import { RENDUS_DES_ARMES } from '../src/lib/armes-rendu.mjs';
 import { cheminBase, ouvrirBase } from '../src/lib/donnees.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
 import { chargerMagies } from '../src/lib/magies-db.mjs';
@@ -111,7 +112,8 @@ test('chaque module de lecture rend les liens de la base (une seule résolution)
   // la fiche lit ses règles sans balises (texte brut des définitions) : les mots-clés et les textes d'affichage sont les mêmes
   const fiche = chargerReglesDeFiche(db).liens;
   const identite = (l) => Object.fromEntries(Object.entries(l).map(([k, v]) => [k, v && { id: v.id, cle: v.cle, texte: v.texte, magie_id: v.magie_id }]));
-  assert.deepEqual({ degats: identite(fiche.degats), magies: identite(fiche.magies) }, { degats: identite(liens.degats), magies: identite(liens.magies) }, 'fiche');
+  assert.deepEqual({ degats: identite(fiche.degats), magies: identite(fiche.magies), mains: identite(fiche.mains) },
+    { degats: identite(liens.degats), magies: identite(liens.magies), mains: identite(liens.mains) }, 'fiche');
 });
 
 test('chaque valeur fermée des colonnes de type de dégâts de la base a un type_degats (donc un lien, ou null)', () => {
@@ -128,7 +130,7 @@ test('la résolution suit la base courante : mot-clé renommé ou recoloré, mag
   b.exec(`CREATE TABLE mot_cle (id INTEGER PRIMARY KEY, cle TEXT, libelle TEXT, description TEXT, couleur TEXT, url TEXT, icone TEXT);
     CREATE TABLE magie (id TEXT PRIMARY KEY, nom TEXT, ordre INTEGER);
     CREATE TABLE page (id TEXT PRIMARY KEY, titre TEXT);`);
-  assert.deepEqual(liensDesValeursFermees(b), { degats: {}, magies: {}, caracteristiques: {}, competences: {} }, 'sans la colonne ni la table');
+  assert.deepEqual(liensDesValeursFermees(b), { degats: {}, magies: {}, caracteristiques: {}, competences: {}, mains: { une: null, deux: null, une_ou_deux: null } }, 'sans la colonne ni la table');
   // le mot-clé d'une magie est celui de sa page (migration 0150)
   b.exec(`ALTER TABLE page ADD COLUMN mot_cle_id INTEGER;
     CREATE TABLE type_degats (id TEXT PRIMARY KEY, mot_cle_id INTEGER, magie_id TEXT);
@@ -218,7 +220,7 @@ test('caractéristiques et compétences : lien sans définition, lien retiré, b
     CREATE TABLE caracteristique (id TEXT PRIMARY KEY);
     CREATE TABLE competence (id TEXT PRIMARY KEY);
     INSERT INTO caracteristique VALUES ('c1'); INSERT INTO competence VALUES ('k1'), ('k2');`);
-  assert.deepEqual(liensDesValeursFermees(b), { degats: {}, magies: {}, caracteristiques: {}, competences: {} }, 'sans la colonne : objets vides');
+  assert.deepEqual(liensDesValeursFermees(b), { degats: {}, magies: {}, caracteristiques: {}, competences: {}, mains: { une: null, deux: null, une_ou_deux: null } }, 'sans la colonne : objets vides');
   b.exec(`ALTER TABLE caracteristique ADD COLUMN mot_cle_id INTEGER; ALTER TABLE competence ADD COLUMN mot_cle_id INTEGER;
     INSERT INTO mot_cle VALUES (5, 'force', 'Force', NULL, NULL, NULL, NULL), (6, 'arc', 'Arc', 'Définition.', 'rouge', NULL, NULL);
     UPDATE caracteristique SET mot_cle_id = 5; UPDATE competence SET mot_cle_id = 6 WHERE id = 'k1';`);
@@ -234,4 +236,21 @@ test('caractéristiques et compétences : lien sans définition, lien retiré, b
   b.exec('UPDATE competence SET mot_cle_id = 99 WHERE id = \'k2\'');
   assert.equal(liensDesValeursFermees(b).competences.k2, null, 'un mot-clé disparu : null');
   b.close();
+});
+
+test('les mains d’une arme (R504) : le mot-clé retrouvé par sa clé, sinon par une clé qu’il a quittée ; sans lui, le libellé nu ; sans valeur, rien', () => {
+  const b = new DatabaseSync(':memory:');
+  b.exec(`CREATE TABLE mot_cle (id INTEGER PRIMARY KEY, cle TEXT, libelle TEXT, description TEXT, couleur TEXT, url TEXT, icone TEXT);
+    CREATE TABLE mot_cle_ancienne_cle (mot_cle_id INTEGER, cle TEXT);
+    INSERT INTO mot_cle VALUES (1, 'une-main', 'Une main', 'Définition.', NULL, NULL, NULL), (2, 'renomme', 'Renommé', NULL, NULL, NULL, NULL);
+    INSERT INTO mot_cle_ancienne_cle VALUES (2, 'deux-mains');`);
+  const l = liensDesValeursFermees(b);
+  b.close();
+  assert.deepEqual([l.mains.une.cle, l.mains.deux.cle, l.mains.une_ou_deux], ['une-main', 'renomme', null]);
+  const vu = (valeur, liensVus) => RENDUS_DES_ARMES['arme-mains'](valeur, {}, { liens: liensVus });
+  assert.match(vu('une', l), /^<span class="arme-main">\{\{une-main\|[^}]+\}\}<\/span>$/);
+  assert.match(vu('deux', l), /\{\{renomme\|/);
+  for (const liensVus of [l, undefined]) assert.doesNotMatch(vu('une_ou_deux', liensVus), /\{\{/);
+  assert.match(vu('une_ou_deux', l), /^<span class="arme-main">[^<]+<\/span>$/);
+  for (const valeur of [null, undefined, '', 'inconnue']) assert.equal(vu(valeur, l), '');
 });

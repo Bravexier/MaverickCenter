@@ -315,7 +315,7 @@ test('matériaux : toute la ligne dans leur couleur, prix en RO, effets en morce
 test('l’effet secondaire des matériaux et des améliorations sur une ligne à part, sous la sienne (demande du propriétaire, 2026-11-05), le texte inchangé', options, () => {
   // « Pour gagner de la largeur, tu peux mettre l'effet secondaire des matériaux et amélioration sur une ligne à part comme c'est le cas pour les armes
   // elles même » (les balises du glossaire rendues comme le middleware : commeLaPage)
-  const contexte = contexteDesArmes(base);
+  const contexte = { ...contexteDesArmes(base), liens: armes.liens };
   const lecture = (table, cle, colonne) => echapper(attributEd(table, cle, colonne));
   for (const m of armes.materiaux) {
     const id = m.ligne.ressource_id;
@@ -502,7 +502,7 @@ test('R487 : dans le tableau d’une famille, la portée, la solidité et l’or
 // sélectionnant l'arme élémentaire en question ça affichera ou non la bonne colone du tableau "amélioration" et grisera le "matériau" »).
 
 test('R401 : chaque famille affichée liste ses armes élémentaires (celles dont l’arme de base est d’elle), chacune sous cette arme, dans l’ordre de la base, sur le fond de leur magie ; aucune pour ARME DE MONSTRES', options, () => {
-  const contexte = contexteDesArmes(base);
+  const contexte = { ...contexteDesArmes(base), liens: armes.liens };
   for (const f of famillesAffichees) {
     const debut = main.indexOf(`id="famille-${f.id}"`);
     const tableau = main.slice(debut, main.indexOf('</table>', debut));

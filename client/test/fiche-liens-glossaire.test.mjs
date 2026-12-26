@@ -84,9 +84,9 @@ test('la page (src/scripts/fiche.mjs, lue comme un texte) : motCleAffiche dessin
   const sans = motCleAffiche({ texte: 'Estoc', classe: null, infobulle: '' });
   assert.equal(sans.attrs.class, 'mot-cle');
   assert.equal(sans.title, '', 'pas de bulle sans définition');
-  // trois usages dans la page : sa définition, la pastille des magies du bandeau (demande du propriétaire, 2026-12-05 :
+  // quatre usages dans la page : sa définition, le tag des mains d'une arme portée (R504), la pastille des magies du bandeau (demande du propriétaire, 2026-12-05 :
   // « Les mots clés sur chaque magie ») et les noms du tableau des compétences (nomAffiche) ; les options du menu du type (commande) sont écrites sans lui
-  assert.equal(script.match(/motCleAffiche\(/g).length, 3, 'sa définition, le bandeau et les noms du tableau des compétences');
+  assert.equal(script.match(/motCleAffiche\(/g).length, 4, 'sa définition, le bandeau, les noms du tableau des compétences et les mains');
   assert.equal(script.match(/typeDeDegatsAffiche\(/g).length, 2, 'le bandeau et l\'infobulle de la tuile de sort (texte seul : jamais dessiné en lien)');
   assert.match(/function construireBandeau\(\) \{[\s\S]*?\n\}\n/.exec(script)?.[0] ?? '', /typeDeDegatsAffiche\(regles, m\.id, m\.nom\)[\s\S]*?motCleAffiche\(/, 'le bandeau : le mot-clé de chaque magie');
 });

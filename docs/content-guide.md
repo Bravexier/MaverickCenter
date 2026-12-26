@@ -807,6 +807,10 @@ ne sert qu'à la recherche et aux `[[liens]]`, et suit les tables à chaque modi
   (choix du propriétaire, complément de R321) ; le compte suit le filtre, et les sous-entrées se cachent quand aucune arme ne reste. Plus de « Tout déplier »
   ni de « Tout replier ». Sans JavaScript, les tableaux se suivent, chacun sous son titre (nom, dé, compte), et le menu n'est fait que de liens d'ancre. Le script des onglets (`components/Onglets.astro`) reste posé sur la page par
   `EquipementPage.astro`, sans groupe.
+- **Mains d'une arme** (`arme.mains`, décision R504) : sous le nom, un tag « Une main », « Deux mains » ou « Bâtarde » (une ou deux mains), relié comme
+  un type de dégâts au mot-clé de clé `une-main`, `deux-mains` ou `batarde` (ou d'une clé qu'il a quittée) ; sans mot-clé, le libellé nu ; sans valeur, rien.
+  Mêmes libellés dans le panneau de l'arme, le mode modification et les notes de version (`lib/arme-champs.mjs#MAINS`). La mention de la cellule Nom
+  (« une ou deux mains ») reste celle de l'onglet.
 - **Un tableau par famille** (bandeau de l'onglet du classeur : Épées, Dagues…), celui que montre son entrée du menu, qui ne se replie plus ; sans les armes de monstres
   (décision R45), aéré (« l'affichage est trop serré »). Colonnes : Nom (la description en infobulle), Compétence, Type, Dégâts, Type de dégâts, Portée, Solidité, Origine ; les **effets
   supplémentaires** sur une seconde ligne, sous l'arme (« à l'instar des sorts choisis de la fiche de personnage » : `tr.arme-suite`, cachée quand l'arme
@@ -871,7 +875,7 @@ ne sert qu'à la recherche et aux `[[liens]]`, et suit les tables à chaque modi
   depuis le 2026-10-29 (« Je ne veux plus de ligne entièrement colorées de la couleur de la magie »), comme la ligne colorée du gabarit, le fond du
   thème teinté à 12 % de la magie (20 % survolée ou choisie), un filet de sa couleur au-dessus de l'arme et sous ses effets, un liseré de la couleur
   pleine à gauche des deux lignes (celui des armes choisies devant lui quand elle est choisie), le texte du thème, et la pastille de sa magie dans les
-  types de dégâts dans la couleur pleine (`styles/armes/armes.css`) : `lib/armes-rendu.mjs#htmlDeLigneDArmeElementaire`. Colonnes : son nom (« Pugilat de grenat ») et ses mains (« deux mains » quand le tableau l'écrit, sinon « une ou deux mains » : « l'arme s'adapte au porteur »), sa compétence au choix du porteur
+  types de dégâts dans la couleur pleine (`styles/armes/armes.css`) : `lib/armes-rendu.mjs#htmlDeLigneDArmeElementaire`. Colonnes : son nom (« Pugilat de grenat ») et ses mains (« Deux mains » quand le tableau l'écrit, sinon « Bâtarde » : « l'arme s'adapte au porteur »), sa compétence au choix du porteur
   (celles du type de son arme de base), son type (**l'arme de base**, en infobulle « Arme de base »), **le dé de l'arme de base** (Pugilat selon la Force) et **la portée** (celle du tableau si elle y est écrite, sinon celle de l'arme de base) **+ le bonus du tableau** (`bonus_degats`, « +13 dégâts »), ses **types de dégâts** (réponse du propriétaire, « Les deux » : « Estoc + Feu pour un arc de feu par exemple » : les
   types physiques que le tableau écrit, `types_degats`, tous, sans choix du porteur, en pastilles de la famille `degats` (`couleur-degats-<type>`), puis « + » et le type de sa magie, son nom, `arme-dgt--magie` ;
   `htmlDesTypesDeDegatsElementaires`), pas d'origine (« — »), solidité **4**

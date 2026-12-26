@@ -24,12 +24,18 @@ import { normalize } from './text.mjs';
 export const TYPES_DE_DEGATS = ['taille', 'estoc', 'frappe'];
 export const LIBELLES_DES_DEGATS = { taille: 'Taille', estoc: 'Estoc', frappe: 'Frappe' };
 
-/** Mains d'une arme (arme.mains) : la mention entre parenthèses de la cellule Nom. */
+/**
+ * Mains d'une arme (arme.mains) : `libelle`, la mention entre parenthèses de la cellule Nom ; `affiche`, le libellé que le site montre (décision R504) ;
+ * `cle`, celle du mot-clé du glossaire auquel il est relié (lib/mots-cles-des-valeurs.mjs).
+ */
 export const MAINS = [
-  { valeur: 'une', libelle: 'une main' },
-  { valeur: 'deux', libelle: 'deux mains' },
-  { valeur: 'une_ou_deux', libelle: 'une ou deux mains' },
+  { valeur: 'une', libelle: 'une main', affiche: 'Une main', cle: 'une-main' },
+  { valeur: 'deux', libelle: 'deux mains', affiche: 'Deux mains', cle: 'deux-mains' },
+  { valeur: 'une_ou_deux', libelle: 'une ou deux mains', affiche: 'Bâtarde', cle: 'batarde' },
 ];
+
+/** Les libellés affichés, comme les choix d'un champ (mode modification, notes de version). */
+export const CHOIX_DES_MAINS = MAINS.map(({ valeur, affiche }) => ({ valeur, libelle: affiche }));
 
 /**
  * Compétence d'une arme (demande du propriétaire, décision R48, corrigée le 2026-10-13 : « Il y a bien une catégorie "Arc" […] Renomme également

@@ -956,9 +956,9 @@ test('les feuilles des matériaux, des armes, des armures et des boucliers lisen
   const surLeTexteDeLaClasse = [...armes.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .filter(([, sel, corps]) => /--elementaire/.test(sel) && !/arme-dgt--magie/.test(sel) && corps.includes(`color: var(${texte})`)).map(([, sel]) => sel.trim());
   assert.deepEqual(surLeTexteDeLaClasse, [], 'aucune case d’une arme élémentaire dans le texte de la classe (seule la pastille de sa magie)');
-  // le texte adouci d'une arme élémentaire (mains, cases vides) : une part du texte du thème mêlé au texte adouci, lisible (4,5:1) sur la teinte de
+  // le texte adouci d'une arme élémentaire (cases vides) : une part du texte du thème mêlé au texte adouci, lisible (4,5:1) sur la teinte de
   // chaque magie, au repos et survolée ou choisie, dans les deux thèmes
-  const [, partDouce] = regleDe(armes, '.arme--elementaire :is(.arme__mains, .vide)').match(/color: color-mix\(in srgb, var\(--text\) (\d+)%, var\(--muted\)\);/) ?? [];
+  const [, partDouce] = regleDe(armes, '.arme--elementaire .vide').match(/color: color-mix\(in srgb, var\(--text\) (\d+)%, var\(--muted\)\);/) ?? [];
   assert.ok(partDouce, 'le texte adouci des armes élémentaires');
   const [, forte] = regleDe(armes, '.arme--elementaire, .arme-suite--elementaire').match(/--elem-teinte-forte: color-mix\(in srgb, var\(--couleur\) (\d+)%, var\(--surface\)\);/) ?? [];
   assert.ok(forte, 'la teinte d’une arme survolée ou choisie');

@@ -17,7 +17,7 @@ import { htmlAvecMonnaies, htmlDeMontant } from './monnaies.mjs';
 import { icone } from './icones.mjs';
 import { classeDeDegats, classeDeMagie, classesDeDeuxCaracteristiques } from './palette-css.mjs';
 import { cleDeMagieConnue } from './sort-format.mjs';
-import { htmlDeLaMagie, htmlDuTypeDeDegats } from './valeurs-fermees-rendu.mjs';
+import { htmlDeLaMagie, htmlDeLaValeur, htmlDuTypeDeDegats } from './valeurs-fermees-rendu.mjs';
 
 const ENTITES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const e = (texte) => String(texte ?? '').replace(/[&<>"']/g, (c) => ENTITES[c]);
@@ -118,9 +118,10 @@ export const enMorceaux = (html) => html.replace(/\{\{.*?\}\}|\//g, (m) => (m ==
 
 /** Rendus nommés (attribut `data-ed-rendu`), fusionnés dans lib/edition-rendu.mjs#RENDUS : (valeur de la colonne, ligne, contexte) → HTML. */
 export const RENDUS_DES_ARMES = {
-  'arme-mains': (valeur) => {
+  // le tag des mains, relié à son mot-clé comme un type de dégâts (décision R504) ; rien sans valeur
+  'arme-mains': (valeur, _ligne, ctx = {}) => {
     const m = MAINS.find((x) => x.valeur === valeur);
-    return m ? e(m.libelle) : '';
+    return m ? `<span class="arme-main">${htmlDeLaValeur(ctx.liens?.mains?.[valeur] ?? null, m.affiche)}</span>` : '';
   },
   'arme-competence': (valeur, _ligne, ctx = {}) => htmlDeCompetence(valeur, ctx),
   'arme-type': (valeur, _ligne, ctx = {}) => enMorceaux(e(typeDe(valeur, ctx)?.libelle ?? valeur ?? '')),
@@ -348,7 +349,7 @@ export function htmlDeLigneDArmeElementaire(ae, { solidite, liste = false }, ctx
     + `<span class="arme__libelle"><button type="button" class="arme__choisir" aria-pressed="false" title="${e(`Arme élémentaire : ${ae.magie}`)}">${e(ae.nom)}</button></span>`
     // « l'arme s'adapte au porteur » (R167) : une ou deux mains, écrites comme une arme du catalogue `mains = 'une_ou_deux'`, à la même place (choix du
     // leader-technique), sans `data-ed`
-    + `<span class="arme__mains">${RENDUS_DES_ARMES['arme-mains'](mainsDUneArmeElementaire(ae))}</span>`
+    + `<span class="arme__mains">${RENDUS_DES_ARMES['arme-mains'](mainsDUneArmeElementaire(ae), ae, ctx)}</span>`
     + `<span class="arme__note">${remarque}</span>`
     + '</th>'
     + (liste ? armeDeBase + competence : competence + armeDeBase)

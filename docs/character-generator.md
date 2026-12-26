@@ -294,9 +294,10 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
 - **Catégorie et mains d'une arme portée** (demandes du propriétaire, 2026-12-26 : « mettre le tag de la catégorie de l'arme dans la fiche de personnage »,
   « rajouter le fait que ça soit une arme a une ou deux mains, ou mixte ») : sous l'arme choisie, la pastille de sa compétence, celle de la page Armes (décision
   R48 : Lourde, Légère, Arc ou Arbalète, dans la couleur de leur caractéristique, en dégradé pour deux), la compétence et sa caractéristique en infobulle ; puis
-  ses mains, au contour seul : « 1 main », « 2 mains » ou « Mixte » (décision R501 : `arme.mains` ; « Une ou deux mains » en infobulle), rien quand elles ne
-  sont pas écrites. Une arme élémentaire montre les compétences au choix du porteur (R167), et « 2 mains » quand son tableau l'écrit (R401), « Mixte » sinon
-  (R167). Données : `regles.armes[].competences`, `regles.armes[].mains` et `regles.competences[].libelle_arme` ; rendu : `pastilleDeLArme` et
+  ses mains, au contour seul : « Une main », « Deux mains » ou « Bâtarde » (décision R504 : `arme.mains` ; la définition de son mot-clé en infobulle, sans
+  lien), rien quand elles ne sont pas écrites. Une arme élémentaire montre les compétences au choix du porteur (R167), et « Deux mains » quand son tableau
+  l'écrit (R401), « Bâtarde » sinon (R167). Données : `regles.armes[].competences`, `regles.armes[].mains`, `regles.competences[].libelle_arme`,
+  `regles.libelles_des_mains` et `regles.liens.mains` ; rendu : `pastilleDeLArme` et
   `pastilleDesMains` (`scripts/fiche.mjs`).
 - **Attaque à deux armes** (décision R46, `attaqueADeuxArmes`) : avec deux armes de mêlée, une **étoile** à côté des dégâts de chaque arme donne son malus en
   infobulle (« −10 % si ambidextre ») : −20 % main directrice (l'arme 1), −40 % main secondaire, moitié pour la main qui tient une dague, moitié pour un
