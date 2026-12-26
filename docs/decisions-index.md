@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 485 décisions, de R1 à R489, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 486 décisions, de R1 à R490, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -491,3 +491,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R487 | Page Armes : les tableaux des familles montrent toutes… |
 | R488 | Page Armes : le tableau Améliorations montre toutes se… |
 | R489 | Pages de race : « Entre ses peuples » montre tous les… |
+| R490 | Page Armes : le tableau Matériaux montre toutes ses co… |
