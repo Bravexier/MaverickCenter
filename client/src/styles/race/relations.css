@@ -31,6 +31,28 @@
 .regards__matrice td { box-shadow: inset 4px 0 0 var(--regard-couleur, transparent); }
 .regards__matrice thead th { white-space: nowrap; }
 .regards__soi { color: var(--muted); text-align: center !important; }
+/* Ce tableau croisé montre tous les regards à toute largeur (R489). Dans un cadre un peu étroit, les noms de ses colonnes passent à la ligne. Là où il ne tient
+   plus, une fiche par peuple qui voit (« X voit… ») et une tuile par peuple vu, à son nom (`data-label`) : ni la case d'un peuple sur lui-même ni la légende des
+   lignes et des colonnes n'y ont de sens. `--place` : la largeur qu'il lui faut, noms repliés, selon son nombre de peuples (de deux à cinq ; au-delà, toujours
+   des fiches). Les `em` d'une requête de conteneur se lisent à la taille de police du cadre, qui ne sert qu'à cela : ses textes ont la leur, en rem. En mode
+   modification, son cadre n'est pas un conteneur : il défile comme avant. */
+.regards__interne { --place: 17rem; }
+.regards__interne:has(thead th:nth-child(4)) { --place: 27rem; }
+.regards__interne:has(thead th:nth-child(5)) { --place: 33rem; }
+.regards__interne:has(thead th:nth-child(6)) { --place: 44rem; }
+.regards__interne:has(thead th:nth-child(7)) { --place: 60rem; }
+body:not(.ed-mode) .regards__interne .tableau--defile { container: regards / inline-size; font-size: calc(var(--place) / 40); }
+@container regards (width < 57rem) { .regards__matrice thead th { white-space: normal; } }
+@container regards (width < 40em) {
+  .regards__matrice, .regards__matrice tbody { display: block; }
+  .regards__matrice > :is(caption, thead), .regards__matrice .regards__soi { display: none; }
+  .regards__matrice tbody > tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.9rem, 1fr)); gap: 0.3rem 0.4rem; padding: 0.45rem 0.6rem 0.6rem; break-inside: avoid; }
+  .regards__matrice tbody > tr + tr { border-top: 1px solid var(--border); }
+  .regards__matrice tbody > tr > * { min-width: 0; padding: 0.1rem 0.4rem 0.15rem 0.7rem; border: 0; overflow-wrap: anywhere; }
+  .regards__matrice tbody > tr > th { grid-column: 1 / -1; padding: 0; font-size: var(--fs-xl); }
+  .regards__matrice tbody > tr > th::after { content: ' voit…'; font-weight: normal; color: var(--muted); }
+  .regards__matrice td[data-label]::before { content: attr(data-label); display: block; font-size: var(--fs-xs); color: color-mix(in srgb, var(--text) 50%, var(--muted)); }
+}
 @media (max-width: 44rem) {
   .regard { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
   .regards__blocs--plusieurs { grid-template-columns: minmax(0, 1fr); }

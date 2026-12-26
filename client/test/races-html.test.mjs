@@ -11,7 +11,7 @@ import { classeDeMagie, cssDeLaPalette, cssDesFamilles } from '../src/lib/palett
 import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { donneesDesPages } from '../src/lib/pages-db.mjs';
-import { htmlDeLIcone } from '../src/lib/mots-cles-balises.mjs';
+import { decoderHtml, htmlDeLIcone } from '../src/lib/mots-cles-balises.mjs';
 import { menuLateral, sousEntreesDeLaListe } from './aide-menu-html.mjs';
 import { RACE_COLORS } from '../src/lib/race-kinds.mjs';
 import { racesParNature } from '../src/lib/races-db.mjs';
@@ -104,6 +104,13 @@ test('relations : Elfe noir en deux blocs (Charbon, Salé), la matrice entre ses
   assert.match(html, /class="race-table regards__matrice table-donnees"/);
   assert.match(page('farfadet'), /n’a pas de peuple dans l’onglet « Relation entre les races »/);
   for (const { slug, html: h } of pages) {
+    // sur un écran étroit, une fiche par peuple : chaque case de la matrice y porte le nom du peuple vu, celui de sa colonne (R489)
+    const matrice = /<table class="race-table regards__matrice[\s\S]*?<\/table>/.exec(h)?.[0];
+    if (matrice) {
+      const vus = [...matrice.matchAll(/<th scope="col">([^<]+)</g)].map((m) => decoderHtml(m[1]));
+      const lignes = matrice.split('<th scope="row">').slice(1).map((l) => [...l.matchAll(/<td(?: class="([^"]*)")?(?: data-label="([^"]*)")?/g)].map((m) => (m[1] === 'regards__soi' ? null : decoderHtml(m[2] ?? ''))));
+      assert.deepEqual(lignes, vus.map((_, i) => vus.map((nom, j) => (i === j ? null : nom))), slug);
+    }
     const niveaux = [...h.matchAll(/class="regard__niveau">([^<]+)</g)].map((m) => m[1]);
     for (const nv of niveaux) assert.ok(['Alliée', 'Appréciée', 'Acceptée', 'Neutre', 'Évitée', 'Haine', 'Ennemie'].includes(nv), `${slug} : ${nv}`);
   }

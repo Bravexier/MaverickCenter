@@ -6,6 +6,8 @@ import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { chargerRaces } from '../src/lib/races-db.mjs';
 import { nomCourtDePeuple, relationsDeRace, tonalite } from '../src/lib/race-relations.mjs';
+import { races } from '../src/scripts/edition/races.mjs';
+import { el, fauxDocument } from './aide-faux-dom.mjs';
 
 const ECHELLE = [
   { id: 'meme-peuple', libelle: 'Même peuple', ordre: 1 },
@@ -173,4 +175,20 @@ test('toute relation est citée une fois par bloc : un bloc cite exactement les 
   const peuplesImport = historique.lignesDImport('peuple');
   const casesImport = new Set(historique.lignesDImport('relation_peuple').map((c) => `${c.ligne_peuple_id}|${c.colonne_peuple_id}`));
   for (const a of peuplesImport) for (const b of peuplesImport) assert.ok(casesImport.has(`${a.id}|${b.id}`), `${a.id} → ${b.id}`);
+});
+
+test('R489 : redessiné par l’éditeur, le tableau croisé garde sur chaque case le nom du peuple vu, comme la page construite ; en modification, un choix par case', async () => {
+  const { peuples, regards, echelle } = donnees(tout('neutre', { 'a1>a2': 'ennemie' }));
+  const section = el('section', { 'data-ed-relations': 'races/a' });
+  globalThis.document = fauxDocument(section);
+  globalThis.document.body.append(section);
+  // l'éditeur ne reçoit pas le regard de A2 sur A1 : sa case est vide, mais nommée
+  const ed = { base: '/', listes: { magies: [] }, appel: async () => ({
+    magiesInnees: { ids: [], source: 'matrice' }, bornes: [], races: [], relations: { peuples, echelle, regards: regards.filter((r) => !(r.peupleId === 'a2' && r.vuPeupleId === 'a1')) },
+  }) };
+  const cases = () => [.../<tbody>([\s\S]*?)<\/tbody>/.exec(section.innerHTML)[1].matchAll(/<td([^>]*)>([\s\S]*?)<\/td>/g)].map(([, attributs, contenu]) => [/data-label="([^"]*)"/.exec(attributs)?.[1], contenu.replace(/<[^>]+>/g, '')]);
+  await races.surcouche(ed, [{ table: 'relation_peuple', cle: {} }]);
+  assert.deepEqual(cases(), [[undefined, '—'], ['Aa Deux', 'Ennemie'], ['Aa Un', ''], [undefined, '—']]);
+  await races.debut(ed);
+  assert.equal(/<tbody>([\s\S]*?)<\/tbody>/.exec(section.innerHTML)[1].match(/<select /g).length, 2, 'un choix par case, sauf celle d’un peuple sur lui-même');
 });

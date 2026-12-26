@@ -6,7 +6,8 @@ import { nomCourtDePeuple, tonalite, type relationsDeRace } from '../../lib/race
 // Relations d'une race avec les autres peuples (matrice « Relation entre les races », sens R12 : la case (ligne A, colonne B) dit comment A voit B),
 // rangées par niveau, du plus amical au plus hostile. Deux lectures : le regard des peuples de la race sur les autres, et celui des autres sur eux.
 // Regroupements (lib/race-relations.mjs) : un bloc par groupe de peuples de la race au regard identique ; dans un niveau, une race dont tous les
-// peuples y sont est citée une fois, sinon chacun de ses peuples l'est à son propre niveau. Les relations entre peuples de la race : une matrice.
+// peuples y sont est citée une fois, sinon chacun de ses peuples l'est à son propre niveau. Les relations entre peuples de la race : une matrice ; chaque case
+// porte le nom du peuple vu (`data-label`), que lit la fiche d'un écran étroit (R489, styles/race/relations.css).
 interface Props {
   race: RaceDb;
   races: Races;
@@ -97,9 +98,9 @@ const lectures = [
                       return a.id === b.id ? (
                         <td class="regards__soi" aria-label="lui-même">—</td>
                       ) : e ? (
-                        <td class={`regard--${tonalite(e, neutre)} regard--${e.id}`}><span class="regard__niveau">{e.libelle}</span></td>
+                        <td class={`regard--${tonalite(e, neutre)} regard--${e.id}`} data-label={b.nom}><span class="regard__niveau">{e.libelle}</span></td>
                       ) : (
-                        <td></td>
+                        <td data-label={b.nom}></td>
                       );
                     })}
                   </tr>
