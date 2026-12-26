@@ -152,18 +152,20 @@ if (racine) {
    * Les prix calculés de la page, refaits d'après les prix des matériaux et la fabrication tels qu'affichés (au chargement, ceux du build sont les
    * mêmes) : le prix de `unites` unités de chaque matériau des deux tableaux de choix (« Prix ×6 », pour une armure) et celui de chaque armure de la
    * grille dans la liste (décisions R93, R207 (1)) ; sur la page Boucliers, celui de chaque bouclier de la liste (prixDesBoucliers).
+   * En mode modification, la fabrication et le prix d'une forme sont des saisies, sans leur rendu (`.pcout`, `.pprix`) : les prix qui s'en déduisent
+   * restent tels qu'affichés, jamais « — ».
    */
   function prixDeLaListe() {
     for (const tr of racine.querySelectorAll('[data-choix="m1"] tr.pmat, [data-choix="m2"] tr.pmat')) {
       const p = lireMateriau(tr)?.prix_ro ?? null;
       ecrirePrix(tr.querySelector('[data-prix-armure]'), p === null ? null : Math.round(unites * p * 100) / 100);
     }
-    const fabrication = fabricationDeLArmure();
+    const fabrication = racine.querySelector('[data-armures-fabrication] .pcout');
     for (const tr of racine.querySelectorAll('tr.armure[data-m1]')) {
       const cellule = tr.querySelector('.armure__prix[data-prix-calcule]');
-      if (!cellule) continue;
+      if (!cellule || !fabrication) continue;
       const prix = [tr.dataset.m1, tr.dataset.m2].map((cle) => lireMateriau(ligneDeMateriau('m1', cle))?.prix_ro ?? null);
-      ecrirePrix(cellule, prixDeLArmure(fabrication, prix, unites).achetes);
+      ecrirePrix(cellule, prixDeLArmure(nombreOuNul(fabrication.dataset.ro), prix, unites).achetes);
     }
     prixDesBoucliers();
   }
@@ -177,9 +179,9 @@ if (racine) {
     for (const tr of racine.querySelectorAll('tr.bouclier[data-forme][data-matiere]')) {
       const forme = racine.querySelector(`tr.forme[data-forme="${CSS.escape(tr.dataset.forme)}"]`);
       const matiere = racine.querySelector(`[data-choix="matiere"] tr.pmat[data-materiau="${CSS.escape(tr.dataset.matiere)}"]`);
-      if (!forme || !matiere) continue;
-      const prixForme = nombreOuNul(forme.querySelector('.forme__prix .pprix')?.dataset.ro);
-      ecrirePrix(tr.querySelector('.bouclier__prix'), prixDuBouclier(nombreOuNul(forme.dataset.classe), lireMateriau(matiere)?.prix_ro ?? null, prixForme));
+      const prixForme = forme?.querySelector('.forme__prix .pprix');
+      if (!prixForme || !matiere) continue;
+      ecrirePrix(tr.querySelector('.bouclier__prix'), prixDuBouclier(nombreOuNul(forme.dataset.classe), lireMateriau(matiere)?.prix_ro ?? null, nombreOuNul(prixForme.dataset.ro)));
     }
   }
 
