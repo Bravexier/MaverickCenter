@@ -857,7 +857,8 @@ ne sert qu'à la recherche et aux `[[liens]]`, et suit les tables à chaque modi
   la page copiée « Pièces élémentaires » garde son « [Métier à définir] ». Adresse :
   `?arme=arme-elementaire-<type>-<magie>&amelioration=N` (l'ancre de sa ligne) ; un `?materiau=` posé avec elle est ignoré et n'est pas réécrit. Sans
   JavaScript et en mode modification, les deux colonnes de coût se voient ; en mode modification, ses lignes sont en lecture (leur source est la page
-  « Pièces élémentaires ») : ni champ, ni Supprimer, et une arme créée prend place avant elles.
+  « Pièces élémentaires ») : ni champ, ni Supprimer ; une arme créée prend place à la fin du tableau de sa famille, après les armes élémentaires de la
+  dernière arme.
 - **Tableau « Armes élémentaires »** (décision R485, qui complète R401 (7) ; demande du propriétaire, 2026-12-25 : « Dans la pages des armes j'aimerai
   avoir un onglet de plus qui permet de lister toutes les armes élémentaires, triés par magie. On rajouterai après "Bombes" l'option Armes élémentaires.
   Dedans un tableau avec toutes les armes élémentaires, et au sommet, les filtres, magies par magies cliquables. » ; puis « Ajouter, garder les
@@ -901,7 +902,7 @@ ne sert qu'à la recherche et aux `[[liens]]`, et suit les tables à chaque modi
   le seul tableau affiché, la mise en page, filtre, seconde ligne des effets, panneau, règles mises en forme, champs d'une famille, modèles d'une famille créée, armes élémentaires et colonnes de coût) ; armes élémentaires (R167) :
   `armes-elementaires-db.test.mjs` (les données), `armes-elementaires-rendu.test.mjs` (leurs lignes), `arme-forge.test.mjs` (Arc de Sang +5 = D8+18,
   solidité 5, 6 communes + 3 raffinées de Grenat ; +10 : le total B80:F80), `armes-script.test.mjs` (colonne des gemmes, matériau grisé, adresse),
-  `armes-edition.test.mjs` (en lecture, arme créée avant elles).
+  `armes-edition.test.mjs` (en lecture, arme créée à la fin du tableau).
 
 
 ## Armures et boucliers (pages `/ressources/armures/` et `/ressources/bouclier/`) : deux matériaux pour une armure, une forme et ses matériaux pour un bouclier

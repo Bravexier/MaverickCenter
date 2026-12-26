@@ -68,7 +68,7 @@ import type { PanneauRendu } from '../equipement/PanneauDeRegles.astro';
 // suite de ses armes (TableauArmes.astro), aucune pour une famille créée sur le site de dev (R167) ; en choisir une montre la colonne « Coût
 // élémentaire » des améliorations (les gemmes de sa magie) au lieu du coût matériel et grise les matériaux (src/scripts/armes.mjs : classe
 // `armes--elementaire` posée sur `.armes`) ; sans JavaScript et en mode modification, les deux colonnes de coût se voient. En mode modification, elles
-// restent en lecture (leur source est l'onglet « Pièces élémentaires » du classeur) : ni champ ni Supprimer, une arme créée s'insère avant elles.
+// restent en lecture (leur source est l'onglet « Pièces élémentaires » du classeur) : ni champ ni Supprimer ; une arme créée s'ajoute à la fin du tableau.
 type Armes = ReturnType<typeof chargerArmes>;
 interface Props {
   armes: Armes;
