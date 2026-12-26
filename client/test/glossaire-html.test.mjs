@@ -42,7 +42,7 @@ test('R234 : le Glossaire — au menu du profil ; le tableau de tous les mots-cl
   const vocabulaire = chargerVocabulaire(db);
   const categories = categoriesDesMotsCles(db);
   // le gabarit commun des tableaux (skill ui-tableaux) : le cadre, la zone qui défile, la table et ses en-têtes
-  assert.match(html, /<div class="tableau glossaire-tableau">\s*<div class="tableau__defile">\s*<table class="table-donnees glossaire-table"[^>]* id="liste-mots-cles"/);
+  assert.match(html, /<div class="tableau glossaire-tableau">\s*<div class="tableau__defile">\s*<table class="table-donnees glossaire-table table-donnees--rangs"[^>]* id="liste-mots-cles"/);
   assert.match(html, /<thead><tr><th scope="col">Icône<\/th><th scope="col">Mot-clé<\/th><th scope="col">Type<\/th><th scope="col">Lien<\/th><th scope="col">Pages<\/th><\/tr><\/thead>/);
   // le filtre par type (R234 (4), R309) : tous, « Sans catégorie » seulement s'il y a un mot-clé à classer (R234 (7)), puis chaque catégorie, dans l'ordre de leur id
   const choix = html.slice(html.indexOf('<select id="filtre-categorie"'), html.indexOf('</select>', html.indexOf('<select id="filtre-categorie"')));
@@ -56,7 +56,8 @@ test('R234 : le Glossaire — au menu du profil ; le tableau de tous les mots-cl
   // R309 §9 : seules les 50 premières lignes sont visibles ; les autres portent `hidden`, qu'un <noscript> annule (sans JavaScript, tout s'affiche) ; la navigation
   // est créée par le script : sans lui, elle n'existe pas
   assert.deepEqual(lignes.map((l) => Boolean(l[1])), lignes.map((_, i) => i >= 50), 'la première page seule est visible');
-  assert.match(html, /<noscript><style>html \.glossaire-table > tbody\[hidden\] \{ display: table-row-group; \}<\/style><\/noscript>/);
+  // … sur plusieurs rangs aussi, là où ses colonnes ne tiennent pas (décision R497)
+  assert.match(html, /<noscript><style>html \.glossaire-table > tbody\[hidden\] \{ display: table-row-group; \}\s*html \.glossaire-tableau \{ --place: [\d.]+rem; \}\s*@container rangs [^{]+\{ html \.glossaire-table > tbody\[hidden\] \{ display: block; \} \}<\/style><\/noscript>/);
   assert.doesNotMatch(html, /<nav[^>]*glossaire-pages|aria-label="Pages du glossaire"/, 'aucune navigation sans JavaScript');
   const parId = new Map(lignes.map((l) => [Number(l[2]), l[0]])); // la ligne entière, son <tbody> ouvrant compris
   const mentions = mentionsDesMotsCles(db, vocabulaire.map((m) => m.id));

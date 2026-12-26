@@ -128,15 +128,17 @@ body:not(.ed-mode) .tableau-ecrit [data-adresse] { overflow-wrap: anywhere; }
    du cadre ne sert qu'à cela, ses textes ont la leur, en rem), et `--rangs`, les colonnes de la grille où les cases d'une ligne se suivent dans leur ordre, l'en-tête
    compris ; elle ne place que celles qui en couvrent plusieurs. Un contenu plus long que celui du jour : public/js/tableaux-rangs.js relève `--place`. Une valeur
    loin de son en-tête porte le nom de sa colonne (`data-label`). La ligne, et non plus ses cases, porte le fond, le filet et le liseré. Sous une largeur, une page
-   change `--rangs` sur la table : la requête ne voit pas ce qui entoure le cadre. En mode modification, le cadre n'est pas un conteneur : le tableau défile comme
-   avant. */
-body:not(.ed-mode) :is(.tableau__defile, .tableau--defile):has(> .table-donnees--rangs) { container: rangs / inline-size; font-size: calc(var(--place) / 40); }
+   change `--rangs` sur la table : la requête ne voit pas ce qui entoure le cadre. Un titre marqué `data-nomme` se cache sur plusieurs rangs, où les valeurs de sa
+   colonne portent toutes son nom. Un cadre à la largeur de son tableau (guide) ne peut pas être le conteneur : son enveloppe l'est (`.tableau-enveloppe`). En mode
+   modification, ni le cadre ni l'enveloppe ne sont un conteneur : le tableau défile comme avant. */
+body:not(.ed-mode) :is(.tableau-enveloppe, :is(.tableau__defile, .tableau--defile):not(.tableau-enveloppe *):has(> .table-donnees--rangs)) { container: rangs / inline-size; font-size: calc(var(--place) / 40); }
 @container rangs (width < 40em) {
   :where(.table-donnees--rangs, .table-donnees--rangs > *) { display: block; }
   :where(.table-donnees--rangs) > * > :where(tr:not([hidden])) { display: grid; grid-template-columns: var(--rangs); align-items: start; break-inside: avoid; }
   .table-donnees--rangs.table-donnees--rangs > * > tr > * { width: auto; min-width: 0 !important; padding: 0.3rem 0.5rem; border: 0 !important; background: none !important; box-shadow: none !important; white-space: normal; overflow-wrap: anywhere; }
   .table-donnees--rangs > thead > tr { background: var(--fond-creux); border-bottom: 1px solid var(--filet-fort); }
   .table-donnees--rangs > thead > tr > th { align-self: end; }
+  .table-donnees--rangs > thead > tr > th[data-nomme] { display: none; }
   .table-donnees--rangs > tbody > tr + tr, .table-donnees--rangs > tbody + tbody > tr:first-child { border-top: 1px solid var(--border); }
   .table-donnees--rangs > tbody > tr > td[colspan] { grid-column: 1 / -1; }
   .table-donnees--rangs td[data-label]::before { content: attr(data-label); display: block; font-size: var(--fs-xs); font-weight: 400; color: color-mix(in srgb, var(--text) 50%, var(--muted)); }

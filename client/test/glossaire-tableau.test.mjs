@@ -218,7 +218,7 @@ test('R234 (1) : la couleur du mot-clé en liseré, comme les armes — ses deux
   assert.match(css, /\.glossaire-mot > tr \{ --ligne-fond: var\(--couleur\); --ligne-texte: var\(--couleur-texte\); \}/);
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /#[0-9a-f]{3,6}\b|rgb\(/i, 'aucune couleur écrite');
   const page = readFileSync(new URL('../src/pages/regles/glossaire.astro', import.meta.url), 'utf8');
-  assert.match(page, /<Tableau [^>]*classeTable="glossaire-table"/, 'le gabarit commun des tableaux (components/Tableau.astro)');
+  assert.match(page, /<Tableau [^>]*classeTable="glossaire-table table-donnees--rangs"/, 'le gabarit commun des tableaux (components/Tableau.astro)');
 });
 
 test('R234 (3), (2), sur la base : chaque mot-clé a ses pages (ses mentions, R196), et le titre de la page où mène son adresse (une page de la base, sinon aucune)', () => {

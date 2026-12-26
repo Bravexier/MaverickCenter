@@ -399,7 +399,7 @@ test('R187 (2) : « Le mode hyper » montre les deux tableaux du Mode Hyper, mag
   assert.ok(page.indexOf('Mode Hyper : l’effet de chaque magie') < page.indexOf('Mode Hyper : la capacité de chaque race'), 'magies puis races');
   // le gabarit commun des tableaux, dans sa zone qui défile
   for (const html of [magies, races]) assert.match(page.slice(page.lastIndexOf('<div ', page.indexOf(html)), page.indexOf(html)), /^<div class="guide-defile tableau tableau--defile" tabindex="0"/);
-  const entetes = (html) => [...html.slice(html.indexOf('<thead>'), html.indexOf('</thead>')).matchAll(/<th scope="col">([^<]*)<\/th>/g)].map((m) => m[1]);
+  const entetes = (html) => [...html.slice(html.indexOf('<thead>'), html.indexOf('</thead>')).matchAll(/<th scope="col"[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]);
   assert.deepEqual(entetes(magies), ['Magie', 'Mono-Magie', 'Bi-magie']);
   assert.deepEqual(entetes(races), ['Race', 'Capacité', 'Effet']);
   // une ligne par magie et par race de la base (lectures onglet_magie, onglet_race), chacune liée à sa page
@@ -413,9 +413,11 @@ test('R187 (2) : « Le mode hyper » montre les deux tableaux du Mode Hyper, mag
   const ligne = (html, debut) => html.slice(html.indexOf(debut), html.indexOf('</tr>', html.indexOf(debut)));
   const feu = hyper.magies.lignes.find((m) => m.id === 'magies/magie-du-feu');
   const ligneDuFeu = ligne(magies, '<tr class="couleur-magie-feu">');
-  assert.match(ligneDuFeu, new RegExp(`^<tr class="couleur-magie-feu">\\s*<th scope="row">\\s*<a class="guide-magie guide-magie--ligne" href="[^"]*/magies/magie-du-feu/">[\\s\\S]*?>${echappe(feu.nom)}</span>\\s*</a>\\s*</th>\\s*<td>[\\s\\S]*</td>\\s*<td>[\\s\\S]*</td>\\s*$`),
+  assert.match(ligneDuFeu, new RegExp(`^<tr class="couleur-magie-feu">\\s*<th scope="row">\\s*<a class="guide-magie guide-magie--ligne" href="[^"]*/magies/magie-du-feu/">[\\s\\S]*?>${echappe(feu.nom)}</span>\\s*</a>\\s*</th>\\s*<td[\\s\\S]*</td>\\s*<td[\\s\\S]*</td>\\s*$`),
     'le Feu : son nom (celui du site) lié à sa page, deux cases');
-  const cases = ligneDuFeu.split('<td>').slice(1).map(texteAffiche);
+  // chaque effet porte le nom de sa colonne, que le tableau affiche quand il passe sur plusieurs rangs (décision R497)
+  assert.deepEqual([...ligneDuFeu.matchAll(/<td data-label="([^"]*)">/g)].map((m) => m[1]), entetes(magies).slice(1));
+  const cases = ligneDuFeu.split(/<td[^>]*>/).slice(1).map(texteAffiche);
   for (const [k, c] of feu.cellules.entries()) {
     const debut = await premiersMots(c.effet);
     assert.ok(cases[k].includes(debut), `le Feu, case ${k + 1} : « ${debut} »`);

@@ -73,32 +73,34 @@ const nombre = (n: number) => n.toLocaleString('fr-FR');
 
 {
   bloc === 'magie-bonus' && (
-    <div class="guide-defile tableau tableau--defile" tabindex="0" role="region" aria-label="Ce que donne chaque magie">
-      <table class="guide-table table-donnees">
-        <thead>
-          <tr>
-            <th scope="col">Magie</th>
-            <th scope="col">+1 en caractéristique (magie innée)</th>
-            <th scope="col">Chakra offert</th>
-            <th scope="col">Santé offerte</th>
-          </tr>
-        </thead>
-        <tbody>
-          {magies.map((m) => (
-            <tr class={classeDeMagie(m.nom)}>
-              <th scope="row">
-                <a class="guide-magie guide-magie--ligne" href={pageHref(m.id)}>
-                  <span class="guide-magie__point" aria-hidden="true" />
-                  <span class="guide-magie__nom">{m.nom}</span>
-                </a>
-              </th>
-              <td>{m.caracteristique_id ? <span class={`guide-carac ${classeDeCaracteristique(m.caracteristique_id)}`}>{m.caracteristique}</span> : (m.caracteristique ?? '—')}</td>
-              <td class="guide-nombre">{m.chakra ?? '—'}</td>
-              <td class="guide-nombre">{m.sante ?? '—'}</td>
+    <div class="tableau-enveloppe guide-enveloppe guide-enveloppe--bonus">
+      <div class="guide-defile tableau tableau--defile" tabindex="0" role="region" aria-label="Ce que donne chaque magie">
+        <table class="guide-table guide-table--bonus table-donnees table-donnees--rangs">
+          <thead>
+            <tr>
+              <th scope="col">Magie</th>
+              <th scope="col">+1 en caractéristique (magie innée)</th>
+              <th scope="col" data-nomme>Chakra offert</th>
+              <th scope="col" data-nomme>Santé offerte</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {magies.map((m) => (
+              <tr class={classeDeMagie(m.nom)}>
+                <th scope="row">
+                  <a class="guide-magie guide-magie--ligne" href={pageHref(m.id)}>
+                    <span class="guide-magie__point" aria-hidden="true" />
+                    <span class="guide-magie__nom">{m.nom}</span>
+                  </a>
+                </th>
+                <td>{m.caracteristique_id ? <span class={`guide-carac ${classeDeCaracteristique(m.caracteristique_id)}`}>{m.caracteristique}</span> : (m.caracteristique ?? '—')}</td>
+                <td class="guide-nombre" data-label="Chakra offert">{m.chakra ?? '—'}</td>
+                <td class="guide-nombre" data-label="Santé offerte">{m.sante ?? '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
@@ -258,46 +260,50 @@ const nombre = (n: number) => n.toLocaleString('fr-FR');
   modeHyper && (
     <>
       {/* l'effet de chaque magie selon qu'on en a une ou deux ; le Potentiel Illimité, mono-magie, une case sur les deux colonnes (R187 (2)) */}
-      <div class="guide-defile tableau tableau--defile" tabindex="0" role="region" aria-label="Mode Hyper : l’effet de chaque magie">
-        <table class="guide-table guide-table--hyper table-donnees">
-          <thead>
-            <tr>{modeHyper.magies.entetes.map((e) => <th scope="col">{e}</th>)}</tr>
-          </thead>
-          <tbody>
-            {modeHyper.magies.lignes.map((l) => (
-              <tr class={classeDeMagie(l.nom)}>
-                <th scope="row">
-                  <a class="guide-magie guide-magie--ligne" href={pageHref(l.id)}>
-                    <span class="guide-magie__point" aria-hidden="true" />
-                    <span class="guide-magie__nom">{l.nom}</span>
-                  </a>
-                </th>
-                {l.cellules.map((c) => (
-                  <td colspan={c.colonnes > 1 ? c.colonnes : undefined}>
-                    {c.intitule && <><strong>{c.intitule} :</strong>{' '}</>}<Fragment set:html={c.html} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div class="tableau-enveloppe guide-enveloppe guide-enveloppe--hyper-magies">
+        <div class="guide-defile tableau tableau--defile" tabindex="0" role="region" aria-label="Mode Hyper : l’effet de chaque magie">
+          <table class="guide-table guide-table--hyper table-donnees table-donnees--rangs">
+            <thead>
+              <tr>{modeHyper.magies.entetes.map((e, i) => <th scope="col" data-nomme={i > 0 ? '' : undefined}>{e}</th>)}</tr>
+            </thead>
+            <tbody>
+              {modeHyper.magies.lignes.map((l) => (
+                <tr class={classeDeMagie(l.nom)}>
+                  <th scope="row">
+                    <a class="guide-magie guide-magie--ligne" href={pageHref(l.id)}>
+                      <span class="guide-magie__point" aria-hidden="true" />
+                      <span class="guide-magie__nom">{l.nom}</span>
+                    </a>
+                  </th>
+                  {l.cellules.map((c, i) => (
+                    <td colspan={c.colonnes > 1 ? c.colonnes : undefined} data-label={c.colonnes > 1 ? undefined : modeHyper.magies.entetes[i + 1]}>
+                      {c.intitule && <><strong>{c.intitule} :</strong>{' '}</>}<Fragment set:html={c.html} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
       {/* la capacité de chaque race (l'onglet de la race fait foi, R13, R178) */}
-      <div class="guide-defile tableau tableau--defile" tabindex="0" role="region" aria-label="Mode Hyper : la capacité de chaque race">
-        <table class="guide-table guide-table--hyper table-donnees">
-          <thead>
-            <tr>{modeHyper.races.entetes.map((e) => <th scope="col">{e}</th>)}</tr>
-          </thead>
-          <tbody>
-            {modeHyper.races.lignes.map((l) => (
-              <tr>
-                <th scope="row"><a href={pageHref(l.id)}>{l.nom}</a></th>
-                <td class="guide-hyper__capacite">{l.capacite}</td>
-                <td><Fragment set:html={l.html} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div class="tableau-enveloppe guide-enveloppe guide-enveloppe--hyper-races">
+        <div class="guide-defile tableau tableau--defile" tabindex="0" role="region" aria-label="Mode Hyper : la capacité de chaque race">
+          <table class="guide-table guide-table--hyper table-donnees table-donnees--rangs">
+            <thead>
+              <tr>{modeHyper.races.entetes.map((e) => <th scope="col">{e}</th>)}</tr>
+            </thead>
+            <tbody>
+              {modeHyper.races.lignes.map((l) => (
+                <tr>
+                  <th scope="row"><a href={pageHref(l.id)}>{l.nom}</a></th>
+                  <td class="guide-hyper__capacite">{l.capacite}</td>
+                  <td><Fragment set:html={l.html} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </>
   )

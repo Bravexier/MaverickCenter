@@ -43,10 +43,13 @@
 .race-don__nom { margin: 0.1rem 0 0.3rem; font-style: italic; }
 .race-don__remarque { margin: 0.6rem 0 0; padding: 0.4rem 0.6rem; border-radius: var(--radius-sm); background: var(--rac-soft); font-size: var(--fs-lg); }
 
-.race-tableau { margin-top: 1rem; }
+.race-tableau { --rangs: repeat(auto-fill, minmax(max(34%, 7.6rem), 1fr)); margin-top: 1rem; }
+.race-tableau:not(:has(thead th:nth-child(3))) { --rangs: minmax(0, 1fr); }
 .race-tableau h3 { margin: 0 0 0.5rem; font-size: var(--fs-xl); }
-/* tableaux : le gabarit commun (styles/global/tableaux.css) ; un en-tête de la source sur plusieurs lignes le reste */
-.race-table thead th { white-space: pre-line; }
+/* tableaux : le gabarit commun (styles/global/tableaux.css) ; un en-tête de la source sur plusieurs lignes le reste. Là où ses colonnes ne tiennent pas (décision
+   R497, la largeur est écrite par components/race/RacePage.astro), un don : sa première case, puis chaque valeur sous le nom de sa colonne, deux par rang ; un
+   tableau de deux colonnes, l'une sous l'autre. */
+.race-table thead th, .race-tableau .race-table thead th { white-space: pre-line; }
 .race-table .texte { margin: 0; }
 .race-table ul { margin: 0; padding-left: 1.1rem; }
 

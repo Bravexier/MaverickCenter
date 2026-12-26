@@ -4,6 +4,7 @@
 //   const site = await ouvrirLeSite();            le site et le service sur un port libre, une base vivante neuve, un navigateur sans fenêtre
 //   const { page, erreurs } = await site.page(t, { largeur, hauteur, niveau });   un onglet neuf, sa session ; `erreurs` : ce que la console et la page ont signalé
 //   await site.fermer();
+//   await ouvrirLeSite({ edition: true })         comme le site de dev : un Créateur (`niveau: 'createur'`) y a le mode modification, qui écrit dans cette base neuve
 //   await defautsDesListes(page, 'table')         ce qu'un lecteur ne voit pas d'une liste, à la largeur courante : colonne coupée, cachée, recouverte, décalée de son en-tête
 //   await montrerTout(page, 'table')              ouvre l'onglet ou le volet fermé de chaque tableau
 //   await defautsDUnePage(page, 'table')          les mêmes défauts, avec ce que le cadre d'un tableau ou l'écran cachent encore, à faire défiler
@@ -75,7 +76,7 @@ function servirLeSite(portDuService) {
  * Le site, son service et un navigateur, prêts pour les tests d'un fichier. Le navigateur s'ouvre en premier et tout se referme si la suite échoue : un service
  * resté ouvert retiendrait le processus, et l'erreur ne s'afficherait jamais. `lancer` : un autre lanceur (test/navigateur/aide-navigateur.test.mjs).
  */
-export async function ouvrirLeSite({ lancer = lancerLeNavigateur } = {}) {
+export async function ouvrirLeSite({ lancer = lancerLeNavigateur, edition = false } = {}) {
   const regles = join(DIST, 'donnees', 'maverick.db');
   if (!existsSync(regles)) throw new Error('Pas de site construit (client/dist/) : lancer « npm run build » avant.');
   const aFermer = [];
@@ -84,9 +85,9 @@ export async function ouvrirLeSite({ lancer = lancerLeNavigateur } = {}) {
     const navigateur = await lancer();
     aFermer.push(() => navigateur.close());
     const dossier = dossierTemporaire('navigateur');
-    const acces = poserLAcces({ prefixe: 'navigateur', edition: false });
+    const acces = poserLAcces({ prefixe: 'navigateur', edition });
     const service = await demarrerService({
-      regles, dossier, port: 0, intervalle: 0, edition: false, connexion: acces.fichierDiscord, essaiDeStructure: false, tipeee: { actif: false }, journal: () => {},
+      regles, dossier, port: 0, intervalle: 0, edition, connexion: acces.fichierDiscord, essaiDeStructure: false, tipeee: { actif: false }, journal: () => {},
     });
     aFermer.push(() => service.arreter());
     const db = new DatabaseSync(join(dossier, FICHIER_BASE));
@@ -153,7 +154,7 @@ export const defautsDesListes = (page, selecteur, cachees = ':not(*)') => lireLe
       c.contenu.width && (c.contenu.left < cadre.left - 1 || c.contenu.right > cadre.right + 1) && 'sort du cadre',
       enColonnes && c.boite.width > 0 && ((!c.nommee && Math.abs(c.case.left - c.boite.left) > 1) || Math.abs(c.case.right - c.boite.right) > 1) && 'n’est pas à la place de son en-tête',
       ...cases.slice(i + 1).map((autre) => croise(c.contenu, autre.contenu) && `chevauche « ${autre.nom} »`),
-    ].filter(Boolean).map((defaut) => `${table.closest('[id]').id}, « ${c.nom} » ${defaut}`));
+    ].filter(Boolean).map((defaut) => `${table.closest('[id]')?.id ?? 'le tableau'}, « ${c.nom} » ${defaut}`));
   });
 }))], cachees));
 
@@ -167,13 +168,13 @@ export const montrerTout = (page, selecteur) => page.locator(selecteur).evaluate
 
 /** Tout ce qu'un lecteur ne voit pas, à la largeur courante, des tableaux que désigne `selecteur` : `defautsDesListes`, et ce qu'il doit faire défiler pour lire.
  * Une case peut porter le nom de sa colonne (`data-label`) : c'est celui de l'en-tête, et elle l'écrit quand l'en-tête est caché. Si seuls quelques titres le sont, la
- * case le porte, commence par lui, ou se lit sous le même titre d'un autre groupe. */
+ * case le porte, commence par lui, ou se lit sous le même titre d'un autre groupe ; une case sur plusieurs colonnes n'en a aucun. */
 export const defautsDUnePage = async (page, selecteur) => {
   // public/js/tableaux-rangs.js mesure un tableau à l'image qui suit un changement de largeur ou de contenu
   await page.evaluate(async () => { for (let image = 0; image < 3; image += 1) await new Promise(requestAnimationFrame); });
   await lireLesTitres(page, selecteur);
   const cadres = await page.locator(selecteur).evaluateAll((tables) => [...new Set(tables.flatMap((table) => {
-    const { id } = table.closest('[id]');
+    const id = table.closest('[id]')?.id ?? 'le tableau';
     const cadre = table.parentElement;
     const titres = table.titres.map((couvrent) => couvrent.map((el) => el.textContent.trim()));
     const sansEnTete = getComputedStyle(table.tHead).display === 'none';
@@ -191,7 +192,7 @@ export const defautsDUnePage = async (page, selecteur) => {
         (sansEnTete || table.titres[el.cellIndex].at(-1).matches('[data-cache]')) && getComputedStyle(el, '::before').content === 'none' && `${id}, « ${el.dataset.label} » n’est plus nommée`,
       ]),
       ...(sansEnTete ? [] : table.titres).flatMap((couvrent, j) => couvrent.at(-1).matches('[data-cache]') && [...table.tBodies].flatMap((corps) => [...corps.rows])
-        .some((ligne) => ligne.cells.length > j && !seLit(ligne.cells[j], titres[j].at(-1))) && `${id}, « ${titres[j].at(-1)} » n’a plus de titre`),
+        .some((ligne) => ligne.cells[j]?.colSpan === 1 && !seLit(ligne.cells[j], titres[j].at(-1))) && `${id}, « ${titres[j].at(-1)} » n’a plus de titre`),
     ].filter(Boolean);
   }))]);
   return [...cadres, ...await defautsDesListes(page, selecteur, '[data-cache], [data-cache] *')];

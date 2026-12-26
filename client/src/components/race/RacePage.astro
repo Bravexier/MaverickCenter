@@ -11,6 +11,9 @@ import { classeDeLaPageDuSite } from '../../lib/couleur-de-la-page.mjs';
 import { entryHref, url, type WikiEntry } from '../../lib/wiki';
 import Texte from '../magie/Texte.astro';
 import { attributEd } from '../../lib/edition-modele.mjs';
+import { echapperHtml } from '../../lib/edition-rendu.mjs';
+import { texteSansBalises } from '../../lib/mots-cles-balises.mjs';
+import { placeDe } from '../../lib/tableaux-ecrits.mjs';
 import { htmlDesBornes } from '../../lib/race-bornes.mjs';
 import RaceRelations from './RaceRelations.astro';
 
@@ -42,6 +45,11 @@ const pageModeHyper = pageDe('guide/le-mode-hyper');
 const relations = relationsDeRace(races.relations, race.id);
 const aPresentation = race.descriptionGenerale.length > 0 || race.description.length > 0 || race.histoire.length > 0;
 const aDons = race.dons.length > 0 || race.tableau !== null;
+// la largeur (rem) que demande le tableau de dons, d'après ses mots (décision R497 : styles/race/page.css), au plus juste : public/js/tableaux-rangs.js la relève
+// s'il déborde encore ; une puce décale son texte de 1,1 rem
+const casesDesDons = race.tableau?.lignes.map((l) => l.map((blocs) => blocs.flatMap((b) => ('items' in b ? b.items : [b.texte])).map((t) => echapperHtml(texteSansBalises(t))).join(' '))) ?? [];
+const placeDesDons = race.tableau && placeDe([race.tableau.colonnes.map(echapperHtml), ...casesDesDons],
+  { marges: race.tableau.lignes.flat(2).some((b) => 'items' in b) ? 2.6 : 1.5, filets: 0 }).toFixed(2);
 const totalMagies = race.magiesInnees.avec.length + race.magiesInnees.sans.length;
 // une magie innée s'affiche par son nom court, lié au mot-clé de sa magie (gras, définition en infobulle : migration 0125, demande du propriétaire « si ils
 // existent » ; lib/valeurs-fermees-rendu.mjs) ; sans mot-clé, son nom nu. La pastille garde son lien vers la page de la magie.
@@ -189,10 +197,10 @@ const navVisibles = nav.filter((n) => n.show).length;
             {race.tableau.titre || !race.dons.some((d) => d.forme === 'unique') ? (
               <h3 data-ed={edOnglet('dons_tableau_titre')} data-ed-cadre hidden={!race.tableau.titre}>{race.tableau.titre}</h3>
             ) : null}
-            <div class="race-tableau__defile tableau tableau--defile">
-              <table class="race-table table-donnees">
+            <div class="race-tableau__defile tableau tableau--defile" style={`--place: ${placeDesDons}rem`}>
+              <table class="race-table table-donnees table-donnees--rangs">
                 <thead>
-                  <tr>{race.tableau.colonnes.map((c, i) => <th scope="col" data-ed={attributEd('race_don_tableau_colonne', { race_id: race.id, rang: race.tableau!.rangsColonnes[i] }, 'libelle')}>{c}</th>)}</tr>
+                  <tr>{race.tableau.colonnes.map((c, i) => <th scope="col" data-nomme={i > 0 ? '' : undefined} data-ed={attributEd('race_don_tableau_colonne', { race_id: race.id, rang: race.tableau!.rangsColonnes[i] }, 'libelle')}>{c}</th>)}</tr>
                 </thead>
                 <tbody>
                   {race.tableau.lignes.map((l, j) => (
