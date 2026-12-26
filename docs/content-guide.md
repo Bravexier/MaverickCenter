@@ -899,8 +899,8 @@ ne sert qu'à la recherche et aux `[[liens]]`, et suit les tables à chaque modi
   (le script dans un faux navigateur : entrée choisie, `#famille-…` écrit et lu, retour arrière, `armes:afficher`, entrées cachées, famille rouverte, arme ouverte, adresse qui suit, famille sans arme),
   `armes-edition.test.mjs` (l'extension du mode modification dans un faux navigateur : comptes du tableau et de l'entrée après un ajout et une
   suppression, `armes:afficher` à la création, le seul « + Nouvelle famille » et sa catégorie, la place d'une famille créée, la surcouche des familles créées), `serveur-edition-armes.test.mjs`, `armes-html.test.mjs` (site construit : le menu, une seule liste,
-  le seul tableau affiché, la mise en page, filtre, seconde ligne des effets, panneau, règles mises en forme, champs d'une famille, modèles d'une famille créée, armes élémentaires et colonnes de coût) ; armes élémentaires (R167) :
-  `armes-elementaires-db.test.mjs` (les données), `armes-elementaires-rendu.test.mjs` (leurs lignes), `arme-forge.test.mjs` (Arc de Sang +5 = D8+18,
+  le seul tableau affiché, la mise en page, filtre, seconde ligne des effets, panneau, règles mises en forme, champs d'une famille, modèles d'une famille créée, armes élémentaires et colonnes de coût) ; armes élémentaires (R401) :
+  `armes-elementaires-db.test.mjs` (les données), `armes-elementaires-rendu.test.mjs` (leurs lignes), `arme-forge.test.mjs` (arme de base D8 +5 = D8+23,
   solidité 5, 6 communes + 3 raffinées de Grenat ; +10 : le total B80:F80), `armes-script.test.mjs` (colonne des gemmes, matériau grisé, adresse),
   `armes-edition.test.mjs` (en lecture, arme créée à la fin du tableau).
 
