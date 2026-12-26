@@ -1,7 +1,7 @@
 ---
 name: ui-tableaux
 description: "Gabarit commun des tableaux (components/Tableau.astro, styles/global/tableaux.css, .tableau, .table-donnees, .ligne-couleur) et noms des classes CSS globales. À charger avant de lire, modifier ou relire un tableau de règles ou sa feuille de page."
-paths: ["client/src/components/Tableau.astro", "client/src/styles/global/tableaux.css", "client/test/tableaux.test.mjs"]
+paths: ["client/src/components/Tableau.astro", "client/src/styles/global/tableaux.css", "client/public/js/tableaux-rangs.js", "client/test/tableaux.test.mjs"]
 user-invocable: false
 ---
 # Tableaux : gabarit commun
@@ -33,6 +33,14 @@ Tous les tableaux de règles suivent un seul gabarit (demande du propriétaire :
 - Le Glossaire l'emploie avec un `<tbody>` par entrée : une ligne, puis une sous-ligne pleine largeur ; un mot-clé coloré pose `ligne-couleur` sur les deux (R234 (1), (3) ; skill `zone-glossaire`).
 - À part : les matrices des magies (`/magies/`, `/races/`), le butin d'une carte de monstre et les tableaux de saisie (fiche, Debug, DB).
 
+## À toute largeur (R494 à R497)
+Un tableau montre toutes ses colonnes : là où il ne tient plus, et là seulement, il change de forme ; aucune colonne ni valeur n'est retirée. En mode modification il défile (R487). Un nouveau tableau prend le gabarit sur plusieurs rangs, pas une forme à lui (ont déjà la leur : les sorts, le butin d'un monstre et les tableaux Markdown, voir `docs/content-guide.md`, même section ; les armes, skill `zone-armes` ; « Entre ses peuples », R489, `styles/race/relations.css`).
+- Table `.table-donnees--rangs` ; la feuille ou la page écrit `--place` (la largeur que demande le tableau) et `--rangs` (la grille où les cases d'une ligne, en-tête compris, se suivent dans leur ordre).
+- `data-label` nomme une valeur loin de son en-tête ; `data-nomme` cache un titre dont toutes les valeurs portent le nom.
+- Sur plusieurs rangs, la ligne, et non ses cases, porte fond, filet et liseré.
+- Un cadre à la largeur de son tableau (guide) se met dans une `.tableau-enveloppe`.
+- `client/public/js/tableaux-rangs.js` relève `--place` quand un contenu plus long, écrit sur le site de dev, déborde.
+
 ## Invariants
 - Un tableau de règles nouveau passe par `components/Tableau.astro` ou pose `.tableau` et `.table-donnees`.
 - La feuille d'une page ne garde que ce qui lui est propre (largeurs de colonnes, couleurs, lignes sélectionnables). Elle ne recopie jamais la présentation des en-têtes ni des cases.
@@ -44,3 +52,4 @@ Tous les tableaux de règles suivent un seul gabarit (demande du propriétaire :
 
 ## Tests
 - `client/test/tableaux.test.mjs` : gabarit chargé partout, sous `:where()` ; refuse un `thead th` en petites capitales hors du gabarit ; la ligne colorée (fond 12 %/20 %, filet, `--ligne-lisere`, texte du thème, même teinte que `.carac`, texte du thème à 4,5:1 sur chaque teinte des magies, matériaux et niveaux dans les deux thèmes) ; aucune règle de `styles/` ne pose la couleur pleine en fond d'une ligne (`tr`, `> *`) ; sur le site construit, refuse un tableau sans `table-donnees` ni zone qui défile.
+- `client/test/navigateur/ressources.test.mjs`, `bestiaire.test.mjs`, `regles-et-metiers.test.mjs` : la forme sur plusieurs rangs, en vrai navigateur.
