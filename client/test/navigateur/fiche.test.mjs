@@ -515,6 +515,49 @@ test('R481 : un bouclier amalgame se compose au doigt sur un téléphone, sans q
   assert.deepEqual(erreurs, []);
 });
 
+/** Ce que l'on voit de chaque pastille : son texte et ses couleurs (celles de son dégradé, ou son fond uni). */
+const pastillesVues = (l) => l.map((e) => {
+  const { backgroundImage, backgroundColor } = getComputedStyle(e);
+  return { texte: e.textContent, couleurs: [...new Set((backgroundImage === 'none' ? backgroundColor : backgroundImage).match(/rgba?\([^)]+\)/g))] };
+});
+
+test('sous l’arme choisie, la pastille de sa compétence est celle de la page Armes, d’un seul tenant ; « Aucune » l’enlève ; la fiche rouverte la remontre', async (t) => {
+  // une arme de chaque sorte de pastille, lue sur la page Armes
+  const { page: armes } = await site.page(t);
+  await armes.goto('/ressources/armes/');
+  const modeles = armes.locator('tr.arme:not(.arme--elementaire) .arme-comp');
+  const ids = await modeles.evaluateAll((l) => l.map((e) => e.closest('tr').dataset.arme));
+  const sortes = [...new Map((await modeles.evaluateAll(pastillesVues)).map((vue, i) => [vue.texte, { id: ids[i], vue }])).values()];
+  assert.ok(sortes.some(({ vue }) => vue.couleurs.length === 1) && sortes.some(({ vue }) => vue.couleurs.length === 2), 'des pastilles d’une et de deux couleurs');
+  for (const options of [{ largeur: 1280 }, { largeur: 768, hauteur: 1024, hasTouch: true }, TELEPHONE]) {
+    const { page, erreurs } = await ficheVierge(t, options);
+    await page.locator(NOM).fill('Porteur d’une arme');
+    await page.locator('a[href="#zone-jeu"]').click();
+    await page.locator('a[href="#etape-armes"]').click();
+    const carte = page.locator('#armes > .objet').first();
+    const pastille = carte.locator('.choix__pastille');
+    const porter = async (id) => {
+      const rang = await carte.locator('select').first().evaluate((s, valeur) => [...s.options].findIndex((o) => o.value === valeur), id);
+      await carte.locator('[aria-haspopup="listbox"]').click();
+      await page.locator('[role="listbox"]:visible [role="option"]').nth(rang).click();
+    };
+    assert.equal(await pastille.count(), 0, 'sans arme, aucune pastille');
+    for (const { id, vue } of sortes) {
+      await porter(id);
+      assert.deepEqual(await pastille.evaluateAll(pastillesVues), [vue], id);
+      assert.equal(await pastille.evaluate((e) => e.getClientRects().length), 1, `${id} : la pastille est coupée`);
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, 'la page déborde de l’écran');
+    await enregistrer(page);
+    await page.reload();
+    await page.waitForFunction((champ) => document.querySelector(champ).value !== '', NOM);
+    assert.deepEqual(await pastille.evaluateAll(pastillesVues), [sortes.at(-1).vue], 'rouverte');
+    await porter('');
+    assert.equal(await pastille.count(), 0, '« Aucune » l’enlève');
+    assert.deepEqual(erreurs, []);
+  }
+});
+
 test('R482 : un portrait que la galerie floute est voilé à l’ouverture, dans la fiche et le bandeau ; un clic ou le clavier le montrent, jusqu’au rechargement', async (t) => {
   const { page, erreurs } = await ficheVierge(t);
   await remplir(page, 'Portrait voilé');

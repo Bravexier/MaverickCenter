@@ -311,9 +311,10 @@ test('aucune couleur écrite dans le module de la palette ; la palette posée su
   const tout = cssDesFamilles(Object.keys(FAMILLES_DE_LA_PALETTE)) + cssDesSecondsRangs('magie') + cssDesSecondsRangs('caracteristique');
   assert.ok(tout.length > 4000, `tout sur chaque page : ${tout.length} octets`);
   // les pages qui posent les classes d'une zone les émettent, dans leur composant : les postures (bloc « postures » du guide, fiche), les alignements
-  // (fiche), les seconds rangs des caractéristiques (onglet Armes)
+  // (fiche), les seconds rangs des caractéristiques (onglet Armes ; fiche : la pastille d'une arme portée à deux compétences)
   assert.match(lire('src/components/guide/GuideBloc.astro'), /bloc === 'postures' && \(\s*<div class="guide-postures">[^]*?<style is:inline set:html=\{cssDesFamilles\(\['posture'\]\)\}><\/style>/);
   assert.match(lire('src/pages/fiche/index.astro'), /<style is:inline set:html=\{cssDesFamilles\(FAMILLES_DE_LA_FICHE\)\}><\/style>/);
+  assert.match(lire('src/pages/fiche/index.astro'), /<style is:inline set:html=\{cssDesSecondsRangs\('caracteristique'\)\}><\/style>/);
   assert.match(lire('src/components/armes/ArmesPage.astro'), /const secondsRangs = cssDesSecondsRangs\('caracteristique'\);[^]*<style is:inline set:html=\{secondsRangs\}><\/style>/);
   // les catégories de classe (/classes/, les pages de classe) et les races (/races/, les pages de race) ; la fiche les émet avec les autres familles
   // d'une zone (paliers, Mode Hyper, neutre compris) ; le mode modification avec la page d'une race ou d'une classe créée (la page 404 n'en a pas)
