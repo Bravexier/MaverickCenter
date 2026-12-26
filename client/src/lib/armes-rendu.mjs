@@ -464,7 +464,7 @@ export function ancresDesFamilles(familles) {
  */
 export const MODELE_DE_FAMILLE = Object.freeze({
   id: '__id__', nom: '__nom__', de_brut: '__de__', cout_libelle: '__cout__', note_brut: null, categorie: null, armes: Object.freeze([]),
-  // une famille créée sur le site de dev n'a aucune arme élémentaire (décision R167 : ni sur la page ni sur la fiche)
+  // vide comme `armes` : une arme élémentaire est issue d'une arme de base (décision R401), et une famille tout juste créée n'en a pas
   armes_elementaires: Object.freeze([]),
 });
 

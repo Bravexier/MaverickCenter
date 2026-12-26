@@ -160,7 +160,7 @@ html.js .arme--depart + .arme-suite:hover > * { background: var(--depart-fond-fo
 .arme.est-choisie > .arme__nom, .arme.est-choisie + .arme-suite > .arme-suite__marge { box-shadow: inset 4px 0 0 var(--arm); }
 .arme.ed-supprime + .arme-suite { opacity: 0.45; text-decoration: line-through; }
 .arme__libelle { display: block; }
-/* Une arme élémentaire (décision R167 : les 14 de la famille à la suite de ses armes, lib/armes-rendu.mjs#htmlDeLigneDArmeElementaire) : ses deux lignes
+/* Une arme élémentaire (décisions R401 et R485 : sous son arme de base et dans le dernier tableau, lib/armes-rendu.mjs#htmlDeLigneDArmeElementaire) : ses deux lignes
    dans la couleur de sa magie, la classe de la magie posée sur chacune (`couleur-magie-<id>`, lib/palette-css.mjs : --couleur, et --couleur-texte de
    texteSurCouleur), jamais un style. Comme une ligne colorée du gabarit (styles/global/tableaux.css) et les tuiles de la fiche de personnage (demande
    du propriétaire, 2026-10-29 : « Je ne veux plus de ligne entièrement colorées de la couleur de la magie ») : le fond du thème teinté à 12 %, un filet

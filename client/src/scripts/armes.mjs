@@ -31,11 +31,12 @@
 // l'ancre : celle de la famille choisie (`#famille-<id>` : « On peut retenir l'onglet ouvert #epee par exemple »), que ce script garde
 // (lib/armes-filtres.mjs#ancreDesArmes) et fait suivre quand le filtre affiche une autre famille (lib/armes-filtres.mjs#ancreApresLeFiltre). Échap ne
 // ferme l'arme que si les armes sont affichées. En mode modification, pas de filtre : aucune arme ni entrée du menu ne se cache.
-// Armes élémentaires (décision R167) : listées dans le tableau de leur famille (`tr.arme--elementaire`, lib/armes-rendu.mjs#htmlDeLigneDArmeElementaire ;
-// aucune dans une famille créée sur le site de dev) ; en choisir une pose la classe `armes--elementaire` sur `.armes` : le tableau des améliorations
+// Armes élémentaires (décision R401) : chacune repliée sous son arme de base (`tr.arme--elementaire`, lib/armes-rendu.mjs#htmlDeLigneDArmeElementaire),
+// dont un bouton la montre ; en choisir une pose la classe `armes--elementaire` sur `.armes` : le tableau des améliorations
 // montre sa colonne de coût élémentaire (les gemmes de sa magie, dont le nom s'écrit dans `[data-armes-gemme]`) au lieu du coût matériel, et les
 // matériaux sont grisés (aucun ne compte : ni fer par défaut, R49 ne s'applique pas) ; l'amélioration repart de « Aucune » ; la fiche :
-// lib/arme-forge.mjs#forgerArmeElementaire (dé du type + 8 + l'effet de la ligne, solidité 4 + les crans de la ligne, coût en gemmes cumulé, sans RO).
+// lib/arme-forge.mjs#forgerArmeElementaire (dé de l'arme de base + bonus de l'arme élémentaire + effet de la ligne, solidité 4 + les crans de la ligne,
+// coût en gemmes cumulé, sans RO).
 // Une arme ordinaire : rien ne change. Avec une arme élémentaire, ?materiau= est ignoré et n'est pas écrit.
 import { ameliorationCumulee, coutElementaireCumule, deLaGemme, ecritureDuCumul, forgerArme, forgerArmeElementaire, nombre, piecesDuMontant, QUALITES_DES_GEMMES, texteDuCoutElementaire } from '../lib/arme-forge.mjs';
 import {
@@ -265,10 +266,10 @@ if (racine) {
   const QUALITES = { commune: 'Gemmes communes', raffinee: 'Gemmes raffinées', parfaite: 'Gemmes parfaites' };
 
   /**
-   * La fiche d'une arme élémentaire (décision R167) : son type et sa magie (sans matériau), trois tuiles (dégâts : dé du type + 8 + l'effet de la ligne ;
-   * solidité : 4 + les crans de la ligne ; coût : les gemmes de sa magie cumulées du +1 au +N, sans RO ; le métier qui l'améliore, le Forgeron (décision R207 (4)),
-   * est nommé par la note du tableau des améliorations), puis ses effets
-   * (capacité, ce qu'écrit l'en-tête de son type) et sa remarque.
+   * La fiche d'une arme élémentaire (décision R401) : son type et sa magie (sans matériau), trois tuiles (dégâts : dé de l'arme de base + bonus de l'arme
+   * élémentaire + effet de la ligne ; solidité : 4 + les crans de la ligne ; coût : les gemmes de sa magie cumulées du +1 au +N, sans RO ; le métier qui
+   * l'améliore, le Forgeron (décision R207 (4)), est nommé par la note du tableau des améliorations), puis ses effets (capacité, puis l'effet écrit dans
+   * l'onglet « Pièces élémentaires ») et sa remarque.
    */
   function rendreFicheElementaire() {
     const a = lireArme(arme);
