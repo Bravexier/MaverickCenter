@@ -1634,7 +1634,7 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
 
   // ---- gains de niveau (deux totaux, décision R73) : la ligne de la note (celle d'un classeur exporté avant, niveau par niveau, est sommée par
   // lireGains) ; sinon, d'un classeur qui ne vient pas de la page, « maximum lu − le reste du calcul » : les maximums de santé et de chakra (fiche auto :
-  // F14, M14 ; modèle ordinateur : le « b » de « a / b ») moins ce que la fiche calcule sans gains (race, ethnie, magies, classes, accessoires)
+  // F14, M14 ; modèle ordinateur : le « b » de « a / b ») moins ce que la fiche calcule sans gains (race, ethnie, magies, classes, accessoires, dons)
   const gainsEcrits = notee('gains')[0];
   if (gainsEcrits !== undefined) {
     const lus = lireGains(gainsEcrits);
@@ -1754,7 +1754,7 @@ function santeAuDelaDuPotentiel(regles, fiche, attendus) {
 /**
  * Les gains de niveau d'un classeur qui ne les écrit pas (décision R73 : « Import d'une fiche auto : gains = maximum lu − le reste du calcul ») :
  * { gains_sante, gains_chakra, remarque }. Chacun = le maximum lu moins ce que la fiche calcule sans gains (attributsDe : race, ethnie, magies, classes,
- * accessoires) ; un maximum plus petit que ce calcul donne 0, à vérifier. La remarque dit toujours la déduction (fiche auto de Lucien : « Gains de
+ * accessoires, dons) ; un maximum plus petit que ce calcul donne 0, à vérifier. La remarque dit toujours la déduction (fiche auto de Lucien : « Gains de
  * niveau déduits des maximums du classeur (santé 60, chakra 150) : santé 41, chakra 121 »), et un total hors de ce que donnent les niveaux atteints
  * (gainsDeNiveau : les points d'attributs et les dés bonus, la règle gains_niveau de la base) : « … : hors du total à saisir (152 à 166), à vérifier ».
  * Décisions R225 et R230 (2) : la santé déduite d'un Potentiel Illimité inné au-delà de son plafond (gainsDeNiveau().potentiel, soit santeDuPotentiel du

@@ -632,7 +632,8 @@ test('décision R181 : les 54 entrées du tableau du Mage Bleu (classes[].entree
   assert.equal(lignes.length, 54);
   const avecEntrees = regles.classes.filter((c) => 'entrees' in c);
   assert.deepEqual(avecEntrees.map((c) => c.id), ['classes/mage-bleu'], 'seule une classe qui a son tableau porte des entrées');
-  assert.deepEqual(avecEntrees[0].entrees, lignes.map((e) => ({
+  // (les bonus chiffrés d'une entrée, qui se posent sur le site de dev : fiche-bonus-des-dons.test.mjs)
+  assert.deepEqual(avecEntrees[0].entrees.map(({ bonus, ...e }) => e), lignes.map((e) => ({
     id: e.id, magie_id: e.magie_id, rang: e.rang, nom: sans(e.nom), type: e.type, type_brut: e.type_brut,
     limite: e.limite_nombre === null ? null : { nombre: e.limite_nombre, periode: e.limite_periode, genre: genreDeLaPeriode(e.limite_periode) },
     effet: sans(e.effet),

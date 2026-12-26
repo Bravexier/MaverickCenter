@@ -2025,7 +2025,7 @@ function construirePassifs() {
 }
 
 // ------------------------------------------------------------------ attributs et valeurs du moment
-const NOMS_DU_DETAIL = { classes: 'classes', race: 'race', magies: 'magies', ethnie: 'ethnie', accessoires: 'accessoires', niveaux: 'niveaux', chakra: '½ chakra' };
+const NOMS_DU_DETAIL = { classes: 'classes', race: 'race', magies: 'magies', ethnie: 'ethnie', accessoires: 'accessoires', dons: 'dons', niveaux: 'niveaux', chakra: '½ chakra' };
 const detailDe = (d) => Object.entries(d).filter(([, v]) => v).map(([k, v]) => `${NOMS_DU_DETAIL[k] ?? k} ${signe(v)}`).join(' · ') || '—';
 /**
  * Carte d'une valeur du moment : son nom, la couleur de son attribut (data-a) et le détail de son maximum. La 4ᵉ barre prend la classe de la magie qui
@@ -2137,22 +2137,24 @@ function construireAttributs() {
   reconstruire($('attributs-barres'), barres.join(), () => barres.map(carteDeJauge));
   reconstruire($('attributs-corruption'), 'fixe', () => carteDeJauge('corruption'));
   const a = calcul.attributs;
+  const lourde = a.vitesseSol === null ? null : a.armureLourde;   // le malus de l'armure lourde portée (décision R503), dit dans les infobulles des vitesses
   const pastilles = [
     // 1D20 + le bonus de l'Agilité + celui du métier (« +X INI », décision R33)
     // la posture du moment y ajoute le sien (décision R100 : Vigilance « +2 initiative »)
     ...(() => {
       const bonus = a.initiativeBonus + a.initiativePosture;
-      const ecrit = a.initiative || a.initiativeMetier || a.initiativeAccessoires || a.initiativePosture;
+      const ecrit = a.initiative || a.initiativeMetier || a.initiativeAccessoires || a.initiativeDons || a.initiativePosture;
       return [['Initiative', ecrit ? `1D20 ${bonus >= 0 ? '+' : '−'} ${Math.abs(bonus)}` : '1D20',
         [a.initiative?.note ?? 'Selon l’Agilité', a.initiativeMetier ? `${signe(a.initiativeMetier)} du métier` : null,
           a.initiativeAccessoires ? `${signe(a.initiativeAccessoires)} des accessoires` : null,
+          a.initiativeDons ? `${signe(a.initiativeDons)} des dons` : null,
           a.initiativePosture ? `${signe(a.initiativePosture)} (${nomDeLaPosture()})` : null].filter(Boolean).join(' · ')]];
     })(),
     // vitesse et vitesse de nage de la race, de l'ethnie et du métier (décision R37) ; le Mode Hyper actif y ajoute ce qu'écrit l'effet de la race
     // (décision R172 : Humain, Jackalope), une valeur du moment comme la posture
     ['Vitesse', a.vitesseSol === null ? '—' : a.vitesseSol + a.vitesseModeHyper,
-      `Vitesse sur terre (race et ethnie${a.vitesseMetier ? `, ${signe(a.vitesseMetier)} du métier` : ''}${a.vitesseAccessoires ? `, ${signe(a.vitesseAccessoires)} des accessoires` : ''}${a.vitesseModeHyperDetail.map((l) => `, ${signe(l.valeur)} ${l.nom}`).join('')})`],
-    ['Nage', a.vitesseNage ?? '—', `Vitesse de nage (race et ethnie${a.vitesseNageMetier ? `, ${signe(a.vitesseNageMetier)} du métier` : ''})`],
+      `Vitesse sur terre (race et ethnie${a.vitesseMetier ? `, ${signe(a.vitesseMetier)} du métier` : ''}${a.vitesseAccessoires ? `, ${signe(a.vitesseAccessoires)} des accessoires` : ''}${a.vitesseDons ? `, ${signe(a.vitesseDons)} des dons` : ''}${lourde?.sol ? `, ${signe(lourde.sol)} de l’armure lourde` : ''}${lourde?.leve ? `, malus de l’armure lourde levé : ${lourde.leve}` : ''}${a.vitesseModeHyperDetail.map((l) => `, ${signe(l.valeur)} ${l.nom}`).join('')})`],
+    ['Nage', a.vitesseNage ?? '—', lourde?.nageNulle ? 'Vitesse de nage nulle : armure lourde' : `Vitesse de nage (race et ethnie${a.vitesseNageMetier ? `, ${signe(a.vitesseNageMetier)} du métier` : ''}${a.vitesseNageDons ? `, ${signe(a.vitesseNageDons)} des dons` : ''}${lourde ? `, permise par « ${lourde.nom} »` : ''})`],
   ];
   reconstruire($('attributs-pastilles'), JSON.stringify(pastilles), () => pastilles.map(([nom, valeur, titre]) => el('li', { title: titre }, el('strong', {}, `${nom} `), String(valeur))));
 }
@@ -3358,10 +3360,10 @@ function construireEquipement() {
           ...(dur?.cassee ? [`Arme cassée (solidité 0 / ${dur.max}). Réparée : ${valeur}`] : []),
           ...(d.inutilisable ? [`Posture ${d.inutilisable} : « Impossible d’utiliser les armes ou objets ». Hors de cette posture : ${valeur}`] : []),
           `${d.notation} : ${d.nombre} dé${d.nombre > 1 ? 's' : ''} (maîtrise) de ${d.de ?? '—'}`,
-          ...d.bonus.map((b) => `+${b.valeur} ${b.nom}`),
+          ...d.bonus.map((b) => `${signe(b.valeur)} ${b.nom}`),
           ...d.moment.map((b) => (b.des ? `${b.nom} : +${b.des} dé${b.des > 1 ? 's' : ''}` : `${b.nom} : ${b.valeur}`)),
           ...(d.diviseur > 1 ? [`Posture ${calcul.posture.posture.nom} : dégâts infligés ÷ ${d.diviseur}, avant l’armure`] : []),
-          ...(d.porteeEnPlus ? [`Portée ${signe(d.porteeEnPlus)} (accessoires)`] : []),
+          ...d.porteeDetail.map((p) => `Portée ${signe(p.valeur)} ${p.nom}`),
           ...(d.nonComptes.length ? ['Non comptés :', ...d.nonComptes.map((n) => `+${n.valeur} ${n.nom} (${n.raison === 'mains' ? 'arme à une main non écrite' : RAISONS[n.raison]})`)] : []),
         ].join('\n');
         des.toggleAttribute('data-posture', Boolean(d.moment.length || d.diviseur > 1));
