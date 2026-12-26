@@ -127,14 +127,14 @@ test('R401 : les contraintes d’une arme élémentaire (trois par magie : une a
   assert.throws(() => essai.prepare('DELETE FROM arme WHERE id = ?').run(premiere.arme_id), /FOREIGN KEY/);
 });
 
-test('R401 : la compétence d’une arme élémentaire, au choix du porteur selon le type de son arme de base (« Mêlée / arme de jets / bombes => Légère / Lourde… »)', () => {
+test('R401, R486 : la compétence d’une arme élémentaire, au choix du porteur selon le type de son arme de base (« Mêlée / arme de jets / bombes => Légère / Lourde… ») ; aucune n’en manque', () => {
   const parType = {};
   for (const r of tout('SELECT type_id, competence_id FROM arme_elementaire_type_competence ORDER BY type_id, competence_id')) (parType[r.type_id] ??= []).push(r.competence_id);
-  const LEGERE_OU_LOURDE = ['arme-legere', 'arme-lourde'];
-  assert.deepEqual(parType, {
-    arbalete: ['arbalete'], arc: ['arc', 'arme-legere'], 'arme-de-jet': LEGERE_OU_LOURDE, 'arme-dhast': LEGERE_OU_LOURDE, 'baton-de-combat': LEGERE_OU_LOURDE,
-    bombe: LEGERE_OU_LOURDE, dague: LEGERE_OU_LOURDE, epee: LEGERE_OU_LOURDE, hache: LEGERE_OU_LOURDE, masse: LEGERE_OU_LOURDE, pugilat: LEGERE_OU_LOURDE,
-  });
+  const ATTENDUES = { arbalete: ['arbalete'], arc: ['arc', 'arme-legere'] };
+  for (const [type, competences] of Object.entries(parType)) assert.deepEqual(competences, ATTENDUES[type] ?? ['arme-legere', 'arme-lourde'], type);
+  // le type de chaque arme de base y est : « Masse/Hache » (Crochet grappin) manquait, et la « Masse d'améthyste » n'avait aucune compétence (R486)
+  assert.deepEqual(tout(`SELECT e.nom, a.type_id FROM arme_elementaire e JOIN arme a ON a.id = e.arme_id
+    WHERE a.type_id NOT IN (SELECT type_id FROM arme_elementaire_type_competence)`), []);
   // la clé est le type de l'arme de base (arme_type)
   assert.deepEqual(tout('SELECT type_id FROM arme_elementaire_type_competence WHERE type_id NOT IN (SELECT id FROM arme_type)'), []);
 });
