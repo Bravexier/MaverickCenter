@@ -303,6 +303,7 @@ export const armes = {
     for (const b of document.querySelectorAll('[data-armes] .ed-supprimer')) b.remove();
     for (const t of document.querySelectorAll('[data-armes] tr.ed-supprime')) t.classList.remove('ed-supprime');
     supprimees.clear();
-    rafraichir();
+    // une fois la page repassée en lecture (l'éditeur retire `ed-mode` après les fin()) : plus tôt, le filtre resterait levé
+    queueMicrotask(rafraichir);
   },
 };

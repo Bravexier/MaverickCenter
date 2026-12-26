@@ -901,7 +901,7 @@ ne sert qu'à la recherche et aux `[[liens]]`, et suit les tables à chaque modi
 - **Mode modification** (site de dev) : rien ne se sélectionne ; **le menu et un seul tableau restent** (comme les onglets d'avant : demande du
   propriétaire, 2026-10-23, « Je veux les onglets aussi », qui remplace pour l'affichage la demande antérieure « Quand le mode Edition est lancé, il
   n'est pas possible de "sélectionner" une arme / matériau / amélioration, mais tous les tableaux sont visibles ») : le titre de la famille affichée
-  (nom, dé, compte) au-dessus de son tableau ; pas de filtre ; les matériaux et les améliorations s'ouvrent, sous le tableau. Une arme créée s'ajoute à
+  (nom, dé, compte) au-dessus de son tableau ; pas de filtre (il reprend à la sortie) ; les matériaux et les améliorations s'ouvrent, sous le tableau. Une arme créée s'ajoute à
   la fin du tableau de sa famille, qui s'affiche, et la page défile jusqu'à elle. Cinq colonnes de plus (Description, Coût, Effet, Arme de
   départ, Remarque : saisie, l'étoile apparaît ; vidée, elle part, R91) ; une arme se crée (« + Ajouter une arme ») ou se supprime (retirée des fiches, R52) ; le nom d'un matériau change aussi pour les armures et les
   boucliers ; voir `docs/serveur.md`, « Édition ». La fiche de personnage calcule les mêmes dégâts (`degatsDArme`) et pose le fer avec l'arme choisie.
@@ -917,7 +917,7 @@ ne sert qu'à la recherche et aux `[[liens]]`, et suit les tables à chaque modi
   maîtrise et le classeur : `docs/serveur.md`, « Édition », et `docs/character-generator.md`.
 - `test/arme-champs.test.mjs` (découpages rejoués sur toute la base), `corps-armes.test.mjs`, `arme-forge.test.mjs` (l'exemple du propriétaire : Espadon
   en titane +5 = D10+29, 620 RO et 3 titanes ou 1 220 RO), `armes-filtres.test.mjs` (filtre, comptes, famille à afficher, ancre qui suit le filtre), `armes-effets-a-part.test.mjs` (l'effet secondaire des matériaux et des améliorations sur une ligne à part, texte recollé à l'identique), `armes-menus.test.mjs` (l'ordre du menu, R127), `armes-script.test.mjs`
-  (le script dans un faux navigateur : entrée choisie, `#famille-…` écrit et lu, retour arrière, `armes:afficher`, entrées cachées, famille rouverte, arme ouverte, adresse qui suit, famille sans arme),
+  (le script dans un faux navigateur : entrée choisie, `#famille-…` écrit et lu, retour arrière, `armes:afficher`, entrées cachées, famille rouverte, arme ouverte, adresse qui suit, famille sans arme, filtre repris à la sortie du mode modification),
   `armes-edition.test.mjs` (l'extension du mode modification dans un faux navigateur : comptes du tableau et de l'entrée après un ajout et une
   suppression, `armes:afficher` à la création, le seul « + Nouvelle famille » et sa catégorie, la place d'une famille créée, la surcouche des familles créées), `serveur-edition-armes.test.mjs`, `armes-html.test.mjs` (site construit : le menu, une seule liste,
   le seul tableau affiché, la mise en page, filtre, seconde ligne des effets, panneau, règles mises en forme, champs d'une famille, modèles d'une famille créée, armes élémentaires et colonnes de coût) ; armes élémentaires (R401) :
