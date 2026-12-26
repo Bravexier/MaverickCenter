@@ -9,16 +9,19 @@
 // Un mot-clé qui a une adresse (migration 0098) est un lien vers elle, préfixée de la base du site (import.meta.env.BASE_URL : SITE_BASE).
 // Le libellé d'un mot-clé s'affiche tel quel sur toutes les pages (décision R232 (4), qui remplace R191 : plus de suffixe « (classe) » ; les homonymes
 // se distinguent par leur clé et leurs catégories).
+// Il prépare aussi les tableaux écrits dans le texte des pages pour un cadre étroit (décision R491 ; lib/tableaux-ecrits.mjs).
 import { ouvrirBase } from './lib/donnees.mjs';
 import { pageAvecMotsCles } from './lib/mots-cles-balises.mjs';
 import { chargerVocabulaire } from './lib/mots-cles-db.mjs';
+import { pageAvecTableauxEcrits } from './lib/tableaux-ecrits.mjs';
 
 let vocabulaire = null;
 /** Le vocabulaire de la base construite (lu au premier besoin, une fois). */
 const vocabulaireDuSite = () => (vocabulaire ??= chargerVocabulaire(ouvrirBase()));
 
 /**
- * La réponse de `suite()` (la page rendue par Astro) avec ses mots-clés rendus : une réponse qui n'est pas du HTML est rendue telle quelle, sans être lue.
+ * La réponse de `suite()` (la page rendue par Astro) avec ses mots-clés rendus, puis ses tableaux écrits préparés (les noms de colonnes qu'ils répètent ont
+ * alors leurs mots-clés en texte) : une réponse qui n'est pas du HTML est rendue telle quelle, sans être lue.
  * `lireVocabulaire` : le vocabulaire ([{ id, libelle, cle, description, url, couleur }]) ou une fonction qui le rend (appelée seulement si la page a une
  * balise) ; `base` : le préfixe des adresses des mots-clés.
  * @param {() => Promise<Response>} suite
@@ -29,9 +32,9 @@ export async function reponseAvecMotsCles(suite, lireVocabulaire = vocabulaireDu
   const html = await reponse.text();
   const init = { status: reponse.status, statusText: reponse.statusText, headers: new Headers(reponse.headers) };
   init.headers.delete('content-length');
-  if (!html.includes('{{') && !html.includes('data-bulle="mot-cle-')) return new Response(html, init);
+  if (!html.includes('{{') && !html.includes('data-bulle="mot-cle-')) return new Response(pageAvecTableauxEcrits(html), init);
   const v = typeof lireVocabulaire === 'function' ? lireVocabulaire() : lireVocabulaire;
-  return new Response(pageAvecMotsCles(html, v, { base }), init);
+  return new Response(pageAvecTableauxEcrits(pageAvecMotsCles(html, v, { base })), init);
 }
 
 export const onRequest = (contexte, suite) => reponseAvecMotsCles(suite, vocabulaireDuSite, { base: import.meta.env.BASE_URL });

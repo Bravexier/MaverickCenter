@@ -31,7 +31,7 @@ npm run dev        # http://localhost:4321 — relancer après l'ajout d'un NOUV
 npm run serveur    # le service (http://127.0.0.1:8787/api/, base vivante dans var/serveur/) : `npm run dev` lui transmet /api/
 npm run build      # build statique dans dist/ ; un [[lien]] cassé produit un avertissement [wikilinks]
 npm test           # tests (unitaires, service, règles de la base, site construit si dist/ existe)
-npm run test:navigateur   # la fiche et les pages Armes, Armures et Boucliers dans un vrai navigateur, sur le site construit (voir plus bas)
+npm run test:navigateur   # la fiche, les pages Armes, Armures, Boucliers et de race, les tableaux écrits dans un vrai navigateur, sur le site construit (voir plus bas)
 npm run db:extrait # l'extrait du jour du site de dev (var/extrait/maverick-dev.db) ; le build, les pages et les tests le lisent par MAVERICK_CONTENU
 npm run db:check   # puis db:pages-check, db:doc, db:migrate (sur un extrait : MAVERICK_CONTENU)
 HIDE_EXAMPLES=1 npm run build   # version à montrer, sans les pages `status: example`
@@ -41,7 +41,7 @@ Déploiement sous un sous-chemin : `SITE_BASE=/MaverickCenter/ SITE_URL=https://
 
 ## La fiche dans un vrai navigateur
 
-`client/test/navigateur/` ouvre la fiche de personnage dans un vrai navigateur sans fenêtre, sur le site construit et le vrai service (base neuve dans un dossier temporaire, en-têtes de `deploy/nginx.conf`). Il voit ce que le faux DOM ne voit pas : la mise en page sur téléphone, un fichier vraiment choisi ou téléchargé, le clavier, la politique de contenu. Il ouvre aussi la page Boucliers (`boucliers.test.mjs`) : composer un bouclier de plusieurs matériaux, son adresse, le clavier, l'améliorer sur un téléphone, ses tableaux sans colonne coupée, sa liste triée et choisie au doigt ; et la page Armures (`armures.test.mjs`) : ses deux tableaux de matériaux et ses listes sans colonne coupée, une ligne choisie sous chaque forme ; et la page Armes (`armes.test.mjs`) : le tableau « Armes élémentaires » et ceux des familles sans colonne coupée, leurs filtres et une arme choisie sous chaque forme. À lancer après un changement de la fiche ou de ces pages qui touche à l'un de ces points.
+`client/test/navigateur/` ouvre la fiche de personnage dans un vrai navigateur sans fenêtre, sur le site construit et le vrai service (base neuve dans un dossier temporaire, en-têtes de `deploy/nginx.conf`). Il voit ce que le faux DOM ne voit pas : la mise en page sur téléphone, un fichier vraiment choisi ou téléchargé, le clavier, la politique de contenu. Il ouvre aussi la page Boucliers (`boucliers.test.mjs`) : composer un bouclier de plusieurs matériaux, son adresse, le clavier, l'améliorer sur un téléphone, ses tableaux sans colonne coupée, sa liste triée et choisie au doigt ; et la page Armures (`armures.test.mjs`) : ses deux tableaux de matériaux et ses listes sans colonne coupée, une ligne choisie sous chaque forme ; et la page Armes (`armes.test.mjs`) : le tableau « Armes élémentaires » et ceux des familles sans colonne coupée, leurs filtres et une arme choisie sous chaque forme. Les pages de race (`races.test.mjs`) montrent tous les regards entre leurs peuples, et tous les tableaux écrits en Markdown toutes leurs colonnes (`tableaux-ecrits.test.mjs`). À lancer après un changement de la fiche, de ces pages ou de `styles/global/tableaux.css` qui touche à l'un de ces points.
 
 Le build demande le contenu : un extrait du site de dev, désigné par `MAVERICK_CONTENU`.
 
@@ -50,7 +50,7 @@ npm run db:extrait                     # session cloud : NODE_USE_ENV_PROXY=1 np
 export MAVERICK_CONTENU="$PWD/../var/extrait/maverick-dev.db"
 npm run build                          # après chaque changement de src/ : ces tests lisent dist/
 npm ci --prefix test/navigateur        # une fois ; inutile dans une session cloud, qui a déjà Playwright et Chromium
-npm run test:navigateur                # environ 30 secondes
+npm run test:navigateur                # une à deux minutes
 ```
 
 - **Dans une session cloud**, le `fetch` de Node ignore le proxy, qui ajoute la clé de lecture : sans `NODE_USE_ENV_PROXY=1`, `db:extrait` répond 401. Aucune clé n'est à poser.

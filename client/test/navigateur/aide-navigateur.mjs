@@ -8,7 +8,7 @@
 //   await allongerLesListes(page)                 un contenu plus long que celui d'aujourd'hui, comme le site de dev peut en recevoir
 //
 // Navigateur, dans l'ordre : MAVERICK_NAVIGATEUR (chemin d'un Chromium), celui des sessions cloud de Claude, Chrome, Edge. Rien n'est jamais téléchargé.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { createRequire } from 'node:module';
 import { extname, join, normalize, sep } from 'node:path';
@@ -114,6 +114,10 @@ export async function ouvrirLeSite({ lancer = lancerLeNavigateur } = {}) {
   }
 }
 
+/** Les adresses des pages construites dont le HTML contient `motif`. */
+export const pagesConstruites = (motif) => readdirSync(DIST, { recursive: true }).filter((f) => f.endsWith(`${sep}index.html`) && motif.test(readFileSync(join(DIST, f), 'utf8')))
+  .map((f) => `/${f.slice(0, -'index.html'.length).split(sep).join('/')}`);
+
 /**
  * Ce qui ne se voit pas dans les listes ouvertes que désigne `selecteur`, à la largeur courante de la fenêtre, quelle que soit leur forme (tableau, rangs, cartes) :
  * une case dont le contenu sort du cadre ou n'est pas affiché, deux cases d'une ligne l'une sur l'autre, une case décalée de l'en-tête de sa colonne. Une phrase par
@@ -123,7 +127,7 @@ export async function ouvrirLeSite({ lancer = lancerLeNavigateur } = {}) {
  */
 export const defautsDesListes = (page, selecteur, cachees = ':not(*)') => page.locator(selecteur).evaluateAll((tables, cachees) => [...new Set(tables.flatMap((table) => {
   const montrees = (elements) => [...elements].filter((el) => !el.matches(cachees));
-  const cadre = table.closest('.tableau__defile, .tableau--defile').getBoundingClientRect();
+  const cadre = (table.closest('.tableau__defile, .tableau--defile') ?? table).getBoundingClientRect(); // un tableau écrit défile lui-même
   const place = (el) => { const plage = document.createRange(); plage.selectNodeContents(el); return plage.getBoundingClientRect(); };
   const croise = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 2 && b.top < a.bottom - 2;
   const colonnes = [...table.tHead.rows[0].cells].map((el) => ({ nom: el.textContent.trim(), boite: el.getBoundingClientRect() }));

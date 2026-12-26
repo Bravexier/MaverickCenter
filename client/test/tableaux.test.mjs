@@ -195,8 +195,10 @@ test('le site construit : chaque tableau des règles suit le gabarit, dans un ca
       const classe = /class="([^"]*)"/.exec(m[1])?.[1] ?? '';
       const avant = main.slice(0, m.index);
       if (!classe) {
-        // un tableau écrit en Markdown : dans le texte d'une page du wiki ou du guide
-        assert.ok(/class="(?:[^"]* )?prose\b/.test(avant.slice(avant.lastIndexOf('<div class="'))), `${chemin.join('/')} : <table> nue hors du texte`);
+        // un tableau écrit en Markdown : dans le texte d'une page du wiki ou du guide, et dans l'enveloppe que le middleware lui donne (R491)
+        const enveloppe = avant.lastIndexOf('<div class="');
+        assert.match(avant.slice(enveloppe), /^<div class="tableau-ecrit[^>]*>$/, `${chemin.join('/')} : <table> nue sans son enveloppe`);
+        assert.ok(/class="(?:[^"]* )?prose\b/.test(avant.slice(avant.lastIndexOf('<div class="', enveloppe - 1), enveloppe)), `${chemin.join('/')} : <table> nue hors du texte`);
         continue;
       }
       if (GRILLES.some((g) => classe.split(' ').includes(g))) continue;
