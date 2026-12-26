@@ -60,6 +60,18 @@ for (const [nom, tableaux] of Object.entries({ 'la liste des monstres': LISTE, '
   });
 }
 
+test('R497 : sur le téléphone le plus étroit, un long mot d’un nom ou d’un type tient sur sa ligne dans la liste des monstres', async (t) => {
+  const { page } = await ouvrir(t, '/bestiaire/', { largeur: 320 });
+  assert.deepEqual(await page.locator(`${LISTE} tbody tr`).first().evaluate((ligne) => {
+    const place = document.createRange();
+    return [[ligne.cells[0].querySelector('a'), 'Tourbillonnant'], [ligne.cells[1], 'Crépusculaire']].map(([el, mot]) => {
+      el.textContent = mot;
+      place.selectNodeContents(el);
+      return [mot, new Set([...place.getClientRects()].map(({ top }) => Math.round(top))).size];
+    });
+  }), [['Tourbillonnant', 1], ['Crépusculaire', 1]]);
+});
+
 test('R495 : le butin de chaque monstre, du téléphone au grand écran, montre ses trois catégories, même avec un texte agrandi', async (t) => {
   const { page, erreurs } = await site.page(t);
   await rassemblerLesButins(page);

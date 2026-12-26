@@ -89,6 +89,26 @@ test('R496 : les tableaux d’un groupe ont toujours la même forme ; sur un gra
   }
 });
 
+test('R497 : sur un téléphone, une carte de sort et son détail se voient en entier, même sur le plus étroit ou avec un texte agrandi', async (t) => {
+  const { page, erreurs } = await ouvrirToutesLesMagies(t);
+  const defauts = {};
+  for (const ouverts of [false, true]) {
+    await page.locator('.sort__detail').evaluateAll((details, ouverts) => details.forEach((detail) => { detail.hidden = !ouverts; }), ouverts);
+    for (const [largeur, texte] of [[320, 100], [340, 100], [360, 100], [390, 100], [430, 100], [700, 100], [360, 125], [390, 125]]) {
+      await page.setViewportSize({ width: largeur, height: 900 });
+      await page.evaluate((taille) => { document.documentElement.style.fontSize = `${taille}%`; }, texte);
+      const [cache, coupees] = await page.evaluate(() => {
+        const place = document.createRange();
+        return [Math.max(...[...document.querySelectorAll('.sorts-wrap')].map((cadre) => cadre.scrollWidth - cadre.clientWidth)),
+          [...document.querySelectorAll('.sort__main > *')].filter((el) => { place.selectNodeContents(el); return place.getBoundingClientRect().right > el.getBoundingClientRect().right + 1; }).length];
+      });
+      if (cache || coupees) defauts[`${ouverts ? 'détails ouverts, ' : ''}à ${largeur} px, texte à ${texte} %`] = `${cache} px cachés à droite, ${coupees} cases débordent`;
+    }
+  }
+  assert.deepEqual(defauts, {});
+  assert.deepEqual(erreurs, []);
+});
+
 test('R496 : la place estimée d’un groupe de tableaux n’est jamais plus petite que la vraie, et la dépasse de peu', async (t) => {
   const { page } = await ouvrirToutesLesMagies(t);
   const estimees = await page.locator(GROUPES).evaluateAll((groupes) => groupes.map((groupe) => ({

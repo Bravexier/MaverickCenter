@@ -242,7 +242,7 @@ html.js .bestiaire .bfiche__choix.js-seul { display: flex; }
 }
 /* un cadre trop étroit (décision R495, le gabarit de styles/global/tableaux.css) : les pastilles des catégories passent à la ligne, puis chaque espèce prend
    trois rangs, son nom, son type et son échelle, ses catégories, ses lieux ; l'en-tête, ses boutons de tri compris, reste en haut du cadre */
-#monstres .btableau__defile { --place: 31.2rem; --rangs: minmax(0, 1.25fr) minmax(0, 1fr) 3.6rem; }
+#monstres .btableau__defile { --place: 31.2rem; --rangs: minmax(0, 1.2fr) minmax(0, 1fr) 3.3rem; }
 @media screen and (min-width: 70.01rem) {
   #monstres .btableau__defile { --place: 30.4rem; }
 }
