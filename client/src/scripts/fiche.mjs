@@ -1058,7 +1058,7 @@ function ligneDeFamilleDeLaPage(f) {
 /** Pourquoi un bonus de sort n'est pas compté (sortDuMoment, lib/sort-bonus-texte.mjs). */
 const RAISONS_DES_SORTS = {
   situation: 'selon la situation', progression: 'progression par niveau à préciser', posture: 'dans une autre posture', des: 'pas de dés écrits',
-  non_chiffre: 'valeur écrite non chiffrée', sans_chakra: 'le sort ne consomme pas de chakra',
+  non_chiffre: 'valeur écrite non chiffrée', sans_chakra: 'le sort ne consomme pas de chakra', pas_attaque: 'ce sort n’est pas une attaque',
 };
 
 /**
@@ -1404,7 +1404,7 @@ function construireSortPrepare() {
 function calculsDuSort(sort, m, auNm) {
   const detail = (base, lignes, fin = []) => [base, ...lignes.map((x) => (x.crans || x.des ? x.nom : x.maximum ? `${x.nom} (${x.valeur})` : `${x.nom} : ${signe(x.valeur)}`)), ...fin].join('\n');
   const nonComptes = (colonne) => (m.nonComptes ?? []).filter((x) => x.cible === colonne)
-    .map((x) => `Non compté (${RAISONS_DES_SORTS[x.raison] ?? x.raison}) : ${x.nom} ${signe(x.valeur)}`);
+    .map((x) => `Non compté (${RAISONS_DES_SORTS[x.raison] ?? x.raison}) : ${x.nom} ${x.des ? `+${x.valeur}d` : signe(x.valeur)}`);
   const calcule = m.cout.calcule;
   const parUnite = m.cout.fois;
   // (un coût qui monte à chaque unité, décision R248 : « 4 + 5 + 6 », le premier au coût écrit, chacun des suivants plus cher du pas)
