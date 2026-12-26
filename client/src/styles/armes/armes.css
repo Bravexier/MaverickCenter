@@ -84,8 +84,8 @@ html.js .armes-outils__boutons { display: flex; }
    largeur : celle des armures (38 % de la vue, comme `.armures-vue`, le menu compris dans la vue) quand tout tient ; sur écran moyen, il rétrécit
    jusqu'à 16rem pour laisser au tableau ses 8 colonnes (réponse du propriétaire, 2026-11-05 : « Panneau de l'arme plus étroit », qui remplace là
    « avec la même largeur ») : la colonne du tableau garde au moins `--armes-tableau-min` (52.5rem, ce que demande la plus large des familles de la
-   base, Lance/Arme d'hast : 837 px mesurés, cases resserrées), le panneau prend la place qui reste, entre 16rem (sa fiche, ses tuiles l'une sous
-   l'autre, ses deux tableaux l'un sous l'autre restent lisibles, mesuré à 1280 px) et 38 %. Il suit le défilement ; arrivée au bout du sien, la
+   base, Lance/Arme d'hast : 837 px mesurés, cases resserrées ; quand il ne les a pas, il change de forme, R487 plus bas), le panneau prend la place qui
+   reste, entre 16rem (sa fiche, ses tuiles l'une sous l'autre, ses deux tableaux l'un sous l'autre restent lisibles, mesuré à 1280 px) et 38 %. Il suit le défilement ; arrivée au bout du sien, la
    molette fait défiler la page (pas d'`overscroll-behavior: contain` : « qu'elle descende la fenêtre entière si le max est atteint sur
    l'intermédiaire »). Sous 80rem, le panneau passe par-dessus la page une fois une arme choisie (plus bas) ; les familles sont dans le menu du site (R321 (2)).
    Sans JavaScript, le panneau (matériaux, améliorations) vient sous les tableaux. */
@@ -228,6 +228,71 @@ html.js .arme--elementaire.est-choisie > .arme__nom, html.js .arme--elementaire.
 @container (max-width: 17rem) {
   #armes-elementaires tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #armes-elementaires tr > :nth-child(-n + 5) { grid-column: 1 / -1; }
+}
+
+/* Les tableaux des familles (R487) montrent eux aussi toutes leurs colonnes, armes élémentaires dépliées comprises. Selon la largeur de leur cadre : un tableau ;
+   deux rangs par arme, son type sous sa compétence (un écran de 1280px) ; une carte par arme (un téléphone). L'en-tête suit la même grille. En mode modification,
+   leur tableau défile comme avant (« Garder tel quel ») : leur cadre n'y est pas un conteneur, aucune de ces formes ne s'applique. `wbr` : le passage à la ligne
+   après un « / » (lib/armes-rendu.mjs) ne sert que là où la place manque ; ailleurs, il changerait la largeur des colonnes. */
+body:not(.ed-mode) #armes [id^="famille-"] .tableau__defile { container: famille-d-armes / inline-size; }
+#armes [id^="famille-"] tr > :nth-child(1) { grid-area: nom; }
+#armes [id^="famille-"] tr > :nth-child(2) { grid-area: competence; }
+#armes [id^="famille-"] tr > :nth-child(3) { grid-area: type; }
+#armes [id^="famille-"] tr > :nth-child(4) { grid-area: degats; }
+#armes [id^="famille-"] tr > :nth-child(5) { grid-area: types; }
+#armes [id^="famille-"] tr > :nth-child(6) { grid-area: portee; }
+#armes [id^="famille-"] tr > :nth-child(7) { grid-area: solidite; }
+#armes [id^="famille-"] tr > :nth-child(8) { grid-area: origine; }
+#armes [id^="famille-"] wbr { display: none; }
+/* tableau : les cases resserrées d'un grand écran, sauf la marge du nom, où tient le liseré d'une arme choisie. Là où il est trop large pour son cadre (il
+   demande jusqu'à 813px), ses valeurs passent à la ligne ; au-delà, rien ne change */
+@container famille-d-armes (width > 48rem) {
+  #armes [id^="famille-"] tr > * { padding-right: 0.45rem; }
+  #armes [id^="famille-"] tr > :not(:first-child) { padding-left: 0.45rem; }
+}
+@container famille-d-armes (max-width: 52rem) {
+  #armes [id^="famille-"] wbr { display: inline; }
+  #armes [id^="famille-"] :is(.arme__degats, .arme-comp) { white-space: normal; }
+  #armes [id^="famille-"] .arme__competence { min-width: 0; }
+}
+/* rangs et cartes : la ligne, et non plus ses cases, porte le filet et le liseré (`:where` : une ligne repliée, filtrée ou vide le reste). Les colonnes sont
+   calées sur leur mot ou leur pastille les plus larges (« d'Obsidienne », « Drassah'thac », « Espace/Temps »), qu'elles ne coupent pas */
+@container famille-d-armes (max-width: 48rem) {
+  :where(#armes [id^="famille-"]) :is(table, thead, tbody, .arme-suite, .arme__effets) { display: block; }
+  :where(#armes [id^="famille-"]) tr:not(.arme-suite) { display: grid; }
+  #armes [id^="famille-"] tr { padding-left: 5px; break-inside: avoid; }
+  #armes [id^="famille-"] tr > * { position: static; min-width: 0; padding: 0.4rem 0.3rem; border: 0; box-shadow: none; overflow-wrap: anywhere; }
+  #armes [id^="famille-"] :is(thead th, .arme-dgt) { white-space: normal; }
+  #armes [id^="famille-"] :is(.arme__type, .arme__origine) { font-size: var(--fs-md); }
+  #armes [id^="famille-"] :is(.arme-comp, .arme-dgt) { padding-left: 0.35rem; padding-right: 0.35rem; }
+  #armes [id^="famille-"] .arme__types { padding-right: 0; }
+  #armes [id^="famille-"] .arme-suite__marge { display: none; }
+  #armes [id^="famille-"] .arme__effets { padding-top: 0; padding-bottom: 0.65rem; }
+  #armes [id^="famille-"] td[data-label]::before { display: block; font-size: var(--fs-xs); color: color-mix(in srgb, var(--text) 50%, var(--muted)); }
+  #armes [id^="famille-"] thead > tr { padding-top: 0.2rem; padding-bottom: 0.2rem; background: var(--fond-creux); border-bottom: 1px solid var(--filet-fort); }
+  #armes [id^="famille-"] thead th { padding-top: 0.15rem; padding-bottom: 0.15rem; }
+  #armes [id^="famille-"] tbody > tr + tr.arme { border-top: 1px solid var(--border); }
+  html.js #armes [id^="famille-"] tbody > :is(:hover, :has(+ .arme-suite:hover), .arme:hover + .arme-suite) { background: var(--arm-soft); }
+  #armes [id^="famille-"] tbody > :is(.arme--depart, .arme--depart + tr) { box-shadow: inset 5px 0 0 var(--depart); }
+  #armes [id^="famille-"] tbody > :is(.arme--elementaire, .arme-suite--elementaire) { border-color: var(--elem-filet); box-shadow: inset 4px 0 0 var(--couleur), inset 5px 0 0 var(--elem-bord); }
+  #armes [id^="famille-"] tbody > :is(.est-choisie, .est-choisie + tr) { box-shadow: inset 5px 0 0 var(--arm); }
+  #armes [id^="famille-"] tbody > :is(.arme--elementaire.est-choisie, .arme--elementaire.est-choisie + tr) { box-shadow: inset 3px 0 0 var(--arm), inset 5px 0 0 var(--couleur); }
+}
+@container famille-d-armes (39rem < width <= 48rem) {
+  #armes [id^="famille-"] tr { grid-template: 'nom competence degats types portee solidite origine' auto 'nom type degats types portee solidite origine' 1fr / minmax(0, 1fr) 6rem 4.2rem 7.8rem 3.6rem 4.1rem 6.1rem; }
+  #armes [id^="famille-"] thead th { align-self: end; }
+  #armes [id^="famille-"] .arme__competence { padding-bottom: 0.1rem; }
+  #armes [id^="famille-"] .arme__type { padding-top: 0.1rem; }
+}
+@container famille-d-armes (max-width: 39rem) {
+  #armes [id^="famille-"] tr { grid-template: 'nom nom competence' 'type degats types' 'portee solidite origine' / minmax(0, 1fr) minmax(4.2rem, 0.7fr) minmax(7.8rem, 1fr); }
+  #armes [id^="famille-"] tr > * { padding-top: 0.3rem; padding-bottom: 0.3rem; text-align: left !important; }
+  #armes [id^="famille-"] .arme-comp { display: inline-block; }
+  #armes [id^="famille-"] td[data-label]::before { content: attr(data-label); }
+}
+/* cartes d'un cadre plus étroit encore (texte agrandi par le lecteur) : une valeur par rang, sauf la portée et la solidité */
+@container famille-d-armes (max-width: 17rem) {
+  #armes [id^="famille-"] tr { grid-template: 'nom nom' 'competence competence' 'type type' 'degats degats' 'types types' 'portee solidite' 'origine origine' / minmax(0, 1fr) minmax(0, 1fr); }
 }
 
 .arme__choisir, .materiau__choisir, .amelioration__choisir { all: unset; cursor: pointer; font-weight: 700; line-height: 1.35; }
@@ -446,4 +511,6 @@ body.ed-mode .armes :is(.arme__competence, .arme__type, .arme__nom) select.ed-sa
   .armes-tableaux > .armes-famille:not(.est-filtree) { display: block !important; }
   .armes-vue { grid-template-columns: minmax(0, 1fr) !important; grid-template-areas: 'tableaux' 'cote' !important; }
   .armes-cote { display: grid !important; position: static !important; max-height: none !important; }
+  /* d'une page à l'autre, l'en-tête d'un tableau se répète, pas celui des deux rangs : une valeur y porte alors le nom de sa colonne, comme en carte */
+  @container famille-d-armes (max-width: 48rem) { #armes [id^="famille-"] td[data-label]::before { content: attr(data-label); } }
 }

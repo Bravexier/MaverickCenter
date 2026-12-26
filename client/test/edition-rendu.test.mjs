@@ -53,6 +53,11 @@ test('texte échappé, rendu inconnu = texte, champ vide', () => {
   assert.equal(rendreChamp('texte', null), '');
 });
 
+test('R487 : le type et l’origine d’une arme passent à la ligne après un « / », jamais dans une balise du glossaire', () => {
+  assert.equal(RENDUS['arme-type']('hast/bâton'), 'hast/<wbr>bâton');
+  assert.match(RENDUS['arme-origine'](null, { provenance_mot: 'Origine', provenance: 'A/{{magie|Espace/Temps}}/B' }), />A\/<wbr>\{\{magie\|Espace\/Temps\}\}\/<wbr>B<\/span>$/);
+});
+
 test('armes : la remarque (décision R91) en étoile, son texte échappé en infobulle et en aria-label ; rien sans remarque ; la ligne la porte dans sa colonne', () => {
   const texte = 'Coupe <vraiment> « bien » & "net"';
   const echappe = 'Coupe &lt;vraiment&gt; « bien » &amp; &quot;net&quot;';

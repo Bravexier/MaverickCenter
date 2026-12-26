@@ -859,10 +859,17 @@ ne sert qu'à la recherche et aux `[[liens]]`, et suit les tables à chaque modi
   JavaScript et en mode modification, les deux colonnes de coût se voient ; en mode modification, ses lignes sont en lecture (leur source est la page
   « Pièces élémentaires ») : ni champ, ni Supprimer ; une arme créée prend place à la fin du tableau de sa famille, après les armes élémentaires de la
   dernière arme.
+- **Toutes les colonnes d'une famille à toute largeur** (décision R487, 2026-12-26, qui remplace le « Laisser comme ça » du 2026-11-05) : aucun tableau de
+  famille ne défile plus de côté en lecture, armes élémentaires dépliées comprises. La forme suit la largeur du **cadre** du tableau, pas celle de l'écran
+  (la fiche de l'arme est à côté) : au-delà de 52rem, le tableau d'avant ; jusqu'à 48rem, le même, dont les valeurs passent à la ligne
+  (« D6/D8/D10+13 » après un « / », par les `<wbr>` de `lib/armes-rendu.mjs`) ; jusqu'à 39rem, deux rangs par arme, le Type sous la Compétence (un écran de
+  1280 px) ; en dessous, une carte par arme (un téléphone), où Portée, Solidité et Origine portent le nom de leur colonne (`data-label`, celui de l'en-tête) ;
+  à l'impression, ces noms s'écrivent aussi sur deux rangs, l'en-tête ne se répétant pas d'une page à l'autre. En **mode modification**, le tableau défile
+  de côté comme avant (« Garder tel quel ») : aucune de ces formes ne s'y applique (`@container` de `styles/armes/armes.css`, bloc R487).
 - **Tableau « Armes élémentaires »** (décision R485, qui complète R401 (7) ; demande du propriétaire, 2026-12-25 : « Dans la pages des armes j'aimerai
   avoir un onglet de plus qui permet de lister toutes les armes élémentaires, triés par magie. On rajouterai après "Bombes" l'option Armes élémentaires.
   Dedans un tableau avec toutes les armes élémentaires, et au sommet, les filtres, magies par magies cliquables. » ; puis « Ajouter, garder les
-  boutons ») : dans les familles rien ne change (boutons à l'écu, ligne dépliée sous l'arme de base). Après la dernière famille, l'entrée du menu
+  boutons ») : les familles gardent leurs boutons à l'écu et la ligne dépliée sous l'arme de base. Après la dernière famille, l'entrée du menu
   « ARMES ÉLÉMENTAIRES » (son compte, sans dé) montre le dernier tableau (`#armes-elementaires`), absent s'il n'y a aucune arme élémentaire
   (`components/armes/TableauElementaires.astro`, `lib/armes-rendu.mjs#armesElementairesParMagie`). Toutes les armes élémentaires, **triées par magie**
   dans l'ordre du menu des magies, puis dans celui des familles du menu. Colonnes Nom, Arme de base, Compétence, Dégâts, Type de dégâts, Portée,

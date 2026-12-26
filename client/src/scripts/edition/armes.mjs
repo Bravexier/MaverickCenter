@@ -56,14 +56,18 @@ function recompter(famille) {
  * Les lignes d'une arme que la page n'a pas (la sienne et celle de ses effets : lib/armes-rendu.mjs#htmlDeLigneDArme), ajoutées à la fin du tableau de sa
  * famille, après les armes élémentaires de la dernière arme (chacune suit son arme de base, R401) : là où la page construite la rangera, son `ordre` étant
  * le dernier de la famille (serveur/edition-armes.mjs). Rien si la famille n'est pas sur la page ; rend la ligne de l'arme.
+ * Sa carte nomme sa solidité (`data-label`, R487) comme les autres : « {{solidite}} » est une balise du glossaire, rendue à la construction seulement dans
+ * cet attribut (mots-cles-vivants.mjs ne le lit pas), donc reprise d'une arme de la page.
  */
 function ajouter(ed, ligne) {
   if (ligneDe(ligne.id)) return ligneDe(ligne.id);
   const famille = document.getElementById(`famille-${ligne.famille_id}`);
   const corps = famille?.querySelector('tbody');
   if (!corps) return null;
+  const nomDeLaSolidite = document.querySelector('.arme__durabilite')?.dataset.label;
   corps.insertAdjacentHTML('beforeend', htmlDeLigneDArme(ligne, ed.listes));
   const tr = ligneDe(ligne.id);
+  if (tr && nomDeLaSolidite) tr.querySelector('.arme__durabilite').dataset.label = nomDeLaSolidite;
   tr?.classList.add('ed-nouveau');
   recompter(famille);
   return tr;

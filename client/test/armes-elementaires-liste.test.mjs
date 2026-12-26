@@ -57,13 +57,14 @@ test('R485 : la ligne de ce tableau : son préfixe, dépliée, dans la couleur d
   }
 });
 
-test('R485 : dans un cadre étroit, une valeur que rien d’autre ne nomme porte le nom de sa colonne, et les dés d’un pugilat passent à la ligne après un « / »', () => {
+test('R485, R487 : dans un cadre étroit, une valeur que rien d’autre ne nomme porte le nom de sa colonne, et les dés d’un pugilat passent à la ligne après un « / »', () => {
   assert.ok(liste.some((ae) => !ae.de && ae.de_regle), 'un pugilat parmi les armes d’essai');
   for (const ae of liste) {
-    const html = ligneDeLaListe(ae);
-    assert.deepEqual([...html.matchAll(/<td class="arme__(\w+)" data-label="[^"]+"/g)].map((m) => m[1]), ['type', 'portee', 'durabilite'], ae.id);
-    assert.doesNotMatch(htmlDeLigneDArmeElementaire(ae, { solidite }, contexte), /data-label|<wbr>/, `${ae.id} : dans sa famille, rien ne change`);
-    assert.doesNotMatch(html.match(/<span class="arme-degats"[^>]*>(.*?)<\/span>/)[1], /\/(?!<wbr>)/, ae.id);
+    const dansSaFamille = htmlDeLigneDArmeElementaire(ae, { solidite }, contexte);
+    for (const [html, nommees] of [[ligneDeLaListe(ae), ['type', 'portee', 'durabilite']], [dansSaFamille, ['portee', 'durabilite', 'origine']]]) {
+      assert.deepEqual([...html.matchAll(/<td class="arme__(\w+)" data-label="[^"]+"/g)].map((m) => m[1]), nommees, ae.id);
+      assert.doesNotMatch(html.match(/<span class="arme-degats"[^>]*>(.*?)<\/span>/)[1], /\/(?!<wbr>)/, ae.id);
+    }
   }
 });
 
