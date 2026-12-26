@@ -60,6 +60,7 @@
   top: var(--y);
   z-index: var(--ordre);
   width: var(--l);
+  min-width: min-content; /* un mot encore plus large que sa pastille l'élargit, il ne se coupe pas (R493) */
   transform: translate(-50%, -50%);
 }
 
@@ -67,8 +68,19 @@
 .magies-orbite__position:focus-within { z-index: 1000; }
 
 .magies-orbite__noeud { min-height: var(--h); padding: 0.45rem 0.6rem; }
+.magies-orbite__nom { overflow-wrap: break-word; }
 .magies-orbite__noeud:hover,
 .magies-orbite__noeud:focus-visible { z-index: 6; }
+
+/* Grand écran, carte de moins de 57.5rem (écran de moins de 1280 px, ou de 1100 px menu latéral réduit) : le texte et les marges d'une pastille
+   rétrécissent avec elle, sans descendre sous la plus petite taille du site (R493). */
+@media (min-width: 60.0625rem) {
+  .magies-orbite__noeud {
+    gap: clamp(0.2rem, 1.5cqw - 0.36rem, 0.5rem);
+    padding-inline: clamp(0.2rem, 2cqw - 0.55rem, 0.6rem);
+    font-size: clamp(var(--fs-xxs), 1.6cqw, var(--fs-lg));
+  }
+}
 
 /* Écran étroit (le menu passe aussi sous le logo à 60rem) : la carte sur deux colonnes, largeurs en cqw (largeur de la carte, sans les marges de la page). */
 @media (max-width: 60rem) {
@@ -78,7 +90,7 @@
   .magies-orbite__position { left: var(--mx); top: var(--my); width: min(9rem, 46cqw); }
   .magies-orbite__position--potentiel { width: min(12rem, 80cqw); }
   .magies-orbite__position--elementaire { width: min(8rem, 36cqw); }
-  .magies-orbite__noeud { min-height: 2.9rem; }
+  .magies-orbite__noeud { min-height: 2.9rem; font-size: clamp(var(--fs-xxs), 4.8cqw, var(--fs-lg)); } /* plus petit sous 343 px d'écran seulement (R493) */
 }
 
 @media (prefers-reduced-motion: reduce) {
