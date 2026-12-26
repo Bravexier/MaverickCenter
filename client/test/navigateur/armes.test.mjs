@@ -14,6 +14,12 @@ let site;
 before(async () => { site = await ouvrirLeSite(); });
 after(() => site?.fermer());
 
+/** Le liseré d'une arme choisie (le choix, puis sa magie : une ombre de la ligne en carte, de la case du nom en tableau) et la place de son nom, en pixels. */
+const lisereEtNom = (arme) => arme.evaluate((l) => [
+  Math.max(...[l, l.querySelector('.arme__nom')].flatMap((e) => [...getComputedStyle(e).boxShadow.matchAll(/ (\d+)px 0px 0px 0px inset/g)].map((m) => Number(m[1])))),
+  l.querySelector('.arme__choisir').getBoundingClientRect().left - l.getBoundingClientRect().left,
+]);
+
 test('du téléphone au grand écran, le tableau « Armes élémentaires » montre toutes ses colonnes et les effets de chaque arme', async (t) => {
   const { page, erreurs } = await site.page(t);
   await page.goto(PAGE);
@@ -56,11 +62,7 @@ test('en cartes comme en tableau, le filtre par magie ne laisse que ses armes, e
     const arme = page.locator(`${TABLEAU} tbody tr.arme:visible`).first();
     await page.locator(`${TABLEAU} tbody tr.arme-suite:visible .arme__effets`).first().click();
     assert.ok(await arme.evaluate((l) => l.classList.contains('est-choisie')), `à ${largeur} px : l’arme choisie`);
-    // le liseré d'une arme choisie (le choix, puis la magie : une ombre de la ligne en carte, de la case du nom en tableau) s'arrête avant son nom
-    const [lisere, nom] = await arme.evaluate((l) => [
-      Math.max(...[l, l.querySelector('.arme__nom')].flatMap((e) => [...getComputedStyle(e).boxShadow.matchAll(/ (\d+)px 0px 0px 0px inset/g)].map((m) => Number(m[1])))),
-      l.querySelector('.arme__choisir').getBoundingClientRect().left - l.getBoundingClientRect().left,
-    ]);
+    const [lisere, nom] = await lisereEtNom(arme);
     assert.ok(lisere > 0 && lisere < nom, `à ${largeur} px : un liseré de ${lisere} px, le nom à ${nom} px`);
     assert.equal(await page.locator('#arme-fiche-titre').textContent(), await arme.locator('.arme__choisir').textContent());
     assert.deepEqual(erreurs, []);
@@ -138,18 +140,14 @@ test('R487 : en cartes, sur deux rangs comme en tableau, le filtre Compétence, 
     assert.equal(await vues(page, elementaires), 0, `à ${largeur} px : repliées au départ`);
     await page.locator(`${FAMILLES} [data-arme-elementaire]`).first().click();
     assert.equal(await vues(page, elementaires), 2, `à ${largeur} px : l’arme élémentaire et ses effets`);
-    // un clic sur les effets choisit l'arme et ouvre sa fiche ; sur deux rangs ou en carte, son liseré (une ombre de la ligne) s'arrête avant son nom
+    // un clic sur les effets choisit l'arme et ouvre sa fiche ; son liseré s'arrête avant son nom
     const arme = page.locator(`${FAMILLES} .arme--elementaire.est-depliee`);
     await page.locator(`${FAMILLES} .arme--elementaire.est-depliee + tr .arme__effets`).click();
     assert.ok(await arme.evaluate((l) => l.classList.contains('est-choisie')), `à ${largeur} px : l’arme choisie`);
     assert.equal(await page.locator('#arme-fiche-titre').textContent(), await arme.locator('.arme__choisir').textContent());
-    const [forme, lisere, nom] = await arme.evaluate((l) => [
-      getComputedStyle(l).display,
-      Math.max(0, ...[...getComputedStyle(l).boxShadow.matchAll(/ (\d+)px 0px 0px 0px inset/g)].map((m) => Number(m[1]))),
-      l.querySelector('.arme__choisir').getBoundingClientRect().left - l.getBoundingClientRect().left,
-    ]);
-    assert.equal(forme, largeur === 1536 ? 'table-row' : 'grid', `à ${largeur} px`);
-    if (forme === 'grid') assert.ok(lisere > 0 && lisere < nom, `à ${largeur} px : un liseré de ${lisere} px, le nom à ${nom} px`);
+    assert.equal(await arme.evaluate((l) => getComputedStyle(l).display), largeur === 1536 ? 'table-row' : 'grid', `à ${largeur} px`);
+    const [lisere, nom] = await lisereEtNom(arme);
+    assert.ok(lisere > 0 && lisere < nom, `à ${largeur} px : un liseré de ${lisere} px, le nom à ${nom} px`);
     assert.deepEqual(erreurs, []);
   }
 });

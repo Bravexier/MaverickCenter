@@ -250,6 +250,11 @@ body:not(.ed-mode) #armes [id^="famille-"] .tableau__defile { container: famille
 @container famille-d-armes (width > 48rem) {
   #armes [id^="famille-"] tr > * { padding-right: 0.45rem; }
   #armes [id^="famille-"] tr > :not(:first-child) { padding-left: 0.45rem; }
+  /* un grand écran, à côté du panneau, resserre aussi la marge du nom (plus haut) : celle de gauche reprend à celle de droite de quoi tenir le liseré d'une
+     arme élémentaire choisie (9px), sans élargir la colonne */
+  @media (min-width: 80rem) {
+    html.js #armes [id^="famille-"] tr > :first-child { padding-left: 0.65rem; padding-right: 0.25rem; }
+  }
 }
 @container famille-d-armes (max-width: 52rem) {
   #armes [id^="famille-"] wbr { display: inline; }

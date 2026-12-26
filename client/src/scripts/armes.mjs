@@ -665,7 +665,7 @@ if (racine) {
   }
   window.addEventListener('hashchange', () => depuisLAdresse());
 
-  // après un enregistrement du mode modification (cellules réécrites) ou à son entrée (src/scripts/edition/armes.mjs)
+  // après un enregistrement du mode modification (cellules réécrites), à son entrée ou à sa sortie (src/scripts/edition/armes.mjs)
   document.addEventListener('armes:rafraichir', () => {
     filtrer();
     ecrireLesCumuls('');

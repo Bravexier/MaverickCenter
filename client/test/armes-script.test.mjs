@@ -5,14 +5,21 @@
 // retenir l'onglet ouvert #epee par exemple ») ; l'adresse (chargement, retour arrière) et l'évènement
 // « armes:afficher » (src/scripts/edition/armes.mjs) choisissent aussi la famille ; sous le filtre, l'entrée d'une famille sans arme affichée se cache,
 // la famille affichée qui n'a plus d'arme laisse la place à la première qui en a (mêlée et distance dans une seule liste), et l'adresse la suit ;
-// l'entrée dit « N armes sur M » ; ouvrir une arme (?arme=, clic) affiche sa famille sans écrire l'adresse ; en mode modification, rien ne se cache ;
+// l'entrée dit « N armes sur M » ; ouvrir une arme (?arme=, clic) affiche sa famille sans écrire l'adresse ; en mode modification, rien ne se cache, et
+// le filtre reprend à sa sortie (avec le vrai éditeur, src/scripts/edition/editeur.mjs) ;
 // une famille sans arme (créée sur le site de dev, décision R159) garde son entrée sans filtre. Le faux navigateur ne fait pas remonter les évènements :
 // un clic s'envoie sur la racine des armes, que le script écoute.
 // La logique pure (familleARouvrir, texteDuCompte, ancreApresLeFiltre) : test/armes-filtres.test.mjs ; le HTML construit : test/armes-html.test.mjs.
 //   node --test test/armes-script.test.mjs
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import { test } from 'node:test';
+import { setImmediate as laisserFaire } from 'node:timers/promises';
 import { cliquer, el, Element, fauxDocument } from './aide-faux-dom.mjs';
+
+// les feuilles de style que Vite importe en texte (`?raw`) : vides ici
+registerHooks({ load: (url, contexte, suite) => (url.includes('.css') ? { format: 'module', source: "export default '';", shortCircuit: true } : suite(url, contexte)) });
+const { demarrer: demarrerLEditeur } = await import('../src/scripts/edition/editeur.mjs');
 
 let numero = 0;
 
@@ -260,6 +267,28 @@ test('mode modification : pas de filtre, aucune entrée cachée, même avec un f
   q.document.dispatchEvent(new Event('armes:rafraichir'));
   assert.deepEqual(q.caches(), []);
   assert.equal(q.affichee(), 'arc', 'la famille affichée reste');
+});
+
+test('mode modification quitté sans rien enregistrer : le filtre reprend, la page et l’adresse disent la même chose', async (t) => {
+  const p = await charger('?competence=arc');
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ lignes: [] }) }));
+  demarrerLEditeur(el('div', { 'data-api': '/api/', 'data-page': 'ressources/armes', 'data-base': '/' }));
+  const crayon = async () => {
+    cliquer(p.document.querySelector('.ed-crayon'));
+    await laisserFaire();
+    return p.document.body.classList.contains('ed-mode');
+  };
+  const etat = () => ({ adresse: p.adresse(), affichee: p.affichee(), caches: p.caches(), compte: p.compte.textContent, arc: p.filtre.arc.getAttribute('aria-pressed') });
+  const filtree = etat();
+  assert.deepEqual(filtree.caches, ['epees', 'dagues', 'arbalete']);
+  assert.equal(await crayon(), true);
+  assert.deepEqual(p.caches(), [], 'en mode modification, le filtre est levé');
+  assert.equal(await crayon(), false);
+  assert.deepEqual(etat(), filtree, 'de retour en lecture');
+  // un clic sur la compétence choisie la retire, au lieu de ne corriger que l'adresse
+  p.clic(p.filtre.arc);
+  assert.deepEqual(p.caches(), []);
+  assert.equal(p.adresse(), '');
 });
 
 test('l’adresse retient la famille : quand le filtre ferme celle qu’elle désigne, elle suit celle qui s’affiche ; une autre ancre reste', async () => {
