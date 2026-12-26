@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 197 : 232 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 198 : 233 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -14,7 +14,7 @@
 - [4. ANNEXES DES MAGIES : états, résistances, météo, modes hyper et super (famille « annexes »)](#4-annexes-des-magies--états-résistances-météo-modes-hyper-et-super-famille--annexes) : `resistance_palier`, `etat`, `etat_magie`, `etat_stade`, `etat_palier`, `meteo`, `meteo_effet`, `mode_texte`, `mode_hyper_depassement`, `mode_super_objet`, `mode_hyper_effet`, `mode_hyper_lecture`
 - [5. DIEUX](#5-dieux) : `dieu`
 - [5 bis. CHRONOLOGIE : les événements datés du Codex et des races (famille « chronologie » ; migration 0035, docs/chronologie.md)](#5-bis-chronologie--les-événements-datés-du-codex-et-des-races-famille--chronologie---migration-0035-docschronologiemd) : `evenement`, `evenement_extrait`, `categorie_chronologie`, `evenement_categorie`
-- [6. CLASSES, SPÉCIALITÉS, CAPACITÉS (famille « classes »)](#6-classes-spécialités-capacités-famille--classes) : `categorie_classe`, `classe`, `specialite`, `capacite`, `objet_depart`, `classe_objet_depart`, `classe_maitrise_armure`, `classe_maitrise_arme`, `maitrise_arme_part`, `maitrise_arme_part_liste`, `capacite_nm_gagne`, `classe_annexe_entree`, `capacite_variable`, `capacite_npm_plafond`, `capacite_condition_emplacements`
+- [6. CLASSES, SPÉCIALITÉS, CAPACITÉS (famille « classes »)](#6-classes-spécialités-capacités-famille--classes) : `categorie_classe`, `classe`, `specialite`, `capacite`, `objet_depart`, `classe_objet_depart`, `classe_maitrise_armure`, `classe_maitrise_arme`, `maitrise_arme_part`, `maitrise_arme_part_liste`, `capacite_nm_gagne`, `classe_annexe_entree`, `capacite_variable`, `capacite_npm_plafond`, `capacite_condition_emplacements`, `don_bonus`
 - [7. RACES, ETHNIES, ACCESSIBILITÉS (famille « races »)](#7-races-ethnies-accessibilités-famille--races) : `race`, `race_restriction_carac`, `ethnie`, `ethnie_resistance`, `race_classe`, `race_magie`, `race_don`, `race_don_tableau_colonne`, `race_don_tableau_ligne`, `race_don_tableau_cellule`, `echelle_relation`, `peuple`, `relation_peuple`
 - [8. BESTIAIRE : invocations et créatures (famille « bestiaire »)](#8-bestiaire--invocations-et-créatures-famille--bestiaire) : `invocation`, `invocation_capacite_commune`, `invocation_resistance`, `invocation_bloc`, `invocation_bloc_magie`, `creature`, `creature_ressource`, `creature_caracteristique`, `creature_bonus_npm`, `creature_attaque`, `creature_attaque_type`, `creature_capacite`, `creature_capacite_sort`, `creature_capacite_resistance`, `creature_effet`
 - [8 bis. BESTIAIRE 2.0 : monstres, butin, échelles de puissance (famille « monstres »)](#8-bis-bestiaire-20--monstres-butin-échelles-de-puissance-famille--monstres) : `monstre_regle`, `monstre_echelle`, `monstre_butin_objet`, `monstre_groupe`, `monstre_type`, `alignement`, `monstre_espece`, `lieu`, `monstre_espece_lieu`, `monstre_espece_bloc`, `monstre_butin_tranche`, `monstre_butin`, `monstre`, `monstre_rubrique`, `monstre_caracteristique`, `monstre_attaque`, `monstre_attaque_type`, `monstre_capacite_commune`, `monstre_capacite`, `monstre_capacite_valeur`, `monstre_defense`
@@ -1221,6 +1221,23 @@ Dons acquis qui comptent comme une condition de plus dans le nombre d'emplacemen
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `capacite_id` | TEXT | oui | PK, → capacite.id |  |
+
+### `don_bonus`
+
+Bonus chiffrés d'un don, comptés par la fiche (décision R502, migration 0198 ; demande du propriétaire : « Il faudra repenser la table des dons pour inclure ce type de bonus. ») : ce que le don donne tout le temps et que la fiche additionne (l'AM de base du Moine, la santé du Lutteur, l'initiative du Myrmidon…), rangé comme une donnée du don et jamais relu de son texte. Un bonus de situation (« contre les non-morts ») n'a pas de ligne : le texte du don le mentionne (R128) ; ni un don de classe ou une entrée qui n'est pas un passif. Posé sur un don de race, il remplace ce que l'ethnie porte déjà (ethnie.bonus_ap…). Écrits et modifiés sur le site de dev, avec le don ; lus par lib/fiche-regles.mjs (`bonus` d'un don), comptés par lib/fiche-moteur.mjs#bonusDesDons ; le vocabulaire et ses noms : lib/don-bonus.mjs#CIBLES_DES_BONUS. Un bonus appartient à un seul don : un don de classe (`capacite_id`), une entrée du tableau annexe d'une classe (`entree_id`, les dons « Variable » du Mage Bleu, R181) ou un don de race (`race_don_id`). cible : armure_ap, armure_am (de base), sante, chakra, barriere, initiative, vitesse_sol, vitesse_nage ; portee_armes et degats_armes : les armes de la famille `arme_famille_id`, ou toutes sans elle (une ligne par famille quand le don en cite plusieurs) ; symbiose_am : l'armure magique que donne la posture Symbiose (R100), multipliée par `valeur` ; valeur : signée (« perd -2 mouvement sur l'eau ») ; avec `pas` et `niveaux`, elle augmente de `pas` tous les `niveaux` niveaux, à l'inférieur (R110) : valeur + pas × ⌊N ÷ niveaux⌋, N le niveau de la classe du don, ou le niveau global pour un don de race.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER | oui | PK |  |
+| `capacite_id` | TEXT | non | → capacite.id |  |
+| `entree_id` | TEXT | non | → classe_annexe_entree.id |  |
+| `race_don_id` | TEXT | non | → race_don.id |  |
+| `cible` | TEXT | oui |  |  |
+| `arme_famille_id` | TEXT | non | → arme_famille.id | portee_armes, degats_armes : la seule famille visée ; NULL = toutes les armes |
+| `valeur` | INTEGER | oui |  |  |
+| `pas` | INTEGER | non |  | NULL : le bonus ne change pas avec le niveau |
+| `niveaux` | INTEGER | non |  |  |
+| `condition` | TEXT | non |  | NULL = toujours ; sans_armure : aucune armure portée |
 
 ## 7. RACES, ETHNIES, ACCESSIBILITÉS (famille « races »)
 

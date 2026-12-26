@@ -1,4 +1,5 @@
-// Un don qui porte une règle en données (la magie d'un don « Variable », R181 ; le plafond de NPM, R188 ; la condition d'emplacements de sorts, R189)
+// Un don qui porte une règle en données (la magie d'un don « Variable », R181 ; le plafond de NPM, R188 ; la condition d'emplacements de sorts, R189 ; les
+// bonus que la fiche compte, R502)
 // se supprime sur le site de dev, et ses règles partent avec lui, notées au journal avant lui (réponse du propriétaire : « Autoriser et journaliser » ;
 // serveur/edition.mjs#retirerLesReglesDuDon). Avant, la cascade du schéma les retirait hors du journal. Ici : la liste des tables contre le schéma, et le journal
 // du service. Dons choisis dans l'état d'import, par id (le site de dev change le type d'un don, et quitter « Variable » retire sa ligne de capacite_variable,
@@ -19,6 +20,9 @@ import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const dossier = dossierTemporaire('regles-du-don');
 
+/** Les bonus d'un don naissent après l'import (migration 0198) : le scénario en pose un, sur un don en place sans autre règle. */
+const SANS_LIGNE_D_IMPORT = 'don_bonus';
+
 /**
  * Pour chaque table de règles, le premier don de l'import qui en porte une ligne et qui se supprime d'ici (ni don de spécialité) : choix stable, par id.
  * De préférence un don encore en place avec cette ligne : un don que le site a supprimé ne se remet pas toujours (sa place, `capacite_emplacement`, peut
@@ -30,6 +34,10 @@ const DONS = (() => {
   const courante = new DatabaseSync(cheminBase({ sansExemples: false }), { readOnly: true });
   try {
     return Object.fromEntries(TABLES_DES_REGLES_DU_DON.map((t) => {
+      if (t === SANS_LIGNE_D_IMPORT) {
+        const autres = TABLES_DES_REGLES_DU_DON.filter((x) => x !== t).map((x) => `SELECT capacite_id FROM "${x}"`).join(' UNION ');
+        return [t, courante.prepare(`SELECT id FROM capacite WHERE nature <> 'specialite' AND id NOT IN (${autres}) ORDER BY id`).get().id];
+      }
       const ids = dImport.prepare(`SELECT DISTINCT x.capacite_id AS id FROM "${t}" x JOIN capacite c ON c.id = x.capacite_id WHERE c.nature <> 'specialite'
         ORDER BY x.capacite_id`).all().map((l) => l.id);
       const enPlace = ids.find((id) => courante.prepare(`SELECT 1 FROM "${t}" x JOIN capacite c ON c.id = x.capacite_id WHERE x.capacite_id = ?
@@ -72,6 +80,7 @@ function remettreLesDonsDImport(db) {
   };
   db.exec('PRAGMA foreign_keys = ON');
   for (const [table, id] of Object.entries(DONS)) {
+    if (table === SANS_LIGNE_D_IMPORT) continue;
     placer(id);
     remettre('capacite', { id });
     for (const ligne of dImport.prepare(`SELECT * FROM "${table}" WHERE capacite_id = ?`).all(id)) {
@@ -91,6 +100,7 @@ copyFileSync(cheminBase({ sansExemples: false }), REGLES);
   const db = new DatabaseSync(REGLES);
   try {
     remettreLesDonsDImport(db);
+    db.prepare('INSERT INTO don_bonus (capacite_id, cible, valeur) VALUES (?, ?, ?)').run(DONS[SANS_LIGNE_D_IMPORT], 'armure_am', 5);
   } finally {
     db.close();
   }
@@ -127,8 +137,9 @@ test('don supprimé : ses règles en données partent, notées au journal avant 
     assert.equal(r.statut, 200, JSON.stringify(r.corps));
     for (const id of dons) {
       assert.deepEqual(regles(id), [], id);
-      const notes = db.prepare('SELECT rang, table_nom FROM modification WHERE cle = ? AND operation = ? ORDER BY rang')
-        .all(JSON.stringify({ capacite_id: id }), 'supprimer').map((m) => ({ ...m }));
+      // par la ligne d'avant, et non par la clé : un bonus a son propre numéro
+      const notes = db.prepare("SELECT rang, table_nom FROM modification WHERE operation = 'supprimer' AND json_extract(avant, '$.capacite_id') = ? ORDER BY rang")
+        .all(id).filter((m) => TABLES_DES_REGLES_DU_DON.includes(m.table_nom));
       assert.deepEqual(notes.map((m) => m.table_nom).sort(), [...avant.get(id)].sort(), `${id} : chaque règle notée`);
       const don = db.prepare("SELECT rang FROM modification WHERE table_nom = 'capacite' AND operation = 'supprimer' AND cle = ?").get(JSON.stringify({ id }));
       assert.ok(notes.every((m) => m.rang < don.rang), `${id} : avant le don`);
