@@ -52,14 +52,16 @@ const MODELES_REDUITS = {
 
 /**
  * La page : le menu, une seule liste (l'entrée de la famille, puis ou avant celle de l'autre catégorie : mêlée puis distance), les tableaux dans le même
- * ordre (celui de la famille avec une arme, puis, avec `elementaires`, deux armes élémentaires d'essai : R401 ; celui de l'autre famille, vide),
- * les modèles d'une famille créée (`modeles`) ; rend la famille, son entrée, la liste, le menu, les tableaux et l'extension.
+ * ordre (celui de la famille : une arme, ou deux avec `elementaires`, chacune suivie d'une arme élémentaire d'essai comme sur la page construite,
+ * components/armes/TableauArmes.astro, R401 ; celui de l'autre famille, vide), les modèles d'une famille créée (`modeles`) ; rend la famille, son entrée,
+ * la liste, le menu, les tableaux et l'extension.
  */
 async function charger({ modeles = MODELES_REDUITS, elementaires = false } = {}) {
   const tbody = el('tbody', {});
-  tbody.insertAdjacentHTML('beforeend', htmlDeLigneDArme(presente, contexte));
-  if (elementaires) {
-    for (const ae of deuxElementaires) tbody.insertAdjacentHTML('beforeend', htmlDeLigneDArmeElementaire(ae, { solidite }, contexte));
+  for (const [i, arme] of (elementaires ? [presente, nouvelle] : [presente]).entries()) {
+    const siennes = elementaires ? [{ ...deuxElementaires[i], arme_id: arme.id }] : [];
+    tbody.insertAdjacentHTML('beforeend', htmlDeLigneDArme(arme, { ...contexte, elementaires: siennes }));
+    for (const ae of siennes) tbody.insertAdjacentHTML('beforeend', htmlDeLigneDArmeElementaire(ae, { solidite }, contexte));
   }
   const panneau = el('section', { class: 'tableau armes-famille is-active', id: `famille-${famille.id}` },
     el('h3', { class: 'armes-famille__titre' }, el('span', { class: 'armes-famille__compte' }, '1 arme')), el('table', {}, tbody));
@@ -315,9 +317,11 @@ test('fin() retire « + Nouvelle famille » (son <li> du menu du site) et « + A
   assert.equal(p.racine.querySelectorAll('.ed-outils-armes').length, 0);
 });
 
-test('R401 : les armes élémentaires en lecture — ni bouton Supprimer ni champ ; une arme créée prend place avant elles, à la fin des armes du catalogue', async () => {
+test('R401 : les armes élémentaires en lecture — ni bouton Supprimer ni champ ; une arme créée prend place à la fin du tableau, après celle de la dernière arme', async () => {
   const p = await charger({ elementaires: true });
-  const ed = fauxEditeur(nouvelle);
+  // les deux armes de la famille sont déjà sur la page : l'arme créée en est une troisième, la dernière par son `ordre` (serveur-edition-armes.test.mjs)
+  const creee = { ...nouvelle, id: `${nouvelle.id}-essai`, nom: 'Arme d’essai', ordre: nouvelle.ordre + 1 };
+  const ed = fauxEditeur(creee);
   p.extension.debut(ed);
   const elementaires = p.panneau.querySelectorAll('tbody tr.arme--elementaire');
   assert.equal(elementaires.length, 2);
@@ -326,12 +330,9 @@ test('R401 : les armes élémentaires en lecture — ni bouton Supprimer ni cham
   assert.ok(p.panneau.querySelector(`tr.arme[data-arme="${presente.id}"] .ed-supprimer`), 'une arme du catalogue garde son bouton');
   cliquer(p.racine.querySelectorAll('.ed-outils-armes button').find((b) => b.textContent === '+ Ajouter une arme'));
   await ed.dernierFormulaire.valider({});
-  assert.deepEqual(p.panneau.querySelectorAll('tbody tr.arme').map((tr) => tr.dataset.arme),
-    [presente.id, nouvelle.id, ...deuxElementaires.map((ae) => ae.id)], 'avant les armes élémentaires');
-  // la ligne des effets de l'arme créée la suit, avant la première arme élémentaire
-  const nouvelleLigne = p.panneau.querySelector(`tr.arme[data-arme="${nouvelle.id}"]`);
-  assert.ok(nouvelleLigne.nextElementSibling.classList.contains('arme-suite'));
-  assert.ok(nouvelleLigne.nextElementSibling.nextElementSibling.classList.contains('arme--elementaire'));
-  assert.deepEqual(p.comptes(), ['2 armes', '2 armes'], 'les armes du catalogue seules : une arme élémentaire se lit sous son arme de base (R401)');
+  // toutes les lignes, chaque arme suivie de celle de ses effets : l'arme créée ne sépare aucune arme de base de son arme élémentaire
+  assert.deepEqual(p.panneau.querySelectorAll('tbody tr').map((tr) => tr.dataset.arme ?? `effets de ${tr.dataset.armeSuite}`),
+    [presente, deuxElementaires[0], nouvelle, deuxElementaires[1], creee].flatMap(({ id }) => [id, `effets de ${id}`]), 'à la fin du tableau de sa famille');
+  assert.deepEqual(p.comptes(), ['3 armes', '3 armes'], 'les armes du catalogue seules : une arme élémentaire se lit sous son arme de base (R401)');
   p.extension.fin(ed);
 });

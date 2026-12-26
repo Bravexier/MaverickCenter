@@ -27,9 +27,9 @@
 //     enregistrée : la pastille de son dé dans le menu, son coût « à l'unité » (`data-unite`, lu par la fiche) et son nom dans la liste des familles ;
 //   - à chaque étape, l'évènement « armes:rafraichir » redemande au script de la page la fiche ouverte et le filtre (aucun module partagé
 //     entre les deux scripts) ;
-//   - les armes élémentaires (décision R167 ; `tr.arme--elementaire`, à la suite des armes de leur famille) sont en lecture : leur source est la page
+//   - les armes élémentaires (`tr.arme--elementaire`, chacune à la suite de son arme de base : décision R401) sont en lecture : leur source est la page
 //     « Pièces élémentaires » (le service ne les modifie pas : serveur/edition-armes.mjs) ; leurs lignes n'ont aucun champ (`data-ed`), pas de bouton
-//     Supprimer, et une arme créée prend place avant elles, à la fin des armes du catalogue.
+//     Supprimer ; une arme créée prend place après celles de la dernière arme du tableau.
 import { cleDeLigne, ENTITES } from '../../lib/edition-modele.mjs';
 import { htmlDeFamilleDepuisModele, htmlDeLigneDArme, MENUS_DES_ARMES } from '../../lib/armes-rendu.mjs';
 
@@ -53,17 +53,16 @@ function recompter(famille) {
 }
 
 /**
- * Les lignes d'une arme que la page n'a pas (la sienne et celle de ses effets : lib/armes-rendu.mjs#htmlDeLigneDArme), ajoutées à la fin des armes du
- * tableau de sa famille, avant ses armes élémentaires (rien si la famille n'est pas sur la page) ; rend la ligne de l'arme.
+ * Les lignes d'une arme que la page n'a pas (la sienne et celle de ses effets : lib/armes-rendu.mjs#htmlDeLigneDArme), ajoutées à la fin du tableau de sa
+ * famille, après les armes élémentaires de la dernière arme (chacune suit son arme de base, R401) : là où la page construite la rangera, son `ordre` étant
+ * le dernier de la famille (serveur/edition-armes.mjs). Rien si la famille n'est pas sur la page ; rend la ligne de l'arme.
  */
 function ajouter(ed, ligne) {
   if (ligneDe(ligne.id)) return ligneDe(ligne.id);
   const famille = document.getElementById(`famille-${ligne.famille_id}`);
   const corps = famille?.querySelector('tbody');
   if (!corps) return null;
-  const elementaire = corps.querySelector('tr.arme--elementaire');
-  if (elementaire) elementaire.insertAdjacentHTML('beforebegin', htmlDeLigneDArme(ligne, ed.listes));
-  else corps.insertAdjacentHTML('beforeend', htmlDeLigneDArme(ligne, ed.listes));
+  corps.insertAdjacentHTML('beforeend', htmlDeLigneDArme(ligne, ed.listes));
   const tr = ligneDe(ligne.id);
   tr?.classList.add('ed-nouveau');
   recompter(famille);
