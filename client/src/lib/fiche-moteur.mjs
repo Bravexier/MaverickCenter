@@ -4904,7 +4904,10 @@ export function sacrificeDuSort(regles, sortId) {
  *   « 3d6 + 5 dégâts par tour », la période écrite après la valeur) : les dés montés d'un cran par la posture Focus et l'accessoire « Augmente le dé
  *   de dégâts des sorts » ; un dé au maximum par accessoire (sauf en Offensif) ; les bonus fixes des dons, des accessoires (« Dégâts magie », sorts
  *   d'attaque), du bâton (« Dégâts sort »), de l'armure élémentaire, de la Symbiose (sa magie ; tous les sorts du Potentiel Illimité : R109) ; en Offensif, le maximum (« 6 D6+4 devient alors 40 ») ;
- *   en Défensif, ÷ 2 (`diviseur`). Un accessoire maudit fait le contraire (R54) : un cran de moins, un dé au minimum, un bonus retiré ;
+ *   en Défensif, ÷ 2 (`diviseur`). Un accessoire maudit fait le contraire (R54) : un cran de moins, un dé au minimum, un bonus retiré.
+ *   Un sort dont aucun type n'est « Attaque » (`sort.attaque` faux) garde ses dégâts écrits, à son NM (décision R500) : ni bonus fixe (Mode Hyper, 100 %,
+ *   Symbiose, dons, bâton, armure élémentaire, accessoire « Dégâts magie ») ni dé de race, tous dits non comptés (`pas_attaque`) ; les crans de dé, le
+ *   dé au maximum d'un accessoire, Offensif et le diviseur restent ;
  * - Soin : les dés montés par Focus et par le don qui l'écrit, un dé de plus (accessoire « Augmente de 1d les soins magiques »), les bonus fixes des
  *   dons, du bâton (« Soin magique »), de la Symbiose ;
  * - Amplification : « +N dégâts » + les bonus écrits pour une étiquette du sort (« ... Brutale » : +2 aux sorts fer en Focus, décision R164) + « Sort qui
@@ -4925,6 +4928,9 @@ export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSo
   const modeHyperAuLancer = estPrepare ? null : hyper;
   const nonComptes = [];
   const rappels = [];
+  const v = lireDegatsDeSort(auNm.dsb);
+  // des dégâts écrits sur un sort qui n'est pas une attaque : aucun bonus de dégâts ne s'y ajoute (décision R500)
+  const horsAttaque = v?.nature === 'degats' && !sort.attaque;
   const symbiose = posture?.symbiose ?? null;
   const inactif = magieInactiveDuSort(posture, sort);
   // une progression (décision R110) : base + pas × ⌊niveau ÷ niveaux⌋, au niveau de classe ou global (bonusDeSortsDuPersonnage)
@@ -4943,7 +4949,9 @@ export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSo
     for (const b of ecrits.filter((x) => x.cible === cible && !dejaLus.has(x) && garder(x) && viseLeSort(x.vises, sort, fiche, auNm.portee, estPrepare))) {
       dejaLus.add(b);
       const valeur = valeurEcrite(b, npm);
-      if (b.raison) nonComptes.push({ nom: b.nom, valeur, raison: b.raison, cible: colonneDe(cible) });
+      // hors attaque, c'est la seule raison dite, même d'un bonus d'une autre posture ou d'une situation (R500)
+      if (cible === 'degats' && horsAttaque) nonComptes.push({ nom: b.nom, valeur, raison: 'pas_attaque', cible: 'dsb' });
+      else if (b.raison) nonComptes.push({ nom: b.nom, valeur, raison: b.raison, cible: colonneDe(cible) });
       else if (b.posture && !(posture?.noms ?? []).includes(b.posture)) nonComptes.push({ nom: b.nom, valeur, raison: 'posture', cible: colonneDe(cible) });
       else {
         r.push({ nom: b.nom, valeur });
@@ -5018,7 +5026,6 @@ export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSo
   // dégâts, soin, amplification, protection
   const dsb = { texte: auNm.dsb ?? '', detail: [], diviseur: 1, lu: false };
   const effets = { texte: auNm.effets ?? '', detail: [] };
-  const v = lireDegatsDeSort(auNm.dsb);
   // la Symbiose : les sorts de sa magie ; le Potentiel Illimité, tous ses sorts, quelle que soit leur magie (décision R109)
   // (en Mode Hyper 100 %, ses deux magies : R172)
   const magieDeSymbiose = symbiose?.magies?.find((m) => m.id === sort.magie_id) ?? null;
@@ -5041,7 +5048,7 @@ export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSo
       ...(attaques ? [attaques] : []),
     ];
   };
-  const fixesDesDegats = () => [...(sort.attaque ? accessoire('degats_magie') : []), ...ecritsPour('degats'), ...duBaton('degats'), ...deSymbiose, ...deModeHyper('degats')];
+  const fixesDesDegats = () => [...(sort.attaque || horsAttaque ? accessoire('degats_magie') : []), ...ecritsPour('degats'), ...duBaton('degats'), ...deSymbiose, ...deModeHyper('degats')];
   const fixesDuSoin = () => [...ecritsPour('soin'), ...duBaton('soin'), ...deSymbiose, ...deModeHyper('soin')];
   // une valeur par tour reçoit ses bonus à chaque tour, comme une autre (décision R113)
   if (v) {
@@ -5062,6 +5069,10 @@ export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSo
       : null);
     if (x.nombre && desDeRace) {
       for (const d of [...(v.nature === 'degats' ? desDeRace.desAttaques : []), ...desDeRace.desSorts.filter((y) => v.nature === 'degats' || y.soins)]) {
+        if (horsAttaque) {
+          nonComptes.push({ nom: d.nom, valeur: d.valeur, des: true, raison: 'pas_attaque', cible: 'dsb' });
+          continue;
+        }
         x.nombre += d.valeur;
         dsb.detail.push({ nom: `${d.nom} : +${d.valeur}d`, valeur: 0, des: d.valeur });
       }
@@ -5069,6 +5080,7 @@ export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSo
     let fixes;
     if (v.nature === 'degats') {
       fixes = fixesDesDegats();
+      if (horsAttaque) { pasCompte(fixes, 'pas_attaque', 'dsb'); fixes = []; }
       const deMax = somme(accessoire('de_maximum'));
       if (x.nombre && deMax && !posture?.degatsMaximum) {
         // « Permet à un dé de dégâts d'être maximum » (réponse « Oui, un dé au max » : « 3D6+4 » → « 2D6+6+4 ») : un dé par accessoire ; maudit, au minimum

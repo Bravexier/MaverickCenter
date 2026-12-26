@@ -898,6 +898,8 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   (`lireDegatsDeSort` : crans de dé (Focus, accessoire, « Augmente d'un cran les dés des soins magiques » du Farfadet maritime ; une montée s'arrête au D12, `deMonte`, décision R252 : un D12 monté reste D12, un D20 de nature reste D20, une baisse part de l'échelle entière, D20 − 1 cran = D12), un dé au maximum, bonus des dons, accessoires, bâton, armure élémentaire, Symbiose ; Offensif, Défensif) ;
   une valeur **par tour** (« 3d6 dégâts par tour », « 5d6 + 10 soin/tour ») se compte comme une autre, ses bonus **à chaque tour** (décision R113 :
   « 3d6 dégâts par tour » avec +5 → « 3d6 + 5 dégâts par tour », la période écrite après la valeur) ;
+  un sort dont aucun type n'est « Attaque » garde ses dégâts écrits, à son NM : ni bonus de dégâts ni dé en plus, dits non comptés, « ce sort n’est pas une
+  attaque » (décision R500 ; les crans de dé, le dé au maximum d'un accessoire, Offensif et Défensif restent ; soins inchangés) ;
   chaque valeur changée en gras souligné, le détail, ce qui n'est pas compté et les rappels des bâtons en infobulle. Les bonus de sorts des dons et
   des armures élémentaires sont lus dans leur texte au build (`lib/sort-bonus-texte.mjs`) ; un bonus lié à une situation n'est jamais compté ; ceux de
   l'armure élémentaire portée comptent toujours (décision R165 : six parties, jamais cassée au sens de R158). **Sorts

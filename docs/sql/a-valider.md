@@ -620,3 +620,13 @@ Les pages « Créer son personnage » prennent leurs exemples sur quatre prétir
 - **Ilnatar** : quatre sorts pour deux emplacements (R27) ; « Bâton magique lvl 1 (Contact de volt*) », même écart (R101, R440).
 - **Gerhan** (Minotaure) : commence avec une épée bâtarde, ni en bleu ni d'un peuple (R439).
 - **Jésus** (Mort-vivant) : commence avec un scalpel, ni en bleu ni d'un peuple (R439).
+
+## 17. Dégâts des sorts qui ne sont pas des attaques (2026-12-26)
+
+Un sort dont aucun type n'est « Attaque » ne reçoit plus aucun bonus de dégâts sur la fiche (R500). Ce qui agit sur ses dés reste à trancher.
+
+| # | Question | Ce que fait le site en attendant |
+| --- | --- | --- |
+| HA1 | **Dés de ces sorts.** Offensif et Focus (et les accessoires « Augmente le dé de dégâts des sorts » et « Permet à un dé de dégâts d'être maximum ») jouent-ils encore sur les dés de Claquement et du Sablier du vide ? (a) oui ; (b) non, leurs dés ne changent jamais. Deux textes font hésiter : le tableau des postures (« Dégâts maximum : Armes ou Magie ») et la note de Payou sur Infection (« N'est pas amplifié par les bonus de dégâts. »). | Oui, faute de réponse : Claquement (1d6) donne 6 en Offensif et 1d8 en Focus ; le Sablier du vide (4d6) donne 24 et 4d8. |
+
+Cas limites non reposés : le dé de la surcharge au Mode Hyper 100 % et les dégâts de la météo.
