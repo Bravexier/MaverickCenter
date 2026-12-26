@@ -414,12 +414,11 @@ dons, race, magie innée : un changement de classe qui le baisse retire l'armure
 `poidsPortable` d'`enregistrerFiche`) ne sont jamais enregistrées : retirées et notées, datées, dans la réponse (`retirerLesArmuresHorsRegle`, après
 l'écriture, dans la même transaction ; puis `noterLesRetraits`). La page `/fiche/` convertit de même une fiche
 importée qui porte les deux (`sansPartiesRetirees`, `armureTransformee`). Une arme d'avant la migration 0081 (un élément posé sur une arme du
-catalogue, `armes[].amelioration_elementaire_id`) prend la forme de la décision R167 (`armesDAvant`, la même règle que la base vivante), ce qu'elle perd
+catalogue, `armes[].amelioration_elementaire_id`) prend la forme d'aujourd'hui (décision R401 : l'élément part ; `armesDAvant`, la même règle que la base vivante), ce qu'elle perd
 noté, daté. Une arme est une arme du catalogue **ou** une arme élémentaire (`armes[].arme_id` ou `armes[].arme_elementaire_id`) : aucune des deux,
 ou un matériau sur une arme élémentaire, est refusé (`400`, message en français : `CHECKS_DE_LA_FICHE` de `serveur/fiches.mjs`) ; de même un type de
-dégâts choisi (`armes[].type_degats_choisi` : taille, estoc ou frappe, celui de la Bombe « au choix », R167) sur une arme du catalogue. Sur une arme
-élémentaire dont le type ne se choisit pas, ou hors des types de son type élémentaire, il est signalé (règle `arme_type_degats_choisi`), jamais
-refusé. Une arme d'avant convertie n'a pas de type choisi (NULL) ; sur une base d'avant 0081, `type_degats_choisi` vide est ignoré
+dégâts choisi (`armes[].type_degats_choisi`) sur une arme du catalogue : le type de dégâts ne se choisit plus (R401), la colonne est inerte. Sur une
+arme élémentaire, une valeur laissée par une page d'avant est relue telle quelle, sans signalement. Une arme d'avant convertie n'a pas de type choisi (NULL) ; sur une base d'avant 0081, `type_degats_choisi` vide est ignoré
 (`DEPART_DES_COLONNES_AJOUTEES`). Rien de calculé n'y est
 stocké. Les maîtrises d'armes sont des choix : `maitrise_choix`, une ligne par point à choisir d'une source (`source` : l'id du don, ou
 `<classe>#maitrise-arme:<rang>` pour une ligne de maîtrise de classe ; `rang` : le numéro du point ; `arme_famille_id`), les points et les dés de chaque

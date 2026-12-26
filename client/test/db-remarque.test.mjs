@@ -30,7 +30,7 @@ const entites = db
 // 0010 : mono-magie (R15) ; 0015 : la magie innée qui réserve et impose une classe (R23) ; 0019 : celle qui la ferme (R25) ; 0022 : la race à une seule magie (R28) ;
 // 0030 : la famille d'armes sans maîtrise (R45) ; 0037 : l'usage d'un effet d'accessoire (action, usage compté : R54) ; 0063 : le coût secondaire
 // d'un sort (R105) ; 0069 : la catégorie d'une famille d'armes, contact ou à distance (R127) ; 0077 : son nom de lecture figé (R159) ; 0081 (R167) : le
-// type élémentaire d'une famille d'armes, le coût élémentaire d'une amélioration d'arme (tableau fondu, table reconstruite avec sa colonne en dernier) ;
+// coût élémentaire d'une amélioration d'arme (tableau fondu, table reconstruite avec sa colonne en dernier) ;
 // 0092 : le rang d'une race dans le menu des races et la liste /races/ (race.rang_liste, ajoutée par ALTER TABLE après la remarque) ; 0099 : le sort
 // dont le tableau est celui d'une invocation (invocation.tableau_sort_id, ALTER TABLE) ; 0117 : la spécialisation magique d'un sort de NPM 3 à 5
 // (sort.specialisation_id, ALTER TABLE, R236 (1)) ; 0125 : le mot-clé du glossaire d'une magie (magie.mot_cle_id, ALTER TABLE ; retirée à la 0150 : page.mot_cle_id) ;

@@ -1,4 +1,4 @@
-// Le type de dégâts choisi d'une arme, dans le résumé « Arme » de la fiche, lié au glossaire (migration 0125, demande du propriétaire : « Tous les liens communs,
+// Les mots-clés du glossaire que la fiche affiche (magies du bandeau, caractéristiques et compétences du tableau des compétences) (migration 0125, demande du propriétaire : « Tous les liens communs,
 // j'aimerais que tu les lies aux mots clés (ceux du glossaire) », « si ils existent » ; sa réponse « ok reco » : les commandes de la fiche — le menu du type, les
 // pastilles de magie — restent sans lien, le texte affiché porte le gras et l'infobulle). `regles.liens` (lib/mots-cles-des-valeurs.mjs) donne le mot-clé de
 // chaque type de dégâts et de chaque magie ; lib/fiche-moteur.mjs#typeDeDegatsAffiche en tire ce que scripts/fiche.mjs#motCleAffiche dessine.
@@ -70,7 +70,7 @@ test('un mot-clé décrit : libellé et définition ; non décrit : gras sans in
   assert.deepEqual(typeDeDegatsAffiche({ liens }, 'court', 'Page'), { texte: 'Feu', motCle: true, classe: null, infobulle: 'Magie du Feu\nDéfinition' });
 });
 
-test('la page (src/scripts/fiche.mjs, lue comme un texte) : le résumé de l\'arme dessine le mot-clé en gras, sans lien ni tabindex, couleur par classe, définition en infobulle ; les commandes restent sans lien', () => {
+test('la page (src/scripts/fiche.mjs, lue comme un texte) : motCleAffiche dessine le mot-clé en gras, sans lien ni tabindex, couleur par classe, définition en infobulle ; les commandes restent sans lien', () => {
   const source = /function motCleAffiche\([\s\S]*?\n}\n/.exec(script)?.[0];
   assert.ok(source, 'motCleAffiche');
   const faux = (tag, attrs = {}, ...enfants) => ({ tag, attrs, enfants, title: '' });
@@ -84,9 +84,9 @@ test('la page (src/scripts/fiche.mjs, lue comme un texte) : le résumé de l\'ar
   const sans = motCleAffiche({ texte: 'Estoc', classe: null, infobulle: '' });
   assert.equal(sans.attrs.class, 'mot-cle');
   assert.equal(sans.title, '', 'pas de bulle sans définition');
-  // quatre usages dans la page : sa définition, le résumé de l'arme, la pastille des magies du bandeau (demande du propriétaire, 2026-12-05 :
+  // trois usages dans la page : sa définition, la pastille des magies du bandeau (demande du propriétaire, 2026-12-05 :
   // « Les mots clés sur chaque magie ») et les noms du tableau des compétences (nomAffiche) ; les options du menu du type (commande) sont écrites sans lui
-  assert.equal(script.match(/motCleAffiche\(/g).length, 4, 'sa définition, le résumé de l\'arme, le bandeau et les noms du tableau des compétences');
+  assert.equal(script.match(/motCleAffiche\(/g).length, 3, 'sa définition, le bandeau et les noms du tableau des compétences');
   assert.equal(script.match(/typeDeDegatsAffiche\(/g).length, 2, 'le bandeau et l\'infobulle de la tuile de sort (texte seul : jamais dessiné en lien)');
   assert.match(/function construireBandeau\(\) \{[\s\S]*?\n\}\n/.exec(script)?.[0] ?? '', /typeDeDegatsAffiche\(regles, m\.id, m\.nom\)[\s\S]*?motCleAffiche\(/, 'le bandeau : le mot-clé de chaque magie');
 });

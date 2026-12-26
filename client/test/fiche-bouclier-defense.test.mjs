@@ -364,7 +364,7 @@ test('propositionsDuCatalogue : rien sous deux caractères ; sans accents ni cas
   assert.ok(sac.includes(regles.ceinture.baton_a_regler), 'le bâton magique à régler (décision R101)');
 });
 
-test('degatsDArme (R167, qui remplace le volet arme de R99) : une arme élémentaire compte son « +8 » et sa ligne d’amélioration, sans matériau ; plus rien « remplacé par l’élément »', async () => {
+test('degatsDArme (R167, qui remplace le volet arme de R99) : une arme élémentaire compte son bonus (R401) et sa ligne d’amélioration, sans matériau ; plus rien « remplacé par l’élément »', async () => {
   const { RAISONS } = await import('../src/lib/degats-texte.mjs');
   assert.equal(RAISONS.element, undefined, 'plus de raison « remplacé par l’élément » pour les armes (R99, volet arme retiré)');
   // les 42 armes (R401) ne sont pas dans l'état d'import : une arme élémentaire d'essai, sur une arme de base du catalogue, ajoutée aux règles

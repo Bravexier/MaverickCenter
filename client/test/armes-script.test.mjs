@@ -410,8 +410,12 @@ test('R167 : choisir une arme élémentaire montre la colonne des gemmes de sa m
   p.clic('#materiau-titane .materiau__choisir');
   assert.ok(!p.choisi('#materiau-titane'));
   assert.equal(p.adresse(), '?arme=arme-elementaire-arc-sang');
-  // sans amélioration : dé du type + 8, solidité 4, pas de coût
+  // sans amélioration : dé de l'arme de base + son bonus (8 dans cet essai), solidité 4, pas de coût
   assert.deepEqual(p.tuiles(), ['D8+8', '4', '—']);
+  // l'infobulle des dégâts dit d'où vient le dé : de l'arme de base (R401)
+  const bulles = p.q('[data-armes-bulles]').innerHTML;
+  assert.ok(bulles.includes('(dé de l’arme de base)'), 'le dé vient de l’arme de base');
+  assert.ok(!bulles.includes('(dé du type)'));
   assert.ok(p.fiche().includes('Arme élémentaire') && p.fiche().includes('Sang'));
   // ses mains, à la place de celles d'une arme du catalogue (après le type ; choix du leader-technique, R167 : « l'arme s'adapte au porteur »)
   assert.equal(p.q('.arme-fiche__sous-titre').textContent, 'Arc · une ou deux mains · Arme élémentaire');

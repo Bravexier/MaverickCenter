@@ -764,7 +764,7 @@ const UNIQUES_DE_LA_FICHE = Object.freeze({
 const CHECKS_DE_LA_FICHE = Object.freeze({
   '(arme_id IS NULL) <> (arme_elementaire_id IS NULL)': 'une arme est une arme du catalogue (arme_id) ou une arme élémentaire (arme_elementaire_id), l’une des deux (décision R167)',
   'materiau_id IS NULL OR arme_id IS NOT NULL': 'une arme élémentaire n’a pas de matériau (décision R167)',
-  'type_degats_choisi IS NULL OR arme_elementaire_id IS NOT NULL': 'un type de dégâts ne se choisit que sur une arme élémentaire (décision R167)',
+  'type_degats_choisi IS NULL OR arme_elementaire_id IS NOT NULL': 'le type de dégâts d’une arme ne se choisit plus (décision R401)',
   // les matériaux du bouclier (migration 0197, R481) : le rang et la quantité de chaque ligne
   'rang BETWEEN 1 AND 5': 'le rang d’un matériau du bouclier va de 1 à 5',
   'quantite >= 1': 'valeur hors des bornes (la quantité est d’au moins 1)',

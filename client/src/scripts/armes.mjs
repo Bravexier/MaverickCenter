@@ -276,7 +276,7 @@ if (racine) {
     const f = forgerArmeElementaire({ de: a.de, bonus_degats: a.bonus, solidite: a.durabilite }, ameliorations(), niveau);
     const titreNiveau = niveau ? `Amélioration +${niveau}` : 'Sans amélioration';
     const degats = [
-      ligne(`${e(a.type)} (dé du type)`, e(a.de)),
+      ligne(`${e(a.type)} (dé de l’arme de base)`, e(a.de)),
       ...(f.bonus.arme ? [ligne('Arme élémentaire', signe(f.bonus.arme))] : []),
       ...(niveau && f.bonus.amelioration ? [ligne(titreNiveau, signe(f.bonus.amelioration))] : []),
       ligne('Total', e(f.degats), 'eq-bulle__total'),

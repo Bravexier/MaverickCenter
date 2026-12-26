@@ -98,7 +98,7 @@ qu'écrits, une ligne par champ, un champ vide omis, aucune infobulle sans texte
 - un sort, `infobulleDeSort` : « Feu, NPM 1 », puis « Type », « Coût », « Coût secondaire », « Portée », « Zone », « D/S », « Effets », « Remarque »
   tels qu'écrits, « (+1/NM) » compris ;
 - une arme élémentaire, `infobulleDArmeElementaire` : « Arme élémentaire : Feu », puis son effet tel que la fiche l'écrit sous la liste (capacité,
-  « Ignore 4 AP », mention) ; une arme du catalogue, `infobulleDArme` : « Effet » tel qu'écrit (`regles.armes[].effet` ; réponse du propriétaire :
+  effet du tableau) ; une arme du catalogue, `infobulleDArme` : « Effet » tel qu'écrit (`regles.armes[].effet` ; réponse du propriétaire :
   « Oui, l'ajouter », « Chaque arme du catalogue montre son effet au survol, texte de la base tel qu'écrit »), aucune infobulle sans effet ;
 - une armure de base, `infobulleDArmure` (son nom, son AP et son AM sont dans l'option, son poids dans le groupe) : « Solidité » (« 5 uni »),
   « Résistance », « Faiblesse » (« ×2 Frappe »), « Effet » (`regles.armures[].effet`, montré, jamais lu par un calcul) ; une armure élémentaire,
@@ -178,38 +178,28 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   appui sur un choix laisse sa bulle ouverte. Le focus du clavier dans la bulle la garde ouverte quand le pointeur
   passe dessus puis repart, et le survol d'un autre choix n'ouvre pas sa bulle à la place (la souris seule, comme avant). L'ethnie est un bouton qui ouvre son menu, sans bulle.
   La spécialité s'y choisit aussi (demande du propriétaire : « le doubler dans le menu de choix »), et les maîtrises d'armes, dont le bloc est dans ce cadre.
-- **Armes élémentaires** (décision R167, migration 0081) : la liste de chaque arme propose les armes du catalogue et, **directement, les armes
-  élémentaires des magies du personnage** (innée puis acquise ; jamais le Potentiel Illimité : un personnage au Potentiel Illimité seul n'en a aucune ;
-  `armesElementairesProposees`), chacune à la fin du groupe de sa famille (celle dont le type élémentaire est le sien, `familles_armes[].type_elementaire_id`)
-  et **sur le fond de sa magie** (la classe de la palette de sa magie et `teinte-palette`, comme un sort ; la liste aussi quand elle est choisie), sa
-  capacité en infobulle (« Listes avec infobulles », plus haut) ; une arme
-  élémentaire déjà posée d'une autre magie reste dans un groupe « Hors des magies du personnage », la liste en rouge. Plus de champ « Élément » ni
-  « Amélioration de l'élément » : une ligne porte soit une arme du catalogue (avec sa composition), soit une arme élémentaire (sans matériau : la
-  composition est grisée), et **un seul niveau d'amélioration**, qui ne sert qu'aux dégâts et à la solidité. Choisir une arme élémentaire vide le
-  matériau mais garde l'amélioration et l'effet en plus (« Dans la fiche de personnage on ne fait que noter ce que PJ a en sa posession ») ; revenir au
-  catalogue reprend le fer (R49) ; une autre arme est neuve (R74). Le moteur la décrit comme une arme de sa famille (`armeDeLaLigne`) : le dé et la portée
-  de son type (`types_elementaires[]` ; le Pugilat selon la Force), « +8 Dégâts », une ou deux mains (comme une arme `une_ou_deux`, deux armes R46 compris),
-  ses compétences au choix (Arme légère ou Arme lourde ; Arc ou Arme légère ; Arbalète : rien n'est enregistré ni affiché, comme pour une arme du catalogue
-  à deux compétences), ses types de dégâts (« Estoc + Feu pour un arc de feu par exemple » : les types physiques de son type, `types_elementaires[].types_degats` —
-  épée taille, dague estoc et taille, masse frappe, hache taille, arme d'hast estoc, pugilat frappe, bâton de combat frappe, arc, arbalète et arme de jet
-  estoc —, puis le type de sa magie, l'identifiant de la magie ; ils comptent partout où la fiche lit un type de dégâts d'arme). **La bombe
-  élémentaire** : « Estoc, Frappe ou Taille au choix » (`type_degats_au_choix`) : un champ « Type de dégâts » sous la composition, qui s'enregistre
-  (`personnage_arme.type_degats_choisi`, `typeDegatsChoisi`) ; tant qu'il n'est pas choisi, seul le type de la magie compte ; il part quand l'arme
-  devient une arme qui ne se choisit pas (`armesApresChoix`) ; un choix hors de ceux de l'arme est signalé (`arme_type_degats_choisi`). Dans le résumé replié de l'arme (« type choisi · amélioration… »), le type
-  choisi est en gras avec l'infobulle de son mot-clé du glossaire (migration 0125, « Tous les liens communs… si ils existent », réponse « ok reco » : le gras
-  et l'infobulle dans le texte affiché, jamais dans les commandes) : `regles.liens` (le mot-clé de chaque type de dégâts et de chaque magie, `lib/mots-cles-des-valeurs.mjs`),
-  `typeDeDegatsAffiche` (`lib/fiche-moteur.mjs` : le libellé de la page, ou le nom court d'une magie pour feu, eau, glace, cas que la page n'atteint pas aujourd'hui, seuls les types physiques s'y choisissant, R167 ; sa classe de couleur ; « libellé » puis définition en infobulle,
-  rien sans définition), dessiné par `motCleAffiche` (`scripts/fiche.mjs` : `strong.mot-cle` et sa classe de la palette, la définition en `title`, l'infobulle du site ;
-  ni lien ni `tabindex`, le résumé a déjà le focus). Les balises `{{…}}` ne se rendent pas dans le navigateur (il n'a pas le vocabulaire) ; une valeur sans mot-clé
-  reste nue, et le menu « Type de dégâts » reste sans lien. **Ses dégâts de
-  magie comptent comme des dégâts de cette magie** : « Tissière » (Anansi : « Les dégâts d'Arcane, Nécromancie et Ombre augmentent de +10. ») compte +10
+- **Armes élémentaires** (décision R401, qui remplace R167 côté armes, migration 0165) : la liste de chaque arme propose les armes du catalogue et,
+  **directement, les armes élémentaires des magies du personnage** (innée puis acquise ; jamais le Potentiel Illimité : un personnage au Potentiel Illimité
+  seul n'en a aucune ; `armesElementairesProposees`), chacune à la fin du groupe de la famille de son arme de base et **sur le fond de sa magie** (la classe
+  de la palette de sa magie et `teinte-palette`, comme un sort ; la liste aussi quand elle est choisie), son effet en infobulle (« Listes avec infobulles »,
+  plus haut) ; une arme élémentaire déjà posée d'une autre magie reste dans un groupe « Hors des magies du personnage », la liste en rouge. Plus de champ
+  « Élément » ni « Amélioration de l'élément » : une ligne porte soit une arme du catalogue (avec sa composition), soit une arme élémentaire (sans
+  matériau : la composition est grisée), et **un seul niveau d'amélioration**, qui ne sert qu'aux dégâts et à la solidité. Choisir une arme élémentaire
+  vide le matériau mais garde l'amélioration et l'effet en plus (« Dans la fiche de personnage on ne fait que noter ce que PJ a en sa posession ») ;
+  revenir au catalogue reprend le fer (R49) ; une autre arme est neuve (R74). Le moteur la décrit comme une arme de la famille de son arme de base
+  (`armeDeLaLigne`) : le dé de l'arme de base (le Pugilat selon la Force), la portée du tableau si elle y est écrite, sinon celle de l'arme de base, le
+  bonus écrit dans son tableau (`bonus_degats`), une ou deux mains (comme une arme `une_ou_deux`, deux armes R46 compris), ses compétences au choix
+  (`armes_elementaires[].competences`, celles du type de l'arme de base : rien n'est enregistré, comme pour une arme du catalogue à deux compétences), ses
+  types de dégâts (les types physiques écrits par le tableau, `armes_elementaires[].types_degats`, puis le type de sa magie, l'identifiant de la magie ; ils
+  comptent partout où la fiche lit un type de dégâts d'arme). Aucun type de dégâts ne se choisit. **Ses dégâts de magie comptent comme des dégâts de cette
+  magie** : « Tissière » (Anansi : « Les dégâts d'Arcane, Nécromancie et Ombre augmentent de +10. ») compte +10
   sur une arme élémentaire d'Arcane, de Nécromancie ou d'Ombre (« Tissière (Anansi) » dans le détail), et de même les onze autres dons de cette
   écriture, « Les dégâts de X, Y et Z augmentent de +N » (R167 : « Oui, tous » ; Orios « Au poil », Fenrir « Magicien », Kitsune « Aisance », Namazu
   « Hadale », Rokh « Ciel père », Minotaure « Soif », Satyre « Jouet d'enfer », Médusain « Abyssal », Jackalope « Jambière », Marcass, Olwman « Obscure »,
   dont « Temps » écrit seul est l'Espace/Temps) : lus par leur écriture commune, sans liste (`lib/degats-texte.mjs#degatsDeMagieEcrits`, rendus comme un
   bonus visant les types de dégâts de magie de l'arme). Une autre écriture n'est pas lue : « Fil conducteur » (Médusain, « quand ils sont faits dans
-  l'eau ») reste non compté (R128). Les sorts ne lisent pas ces dons (rien de compté de ce côté). Sous la liste, son **effet** : sa capacité « Nom (mode) : texte »,
-  « Ignore 4 AP » de l'arbalète, la mention de l'arme de jet et de la bombe, en texte (`effetDeLArmeElementaire`). **Sorts « Fer »** (`regles.sorts[].fer`) :
+  l'eau ») reste non compté (R128). Les sorts ne lisent pas ces dons (rien de compté de ce côté). Sous la liste, son **effet** : sa capacité « Nom (mode) :
+  texte », puis l'effet de son tableau tel qu'écrit (`effetDeLArmeElementaire`). **Sorts « Fer »** (`regles.sorts[].fer`) :
   sous une arme élémentaire, un rappel en rouge pour chaque sort « Fer » de la fiche d'un autre élément que l'arme (« Fer brûlant : sort « Fer » d'un autre
   élément que cette arme », la phrase de la page « Pièces élémentaires » en infobulle ; `sortsFerDAutreElement`) ; rien n'est compté.
 - **Mise à jour de Décembre, suites** (décisions R253, R255, R257, R259, R260, R267, R269, R270 ; tests `fiche-maj-decembre-suites`, `boxeur-bouclier`, `fiche-acquis`, `fiche-listes-infobulles`).
@@ -227,8 +217,8 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   spécialisation (« Arcane, NPM 3 · Construction », `infobulleDeSort`, initiale seule en majuscule à l'affichage : R270, `nomDeSpecialisation` ; la base garde ses capitales), le groupe « Hors des magies ou du niveau » garde son nom, et la pastille d'une spécialisation (même nom) montre sa
   description (`regles.magies[].specialisations[].description`).
 - **Dégâts des armes** (`degatsDArme`) : une pastille « XDY+Z » par arme — les dés de la maîtrise de sa famille, le dé de l'arme (son effet, sinon son type ;
-  le Pugilat selon la Force), plus les bonus qui se cumulent (page « Armes ») : l'arme, sa composition et son amélioration (une arme élémentaire : son
-  « +8 » et l'effet de sa ligne d'amélioration, Arc de Sang +5 = D8+18, décision R167 ; plus de « remplacé par l'élément »), et les **dons passifs acquis** dont le texte dit quelles armes ils visent (`lib/degats-texte.mjs` : famille, type de dégâts, armes de corps à corps,
+  le Pugilat selon la Force), plus les bonus qui se cumulent (page « Armes ») : l'arme, sa composition et son amélioration (une arme élémentaire : le dé
+  de son arme de base, le bonus de son tableau et l'effet de sa ligne d'amélioration, sans matériau, décision R401), et les **dons passifs acquis** dont le texte dit quelles armes ils visent (`lib/degats-texte.mjs` : famille, type de dégâts, armes de corps à corps,
   toutes les armes ; formule « 3+x […] x = +2 dégâts/6 niveaux » au niveau de la classe). Le détail est en infobulle, avec les bonus de dons qui ne se
   comptent pas (situation, au choix, deux armes, bouclier, armes visées non écrites : « augmente les dégâts de 3 » de Tir renforcé, par exemple).
   « Vieille Branche » du Mage Vert (« Pour chaque cran de solidité perdu, l'arme en question fera +4 Dégâts », décision R107) compte sur **chaque arme
@@ -683,7 +673,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   non : accessoires sans usage, effet de l'armure de base portée (une armure cassée le dit : R157, R158), effets de l'armure élémentaire ni « (Action) »
   ni « (Réaction) » ni « (actif) » sans limite écrite, bâtons magiques à la ceinture (R101), effet de chaque arme du catalogue portée et **effet
   secondaire de son matériau** (`materiaux_armes[].effet_secondaire` : « +1d de dégâts contre les non-morts » de l'Argent…), lignes d'effet d'une arme
-  élémentaire (sa capacité passive, « Ignore 4 AP », la mention de son type ; sa capacité quand elle est une action est dans les actions), **texte de
+  élémentaire (sa capacité passive, l'effet de son tableau ; sa capacité quand elle est une action est dans les actions), **texte de
   l'amélioration** de l'armure, des armes et du bouclier portés (`ameliorations[].effet`, de sa cible ; réponse du propriétaire : « Oui, dans ce lot D »). Sous « ... plus fort ! » du
   Flagelleur, l'aide de la décision R163 (« Oui, à appliquer par le MJ ») : « La fiche retire les faiblesses qu'elle connaît ; le MJ annule aussi en jeu
   celles qu'elle ne connaît pas (sorts ennemis, météo, armure, états en jeu). »
@@ -857,7 +847,7 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   la barrière et la santé (« Barrière 12 → 2 · Santé 40 → 40 ») ; le coup appliqué, le champ des dégâts entrants se vide. Exemple de R171 (20 reçus,
   barrière 12, santé 40) : sans case, barrière 0 et santé 32 ; Médusain,
   barrière 2 et santé 40 (30 reçus : santé 34).
-- **Arme à pièce élémentaire** : le volet arme de la décision R99 est remplacé par R167 (l'arme transformée est une arme élémentaire, voir plus haut) ;
+- **Arme à pièce élémentaire** : le volet arme de la décision R99 est remplacé (R167, puis R401 : voir « Armes élémentaires » plus haut) ;
   son volet armure ne change pas.
 - **Posture du moment** (décision R100) : la posture cochée recalcule ce que son tableau chiffre (`lib/posture-texte.mjs`, `postureDuMoment`) — le
   score du moment des compétences (`scoreDuMoment` : Neutre +5 Social et Volonté, Focus +10 partout, Vigilance +5 Perception, Offensif −10 aux
@@ -937,9 +927,7 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
 - **Contrôle** : à chaque enregistrement, le service rend les règles de `v_personnage_controle` que la fiche enfreint, affichées en français
   (`lib/fiche-controles.mjs`) : elles signalent, elles n'empêchent jamais d'enregistrer, et toute fiche est contrôlée, même inachevée (une fiche n'a
   plus de statut brouillon / validé / archivé : demande du propriétaire, migration 0038). Une arme élémentaire d'une magie que le personnage n'a pas
-  (`arme_elementaire_hors_magie`, R167) : « Arme élémentaire d'une magie que le personnage n'a pas (ni innée ni acquise) : 1 : Arc de Sang » ; un type
-  physique choisi hors des choix de l'arme (`arme_type_degats_choisi`, R167) : « Type de dégâts physique choisi hors des choix de l'arme (son type ne se
-  choisit pas, ou elle n'offre pas ce type) : 2 : taille ». Une règle est une **erreur**, sauf le plafond de maîtrise d'une famille, `maitrise_plafond`,
+  (`arme_elementaire_hors_magie`, R167) : « Arme élémentaire d'une magie que le personnage n'a pas (ni innée ni acquise) : 1 : Dague de grenat ». Une règle est une **erreur**, sauf le plafond de maîtrise d'une famille, `maitrise_plafond`,
   un **avertissement** (décision R170 ; la gravité est portée par `lib/fiche-controles.mjs`, `GRAVITES_DES_CONTROLES`, `graviteDuControle`, la vue ne
   change pas). Demande du propriétaire : le contrôle n'a plus de cadre dans un onglet, il est **en ligne, directement au-dessus du bandeau** (`#fiche-controles`,
   visible depuis tous les onglets) : les règles à revoir côte à côte, les erreurs puis les avertissements, marqués « Avertissement · » (`controlesParGravite`) ;
@@ -1041,14 +1029,12 @@ le service est juge, la page ne fait que le dire (le niveau lu dans `window.mave
   solidité du moment « N / M » en AX26, relue. La **solidité de chaque partie de l'armure** (ligne « Sol. » de la grille, AI24:AN24, R95) s'écrit
   « N / M », la même sur les six pour une armure à solidité unifiée. La **solidité d'une arme** (AK17, AX17) s'écrit « N / M » : la solidité du moment et le maximum de
   l'arme forgée (R74, `durabiliteDArme`, le calcul R51 de la page « Armes » ; d'une arme élémentaire, 4 + les crans de sa ligne, R167) ; une arme
-  élémentaire s'écrit par son nom (« Arc de Sang ») dans la case de l'arme, son niveau dans la ligne « Amélioration » de la case de l'effet, le type
-  physique choisi d'une bombe élémentaire dans la ligne « Type de dégâts : Taille » (relue ; sur une autre arme, `nonRepris`), sa capacité
-  (et « Ignore 4 AP », la mention de son type) à la place de l'effet du catalogue, la portée de son type ; l'import la relit par son nom (nom, niveau et
-  solidité reviennent ; une composition, un élément ou une amélioration de l'élément écrits avec elle vont dans `nonRepris`). D'un classeur d'avant
-  R167 (une arme, « Élément : X » et « Amélioration de l'élément : niv. N » ; à la fiche auto, l'élément en AI17 / AV17) : un élément du type de la
-  famille de l'arme la transforme en arme élémentaire, au niveau de l'ancienne amélioration de l'élément (aucun sans elle), l'arme d'origine, sa
-  composition et son amélioration dites dans `nonRepris` (son effet du catalogue écrit reconnu, pas repris comme effet en plus), sa solidité écrite
-  bornée au nouveau maximum ; un élément d'un autre type, ou une amélioration de l'élément sans élément, n'est pas repris (`nonRepris`) ; une arme cassée, « 0 / M », garde ses dégâts en AG10 (ils départagent
+  élémentaire s'écrit par son nom (« Dague de grenat ») dans la case de l'arme, son niveau dans la ligne « Amélioration » de la case de l'effet, sa
+  capacité et l'effet de son tableau à la place de l'effet du catalogue, sa portée (celle du tableau si elle y est écrite, sinon celle de son arme de
+  base) ; l'import la relit par son nom (nom, niveau et solidité reviennent ; une composition, un élément, une amélioration de l'élément ou un type de
+  dégâts écrits avec elle vont dans `nonRepris`). D'un classeur d'avant (une arme du catalogue, « Élément : X » et « Amélioration de l'élément :
+  niv. N » ; à la fiche auto, l'élément en AI17 / AV17 ; « Type de dégâts : … ») : ni l'élément, ni son amélioration, ni le type de dégâts ne sont
+  repris (`nonRepris`, R401) ; l'arme garde sa composition et son amélioration ; une arme cassée, « 0 / M », garde ses dégâts en AG10 (ils départagent
   deux armes du même nom à l'import) ; une arme de monstre (sans solidité, R45) laisse le « / » du modèle. La case **« Entraînement »** (L42) porte les
   compétences de l'entraînement (R104), « Nom points » jointes par « | » (« Magie 2 | Concentration 10 », la forme de la fiche auto ; une case relue, sa
   suite dans la note si elle est trop longue) ; chaque ligne de texte libre est une ligne « Entraînement : … » de la note, et chaque choix d'acquis d'un don
@@ -1361,7 +1347,7 @@ pas, et la note datée est le seul signal.
 | `personnage_specialisation_magie` | La spécialisation magique choisie par magie (décision R236, migration 0118) : `magie_id` et `specialisation_id` (clé étrangère composée vers `magie_specialisation`), une ligne par magie (clé `personnage_id`, `magie_id`) ; aucune ligne = pas encore choisie (choix à faire du bi-magie) ; la ligne d'un mono-magie ou du Potentiel Illimité est sans effet ; modifiable (R236 (6)) ; règles `sort_hors_specialisation` et `specialisation_hors_magie` de `v_personnage_controle` ; clé `specialisations_magie` du JSON ; « Spécialisation magique » de la note du tableur ; pas de case dans la fiche auto |
 | `personnage_livre_sort` | Les livres de sort de l'entraînement (décision R169, migration 0082) : un par sort (clé `personnage_id`, `sort_id`), sur un sort de la liste ou non, rangés (`rang`, unique par fiche) ; le NM d'un livre ne compte (hors du décompte) que si son sort est choisi avec au moins 1 NM ; clé `livres_sorts` du JSON ; « NM offerts » de la note du tableur |
 | `personnage_maitrise_choix` | Maîtrises d'armes (AA2:AV7) : plus rien ne se saisit par famille (décision R148, migration 0076, qui retire `personnage_maitrise_arme` et ses dés par famille) ; une ligne par point à choisir d'une source acquise : la source (`source` : l'id du don, ou `<classe>#maitrise-arme:<rang>` pour une ligne de `classe_maitrise_arme`, sans clé étrangère ; depuis la migration 0167 la table range cette source en `capacite_id` ou `classe_id` + `classe_rang`, la vue `v_personnage_maitrise_choix` la redonne, et le JSON de la fiche garde `source`), le numéro du point dans sa part à choisir (`rang`) et la famille choisie, parmi les options de la part (la vue `v_maitrise_arme_part_famille`) ; la même famille peut revenir sauf limite écrite (R150) ; jamais ARME DE MONSTRES (R45) ; la famille de la ligne `au_choix` d'une classe est aussi celle des dons qui la suivent (R151) et l'arme du bonus « de l'arme choisie » (R152). L'accessoire « Un point de maîtrise d'arme » garde sa famille dans `personnage_accessoire.arme_famille_id` (R151). Les points et les dés se calculent (`v_personnage_maitrise_arme`) |
-| `personnage_arme`, `personnage_armure_partie`, `personnage_accessoire`, `personnage_objet` (`lieu` = `sac`, migration 0183) | Équipement : catalogue de la base (armes, matériaux, améliorations, pièces élémentaires, effets d'accessoire et valeur tirée, case « Malédiction » : six emplacements, R97) et sac ; deux armes (`personnage_arme`, rangs 1 et 2), chacune **un seul modèle** (décision R167, migration 0081) : soit une arme du catalogue (`arme_id`) avec sa composition (`materiau_id`), soit une arme élémentaire (`arme_elementaire_id`, sans matériau : une pièce élémentaire transforme l'arme, qui perd tout), et un seul niveau d'amélioration (`amelioration_id`, une ligne du tableau fondu des armes, cible `arme`), qui ne sert qu'aux dégâts et à la solidité ; plus d'élément posé sur une arme du catalogue ni d'amélioration de l'élément (`amelioration_elementaire_id`, retirée ; la base vivante convertit ses fiches) ; le bouclier dans `personnage` (forme, amélioration, solidité du moment : décision R96, migration 0060) et ses matériaux dans `personnage_bouclier_materiau` (`rang`, le premier étant le principal, `materiau_id`, `quantite` : décision R481, migration 0197) ; durabilité du moment d'une arme (`personnage_arme.durabilite`, « Solidité » AK17, AX17 : NULL = à son maximum, 0 = cassée ; décision R74, migration 0045) ; l'armure portée dans `personnage` (une armure complète, son amélioration, son élément et l'amélioration de l'élément) et la solidité du moment de chacune de ses parties abîmées (`personnage_armure_partie` ; décision R95, migration 0055, qui remplace `personnage_armure`, une armure par emplacement) |
+| `personnage_arme`, `personnage_armure_partie`, `personnage_accessoire`, `personnage_objet` (`lieu` = `sac`, migration 0183) | Équipement : catalogue de la base (armes, matériaux, améliorations, pièces élémentaires, effets d'accessoire et valeur tirée, case « Malédiction » : six emplacements, R97) et sac ; deux armes (`personnage_arme`, rangs 1 et 2), chacune **un seul modèle** (décision R167, migration 0081) : soit une arme du catalogue (`arme_id`) avec sa composition (`materiau_id`), soit une arme élémentaire (`arme_elementaire_id`, sans matériau : l'une des 42 armes élémentaires, chacune issue d'une arme de base, décision R401), et un seul niveau d'amélioration (`amelioration_id`, une ligne du tableau fondu des armes, cible `arme`), qui ne sert qu'aux dégâts et à la solidité ; plus d'élément posé sur une arme du catalogue ni d'amélioration de l'élément (`amelioration_elementaire_id`, retirée ; la base vivante convertit ses fiches) ; le bouclier dans `personnage` (forme, amélioration, solidité du moment : décision R96, migration 0060) et ses matériaux dans `personnage_bouclier_materiau` (`rang`, le premier étant le principal, `materiau_id`, `quantite` : décision R481, migration 0197) ; durabilité du moment d'une arme (`personnage_arme.durabilite`, « Solidité » AK17, AX17 : NULL = à son maximum, 0 = cassée ; décision R74, migration 0045) ; l'armure portée dans `personnage` (une armure complète, son amélioration, son élément et l'amélioration de l'élément) et la solidité du moment de chacune de ses parties abîmées (`personnage_armure_partie` ; décision R95, migration 0055, qui remplace `personnage_armure`, une armure par emplacement) |
 | `personnage_objet` (`lieu` = `ceinture`) | Les 3 emplacements de la ceinture (section « Ceinture » de la page « Inventaire/Sac à dos » du guide, R272) : objet et quantité ; demande du propriétaire, migration 0031 |
 | `personnage_don_obtenu` | L'entrée du tableau du bas de la classe qu'obtient chaque don « Variable » du Mage Bleu (décision R181, migration 0088) : la source (`source`, l'id du don) et l'entrée (`entree_id`, `classe_annexe_entree`) ; un choix par don (clé), une entrée une seule fois par fiche (UNIQUE) ; un choix d'un don plus acquis ou hors de sa liste reste, signalé ; clé `dons_obtenus` du JSON ; « Don obtenu » de la note du tableur ; pas de case dans la fiche auto |
 | `personnage_action_usage` | Les compteurs entamés des actions de la fiche (décision R173, migration 0085) : la clé de l'action (`action_id`, fabriquée par le moteur, `lib/fiche-moteur.mjs#cleDAction`, sans clé étrangère : elle porte l'objet porté pour une action d'équipement) et les utilisations restantes (`restants` ≥ 0) ; une ligne absente = au maximum (le maximum est une règle, jamais stocké) : remettre au maximum, à la main ou par « Fin de combat », supprime la ligne ; clé `actions_usage` du JSON ; « Compteur d'action » de la note du tableur ; pas de case dans la fiche auto |

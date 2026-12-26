@@ -1302,7 +1302,7 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
     const lue = auto ? null : lireEffetDArme(effet);
     const composition = auto ? texte(cases.composition) : lue.composition;
     const degatsEcrits = texte(cases.degats);
-    // une arme élémentaire s'écrit par son nom dans la case de l'arme (décision R167 : « Arc de Sang » ; aucun nom n'est celui d'une arme du catalogue)
+    // une arme élémentaire s'écrit par son nom dans la case de l'arme (décision R167 ; aucun nom n'est celui d'une arme du catalogue)
     const nommees = retrouver(regles.armes, nom).length ? [] : retrouver(regles.armes_elementaires ?? [], nom, { autres: () => [] });
     const nommee = nommees.length === 1 ? nommees[0] : null;
     // ce qui va avec l'arme, lu avant elle : ses dégâts départagent deux armes du même nom
@@ -1310,18 +1310,12 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
     if (composition && !nommee) ligne.materiau_id = unSeul(retrouver(regles.materiaux_armes, composition), `${quoi}, composition`, composition)?.id ?? null;
     ligne.amelioration_id = amelioration(auto ? texte(cases.amelioration) : lue.amelioration, 'arme', `${quoi}, amélioration`);
     // un classeur d'avant la décision R167 : un élément posé sur une arme du catalogue (« Élément : … » de la case de l'effet, AI17 de la fiche auto) et,
-    // au modèle ordinateur, l'amélioration de l'élément (« Amélioration de l'élément : niv. N — … », son niveau seul : les effets des deux anciens
-    // tableaux sont les mêmes niveau par niveau, R167)
+    // au modèle ordinateur, l'amélioration de l'élément (« Amélioration de l'élément : niv. N — … ») ; ni l'un ni l'autre n'est repris (R401, plus bas)
     const elementEcrit = auto ? texte(cases.element) : lue.element;
     const element = elementEcrit ? unSeul(retrouver(regles.armes_elementaires ?? [], elementEcrit, { autres: () => [] }), `${quoi}, élément`, elementEcrit) : null;
     const ameliorationElementEcrite = auto || !lue.ameliorationElement || ['aucune', 'aucun'].includes(cle(lue.ameliorationElement)) ? null : lue.ameliorationElement;
-    const niveauElement = ameliorationElementEcrite === null ? null
-      : Number(lireNiveauDAmelioration(ameliorationElementEcrite) ?? /^\+?\s*(\d+)/.exec(ameliorationElementEcrite.trim())?.[1] ?? Number.NaN);
     const autres = f.armes.filter((x) => x.rang !== rang);
     let arme;
-    // l'effet du catalogue écrit dans la case : celui de l'arme, ou de l'arme d'origine d'une arme devenue élémentaire (classeur d'avant R167), qui n'est
-    // pas de l'effet en plus
-    let catalogue = null;
     if (nommee) {
       // l'arme élémentaire (décision R167) : ni matériau, ni autre élément, un seul niveau d'amélioration
       if (composition) perdu(`${quoi} (${nommee.nom}), composition : « ${composition} » : une arme élémentaire n’a pas de matériau (décision R167)`);
@@ -1365,7 +1359,7 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
         perdu(`${quoi} (${arme.nom}), amélioration de l’élément : « ${ameliorationElementEcrite} » sans élément : une arme n’a plus qu’un niveau d’amélioration (décision R167)`);
       }
     }
-    if (!auto) effetsEnPlus.push({ rang, effet, arme, catalogue: catalogue ?? arme.effet, entier: recollees.has(cases.effet) });
+    if (!auto) effetsEnPlus.push({ rang, effet, arme, catalogue: arme.effet, entier: recollees.has(cases.effet) });
     // la solidité du moment (décision R74), sur la ligne finale (matériau et amélioration relus : ils font le maximum ; d'une arme élémentaire, 4 + les
     // crans de sa ligne d'amélioration, R167)
     if (solidite) {

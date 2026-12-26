@@ -178,7 +178,7 @@ export const LIGNES_D_ARME = Object.freeze({
   amelioration: 'Amélioration',
   element: 'Élément',
   ameliorationElement: 'Amélioration de l’élément',
-  // décision R167 : le type physique choisi d'une arme élémentaire dont le type se choisit (la bombe) : « Type de dégâts : Taille »
+  // ne s'écrit plus (décision R401 : le type de dégâts ne se choisit plus) ; l'import relit la ligne d'un classeur d'avant (« Type de dégâts : Taille ») et la dit dans `nonRepris`
   typeDegats: 'Type de dégâts',
   deuxArmes: 'Deux armes',
   nonCompte: 'Non compté',
@@ -1144,7 +1144,7 @@ export function cellulesDeLaFiche(regles, fiche, { date = 'JJ/MM/AAAA', zones = 
   O.armes.forEach((cases, i) => {
     const rang = i + 1;
     const ligne = f.armes.find((x) => entier(x.rang) === rang);
-    // une arme du catalogue ou une arme élémentaire (décision R167 : son nom, « Arc de Sang », dans la case de l'arme ; sa portée, celle de son type)
+    // une arme du catalogue ou une arme élémentaire (décision R401 : son nom dans la case de l'arme ; sa portée, celle du tableau si elle y est écrite, sinon celle de son arme de base)
     const arme = armeDeLaLigne(regles, ligne);
     if (!ligne || (vide(ligne.arme_id) && !arme)) return;
     ecrire(cases.nom, arme?.nom ?? ligne.arme_id, RELUE);

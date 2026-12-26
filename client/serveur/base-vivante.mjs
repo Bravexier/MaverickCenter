@@ -257,8 +257,8 @@ function copierLesChoixDeMaitriseDAvant(db) {
  * (migration 0082) : le livre d'un sort (`personnage_sort.nm_livre` = 1) devient une ligne de personnage_livre_sort, rangée dans l'ordre de la liste
  * (comme la migration et livresDesSorts) ; le NM du sort ne change pas. Décisions R152 et R153
  * (migration 0076) : l'arme choisie d'un choix d'acquis (`personnage_acquis_choix.arme_famille_id`) se perd, notée sur la ligne des anciennes maîtrises
- * (noterLesMaitrisesDAvant, une seule fois avec la conversion de personnage_maitrise_arme) ; la compétence du choix reste. Décision R167 (migration
- * 0081) : l'amélioration de l'élément d'une arme (`personnage_arme.amelioration_elementaire_id`) devient le niveau de l'arme élémentaire, ou part, notée
+ * (noterLesMaitrisesDAvant, une seule fois avec la conversion de personnage_maitrise_arme) ; la compétence du choix reste. Décision R401 :
+ * l'amélioration de l'élément d'une arme (`personnage_arme.amelioration_elementaire_id`, d'avant la migration 0081) part toujours, notée
  * (convertirLesArmesDAvant, qui écrit aussi les armes écartées de la copie : LIGNES_ECARTEES).
  */
 export const COLONNES_CONVERTIES = Object.freeze({

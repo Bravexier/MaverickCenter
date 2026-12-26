@@ -3598,7 +3598,7 @@ export function typesDeDegats(regles) {
 }
 
 /**
- * Le type de dégâts `id` (un type de typesDeDegats : un physique, ou l'id d'une magie) tel que le résumé d'une arme l'affiche, comme une balise du glossaire
+ * Le type de dégâts `id` (un type de typesDeDegats : un physique, ou l'id d'une magie) tel que le bandeau de la fiche et l'infobulle d'une tuile de sort l'affichent, comme une balise du glossaire
  * (migration 0125, demande du propriétaire : « Tous les liens communs, j'aimerais que tu les lies aux mots clés (ceux du glossaire) », « si ils existent » ;
  * recommandation acceptée : les commandes de la fiche restent sans lien, le texte affiché porte le gras et l'infobulle) : `regles.liens` (le mot-clé de chaque
  * type de dégâts et de chaque magie, lib/mots-cles-des-valeurs.mjs) donne `texte` (le nom court d'une magie, sinon `nom`), `classe` (sa couleur de la palette,
@@ -3990,10 +3990,9 @@ export function appliquerDegatsRecus(regles, fiche, recus, cases = {}, attributs
  * Les dégâts d'une arme (rang 1 ou 2), pour sa pastille (demande du propriétaire : « rajouter les bonus dus aux améliorations et potentiels passifs de
  * classes ») : autant de dés que la maîtrise de sa famille en donne (maitrisesParFamille), le dé de l'arme (« D8 au lieu du D10 » de son effet, sinon celui de son
  * type ; Pugilat : selon la Force, deDeLaFamille), plus les bonus qui se cumulent (page « Armes » : « tous les bonus se cumulent une fois l'arme forgée ») —
- * celui de l'arme, de sa composition et de son amélioration (colonnes bonus_degats de la base). Une arme élémentaire (décision R167 : armeDeLaLigne ;
- * « Dégâts : dé du type + 8 + l'effet de la ligne d'amélioration », Arc de Sang +5 : D8+18) : les dés de la maîtrise de sa famille (celle dont le type
- * élémentaire est le sien), le dé de son type, son « +8 Dégâts » et l'effet de la ligne d'amélioration, sans matériau ; R99 ne vaut plus pour les armes
- * (son volet arme est remplacé par R167 : plus de « remplacé par l'élément ») ; les bonus du personnage s'appliquent comme à toute arme de sa famille — et ceux des
+ * celui de l'arme, de sa composition et de son amélioration (colonnes bonus_degats de la base). Une arme élémentaire (décision R401 : armeDeLaLigne) : les dés
+ * de la maîtrise de la famille de son arme de base, le dé de son arme de base, le bonus écrit dans son tableau (bonus_degats) et l'effet de la ligne
+ * d'amélioration, sans matériau ; les bonus du personnage s'appliquent comme à toute arme de sa famille — et ceux des
  * dons passifs acquis qui visent cette arme (lib/degats-texte.mjs : sa famille, ses types de dégâts, les armes de corps à corps ou toutes les armes ; une
  * formule « 3+x […] x = +2 dégâts/6 niveaux » au niveau de la classe du don ; « Pour chaque cran de solidité perdu, l'arme en question fera +4 Dégâts »,
  * Vieille Branche, `parCranPerdu` : décision R107, sa valeur × les crans perdus de CETTE arme, son maximum moins sa solidité du moment (durabiliteDArme),

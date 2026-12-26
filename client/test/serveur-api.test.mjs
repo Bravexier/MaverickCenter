@@ -1071,7 +1071,7 @@ test('armes élémentaires (décisions R167, R401) : une arme du catalogue avec 
   for (const [ligne, message] of [
     [{ rang: 1, amelioration_id: niveau(1) }, 'armes[0] : une arme est une arme du catalogue (arme_id) ou une arme élémentaire (arme_elementaire_id), l’une des deux (décision R167)'],
     [{ rang: 1, arme_elementaire_id: ARC_DE_FEU, materiau_id: TITANE }, 'armes[0] : une arme élémentaire n’a pas de matériau (décision R167)'],
-    [{ rang: 1, arme_id: KATANA, type_degats_choisi: 'estoc' }, 'armes[0] : un type de dégâts ne se choisit que sur une arme élémentaire (décision R167)'],
+    [{ rang: 1, arme_id: KATANA, type_degats_choisi: 'estoc' }, 'armes[0] : le type de dégâts d’une arme ne se choisit plus (décision R401)'],
   ]) {
     const k = appel('PUT', `/api/personnages/${id}`, { ...avant.personnage, armes: [ligne] });
     assert.equal(k.statut, 400, JSON.stringify(ligne));
