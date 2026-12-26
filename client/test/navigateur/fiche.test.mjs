@@ -135,6 +135,23 @@ test('R474 : le cadre des notes grandit avec le texte, sans ascenseur ; enregist
   assert.deepEqual(erreurs, []);
 });
 
+test('chaque curseur de la fiche annonce la saisie au clic droit dans son infobulle ; le clic droit ouvre bien la case', async (t) => {
+  const { page, erreurs } = await ficheVierge(t);
+  await remplir(page, 'Essai des curseurs');
+  // l'infobulle d'un curseur est la sienne, ou celle de sa ligne (la solidité) : la plus proche, comme components/Infobulles.astro
+  const curseurs = await page.locator('#fiche input[type="range"]:enabled').evaluateAll((l) => l.filter((c) => !c.closest('[hidden]'))
+    .map((c) => ({ nom: c.getAttribute('aria-label') ?? c.id, bulle: c.closest('[data-infobulle]')?.dataset.infobulle ?? '' })));
+  assert.ok(curseurs.length > 1, 'les curseurs de la fiche');
+  assert.deepEqual(curseurs.filter((c) => !/clic droit/i.test(c.bulle)).map((c) => c.nom), []);
+  await page.locator('a[href="#zone-jeu"]').click();
+  const curseur = page.locator('#fiche input.curseur[type="range"]:enabled:visible').first();
+  await curseur.hover();
+  await page.locator('#bulle-du-titre:visible').filter({ hasText: /clic droit/i }).waitFor();
+  await curseur.click({ button: 'right' });
+  await page.locator('.curseur-saisie:focus').waitFor();
+  assert.deepEqual(erreurs, []);
+});
+
 test('quitter une fiche modifiée demande confirmation ; une fois enregistrée, non', async (t) => {
   const { page } = await ficheVierge(t);
   const demandes = [];

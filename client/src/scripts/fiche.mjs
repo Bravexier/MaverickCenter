@@ -70,6 +70,8 @@ import { chakraActuelDe, coutDuMoment, coutsAnnexes, gesteDuSort, phraseDeDepens
 
 const racine = document.getElementById('fiche');
 const API = racine.dataset.api;
+/** Dite dans l'infobulle de chaque curseur de la fiche (demande du propriétaire : le clic droit n'était « pas évident ») ; le geste : ouvrirSaisie. */
+const AIDE_DE_SAISIE = 'Clic droit ou Entrée sur le curseur : saisir le nombre.';
 const $ = (id) => document.getElementById(id);
 
 let regles = null;
@@ -749,7 +751,7 @@ function enteteDeCaracteristique(k) {
     base.max = String(piste.max);
     poser(base, c.base ?? c.min);
     base.setAttribute('aria-invalid', c.base !== null && (c.base < c.min || c.base > c.max) ? 'true' : 'false');
-    base.title = `De ${c.min} à ${c.max} pour cette race`;
+    infobulle(base, `De ${c.min} à ${c.max} pour cette race\n${AIDE_DE_SAISIE}`);
     for (const [nom, part] of [['--bas', piste.bas], ['--haut', piste.haut]]) if (zone.style.getPropertyValue(nom) !== `${part}%`) zone.style.setProperty(nom, `${part}%`);
     poser(croix1, c.croix >= 1);
     poser(croix2, c.croix >= 2);
@@ -799,7 +801,7 @@ function construireCaracteristiques() {
           poser(naturel, c.naturel);
           valeurNaturel.textContent = String(c.naturel);
           valeurNaturel.toggleAttribute('data-hors', c.naturel > c.maxNaturel);
-          naturel.title = `De 0 à ${c.maxNaturel} au niveau du personnage`;
+          infobulle(naturel, `De 0 à ${c.maxNaturel} au niveau du personnage\n${AIDE_DE_SAISIE}`);
           const texteAcquis = String(c.acquis);
           if (valeurAcquis.textContent !== texteAcquis) valeurAcquis.textContent = texteAcquis;
           // rogné au plafond (5 par point de caractéristique, R41 ; « le plafond prévaut », R38) : signalé
@@ -1198,6 +1200,7 @@ function construireSorts() {
           infobulle(curseur, [
             `${nm.total} NM sur ce sort${nm.livre ? `, dont 1 de livre : ${nm.comptes} compté${nm.comptes > 1 ? 's' : ''} dans le décompte` : ''} ; ${calcul.nm.plafond} au plus`,
             ...(tropCompte ? [`Au plus ${calcul.nm.maxParSort} NM de niveau sur un sort (niveau − 1)${calcul.nm.mj ? `, plus les ${calcul.nm.mj} du MJ` : ''}`] : []),
+            ...(curseur.disabled ? [] : [AIDE_DE_SAISIE]),
           ].join('\n'));
           total.textContent = String(nm.total);
           total.toggleAttribute('data-hors', nm.total > calcul.nm.plafond);
@@ -1655,7 +1658,7 @@ function construireEntrainement() {
       }
       const competence = el('select', { 'aria-label': `Entraînement, ligne ${n} : compétence`, onchange: (ev) => { l.competence_id = ev.target.value; changer(); } },
         regles.caracteristiques.map((k) => el('optgroup', { label: k.nom }, regles.competences.filter((c) => c.caracteristique_id === k.id).map((c) => option(c.id, c.nom)))));
-      const curseur = el('input', { type: 'range', min: '0', max: String(e.valeurMax), step: '1', class: 'curseur', 'aria-label': `Entraînement, ligne ${n} : points`,
+      const curseur = el('input', { type: 'range', min: '0', max: String(e.valeurMax), step: '1', class: 'curseur', 'aria-label': `Entraînement, ligne ${n} : points`, title: AIDE_DE_SAISIE,
         oninput: (ev) => { l.valeur = entier(ev.target.value); changer(); } });
       const valeur = el('output', { class: 'curseur__valeur' });
       synchro(() => {
@@ -2050,7 +2053,7 @@ const JAUGES = {
 function carteDeJauge(champ) {
   const def = JAUGES[champ];
   const curseur = el('input', {
-    type: 'range', min: '0', step: '1', class: 'curseur', 'aria-label': `${def.nom()} du moment`,
+    type: 'range', min: '0', step: '1', class: 'curseur', 'aria-label': `${def.nom()} du moment`, title: AIDE_DE_SAISIE,
     oninput: (ev) => {
       Object.assign(fiche, ecrireValeurDuMoment(regles, fiche, champ, ev.target.value));   // la corruption emporte le chakra actuel avec elle
       changer();
@@ -3305,7 +3308,7 @@ function construireEquipement() {
           `Solidité : ${dur.actuelle} / ${dur.max} cran${dur.max > 1 ? 's' : ''}${dur.cassee ? ' : l’arme est cassée' : ''}`,
           ...dur.detail.map((c, i) => (i ? `${c.nom} ${signe(c.valeur)}` : `${c.nom} : ${c.valeur}`)),
           ...(dur.plancher ? [`Jamais moins de ${dur.max} cran`] : []),
-          'À 0, l’arme est cassée. Clic droit ou Entrée sur le curseur : saisir le nombre.',
+          `À 0, l’arme est cassée. ${AIDE_DE_SAISIE}`,
         ].join('\n');
       }
       // les dégâts du moment (décisions R100, R102) : la posture (Offensif : le maximum ; Défensif : ÷ 2 ; Symbiose : arme inutilisable, sauf l'arme
@@ -3437,7 +3440,7 @@ function construireEquipement() {
         rang.title = [
           `${partie.nom} : ${partie.actuelle} / ${a.max} cran${a.max > 1 ? 's' : ''}${partie.cassee ? ' : cassée' : ''}`,
           ...a.detail.map((c, i) => (i ? `${c.nom} ${signe(c.valeur)}` : `${c.nom} : ${c.valeur}${a.uni ? ' (solidité unifiée : toute l’armure)' : a.elementaire ? ' (pièce élémentaire, décision R165)' : ''}`)),
-          'À 0, la partie est cassée ; chaque partie se répare individuellement (kit de réparation ou métier adapté + matériau). Clic droit ou Entrée sur le curseur : saisir le nombre.',
+          `À 0, la partie est cassée ; chaque partie se répare individuellement (kit de réparation ou métier adapté + matériau). ${AIDE_DE_SAISIE}`,
         ].join('\n');
       });
       return rang;
@@ -3592,7 +3595,7 @@ function construireEquipement() {
         valeur.textContent = sol.cassee ? 'Cassé' : `${sol.actuelle} / ${sol.max}`;
         soliditeLigne.toggleAttribute('data-cassee', sol.cassee);
         soliditeLigne.title = [`Solidité : ${sol.actuelle} / ${sol.max} cran${sol.max > 1 ? 's' : ''}${sol.cassee ? ' : le bouclier est cassé' : ''}`,
-          ...sol.detail.map((c, i) => (i ? `${c.nom} ${signe(c.valeur)}` : `${c.nom} : ${c.valeur}`)), 'Clic droit ou Entrée sur le curseur : saisir le nombre.'].join('\n');
+          ...sol.detail.map((c, i) => (i ? `${c.nom} ${signe(c.valeur)}` : `${c.nom} : ${c.valeur}`)), AIDE_DE_SAISIE].join('\n');
       }
     });
     return el('div', { class: 'objet' },
