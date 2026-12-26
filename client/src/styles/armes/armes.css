@@ -387,6 +387,8 @@ body:not(.ed-mode) .materiau.est-choisie + .materiau-suite > :last-child { box-s
 .materiau.est-choisie > :last-child { box-shadow: inset -3px 0 0 var(--arm), inset -5px 0 0 var(--surface), inset 0 3px 0 var(--arm), inset 0 5px 0 var(--surface),
   inset 0 -3px 0 var(--arm), inset 0 -5px 0 var(--surface); }
 .materiau.est-choisie .materiau__choisir::after { content: ' ✓'; content: ' ✓' / ''; }
+/* ce double filet et le liseré (10px à gauche) s'arrêtent avant le nom, à toute largeur */
+#materiaux-armes tr > :first-child { padding-left: 12px; }
 .amelioration__niveau { white-space: nowrap; }
 :is(.amelioration.est-choisie, .amelioration.est-choisie + .amelioration-suite) > * { background: color-mix(in srgb, var(--arm) 16%, var(--surface)); }
 :is(.amelioration.est-choisie > .amelioration__niveau, .amelioration.est-choisie + .amelioration-suite > .amelioration-suite__marge) { box-shadow: inset 4px 0 0 var(--arm); }
@@ -431,8 +433,8 @@ body:not(.ed-mode) #ameliorations-arme .tableau__defile { container: amelioratio
 body:not(.ed-mode) #materiaux-armes .tableau__defile { container: materiaux-armes / inline-size; }
 @container materiaux-armes (max-width: 17.5rem) {
   #materiaux-armes tr > * { padding-left: 0.2rem; padding-right: 0.2rem; }
-  /* le double filet du matériau choisi (10px à gauche, 5px à droite) s'arrête avant le texte */
-  #materiaux-armes tr > :first-child { min-width: 0; padding-left: 12px; }
+  #materiaux-armes tr > :first-child { min-width: 0; }
+  /* le double filet du matériau choisi (5px à droite) s'arrête avant ses effets */
   #materiaux-armes tr > :last-child { padding-right: 0.45rem; }
   /* la place qui reste va aux effets, pas aux prix */
   #materiaux-armes .materiau__prix { width: 1%; }
@@ -448,6 +450,9 @@ html.js .armes:not(.armes--elementaire) .armes-ameliorations .amelioration__cout
 html.js .armes.armes--elementaire .armes-ameliorations .amelioration__cout { display: none; }
 html.js .armes:not(.armes--elementaire) :is(.armes-materiaux__note-elementaire, .armes-ameliorations__note-elementaire),
 html.js .armes.armes--elementaire :is(.armes-materiaux__note, .armes-ameliorations > .tableau__note:not(.armes-ameliorations__note-elementaire)) { display: none; }
+/* la note d'une arme élémentaire, seule sous le titre, garde la marge d'une première note : cachée, celle d'une autre arme compterait encore comme sa
+   voisine (`.tableau__note + .tableau__note`, styles/global/tableaux.css) */
+.armes .tableau__note:is(.armes-materiaux__note-elementaire, .armes-ameliorations__note-elementaire) { margin-top: 0.45rem; }
 html.js .armes--elementaire .armes-materiaux tbody { opacity: 0.45; }
 html.js .armes--elementaire .armes-materiaux :is(.materiau, .materiau-suite, .materiau__choisir) { cursor: not-allowed; }
 
