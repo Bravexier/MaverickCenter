@@ -75,7 +75,7 @@ test('le titre et la note d’un onglet viennent de la base et se modifient (com
     const note = echapper(attributEd('composant_onglet', { id: o.id }, 'note'));
     assert.ok(p.includes(o.note ? `data-ed="${note}" data-ed-cadre>${echapper(o.note)}</p>` : `hidden data-ed="${note}" data-ed-cadre></p>`), `${o.id} : sa note`);
     // le gabarit commun des tableaux (components/Tableau.astro)
-    assert.match(p, new RegExp(`<div class="tableau__defile"><table class="table-donnees comp-table" aria-labelledby="${o.id}-titre"`));
+    assert.match(p, new RegExp(`<div class="tableau__defile"><table class="table-donnees comp-table table-donnees--rangs" aria-labelledby="${o.id}-titre"`));
   }
 });
 
@@ -143,7 +143,7 @@ test('les matériaux : leur fabrication (la recette du tableau MATÉRIAUX des on
   for (const m of c.materiaux) {
     const debut = t.indexOf(`id="${ancreDeComposant(m.id)}"`);
     const ligne = t.slice(debut, t.indexOf('</tr>', debut));
-    assert.ok(ligne.includes(m.fabrication ? `<td class="comp-fabrication">${echapper(m.fabrication)}</td>` : '<td class="comp-fabrication"><span class="vide"'), m.nom);
+    assert.ok(ligne.includes(m.fabrication ? `<td class="comp-fabrication" data-label="Fabrication">${echapper(m.fabrication)}</td>` : '<td class="comp-fabrication" data-label="Fabrication"><span class="vide"'), m.nom);
   }
   assert.ok(t.includes('10 minerais de Mythril + Fourneau de Séraphin'), 'la fabrication du Mythril');
   assert.ok(!/<td class="comp-fabrication"[^>]*data-ed/.test(t), 'la fabrication ne se modifie pas');

@@ -181,7 +181,7 @@ const sousOnglets = SOUS_ONGLETS_DE_LA_CEINTURE.map((o, i) => ({
                   <h4 class="ceinture-famille__titre" id={`titre-${t.id}`}>{t.titre}</h4>
                   <div class="tableaux tableaux--cote-a-cote ceint-potions">
                     {t.pages!.map((p) => (
-                      <Tableau id={p.id} titre={p.titre} lien={p.lien} compte={pluriel(p.nombre, 'palier')} noteHtml={p.resume} repliable={false} niveau={5} bloc="ceint-groupe" classeTable="ceint-table ceint-table--potions">
+                      <Tableau id={p.id} titre={p.titre} lien={p.lien} compte={pluriel(p.nombre, 'palier')} noteHtml={p.resume} repliable={false} niveau={5} bloc="ceint-groupe" classeTable="ceint-table ceint-table--potions table-donnees--rangs">
                         <thead>
                           <tr><th scope="col">Nom</th><th scope="col">Niveau</th><th scope="col" class="ceint-prix">Prix</th><th scope="col">Effet</th></tr>
                         </thead>
@@ -196,7 +196,7 @@ const sousOnglets = SOUS_ONGLETS_DE_LA_CEINTURE.map((o, i) => ({
           {siens.filter((t) => !t.pages).length > 0 && (
             <div class="tableaux">
               {siens.filter((t) => !t.pages).map((t) => (
-                <Tableau id={t.id} titre={t.titre} compte={pluriel(t.nombre, 'objet')} noteHtml={t.note} bloc="ceint-tableau" classeTable="ceint-table">
+                <Tableau id={t.id} titre={t.titre} compte={pluriel(t.nombre, 'objet')} noteHtml={t.note} bloc="ceint-tableau" classeTable="ceint-table table-donnees--rangs">
                   <thead>
                     <tr><th scope="col">Nom</th><th scope="col" class="ceint-prix">Prix</th><th scope="col">Description</th></tr>
                   </thead>

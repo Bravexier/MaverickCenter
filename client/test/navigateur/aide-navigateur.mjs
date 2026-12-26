@@ -5,6 +5,8 @@
 //   const { page, erreurs } = await site.page(t, { largeur, hauteur, niveau });   un onglet neuf, sa session ; `erreurs` : ce que la console et la page ont signalé
 //   await site.fermer();
 //   await defautsDesListes(page, 'table')         ce qu'un lecteur ne voit pas d'une liste, à la largeur courante : colonne coupée, cachée, recouverte, décalée de son en-tête
+//   await montrerTout(page, 'table')              ouvre l'onglet ou le volet fermé de chaque tableau
+//   await defautsDUnePage(page, 'table')          les mêmes défauts, avec ce que le cadre d'un tableau ou l'écran cachent encore, à faire défiler
 //   await allongerLesListes(page)                 un contenu plus long que celui d'aujourd'hui, comme le site de dev peut en recevoir
 //
 // Navigateur, dans l'ordre : MAVERICK_NAVIGATEUR (chemin d'un Chromium), celui des sessions cloud de Claude, Chrome, Edge. Rien n'est jamais téléchargé.
@@ -142,6 +144,38 @@ export const defautsDesListes = (page, selecteur, cachees = ':not(*)') => page.l
     ].filter(Boolean).map((defaut) => `${table.closest('[id]').id}, « ${c.nom} » ${defaut}`));
   });
 }))], cachees);
+
+/** Montre les tableaux que désigne `selecteur`, même dans un onglet ou un volet fermé : ils se suivent dans la page. */
+export const montrerTout = (page, selecteur) => page.locator(selecteur).evaluateAll((tables) => tables.forEach((table) => {
+  for (let el = table; el !== document.body; el = el.parentElement) {
+    if (el.tagName === 'DETAILS') el.open = true;
+    else if (getComputedStyle(el).display === 'none') el.classList.add('is-active');
+  }
+}));
+
+/** Tout ce qu'un lecteur ne voit pas, à la largeur courante, des tableaux que désigne `selecteur` : `defautsDesListes`, et ce qu'il doit faire défiler pour lire.
+ * Une case peut porter le nom de sa colonne (`data-label`) : c'est celui de l'en-tête, et elle l'écrit quand l'en-tête est caché. */
+export const defautsDUnePage = async (page, selecteur) => {
+  // public/js/tableaux-rangs.js mesure un tableau à l'image qui suit un changement de largeur ou de contenu
+  await page.evaluate(async () => { for (let image = 0; image < 3; image += 1) await new Promise(requestAnimationFrame); });
+  const cadres = await page.locator(selecteur).evaluateAll((tables) => [...new Set(tables.flatMap((table) => {
+    const { id } = table.closest('[id]');
+    const cadre = table.parentElement;
+    const titres = [...table.tHead.rows[0].cells].map((el) => el.textContent.trim());
+    const sansEnTete = getComputedStyle(table.tHead).display === 'none';
+    table.tHead.toggleAttribute('data-cache', sansEnTete);
+    return [
+      !table.getClientRects().length && `${id} n’est pas affiché`,
+      cadre.scrollWidth > cadre.clientWidth && `${id} : ${cadre.scrollWidth - cadre.clientWidth} px à faire défiler`,
+      cadre.getBoundingClientRect().right > document.documentElement.clientWidth + 1 && `${id} sort de l’écran`,
+      ...[...table.querySelectorAll('tbody [data-label]')].flatMap((el) => [
+        el.dataset.label !== titres[el.cellIndex] && `${id}, « ${titres[el.cellIndex]} » porte un autre nom`,
+        sansEnTete && getComputedStyle(el, '::before').content === 'none' && `${id}, « ${el.dataset.label} » n’est plus nommée`,
+      ]),
+    ].filter(Boolean);
+  }))]);
+  return [...cadres, ...await defautsDesListes(page, selecteur, '[data-cache] *')];
+};
 
 /** Dans la première ligne de chaque liste d'armures ou de boucliers : un prix en toutes lettres et des matériaux au nom de 28 lettres, au lieu des siens. */
 export const allongerLesListes = (page) => page.locator('.armures-table--liste tbody > tr:first-child').evaluateAll((lignes) => lignes.forEach((ligne) => {

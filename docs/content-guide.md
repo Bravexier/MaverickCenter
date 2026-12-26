@@ -121,6 +121,10 @@ leur cadre à la largeur du tableau, l'alignement que le Markdown écrit gardé 
 le nom de sa colonne. Rien à écrire de plus dans le Markdown : le middleware (`lib/tableaux-ecrits.mjs`) estime la largeur que demande un tableau d'après ses
 mots et choisit la forme de ses fiches (la première colonne en titre ; les noms écrits en première ligne sous un seul titre, comme dans une recette ; des
 colonnes qui sont autant de listes, l'une après l'autre). En mode modification, le tableau reste un tableau, qui défile.
+Un tableau rendu depuis la base montre aussi toutes ses colonnes (décision R494 : accessoires, composants, objets à la ceinture) : là où il ne tient plus, chaque
+ligne passe sur plusieurs rangs. Sa table porte `.table-donnees--rangs` ; la feuille de la page écrit la largeur qu'il demande (`--place`) et les colonnes de la
+grille où ses cases se suivent (`--rangs`, l'en-tête compris). Une valeur loin de son en-tête porte le nom de sa colonne (`data-label`). Un nom ou un prix plus
+long, écrit depuis sur le site de dev, relève cette largeur tout seul (`public/js/tableaux-rangs.js`). En mode modification, le tableau défile.
 La table et ses cases sont sous `:where()` : une règle de page les précise toujours, quel que soit l'ordre des feuilles. Restent à
 part deux grilles dont les colonnes portent le sens : les matrices des magies de `/magies/` et `/races/` (en-têtes verticaux, une colonne teintée
 par magie) et le butin d'une carte de monstre (une colonne par échelle) ; et les tableaux de saisie de la fiche de personnage, de la page Debug et de

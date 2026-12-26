@@ -81,6 +81,31 @@ html.js .ceinture-famille__titre { position: absolute; width: 1px; height: 1px; 
 .ceint-effet { min-width: 12rem; }
 .ceint-description { min-width: 16rem; color: color-mix(in srgb, var(--text) 85%, var(--muted)); }
 
+/* Tous ces tableaux montrent toutes leurs colonnes à toute largeur (décision R494 ; styles/global/tableaux.css, « Un tableau trop large pour son cadre ») :
+   l'effet d'une potion, la description d'un contenant, le curseur et l'effet d'un bâton passent sous le reste de la ligne. `--place` : la largeur que
+   chacun demande. */
+.ceint-potions { --place: 29.95rem; --rangs: minmax(0, 1fr) 5rem 4.2rem; }
+#objets-contenant { --place: 30.85rem; --rangs: minmax(0, 1fr) 6rem; }
+.batons-bloc { --place: 42.9rem; --rangs: minmax(0, 1.2fr) minmax(0, 1fr) 8.6rem 4.9rem; }
+@container rangs (width < 40em) {
+  .ceint-table tbody > tr.ceint-ligne:not(.ligne-couleur):hover { background: var(--ctr-soft); }
+  .ceint-table tr > :last-child { grid-column: 1 / -1; }
+  .ceint-table tbody > tr > :last-child { padding-top: 0; }
+  .batons-table tr > :nth-child(4) { grid-area: 2 / 1 / 3 / -1; }
+  .batons-table .baton__nom { overflow-wrap: anywhere; }
+}
+@container rangs (width < 32rem) {
+  .batons-table { --rangs: minmax(0, 1.2fr) minmax(0, 1fr) 4.9rem; }
+  .batons-table tr > :nth-child(3) { grid-area: 2 / 1 / 3 / -1; }
+  .batons-table tr > :nth-child(4) { grid-area: 3 / 1 / 4 / -1; }
+}
+@container rangs (width < 20rem) {
+  .batons-table { --rangs: minmax(0, 1fr) 5.5rem; }
+  .batons-table tr > :nth-child(2) { grid-area: 2 / 1 / 3 / -1; }
+  .batons-table tr > :nth-child(3) { grid-area: 3 / 1 / 4 / -1; }
+  .batons-table tr > :nth-child(4) { grid-area: 4 / 1 / 5 / -1; }
+}
+
 /* ── Sous-onglet Bâtons magiques (components/ceinture/BatonsMagiques.astro ; son panneau de règles : styles/equipement/equipement.css) ── */
 .batons { margin: 0 0 2rem; }
 .batons .vide { color: inherit; opacity: 0.6; }
@@ -100,7 +125,7 @@ html.js .batons .sans-js { display: none; }
 .baton__magie { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .baton__gemme { min-width: 9rem; font-weight: 400; }
 .baton__bois { min-width: 7rem; }
-/* un nom de gemme ou de bois ne se coupe qu'entre deux mots (main a, styles/global/wiki.css, coupe partout) : le tableau défile en largeur */
+/* un nom de gemme ou de bois ne se coupe qu'entre deux mots (main a, styles/global/wiki.css, coupe partout) : le tableau passe avant sur plusieurs rangs */
 .baton__nom { color: inherit; font-weight: 700; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
   text-underline-offset: 0.18em; overflow-wrap: normal; }
 .baton__nom:hover, .baton__nom[data-ouverte] { text-decoration-color: currentColor; }

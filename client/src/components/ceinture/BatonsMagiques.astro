@@ -39,7 +39,7 @@ const composants = url('ressources/composants/');
     Un bâton par magie, dans la couleur de sa magie : sa gemme et son bois (leur description et leurs prix en infobulle, et dans{' '}
     <a href={`${composants}#gemmes`}>Composants</a>), le bonus passif qu’il donne aux sorts au niveau choisi, et le prix de ses matériaux.
   </p>
-  <Tableau bloc="batons-bloc" classeTable="batons-table" attributsTable={{ 'aria-labelledby': `titre-${id}` }}>
+  <Tableau bloc="batons-bloc" classeTable="batons-table table-donnees--rangs" attributsTable={{ 'aria-labelledby': `titre-${id}` }}>
     <thead>
       <tr>
         <th scope="col">Gemme</th><th scope="col">Bois</th><th scope="col">Niveau</th><th scope="col">Effet</th>

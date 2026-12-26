@@ -152,6 +152,47 @@ html.js .acc tr.acc-ligne[class*='couleur-niveau-']:hover, .acc tr.acc-ligne[dat
 .acc tr.acc-ligne--malediction[data-choix]:not([class*='couleur-niveau-']).est-choisi > * { color: var(--maudit-choisi); }
 .acc [data-choix].est-choisi .acc-choisir::before { content: '✓ '; }
 
+/* Les sept tableaux d'effets montrent toutes leurs colonnes à toute largeur (décision R494 ; styles/global/tableaux.css, « Un tableau trop large pour son
+   cadre ») : à côté de la case du jet, les gemmes et le prix passent sous le nom de l'effet et son niveau ; le bonus d'acquis d'une compétence a son rang, là
+   où il ne tient plus après son nom. `--place` : la largeur que chacun demande ; un tableau sans la sienne prend la plus grande. Ceux des caractéristiques et
+   des attributs passent d'abord leurs gemmes à la ligne, et restent des tableaux jusqu'à 38rem. */
+.acc-effets { --place: 54.75rem; --rangs: 2.8rem minmax(0, 1fr) 5.7rem; }
+:is(#effets-caracteristique, #effets-attributs) { --place: 38rem; }
+#effets-competence { --place: 52.5rem; }
+#effets-attaque { --place: 41.75rem; }
+#effets-defense { --place: 43rem; }
+#effets-jet-de-de { --place: 40.25rem; }
+#effets-autre { --place: 42.25rem; }
+@container rangs (width < 54.75rem) { #effets-caracteristique .acc-gemmes { white-space: normal; } }
+@container rangs (width < 47rem) { #effets-attributs .acc-gemmes { white-space: normal; } }
+@container rangs (width < 40em) {
+  .acc-effets tr > :first-child { grid-row: 1 / 3; padding-left: 0.7rem; }
+  /* le dé, et son dernier jet dessous : il ne s'étend pas sur la colonne d'à côté */
+  .acc-effets thead > tr > :first-child { align-self: center; padding-inline: 0; text-align: center; }
+  .acc-effets thead .acc-de { flex-direction: column; gap: 0; }
+  .acc-effets .acc-gemmes { line-height: 1.9; }
+  .acc-effets .acc-gemme-choix { white-space: nowrap; }
+  .acc-effets .acc-ligne[class*='couleur-niveau-'] { background: var(--acc-teinte); border-top: 1px solid var(--acc-filet); box-shadow: var(--acc-lisere); }
+  html.js .acc-effets .acc-ligne:not([class*='couleur-niveau-']):hover { background: color-mix(in srgb, #000 5%, var(--surface)); }
+  .acc-effets .acc-ligne:not([class*='couleur-niveau-']).est-choisi { background: color-mix(in srgb, var(--acc) 14%, var(--surface)); }
+  .acc-effets .acc-ligne.est-choisi { box-shadow: inset 4px 0 0 var(--acc), inset 0 3px 0 var(--acc), inset 0 -3px 0 var(--acc); }
+  .acc-effets .acc-ligne[class*='couleur-niveau-'].est-choisi { box-shadow: inset 4px 0 0 var(--acc), inset 8px 0 0 var(--couleur),
+    inset 9px 0 0 color-mix(in srgb, var(--couleur-texte) 35%, var(--couleur)), inset 0 3px 0 var(--acc), inset 0 -3px 0 var(--acc); }
+}
+@container rangs (34rem <= width < 40em) { .acc-effets .acc-table--competences { --rangs: 2.8rem minmax(0, 1fr) 13.2rem 5.7rem; } .acc-effets .acc-table--competences tr > :nth-child(5) { grid-column: span 2; } }
+@container rangs (width < 34rem) {
+  .acc-effets .acc-table--competences tr > :first-child { grid-row: 1 / 4; }
+  .acc-effets .acc-table--competences tr > :nth-child(3) { grid-area: 2 / 2 / 3 / 4; }
+}
+/* un petit téléphone, puis un texte agrandi par le lecteur */
+@container rangs (width < 19rem) { .acc-effets .acc-table { --rangs: 2.5rem minmax(0, 1fr) 5.1rem; } .acc-effets tr > :not(:first-child) { padding-inline: 0.25rem; } }
+@container rangs (width < 16rem) {
+  .acc-effets .acc-table { --rangs: 2.5rem minmax(0, 1fr); }
+  .acc-effets .acc-acquis__curseur { width: 4rem; }
+  .acc-effets tr > :nth-child(n) { grid-column: 2; grid-row: auto; }
+  .acc-effets tr > :first-child { grid-area: 1 / 1 / 7 / 2; }
+}
+
 /* Gemmes : la pastille dans la couleur de leur magie (`.acc-gemme`, commune avec le sous-onglet Bâtons magiques de la ceinture : styles/equipement/equipement.css),
    l'infobulle (magie, description, prix d'un quart) au survol */
 .acc-gemmes { white-space: nowrap; }
@@ -204,6 +245,7 @@ html.js .acc tr.acc-ligne[class*='couleur-niveau-']:hover, .acc tr.acc-ligne[dat
 
 @media print {
   .acc-outils, .acc-de { display: none !important; }
+  html.js .acc-de-case__texte { display: inline; }
 }
 
 /* Gemmes au choix dans l'accessoire créé (demande du propriétaire : « laisser la possibilité d'en cocher 2 ») : une case par gemme au choix */

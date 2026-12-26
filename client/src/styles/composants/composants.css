@@ -86,6 +86,72 @@ body.ed-mode .comp-table tbody > tr.est-filtree { display: table-row; }
 .comp-table tr.composant--magie > :first-child { box-shadow: inset 4px 0 0 var(--mag); }
 .comp-categorie { white-space: nowrap; }
 
+/* Tous montrent toutes leurs colonnes à toute largeur (décision R494 ; styles/global/tableaux.css, « Un tableau trop large pour son cadre ») : `--place`, la
+   largeur que chacun demande. Gemmes et Matériaux, les plus larges, se serrent d'abord ; sur plusieurs rangs, ils n'ont plus d'en-tête. Les ingrédients se
+   serrent aussi, une ligne pouvant passer après un « / » (`wbr` : ailleurs, il changerait la largeur des colonnes). */
+#monnaie { --place: 24.65rem; --rangs: minmax(0, 1fr) 5.2rem 6.6rem; }
+#materiaux { --place: 53.65rem; --rangs: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1.2fr); }
+#gemmes { --place: 54.85rem; --rangs: repeat(6, minmax(0, 1fr)); }
+#bois { --place: 37.55rem; --rangs: minmax(0, 1fr) minmax(0, 1fr) 4.5rem; }
+#fruits { --place: 32.7rem; --rangs: minmax(0, 1fr) minmax(0, 1fr); }
+.composants-panneau[id^='ingredients-'] { --place: 21.2rem; --rangs: minmax(0, 1fr) minmax(0, 1fr); }
+:is(#ingredients-solvant, #ingredients-stabilisateur) { --place: 15.4rem; }
+.comp-table wbr { display: none; }
+.composants-panneau[id^='objets-'] { --place: 29.4rem; --rangs: minmax(0, 1fr) 6.5rem; }
+.composants-panneau[id^='objets-']:not(:has(.comp-description)) { --place: 15.4rem; }
+@container rangs (40em <= width < 83.3rem) {
+  #gemmes thead th { white-space: normal; }
+  #gemmes .comp-nom { min-width: 7.25rem; }
+  #gemmes .comp-description { min-width: 12rem; }
+  #gemmes tr > * { padding-inline: 0.45rem; }
+}
+@container rangs (40em <= width < 68.2rem) {
+  #materiaux thead th { white-space: normal; }
+  #materiaux .comp-nom { min-width: 7rem; }
+  #materiaux .comp-description { min-width: 11rem; }
+  #materiaux .comp-fabrication { min-width: 10rem; }
+  #materiaux .comp-effet { min-width: 8rem; }
+  #materiaux tr > * { padding-inline: 0.45rem; }
+}
+@container rangs (width < 25.55rem) {
+  #ingredients-amplificateur tr > * { min-width: 0; padding-inline: 0.4rem; }
+  .comp-table wbr { display: inline; }
+}
+@container rangs (width < 24.1rem) { :is(#ingredients-catalyseur, #ingredients-essence) tr > * { min-width: 0; padding-inline: 0.4rem; } }
+@container rangs (width < 20.55rem) { #ingredients-stabilisateur tr > * { min-width: 0; padding-inline: 0.4rem; } }
+@container rangs (width < 18.85rem) { #ingredients-solvant tr > * { min-width: 0; padding-inline: 0.4rem; } }
+@container rangs (width < 40em) {
+  .comp-table tbody > tr:hover { background: var(--cmp-soft); }
+  .comp-table:has(tr.composant--magie) tr { padding-left: 4px; }
+  .comp-table tr.composant--magie { box-shadow: inset 4px 0 0 var(--mag); }
+  :is(#gemmes, #materiaux) thead { display: none; }
+  #gemmes tr > :first-child { grid-column: span 2; }
+  #gemmes tr > :nth-child(2) { grid-column: span 4; }
+  #gemmes tr > :nth-child(3) { grid-column: 1 / -1; }
+  #gemmes .comp-prix-case { align-self: end; }
+  #materiaux tr > :nth-child(4) { grid-column: span 2; }
+  #materiaux tr > :nth-child(7) { grid-area: 1 / 4; }
+  #monnaie tr > :nth-child(4) { grid-column: 1 / -1; }
+  #bois tr > :nth-child(3) { grid-area: 2 / 1 / 3 / -1; }
+  [id^='ingredients-'] tr > :first-child { grid-column: 1 / -1; }
+  [id^='objets-'] tr > :nth-child(3) { grid-column: 1 / -1; }
+}
+@container rangs (width < 34rem) {
+  #gemmes tr > :nth-child(n) { grid-column: span 2; padding-inline: 0.3rem; }
+  #gemmes tr > :nth-child(-n + 2) { grid-column: span 3; }
+  #gemmes tr > :nth-child(3) { grid-column: 1 / -1; }
+  #materiaux .comp-table { --rangs: minmax(0, 1fr) minmax(0, 1fr); }
+  #materiaux tr > :nth-child(3) { grid-area: 1 / 2; }
+  #materiaux tr > :nth-child(7) { grid-area: 2 / 2; }
+  #materiaux tr > :is(:nth-child(4), :nth-child(5), :nth-child(6)) { grid-column: 1 / -1; }
+}
+@container rangs (width < 16rem) { #gemmes tr > :nth-child(-n + 2) { grid-column: 1 / -1; } }
+@container rangs (width < 20rem) {
+  #bois .comp-table { --rangs: minmax(0, 1fr) 4.5rem; }
+  #bois tr > :nth-child(2) { grid-area: 2 / 1 / 3 / -1; }
+  #bois tr > :nth-child(3) { grid-area: 3 / 1 / 4 / -1; }
+}
+
 /* Mode modification : outils sous chaque tableau, ligne marquée pour suppression, ligne créée ; la note se saisit sur toute la largeur */
 .comp-ajouter { margin: 0.5rem 0.9rem 0.7rem; }
 .comp-tableau__note.ed-champ { white-space: normal; }

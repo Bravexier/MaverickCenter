@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 489 décisions, de R1 à R493, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 490 décisions, de R1 à R494, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -495,3 +495,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R491 | Pages écrites (lore, règles, recettes) : leurs tableau… |
 | R492 | Page Magies : la légende de la carte ne sort plus de l… |
 | R493 | Page Magies : aucun nom n'est plus coupé en plein mot… |
+| R494 | Accessoires, Composants et Objets à la ceinture : tous… |
