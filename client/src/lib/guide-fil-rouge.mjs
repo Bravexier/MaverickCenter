@@ -251,7 +251,7 @@ function personnageDe(db, regles, p) {
       donDeBase: db.prepare('SELECT don_base FROM race WHERE id = ?').get(race.id)?.don_base,
       dons: donsDuPersonnage.dons.map(avecSonEffet('SELECT texte FROM race_don WHERE id = ?')),
     },
-    ethnie: ethnie && { id: ethnie.id, nom: ethnie.nom, sante: ethnie.sante, chakra: ethnie.chakra, barriere: ethnie.barriere },
+    ethnie: ethnie && { id: ethnie.id, nom: ethnie.nom, sante: a.detail.sante.ethnie, chakra: a.detail.chakra.ethnie, barriere: a.detail.barriere.ethnie },
     magie: magie(innee),
     acquise: magie(acquise),
     // choisie mais absente de la base : sa ligne est omise, au lieu d'« aucune »
@@ -295,6 +295,9 @@ function personnageDe(db, regles, p) {
       ap: a.ap,
       am: a.am,
       initiative: a.initiativeBonus,
+      // ce que les bonus chiffrés des dons y ajoutent (R502), écrit à côté du total ; santé, chakra et barrière le disent dans `detail`
+      dons: Object.fromEntries([['initiative', 'initiative'], ['ap', 'armure_ap'], ['am', 'armure_am'], ['vitesseSol', 'vitesse_sol'], ['vitesseNage', 'vitesse_nage']]
+        .map(([cle, cible]) => [cle, a.dons.filter((b) => b.cible === cible).reduce((s, b) => s + b.valeur, 0)])),
       agilite: caracteristiques.find((c) => c.id === 'agilite')?.valeur,
     },
     dons,

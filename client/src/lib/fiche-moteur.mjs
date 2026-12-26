@@ -1487,6 +1487,37 @@ export function donsDeRace(regles, fiche) {
   };
 }
 
+/**
+ * Les bonus chiffrés que donnent les dons du personnage (décision R502 : « Il faudra repenser la table des dons pour inclure ce type de bonus » ; `bonus`
+ * d'un don, d'une entrée et d'un don de race : table don_bonus) : ses dons de classe acquis (donsAcquis), les entrées obtenues par ses dons « Variable »
+ * (R181 : donsVariables, `choisi`) et les dons de sa race (donsDeRace). [{ don (son identifiant), nom (« Fidélité (Moine) »), cible, arme_famille_id
+ * (null : toutes les armes), valeur }], dans l'ordre de la fiche ; une valeur nulle n'y est pas.
+ * Une progression se compte comme R110 : valeur + pas × ⌊niveau ÷ niveaux⌋, au niveau de la classe du don, au niveau global pour un don de race. Un bonus
+ * « sans armure » ne compte pas avec une armure portée, de base ou élémentaire ; un bouclier n'est pas une armure. Une situation (posture, rage, moment du
+ * combat) n'est jamais dans cette table : elle reste une mention, dans le texte du don (R128) ; un don ou une entrée qui n'est pas un passif n'y compte donc
+ * pas. Lus par attributsDe (AP et AM de base, santé, chakra, barrière, initiative, vitesses), degatsDArme (portée, dégâts) et postureDuMoment (AM de la
+ * Symbiose, que la valeur multiplie).
+ */
+export function bonusDesDons(regles, fiche) {
+  const sansArmure = !armureDeLaFiche(regles, fiche);
+  const comptes = [];
+  const lire = (don, nom, niveau) => {
+    for (const b of don.bonus ?? []) {
+      if (b.condition === 'sans_armure' && !sansArmure) continue;
+      const valeur = b.valeur + (b.niveaux ? b.pas * Math.floor(niveau / b.niveaux) : 0);
+      if (valeur) comptes.push({ don: don.id, nom, cible: b.cible, arme_famille_id: b.arme_famille_id ?? null, valeur });
+    }
+  };
+  const obtenues = donsVariables(regles, fiche).dons.filter((v) => v.etat === 'choisi');
+  for (const c of donsAcquis(regles, fiche)) {
+    const siens = [...c.dons, ...obtenues.filter((v) => v.rang === c.rang).map((v) => v.entree)];
+    for (const d of siens.filter((x) => x.type === 'passif')) lire(d, `${d.nom} (${c.classe.nom})`, c.niveau);
+  }
+  const race = trouver(regles.races, fiche.race_id);
+  for (const d of donsDeRace(regles, fiche).dons) lire(d, d.nom ? `${d.nom} (${race.nom})` : `${race.nom}${d.etiquette ? ` (${d.etiquette})` : ''}`, niveauGlobal(regles, fiche.xp));
+  return comptes;
+}
+
 // ------------------------------------------------------------------------------------------------------------------------------------------------
 // Maîtrises d'armes (décisions R148 à R152, R54, R45 ; migration 0076) : les points de chaque famille se calculent depuis leurs sources — les lignes de
 // classe_maitrise_arme des classes prises, les dons acquis, l'accessoire « Un point de maîtrise d'arme » — et les choix de la fiche (`maitrise_choix` :
@@ -1948,7 +1979,9 @@ export function resistancesDe(regles, fiche, { avecLaPosture = true, avecLeModeH
  *   santé    = classes + race + magie innée + magie acquise + ethnie + accessoires « Santé » + gains de niveau
  *   chakra   = classes + race + magie innée + magie acquise + ethnie + accessoires « Chakra » + gains de niveau
  *   barrière = chakra ÷ 2 (arrondi à l'inférieur) + classes + race + ethnie + accessoires « Barrière »
- * Vitesse et vitesse de nage de la race, de l'ethnie et du métier (décision R37) ; armure de base : AP/AM de la race et de l'ethnie, et ceux qu'écrivent
+ * Les bonus chiffrés des dons (décision R502 : bonusDesDons, `dons`) s'ajoutent à chacun ; ceux du chakra montent aussi la moitié que prend la barrière.
+ * Vitesse et vitesse de nage de la race, de l'ethnie et du métier (décision R37), moins le malus d'une armure lourde (décision R503 : malusDeLArmureLourde,
+ * `armureLourde`) ; armure de base : AP/AM de la race et de l'ethnie, et ceux qu'écrivent
  * leurs dons (armureDesDonsDeRace, décision R172), AM de chaque classe magique (guide, étape 6) ; initiative :
  * 1D20 + le bonus de l'Agilité (table initiative_agilite) + le bonus d'initiative du métier (« +X INI », décision R33) : `initiativeBonus` ; 4ᵉ barre
  * (Sang, Âme) de la magie qui en a une ; Corruption au plus le chakra.
@@ -1961,15 +1994,20 @@ export function attributsDe(regles, fiche) {
   // la santé, le chakra et la barrière de départ de la seconde classe ne comptent qu'à partir de son niveau 1 (décision R469 (4)) ; la classe 1, toujours
   const somme = (cle) => classes.filter((c) => c.rang === 1 || c.niveau >= 1).reduce((s, c) => s + c.classe[cle], 0);
   // gains de niveau : deux totaux saisis (personnage.gains_sante, gains_chakra : décision R73, migration 0045)
+  const dons = bonusDesDons(regles, fiche);
+  const desDons = (cible) => dons.filter((b) => b.cible === cible).reduce((s, b) => s + b.valeur, 0);
+  // ce que l'ethnie porte dans ses colonnes, et que le texte de son don redit : un bonus chiffré de ce don le remplace (R502), rien ne compte deux fois
+  const donsDuPeuple = donsDeRace(regles, fiche).dons;
+  const deLEthnie = (cle, cible) => (donsDuPeuple.some((d) => aUnBonus(d, cible)) ? 0 : ethnie?.[cle] ?? 0);
   const detail = {
-    sante: { classes: somme('sante'), race: race?.sante ?? 0, magies: magies.reduce((s, m) => s + m.sante, 0), ethnie: ethnie?.sante ?? 0, accessoires: sommeDesAccessoires(regles, fiche, 'sante'), niveaux: entier(fiche.gains_sante) },
-    chakra: { classes: somme('chakra'), race: race?.chakra ?? 0, magies: magies.reduce((s, m) => s + m.chakra, 0), ethnie: ethnie?.chakra ?? 0, accessoires: sommeDesAccessoires(regles, fiche, 'chakra'), niveaux: entier(fiche.gains_chakra) },
+    sante: { classes: somme('sante'), race: race?.sante ?? 0, magies: magies.reduce((s, m) => s + m.sante, 0), ethnie: deLEthnie('sante', 'sante'), accessoires: sommeDesAccessoires(regles, fiche, 'sante'), dons: desDons('sante'), niveaux: entier(fiche.gains_sante) },
+    chakra: { classes: somme('chakra'), race: race?.chakra ?? 0, magies: magies.reduce((s, m) => s + m.chakra, 0), ethnie: deLEthnie('chakra', 'chakra'), accessoires: sommeDesAccessoires(regles, fiche, 'chakra'), dons: desDons('chakra'), niveaux: entier(fiche.gains_chakra) },
   };
   const total = (d) => Object.values(d).reduce((s, v) => s + v, 0);
   const chakra = total(detail.chakra);
   detail.barriere = {
-    chakra: Math.floor(chakra / constante(regles, 'barriere.diviseur_chakra')), classes: somme('barriere'), race: race?.barriere ?? 0, ethnie: ethnie?.barriere ?? 0,
-    accessoires: sommeDesAccessoires(regles, fiche, 'barriere'),
+    chakra: Math.floor(chakra / constante(regles, 'barriere.diviseur_chakra')), classes: somme('barriere'), race: race?.barriere ?? 0, ethnie: deLEthnie('barriere', 'barriere'),
+    accessoires: sommeDesAccessoires(regles, fiche, 'barriere'), dons: desDons('barriere'),
   };
   const agilite = caracteristiquesDe(regles, fiche).find((c) => c.id === 'agilite');
   const initiative = regles.initiative.find((i) => i.agilite === agilite?.valeur) ?? null;
@@ -1985,27 +2023,34 @@ export function attributsDe(regles, fiche) {
   // le Mode Hyper actif (décision R172) : la vitesse qu'écrit l'effet de la race (« +2 à la Vitesse », « +3 Vitesse »), lue dans son texte ; comme la
   // posture, une valeur du moment : `vitesseSol` reste celle de la fiche (tableur)
   const vitesseModeHyper = modeHyperDuMoment(regles, fiche)?.vitesse ?? [];
+  const armureLourde = malusDeLArmureLourde(regles, fiche);
   return {
     sante: total(detail.sante),
     chakra,
     barriere: total(detail.barriere),
     detail,
-    vitesseSol: race ? race.vitesse_sol + (ethnie?.vitesse ?? 0) + metier.vitesse + acc('vitesse') : null,
-    vitesseNage: race ? race.vitesse_nage + (ethnie?.vitesse ?? 0) + metier.vitesseNage : null,
+    dons,
+    // jamais sous 0, quels que soient les malus (l'armure lourde, un don : « Poisson frais » du Namazu, −2 à la nage)
+    vitesseSol: race ? Math.max(0, race.vitesse_sol + deLEthnie('vitesse', 'vitesse_sol') + metier.vitesse + acc('vitesse') + desDons('vitesse_sol') + (armureLourde?.sol ?? 0)) : null,
+    vitesseNage: race ? (armureLourde?.nageNulle ? 0 : Math.max(0, race.vitesse_nage + deLEthnie('vitesse', 'vitesse_nage') + metier.vitesseNage + desDons('vitesse_nage'))) : null,
+    armureLourde,
     vitesseMetier: metier.vitesse,
     vitesseNageMetier: metier.vitesseNage,
     vitesseAccessoires: acc('vitesse'),
+    vitesseDons: desDons('vitesse_sol'),
+    vitesseNageDons: desDons('vitesse_nage'),
     vitesseModeHyper: vitesseModeHyper.reduce((s, l) => s + l.valeur, 0),
     vitesseModeHyperDetail: vitesseModeHyper,
     // (l'AP et l'AM qu'écrivent les dons de race et d'ethnie, « +2 Armure magique (+2 tous les 5 niveaux) » du Marcass : décision R177, « Oui, toujours »)
-    ap: (race?.ap ?? 0) + (ethnie?.ap ?? 0) + armureDesDonsDeRace(regles, fiche, 'ap') + acc('armure_ap'),
-    am: (race?.am ?? 0) + (ethnie?.am ?? 0) + armureDesDonsDeRace(regles, fiche, 'am') + classes.filter((c) => c.magique).length * regles.am_classe_magique + acc('armure_am'),
+    ap: (race?.ap ?? 0) + deLEthnie('ap', 'armure_ap') + armureDesDonsDeRace(regles, fiche, 'ap') + acc('armure_ap') + desDons('armure_ap'),
+    am: (race?.am ?? 0) + deLEthnie('am', 'armure_am') + armureDesDonsDeRace(regles, fiche, 'am') + classes.filter((c) => c.magique).length * regles.am_classe_magique + acc('armure_am') + desDons('armure_am'),
     apAccessoires: acc('armure_ap'),
     amAccessoires: acc('armure_am'),
     initiative,
     initiativeMetier,
     initiativeAccessoires,
-    initiativeBonus: (initiative?.bonus ?? 0) + initiativeMetier + initiativeAccessoires,
+    initiativeDons: desDons('initiative'),
+    initiativeBonus: (initiative?.bonus ?? 0) + initiativeMetier + initiativeAccessoires + desDons('initiative'),
     // la posture du moment (décision R100 : Vigilance « +2 initiative ») ; `initiativeBonus` reste celui de la fiche (tableur)
     initiativePosture: postureDuMoment(regles, fiche)?.initiative ?? 0,
     quatriemeBarre: barre4 && {
@@ -3072,6 +3117,45 @@ export const poidsPortable = (regles, fiche) => poidsPortableDe(regles, fiche).v
 /** Le poids d'une armure de base (armure.type) ou élémentaire (armure_elementaire.categorie), de 0 à 3 ; null pour une armure « Familier » (R165 (1)). */
 export const poidsDeLArmure = (a) => (a ? valeurDuPoids(a.type ?? a.categorie) : null);
 
+// ------------------------------------------------------------------------------------------------------------------------------------------------
+// Malus de vitesse d'une armure lourde (décision R503) : « Les Armures de la catégorie "Lourd" retirent 1 point dans la vitesse et rendent la vitesse de nage
+// nulle (donc 0) » (guide, « La Vitesse et la Portée »). Comme le poids portable, ce qui le lève se lit dans les textes, jamais par un nom ou un identifiant.
+// ------------------------------------------------------------------------------------------------------------------------------------------------
+
+/** Le malus d'une armure lourde à la vitesse au sol (regle_constante, un nombre négatif) ; une base d'avant la décision R503 ne l'a pas : aucun malus. */
+const CONSTANTE_ARMURE_LOURDE = 'armure.malus_vitesse_lourde';
+
+/**
+ * Vrai si un texte dit que l'armure lourde ne ralentit pas : « L'armure lourde ne ralentit plus » (Vindicatif du Cuirassé), « Les armures lourdes ne les
+ * ralentissent pas » (avantages du Nain). Une occasion écrite dans la même phrase (« … lors de cette action », « Si santé en dessous de 50%, … ») ou un mode
+ * de combat en tête du texte (« (Rage) ») en fait un cas particulier (R128) : faux.
+ */
+const SANS_RALENTIR = /\b(?:l'|les |une )armures? lourdes? ne (?:l[ea]s? )?ralenti(?:t|ssent) (?:plus|pas)\b/;
+const OCCASION_DU_MALUS = /\b(?:si|quand|lorsqu\w*|lors|pendant|durant|tant|apr[eè]s|contre|sous|tours?|niveau|en|dans)\b/;
+export const armureLourdeSansRalentir = (texte) => !/^\s*\((?:rage|posture)/i.test(texte ?? '')
+  && String(texte ?? '').split(/[.;\n]/).map(texteALire).some((phrase) => SANS_RALENTIR.test(phrase) && !OCCASION_DU_MALUS.test(phrase));
+/** Vrai si un effet d'armure écrit « Permet de nager avec l'armure lourde » (armure élémentaire lourde de l'Eau). */
+const permetDeNager = (texte) => /\bpermet de nager avec l'armure lourde\b/.test(texteALire(texte));
+
+/**
+ * Le malus de l'armure lourde portée (décision R503) : null sans armure du poids « Lourd », de base ou élémentaire ; sinon { nom (l'armure), sol (le malus de la
+ * vitesse au sol, négatif ; 0 quand un texte le lève), leve (qui les lève : la race, ou le don passif et sa classe ; null), nageNulle }.
+ * Il vient du poids : une armure cassée pèse toujours (décision R158, « Non, elle pèse toujours »). « Ne ralentit pas » lève ce malus, pas la nage nulle (question
+ * DA17 de docs/sql/a-valider.md) ; seul l'effet d'une armure qui « permet de nager » la lève, et il cesse avec elle (incomplète : décision R413).
+ */
+export function malusDeLArmureLourde(regles, fiche) {
+  const points = regles.constantes[CONSTANTE_ARMURE_LOURDE];
+  const portee = armureDeLaFiche(regles, fiche);
+  if (points === undefined || !portee || poidsDeLArmure(portee.armure) !== valeurDuPoids('Lourd')) return null;
+  const race = trouver(regles.races, fiche.race_id);
+  const leve = [
+    ...(race ? [{ nom: race.nom, texte: race.avantages }, ...donsDeRace(regles, fiche).dons.map((d) => ({ nom: race.nom, texte: d.texte }))] : []),
+    ...donsAcquis(regles, fiche).flatMap((c) => c.dons.filter((d) => d.type === 'passif').map((d) => ({ nom: `${d.nom} (${c.classe.nom})`, texte: d.effet }))),
+  ].find((x) => armureLourdeSansRalentir(x.texte))?.nom ?? null;
+  const nage = (portee.armure.effets ?? []).some(permetDeNager) && !armureElementaireIncomplete(regles, fiche);
+  return { nom: portee.armure.nom, sol: leve === null ? entier(points) : 0, leve, nageNulle: !nage };
+}
+
 /**
  * Les armures que la fiche propose, en une seule liste (décision R165 (5)) : { portable, base: [{ poids, valeur, armures }] (les armures de base dont le
  * poids est au plus le poids portable, par poids, jamais une armure « Familier »), elementaires: [{ magie, armures }] (les armures élémentaires des
@@ -3692,7 +3776,7 @@ export const typeDeDegatsDuCoup = (coup) => (!coup ? null : coup.type.physique ?
  * (l'armure élémentaire portée, ou null), partie ({ id, nom, cassee }), cassees (les parties cassées : [{ id, nom }]), bouclier ({ nom, ap, am, cassee }
  * du bouclier, comptés seulement en parade partielle et plus du tout cassé ; `mur` : le Boxeur qui a « Mur » les compte toujours, +2 de Mur compris, dans le
  * total et dans `ap.bouclier` / `am.bouclier`, R267 (1) ; null sans bouclier de la liste) }.
- * Le total : l'armure de base (race, ethnie, classes magiques, accessoires : attributsDe, guide « Fiche de personnage : Armure/Défense/Bouclier »), la
+ * Le total : l'armure de base (race, ethnie, classes magiques, dons, accessoires : attributsDe, guide « Fiche de personnage : Armure/Défense/Bouclier »), la
  * posture du moment (R100) et l'armure portée — la sienne et celle de son amélioration au niveau choisi (R77), de base ou élémentaire (R99, R165 :
  * armurePortee) —, sur une partie cassée 0 (R108 : « Seul l'AP et l'AM de l'armure tombe à zéro.
  * quand elle est cassée. le reste demeure » : armureParPartie). `armure` : la part de l'armure portée sur cette partie (que sa résistance aux dégâts
@@ -3707,8 +3791,13 @@ export function defenseDe(regles, fiche, attributs = attributsDe(regles, fiche),
     x.detail.push({ nom, valeur });
     if (armure) x.armure += valeur;
   };
-  ajouter(ap, 'Base (race, ethnie)', attributs.ap - attributs.apAccessoires);
-  ajouter(am, 'Base (race, ethnie, classes magiques)', attributs.am - attributs.amAccessoires);
+  // les bonus chiffrés des dons (décision R502), dans l'AP et l'AM de base : chacun sa ligne, sous le nom de son don
+  const [apDesDons, amDesDons] = ['armure_ap', 'armure_am'].map((cible) => attributs.dons.filter((b) => b.cible === cible));
+  const somme = (bonus) => bonus.reduce((s, b) => s + b.valeur, 0);
+  ajouter(ap, 'Base (race, ethnie)', attributs.ap - attributs.apAccessoires - somme(apDesDons));
+  ajouter(am, 'Base (race, ethnie, classes magiques)', attributs.am - attributs.amAccessoires - somme(amDesDons));
+  for (const b of apDesDons) ajouter(ap, b.nom, b.valeur);
+  for (const b of amDesDons) ajouter(am, b.nom, b.valeur);
   ajouter(ap, 'Accessoires', attributs.apAccessoires);
   ajouter(am, 'Accessoires', attributs.amAccessoires);
   // la partie touchée (R108) : une partie inconnue, le torse
@@ -3725,8 +3814,10 @@ export function defenseDe(regles, fiche, attributs = attributsDe(regles, fiche),
   // toutes les postures (R172 : le Défensif à 2 × ⌈N ÷ 4⌉, exception de R175)
   const posture = postureDuMoment(regles, fiche);
   if (posture) {
+    const doublee = posture.symbiose?.amDesDons ?? []; // la Symbiose doublée par un don (décision R502) : la part du don sous son nom
     ajouter(ap, posture.libelle, posture.ap);
-    ajouter(am, posture.libelle, posture.am);
+    ajouter(am, posture.libelle, posture.am - somme(doublee));
+    for (const b of doublee) ajouter(am, b.nom, b.valeur);
   }
   // le Mode Hyper actif (décision R172) : l'effet de la magie qui l'écrit, « L'armure physique (AP) de base augmente de 25 » (Terre), « L'armure
   // magique (AM) de base augmente de 25 » (Glace), 10 avec deux magies, lu dans son texte (modeHyperDuMoment) ; une armure de base, pas celle de l'armure
@@ -3755,14 +3846,18 @@ export function defenseDe(regles, fiche, attributs = attributsDe(regles, fiche),
   };
 }
 
+/** Le don porte un bonus chiffré (décision R502 : table don_bonus) sur `cible` : son texte et les colonnes de l'ethnie ne se lisent plus pour elle, la donnée l'emporte. */
+const aUnBonus = (don, cible) => (don.bonus ?? []).some((b) => b.cible === cible);
+
 /**
  * L'AP ou l'AM (`cle`) qu'écrivent les dons de race et d'ethnie du personnage (`races[].dons[].armure_naturelle`, lus dans le texte : « +2 Armure
  * magique (+2 tous les 5 niveaux) » du Marcass), au niveau global comme R110 : base + pas × ⌊N ÷ niveaux⌋ (2, 4 au niveau 5, 6 au niveau 10).
- * Toujours comptée dans l'armure de base de la fiche (attributsDe ; décision R177 : « Oui, toujours »).
+ * Toujours comptée dans l'armure de base de la fiche (attributsDe ; décision R177 : « Oui, toujours »). Un don qui a cette armure dans ses bonus chiffrés
+ * (décision R502 : bonusDesDons) n'est plus lu dans son texte.
  */
 export function armureDesDonsDeRace(regles, fiche, cle) {
   const niveau = niveauGlobal(regles, fiche.xp);
-  return donsDeRace(regles, fiche).dons.flatMap((d) => (d.armure_naturelle ?? []).filter((a) => a.cle === cle))
+  return donsDeRace(regles, fiche).dons.filter((d) => !aUnBonus(d, `armure_${cle}`)).flatMap((d) => (d.armure_naturelle ?? []).filter((a) => a.cle === cle))
     .reduce((s, a) => s + a.base + (a.niveaux ? a.pas * Math.floor(niveau / a.niveaux) : 0), 0);
 }
 
@@ -3998,8 +4093,10 @@ export function appliquerDegatsRecus(regles, fiche, recus, cases = {}, attributs
  * Vieille Branche, `parCranPerdu` : décision R107, sa valeur × les crans perdus de CETTE arme, son maximum moins sa solidité du moment (durabiliteDArme),
  * rien pour une arme intacte, sans solidité ou cassée — à 0, la pastille dit « Cassée » (R74) et sa valeur réparée est celle de l'arme sans cran perdu).
  * Un bonus de don qui ne se compte pas (situation, au choix, armes visées non écrites…) est rendu dans `nonComptes`. null sans arme.
- * { notation, nombre, de, total, texte, bonus: [{ nom, valeur }], nonComptes: [{ nom, valeur, raison }], porteeEnPlus, elementaire (l'arme élémentaire
- * portée, ou null) }.
+ * Les bonus chiffrés des dons (décision R502 : bonusDesDons) sur toutes les armes ou sur sa famille : leurs dégâts, et leur portée avec celle des
+ * accessoires (`porteeDetail` : ce qui la donne) ; le texte d'un don qui a ses dégâts d'arme en données ne se lit plus.
+ * { notation, nombre, de, total, texte, bonus: [{ nom, valeur }], nonComptes: [{ nom, valeur, raison }], porteeEnPlus, porteeDetail: [{ nom, valeur }],
+ * elementaire (l'arme élémentaire portée, ou null) }.
  */
 export function degatsDArme(regles, fiche, rang) {
   const ligne = (fiche.armes ?? []).find((x) => entier(x.rang) === rang);
@@ -4025,7 +4122,7 @@ export function degatsDArme(regles, fiche, rang) {
   for (const c of donsAcquis(regles, fiche)) {
     for (const d of c.dons) {
       const b = d.degats;
-      if (!b) continue;
+      if (!b || aUnBonus(d, 'degats_armes')) continue;
       const valeur = 'valeur' in b ? b.valeur : b.base + b.pas * Math.floor(c.niveau / b.niveaux);
       const nom = `${d.nom} (${c.classe.nom})`;
       if (b.raison) {
@@ -4040,6 +4137,9 @@ export function degatsDArme(regles, fiche, rang) {
       else if ((p.familles ?? []).includes(arme.famille_id) && p.mains && !arme.mains) nonComptes.push({ nom, valeur, raison: 'mains' });
     }
   }
+  // les bonus chiffrés des dons (décision R502) qui portent sur les armes : toutes, ou celles d'une famille
+  const desDons = bonusDesDons(regles, fiche).filter((b) => b.arme_famille_id === null || b.arme_famille_id === arme.famille_id);
+  for (const b of desDons.filter((x) => x.cible === 'degats_armes')) ajouter(b.nom, b.valeur);
   // le bouclier porté (décisions R255 (2), (3), R267 (3), R269) : dès qu'un bouclier est porté, « Bouclier d'attaque » ajoute (AP + AM du bouclier) ÷ 4 (÷ 3 avec
   // « Égide d'assaut »), à l'inférieur, minimum 1, et « Bouragé » +2 par poids du bouclier aux dégâts de pugilat ; cassé, le bouclier ne compte plus (R108)
   const duBouclier = arme.famille_id === 'pugilat' ? bouclierDesDons(regles, fiche) : null;
@@ -4054,16 +4154,17 @@ export function degatsDArme(regles, fiche, rang) {
   }
   // accessoires (décision R54) : « Dégâts physiques +N » sur toutes les armes, « +5 dégâts avec une catégorie d'arme » sur la famille choisie ; « Augmente
   // la portée des armes à distance » : `porteeEnPlus`
-  let porteeEnPlus = 0;
+  const porteeDetail = desDons.filter((b) => b.cible === 'portee_armes').map(({ nom, valeur }) => ({ nom, valeur }));
   for (const e of effetsDesAccessoires(regles, fiche)) {
     if (e.aChoisir || !e.valeur) continue;
     if (e.cible === 'degats_physiques' || (e.cible === 'degats_famille' && e.cible_id === arme.famille_id)) ajouter(`${e.nom} (accessoire)`, e.valeur);
-    if (e.cible === 'portee_distance' && estADistance(regles, arme)) porteeEnPlus += e.valeur;
+    if (e.cible === 'portee_distance' && estADistance(regles, arme)) porteeDetail.push({ nom: `${e.nom} (accessoire)`, valeur: e.valeur });
   }
   const notation = notationDesDes(de, nombre);
   const total = bonus.reduce((s, b) => s + b.valeur, 0);
   const texte = total > 0 ? `${notation}+${total}` : total < 0 ? `${notation}${total}` : notation;
-  return { notation, nombre, de, total, texte, bonus, nonComptes, porteeEnPlus, elementaire: arme.elementaire ?? null };
+  const porteeEnPlus = porteeDetail.reduce((s, p) => s + p.valeur, 0);
+  return { notation, nombre, de, total, texte, bonus, nonComptes, porteeEnPlus, porteeDetail, elementaire: arme.elementaire ?? null };
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------------------
@@ -4091,9 +4192,10 @@ export function magiesDeLaSymbiose(regles, fiche) {
  * La posture du moment et ce qu'elle change (décision R100), ou null sans posture :
  * { posture, libelle, noms, cent, competences: [{ toutes | caracteristiques | competences, valeur }], initiative, ap, am, degatsMaximum, diviseur, crans,
  *   symbiose: { magie (la magie de la symbiose, null tant qu'elle n'est pas choisie), magies (celles dont les sorts reçoivent son bonus et qu'elle
- *   immunise : [magie], ou les deux en Mode Hyper 100 %), possibles, aChoisir, degats (dégâts et soin des sorts de ces magies), am, immunite, inactive
- *   (l'autre magie), potentielIllimite } | null, armesInutilisables, lignes: [{ texte, chiffre, inconvenient }], critique: [{ posture, valeur,
- *   competences }] } (la réussite critique, décision R180 : critiqueDe ; un don de posture se lit sur `noms`, R182).
+ *   immunise : [magie], ou les deux en Mode Hyper 100 %), possibles, aChoisir, degats (dégâts et soin des sorts de ces magies), am, amDesDons (ce qu'y
+ *   ajoute un don qui la multiplie, décision R502 : [{ nom, valeur }], compris dans am), immunite, inactive (l'autre magie), potentielIllimite } | null,
+ *   armesInutilisables, lignes: [{ texte, chiffre, inconvenient }], critique: [{ posture, valeur, competences }] } (la réussite critique, décision R180 :
+ *   critiqueDe ; un don de posture se lit sur `noms`, R182).
  * Défensif : 2 × ⌈N ÷ 4⌉ AP et AM (N niveau global ; réponse « 2 × ⌈N/4⌉ ») ; Symbiose : base + pas × (puissance magique − 1) (« le premier niveau ne
  * compte pas » ; réponse « +5 dégâts et soin ») ; sa magie : la seule du personnage, sinon `fiche.symbiose_magie_id` (« choisie dans la case »).
  * Magie innée Potentiel Illimité (décision R109) : `potentielIllimite` vrai, ni magie ni magie à choisir (`magie` null, `possibles` vide, `aChoisir`
@@ -4132,7 +4234,7 @@ export function postureDuMoment(regles, fiche, { cent: centForce } = {}) {
       const possibles = potentielIllimite ? [] : magiesDeLaSymbiose(regles, fiche);
       const magie = possibles.length === 1 ? possibles[0] : cent ? null : possibles.find((m) => m.id === fiche.symbiose_magie_id) ?? null;
       r.symbiose = {
-        magie, magies: cent ? possibles : magie ? [magie] : [], possibles, aChoisir: !cent && possibles.length > 1 && !magie, degats: 0, am: 0, immunite: false,
+        magie, magies: cent ? possibles : magie ? [magie] : [], possibles, aChoisir: !cent && possibles.length > 1 && !magie, degats: 0, am: 0, amDesDons: [], immunite: false,
         inactive: null, uneSeule: false, potentielIllimite,
       };
     }
@@ -4155,6 +4257,12 @@ export function postureDuMoment(regles, fiche, { cent: centForce } = {}) {
     else if (c.cible === 'symbiose_am') {
       const s = symbiose();
       s.am = c.base + c.pas * Math.max(0, puissance - 1);
+      // « L'AM de Symbiose est Doublée » (… c'est la défense, Mage Vert) : un bonus chiffré de don qui la multiplie (décision R502) ; ce que chacun ajoute
+      s.amDesDons = bonusDesDons(regles, fiche).filter((b) => b.cible === 'symbiose_am').map(({ nom, valeur: fois }) => {
+        const enPlus = s.am * (fois - 1);
+        s.am += enPlus;
+        return { nom, valeur: enPlus };
+      });
     } else if (c.cible === 'symbiose_immunite') symbiose().immunite = true;
     else if (c.cible === 'une_seule_magie') symbiose().uneSeule = true;
   }

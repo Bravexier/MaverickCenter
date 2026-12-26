@@ -21,6 +21,7 @@ export const BORNES_DES_CONSTANTES = Object.freeze({
   'accessoire.caracteristique_max': { min: 1 },
   'alchimie.unites_par_ingredient': { min: 1 },
   'alignement.ecart_axe': { min: 1 },
+  'armure.malus_vitesse_lourde': { max: 0, min: -100000 },
   'armure.materiaux_par_piece': { min: 1 },
   'armure.unites_par_materiau': { min: 1 },
   'barriere.diviseur_chakra': { min: 1 },
