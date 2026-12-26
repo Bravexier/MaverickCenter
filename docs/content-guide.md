@@ -121,8 +121,9 @@ leur cadre à la largeur du tableau, l'alignement que le Markdown écrit gardé 
 le nom de sa colonne. Rien à écrire de plus dans le Markdown : le middleware (`lib/tableaux-ecrits.mjs`) estime la largeur que demande un tableau d'après ses
 mots et choisit la forme de ses fiches (la première colonne en titre ; les noms écrits en première ligne sous un seul titre, comme dans une recette ; des
 colonnes qui sont autant de listes, l'une après l'autre). En mode modification, le tableau reste un tableau, qui défile.
-Un tableau rendu depuis la base montre aussi toutes ses colonnes (R494 : accessoires, composants, objets à la ceinture ; R495 : bestiaire ; R497 : ce que donne
-chaque magie, Mode Hyper, Glossaire, dons de race, métiers ; les sorts ont leur propre forme, R496, « Un tableau par niveau de puissance magique ») : là où il ne
+Un tableau rendu depuis la base montre aussi toutes ses colonnes (R494 : accessoires et leurs montures, composants, objets à la ceinture, améliorations de
+bouclier ; R495 : bestiaire ; R497 : ce que donne chaque magie, l'initiative selon l'Agilité,
+Mode Hyper, Glossaire, dons de race, métiers ; les sorts ont leur propre forme, R496, « Un tableau par niveau de puissance magique ») : là où il ne
 tient plus, chaque ligne passe sur plusieurs rangs. Sa table porte `.table-donnees--rangs` ; la feuille de la page écrit la largeur qu'il demande (`--place`) et les
 colonnes de la grille où ses cases se suivent (`--rangs`, l'en-tête compris). Une valeur loin de son en-tête porte le nom de sa colonne (`data-label`) ; quand toutes
 le portent, le titre de la colonne se cache sur plusieurs rangs (`data-nomme`). Un cadre à la largeur de son tableau (guide) est pris dans une enveloppe

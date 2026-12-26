@@ -43,6 +43,7 @@ Un tableau montre toutes ses colonnes : là où il ne tient plus, et là seuleme
 
 ## Invariants
 - Un tableau de règles nouveau passe par `components/Tableau.astro` ou pose `.tableau` et `.table-donnees`.
+- Une feuille de page importée en `?raw` est recopiée dans le HTML, commentaires compris : n'y pas citer mot pour mot le titre d'un tableau (un script qui cherche une page par son texte s'y trompe).
 - La feuille d'une page ne garde que ce qui lui est propre (largeurs de colonnes, couleurs, lignes sélectionnables). Elle ne recopie jamais la présentation des en-têtes ni des cases.
 - La table, ses cases et la zone qui défile sont sous `:where()` : une règle de page les précise sans surenchère, quel que soit l'ordre des feuilles. Ne pas retirer ce `:where()`.
 - `.tableau`, `.tableaux`, `.table-donnees` et `.ligne-couleur` sont des classes globales.
