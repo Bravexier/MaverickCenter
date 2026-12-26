@@ -130,13 +130,17 @@ textarea.ed-saisie--ligne { resize: none; min-height: 0; }
 .ed-dialogue button { font: inherit; padding: 0.35rem 1rem; border-radius: var(--radius-sm); cursor: pointer; }
 .ed-dialogue button[type='submit'] { color: var(--texte-sur-good); background: var(--good); border: 0; font-weight: 700; }
 
-/* Annonces (enregistré, fiches adaptées, erreur) */
+/* Annonces (enregistré, fiches adaptées, erreur) : dans le bloc du crayon (.ed-cote), en bas, à gauche de la colonne des boutons et de la barre de mise en
+   forme, qu'elles ne couvrent donc sur aucune page, quelle que soit leur longueur (décisions R498 et R499) ; un long message défile sous le « × » */
 .ed-annonce {
-  position: fixed;
-  right: 1rem;
+  position: absolute;
+  right: 100%;
   bottom: 1rem;
   z-index: 70;
-  max-width: min(32rem, calc(100vw - 2rem));
+  /* `width: max-content` : sans elle, à côté d'un bloc étroit, l'annonce se réduit à un mot par ligne */
+  width: max-content;
+  max-width: min(32rem, calc(100vw - 100% - 2.6rem));
+  margin-right: 0.6rem;
   padding: 0.65rem 2.2rem 0.65rem 0.9rem;
   font-size: var(--fs-lg);
   color: var(--text);
@@ -147,6 +151,7 @@ textarea.ed-saisie--ligne { resize: none; min-height: 0; }
   box-shadow: 0 6px 20px color-mix(in srgb, #000 25%, transparent);
   white-space: pre-line;
 }
+.ed-annonce__texte { max-height: calc(100dvh - 9rem); overflow-y: auto; }
 .ed-annonce[hidden] { display: none; }
 .ed-annonce--erreur { border-left-color: var(--danger); }
 /* fiches de personnage adaptées par le lot (R42) : reste affiché, sans la couleur d'une erreur */
@@ -250,19 +255,11 @@ body.ed-glisse-en-cours, body.ed-glisse-en-cours * { cursor: grabbing !important
 .ed-page-nouvelle dt { font-weight: 600; color: var(--muted); }
 .ed-page-nouvelle dd { margin: 0; }
 
-/* L'annonce est dans le bloc du crayon (.ed-cote), juste au-dessus de lui, et ne couvre aucun de ses boutons. Sur un grand écran, elle reste fixée en bas à
-   droite de la fenêtre (.ed-cote n'a pas de `transform`). Sur un téléphone, elle prend sa place dans le bloc, au-dessus des boutons, qui ne bougent pas ; sur
-   un écran large et bas (téléphone couché), elle se pose à gauche de leur colonne. Dans les deux cas, un long message défile sous le « × ».
-*/
+/* téléphone debout : pas de place à gauche des boutons ; l'annonce prend la sienne dans leur bloc, au-dessus d'eux, sans les déplacer (décision R498) */
 @media screen and (max-width: 47.9375rem) {
   /* `position: relative` : le « × » garde sa place dans l'annonce */
-  .ed-annonce { position: relative; right: auto; bottom: auto; max-width: min(32rem, calc(100vw - 1.5rem)); }
-  .ed-annonce__texte { max-height: min(40dvh, calc(100dvh - 13rem)); overflow-y: auto; }
-}
-@media screen and (min-width: 48rem) and (max-height: 30rem) {
-  /* `width: max-content` : sans elle, à côté d'un bloc étroit, l'annonce se réduit à un mot par ligne */
-  .ed-annonce { position: absolute; right: 100%; margin-right: 0.6rem; width: max-content; max-width: min(32rem, calc(100vw - 100% - 2.6rem)); }
-  .ed-annonce__texte { max-height: calc(100dvh - 9rem); overflow-y: auto; }
+  .ed-annonce { position: relative; right: auto; bottom: auto; width: auto; max-width: min(32rem, calc(100vw - 1.5rem)); margin-right: 0; }
+  .ed-annonce__texte { max-height: min(40dvh, calc(100dvh - 13rem)); }
 }
 
 /* téléphone : le crayon n'est plus au milieu du bord droit, où il couvrait le coin de l'en-tête d'une page (magie, race) et le texte ; il se pose en bas à droite, plus petit, au-dessus
