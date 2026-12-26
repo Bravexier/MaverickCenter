@@ -57,10 +57,12 @@ function schemaDuChamp(c, { figee = null } = {}) {
 
 /**
  * Une valeur d'exemple pour un champ obligatoire, ou que le service exige hors d'un cas (`exige`), ou désigné par un identifiant de la ligne d'exemple ;
- * undefined : on le laisse de côté. `limite` : le champ limité prend une ligne qui a encore de la place (la création passerait), sinon rien. `quoi` :
+ * undefined : on le laisse de côté. `exemple` : la valeur que le registre donne (lib/ressources.mjs#ecriture.exemple) passe avant toute autre, null : la base n'en
+ * a aucune. `limite` : le champ limité prend une ligne qui a encore de la place (la création passerait), sinon rien. `quoi` :
  * le nom de la ressource, ajouté au texte d'exemple (deux créations d'exemple ne s'écrivent pas pareil : un mot-clé et une spécialité, par exemple).
  */
 function exempleDuChamp(c, ids = {}, { limite = null, quoi = '' } = {}) {
+  if (c.exemple !== undefined) return c.exemple ?? undefined;
   if (c.par_l_adresse || c.type === 'image' || !(c.requis || c.exige)) return undefined;
   if (limite?.champ === c.nom) return limite.disponible ?? undefined;
   if (c.valeurs?.length) return c.valeurs[0].valeur;
@@ -96,9 +98,9 @@ function corpsDeCreation(creation, exemple, { sansExemple = false, quoi = '' } =
     for (const c of champs) {
       const v = exempleDuChamp(c, exemple?.ids, { limite: creation.limite, quoi });
       if (v !== undefined) exempleDuCorps[c.nom] = v;
-      else if (c.requis) sansValeur.push(c.nom);
+      else if (c.requis || c.exemple === null) sansValeur.push(c.nom);
     }
-    // un champ obligatoire sans valeur possible pour l'instant : pas de corps d'exemple (il serait refusé tel quel)
+    // un champ obligatoire (ou d'exemple) sans valeur possible pour l'instant : pas de corps d'exemple (il serait refusé tel quel)
     if (sansValeur.length) incomplet = ` ; pas de corps d’exemple : ${sansValeur.map((n) => `« ${n} »`).join(', ')} n’a aucune valeur possible pour l’instant`;
   }
   const exiges = champs.filter((c) => c.exige).map((c) => ` ; « ${c.nom} » est aussi exigé, ${c.exige}`).join('');
@@ -586,8 +588,8 @@ function cheminsDuService() {
       `Les mots-clés (\`motsCles\` : id entier, clé, libellé, synonymes, catégories, clés quittées, lien, couleur et sa classe, icône, verrou, mentions, refus de la suppression forcée), les catégories des mots-clés (\`categories\`, R232), les icônes proposées (\`icones\`, R235) et la feuille des classes de couleur (\`css\`).${SITE_DE_DEV}`),
     '/edition/chronologie/': lectureDuService('edition_chronologie', 'Chronologie vivante', `Les événements dans l’ordre de lecture avec leurs catégories, et les catégories.${SITE_DE_DEV}`),
     '/edition/plan/': lectureDuService('edition_plan', 'Plan vivant des Règles', `Les onglets des Règles et les entrées de leurs menus (pour chaque page : sa protection, ses citations, supprimable ou non), et les races par groupe dans l’ordre de leur liste.${SITE_DE_DEV}`),
-    '/edition/race/': ecritureDuService('edition_race', 'Données d’une race', `{ race } → magies innées et relations de la race (lecture).${SITE_DE_DEV}`, { race: 'races/humain' }),
-    '/edition/classe/': ecritureDuService('edition_classe', 'Données d’une classe', `{ classe } → spécialités, dons, choix, fiches qui les citent et magie des dons « Variable » (\`variables\`, R181) (lecture).${SITE_DE_DEV}`, { classe: 'classes/guerrier' }),
+    '/edition/race/': ecritureDuService('edition_race', 'Données d’une race', `{ race } → magies innées et relations de la race, et bonus chiffrés de ses dons (\`bonus\`, R502) (lecture).${SITE_DE_DEV}`, { race: 'races/humain' }),
+    '/edition/classe/': ecritureDuService('edition_classe', 'Données d’une classe', `{ classe } → spécialités, dons, choix, fiches qui les citent, magie des dons « Variable » (\`variables\`, R181) et bonus chiffrés des dons et des entrées du tableau annexe (\`bonus\`, \`entreesBonus\`, R502) (lecture).${SITE_DE_DEV}`, { classe: 'classes/guerrier' }),
     '/edition/bestiaire/': ecritureDuService('edition_bestiaire', 'Lignes du bestiaire', `{ connues, logo } → l’ordre des lignes du tableau des monstres, et la ligne et la carte de celles que la page n’a pas (lecture).${SITE_DE_DEV}`, { connues: [], logo: '' }),
     '/edition/evenement/': ecritureDuService('edition_evenement', 'Un événement de la chronologie', `{ evenement } → l’événement, ses blocs et ses catégories (lecture).${SITE_DE_DEV}`, { evenement: '<identifiant>' }, { 404: ref('responses', 'Introuvable') }),
     '/edition/portrait/': ecritureDuService('edition_portrait', 'Portrait d’une carte ou d’une espèce', `{ table, cle } → le portrait en entier, son cadrage et « tag » (auteur dans la galerie, R447) ; avec « sans_image: true », { table, cle, tag } (lecture).${SITE_DE_DEV}`, { table: 'monstre', cle: { id: '<identifiant>' } }),

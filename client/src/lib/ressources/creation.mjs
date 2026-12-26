@@ -201,7 +201,7 @@ export const RESSOURCES = [
       'Les dons de classe (« capacités » du classeur, une page chacun) : niveau, type, effet et remarque ; les choix « l’un OU l’autre » se lisent dans leur ' +
       'place sur l’onglet (ligne, rang, nature), qui ne se modifie pas ; un don créé se place à la fin de son niveau ou en option d’un choix (niveaux 1, 5, 10, ' +
       '15, 20 : R44), un don supprimé est retiré des fiches avec une note datée (R42) et emporte ses règles en données (magie d’un don « Variable », ' +
-      'plafond de NPM, condition d’emplacements) ; un don de type « Variable » se crée avec la magie qu’il vise (`magie` : magie innée ou acquise, R181), ' +
+      'plafond de NPM, condition d’emplacements, bonus de `bonus-des-dons/`) ; un don de type « Variable » se crée avec la magie qu’il vise (`magie` : magie innée ou acquise, R181), ' +
       'refusée pour un autre type ; un PATCH qui fait passer son type à « Variable » la demande aussi (`magie`), un type qui quitte « Variable » la retire.',
     table: 'capacite',
     // les NM de sorts gagnés que le texte du don écrit (« Gagne 4 niveaux de maîtrise (NM). », décision R154), lus par lib/maitrise-arme.mjs
@@ -220,6 +220,30 @@ export const RESSOURCES = [
     tri: 'classe_id',
     // le niveau : exigé par le service sauf pour une option d'un choix (serveur/edition.mjs, CAPACITE.creer), qu'ENTITES ne dit pas requis
     ecriture: { creer: 'capacite', supprimer: 'capacite', exiges: { niveau: 'sauf pour une option d’un choix (avec)' } },
+  },
+  {
+    cle: 'bonus-des-dons',
+    nom: 'Bonus d’un don',
+    noms: 'Bonus des dons',
+    description:
+      'Les bonus chiffrés que la fiche compte tout le temps pour un don (décision R502) : ce qu’il change (`cible` : AP ou AM de base, santé, chakra, barrière, ' +
+      'initiative, vitesses, portée ou dégâts des armes, AM de la posture Symbiose), sa valeur, et sa progression avec le niveau (`pas` tous les `niveaux`, R110). ' +
+      'Un bonus appartient à un seul don : un don de classe (`capacite_id`), une entrée du tableau annexe d’une classe (`entree_id`) ou un don de race ' +
+      '(`race_don_id`), donné à sa création et qui ne change plus ; un don ne donne qu’une fois un même bonus (cible, famille d’armes et condition : `409`). ' +
+      'Un PATCH qui vide `pas` et `niveaux` enlève la progression ; une cible qui n’est plus celle des armes vide `arme_famille_id`. ' +
+      'Un bonus de situation n’en a pas : le texte du don le mentionne (R128).',
+    // trois parents possibles : ni un enfant ni une dérivée de l'un d'eux (une table ne se range qu'une fois), sa propre ressource, filtrée par son don
+    table: 'don_bonus',
+    libelle: 'cible',
+    liste: ['id', 'capacite_id', 'entree_id', 'race_don_id', 'cible', 'arme_famille_id', 'valeur', 'pas', 'niveaux', 'condition'],
+    recherche: ['cible', 'capacite_id', 'entree_id', 'race_don_id'],
+    tri: 'id',
+    // un seul des trois dons, qu'ENTITES ne peut pas dire requis (serveur/edition-don-bonus.mjs) : l'exemple prend un don de classe passif sans bonus, et 1 (une valeur de 0 est refusée)
+    ecriture: {
+      creer: 'don_bonus', supprimer: 'don_bonus',
+      exiges: { capacite_id: 'sauf pour une entrée du tableau annexe (entree_id) ou un don de race (race_don_id)' },
+      exemple: { capacite_id: { ligneDe: 'capacite', ou: { type: 'passif' } }, valeur: 1 },
+    },
   },
   {
     cle: 'objets-de-depart',

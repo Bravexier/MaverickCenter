@@ -18,6 +18,7 @@ test('lignesDeLAnnexe : une ligne par magie, rang 1… par classe, libellé en m
   ]);
   assert.deepEqual(lignes.map((l) => [l.classe_id, l.rang, l.magie_id, l.libelle]), [['c/a', 1, 'm/1', 'ÉLECTRICITÉ'], ['c/a', 2, 'm/2', 'ESPACE-TEMPS'], ['c/b', 1, 'm/2', 'ESPACE-TEMPS']]);
   assert.equal(lignes[0].texte, '(Passif) Un. Effet 1.\n(Actif 2 fois/combat) Deux. Effet 2.');
+  assert.deepEqual(lignes.map((l) => l.entrees.map((x) => x.nom)), [['Un', 'Deux'], ['Trois'], ['Quatre']], 'chaque ligne garde ses entrées');
   assert.equal(texteDUneEntree(e('c', 'm', 'M', '(Passif)', 'N', 'E.')), '(Passif) N. E.');
   assert.deepEqual(lignesDeLAnnexe([]), []);
 });
@@ -28,6 +29,8 @@ test('base : chaque entrée du tableau a sa classe et sa magie ; les lignes refa
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check(classe_annexe_entree)').all(), []);
   const ordre = new Map(db.prepare('SELECT id, ordre FROM magie').all().map((m) => [m.id, m.ordre]));
   const lignes = lignesDeLAnnexe(entrees);
+  // l'id de chaque entrée suit jusqu'à la page : ses bonus s'y modifient (don_bonus.entree_id, R502)
+  assert.deepEqual(lignes.flatMap((l) => l.entrees.map((e) => e.id)).sort(), db.prepare('SELECT id FROM classe_annexe_entree').all().map((e) => e.id).sort());
   for (const classe of new Set(lignes.map((l) => l.classe_id))) {
     const siennes = lignes.filter((l) => l.classe_id === classe);
     assert.deepEqual(siennes.map((l) => l.rang), siennes.map((_, i) => i + 1), `${classe} : rangs 1 à n`);

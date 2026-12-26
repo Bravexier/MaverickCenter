@@ -1,10 +1,10 @@
 // Modèle de l'édition depuis le site de dev (demande du propriétaire ; client/serveur/edition.mjs, docs/serveur.md, « Édition ») : quelles colonnes de
 // quelles tables une page peut modifier, avec leur type de champ, et comment une page désigne un champ (attribut `data-ed`). Le service n'accepte
 // que ces colonnes ; tout ce qui en dépend dans la base (colonnes typées, tables de détail, page du wiki) est recalculé par le service, jamais saisi.
-// Entités créables (ENTITES) : métier, race, classe, peuple, spécialité, don de classe, espèce et carte de monstre, capacité de monstre (commune, et sa place
+// Entités créables (ENTITES) : métier, race, classe, peuple, spécialité, don de classe, bonus d'un don (R502), espèce et carte de monstre, capacité de monstre (commune, et sa place
 // sur une carte), arme, famille d'armes (R159), composant, gemme, bois, ingrédient, monnaie, événement de la chronologie et bloc de description, catégorie de la chronologie,
 // mot-clé, bloc d'un panneau de règles ; supprimables : métier, spécialité, don de classe, arme (retirés des fiches de personnage qui les ont, avec une
-// note datée : décisions R42, R52, annonceDesFiches), espèce et carte de monstre, capacité d'une carte, capacité de monstre commune, composant, gemme,
+// note datée : décisions R42, R52, annonceDesFiches), bonus d'un don, espèce et carte de monstre, capacité d'une carte, capacité de monstre commune, composant, gemme,
 // bois, ingrédient et monnaie (s'ils ne sont cités par aucune autre règle), événement, bloc de description, catégorie (retirée de ses événements),
 // mot-clé (retiré de tout ce qui le porte ou le cite), bloc d'un panneau de règles (pas le dernier de son panneau).
 // Un texte (CHAMPS_DE_TEXTE : champ ligne, texte ou markdown) peut citer un mot-clé du glossaire par une balise (« {{clé}} », « {{clé|texte}} », « {{clé:}} » :
@@ -14,9 +14,10 @@
 // améliorations d'armure et de bouclier (page des armures, serveur/edition-armures.mjs ; l'AP et l'AM d'une armure particulière sont deux cases, la
 // défense écrite en est refaite : demande du propriétaire, 2026-10-17 ; ceux d'une armure de la grille et d'un bouclier se calculent, R207 (1)) ; celles des potions (consommables de l'onglet Ceinture,
 // serveur/edition-consommables.mjs) ; le texte d'une annonce (l'encart « Notre prochaine rencontre IRL » sur l'accueil, migration 0068).
-// Fonctions et constantes pures, sans dépendance (sauf lib/dons-edition.mjs, lib/portrait.mjs, lib/arme-champs.mjs, lib/armure-champs.mjs et
+// Fonctions et constantes pures, sans dépendance (sauf lib/dons-edition.mjs, lib/don-bonus.mjs, lib/portrait.mjs, lib/arme-champs.mjs, lib/armure-champs.mjs et
 // lib/potentiel-illimite.mjs, purs eux aussi) : partagées par le service, les gabarits Astro et le script des pages (src/scripts/edition.mjs).
 import { NIVEAUX_DE_DON, TYPES_DE_DON_SAISIE } from './dons-edition.mjs';
+import { CIBLES_DES_BONUS, CONDITIONS_DES_BONUS } from './don-bonus.mjs';
 import { POTENTIEL_ILLIMITE } from './potentiel-illimite.mjs';
 import { dimensionsDuPortrait, empreinte, estUnPortrait, limiteDePortrait, PORTRAIT_MAX, resumeDuPortrait } from './portrait.mjs';
 import { ECRITURES_DE_COMPETENCE, MAINS } from './arme-champs.mjs';
@@ -294,6 +295,24 @@ export const TABLES = {
       type_brut: { type: 'ligne', libelle: 'Type (« Actif (1 fois/combat) »)' },
       effet: { type: 'texte', libelle: 'Effet' },
       remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  // un bonus chiffré d'un don, que la fiche compte tout le temps (décision R502, migration 0198) ; le don auquel il appartient ne se change pas. Sa forme se
+  // juge sur la ligne entière (serveur/edition-don-bonus.mjs) : une famille pour les armes seulement, `pas` et `niveaux` ensemble, la Symbiose à part
+  don_bonus: {
+    libelle: 'Bonus d’un don',
+    colonnes: {
+      cible: { type: 'choix', libelle: 'Ce que le bonus change', requis: true, choix: CIBLES_DES_BONUS },
+      arme_famille_id: {
+        type: 'choix', libelle: 'Famille d’armes', liste: 'famillesDArmes', libelleVide: 'Toutes les armes', aide: 'Seulement pour la portée et les dégâts des armes.',
+      },
+      valeur: {
+        type: 'entier', libelle: 'Valeur', requis: true,
+        aide: 'Négative pour un malus ; pour la posture Symbiose, le nombre qui multiplie son armure magique (2 au moins).',
+      },
+      pas: { type: 'entier', libelle: 'Augmentation avec le niveau', aide: 'Ajoutée à la valeur à chaque palier de niveaux (R110) ; vide : la valeur ne change pas avec le niveau.' },
+      niveaux: { type: 'entier', libelle: 'Tous les combien de niveaux', min: 1, aide: 'Donné avec l’augmentation, ou vide comme elle.' },
+      condition: { type: 'choix', libelle: 'Condition', choix: CONDITIONS_DES_BONUS, libelleVide: 'Toujours' },
     },
   },
   // Sorts : chaque case du tableau et du détail (une ligne peut avoir un effet dû aux NM dans plusieurs colonnes)
@@ -1440,6 +1459,20 @@ export const ENTITES = {
       magie: CHAMP_DE_LA_MAGIE_D_UN_DON_VARIABLE,
       precision: { type: 'ligne', libelle: 'Précision du type (« 2 fois/combat »)' },
       effet: { type: 'texte', libelle: 'Effet' },
+    },
+  },
+  // un bonus chiffré d'un don (décision R502) : le don auquel il appartient, un seul des trois premiers champs, puis le bonus ; `capacite_id` accepte « @i » : le
+  // don créé par l'opération i du même lot. Son numéro est donné par le service
+  don_bonus: {
+    table: 'don_bonus',
+    libelle: 'bonus d’un don',
+    nouveau: 'Nouveau bonus',
+    suppression: true,
+    champs: {
+      capacite_id: { type: 'ligne', libelle: 'Don de classe (identifiant, ou « @i » : créé plus haut dans le lot)' },
+      entree_id: { type: 'ligne', libelle: 'Entrée du tableau annexe de la classe (identifiant)' },
+      race_don_id: { type: 'ligne', libelle: 'Don de race (identifiant)' },
+      ...champsDe('don_bonus', ['cible', 'arme_famille_id', 'valeur', 'pas', 'niveaux', 'condition']),
     },
   },
 };

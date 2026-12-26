@@ -1,6 +1,7 @@
 // Le libellé d'une ligne de la base, lisible, pour l'aperçu des lots de changements (serveur/edition-lots.mjs) : la table et le nom (ou titre, libellé) de la
 // ligne ; une clé composée dite par ce qu'elle désigne. Jamais de JSON. Les noms viennent de lib/libelles-de-la-base.mjs.
 import { CHAMPS_DE_L_ELEMENT } from './edition-mots-cles.mjs';
+import { nomDUnBonus } from './edition-don-bonus.mjs';
 import { lireLigne, structure } from './edition-journal.mjs';
 import { nomDeColonne, nomDeTable } from '../src/lib/libelles-de-la-base.mjs';
 
@@ -109,12 +110,14 @@ function cleLisible(table, cle, db, profondeur) {
  * la version du site de dev reste) est dite par l'id de sa clé (« Page guide/le-jeu-de-role ») ; une clé composée sans `id`, par ce qu'elle désigne
  * (cleLisible, avec `db` : « Capacité de la carte « Amblypyge de brai », n° 1 », « Bonus du métier « Forgeron », n° 1, option 2 », la ligne citée
  * supprimée par son id : « Autre nom de la page guide/le-mode-hyper, ordre 900 », plusieurs lignes citées : « Relation entre deux peuples : Peuple
- * qui voit « Drakos », Peuple vu « Fenrir Urbain » »). Jamais de JSON. La table par son nom (lib/libelles-de-la-base.mjs : le libellé de TABLES,
+ * qui voit « Drakos », Peuple vu « Fenrir Urbain » ») ; un bonus d'un don, par ce don et ce qu'il change (R502, edition-don-bonus.mjs#nomDUnBonus). Jamais de JSON. La table par son nom (lib/libelles-de-la-base.mjs : le libellé de TABLES,
  * sinon celui du registre).
  */
 export function libelleDeLigne(table, ligne, cle, db = null, profondeur = 0) {
   const nom = nomDe(ligne);
   if (nom) return `${tableLisible(table)} « ${nom} »`;
+  const bonus = table === 'don_bonus' && db ? nomDUnBonus(db, ligne) : null;
+  if (bonus) return `${tableLisible(table)} ${bonus}`;
   const id = cle?.id;
   if ((typeof id === 'string' && id) || typeof id === 'number') return `${tableLisible(table)} ${id}`;
   const { texte, plusieurs } = cleLisible(table, cle, db, profondeur);

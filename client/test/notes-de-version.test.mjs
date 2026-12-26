@@ -248,6 +248,85 @@ test('bestiaire : un groupe d’espèces (décision R64) renommé est listé ava
   assert.deepEqual(Object.keys(TABLES).filter((t) => !TABLES_LUES.includes(t)), []);
 });
 
+test('bonus chiffrés d’un don (R502) : dits sous leur don, en une ligne chacun, jamais par leur numéro ; ajoutés ou retirés avec leur don, c’est le don qui le dit', () => {
+  const don = (id, nom, valeurs = {}) => ({ id, classe_id: 'classes/essai', specialite_id: null, nom, niveau: 1, nature: 'classe', ligne: 1, rang: 1, type_brut: null, effet: 'Effet.', ...valeurs });
+  const donDeRace = (id, nom, valeurs = {}) => ({ id, race_id: 'races/essai', rang: 1, etiquette: null, nom, texte: 'Texte.', ...valeurs });
+  const bonus = (id, parent, cible, valeur, valeurs = {}) => ({
+    id, capacite_id: null, entree_id: null, race_don_id: null, cible, arme_famille_id: null, valeur, pas: null, niveaux: null, condition: null, ...parent, ...valeurs,
+  });
+  const fidelite = { capacite_id: 'capacites/fidelite' };
+  const lame = { capacite_id: 'capacites/lame' };
+  const peau = { race_don_id: 'races/essai#peau' };
+  const entree = { entree_id: 'classes/essai#annexe:feu-1' };
+  const ref = {
+    tables: {
+      classe: [{ id: 'classes/essai', nom: 'Classe d’essai', ordre: 1 }], specialite: [{ id: 'classes/essai#s', classe_id: 'classes/essai', nom: 'ÉPÉISTE', rang: 1 }],
+      race: [{ id: 'races/essai', nom: 'Race d’essai', ordre: 1 }],
+      capacite: [don('capacites/fidelite', 'Fidélité'), don('capacites/lame', 'Lame', { specialite_id: 'classes/essai#s', niveau: 10, ligne: 2 }), don('capacites/parti', 'Parti', { ligne: 3 })],
+      race_don: [donDeRace('races/essai#peau', null, { etiquette: 'Peau dure' }), donDeRace('races/essai#parti', 'Parti aussi', { rang: 2 })],
+      arme_famille: [{ id: 'arme-famille/bombe', nom: 'BOMBES' }],
+      don_bonus: [
+        bonus(9001, fidelite, 'initiative', 1, { pas: 1, niveaux: 5 }), bonus(9002, lame, 'sante', 2), bonus(9003, { capacite_id: 'capacites/parti' }, 'chakra', 3),
+        bonus(9004, { race_don_id: 'races/essai#parti' }, 'chakra', 3), bonus(9005, entree, 'barriere', 4), bonus(9006, fidelite, 'chakra', 7),
+      ],
+      classe_annexe_entree: [{ id: 'classes/essai#annexe:feu-1', classe_id: 'classes/essai', magie_id: 'magies/feu', rang: 1, nom: 'Attrape-moi !' }],
+    },
+  };
+  const dev = structuredClone(ref);
+  const t = dev.tables;
+  t.capacite[0].effet = 'Autre effet.';
+  t.capacite.splice(2, 1);
+  t.race_don.splice(1, 1);
+  t.capacite.push(don('capacites/neuf', 'Neuf', { ligne: 4 }));
+  Object.assign(t.don_bonus[0], { valeur: 2, pas: null, niveaux: null });
+  t.don_bonus = t.don_bonus.filter((b) => ![9002, 9003, 9004].includes(b.id));
+  t.don_bonus.find((b) => b.id === 9005).condition = 'sans_armure';
+  t.don_bonus.push(
+    bonus(9010, fidelite, 'armure_am', 5), bonus(9011, lame, 'portee_armes', 2, { arme_famille_id: 'arme-famille/bombe' }), bonus(9012, { capacite_id: 'capacites/neuf' }, 'sante', 1),
+    bonus(9013, peau, 'vitesse_nage', -2),
+  );
+  const cle = (l) => `${l.domaine} | ${l.groupe ?? ''} | ${l.entite} | ${l.champ ?? '(entité)'} | ${l.nature} | ${l.avant ?? ''} → ${l.apres ?? ''}`;
+  const lignes = comparerBases(ref, dev);
+  assert.deepEqual(lignes.map(cle), [
+    // les bonus d'un don après ses propres champs
+    'classes | Classe d’essai | Don Fidélité | Effet | modifie | Effet. → Autre effet.',
+    'classes | Classe d’essai | Don Fidélité | Bonus | modifie | Initiative +1, puis +1 tous les 5 niveaux → Initiative +2',
+    'classes | Classe d’essai | Don Fidélité | Bonus | ajoute |  → Armure magique (AM) de base +5',
+    'classes | Classe d’essai | Don Parti | (entité) | retire | Don Parti → ',
+    'classes | Classe d’essai | Don Neuf | (entité) | ajoute |  → Don Neuf',
+    'classes | Classe d’essai | Don ÉPÉISTE › Lame | Bonus | retire | Santé +2 → ',
+    'classes | Classe d’essai | Don ÉPÉISTE › Lame | Bonus | ajoute |  → Portée des armes (Bombes) +2',
+    'classes | Classe d’essai | Entrée du tableau annexe Attrape-moi ! | Bonus | modifie | Barrière +4 → Barrière +4, sans armure portée',
+    'races | Race d’essai | Don racial Peau dure | Bonus | ajoute |  → Vitesse dans l’eau −2',
+    'races | Race d’essai | Don racial Parti aussi | (entité) | retire | Don racial Parti aussi → ',
+  ]);
+  assert.ok(lignes.every((l) => l.sens === 'neutre'), 'aucun critère du propriétaire ne donne de couleur à un bonus (R29)');
+  assert.deepEqual(lignes.filter((l) => l.table_nom === 'don_bonus').map((l) => [l.cle.id, l.colonne]), [[9001, null], [9010, null], [9002, null], [9011, null], [9005, null], [9013, null]]);
+  // la page les range avec leur don ; un bonus passé d'un don à l'autre est retiré de l'un et ajouté à l'autre
+  const html = htmlDeLaListe(lignes);
+  assert.equal(html.match(/<span class="nv-entite__nom">Don Fidélité<\/span>/g).length, 1);
+  assert.doesNotMatch(html.replace(/<[^>]*>/g, ''), /90\d\d/);
+  const deplace = structuredClone(ref);
+  Object.assign(deplace.tables.don_bonus[5], lame);
+  assert.deepEqual(comparerBases(ref, deplace).map(cle), [
+    'classes | Classe d’essai | Don Fidélité | Bonus | retire | Chakra +7 → ',
+    'classes | Classe d’essai | Don ÉPÉISTE › Lame | Bonus | ajoute |  → Chakra +7',
+  ]);
+  // la première livraison : la production n'a pas la table, chaque bonus se dit de même
+  const sansTable = structuredClone(ref);
+  delete sansTable.tables.don_bonus;
+  assert.deepEqual(comparerBases(sansTable, ref).filter((l) => l.entite === 'Don Fidélité').map(cle), [
+    'classes | Classe d’essai | Don Fidélité | Bonus | ajoute |  → Initiative +1, puis +1 tous les 5 niveaux',
+    'classes | Classe d’essai | Don Fidélité | Bonus | ajoute |  → Chakra +7',
+  ]);
+  // une entrée du tableau annexe ajoutée avec son bonus : la ligne de l'entrée le dit (les « autres tables »)
+  const avecLesAutres = (base) => ({ ...base, autres: { classe_annexe_entree: { colonnes: ['id', 'classe_id', 'magie_id', 'rang', 'nom'], cle: ['id'], lignes: base.tables.classe_annexe_entree } } });
+  const sansEntree = structuredClone(ref);
+  sansEntree.tables.classe_annexe_entree = [];
+  sansEntree.tables.don_bonus = sansEntree.tables.don_bonus.filter((b) => !b.entree_id);
+  assert.deepEqual(comparerBases(avecLesAutres(sansEntree), avecLesAutres(ref)).map((l) => [l.domaine, l.entite, l.nature]), [['autres-tables', 'classes/essai#annexe:feu-1', 'ajoute']]);
+});
+
 test('capacités de monstre (décisions R66, R69) : description commune modifiée, capacité ajoutée à une carte ou retirée, valeur propre ; première livraison en une ligne par table', () => {
   const espece = { id: 'monstres/gobelin', nom: 'Gobelin', ordre: 1, ep_brut: 'EP1', type_brut: null, alignement_brut: null, variable: 0, description: null, lieu_brut: null, complement: null };
   const monstre = { id: 'monstres/gobelin#carte:chef', espece_id: 'monstres/gobelin', rang: 1, nom: 'Gobelin chef', categorie: 'boss' };

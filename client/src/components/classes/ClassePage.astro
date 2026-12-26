@@ -202,7 +202,7 @@ const edSpe = (id: string, colonne: string) => attributEd('specialite', { id }, 
               <h3>{a.magie ? <a href={pageHref(a.magie.id)}>{a.libelle}</a> : a.libelle}</h3>
               <ul>
                 {a.entrees.map((e) => (
-                  <li>
+                  <li data-ed-entree-annexe={e.id}>
                     {e.type && <span class="annexe-classe__type">{e.type}</span>} {e.nom && <strong>{e.nom}</strong>} {e.texte}
                   </li>
                 ))}

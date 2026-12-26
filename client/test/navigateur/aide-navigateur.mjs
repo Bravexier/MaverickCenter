@@ -5,6 +5,7 @@
 //   const { page, erreurs } = await site.page(t, { largeur, hauteur, niveau });   un onglet neuf, sa session ; `erreurs` : ce que la console et la page ont signalé
 //   await site.fermer();
 //   await ouvrirLeSite({ edition: true })         comme le site de dev : un Créateur (`niveau: 'createur'`) y a le mode modification, qui écrit dans cette base neuve
+//   await ouvrirLeSite({ preparer: (db) => … })   met cette base dans l'état dont le test part, quel que soit le contenu du site de dev
 //   await defautsDesListes(page, 'table')         ce qu'un lecteur ne voit pas d'une liste, à la largeur courante : colonne coupée, cachée, recouverte, décalée de son en-tête
 //   await montrerTout(page, 'table')              ouvre l'onglet ou le volet fermé de chaque tableau
 //   await defautsDUnePage(page, 'table')          les mêmes défauts, avec ce que le cadre d'un tableau ou l'écran cachent encore, à faire défiler
@@ -77,7 +78,7 @@ function servirLeSite(portDuService) {
  * Le site, son service et un navigateur, prêts pour les tests d'un fichier. Le navigateur s'ouvre en premier et tout se referme si la suite échoue : un service
  * resté ouvert retiendrait le processus, et l'erreur ne s'afficherait jamais. `lancer` : un autre lanceur (test/navigateur/aide-navigateur.test.mjs).
  */
-export async function ouvrirLeSite({ lancer = lancerLeNavigateur, edition = false } = {}) {
+export async function ouvrirLeSite({ lancer = lancerLeNavigateur, edition = false, preparer = () => {} } = {}) {
   const regles = join(DIST, 'donnees', 'maverick.db');
   if (!existsSync(regles)) throw new Error('Pas de site construit (client/dist/) : lancer « npm run build » avant.');
   const aFermer = [];
@@ -93,6 +94,7 @@ export async function ouvrirLeSite({ lancer = lancerLeNavigateur, edition = fals
     aFermer.push(() => service.arreter());
     const db = new DatabaseSync(join(dossier, FICHIER_BASE));
     for (const niveau of ['joueur', 'createur']) poserUnCompte(db, `utilisateur-${niveau}`, `Compte ${niveau}`, undefined, { niveau });
+    preparer(db);
     db.close();
     const site = servirLeSite(service.port);
     await new Promise((pret) => { site.listen(0, '127.0.0.1', pret); });

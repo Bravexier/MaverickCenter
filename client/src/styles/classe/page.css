@@ -49,7 +49,7 @@
 .objet:focus-visible { outline: 2px solid var(--cla); outline-offset: 2px; }
 .objet--seul { cursor: default; border-style: dashed; background: var(--surface); }
 
-.annexe-classe { display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); }
+.annexe-classe { display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr)); }
 .annexe-classe__carte { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--cla); border-radius: var(--radius-lg); padding: 0.7rem 1rem 0.8rem; }
 /* une entrée liée à une magie : le filet dans la couleur de la magie (sa classe, lib/palette-css.mjs) */
 .annexe-classe__carte--magie { border-left-color: var(--couleur); }

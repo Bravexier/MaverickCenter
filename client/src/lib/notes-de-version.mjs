@@ -11,6 +11,7 @@
 import { CATEGORIES_DE_MONSTRE, EPOQUES_SAISIE, OUI_NON, PORTEES_SAISIE, STATS_VARIABLES, TABLES } from './edition-modele.mjs';
 import { MAINS } from './arme-champs.mjs';
 import { CASES_D_AMELIORATION_DE_BOUCLIER } from './armure-champs.mjs';
+import { texteDuBonus } from './don-bonus.mjs';
 import { PAGES_DE_L_EQUIPEMENT, SOUS_ONGLETS_DE_LA_CEINTURE } from './equipement.mjs';
 import { FAMILLES_DE_LA_CEINTURE } from './ceinture-db.mjs';
 import { adresseDeLaPage, adresseQuiSuit } from './adresses-db.mjs';
@@ -88,7 +89,7 @@ export const TABLES_LUES = [
   // le lire ici le retire des « autres tables » (« Table repere ajoutée », une ligne par repère déplacé du mot-clé). Les synonymes et le type d'un mot-clé
   // (migration 0137) se disent par deux tables logiques, `mot_cle_synonyme` et `mot_cle_categorie`, que lireTables refait des deux structures ; `synonyme`
   // n'est lue que pour cela
-  'sort', 'type_sort', 'magie', 'magie_specialisation', 'mode_hyper_effet', 'classe', 'categorie_classe', 'specialite', 'capacite', 'race', 'race_onglet' /* retirée en 0163 : lue dans la production d'avant (aLaStructureDe0163) */, 'race_don',
+  'sort', 'type_sort', 'magie', 'magie_specialisation', 'mode_hyper_effet', 'classe', 'categorie_classe', 'specialite', 'capacite', 'race', 'race_onglet' /* retirée en 0163 : lue dans la production d'avant (aLaStructureDe0163) */, 'race_don', 'don_bonus',
   'race_don_tableau_colonne', 'race_don_tableau_cellule', 'race_magie', 'race_magie_onglet' /* idem */, 'peuple', 'relation_peuple', 'echelle_relation',
   'metier', 'caracteristique', 'page', 'monstre_groupe', 'monstre_espece', 'monstre', 'monstre_rubrique', 'monstre_espece_bloc', 'monstre_butin',
   'monstre_caracteristique', 'monstre_capacite_commune', 'monstre_capacite', 'monstre_capacite_valeur',
@@ -103,6 +104,12 @@ export const TABLES_LUES = [
   'objet_depart', 'niveau_global', 'seuil_niveau', 'regle_constante', 'entrainement_palier', 'initiative_agilite', 'resistance_palier',
   'annonce', 'regles_onglet', 'regles_onglet_entree',
 ];
+
+/**
+ * Tables lues avec elles pour nommer leurs lignes, sans être décrites : une entrée du tableau annexe d'une classe porte des bonus chiffrés (comparerBonusDesDons),
+ * ses propres changements restent ceux d'une « autre table » (comparerAutresTables).
+ */
+export const TABLES_POUR_NOMMER = Object.freeze(['classe_annexe_entree']);
 
 /** Les ressources de la page des composants, par genre (dans l'ordre de la page), et leur groupe dans la note. */
 const GROUPES_DE_COMPOSANT = {
@@ -567,7 +574,7 @@ function contexte(ref, dev) {
   const index = (base) => ({
     ...Object.fromEntries(['magie', 'classe', 'specialite', 'race', 'categorie_classe', 'peuple', 'caracteristique', 'monstre_espece', 'monstre',
       'arme_famille', 'arme_type', 'ressource', 'evenement', 'categorie_chronologie', 'mot_cle', 'categorie_mot_cle', 'page', 'monstre_capacite_commune', 'bouclier_classe',
-      'bouclier_poids', 'panneau_regles', 'niveau_alchimie', 'sort', 'type_sort']
+      'bouclier_poids', 'panneau_regles', 'niveau_alchimie', 'sort', 'type_sort', 'capacite', 'race_don', ...TABLES_POUR_NOMMER]
       .map((t) => [t, parId(lignesDe(base, t))])),
     // la tranche de score du butin, par rang (migration 0150 : le score « min-max » ne se stocke plus sur chaque case)
     tranche: new Map((lignesDe(base, 'monstre_butin_tranche') ?? []).map((t) => [t.rang, t])),
@@ -784,6 +791,42 @@ function comparerMagiesInnees(ref, dev, x) {
     sortie.push(ligneDeNote({
       def, domaine: 'races', groupe: x.nom('race', race), entite: x.nom('race', race), ordre: [x.ordreRace(race), 5], champ: 'Magies innées',
       colonne: null, nature: v1 ? (v2 ? 'modifie' : 'retire') : 'ajoute', avant: v1 || null, apres: v2 || null, cle: { race_id: race },
+    }));
+  }
+  return sortie;
+}
+
+/** Les dons qui portent des bonus chiffrés (don_bonus, R502) : la colonne du bonus qui cite chacun, et la définition qui le range et le nomme dans la note. */
+const DONS_A_BONUS = Object.freeze([
+  { colonne: 'capacite_id', def: DEFINITIONS.find((d) => d.table === 'capacite') },
+  { colonne: 'race_don_id', def: DEFINITIONS.find((d) => d.table === 'race_don') },
+  {
+    colonne: 'entree_id',
+    def: {
+      table: 'classe_annexe_entree', domaine: 'classes', groupe: (r, x) => x.nom('classe', r.classe_id), entite: (r) => `Entrée du tableau annexe ${r.nom ?? r.id}`,
+      ordre: (r, x) => [...x.ordreClasse(r.classe_id), 3, x.ordre('magie', r.magie_id), r.rang ?? 0],
+    },
+  },
+]);
+
+/**
+ * Les bonus chiffrés des dons (don_bonus, migration 0198), sous leur don et après ses champs : « Bonus : Armure magique (AM) de base +5 ». Chacun se dit en entier
+ * (lib/don-bonus.mjs#texteDuBonus), pas colonne par colonne, et sans couleur (R29 n'en donne pas à un bonus). Un bonus ajouté ou retiré avec son don est dit
+ * par le don ; passé d'un don à un autre, il est retiré de l'un et ajouté à l'autre.
+ */
+function comparerBonusDesDons(ref, dev, x) {
+  const [a, b] = [ref, dev].map((base) => indexer(lignesDe(base, 'don_bonus'), [...DONS_A_BONUS.map((d) => d.colonne), 'id']));
+  const enClair = (r) => (r ? texteDuBonus(r, { famille: x.nom('arme_famille', r.arme_famille_id) }) : null);
+  const sortie = [];
+  for (const [k, r] of new Map([...a, ...b])) {
+    const { colonne, def } = DONS_A_BONUS.find((d) => r[d.colonne]);
+    if (x.dans('ref', def.table, r[colonne]) !== x.dans('dev', def.table, r[colonne])) continue;
+    const [avant, apres] = [enClair(a.get(k)), enClair(b.get(k))];
+    if (avant === apres) continue;
+    const don = x.ligne(def.table, r[colonne]) ?? { id: r[colonne] };
+    sortie.push(ligneDeNote({
+      def: { table: 'don_bonus' }, domaine: def.domaine, groupe: def.groupe(don, x), entite: def.entite(don, x), ordre: [...def.ordre(don, x), 99, r.id],
+      champ: 'Bonus', colonne: null, nature: avant ? (apres ? 'modifie' : 'retire') : 'ajoute', avant, apres, cle: { id: r.id },
     }));
   }
   return sortie;
@@ -1236,6 +1279,7 @@ export function comparerBases(ref0, dev0) {
   const lignes = [
     ...DEFINITIONS.flatMap((def) => comparerTable(def, ref, dev, x)),
     ...comparerMagiesInnees(ref, dev, x),
+    ...comparerBonusDesDons(ref, dev, x),
     ...comparerRelations(ref, dev, x),
     ...comparerCategoriesDesEvenements(ref, dev, x),
     ...comparerSynonymesEtCategoriesDesMotsCles(ref, dev, x),
