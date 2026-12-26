@@ -117,7 +117,11 @@ vide : les onglets de « Composants », dont chaque panneau est un tableau du ga
 Armures et boucliers l'emploient ; les accessoires, les sorts, les races, les métiers, le bestiaire et les blocs du guide posent les classes
 eux-mêmes. Les tableaux écrits en Markdown (pages du wiki, chapitres du guide) prennent le même gabarit par leur conteneur (`.prose`),
 leur cadre à la largeur du tableau, l'alignement que le Markdown écrit gardé (en mode modification, leurs cases sont marquées d'un pointillé, pour
-écrire dedans). La table et ses cases sont sous `:where()` : une règle de page les précise toujours, quel que soit l'ordre des feuilles. Restent à
+écrire dedans). Ils montrent toutes leurs colonnes à toute largeur (décision R491) : là où le tableau ne tient plus, une fiche par ligne, chaque valeur sous
+le nom de sa colonne. Rien à écrire de plus dans le Markdown : le middleware (`lib/tableaux-ecrits.mjs`) estime la largeur que demande un tableau d'après ses
+mots et choisit la forme de ses fiches (la première colonne en titre ; les noms écrits en première ligne sous un seul titre, comme dans une recette ; des
+colonnes qui sont autant de listes, l'une après l'autre). En mode modification, le tableau reste un tableau, qui défile.
+La table et ses cases sont sous `:where()` : une règle de page les précise toujours, quel que soit l'ordre des feuilles. Restent à
 part deux grilles dont les colonnes portent le sens : les matrices des magies de `/magies/` et `/races/` (en-têtes verticaux, une colonne teintée
 par magie) et le butin d'une carte de monstre (une colonne par échelle) ; et les tableaux de saisie de la fiche de personnage, de la page Debug et de
 l'onglet DB. `test/tableaux.test.mjs` garde la règle : la présentation des en-têtes n'est écrite qu'une fois, et chaque tableau des
