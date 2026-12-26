@@ -11,6 +11,8 @@ import { CATEGORIES_ORDRE, varianteParDefaut, variantesDeCategorie } from './bes
 import { CATEGORIES, echellesEcrites, objetDuButin, renvoieAuxDegatsMoyens, RUBRIQUES } from './monstre-champs.mjs';
 import { htmlDeCategorie, htmlDeLEchelle, htmlDeRubrique, htmlDesCapacitesDuMonstre, htmlDuButin, PHRASE_VARIABLE, RENDUS_DU_BESTIAIRE } from './monstre-rendu.mjs';
 import { htmlDuPortrait } from './bestiaire-portrait.mjs';
+import { lireBalises, texteDeLaBalise, texteSansBalises } from './mots-cles-balises.mjs';
+import { placeDe } from './tableaux-ecrits.mjs';
 
 const ENTITES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const e = (texte) => String(texte ?? '').replace(/[&<>"']/g, (c) => ENTITES[c]);
@@ -22,6 +24,19 @@ const champ = (table, cle, colonne, { rendu = null, surDemande = false } = {}) =
 /** Un cadre caché quand ses champs sont vides (lib/../scripts/edition/editeur.mjs#cadres), montré en mode modification pour les remplir. */
 const cadre = (vide) => ` data-ed-cadre="[data-ed-sur-demande]"${vide ? ' hidden' : ''}`;
 const plein = (texte) => String(texte ?? '').trim() !== '';
+
+/**
+ * La largeur (rem) que demande le tableau d'un butin, qui change d'une espèce à l'autre (décision R495) : sous elle, styles/bestiaire/carte.css range les trois
+ * catégories sous le score, et, sous 33/40 de cette largeur, l'une sous l'autre. Ses tailles et ses marges sont celles de cette feuille. Un score passe à la ligne
+ * après son trait d'union : seul son titre compte.
+ */
+function placeDuButin(butin) {
+  const cases = (html) => butin.map((t) => Object.keys(CATEGORIES).map((cat) => html(t[cat] ?? '')));
+  const enGras = (texte) => `<b>${e(lireBalises(texte).map((b) => texteDeLaBalise(b)).join(' '))}</b>`; // un mot-clé s'affiche en gras
+  const categories = [Object.values(CATEGORIES), ...cases((texte) => e(texteSansBalises(texte))), ...cases(enGras)];
+  const place = (lignes, marges) => placeDe(lignes, { tailleDesTitres: 0.8, taille: 0.8, marges, filets: 0 });
+  return Math.ceil(10 * (0.1 + Math.max(place([['Score']], 0.97) + place(categories, 0.97), place(categories, 0.7) * 40 / 33))) / 10;
+}
 
 /** Santé, chakra et barrière écrites à part : un bloc « Santé, chakra, barrière » d'une ligne (unitesDeLaCarte). */
 const TRIO = ['sante', 'chakra', 'barriere'];
@@ -120,7 +135,7 @@ export function htmlDeLigneFiche(fiche, i, { page = null, pages = null } = {}) {
     + `<td${sans(champ('monstre_espece', ke, 'type_brut', { rendu: 'monstre-cellule' }))}>${type}</td>`
     + `<td class="bligne__categories">${cats.size ? CATEGORIES_ORDRE.filter((c) => cats.has(c)).map((c) => htmlDeCategorie(c, null)).join(' ') : '<span class="vide" title="Pas de carte dans le doc">—</span>'}</td>`
     + `<td class="nombre"${sans(champ('monstre_espece', ke, 'ep_brut', { rendu: 'monstre-ep' }))}>${RENDUS_DU_BESTIAIRE['monstre-ep'](es.ep)}</td>`
-    + `<td class="bligne__lieux"${sans(champ('monstre_espece', ke, 'lieu_brut', { rendu: 'monstre-lieux' }))}>${RENDUS_DU_BESTIAIRE['monstre-lieux'](es.lieu)}</td>`
+    + `<td class="bligne__lieux" data-label="Lieux"${sans(champ('monstre_espece', ke, 'lieu_brut', { rendu: 'monstre-lieux' }))}>${RENDUS_DU_BESTIAIRE['monstre-lieux'](es.lieu)}</td>`
     + '</tr>'
   );
 }
@@ -281,11 +296,11 @@ function htmlDeSousFiche(fiche, s, k, visible, o) {
     + '</section>';
   // le butin : la colonne de la catégorie de la carte choisie ressort (CSS d'après `data-categorie-choisie` de la sous-fiche)
   const butin = es.butin.length
-    ? `<section class="bcarte__section" aria-label="Butin"><${hs}>Butin <span class="muted">(score au 3d100)</span></${hs}><div class="bbutin__defile"><table class="bbutin">`
+    ? `<section class="bcarte__section" aria-label="Butin"><${hs}>Butin <span class="muted">(score au 3d100)</span></${hs}><div class="bbutin__defile" style="--place: ${placeDuButin(es.butin)}rem"><table class="bbutin">`
       + `<thead><tr><th scope="col">Score</th>${Object.entries(CATEGORIES).map(([cat, libelle]) => `<th scope="col" data-categorie="${cat}">${e(libelle)}</th>`).join('')}</tr></thead>`
       + `<tbody>${es.butin
-        .map((t) => `<tr><th scope="row" class="nombre">${e(t.score)}</th>${Object.keys(CATEGORIES)
-          .map((cat) => `<td data-categorie="${cat}">${t[cat] ? `<span class="texte"${champ('monstre_butin', { espece_id: es.id, rang: t.rang, categorie: cat }, 'texte', { rendu: 'monstre-butin', ...sd })}>${htmlDuButin(t[cat], glossaire, elements)}</span>` : VIDE}</td>`)
+        .map((t) => `<tr><th scope="row" class="nombre" data-label="Score">${e(t.score)}</th>${Object.entries(CATEGORIES)
+          .map(([cat, libelle]) => `<td data-categorie="${cat}" data-label="${e(libelle)}">${t[cat] ? `<span class="texte"${champ('monstre_butin', { espece_id: es.id, rang: t.rang, categorie: cat }, 'texte', { rendu: 'monstre-butin', ...sd })}>${htmlDuButin(t[cat], glossaire, elements)}</span>` : VIDE}</td>`)
           .join('')}</tr>`)
         .join('')}</tbody></table></div></section>`
     : '';

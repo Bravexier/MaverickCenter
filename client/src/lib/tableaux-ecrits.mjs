@@ -37,9 +37,9 @@ const LIENS_EN_ADRESSE = /<a (?=[^>]*>\s*(?:https?:\/\/|www\.))/g;
 const largeurDuMot = (mot) => [...mot.normalize('NFD').replace(/\p{M}/gu, '')].reduce((somme, lettre) => somme + (LETTRES.get(lettre) ?? AUTRE), 0);
 /** Le plus long mot d'une case, en em (une monnaie en icône : la largeur d'un M). */
 const plusLongMot = (html) => Math.max(...texteDe(html.replace(MONNAIES, 'M')).replace(ADRESSES, '').split(COUPURES).map(largeurDuMot));
-/** La largeur (rem) que demande un tableau dont les cases sont données ligne par ligne, l'en-tête d'abord. */
-const placeDe = ([tete, ...lignes]) => tete.reduce((place, titre, j) => place + MARGES + Math.max(TITRE * GRAS * plusLongMot(titre),
-  ...lignes.map((ligne) => CASE * (/<(?:strong|b|a)\b/.test(ligne[j]) ? GRAS : 1) * plusLongMot(ligne[j]))), FILETS);
+/** La largeur (rem) que demande un tableau dont le HTML des cases est donné ligne par ligne, l'en-tête d'abord ; un tableau d'une autre feuille donne ses tailles et ses marges. */
+export const placeDe = ([tete, ...lignes], { tailleDesTitres = TITRE, taille = CASE, marges = MARGES, filets = FILETS } = {}) => tete.reduce((place, titre, j) => place + marges
+  + Math.max(tailleDesTitres * GRAS * plusLongMot(titre), ...lignes.map((ligne) => taille * (/<(?:strong|b|a)\b/.test(ligne[j]) ? GRAS : 1) * plusLongMot(ligne[j]))), filets);
 
 const estUnMotCleSeul = (html) => html !== '' && html.replace(/<(strong|a)\b[^>]*\bmot-cle\b[\s\S]*?<\/\1>/, '') === '';
 const sansNumero = (nom) => nom.replace(/\d+/, '');
