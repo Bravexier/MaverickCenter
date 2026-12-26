@@ -8,7 +8,7 @@ import { defautsDUnePage, lignesDUnMot, montrerTout, ouvrirLeSite } from './aide
 
 /** Par page, ses tableaux (R494), et ses noms et ses prix, qu'un contenu à venir peut allonger. */
 const PAGES = {
-  '/ressources/accessoires/': { tableaux: '.acc-effets .acc-table', noms: '.acc-choisir', prix: '.acc-effet__prix' },
+  '/ressources/accessoires/': { tableaux: '.acc-effets .acc-table, [data-table="monture"] .acc-table', noms: '.acc-choisir', prix: '.acc-effet__prix' },
   '/ressources/composants/': { tableaux: '.comp-table', noms: '.comp-nom', prix: '.comp-prix-case' },
   '/ressources/objets-a-la-ceinture/': { tableaux: '.ceint-table, .batons-table', noms: '.ceint-nom, .baton__nom', prix: '.ceint-prix, .baton-niv' },
 };
@@ -78,6 +78,41 @@ test('R497 : sur un téléphone, un long nom de bois tient sur sa ligne dans le 
     await page.setViewportSize({ width: largeur, height: 900 });
     assert.equal(await lignesDUnMot(page.locator('.batons-table .baton__nom').first(), 'Marronniers'), 1, `à ${largeur} px`);
   }
+});
+
+test('R498 : le tableau des montures montre toutes ses colonnes dès 320 px et à la largeur d’une tablette, menu ouvert ou réduit ; la monture choisie garde sa marque', async (t) => {
+  const tableau = '[data-table="monture"] .acc-table';
+  for (const reduit of [false, true]) {
+    const { page, contexte, erreurs } = await site.page(t);
+    await contexte.addInitScript((r) => localStorage.setItem('menu-du-site:etat', JSON.stringify({ reduit: r })), reduit);
+    await page.goto('/ressources/accessoires/');
+    await page.locator(`${tableau} tbody tr`).nth(1).locator('.acc-choisir').click();
+    assert.deepEqual(await defautsAuxLargeurs(page, tableau, [[320, 100], [340, 100], [1040, 100], [1070, 100], [1100, 100], [360, 125], [360, 150]]), {}, reduit ? 'menu réduit' : 'menu ouvert');
+    assert.equal(await page.locator(`${tableau} tr.est-choisi`).count(), 1);
+    assert.notEqual(await page.locator(`${tableau} tr.est-choisi`).evaluate((ligne) => getComputedStyle(getComputedStyle(ligne).display === 'grid' ? ligne : ligne.cells[0]).boxShadow), 'none');
+    assert.deepEqual(erreurs, []);
+  }
+});
+
+test('R498 : texte agrandi par le lecteur sur un téléphone : les étapes des accessoires tiennent dans la page, sans rien couper', async (t) => {
+  const { page, erreurs } = await ouvrir(t, '/ressources/accessoires/');
+  const etapes = '.acc-etapes .acc-table';
+  assert.deepEqual(await defautsAuxLargeurs(page, etapes, [[360, 150], [390, 150]]), {});
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, 'la page déborde de l’écran');
+  assert.deepEqual(erreurs, []);
+});
+
+test('R498 : le champ « Rechercher » des composants tient dans l’écran d’un petit téléphone, et garde sa largeur dès qu’il y a la place', async (t) => {
+  const { page, erreurs } = await ouvrir(t, '/ressources/composants/');
+  const champ = () => page.locator('[data-composants-recherche]').evaluate((el) => ({ depasse: Math.max(0, el.getBoundingClientRect().right - el.closest('.composants-outils').getBoundingClientRect().right), largeur: el.getBoundingClientRect().width, rem: parseFloat(getComputedStyle(document.documentElement).fontSize), police: parseFloat(getComputedStyle(el).fontSize) }));
+  for (const [largeur, texte] of [[320, 100], [340, 100], [320, 150], [1280, 100]]) {
+    await page.setViewportSize({ width: largeur, height: 900 });
+    await page.evaluate((taille) => { document.documentElement.style.fontSize = `${taille}%`; }, texte);
+    assert.equal((await champ()).depasse, 0, `à ${largeur} px, texte à ${texte} %`);
+  }
+  const { largeur, rem } = await champ();
+  assert.ok(largeur >= 22 * rem, `sur un grand écran, ${largeur} px`);
+  assert.deepEqual(erreurs, []);
 });
 
 test('R494 : sur un téléphone, la recherche des composants cache toujours les autres lignes et un effet d’accessoire se choisit toujours', async (t) => {

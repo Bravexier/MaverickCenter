@@ -80,6 +80,8 @@
 .guide-enveloppe--bonus { --place: 29.15rem; --rangs: minmax(0, 11.7rem) minmax(0, 1fr); }
 .guide-enveloppe--hyper-magies { --place: 39.8rem; --rangs: minmax(0, 1fr); }
 .guide-enveloppe--hyper-races { --place: 33.55rem; --rangs: minmax(0, 0.7fr) minmax(0, 1fr); }
+/* L'initiative d'après l'Agilité, couchée : sur deux rangs de même grille, le nom puis une colonne égale par Agilité (`--agilites`), chaque valeur sous la sienne */
+.guide-enveloppe--initiative { --place: 19.25rem; --rangs: minmax(0, 6.2rem) repeat(var(--agilites, 5), minmax(0, 1fr)); }
 body:not(.ed-mode) .guide-table--bonus thead th { white-space: normal; }
 @container rangs (width < 40em) {
   .guide-enveloppe > .guide-defile { width: auto; }
@@ -88,6 +90,12 @@ body:not(.ed-mode) .guide-table--bonus thead th { white-space: normal; }
   .guide-table--bonus td.guide-nombre::before { display: inline; margin-right: 0.4rem; }
   .guide-table--hyper td.guide-hyper__capacite { white-space: normal; }
   .guide-enveloppe--hyper-races tr > :nth-child(3) { grid-column: 1 / -1; }
+  .guide-enveloppe--initiative tr > * { align-self: center; }
+}
+/* plus étroit encore : le nom sur toute la largeur, les valeurs dessous */
+@container rangs (width < 18rem) {
+  .guide-enveloppe--initiative .guide-table { --rangs: repeat(var(--agilites, 5), minmax(0, 1fr)); }
+  .guide-enveloppe--initiative tr > :first-child { grid-column: 1 / -1; }
 }
 @container rangs (width < 20rem) {
   .guide-table--bonus { --rangs: repeat(2, minmax(0, 1fr)); }

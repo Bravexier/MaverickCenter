@@ -22,8 +22,8 @@ html.js .composants .js-seul { display: flex; }
 
 /* Outils : recherche, nombre de lignes trouvées */
 .composants-outils { flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin: 0 0 1rem; }
-.composants-recherche { display: flex; align-items: center; gap: 0.45rem; font-size: var(--fs-md); font-weight: 700; color: var(--muted); }
-.composants-recherche input { font: inherit; font-weight: 400; color: var(--text); min-width: min(22rem, 70vw); padding: 0.3rem 0.65rem;
+.composants-recherche { display: flex; align-items: center; gap: 0.45rem; min-width: 0; max-width: 100%; font-size: var(--fs-md); font-weight: 700; color: var(--muted); }
+.composants-recherche input { font: inherit; font-weight: 400; color: var(--text); width: min(22rem, 70vw); min-width: 0; padding: 0.3rem 0.65rem;
   border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .composants-recherche input:focus-visible { outline: 2px solid var(--cmp); outline-offset: 1px; }
 .composants-aide { color: var(--muted); font-size: var(--fs-md); }
