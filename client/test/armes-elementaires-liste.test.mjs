@@ -57,6 +57,16 @@ test('R485 : la ligne de ce tableau : son préfixe, dépliée, dans la couleur d
   }
 });
 
+test('R485 : dans un cadre étroit, une valeur que rien d’autre ne nomme porte le nom de sa colonne, et les dés d’un pugilat passent à la ligne après un « / »', () => {
+  assert.ok(liste.some((ae) => !ae.de && ae.de_regle), 'un pugilat parmi les armes d’essai');
+  for (const ae of liste) {
+    const html = ligneDeLaListe(ae);
+    assert.deepEqual([...html.matchAll(/<td class="arme__(\w+)" data-label="[^"]+"/g)].map((m) => m[1]), ['type', 'portee', 'durabilite'], ae.id);
+    assert.doesNotMatch(htmlDeLigneDArmeElementaire(ae, { solidite }, contexte), /data-label|<wbr>/, `${ae.id} : dans sa famille, rien ne change`);
+    assert.doesNotMatch(html.match(/<span class="arme-degats"[^>]*>(.*?)<\/span>/)[1], /\/(?!<wbr>)/, ae.id);
+  }
+});
+
 test('R485 : un bouton par magie qui a des armes, dans leur ordre, son écu puis son nom dans sa couleur, à bascule', () => {
   const boutons = [...htmlDesBoutonsDeMagie(liste).matchAll(/<button type="button" class="([^"]+)" data-armes-magie="([^"]+)" aria-pressed="false">([\s\S]*?)<\/button>/g)];
   assert.deepEqual(boutons.map((b) => b[2]), magies);
@@ -81,8 +91,12 @@ test('R485 : « Armes élémentaires » est la dernière entrée du menu, son co
 });
 
 let numero = 0;
-// le script : les armes élémentaires de quatre magies et leurs seules armes de base (le faux navigateur est lent sur toute la page)
-const essai = familles.map((f) => ({ ...f, armes_elementaires: f.armes_elementaires.filter((ae) => magies.slice(0, 4).includes(cle(ae))) }));
+// le script, sur une page réduite (le faux navigateur est lent sur la page entière) : la première magie et la première autre qui a une compétence de plus (les deux
+// filtres se combinent), leurs armes élémentaires, leurs armes de base et les familles de celles-ci, après la première de la page
+const competencesDe = (m) => liste.filter((ae) => cle(ae) === m).flatMap((ae) => ae.competences);
+const retenues = [magies[0], magies.find((m) => competencesDe(m).some((c) => !competencesDe(magies[0]).includes(c)))];
+const essai = familles.map((f) => ({ ...f, armes_elementaires: f.armes_elementaires.filter((ae) => retenues.includes(cle(ae))) }))
+  .filter((f, i) => i === 0 || f.armes_elementaires.length > 0);
 const echantillon = armesElementairesParMagie(essai);
 const offertesParLeFiltre = [...new Set(echantillon.map(cle))];
 const basesDe = (f) => f.armes.filter((a) => f.armes_elementaires.some((ae) => ae.arme_id === a.id));

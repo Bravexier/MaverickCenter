@@ -319,7 +319,8 @@ export function htmlDesEffetsElementaires(ae) {
  * `ae` : la ligne (familles[].armes_elementaires) ; `solidite` : chargerArmes().solidite_elementaire.
  * `liste` : la même arme dans le tableau « Armes élémentaires » (R485) : identifiant à son préfixe (ancreDeLaListeElementaire), Nom, Arme de base, Compétence,
  * Dégâts, Type de dégâts, Portée, Solidité, sans Origine ni colonnes du mode modification ; ses lignes naissent dépliées (`est-depliee` : elles se voient
- * toujours) et portent la clé de leur magie (`data-cle-magie`), que son filtre lit.
+ * toujours) et portent la clé de leur magie (`data-cle-magie`), que son filtre lit. Dans un cadre étroit, chacune est une carte (styles/armes/armes.css) :
+ * une valeur que rien d'autre ne nomme y porte le nom de sa colonne (`data-label`, celui de l'en-tête). « D6/D8/D10+13 » y passe à la ligne après un « / ».
  */
 export function htmlDeLigneDArmeElementaire(ae, { solidite, liste = false }, ctx = {}) {
   const couleur = classeDeMagie(ae.magie);
@@ -327,13 +328,15 @@ export function htmlDeLigneDArmeElementaire(ae, { solidite, liste = false }, ctx
   const de = ae.de ?? (desDeLaRegle(ae.de_regle) || '—');
   const regle = ae.de ? null : ae.de_regle ?? null;
   const bonus = ae.bonus_degats ?? 0;
+  const degats = e(bonus ? `${de}+${bonus}` : de);
   const portee = porteeDeLArme(ae);
   const crans = Number(solidite ?? 0);
   const titreDe = regle ? ` title="${e(`Dé selon la Force : ${regle}`)}"` : '';
   const remarque = RENDUS_DES_ARMES['arme-remarque'](ae.remarque);
   const ancre = liste ? ancreDeLaListeElementaire(ae.id) : ancreDArmeElementaire(ae.id);
   const competence = `<td class="arme__competence">${htmlDeCompetencesElementaires(ae.competences, ctx)}</td>`;
-  const armeDeBase = `<td class="arme__type"${liste ? '' : ' title="Arme de base"'}>${e(ae.arme_nom ?? '')}</td>`;
+  const nomDeColonne = (nom) => attribut('label', liste ? nom : null);
+  const armeDeBase = `<td class="arme__type"${liste ? nomDeColonne('Arme de base') : ' title="Arme de base"'}>${e(ae.arme_nom ?? '')}</td>`;
   return `<tr class="arme arme--elementaire ${couleur}${liste ? ' est-depliee' : ''}" id="${ancre}" data-arme="${e(ae.id)}" data-base="${e(ae.arme_id)}" data-elementaire="${e(ae.magie)}"${attribut('cle-magie', liste ? cleDeLaMagie(ae) : null)}${attribut('gemme', ae.gemme?.nom)}>`
     + '<th scope="row" class="arme__nom">'
     + `<span class="arme__libelle"><button type="button" class="arme__choisir" aria-pressed="false" title="${e(`Arme élémentaire : ${ae.magie}`)}">${e(ae.nom)}</button></span>`
@@ -343,10 +346,10 @@ export function htmlDeLigneDArmeElementaire(ae, { solidite, liste = false }, ctx
     + `<span class="arme__note">${remarque}</span>`
     + '</th>'
     + (liste ? armeDeBase + competence : competence + armeDeBase)
-    + `<td class="arme__degats"><span class="arme-degats"${attribut('de', de)}${attribut('bonus', bonus)}${titreDe}>${e(bonus ? `${de}+${bonus}` : de)}</span></td>`
+    + `<td class="arme__degats"><span class="arme-degats"${attribut('de', de)}${attribut('bonus', bonus)}${titreDe}>${liste ? degats.replaceAll('/', '/<wbr>') : degats}</span></td>`
     + `<td class="arme__types">${htmlDesTypesDeDegatsElementaires(ae, ctx.liens)}</td>`
-    + `<td class="arme__portee"><span class="arme-portee" data-portee="${e(portee)}">${e(portee)}</span></td>`
-    + `<td class="arme__durabilite"><span class="arme-durabilite" data-durabilite="${crans}" title="${crans} cran${crans > 1 ? 's' : ''} de solidité">${crans}</span></td>`
+    + `<td class="arme__portee"${nomDeColonne('Portée')}><span class="arme-portee" data-portee="${e(portee)}">${e(portee)}</span></td>`
+    + `<td class="arme__durabilite"${nomDeColonne('{{solidite}}')}><span class="arme-durabilite" data-durabilite="${crans}" title="${crans} cran${crans > 1 ? 's' : ''} de solidité">${crans}</span></td>`
     + (liste ? '' : `<td class="arme__origine">${VIDE}</td>`
       + '<td class="arme__description ed-seul"></td><td class="arme__cout ed-seul"></td><td class="arme__effet ed-seul"></td>'
       + '<td class="arme__depart ed-seul"></td><td class="arme__remarque-texte ed-seul"></td>')
@@ -420,8 +423,8 @@ export function menusDesArmes(familles) {
   return MENUS_DES_ARMES.map((m) => ({ ...m, familles: familles.filter((f) => f.categorie === m.categorie) })).filter((m) => m.familles.length > 0);
 }
 
-/** Le nombre d'armes d'une famille, comme le dit son entrée du menu et son tableau : « 1 arme », « 3 armes » (celles du catalogue seules : une arme élémentaire se lit sous son arme de base, R401). */
 const compteDArmes = (n) => `${n} arme${n > 1 ? 's' : ''}`;
+/** Le nombre d'armes d'une famille, comme le dit son entrée du menu et son tableau : « 1 arme », « 3 armes » (celles du catalogue seules : une arme élémentaire se lit sous son arme de base, R401). */
 const compteDeFamille = (f) => compteDArmes(f.armes.length);
 
 /**

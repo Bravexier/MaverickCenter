@@ -474,6 +474,14 @@ test('R485 : « Armes élémentaires », dernière entrée du menu et dernier ta
   assert.deepEqual([...tableau.matchAll(/<tr class="arme arme--elementaire [\w-]+ est-depliee" id="([^"]+)"/g)].map((m) => m[1]), liste.map((ae) => ancreDeLaListeElementaire(ae.id)));
   assert.deepEqual([...tableau.matchAll(/data-armes-magie="([^"]+)"/g)].map((m) => m[1]), [...new Set(liste.map((ae) => cleDeMagieConnue(ae.magie)))]);
   assert.ok(tableau.indexOf('data-armes-magies') < tableau.indexOf('<table'), 'le filtre au sommet');
+  // dans un cadre étroit, une ligne est une carte (styles/armes/armes.css) : le nom que porte une case est celui de sa colonne, tel que l'écrit l'en-tête
+  const colonnes = [...tableau.matchAll(/<th scope="col">(.*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').trim());
+  for (const [ligne] of tableau.matchAll(/<tr class="arme arme--elementaire [\s\S]*?<\/tr>/g)) {
+    const noms = [...ligne.matchAll(/<t[hd] (?:scope="row" )?class="arme__\w+"(?: data-label="([^"]*)")?/g)].map((m) => m[1]);
+    assert.equal(noms.length, colonnes.length);
+    assert.deepEqual(noms.filter(Boolean), colonnes.filter((_, i) => noms[i]));
+    assert.ok(noms.some(Boolean), 'des cases nommées');
+  }
   assert.doesNotMatch(tableau, /data-ed/, 'en lecture');
 });
 
