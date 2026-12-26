@@ -778,11 +778,12 @@ function colonnesDecrites(db, table, ecrit, lesListes, { o = null, parOperation 
   });
 }
 
-/** La ligne de `limite.table` la plus récente qui a moins de `limite.nombre` lignes de la ressource (son identifiant), ou null. */
+/** La ligne de `limite.table` la plus récente qui a moins de `limite.nombre` lignes de la ressource, et les valeurs de `limite.ou` (son identifiant), ou null. */
 function ligneSousLaLimite(db, o, limite) {
   try {
-    return db.prepare(`SELECT t.id FROM "${limite.table}" t WHERE (SELECT count(*) FROM "${o.table}" x WHERE x."${limite.champ}" = t.id) < ? ORDER BY t.rowid DESC LIMIT 1`)
-      .get(limite.nombre)?.id ?? null;
+    const ou = Object.entries(limite.ou ?? {});
+    return db.prepare(`SELECT t.id FROM "${limite.table}" t WHERE (SELECT count(*) FROM "${o.table}" x WHERE x."${limite.champ}" = t.id) < ?
+      ${ou.map(([c]) => `AND t."${c}" = ?`).join(' ')} ORDER BY t.rowid DESC LIMIT 1`).get(limite.nombre, ...ou.map(([, v]) => v))?.id ?? null;
   } catch {
     return null;
   }
@@ -790,8 +791,9 @@ function ligneSousLaLimite(db, o, limite) {
 
 /**
  * Les champs de création d'une ressource ou d'un enfant : ceux de l'entité ENTITES (ceux que l'adresse donne marqués, ceux que le service exige hors
- * d'un cas avec `exige`, ceux que l'API refuse pour certaines valeurs avec `fige` ; un champ toujours refusé n'y est pas) et sa limite (`limite` :
- * { champ, nombre, regle, disponible }) ; ou ceux de l'opération du lot qui crée.
+ * d'un cas avec `exige`, ceux que l'API refuse pour certaines valeurs avec `fige` ; un champ toujours refusé n'y est pas ; `exemple` : la valeur que le
+ * registre donne à la documentation, null si la base n'en a aucune) et sa limite (`limite` : { champ, nombre, regle, disponible }) ; ou ceux de l'opération
+ * du lot qui crée.
  */
 function creationDecrite(db, o, lesListes) {
   if (!capacitesServies(o).creer) return null;
@@ -808,6 +810,7 @@ function creationDecrite(db, o, lesListes) {
   const entite = o.ecriture.creer;
   const parAdresse = o.ecriture.parentCreation ?? {};
   const exiges = o.ecriture.exiges ?? {};
+  const exemples = o.ecriture.exemple ?? {};
   const limite = o.ecriture.limite;
   return {
     entite,
@@ -818,6 +821,7 @@ function creationDecrite(db, o, lesListes) {
         ...champDecrit(nom, champ, lesListes),
         ...(nom in parAdresse ? { par_l_adresse: true } : {}),
         ...(exiges[nom] ? { exige: exiges[nom] } : {}),
+        ...(nom in exemples ? { exemple: exemples[nom]?.ligneDe ? ligneSousLaLimite(db, o, { champ: nom, table: exemples[nom].ligneDe, ou: exemples[nom].ou, nombre: 1 }) : exemples[nom] } : {}),
         ...(fige ? { fige: { raison: fige.raison, si: fige.si } } : {}),
       };
     }),

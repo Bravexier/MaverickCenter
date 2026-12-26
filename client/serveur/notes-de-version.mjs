@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSyn
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { installerLePlan } from '../src/lib/livres.mjs';
-import { bilan, comparerBases, estUneTableAutre, TABLES_LUES, versionDeLivraison } from '../src/lib/notes-de-version.mjs';
+import { bilan, comparerBases, estUneTableAutre, TABLES_LUES, TABLES_POUR_NOMMER, versionDeLivraison } from '../src/lib/notes-de-version.mjs';
 import { chargerPlanDesRegles } from '../src/lib/plan-des-regles-db.mjs';
 import { motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { ecritureSql, VOCABULAIRES_DU_BESTIAIRE } from '../src/lib/vocabulaires-du-bestiaire.mjs';
@@ -37,15 +37,15 @@ export const DUREE_MAX_RUN = 3 * 3_600_000;
 export class ErreurNotes extends ErreurHttp {}
 
 /**
- * Les tables de `noms` qui existent dans la base, lues entières : { tables: { nom: lignes[] } }. La table `mot_cle` garde ses colonnes et reçoit
- * les cinq champs que la note compare (`libelle`, `url`, `description`, `couleur`, `icone`) lus dans la structure de la base (motsClesDeLaBase) :
- * colonnes du mot-clé avant la migration 0136 (la production), son élément (page, sinon sort, sinon repère) après (le site de dev). Une valeur
- * seulement déplacée par la migration se lit donc pareil des deux côtés (docs/chantier-retrait-des-colonnes.md §4).
+ * Les tables de `noms` qui existent dans la base, et celles qui nomment leurs lignes (TABLES_POUR_NOMMER), lues entières : { tables: { nom: lignes[] } }.
+ * La table `mot_cle` garde ses colonnes et reçoit les cinq champs que la note compare (`libelle`, `url`, `description`, `couleur`, `icone`) lus dans la
+ * structure de la base (motsClesDeLaBase) : colonnes du mot-clé avant la migration 0136 (la production), son élément (page, sinon sort, sinon repère)
+ * après (le site de dev). Une valeur seulement déplacée par la migration se lit donc pareil des deux côtés (docs/chantier-retrait-des-colonnes.md §4).
  */
 export function lireTables(db, noms = TABLES_LUES, { autres = false } = {}) {
   const existantes = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => t.name));
   const tables = {};
-  for (const t of noms) if (existantes.has(t)) tables[t] = db.prepare(`SELECT * FROM "${t}"`).all().map((r) => ({ ...r }));
+  for (const t of [...noms, ...TABLES_POUR_NOMMER]) if (existantes.has(t)) tables[t] = db.prepare(`SELECT * FROM "${t}"`).all().map((r) => ({ ...r }));
   // une valeur propre d'une capacité de carte (migration 0154) cite sa capacité par son id ; la comparaison la lit, des deux côtés, par (monstre_id, rang, numero)
   if (tables.monstre_capacite_valeur && db.prepare("SELECT 1 FROM pragma_table_info('monstre_capacite_valeur') WHERE name = 'capacite_id'").get()) {
     tables.monstre_capacite_valeur = db.prepare('SELECT c.monstre_id, c.rang, v.numero, v.valeur, v.origine, v.source_ref FROM monstre_capacite_valeur v JOIN monstre_capacite c ON c.id = v.capacite_id '

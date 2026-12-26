@@ -1,6 +1,6 @@
 # Aperçu du schéma de la base
 
-> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 232 tables, 0 tables de recherche, 30 vues.
+> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 233 tables, 0 tables de recherche, 30 vues.
 > Ce qui reste à trancher sur le **contenu** (pas sur la forme) est dans [`a-valider.md`](a-valider.md).
 
 **Lecture des colonnes** : **gras** = clé primaire ; `→table` = clé étrangère vers cette table ; `?` = peut être absente (`NULL`, jamais une valeur inventée) ; `+provenance` = `origine` (famille d'import) et `source_ref` (classeur › onglet › plage). Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté.
@@ -133,9 +133,9 @@
 
 ## 6. CLASSES, SPÉCIALITÉS, CAPACITÉS (famille « classes »)
 
-**Relations dans cette section** : `capacite_condition_emplacements→capacite`, `capacite_nm_gagne→capacite`, `capacite_npm_plafond→capacite`, `capacite_variable→capacite`, `capacite→classe`, `capacite→specialite`, `classe_annexe_entree→classe`, `classe_maitrise_arme→classe`, `classe_maitrise_armure→classe`, `classe_objet_depart→classe`, `classe_objet_depart→objet_depart`, `classe→categorie_classe`, `maitrise_arme_part_liste→maitrise_arme_part`, `maitrise_arme_part→capacite`, `maitrise_arme_part→classe_maitrise_arme`, `specialite→classe`
+**Relations dans cette section** : `capacite_condition_emplacements→capacite`, `capacite_nm_gagne→capacite`, `capacite_npm_plafond→capacite`, `capacite_variable→capacite`, `capacite→classe`, `capacite→specialite`, `classe_annexe_entree→classe`, `classe_maitrise_arme→classe`, `classe_maitrise_armure→classe`, `classe_objet_depart→classe`, `classe_objet_depart→objet_depart`, `classe→categorie_classe`, `don_bonus→capacite`, `don_bonus→classe_annexe_entree`, `maitrise_arme_part_liste→maitrise_arme_part`, `maitrise_arme_part→capacite`, `maitrise_arme_part→classe_maitrise_arme`, `specialite→classe`
 
-**Vers d'autres sections** : `capacite→page (§1)`, `classe_annexe_entree→magie (§3)`, `classe_maitrise_arme→arme_famille (§9)`, `classe→magie (§3)`, `classe→page (§1)`, `maitrise_arme_part_liste→arme_famille (§9)`, `maitrise_arme_part→arme_famille (§9)`
+**Vers d'autres sections** : `capacite→page (§1)`, `classe_annexe_entree→magie (§3)`, `classe_maitrise_arme→arme_famille (§9)`, `classe→magie (§3)`, `classe→page (§1)`, `don_bonus→arme_famille (§9)`, `don_bonus→race_don (§7)`, `maitrise_arme_part_liste→arme_famille (§9)`, `maitrise_arme_part→arme_famille (§9)`
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
@@ -154,6 +154,7 @@
 | `capacite_variable` | La liste d'un don « Variable » (capacite.type = 'variable' ; décision R181, migration 0088) : le don obtient une entrée du tableau libre de sa classe (classe_annexe_entree), sur la ligne de la magie que son texte vise. | **capacite_id**→capacite, magie |
 | `capacite_npm_plafond` | Plafond de NPM qu'un don acquis relève (décision R188, migration 0097) : « Semi-complet » de l'Archimage, 4 (« Permet d'utiliser les sorts de lvl 4 de puissance. | **capacite_id**→capacite, npm |
 | `capacite_condition_emplacements` | Dons acquis qui comptent comme une condition de plus dans le nombre d'emplacements de sorts, exactement comme une magie acquise (décision R189, migration 0097) : « Grimoire » de l'Archimage (« Permet | **capacite_id**→capacite |
+| `don_bonus` | Bonus chiffrés d'un don, comptés par la fiche (décision R502, migration 0198 ; demande du propriétaire : « Il faudra repenser la table des dons pour inclure ce type de bonus. | **id**, capacite_id→capacite?, entree_id→classe_annexe_entree?, race_don_id→race_don?, cible, arme_famille_id→arme_famille?, valeur, pas?, niveaux?, condition? |
 
 ## 7. RACES, ETHNIES, ACCESSIBILITÉS (famille « races »)
 

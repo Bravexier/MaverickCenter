@@ -219,7 +219,8 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
 - **Dégâts des armes** (`degatsDArme`) : une pastille « XDY+Z » par arme — les dés de la maîtrise de sa famille, le dé de l'arme (son effet, sinon son type ;
   le Pugilat selon la Force), plus les bonus qui se cumulent (page « Armes ») : l'arme, sa composition et son amélioration (une arme élémentaire : le dé
   de son arme de base, le bonus de son tableau et l'effet de sa ligne d'amélioration, sans matériau, décision R401), et les **dons passifs acquis** dont le texte dit quelles armes ils visent (`lib/degats-texte.mjs` : famille, type de dégâts, armes de corps à corps,
-  toutes les armes ; formule « 3+x […] x = +2 dégâts/6 niveaux » au niveau de la classe). Le détail est en infobulle, avec les bonus de dons qui ne se
+  toutes les armes ; formule « 3+x […] x = +2 dégâts/6 niveaux » au niveau de la classe ; un don qui a une ligne « dégâts des armes » dans `don_bonus`
+  compte par elle, R502). Le détail est en infobulle, avec les bonus de dons qui ne se
   comptent pas (situation, au choix, deux armes, bouclier, armes visées non écrites : « augmente les dégâts de 3 » de Tir renforcé, par exemple).
   « Vieille Branche » du Mage Vert (« Pour chaque cran de solidité perdu, l'arme en question fera +4 Dégâts », décision R107) compte sur **chaque arme
   portée, avec ses propres crans perdus** : +4 par cran que le curseur de solidité a perdu (maximum de l'arme forgée moins sa solidité du moment), dans sa
@@ -278,7 +279,12 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   (R165 : ses bonus de sorts comptent, R102, **sauf si elle est incomplète** : une partie à 0, R207 ; alors seuls son AP, son AM et sa solidité comptent, plus de
   bonus de sorts, de cran de résistance ni d'action, décision R413 : `armureElementaireIncomplete`). Une
   armure élémentaire n'a plus rien de l'armure d'origine (R99) : la raison `element` des acquis n'existe plus. Le malus de la catégorie *Lourd* reste
-  (« Non, elle pèse toujours ») ; la fiche ne lit ni l'initiative, ni la vitesse, ni les croix écrites dans l'effet d'une armure.
+  (« Non, elle pèse toujours »). La fiche ne lit ni l'initiative, ni la vitesse, ni les croix écrites dans l'effet d'une armure.
+  **Malus de vitesse d'une armure lourde** (décision R503, `malusDeLArmureLourde`) : une armure du poids *Lourd*, de base ou élémentaire, ajoute à la vitesse
+  au sol le malus de la constante `armure.malus_vitesse_lourde` (−1) et met la vitesse de nage à 0, quels que soient les bonus de nage. Ce
+  qui y fait exception se lit dans les textes, comme le poids portable : « L'armure lourde ne ralentit plus » (Cuirassé « Vindicatif ») et « Les armures
+  lourdes ne les ralentissent pas » (Nain) lèvent le −1, pas la nage à 0 (question DA17 de `docs/sql/a-valider.md`) ; « Permet de nager avec l'armure
+  lourde » (armure élémentaire lourde de l'Eau) garde la nage du personnage tant que l'armure est complète (R413). Une base sans la constante ne compte rien.
   Cassée n'est pas détruite : le curseur remonte (réparation). Une fiche d'avant la décision R165 (une armure et son « élément ») : **l'élément devient
   l'armure**, avec l'amélioration de l'élément, à sa solidité maximum ; l'armure d'origine, son amélioration et la solidité de ses parties sont notées,
   datées (R165 (8) : `sansPartiesRetirees`, `armureTransformee` ; au chargement, à l'import d'un classeur, et par le service). Une fiche d'avant R95 (une
@@ -345,7 +351,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   `inventaireSelonLeMetier`) ; un objet à choisir (« Pelle OU faucille… ») se choisit en pastilles (`choisirObjetDeMetier`). Dans les compétences, l'Acquis
   du métier s'affiche « +N » à côté du curseur : il compte dans le score, mais **le plafond de 5 par point de caractéristique de base prévaut sur lui**
   (R38 : au-delà, il est rogné, sans erreur ; le curseur s'arrête à ce qu'il laisse) ; l'initiative affiche 1D20 + l'Agilité + le métier, la vitesse
-  celle de la race, de l'ethnie et du métier.
+  celle de la race, de l'ethnie et du métier, moins le malus d'une armure lourde (R503).
 - **Objets de départ de la classe** (`objetsDesClasses`, `classe_objet_depart`), dans l'onglet « Choix », sous le métier. Source : guide, « Inventaire (Sac à
   dos) » : « L'inventaire de départ est déterminé par la Classe […]. Si jamais vous commencez avec 2 classes, prenez 5 objets parmi les 10 disponibles. »
   Choisir la classe les ajoute à l'inventaire, en changer retire ceux de l'ancienne encore tels quels (`inventaireSelonLesClasses`) ; chacun est une
@@ -773,7 +779,8 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   ou de magie innée la ferme (`magieAcquiseValable`, demande du propriétaire) ; caractéristiques (+1 de la magie innée, bornes de la race) et budget exact (R3) ;
   scores de compétences (10 × caractéristique + naturel + acquis, croix R19), plafonds et budget ; gains de niveau à saisir (`gainsAttendus`,
   `gainsDeNiveau`, R73) ; solidité des armes (`durabiliteDArme`, R74) ; classe magique (R6, R7) ;
-  attributs comme la fiche automatique (santé, chakra, barrière, vitesse, armure de base, initiative, 4ᵉ barre, Corruption) et valeurs du moment
+  attributs comme la fiche automatique (santé, chakra, barrière, vitesse, armure de base, initiative, 4ᵉ barre, Corruption), bonus chiffrés des dons
+  compris (`bonusDesDons`, R502, voir « Bonus chiffrés des dons »), et valeurs du moment
   (`valeursDuMoment`, `ajusterValeurDuMoment`) ; alignement (`alignementDe`) ; dé d'une famille d'armes selon la Force (`deDeLaFamille`) et maîtrises
   d'armes par source (`sourcesDeMaitrise`, `maitrisesParFamille`, `compteurDeMaitrise`, R148 à R151) ; emplacements de sorts
   (conditions × puissance magique, R16 ; aucun don ne compte plus comme une magie acquise : « Grimoire » n'existe plus, R189 abrogée par R345 (6)), sorts possibles (jusqu'au NPM des sorts, `npmDesSorts` : le
@@ -807,8 +814,23 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   Armures » et de don débloqué qui en donne un (`donneUnBouclier`, `bouclierSansClasse`), est signalé sous le choix et dans « Contrôle des règles »
   (`bouclier_sans_classe`, R469 (2)), sans rien retirer ; le Porte-étendard n'est pas visé. La santé, le chakra et la barrière de départ de la seconde classe
   ne comptent qu'à partir de son niveau 1 (R469 (4), `attributsDe`).
+- **Bonus chiffrés des dons** (décision R502, table `don_bonus`, `bonusDesDons`) : un bonus qui joue tout le temps est une **donnée du don**, pas une
+  phrase à deviner. Une ligne par bonus, sur un don de classe acquis (`donsAcquis`), un don de race ou d'ethnie (`donsDeRace`) ou l'entrée obtenue d'un
+  don « Variable » du Mage Bleu (R181) : sa **cible** (les onze de `lib/don-bonus.mjs#CIBLES_DES_BONUS` : AP et AM de base, santé, chakra, barrière,
+  initiative, vitesse au sol et à la nage, portée et dégâts des armes, AM de la Symbiose multipliée), sa valeur, sa progression éventuelle (« +P tous
+  les M niveaux », R110 : niveau de classe pour un don de classe, niveau global pour un don de race) et sa condition (« sans armure » : aucune armure
+  choisie sur la fiche ; un bouclier n'en est pas une). Pour les armes, une famille ou toutes. Un don de classe ou une entrée qui n'est pas un **passif**
+  n'y compte pas (R128). Une vitesse ne descend jamais sous 0.
+  **Où il compte** : `attributsDe` (AP et AM naturelles, santé, chakra, barrière, initiative, vitesses ; l'infobulle dit « dons »), `defenseDe` (une ligne
+  par don, sous son nom : « Fidélité (Moine) »), `degatsDArme` (dégâts et portée, le don nommé dans l'infobulle), `postureDuMoment` (la Symbiose
+  doublée), l'export et l'import du classeur (un bonus n'est jamais pris pour un gain de niveau, R73) et les personnages d'exemple du guide.
+  **La donnée l'emporte sur le texte** : là où un petit lecteur lit encore la phrase du don (dégâts d'arme, armure d'un don de race, R177), une ligne de
+  la même cible sur ce don le fait taire ; elle remplace de même ce que l'ethnie porte dans ses colonnes (`bonus_ap`, `bonus_pv`, `bonus_vitesse`…, que
+  le texte de son don redit). Rien ne compte donc deux fois. « Mur » du Boxeur, qui dépend du bouclier porté, reste lu dans son texte.
+  **Ce que la table ne porte pas** : un bonus de situation (R128 : « (Rage) », « lors d'une agression »…) reste mentionné ; une réduction de dégâts
+  (« Réduit les dégâts de glace, feu, lumière et ombre de 6. ») n'a pas de place écrite dans la formule des dégâts (R98) et attend le propriétaire.
 - **Défense et dégâts reçus** (décisions R98, R171), dans la 2ᵉ ligne des attributs (le bandeau, demande du propriétaire du 2026-10-29) : l'**AP** et l'**AM totaux** (`defenseDe` : base de la race, de l'ethnie et des
-  classes magiques, accessoires, posture, armure portée et son amélioration, de base ou élémentaire : R99, R165)
+  classes magiques, dons (R177, R502), accessoires, posture, armure portée et son amélioration, de base ou élémentaire : R99, R165)
   **sur la partie touchée** (décision R108 : un choix « Partie touchée » parmi les six parties, avec une armure seulement, **le torse par défaut** — « Une
   attaque "non ciblée" touche par défaut le torse, sauf indication contraire du MJ » —, une partie cassée marquée « (cassée) » ; l'armure d'une partie
   cassée ne compte pas, « Seul l'AP et l'AM de l'armure tombe à zéro […] le reste demeure »), le détail en infobulle avec la partie touchée et les parties
@@ -820,8 +842,8 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   (son infobulle donne les AP et AM du bouclier : « pour qu'ils soient comptés, ça implique une “Parade partielle” » ; cassé, plus du tout), « Don ÷ 2 »
   (l'étape « ÷ 2 si un don divise les dégâts » de la formule, à cocher : la fiche ne lit pas ces dons) ; la formule du guide (armure, défense partielle,
   don, palier de résistance à la magie, arrondi à l'inférieur) : un type physique prend l'AP, l'armure portée appliquant sa résistance (AP × 2) ou sa
-  faiblesse (AP ÷ 2) au type physique, « x2 » doublant l'effet (pas avec une armure élémentaire : R99 ; sur sa seule part, donc rien sur une partie
-  cassée : R108) ; « Magique » prend l'AM ; un type physique prend ensuite le **palier physique personnel** de ce type (décision R174 : « Oui, armure
+  faiblesse (AP ÷ 2) au type physique, « x2 » doublant l'effet, comme la « Double résistance taille » qu'écrit l'effet des cottes de mailles
+  (`degatsDeLEffet`) (pas avec une armure élémentaire : R99 ; sur sa seule part, donc rien sur une partie cassée : R108) ; « Magique » prend l'AM ; un type physique prend ensuite le **palier physique personnel** de ce type (décision R174 : « Oui, armure
   puis palier » ; le Potentiel Illimité, × 2), puis l'élément le palier de résistance à sa magie, ou l'immunité de la Symbiose (R100) ; un coup
   physique avec un élément prend l'AP, puis les deux paliers, qui se multiplient (« Ils se multiplient » : 30 entrants, AP 4, × 2, grande résistance au
   Feu ÷ 3 → 26 × 2 ÷ 3 = 17 ; 30 en Estoc, armure qui résiste à l'estoc, AP 4 → 8, × 2 → 44), arrondis à l'inférieur une seule fois, à la fin (R175) ;
@@ -837,7 +859,8 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   naturelle (Mode Hyper, Marcass) », « − AM naturelle (Mode Hyper, Marcass) », « − AP de l'armure portée »). La case **« L'attaque ignore l'armure »**
   (décisions R172, R178, option `ignoreArmure` : « Ignore l'armure, ou Igore AP ou AM, tout passe à 0. Même pour le Marcass. ») : **aucune réduction**,
   ni l'armure portée, ni sa résistance au type, ni le bouclier, ni l'armure naturelle, Marcass compris. Le don d'ethnie du Marcass « +2 Armure magique
-  (+2 tous les 5 niveaux) », lu dans le texte par `lib/mode-hyper-texte.mjs#armureNaturelleEcrite`, au niveau global comme R110 (2 + 2 × ⌊N ÷ 5⌋), est
+  (+2 tous les 5 niveaux) », lu dans le texte par `lib/mode-hyper-texte.mjs#armureNaturelleEcrite` tant que le don n'a pas de ligne d'armure dans
+  `don_bonus` (R502), au niveau global comme R110 (2 + 2 × ⌊N ÷ 5⌋), est
   toujours dans l'armure de base de la fiche (décision R177, « Oui, toujours » : `attributsDe`, `armureDesDonsDeRace` ; l'AM d'un Marcass : 2 aux niveaux
   1 à 4, 4 aux niveaux 5 à 9, 6 au niveau 10 ; l'« AM Base » du tableur, AA24, l'écrit), donc dans son AM naturelle, une fois. En
   Mode Hyper 100 %, l'immunité de la Symbiose vaut pour ses deux magies. Un type physique sans élément et « Magique » + élément donnent exactement les
@@ -929,10 +952,9 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   `bonusDeSortsDuPersonnage` donne à chaque bonus son niveau de référence (un don de classe qui écrit « niveaux globaux » : le niveau global). Une autre
   écriture d'un bonus de sort « qui augmente de +N tous les M niveaux » (« +2 aux dégâts des sorts, qui augmente… », « La magie innée inflige +2
   dégâts, qui augmente… ») n'est pas comptée, pas même sa base : « Non compté (progression par niveau à préciser) » dans l'infobulle, jusqu'à ce que sa
-  lecture soit ajoutée. Ne sont pas encore lus du tout (rien n'est compté, pas même la base) :
-  « +2 aux dégâts avec les armes, qui augmente de +2 tous les 5 niveaux globaux » (Orios, Drassah'thac Est : des dons de race, quand
-  `degatsDArme` ne lit que les dons de classe), « Écaille solide » de la Lamia (AP par partie), « Sournois » du Tueur (« +2d4 dégâts tous les 5 niveaux de classe ») et
-  les tours des Rages.
+  lecture soit ajoutée. « +2 aux dégâts avec les armes, qui augmente de +2 tous les 5 niveaux globaux » (Orios ; « +1 … +1 » de
+  Drassah'thac Est : des dons de race, que `degatsDArme` ne lit pas dans leur texte) se compte par sa ligne de `don_bonus` (R502). Ne sont pas encore lus du tout (rien n'est compté, pas même
+  la base) : « Écaille solide » de la Lamia (AP par partie), « Sournois » du Tueur (« +2d4 dégâts tous les 5 niveaux de classe ») et les tours des Rages.
 - **Contrôle** : à chaque enregistrement, le service rend les règles de `v_personnage_controle` que la fiche enfreint, affichées en français
   (`lib/fiche-controles.mjs`) : elles signalent, elles n'empêchent jamais d'enregistrer, et toute fiche est contrôlée, même inachevée (une fiche n'a
   plus de statut brouillon / validé / archivé : demande du propriétaire, migration 0038). Une arme élémentaire d'une magie que le personnage n'a pas
@@ -1026,12 +1048,12 @@ le service est juge, la page ne fait que le dire (le niveau lu dans `window.mave
   page, jamais une règle de plus. Deux sommes pour l'affichage, comme la fiche auto : bonus d'une caractéristique = magie + accessoires (G18,
   correction 9 de [`fiche-auto.md`](fiche-auto.md)), acquis d'une compétence = l'acquis calculé (R104 : entraînement, dons, métier, accessoires, rognés
   au plafond) ; dégâts de l'arme forgée (R49) ; portée d'une arme, celle de la page
-  « Armes » (R50 : la portée écrite, 1 par défaut), plus celle des accessoires ; « Deux armes : −N % » dans l'effet de l'arme (R46) ; sorts au NM du
+  « Armes » (R50 : la portée écrite, 1 par défaut), plus celle des accessoires et des dons (R502) ; « Deux armes : −N % » dans l'effet de l'arme (R46) ; sorts au NM du
   sort ; paliers de résistance et leur effet tels que la base les écrit (R155), leurs cibles dans la case de chaque palier (BI2 à BI12 : les
   magies, les altérations, puis les types physiques, R174 : « Estoc, Frappe, Taille » en BI8 pour le Potentiel Illimité ; non relues), sans la posture du moment (en Symbiose, la magie désactivée garde ses
   listes dans le classeur : R111 ne vaut que sur la page). **L'AP et l'AM de la grille de l'armure** (AI22:AN23, une colonne par
   partie, R108) : ceux de l'armure portée sur chaque partie, 0 sur une partie cassée (`armureParPartie` ; l'« AP Base » et l'« AM Base », AA22 et AA24,
-  restent la base : race, ethnie, classes magiques, accessoires), calculés et non relus. Le **bouclier** (R481) : la forme en AA26, ses matériaux et
+  restent la base : race, ethnie, classes magiques, dons (R177, R502), accessoires), calculés et non relus. Le **bouclier** (R481) : la forme en AA26, ses matériaux et
   l'amélioration en AF26 (« Bois · niv. 2 — +4 AP + matériaux » quand un matériau donne toute la classe ; sinon leurs quantités, « 2 Fer, 1 Mythril,
   2 Bois · niv. 2 — … » ; d'un bouclier incomplet, ses matériaux seuls, sans AP, AM ni solidité), sa classe en AK26, son AP et son AM (calculés et non relus, comme ceux de la grille ;
   0 cassé : R108, `apAmDuBouclier`) en AN26 et AS26, sa
@@ -1155,7 +1177,7 @@ le service est juge, la page ne fait que le dire (le niveau lu dans `window.mave
     « Entraînement » de la note ;
   - **gains de niveau** (classeur qui ne vient pas de la page, sans la ligne de la note) : deux totaux (R73 : « gains = maximum lu − le reste du
     calcul »), le maximum de santé et de chakra lu (fiche auto : F14, M14 ; modèle ordinateur : le « b » de « a / b ») moins ce que la fiche calcule
-    sans gains (race, ethnie, magies, classes, accessoires : `gainsDesMaximums`) ; une remarque dit la déduction (« Gains de niveau déduits des
+    sans gains (race, ethnie, magies, classes, dons (R502), accessoires : `gainsDesMaximums`) ; une remarque dit la déduction (« Gains de niveau déduits des
     maximums du classeur (santé 60, chakra 150) : santé 41, chakra 121 »), « à vérifier » quand un maximum est sous ce calcul (ramené à 0) ou que le
     total sort de ce que donnent les niveaux atteints (« : hors du total à saisir (152 à 166), à vérifier » : `gainsDeNiveau`, la règle
     `gains_niveau`) ; d'un Potentiel Illimité inné, aussi quand la santé déduite passe son plafond (R225, R230 (2) : « santé au-delà du plafond de

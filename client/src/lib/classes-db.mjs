@@ -5,7 +5,7 @@
 // Node seulement (la base est ouverte par lib/donnees.mjs au build). Une requête par table, puis assemblage en mémoire.
 import { assemblerClasse } from './classe-assemblage.mjs';
 import { entreeAnnexe } from './classe-dons.mjs';
-import { entreesDeLAnnexe, lignesDeLAnnexe } from './classe-annexe.mjs';
+import { entreesDeLAnnexe, lignesDeLAnnexe, texteDUneEntree } from './classe-annexe.mjs';
 import { blocsDeTexte } from './sort-format.mjs';
 
 const apres = (id, separateur) => id.slice(id.indexOf(separateur) + separateur.length);
@@ -95,7 +95,8 @@ export function chargerClasses(db) {
         rang: a.rang,
         libelle: a.libelle,
         magie: { id: a.magie_id, nom: a.magie },
-        entrees: lignes(a.texte).map(entreeAnnexe),
+        // l'id d'une entrée passive, sur sa première ligne : le mode modification y accroche ses bonus (don_bonus.entree_id, R502 ; une autre n'en porte pas, R128)
+        entrees: a.entrees.flatMap((e) => lignes(texteDUneEntree(e)).map((l, i) => ({ ...entreeAnnexe(l), id: i === 0 && e.type === 'passif' ? e.id : null }))),
       })),
       race: race ? { id: race.id, nom: race.nom } : null,
       amMagique,

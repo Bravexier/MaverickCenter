@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  alternativesDe, consequences, donneesDeDon, groupeDe, idDeDon, idDeSpecialite, libelleDeRetrait, listeDeFiches, motsClesDeDon, natureHorsSpecialite,
+  alternativesDe, consequences, donneesDeDon, donsQuiPartent, groupeDe, idDeDon, idDeSpecialite, libelleDeRetrait, listeDeFiches, motsClesDeDon, natureHorsSpecialite,
   NIVEAU_DES_SPECIALITES, NIVEAUX_DE_DON, niveauxProposes, nomDuDonSuit, operationsDuLot, permissions, placeNouvelleLigne, SPECIALITES_MAX, titreDeDon, TYPES_DE_DON_SAISIE, typeBrutDeSaisie,
 } from '../src/lib/dons-edition.mjs';
 import { analyserTypeDeDon } from '../src/lib/classe-champs.mjs';
@@ -253,4 +253,21 @@ test('operationsDuLot : champs, suppressions de spécialités, créations (réf�
     /marqué pour suppression/, 'un don de la spécialité supprimée');
   assert.throws(() => operationsDuLot({ creations: [{ entite: 'capacite', valeurs: { avec: '@3' } }] }), /aucune création/);
   assert.deepEqual(operationsDuLot({ champs }), champs, 'sans création ni suppression : les champs seuls');
+});
+
+test('donsQuiPartent : les dons marqués, et ceux des spécialités marquées, qui partent avec elles', () => {
+  const slugs = (lot) => [...donsQuiPartent({ etat: { dons: GUERRIER }, ...lot })].map((id) => id.slice('capacites/guerrier-'.length)).sort();
+  assert.deepEqual(slugs({}), []);
+  assert.deepEqual(slugs({ donsSupprimes: ['capacites/guerrier-brave'] }), ['brave']);
+  const epeiste = GUERRIER.filter((d) => d.specialite_id === EP).map((d) => d.nom_cle);
+  assert.deepEqual(slugs({ donsSupprimes: ['capacites/guerrier-brave', 'capacites/guerrier-duelliste'], specialitesSupprimees: [EP] }), ['brave', ...epeiste].sort());
+});
+
+test('R502 : les bonus d’un don, joints aux champs de la page, gardent leur place dans le lot ; les créations se citent après eux', () => {
+  const bonus = [{ op: 'supprimer', entite: 'don_bonus', cle: { id: 4 } }, { op: 'creer', entite: 'don_bonus', valeurs: { capacite_id: 'capacites/guerrier-brave', cible: 'sante', valeur: 1 } }];
+  const creations = [{ entite: 'capacite', valeurs: { classe_id: C, niveau: '1', nom: 'Neuf' } }, { entite: 'capacite', valeurs: { classe_id: C, avec: '@0', nom: 'Option' } }];
+  const ops = operationsDuLot({ champs: bonus, creations, donsSupprimes: ['capacites/guerrier-contact'], etat: { dons: GUERRIER } });
+  assert.deepEqual(ops.slice(0, 2), bonus);
+  assert.equal(ops[3].valeurs.avec, '@2', 'la place du premier don créé, après les deux bonus');
+  assert.deepEqual(ops[4], { op: 'supprimer', entite: 'capacite', cle: { id: 'capacites/guerrier-contact' } });
 });

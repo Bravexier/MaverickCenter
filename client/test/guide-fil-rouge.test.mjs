@@ -11,6 +11,7 @@ import {
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
 import { chargerFilRouge, FIL_ROUGE, ficheDuFilRouge } from '../src/lib/guide-fil-rouge.mjs';
 import { baseDImport, cheminDImport, reglesDImport } from './aide-base-d-import.mjs';
+import { poserDesBonus } from './aide-bonus-des-dons.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const somme = (o) => Object.values(o).reduce((s, v) => s + v, 0);
@@ -110,8 +111,9 @@ function calculsJustes(p) {
   const total = (cle) => [p.race, p.classe, p.magie, p.acquise, p.ethnie].reduce((s, source) => s + (source?.[cle] ?? 0), 0);
   for (const k of p.competences) assert.equal(k.termes.reduce((s, [v]) => s + v, 0), k.score, `${p.id} : ${k.id}`);
   for (const c of p.caracteristiques) assert.equal(c.base + c.bonus, c.valeur, `${p.id} : ${c.id}`);
-  for (const cle of ['sante', 'chakra']) assert.equal(total(cle), p.attributs[cle], `${p.id} : ${cle}`);
-  assert.equal(p.attributs.detail.barriere.chakra + p.race.barriere + p.classe.barriere + (p.ethnie?.barriere ?? 0), p.attributs.barriere, `${p.id} : barrière`);
+  const { detail } = p.attributs;
+  for (const cle of ['sante', 'chakra']) assert.equal(total(cle) + detail[cle].dons, p.attributs[cle], `${p.id} : ${cle}`);
+  assert.equal(detail.barriere.chakra + p.race.barriere + p.classe.barriere + (p.ethnie?.barriere ?? 0) + detail.barriere.dons, p.attributs.barriere, `${p.id} : barrière`);
 }
 
 test('R436, R437 : à l’import, les attributs, emplacements, scores, résistances, dons et maîtrises des quatre prétirés et du nain d’essai', () => {
@@ -161,6 +163,26 @@ test('aujourd’hui : les calculs affichés tombent juste, et un dieu mène à s
       assert.equal(d.page, page?.id ?? null, `${p.id} : page de ${d.id}`);
     }
   }
+});
+
+test('R502 : un bonus chiffré posé sur un don d’un exemple entre dans ses calculs, qui tombent toujours juste', () => {
+  const chemin = fichierTemporaire('bonus.db', 'fil-rouge');
+  baseDImport().exec(`VACUUM INTO '${chemin}'`);
+  const db = new DatabaseSync(chemin, { enableForeignKeyConstraints: true });
+  const avant = chargerFilRouge(baseDImport());
+  // le don de la race ou de l'ethnie de chaque exemple
+  const dons = FIL_ROUGE.map((p) => db.prepare("SELECT id FROM race_don WHERE race_id = ? AND (forme = 'unique' OR ethnie_id = ?) ORDER BY rang LIMIT 1").get(p.race, p.ethnie).id);
+  const poses = { sante: 3, chakra: 4, barriere: 5, initiative: 2, armure_ap: 6, armure_am: 7, vitesse_sol: 1, vitesse_nage: 8 };
+  poserDesBonus(db, dons.flatMap((id) => Object.entries(poses).map(([cible, valeur]) => ({ race_don_id: id, cible, valeur }))));
+  chargerFilRouge(db).forEach((p, i) => {
+    calculsJustes(p);
+    const [a, b] = [p.attributs, avant[i].attributs];
+    assert.deepEqual([a.sante - b.sante, a.chakra - b.chakra, a.barriere - b.barriere, a.initiative - b.initiative], [3, 4, 5 + 2, 2], p.id);
+    assert.deepEqual([a.ap - b.ap, a.am - b.am, a.vitesseSol - b.vitesseSol, a.vitesseNage - b.vitesseNage], [6, 7, 1, 8], p.id);
+    // la part des dons, que l'exemple écrit à côté du total
+    assert.deepEqual(a.dons, { initiative: 2, ap: 6, am: 7, vitesseSol: 1, vitesseNage: 8 }, p.id);
+    assert.deepEqual(b.dons, { initiative: 0, ap: 0, am: 0, vitesseSol: 0, vitesseNage: 0 }, p.id);
+  });
 });
 
 test('R424 : un élément supprimé sur le site de dev n’arrête rien ; le personnage ou la ligne disparaît, les autres restent', () => {
