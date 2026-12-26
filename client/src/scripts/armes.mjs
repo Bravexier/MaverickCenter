@@ -231,16 +231,20 @@ if (racine) {
    * L'état des tableaux du panneau selon l'arme choisie (R167) : une arme élémentaire montre la colonne du coût élémentaire (le nom de la gemme de sa
    * magie dans chaque ligne qui en demande) et grise les matériaux (boutons désactivés) ; une arme ordinaire, ou aucune : le coût matériel.
    */
-  /** La colonne « Coût cumulé » du tableau des améliorations (décision R460), sommée des cases affichées ; les gemmes nommées par celle de l'arme choisie. */
+  /**
+   * La colonne « Coût cumulé » du tableau des améliorations (décision R460), sommée des cases affichées ; les gemmes nommées par celle de l'arme choisie.
+   * En mode modification, les coûts matériels sont des saisies, sans leurs valeurs en attributs : leur cumul reste tel qu'affiché, jamais ramené à 0.
+   */
   function ecrireLesCumuls(gemme) {
     const lignes = ameliorations();
+    const enSaisie = lignes.some((l) => l.cout_ro === null);
     for (const tr of lignesDAmelioration()) {
       const n = Number(tr.dataset.niveau);
       const enRo = tr.querySelector('.amelioration__cumul-ro');
       const enGemmes = tr.querySelector('.amelioration__cumul-el');
       const html = ecritureDuCumul(ameliorationCumulee(lignes, n), ro);
       const texte = texteDuCoutElementaire(coutElementaireCumule(lignes, n), gemme || null) || '—';
-      if (enRo && enRo.innerHTML !== html) enRo.innerHTML = html;
+      if (enRo && !enSaisie && enRo.innerHTML !== html) enRo.innerHTML = html;
       if (enGemmes && enGemmes.textContent !== texte) enGemmes.textContent = texte;
     }
   }

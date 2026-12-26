@@ -692,10 +692,14 @@ if (racine) {
     history.replaceState(history.state, '', `${location.pathname}${q ? `?${q}` : ''}`);
   }
 
-  /** Les coûts cumulés des tableaux d'amélioration d'armure et de bouclier (décision R460), sommés des cases affichées. */
+  /**
+   * Les coûts cumulés des tableaux d'amélioration d'armure et de bouclier (décision R460), sommés des cases affichées. En mode modification, les coûts
+   * sont des saisies, sans leurs valeurs en attributs : les cumuls restent tels qu'affichés, jamais ramenés à 0.
+   */
   function ecrireLesCumuls() {
     for (const cible of ['armure', 'bouclier']) {
       const lignes = ameliorations(cible);
+      if (lignes.some((l) => l.cout_ro === null || l.cout_materiaux === null)) continue;
       for (const tr of lignesDAmelioration(cible)) {
         const cellule = tr.querySelector('[data-cout-cumule]');
         const html = ecritureDuCumul(cumulDesLignes(lignes, Number(tr.dataset.niveau)), ro);
