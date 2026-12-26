@@ -198,7 +198,7 @@ html.js .acc tr.acc-ligne[class*='couleur-niveau-']:hover, .acc tr.acc-ligne[dat
 @container rangs (width < 40em) { [data-table='monture'] tr > :nth-child(4) { grid-area: 2 / 2 / 3 / 4; } }
 @container rangs (width < 15rem) {
   [data-table='monture'] .acc-table { --rangs: minmax(0, 1fr); }
-  [data-table='monture'] tr > :nth-child(n) { grid-area: auto; }
+  [data-table='monture'] tr > :nth-child(n) { grid-area: auto; padding-left: 0.7rem; }
 }
 /* un petit téléphone, puis un texte agrandi par le lecteur */
 @container rangs (width < 19rem) { .acc-effets .acc-table { --rangs: 2.5rem minmax(0, 1fr) 5.1rem; } .acc-effets tr > :not(:first-child) { padding-inline: 0.25rem; } }

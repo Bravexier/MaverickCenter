@@ -52,7 +52,7 @@ const couverts = (page) => page.evaluate(async () => {
 });
 
 for (const [nom, adresse] of [['des métiers', () => '/metiers/'], ['d’un événement de la chronologie', () => pagesConstruites(/class="[^"]*chrono--evenement/)[0]]]) {
-  test(`mode modification, page ${nom} : sur un téléphone, debout ou couché, l’annonce laisse l’appui au crayon, à « Enregistrer » et à son « × »`, async (t) => {
+  test(`R498 : mode modification, page ${nom} : sur un téléphone, debout ou couché, l’annonce laisse l’appui au crayon, à « Enregistrer » et à son « × »`, async (t) => {
     const { page, refus } = await ouvrirEnModification(t, adresse());
     const defauts = {};
     for (const [taille, texte] of Object.entries(MESSAGES)) {
@@ -70,7 +70,7 @@ for (const [nom, adresse] of [['des métiers', () => '/metiers/'], ['d’un év�
   });
 }
 
-test('mode modification, grand écran : l’annonce reste en bas à droite de la fenêtre', async (t) => {
+test('R498 : mode modification, grand écran : l’annonce reste en bas à droite de la fenêtre', async (t) => {
   const { page, refus } = await ouvrirEnModification(t, '/metiers/');
   for (const [largeur, hauteur] of [[768, 1024], [1280, 800], [1920, 1080]]) {
     await page.setViewportSize({ width: largeur, height: hauteur });

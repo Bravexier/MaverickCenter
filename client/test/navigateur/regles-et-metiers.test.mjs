@@ -87,7 +87,7 @@ test('R497 : sur un petit téléphone, un long mot d’un nom ou d’un type tie
   }
 });
 
-test('R497 : « Initiative selon l’Agilité » montre toutes ses valeurs, chacune sous son Agilité, sur un petit téléphone ou avec un texte agrandi', async (t) => {
+test('R498 : « Initiative selon l’Agilité » montre toutes ses valeurs, chacune sous son Agilité, sur un petit téléphone ou avec un texte agrandi', async (t) => {
   const { page, erreurs } = await site.page(t);
   const tableau = '[aria-label="Initiative selon l’Agilité"] table';
   const [adresse] = pagesConstruites(/aria-label="Initiative selon l’Agilité"/);

@@ -80,7 +80,7 @@ test('R497 : sur un téléphone, un long nom de bois tient sur sa ligne dans le 
   }
 });
 
-test('R494 : le tableau des montures montre toutes ses colonnes dès 320 px et à la largeur d’une tablette, menu ouvert ou réduit ; la monture choisie garde sa marque', async (t) => {
+test('R498 : le tableau des montures montre toutes ses colonnes dès 320 px et à la largeur d’une tablette, menu ouvert ou réduit ; la monture choisie garde sa marque', async (t) => {
   const tableau = '[data-table="monture"] .acc-table';
   for (const reduit of [false, true]) {
     const { page, contexte, erreurs } = await site.page(t);
@@ -94,7 +94,7 @@ test('R494 : le tableau des montures montre toutes ses colonnes dès 320 px et �
   }
 });
 
-test('texte agrandi par le lecteur sur un téléphone : les étapes des accessoires tiennent dans la page, sans rien couper', async (t) => {
+test('R498 : texte agrandi par le lecteur sur un téléphone : les étapes des accessoires tiennent dans la page, sans rien couper', async (t) => {
   const { page, erreurs } = await ouvrir(t, '/ressources/accessoires/');
   const etapes = '.acc-etapes .acc-table';
   assert.deepEqual(await defautsAuxLargeurs(page, etapes, [[360, 150], [390, 150]]), {});
@@ -102,7 +102,7 @@ test('texte agrandi par le lecteur sur un téléphone : les étapes des accessoi
   assert.deepEqual(erreurs, []);
 });
 
-test('le champ « Rechercher » des composants tient dans l’écran d’un petit téléphone, et garde sa largeur dès qu’il y a la place', async (t) => {
+test('R498 : le champ « Rechercher » des composants tient dans l’écran d’un petit téléphone, et garde sa largeur dès qu’il y a la place', async (t) => {
   const { page, erreurs } = await ouvrir(t, '/ressources/composants/');
   const champ = () => page.locator('[data-composants-recherche]').evaluate((el) => ({ depasse: Math.max(0, el.getBoundingClientRect().right - el.closest('.composants-outils').getBoundingClientRect().right), largeur: el.getBoundingClientRect().width, rem: parseFloat(getComputedStyle(document.documentElement).fontSize), police: parseFloat(getComputedStyle(el).fontSize) }));
   for (const [largeur, texte] of [[320, 100], [340, 100], [320, 150], [1280, 100]]) {
