@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 496 décisions, de R1 à R500, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 497 décisions, de R1 à R501, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -502,3 +502,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R498 | Derniers débordements sur petit écran, et annonce du m… |
 | R499 | Annonce du mode modification qui ne couvre plus « Enre… |
 | R500 | Dégâts des sorts qui ne sont pas des attaques (2026-12… |
+| R501 | Une main, deux mains ou mixte pour chaque arme (2026-1… |

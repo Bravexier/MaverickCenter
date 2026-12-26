@@ -633,6 +633,8 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
   font-size: var(--fs-md);
   font-weight: 700;
 }
+/* un fait sans couleur à lui, à côté d'une pastille pleine : les mains d'une arme (scripts/fiche.mjs#pastilleDesMains) */
+.choix__pastille--contour { background: none; color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--muted); }
 .choix__pastille[data-refus] { outline: 2px dashed var(--danger); outline-offset: 1px; }
 .choix__verrou { font-weight: normal; opacity: 0.9; }
 .choix__vide { color: var(--muted); font-style: italic; }

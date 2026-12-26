@@ -3200,6 +3200,18 @@ function pastilleDeLArme(arme) {
     competences.map((k) => `${k.nom} (${caracDe(k)?.nom ?? k.caracteristique_id})`).join(' et '));
 }
 
+/** Le tag des mains d'une arme (arme.mains), dans les mots du propriétaire (décision R501 : « 1 main, 2 mains, mixte ») : [libellé, infobulle]. */
+const TAG_DES_MAINS = { une: ['1 main'], deux: ['2 mains'], une_ou_deux: ['Mixte', 'Une ou deux mains'] };
+
+/**
+ * La pastille des mains d'une arme, au contour seul à côté de sa compétence ; rien quand elles ne sont pas écrites. Une arme élémentaire : « 2 mains » quand
+ * son tableau l'écrit (décision R401), sinon au choix du porteur (R167), comme sur la page Armes.
+ */
+function pastilleDesMains(arme) {
+  const [libelle, titre = null] = TAG_DES_MAINS[arme?.elementaire?.deux_mains ? 'deux' : arme?.mains] ?? [];
+  return libelle ? el('li', {}, el('span', { class: 'choix__pastille choix__pastille--contour', title: titre }, libelle)) : null;
+}
+
 function construireEquipement() {
   // la liste de chaque arme (décision R167) : les armes du catalogue, et directement les armes élémentaires des magies du personnage (innée et acquise,
   // jamais le Potentiel Illimité : armesElementairesProposees), dans le groupe de leur famille, chacune sur le fond de sa magie ; une arme élémentaire
@@ -3260,9 +3272,10 @@ function construireEquipement() {
       return label;
     };
     const composition = selecteur(() => l()?.materiau_id, regles.materiaux_armes.map((m) => option(m.id, m.nom)), poserChamp('materiau_id'), { etiquette: `Arme ${rang} : composition` });
-    // « le tag de la catégorie de l'arme » (demande du propriétaire, 2026-12-26) : la pastille de sa compétence (pastilleDeLArme), sur sa propre ligne sous
-    // l'arme choisie (à côté du rang, une carte étroite la coupait et faisait passer les dés à la ligne) ; rien sans arme
-    const competence = el('ul', { class: 'bandeau__pastilles', 'aria-label': `Arme ${rang} : compétence` });
+    // « le tag de la catégorie de l'arme », puis « le fait que ça soit une arme a une ou deux mains, ou mixte » (demandes du propriétaire, 2026-12-26) : les
+    // pastilles de sa compétence et de ses mains (pastilleDeLArme, pastilleDesMains), sur leur propre ligne sous l'arme choisie (à côté du rang, une carte
+    // étroite les coupait et faisait passer les dés à la ligne) ; rien sans arme
+    const etiquettes = el('ul', { class: 'bandeau__pastilles', 'aria-label': `Arme ${rang} : compétence et mains` });
     // l'effet d'une arme élémentaire (décision R401) : sa capacité « Nom (mode) : texte », puis l'effet du tableau tel qu'écrit
     // (effetDeLArmeElementaire, comme la page des armes) ; puis le rappel des sorts « Fer » d'un autre élément (sortsFerDAutreElement)
     const effetDeLArme = el('p', { class: 'objet__effet' });
@@ -3300,12 +3313,12 @@ function construireEquipement() {
       infobulle(choixDArme, element ? `${element.nom} (arme élémentaire, ${trouver(regles.magies, element.magie_id)?.nom ?? element.magie_id})` : '');
       attribut(choixDArme, 'aria-invalid', element && !armesProposees.some((a) => a.id === element.id) ? 'true' : null);
       composition.disabled = !x || Boolean(element);
-      const cleDeCompetence = (arme?.competences ?? []).join();
-      if (competence.dataset.cle !== cleDeCompetence) {
-        competence.dataset.cle = cleDeCompetence;
-        competence.replaceChildren(...[pastilleDeLArme(arme)].filter(Boolean));
+      const cleDesEtiquettes = arme?.id ?? '';
+      if (etiquettes.dataset.cle !== cleDesEtiquettes) {
+        etiquettes.dataset.cle = cleDesEtiquettes;
+        etiquettes.replaceChildren(...[pastilleDeLArme(arme), pastilleDesMains(arme)].filter(Boolean));
       }
-      competence.hidden = !competence.childElementCount;
+      etiquettes.hidden = !etiquettes.childElementCount;
       const lignesDEffet = element ? effetDeLArmeElementaire(element) : [];
       if (effetDeLArme.dataset.texte !== lignesDEffet.join('\n')) {
         effetDeLArme.dataset.texte = lignesDEffet.join('\n');
@@ -3374,7 +3387,7 @@ function construireEquipement() {
     // repliés (décision R167 : plus de champ « Élément » ni « Amélioration de l'élément », un seul niveau d'amélioration)
     return el('div', { class: 'objet' }, el('div', { class: 'objet__tete' }, el('h4', {}, `Arme ${rang}`), el('span', { class: 'objet__degats' }, des, etoile)),
       el('label', { class: 'fiche-champ' }, el('span', { class: 'visuellement-cache' }, 'Arme'), listeDeChoix(choixDArme, { cle: `arme-${rang}` })),
-      competence, effetDeLArme, rappels,
+      etiquettes, effetDeLArme, rappels,
       soliditeLigne,
       el('details', { class: 'objet__details' }, el('summary', {}, resume), el('div', { class: 'fiche-champs' },
       champ('Composition', composition),

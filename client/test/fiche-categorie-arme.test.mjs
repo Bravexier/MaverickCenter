@@ -1,14 +1,15 @@
-// La catégorie d'une arme portée, sous « Arme 1 » et « Arme 2 » sur /fiche/ (demande du propriétaire, 2026-12-26 : « mettre le tag de la catégorie de
-// l'arme dans la fiche de personnage ») : la pastille de sa compétence sur la page Armes (décision R48 : Lourde, Légère, Arc, Arbalète, en dégradé pour deux).
-// Aucun texte figé : chaque arme de la base, du catalogue ou élémentaire, est comparée à sa pastille de la page Armes (lib/armes-rendu.mjs). Les couleurs que la
-// page émet : test/palette-css.test.mjs ; la carte elle-même, dans un vrai navigateur : test/navigateur/fiche.test.mjs.
+// La catégorie et les mains d'une arme portée, sous « Arme 1 » et « Arme 2 » sur /fiche/ (demandes du propriétaire, 2026-12-26 : « mettre le tag de la
+// catégorie de l'arme dans la fiche de personnage », puis « 1 main, 2 mains, mixte ») : la pastille de sa compétence sur la page Armes (décision R48 : Lourde,
+// Légère, Arc, Arbalète, en dégradé pour deux), et celle de ses mains (arme.mains). Aucune valeur d'arme figée : chaque arme de la base, du catalogue ou
+// élémentaire, est comparée à la page Armes (lib/armes-rendu.mjs). Les couleurs que la page émet : test/palette-css.test.mjs ; la carte elle-même, dans un
+// vrai navigateur : test/navigateur/fiche.test.mjs.
 //   node --test test/fiche-categorie-arme.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import { competencesDArme } from '../src/lib/arme-champs.mjs';
-import { htmlDeCompetence, htmlDeCompetencesElementaires } from '../src/lib/armes-rendu.mjs';
+import { competencesDArme, MAINS } from '../src/lib/arme-champs.mjs';
+import { htmlDeCompetence, htmlDeCompetencesElementaires, mainsDUneArmeElementaire } from '../src/lib/armes-rendu.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { armeDeLaLigne, trouver } from '../src/lib/fiche-moteur.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
@@ -20,14 +21,15 @@ const db = ouvrirBase({ sansExemples: false });
 const regles = chargerReglesDeFiche(db);
 const ecritures = new Map(db.prepare('SELECT id, competence_brut FROM arme').all().map((a) => [a.id, a.competence_brut]));
 
-/** `pastilleDeLArme` du script de la page, avec ses propres outils, sur un faux document. */
-function pastilleDeLArme(r) {
+/** Une pastille du script de la page (`pastilleDeLArme`, `pastilleDesMains`), avec ses propres outils, sur un faux document. */
+function duScript(pastille, r) {
   const fonction = (nom) => script.match(new RegExp(`\\nfunction ${nom}\\([^)]*\\) \\{\\n[\\s\\S]*?\\n\\}\\n`))?.[0];
   const constante = (nom) => script.match(new RegExp(`\\nconst ${nom} = .*;\\n`))?.[0];
-  const sources = { el: fonction('el'), teinteDe: constante('teinteDe'), secondRang: constante('secondRang'), pastilleDuBandeau: fonction('pastilleDuBandeau'), pastilleDeLArme: fonction('pastilleDeLArme') };
+  const sources = { el: fonction('el'), teinteDe: constante('teinteDe'), secondRang: constante('secondRang'), pastilleDuBandeau: fonction('pastilleDuBandeau'),
+    TAG_DES_MAINS: constante('TAG_DES_MAINS'), [pastille]: fonction(pastille) };
   for (const [nom, source] of Object.entries(sources)) assert.ok(source, `${nom} introuvable dans src/scripts/fiche.mjs`);
   const contexte = { document: fauxDocument(), Node: Element, trouver, regles: r };
-  vm.runInNewContext(`${Object.values(sources).join('\n')}\nglobalThis.f = pastilleDeLArme;`, contexte);
+  vm.runInNewContext(`${Object.values(sources).join('\n')}\nglobalThis.f = ${pastille};`, contexte);
   return contexte.f;
 }
 
@@ -60,13 +62,13 @@ test('regles.json : chaque arme porte ses compétences (arme.competence_brut, R4
 });
 
 test('la pastille de chaque arme du catalogue est celle de la page Armes : même texte, même infobulle, mêmes couleurs', () => {
-  const pastille = pastilleDeLArme(regles);
+  const pastille = duScript('pastilleDeLArme', regles);
   for (const a of regles.armes) memePastille(pastille(armeDeLaLigne(regles, { arme_id: a.id })), htmlDeCompetence(ecritures.get(a.id), regles), a.id);
 });
 
 test('une arme élémentaire a la sienne, au choix du porteur (R167)', () => {
   const { regles: r, posees } = reglesAvecArmesElementaires('categorie-arme', poserDesArmesElementaires);
-  const pastille = pastilleDeLArme(r);
+  const pastille = duScript('pastilleDeLArme', r);
   const avec = posees.map(({ id }) => trouver(r.armes_elementaires, id)).filter((a) => a.competences.length);
   assert.ok(avec.length > 0);
   for (const a of avec) memePastille(pastille(armeDeLaLigne(r, { arme_elementaire_id: a.id })), htmlDeCompetencesElementaires(a.competences, r), a.id);
@@ -74,7 +76,33 @@ test('une arme élémentaire a la sienne, au choix du porteur (R167)', () => {
   for (const { id } of posees.filter((x) => !avec.some((a) => a.id === x.id))) assert.equal(pastille(armeDeLaLigne(r, { arme_elementaire_id: id })), null, id);
 });
 
-test('sans arme, ou d’une compétence inconnue : aucune pastille', () => {
-  const pastille = pastilleDeLArme(regles);
+/** Ce qui se voit d'un tag de mains : son texte et son infobulle ; null sans tag. */
+const tagVu = (p) => p && [p.firstElementChild.textContent, p.firstElementChild.title || null];
+
+test('les mains : un tag par valeur que la base accepte, dans les mots du propriétaire ; « Mixte » dit en infobulle ce qu’écrit la page Armes', () => {
+  const mains = duScript('pastilleDesMains', regles);
+  assert.deepEqual(MAINS.map((m) => tagVu(mains({ mains: m.valeur }))), [['1 main', null], ['2 mains', null], ['Mixte', 'Une ou deux mains']]);
+  assert.equal(tagVu(mains({ mains: 'une_ou_deux' }))[1].toLowerCase(), MAINS.find((m) => m.valeur === 'une_ou_deux').libelle);
+  // l'arme portée donne bien la valeur de la base ; rien n'est déduit d'une arme dont les mains ne sont pas écrites
+  const enBase = new Map(db.prepare('SELECT id, mains FROM arme').all().map((a) => [a.id, a.mains]));
+  for (const a of regles.armes) assert.deepEqual(tagVu(mains(armeDeLaLigne(regles, { arme_id: a.id }))), enBase.get(a.id) ? tagVu(mains({ mains: enBase.get(a.id) })) : null, a.id);
+});
+
+test('les mains d’une arme élémentaire sont celles de la page Armes : « 2 mains » quand son tableau l’écrit (R401), sinon au choix du porteur (R167)', () => {
+  const { regles: r, posees } = reglesAvecArmesElementaires('mains-arme', poserDesArmesElementaires);
+  const mains = duScript('pastilleDesMains', r);
+  const vues = new Set();
+  for (const { id } of posees) {
+    const attendues = mainsDUneArmeElementaire(trouver(r.armes_elementaires, id));
+    assert.deepEqual(tagVu(mains(armeDeLaLigne(r, { arme_elementaire_id: id }))), tagVu(mains({ mains: attendues })), id);
+    vues.add(attendues);
+  }
+  assert.equal(vues.size, 2, 'des armes d’essai avec et sans la mention « deux mains »');
+});
+
+test('sans arme, d’une compétence inconnue ou sans mains écrites : aucune pastille', () => {
+  const pastille = duScript('pastilleDeLArme', regles);
   for (const arme of [null, undefined, {}, { competences: [] }, { competences: ['inconnue'] }]) assert.equal(pastille(arme), null);
+  const mains = duScript('pastilleDesMains', regles);
+  for (const arme of [null, undefined, {}, { mains: null }, { mains: 'inconnue' }]) assert.equal(mains(arme), null);
 });

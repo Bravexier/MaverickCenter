@@ -521,13 +521,18 @@ const pastillesVues = (l) => l.map((e) => {
   return { texte: e.textContent, couleurs: [...new Set((backgroundImage === 'none' ? backgroundColor : backgroundImage).match(/rgba?\([^)]+\)/g))] };
 });
 
-test('sous l’arme choisie, la pastille de sa compétence est celle de la page Armes, d’un seul tenant ; « Aucune » l’enlève ; la fiche rouverte la remontre', async (t) => {
-  // une arme de chaque sorte de pastille, lue sur la page Armes
+/** Le tag des mains sur la fiche, d'après la mention de la page Armes. */
+const TAG_DES_MAINS = { 'une main': ['1 main'], 'deux mains': ['2 mains'], 'une ou deux mains': ['Mixte'], '': [] };
+
+test('sous l’arme choisie, la pastille de sa compétence est celle de la page Armes, suivie de ses mains, d’un seul tenant ; « Aucune » les enlève ; la fiche rouverte les remontre', async (t) => {
+  // une arme de chaque couple compétence et mains, lu sur la page Armes ; celles d'une même compétence se suivent : seules leurs mains changent
   const { page: armes } = await site.page(t);
   await armes.goto('/ressources/armes/');
   const modeles = armes.locator('tr.arme:not(.arme--elementaire) .arme-comp');
-  const ids = await modeles.evaluateAll((l) => l.map((e) => e.closest('tr').dataset.arme));
-  const sortes = [...new Map((await modeles.evaluateAll(pastillesVues)).map((vue, i) => [vue.texte, { id: ids[i], vue }])).values()];
+  const lignes = await modeles.evaluateAll((l) => l.map((e) => ({ id: e.closest('tr').dataset.arme, mention: e.closest('tr').querySelector('.arme__mains').textContent.trim() })));
+  const sortes = [...new Map((await modeles.evaluateAll(pastillesVues))
+    .map((vue, i) => [`${vue.texte} ${lignes[i].mention}`, { id: lignes[i].id, vue, mains: TAG_DES_MAINS[lignes[i].mention] }])).values()]
+    .sort((a, b) => a.vue.texte.localeCompare(b.vue.texte));
   assert.ok(sortes.some(({ vue }) => vue.couleurs.length === 1) && sortes.some(({ vue }) => vue.couleurs.length === 2), 'des pastilles d’une et de deux couleurs');
   for (const options of [{ largeur: 1280 }, { largeur: 768, hauteur: 1024, hasTouch: true }, TELEPHONE]) {
     const { page, erreurs } = await ficheVierge(t, options);
@@ -536,24 +541,28 @@ test('sous l’arme choisie, la pastille de sa compétence est celle de la page 
     await page.locator('a[href="#etape-armes"]').click();
     const carte = page.locator('#armes > .objet').first();
     const pastille = carte.locator('.choix__pastille');
+    const verifier = async ({ id, vue, mains }) => {
+      const [competence, ...suite] = await pastille.evaluateAll(pastillesVues);
+      assert.deepEqual([competence, suite.map((v) => v.texte)], [vue, mains], id);
+      assert.ok(await pastille.evaluateAll((l) => l.every((e) => e.getClientRects().length === 1)), `${id} : une pastille est coupée`);
+    };
     const porter = async (id) => {
       const rang = await carte.locator('select').first().evaluate((s, valeur) => [...s.options].findIndex((o) => o.value === valeur), id);
       await carte.locator('[aria-haspopup="listbox"]').click();
       await page.locator('[role="listbox"]:visible [role="option"]').nth(rang).click();
     };
     assert.equal(await pastille.count(), 0, 'sans arme, aucune pastille');
-    for (const { id, vue } of sortes) {
-      await porter(id);
-      assert.deepEqual(await pastille.evaluateAll(pastillesVues), [vue], id);
-      assert.equal(await pastille.evaluate((e) => e.getClientRects().length), 1, `${id} : la pastille est coupée`);
+    for (const sorte of sortes) {
+      await porter(sorte.id);
+      await verifier(sorte);
     }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, 'la page déborde de l’écran');
     await enregistrer(page);
     await page.reload();
     await page.waitForFunction((champ) => document.querySelector(champ).value !== '', NOM);
-    assert.deepEqual(await pastille.evaluateAll(pastillesVues), [sortes.at(-1).vue], 'rouverte');
+    await verifier(sortes.at(-1));
     await porter('');
-    assert.equal(await pastille.count(), 0, '« Aucune » l’enlève');
+    assert.equal(await pastille.count(), 0, '« Aucune » les enlève');
     assert.deepEqual(erreurs, []);
   }
 });
