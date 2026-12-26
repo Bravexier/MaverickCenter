@@ -50,6 +50,11 @@
   .glossaire-mot__menu > summary { white-space: normal; }
   .glossaire-mot__texte { position: static; max-inline-size: none; }
 }
+/* un petit téléphone : un long nom de type tient encore sur sa ligne */
+@container rangs (width < 20rem) {
+  .glossaire-table { --rangs: 2.6rem minmax(0, 1fr) 6rem; }
+  .glossaire-table tr > :not(:first-child) { padding-inline: 0.3rem; }
+}
 .glossaire-mot__definition--vide { color: var(--muted); font-style: italic; }
 /* le texte de l'élément d'un mot-clé ancré, puis la mention qui le signale et mène à l'endroit où il se modifie (R309 §8) */
 .glossaire-mot__element, .glossaire-mot__origine { display: block; }

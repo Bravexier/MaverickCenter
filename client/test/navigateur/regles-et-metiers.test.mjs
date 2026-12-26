@@ -5,7 +5,7 @@
 // Aucun texte ni aucune valeur du contenu n'est figé.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { defautsDUnePage, montrerTout, ouvrirLeSite, pagesConstruites } from './aide-navigateur.mjs';
+import { defautsDUnePage, lignesDUnMot, montrerTout, ouvrirLeSite, pagesConstruites } from './aide-navigateur.mjs';
 
 const TABLEAUX = '.guide-table:has(.guide-magie--ligne), .guide-table--hyper, .glossaire-table, .race-tableau .race-table, .metiers-table';
 const NOMS = '.guide-magie__nom, .guide-table--hyper th a, .glossaire-mot__nom, .race-tableau tbody th .texte, .race-tableau tbody th li, .metier__choisir';
@@ -75,6 +75,16 @@ test('R497 : un nom plus long que ceux d’aujourd’hui, ou un texte agrandi pa
   }
   assert.deepEqual(defauts, {});
   assert.deepEqual(erreurs, []);
+});
+
+test('R497 : sur un petit téléphone, un long mot d’un nom ou d’un type tient sur sa ligne dans le Glossaire', async (t) => {
+  const { page, aller } = await ouvrir(t);
+  await aller(GLOSSAIRE);
+  for (const largeur of [320, 340, 360]) {
+    await page.setViewportSize({ width: largeur, height: 900 });
+    assert.equal(await lignesDUnMot(page.locator('.glossaire-mot__nom').first(), 'Contournement'), 1, `un nom, à ${largeur} px`);
+    assert.equal(await lignesDUnMot(page.locator('.glossaire-mot__categories').first(), 'Hurlements'), 1, `un type, à ${largeur} px`);
+  }
 });
 
 test('R497 : imprimé, chaque tableau montre toutes ses colonnes', async (t) => {

@@ -8,6 +8,7 @@
 //   await defautsDesListes(page, 'table')         ce qu'un lecteur ne voit pas d'une liste, à la largeur courante : colonne coupée, cachée, recouverte, décalée de son en-tête
 //   await montrerTout(page, 'table')              ouvre l'onglet ou le volet fermé de chaque tableau
 //   await defautsDUnePage(page, 'table')          les mêmes défauts, avec ce que le cadre d'un tableau ou l'écran cachent encore, à faire défiler
+//   await lignesDUnMot(element, 'mot')           écrit ce mot d'essai dans l'élément et compte ses lignes : 1, il n'est pas coupé
 //   await allongerLesListes(page)                 un contenu plus long que celui d'aujourd'hui, comme le site de dev peut en recevoir
 //
 // Navigateur, dans l'ordre : MAVERICK_NAVIGATEUR (chemin d'un Chromium), celui des sessions cloud de Claude, Chrome, Edge. Rien n'est jamais téléchargé.
@@ -197,6 +198,14 @@ export const defautsDUnePage = async (page, selecteur) => {
   }))]);
   return [...cadres, ...await defautsDesListes(page, selecteur, '[data-cache], [data-cache] *')];
 };
+
+/** Le nombre de lignes que prend `mot`, écrit à la place du texte de `element` : plus d'une, il est coupé. */
+export const lignesDUnMot = (element, mot) => element.evaluate((el, texte) => {
+  el.textContent = texte;
+  const place = document.createRange();
+  place.selectNodeContents(el);
+  return new Set([...place.getClientRects()].map(({ top }) => Math.round(top))).size;
+}, mot);
 
 /** Dans la première ligne de chaque liste d'armures ou de boucliers : un prix en toutes lettres et des matériaux au nom de 28 lettres, au lieu des siens. */
 export const allongerLesListes = (page) => page.locator('.armures-table--liste tbody > tr:first-child').evaluateAll((lignes) => lignes.forEach((ligne) => {
