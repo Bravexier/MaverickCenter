@@ -1,10 +1,10 @@
-// Les tableaux qui passent sur plusieurs rangs quand leur cadre est trop étroit (`.table-donnees--rangs`, styles/global/tableaux.css, décision R494) : leur page
-// écrit la largeur qu'ils demandent (`--place`) pour son contenu du jour. Un nom ou un prix plus long, écrit depuis sur le site, peut en demander plus : le tableau
-// qui déborde encore prend alors la sienne, et passe sur plusieurs rangs. Sans ce script, ou en mode modification, il défile, comme avant.
-// Script classique sans import, posé par layouts/Base.astro.
+// Les tableaux qui passent sur plusieurs rangs quand leur cadre est trop étroit (`.table-donnees--rangs`, styles/global/tableaux.css, décision R494 ; le butin
+// d'un monstre, R495) : leur page écrit la largeur qu'ils demandent (`--place`) pour son contenu du jour. Un nom ou un prix plus long, écrit depuis sur le site,
+// peut en demander plus : le tableau qui déborde encore prend alors la sienne, et passe sur plusieurs rangs. Sans ce script, ou en mode modification, il défile,
+// comme avant. Script classique sans import, posé par layouts/Base.astro.
 (function () {
   if (!window.ResizeObserver || !document.fonts) return;
-  var tables = document.querySelectorAll('.table-donnees--rangs');
+  var tables = document.querySelectorAll('.table-donnees--rangs, .bbutin');
   var prevu = false;
   function regler() {
     prevu = false;

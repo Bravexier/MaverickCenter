@@ -120,30 +120,42 @@ export async function ouvrirLeSite({ lancer = lancerLeNavigateur } = {}) {
 export const pagesConstruites = (motif) => readdirSync(DIST, { recursive: true }).filter((f) => f.endsWith(`${sep}index.html`) && motif.test(readFileSync(join(DIST, f), 'utf8')))
   .map((f) => `/${f.slice(0, -'index.html'.length).split(sep).join('/')}`);
 
+/** Pose sur chaque tableau que désigne `selecteur` les titres de ses colonnes (`titres`) : pour chacune, ceux qui la couvrent, du groupe au sien (un en-tête peut avoir deux rangées). */
+const lireLesTitres = (page, selecteur) => page.locator(selecteur).evaluateAll((tables) => tables.forEach((table) => {
+  const grille = [...table.tHead.rows].map(() => []);
+  grille.forEach((rangee, i) => [...table.tHead.rows[i].cells].forEach((el) => {
+    const debut = [...rangee, undefined].findIndex((prise) => !prise);
+    for (let r = i; r < i + el.rowSpan; r += 1) for (let c = debut; c < debut + el.colSpan; c += 1) grille[r][c] = el;
+  }));
+  table.titres = grille[0].map((_, j) => [...new Set(grille.map((rangee) => rangee[j]))]);
+}));
+
 /**
  * Ce qui ne se voit pas dans les listes ouvertes que désigne `selecteur`, à la largeur courante de la fenêtre, quelle que soit leur forme (tableau, rangs, cartes) :
  * une case dont le contenu sort du cadre ou n'est pas affiché, deux cases d'une ligne l'une sur l'autre, une case décalée de l'en-tête de sa colonne. Une phrase par
  * liste, colonne et défaut ; aucune : tout se voit. Un écart d'arrondi (1 px, 2 px en hauteur : le texte dépasse sa ligne) n'en est pas un. Une ligne dont une
- * case couvre plusieurs colonnes (les effets d'une arme, sous elle) n'a pas d'en-tête à suivre ; de même une fiche dont l'en-tête ne s'affiche plus. `cachees` :
- * les lignes et les cases que la page cache exprès (une ligne repliée, une colonne du mode modification), hors du contrôle.
+ * case couvre plusieurs colonnes (les effets d'une arme, sous elle) n'a pas d'en-tête à suivre ; de même une fiche dont l'en-tête ne s'affiche plus. Une case qui
+ * porte un nom (`data-label`) peut commencer avant son en-tête : le nom est devant la valeur. `cachees` : les lignes et les cases que la page cache exprès (une
+ * ligne repliée, une colonne du mode modification), hors du contrôle.
  */
-export const defautsDesListes = (page, selecteur, cachees = ':not(*)') => page.locator(selecteur).evaluateAll((tables, cachees) => [...new Set(tables.flatMap((table) => {
+export const defautsDesListes = (page, selecteur, cachees = ':not(*)') => lireLesTitres(page, selecteur).then(() => page.locator(selecteur).evaluateAll((tables, cachees) => [...new Set(tables.flatMap((table) => {
   const montrees = (elements) => [...elements].filter((el) => !el.matches(cachees));
   const cadre = (table.closest('.tableau__defile, .tableau--defile') ?? table).getBoundingClientRect(); // un tableau écrit défile lui-même
   const place = (el) => { const plage = document.createRange(); plage.selectNodeContents(el); return plage.getBoundingClientRect(); };
   const croise = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 2 && b.top < a.bottom - 2;
-  const colonnes = [...table.tHead.rows[0].cells].map((el) => ({ nom: el.textContent.trim(), boite: el.getBoundingClientRect() }));
+  const colonnes = table.titres.map((titres) => ({ nom: titres.at(-1).textContent.trim(), boite: titres.at(-1).getBoundingClientRect() }));
+  const colonneDe = (el) => colonnes[table.tHead.contains(el) ? table.titres.findIndex((titres) => titres.includes(el)) : el.cellIndex];
   return montrees(table.rows).flatMap((ligne) => {
     const enColonnes = [...ligne.cells].every((el) => el.colSpan === 1);
-    const cases = montrees(ligne.cells).map((el) => ({ ...colonnes[el.cellIndex], ecrite: el.textContent.trim() !== '', case: el.getBoundingClientRect(), contenu: place(el) }));
+    const cases = montrees(ligne.cells).map((el) => ({ ...colonneDe(el), nommee: el.matches('[data-label]'), ecrite: el.textContent.trim() !== '', case: el.getBoundingClientRect(), contenu: place(el) }));
     return cases.flatMap((c, i) => [
       c.ecrite && !c.contenu.width && 'n’est pas affichée',
       c.contenu.width && (c.contenu.left < cadre.left - 1 || c.contenu.right > cadre.right + 1) && 'sort du cadre',
-      enColonnes && c.boite.width > 0 && (Math.abs(c.case.left - c.boite.left) > 1 || Math.abs(c.case.right - c.boite.right) > 1) && 'n’est pas à la place de son en-tête',
+      enColonnes && c.boite.width > 0 && ((!c.nommee && Math.abs(c.case.left - c.boite.left) > 1) || Math.abs(c.case.right - c.boite.right) > 1) && 'n’est pas à la place de son en-tête',
       ...cases.slice(i + 1).map((autre) => croise(c.contenu, autre.contenu) && `chevauche « ${autre.nom} »`),
     ].filter(Boolean).map((defaut) => `${table.closest('[id]').id}, « ${c.nom} » ${defaut}`));
   });
-}))], cachees);
+}))], cachees));
 
 /** Montre les tableaux que désigne `selecteur`, même dans un onglet ou un volet fermé : ils se suivent dans la page. */
 export const montrerTout = (page, selecteur) => page.locator(selecteur).evaluateAll((tables) => tables.forEach((table) => {
@@ -154,27 +166,35 @@ export const montrerTout = (page, selecteur) => page.locator(selecteur).evaluate
 }));
 
 /** Tout ce qu'un lecteur ne voit pas, à la largeur courante, des tableaux que désigne `selecteur` : `defautsDesListes`, et ce qu'il doit faire défiler pour lire.
- * Une case peut porter le nom de sa colonne (`data-label`) : c'est celui de l'en-tête, et elle l'écrit quand l'en-tête est caché. */
+ * Une case peut porter le nom de sa colonne (`data-label`) : c'est celui de l'en-tête, et elle l'écrit quand l'en-tête est caché. Si seuls quelques titres le sont, la
+ * case le porte, commence par lui, ou se lit sous le même titre d'un autre groupe. */
 export const defautsDUnePage = async (page, selecteur) => {
   // public/js/tableaux-rangs.js mesure un tableau à l'image qui suit un changement de largeur ou de contenu
   await page.evaluate(async () => { for (let image = 0; image < 3; image += 1) await new Promise(requestAnimationFrame); });
+  await lireLesTitres(page, selecteur);
   const cadres = await page.locator(selecteur).evaluateAll((tables) => [...new Set(tables.flatMap((table) => {
     const { id } = table.closest('[id]');
     const cadre = table.parentElement;
-    const titres = [...table.tHead.rows[0].cells].map((el) => el.textContent.trim());
+    const titres = table.titres.map((couvrent) => couvrent.map((el) => el.textContent.trim()));
     const sansEnTete = getComputedStyle(table.tHead).display === 'none';
     table.tHead.toggleAttribute('data-cache', sansEnTete);
+    for (const el of table.tHead.querySelectorAll('th')) el.toggleAttribute('data-cache', !el.getClientRects().length);
+    const aLaMemePlace = (a, b) => Math.abs(a.getBoundingClientRect().right - b.getBoundingClientRect().right) <= 1;
+    const seLit = (el, titre) => el.matches('[data-label]') || el.textContent.trim().startsWith(titre)
+      || [...table.tHead.querySelectorAll('th:not([data-cache])')].some((th) => th.textContent.trim() === titre && aLaMemePlace(th, el));
     return [
       !table.getClientRects().length && `${id} n’est pas affiché`,
       cadre.scrollWidth > cadre.clientWidth && `${id} : ${cadre.scrollWidth - cadre.clientWidth} px à faire défiler`,
       cadre.getBoundingClientRect().right > document.documentElement.clientWidth + 1 && `${id} sort de l’écran`,
       ...[...table.querySelectorAll('tbody [data-label]')].flatMap((el) => [
-        el.dataset.label !== titres[el.cellIndex] && `${id}, « ${titres[el.cellIndex]} » porte un autre nom`,
-        sansEnTete && getComputedStyle(el, '::before').content === 'none' && `${id}, « ${el.dataset.label} » n’est plus nommée`,
+        !titres[el.cellIndex].includes(el.dataset.label) && `${id}, « ${titres[el.cellIndex].at(-1)} » porte un autre nom`,
+        (sansEnTete || table.titres[el.cellIndex].at(-1).matches('[data-cache]')) && getComputedStyle(el, '::before').content === 'none' && `${id}, « ${el.dataset.label} » n’est plus nommée`,
       ]),
+      ...(sansEnTete ? [] : table.titres).flatMap((couvrent, j) => couvrent.at(-1).matches('[data-cache]') && [...table.tBodies].flatMap((corps) => [...corps.rows])
+        .some((ligne) => ligne.cells.length > j && !seLit(ligne.cells[j], titres[j].at(-1))) && `${id}, « ${titres[j].at(-1)} » n’a plus de titre`),
     ].filter(Boolean);
   }))]);
-  return [...cadres, ...await defautsDesListes(page, selecteur, '[data-cache] *')];
+  return [...cadres, ...await defautsDesListes(page, selecteur, '[data-cache], [data-cache] *')];
 };
 
 /** Dans la première ligne de chaque liste d'armures ou de boucliers : un prix en toutes lettres et des matériaux au nom de 28 lettres, au lieu des siens. */

@@ -105,6 +105,11 @@ temps ») : sous 70rem, le tableau et la carte ne tiennent pas côte à côte.
 - Script : celui du bestiaire, posé par un seul composant (`ScriptDuBestiaire.astro`) sur les deux pages (deux scripts qui importeraient le même module
   en feraient un morceau partagé, que la version portable refuse). `client/test/bestiaire-pages-html.test.mjs` contrôle les pages construites.
 
+**Largeur** (décision R495) : la liste, les attributs moyens et le butin montrent toutes leurs colonnes à toute largeur. Là où la place manque, les pastilles des
+catégories passent à la ligne, puis chaque espèce prend trois rangs (nom, type et échelle ; catégories ; lieux), sous un en-tête qui garde ses boutons de tri ;
+une échelle prend ses niveaux, ses attributs moyens et son expérience l'un sous l'autre ; le score d'un butin prend une bande, ses trois catégories dessous,
+côte à côte puis l'une sous l'autre. La largeur que demande un butin change d'une espèce à l'autre : `lib/bestiaire-rendu.mjs` l'estime d'après ses mots.
+
 **Défilement** (demande du propriétaire : « corriger aussi le fait de ne pas avoir de scroll bar, que ça soit pour le tableau ou la tuile. Cette dernière
 reste toujours affichée à l'écran », sans couper « soit le bas, soit le haut ») : sur grand écran, le tableau des monstres défile dans un cadre de la
 hauteur de l'écran (en-tête collé en haut), la carte dans le sien ; chacun a une **barre de défilement toujours visible**, aux couleurs du bestiaire

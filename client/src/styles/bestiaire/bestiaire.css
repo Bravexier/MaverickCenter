@@ -63,6 +63,26 @@ html.js .bpanneau__titre { position: absolute; width: 1px; height: 1px; overflow
 .bregles__table tbody tr:nth-child(even) > * { background: color-mix(in srgb, var(--bes-soft) 50%, var(--surface)); }
 .bregles__table tbody tr:target > * { background: var(--bes-soft); }
 .bregles__table .bregles__groupe { border-left: 2px solid var(--bes-line); }
+/* un cadre trop étroit (décision R495, le gabarit de styles/global/tableaux.css) : une échelle prend trois rangs, ses niveaux, ses attributs moyens et son
+   expérience reçue, ces deux-là sous les pastilles des trois catégories */
+.bregles__defile { --place: 32.4rem; --rangs: repeat(4, minmax(0, 1fr)); }
+@container rangs (width < 55.7em) {
+  .bregles__table > thead .bcat { white-space: normal; }
+  .bregles__table > * > tr > * { padding-inline: 0.4rem; }
+}
+@container rangs (width < 40em) {
+  .bregles__table > thead > tr:first-child { display: none; }
+  .bregles__table > thead > tr > :nth-child(1) { grid-column: 2; }
+  .bregles__table > thead > tr > :nth-child(n + 4) { display: none; }
+  .bregles__table > * > tr > .nombre { padding-inline: 0.3rem; white-space: nowrap; }
+  .bregles__table > thead > tr > .nombre { padding-left: 0; }
+  .bregles__table > thead .bcat { padding-inline: 0.25rem; }
+  .bregles__table > tbody > tr > td[data-label] { grid-column: span 2; display: flex; gap: 0.4rem; justify-content: space-between; align-items: baseline; }
+  .bregles__table > tbody > tr > td[data-label]::before { white-space: normal; text-align: left; }
+  .bregles__table > tbody > tr > td:nth-child(2) { grid-column: 2 / -1; justify-content: start; }
+  .bregles__table > tbody > tr:nth-child(even) { background: color-mix(in srgb, var(--bes-soft) 50%, var(--surface)); }
+  .bregles__table > tbody > tr:target { background: var(--bes-soft); }
+}
 .bregles__curseur, .bechelle__curseur { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; margin: 0; }
 html.js .bestiaire .bregles__curseur.js-seul, html.js .bestiaire .bechelle__curseur.js-seul { display: flex; }
 /* sur un écran étroit, le curseur passe sous son libellé plutôt que de sortir du cadre */
@@ -219,6 +239,31 @@ html.js .bestiaire .bfiche__choix.js-seul { display: flex; }
 @media screen and (min-width: 70.01rem) {
   #monstres .bvue { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
   #monstres .btable { font-size: var(--fs-sm); }
+}
+/* un cadre trop étroit (décision R495, le gabarit de styles/global/tableaux.css) : les pastilles des catégories passent à la ligne, puis chaque espèce prend
+   trois rangs, son nom, son type et son échelle, ses catégories, ses lieux ; l'en-tête, ses boutons de tri compris, reste en haut du cadre */
+#monstres .btableau__defile { --place: 31.2rem; --rangs: minmax(0, 1.25fr) minmax(0, 1fr) 3.6rem; }
+@media screen and (min-width: 70.01rem) {
+  #monstres .btableau__defile { --place: 30.4rem; }
+}
+@container rangs (width < 50.4em) {
+  #monstres .bligne__categories { white-space: normal; min-width: 8.7rem; }
+}
+@container rangs (width < 42.4em) {
+  #monstres .bligne__lieux { min-width: 6rem; }
+  #monstres .btable tr > * { padding-inline: 0.3rem; }
+}
+@container rangs (width < 40em) {
+  #monstres .btable > thead { position: sticky; top: 0; z-index: 3; }
+  #monstres .btable > thead > tr > th { position: static; }
+  #monstres .btable > * > tr > :nth-child(3) { grid-area: 2 / 1 / auto / -1; }
+  #monstres .btable > * > tr > :nth-child(4) { grid-area: 1 / 3; }
+  #monstres .btable > * > tr > :nth-child(5) { grid-area: 3 / 1 / auto / -1; }
+  #monstres .bligne { scroll-margin-top: 6rem; }
+  #monstres .bligne > :first-child { position: static; }
+  #monstres .bligne__ouvrir { overflow-wrap: anywhere; }
+  #monstres .bligne:is(:hover, .est-ouverte, .est-montree) { background: var(--bes-soft); }
+  #monstres .bligne:is(.est-ouverte, .est-montree) { box-shadow: inset 4px 0 0 var(--bes); }
 }
 /* le gabarit commun des tableaux (styles/global/tableaux.css), serré ; ici, l'en-tête et la première colonne fixes (bordures séparées) */
 .btable { border-collapse: separate; border-spacing: 0; font-size: var(--fs-md); }

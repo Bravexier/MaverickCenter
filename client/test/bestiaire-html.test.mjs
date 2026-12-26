@@ -228,7 +228,7 @@ test('filtres : formulaire caché sans JavaScript, une case par valeur, le préf
 });
 
 test('tableau réduit (demande du propriétaire, 2026-12-19 : « on retire la colonne nom et la colonne espèce devient nom ») : cinq colonnes pour les monstres, une ligne par espèce ; la fiche à côté', options, () => {
-  const entetes = (bloc) => [...bloc.slice(bloc.indexOf('<table class="btable table-donnees table-donnees--serree">'), bloc.indexOf('</thead>', bloc.indexOf('<table class="btable table-donnees table-donnees--serree">'))).matchAll(/<th scope="col"[^>]*>\s*([^<]+?)\s*<\/th>/g)].map((m) => m[1]);
+  const entetes = (bloc) => [...bloc.slice(bloc.indexOf('<table class="btable '), bloc.indexOf('</thead>', bloc.indexOf('<table class="btable '))).matchAll(/<th scope="col"[^>]*>\s*([^<]+?)\s*<\/th>/g)].map((m) => m[1]);
   assert.deepEqual(entetes(panneau('monstres')), ['Nom', 'Type', 'Catégorie', 'EP', 'Lieux']);
   // le nom de l'espèce, en-tête de ligne et lien vers la fiche (une fiche de la base construite : le site de dev peut renommer une espèce)
   const f = chargerBestiaire(ouvrirBase()).monstres.fiches.find((x) => !x.groupe);
