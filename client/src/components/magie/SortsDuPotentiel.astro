@@ -3,6 +3,7 @@ import potentielCss from '../../styles/magie/potentiel.css?raw';
 import { classeDeMagie } from '../../lib/palette-css.mjs';
 import { pageHref, type Magies, type MagieDb, type SortDb } from '../../lib/magies';
 import { phrasesDesSpecialisations } from '../../lib/sort-format.mjs';
+import { placeDesSorts } from '../../lib/sorts-tableau.mjs';
 import type { WikiEntry } from '../../lib/wiki';
 import Onglets from '../Onglets.astro';
 import SortsDeSpecialisation from './SortsDeSpecialisation.astro';
@@ -61,7 +62,7 @@ const infoDesSpecialisations = phrasesDesSpecialisations(magies.regles);
             <a href={pageHref(magie.id)}>{titreDe(magie)}</a> <span class="count">{total}</span>
           </h3>
           {specialisations.length > 0 && communs.length > 0 ? (
-            <section class="sorts-communs" id={`sorts-${magie.cle}-communs`} aria-labelledby={`sorts-${magie.cle}-communs-titre`}>
+            <section class="sorts-communs" id={`sorts-${magie.cle}-communs`} aria-labelledby={`sorts-${magie.cle}-communs-titre`} style={placeDesSorts(communs)}>
               <h4 class="sorts-groupe__titre" id={`sorts-${magie.cle}-communs-titre`}>Sorts communs</h4>
               {communs.map((g) => <TableauNpm niveau={g.niveau} sorts={g.sorts} magies={magies} prefixe={`${magie.cle}-`} titre="h5" />)}
             </section>
@@ -70,7 +71,7 @@ const infoDesSpecialisations = phrasesDesSpecialisations(magies.regles);
           )}
           {
             specialisations.length > 0 && (
-              <div class="specialisations">
+              <div class="specialisations" style={placeDesSorts(specialisations.flatMap((s) => s.groupes))}>
                 {specialisations.map((s) => (
                   <SortsDeSpecialisation specialisation={s.specialisation} groupes={s.groupes} magies={magies} prefixe={`${magie.cle}-`} titre="h4" info={infoDesSpecialisations} />
                 ))}

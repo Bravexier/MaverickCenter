@@ -12,9 +12,9 @@ const LETTRES = new Map(('a56 b63 c51 d63 e57 f42 g60 h61 i27 j26 k57 l26 m94 n6
   + '\u00a022 \u202f11 .30 ,30 ;34 :34 !32 ?47 \'29 ’29 "50 “50 ”50 «57 »57 (38 )38 [44 ]44 /44 |31 -48 –51 —103 _53 …83 •37 *52 °55 ²41 +63 =67 ×58 <57 >57 →86 %98 &74 #87 €82 œ99')
   .split(' ').map((l) => [l[0], Number(l.slice(1)) / 100]));
 const AUTRE = 1.4;
-const GRAS = 1.08;
-const TITRE = 0.84; // rem, thead th
-const CASE = 0.92; // rem, --fs-lg
+export const GRAS = 1.08;
+export const TITRE = 0.84; // rem, thead th
+export const CASE = 0.92; // rem, --fs-lg
 const MARGES = 1.5; // rem, 0,75 de chaque côté d'une case
 const FILETS = 0.25; // rem, les deux bords du tableau et deux pixels de jeu
 /** Une colonne dont une valeur dépasse ce nombre de caractères prend toute la largeur de la fiche. */
@@ -30,13 +30,16 @@ const texteDe = (html) => decoderHtml(sansBalises(html));
 /** Le texte d'une case, prêt pour un attribut (ses autres caractères sont déjà échappés). */
 const nomDe = (html) => sansBalises(html).replace(/\s+/g, ' ').replace(/"/g, '&quot;');
 
-// une ligne passe après une espace (pas une insécable), un tiret ou le trait d'union de deux lettres ; une adresse web écrite en toutes lettres, n'importe où
-const COUPURES = /[ \t\r\n]+|(?<=[\p{L}\p{N}]-)(?=\p{L})|(?<=[–—])(?=[\p{L}\p{N}])/u;
+// une ligne passe après une espace (pas une insécable), un tiret, le trait d'union de deux lettres, une barre oblique devant une lettre accentuée ; une adresse web
+// écrite en toutes lettres, n'importe où
+const COUPURES = /[ \t\r\n]+|(?<=[\p{L}\p{N}]-)(?=\p{L})|(?<=[–—])(?=[\p{L}\p{N}])|(?<=\/)(?=[^\P{L}A-Za-z])/u;
 const ADRESSES = /(?:https?:\/\/|www\.)\S*/g;
 const LIENS_EN_ADRESSE = /<a (?=[^>]*>\s*(?:https?:\/\/|www\.))/g;
 const largeurDuMot = (mot) => [...mot.normalize('NFD').replace(/\p{M}/gu, '')].reduce((somme, lettre) => somme + (LETTRES.get(lettre) ?? AUTRE), 0);
+/** Le plus long mot d'un texte, en em. */
+export const plusLongMotDuTexte = (texte) => Math.max(...texte.replace(ADRESSES, '').split(COUPURES).map(largeurDuMot));
 /** Le plus long mot d'une case, en em (une monnaie en icône : la largeur d'un M). */
-const plusLongMot = (html) => Math.max(...texteDe(html.replace(MONNAIES, 'M')).replace(ADRESSES, '').split(COUPURES).map(largeurDuMot));
+const plusLongMot = (html) => plusLongMotDuTexte(texteDe(html.replace(MONNAIES, 'M')));
 /** La largeur (rem) que demande un tableau dont le HTML des cases est donné ligne par ligne, l'en-tête d'abord ; un tableau d'une autre feuille donne ses tailles et ses marges. */
 export const placeDe = ([tete, ...lignes], { tailleDesTitres = TITRE, taille = CASE, marges = MARGES, filets = FILETS } = {}) => tete.reduce((place, titre, j) => place + marges
   + Math.max(tailleDesTitres * GRAS * plusLongMot(titre), ...lignes.map((ligne) => taille * (/<(?:strong|b|a)\b/.test(ligne[j]) ? GRAS : 1) * plusLongMot(ligne[j]))), filets);

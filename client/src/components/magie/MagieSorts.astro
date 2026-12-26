@@ -1,6 +1,7 @@
 ---
 import type { Magies, MagieDb, SortDb } from '../../lib/magies';
 import { phrasesDesSpecialisations } from '../../lib/sort-format.mjs';
+import { placeDesSorts } from '../../lib/sorts-tableau.mjs';
 import SortsDeSpecialisation from './SortsDeSpecialisation.astro';
 import SortsInteractifs from './SortsInteractifs.astro';
 import TableauNpm from './TableauNpm.astro';
@@ -32,7 +33,7 @@ const infoDesSpecialisations = phrasesDesSpecialisations(magies.regles);
 
   {
     avecSpecialisations && communs.length > 0 ? (
-      <section class="sorts-communs" id="sorts-communs" aria-labelledby="sorts-communs-titre">
+      <section class="sorts-communs" id="sorts-communs" aria-labelledby="sorts-communs-titre" style={placeDesSorts(communs)}>
         <h3 class="sorts-groupe__titre" id="sorts-communs-titre">Sorts communs</h3>
         {communs.map((g) => <TableauNpm niveau={g.niveau} sorts={g.sorts} magies={magies} titre="h4" />)}
       </section>
@@ -42,7 +43,7 @@ const infoDesSpecialisations = phrasesDesSpecialisations(magies.regles);
   }
   {
     avecSpecialisations && (
-      <div class="specialisations">
+      <div class="specialisations" style={placeDesSorts(specialisations.flatMap((s) => s.groupes))}>
         {specialisations.map((s) => (
           <SortsDeSpecialisation specialisation={s.specialisation} groupes={s.groupes} magies={magies} info={infoDesSpecialisations} />
         ))}

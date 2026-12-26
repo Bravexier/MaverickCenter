@@ -121,7 +121,7 @@ leur cadre à la largeur du tableau, l'alignement que le Markdown écrit gardé 
 le nom de sa colonne. Rien à écrire de plus dans le Markdown : le middleware (`lib/tableaux-ecrits.mjs`) estime la largeur que demande un tableau d'après ses
 mots et choisit la forme de ses fiches (la première colonne en titre ; les noms écrits en première ligne sous un seul titre, comme dans une recette ; des
 colonnes qui sont autant de listes, l'une après l'autre). En mode modification, le tableau reste un tableau, qui défile.
-Un tableau rendu depuis la base montre aussi toutes ses colonnes (R494 : accessoires, composants, objets à la ceinture ; R495 : bestiaire) : là où il ne tient plus, chaque
+Un tableau rendu depuis la base montre aussi toutes ses colonnes (R494 : accessoires, composants, objets à la ceinture ; R495 : bestiaire ; les sorts ont leur propre forme, R496, « Un tableau par niveau de puissance magique ») : là où il ne tient plus, chaque
 ligne passe sur plusieurs rangs. Sa table porte `.table-donnees--rangs` ; la feuille de la page écrit la largeur qu'il demande (`--place`) et les colonnes de la
 grille où ses cases se suivent (`--rangs`, l'en-tête compris). Une valeur loin de son en-tête porte le nom de sa colonne (`data-label`). Un nom ou un prix plus
 long, écrit depuis sur le site de dev, relève cette largeur tout seul (`public/js/tableaux-rangs.js`). En mode modification, le tableau défile.
@@ -504,6 +504,8 @@ Mise en page (pure forme, jamais de règle ajoutée ; `lib/sort-format.mjs`, tes
   `components/magie/TableauNpm.astro` (une magie, un NPM ; une ligne : `LigneDeSort.astro` ; le comportement au clic : `SortsInteractifs.astro`, une fois par page). Le bonus de niveau de maîtrise (NM, `sort_bonus_maitrise`, voir « Niveaux de maîtrise »
   ci-dessous) qu'une cellule de Coût, Portée, Zone ou D/S écrit entre parenthèses est une **pastille à sa place, à côté de la valeur** (« 55 » puis la pastille « -5/NM », « 5d6 [+3/NM] dégâts sonores » ;
   `marquerBonus` de `lib/sort-maitrise.mjs`). La colonne Type montre les types (`sort_type`), le **mode** de base (`sort_mode` : IC, imparable, inesquivable) puis, en pastille, le mode qui dépend d'un NM (« IC pour 3 NM »).
+  **Largeur** (décision R496) : les six colonnes se voient toutes, sans défiler, de la tablette au grand écran (un téléphone montre des cartes). `lib/sorts-tableau.mjs#placeDesSorts` estime d'après leurs mots la largeur que demandent
+  les tableaux d'un groupe (les sorts communs ; les deux spécialisations) : plus étroits, ils passent tous le Type sous le Nom, puis chaque sort sur trois rangs. En mode modification, ils défilent.
   Les bonus écrits dans les effets ou la remarque restent dans leur texte, dans le panneau du sort.
   La **règle spéciale d'un niveau** (`regle_magie`, « Règle spéciale pour sort niveau 5 ») est dans l'infobulle de la pastille « i » du titre du tableau concerné, pas sous le tableau. Pas de légende sur la page.
 - **Un clic sur la ligne** (ou `#sort-<slug>` dans l'adresse) **ouvre juste en dessous un panneau** : un seul cadre « **Effets** » qui contient le texte des effets secondaires (`sort.effets`), puis, à la ligne, la remarque du classeur (`sort.remarque`,
