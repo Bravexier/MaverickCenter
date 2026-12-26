@@ -219,10 +219,11 @@ test('carte des magies : une relation par paire liée dans la base, au survol se
   }
 });
 
-// La légende de la carte tient sur une ligne (demande du propriétaire) ; plus de bascule relations / détails.
-test('carte des magies : légende sur une ligne, sans bascule', options, () => {
+// La légende de la carte tient sur une ligne (demande du propriétaire), sur deux là où la place manque (R492 : test/navigateur/magies.test.mjs) ; plus de bascule
+// relations / détails.
+test('carte des magies : légende sur une ligne, ou deux si la place manque, sans bascule', options, () => {
   assert.ok(!indexMagies.includes('magies-mode'), 'plus de bascule');
-  assert.match(indexMagies, /\.magies-legende \{[^}]*flex-wrap: nowrap;[^}]*white-space: nowrap;/);
+  assert.match(indexMagies, /\.magies-legende \{[^}]*flex-wrap: wrap;/);
   assert.equal([...indexMagies.matchAll(/class="magies-legende__item"/g)].length, 3);
 });
 
