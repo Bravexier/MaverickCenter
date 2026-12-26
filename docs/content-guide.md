@@ -828,6 +828,10 @@ ne sert qu'à la recherche et aux `[[liens]]`, et suit les tables à chaque modi
   ligne le bonus aux dégâts et met le reste (« +1 cran de solidité ») sur une ligne à part (`lib/armes-rendu.mjs#decouperEffetDAmelioration` ; en
   mode modification, tout le texte dans son champ). Le texte des effets ne change pas ; une ligne à part vide n'apparaît pas ; on choisit un matériau
   ou une amélioration aussi par sa ligne à part. Le matériau et l'amélioration choisis restent marqués sans arme choisie.
+  Le tableau des améliorations montre **toutes ses colonnes à toute largeur** (décision R488, 2026-12-26 : « Oui, corrige-le »), selon la largeur de son
+  cadre (`@container`), pas celle du panneau, dont il n'a que la moitié à côté des matériaux : quatre colonnes, aux cases serrées et aux coûts sur plusieurs
+  lignes sous 27rem ; sous 19rem (un écran de 1280 à 1550 px environ, ou de 2000 px, à côté des matériaux), l'effet entier du niveau passe sur sa ligne,
+  sous les deux coûts. Une arme au nom long n'élargit plus les tableaux hors du panneau. En mode modification, il défile de côté comme avant.
   Choisir un matériau (le fer par défaut) et une amélioration ajuste la fiche (`lib/arme-forge.mjs`, décision R49) : dégâts = dé de l'arme + bonus de
   l'arme, du matériau et du niveau d'amélioration ; durabilité = celle de l'arme + crans du matériau et de l'amélioration, au moins 1 (R51) ; coût = arme + niveaux +1 à +N
   + un matériau pour forger et ceux des niveaux, payés en RO ou fournis ; l'effet du matériau en vert. État dans l'adresse (`?arme=…&materiau=…&amelioration=N`,

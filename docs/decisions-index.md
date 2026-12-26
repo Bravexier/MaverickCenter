@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 483 décisions, de R1 à R487, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 484 décisions, de R1 à R488, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -489,3 +489,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R485 | Page Armes : une entrée « Armes élémentaires » après «… |
 | R486 | La Masse d'améthyste n'avait aucune compétence (2026-1… |
 | R487 | Page Armes : les tableaux des familles montrent toutes… |
+| R488 | Page Armes : le tableau Améliorations montre toutes se… |
