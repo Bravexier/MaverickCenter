@@ -307,7 +307,7 @@ test('R490 : du téléphone au grand écran, le tableau Matériaux montre toutes
   assert.deepEqual(erreurs, []);
 });
 
-test('R490 : serré, le tableau Matériaux garde le double filet du matériau choisi hors du texte, et n’y coupe pas « particulier » en deux', async (t) => {
+test('R490 : à toute largeur, le double filet du matériau choisi s’arrête avant son nom et ses effets, et « particulier » n’est pas coupé en deux', async (t) => {
   const { page, erreurs } = await ouvrirLePanneau(t);
   await choisirLArme(page, (await deuxArmes(page))[0]);
   // des noms, des prix et des effets posés ici : ce que le site de dev y change ne compte pas
@@ -317,8 +317,8 @@ test('R490 : serré, le tableau Matériaux garde le double filet du matériau ch
     if (prix) prix.firstChild.data = '400 ';
     ligne.querySelector('.materiau-effet').innerHTML = '<span class="materiau-effet__rien">Rien de particulier</span>';
   }));
-  // des cases serrées, puis un texte plus petit, agrandi par le lecteur sur un téléphone
-  for (const [largeur, texte] of [[1280, 100], [360, 150]]) {
+  // des cases serrées, puis un texte plus petit, agrandi par le lecteur sur un téléphone ; ailleurs, sous les armes ou à côté d'elles, des cases ordinaires
+  for (const [largeur, texte] of [[1280, 100], [360, 150], [390, 100], [1024, 100], [1536, 100], [1920, 100], [2560, 100]]) {
     await page.setViewportSize({ width: largeur, height: 900 });
     await page.evaluate((taille) => { document.documentElement.style.fontSize = `${taille}%`; }, texte);
     for (const rang of [-1, 0]) {
@@ -337,9 +337,25 @@ test('R490 : serré, le tableau Matériaux garde le double filet du matériau ch
         };
       }, rang);
       const cas = `à ${largeur} px, texte à ${texte} %`;
-      for (const [cote, filet, marge] of bords) assert.ok(filet > 0 && filet < marge, `${cas}, ${cote} : un filet de ${filet} px pour une marge de ${marge} px`);
+      for (const [cote, filet, marge] of bords) assert.ok(filet > 0 && marge - filet >= 1, `${cas}, ${cote} : un filet de ${filet} px pour une marge de ${marge} px`);
       assert.equal(morceaux, 1, `${cas} : « particulier » en ${morceaux} morceaux`);
     }
   }
+  assert.deepEqual(erreurs, []);
+});
+
+test('Améliorations et Matériaux : la note d’une arme élémentaire est aussi loin du titre que celle d’une autre arme', async (t) => {
+  const { page, erreurs } = await ouvrirLePanneau(t);
+  const ecarts = [];
+  for (const arme of await deuxArmes(page)) {
+    await choisirLArme(page, arme);
+    ecarts.push(await page.locator(`${AMELIORATIONS}, ${MATERIAUX}`).evaluateAll((tableaux) => tableaux.map((tableau) => {
+      const note = [...tableau.querySelectorAll('.tableau__note')].find((e) => e.getClientRects().length);
+      return Math.round(note.getBoundingClientRect().top - tableau.querySelector('.tableau__titre').getBoundingClientRect().bottom);
+    })));
+  }
+  const [ordinaire, elementaire] = ecarts;
+  assert.ok(ordinaire.length === 2 && ordinaire.every((ecart) => ecart > 0), `une arme ordinaire : ${ordinaire} px`);
+  assert.deepEqual(elementaire, ordinaire);
   assert.deepEqual(erreurs, []);
 });
