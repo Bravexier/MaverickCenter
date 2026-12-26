@@ -114,7 +114,7 @@ export function htmlDesEffets(effet) {
 
 /** Une valeur en plusieurs morceaux (« D6/D8/D10+13 », « Minotaure/Nain ») passe à la ligne après un « / » quand sa colonne est étroite (R487), jamais dans une
  * balise du glossaire (« {{…|Espace/Temps}} », que le site ne reconnaîtrait plus). `html` : déjà échappé. */
-const enMorceaux = (html) => html.replace(/\{\{.*?\}\}|\//g, (m) => (m === '/' ? '/<wbr>' : m));
+export const enMorceaux = (html) => html.replace(/\{\{.*?\}\}|\//g, (m) => (m === '/' ? '/<wbr>' : m));
 
 /** Rendus nommés (attribut `data-ed-rendu`), fusionnés dans lib/edition-rendu.mjs#RENDUS : (valeur de la colonne, ligne, contexte) → HTML. */
 export const RENDUS_DES_ARMES = {

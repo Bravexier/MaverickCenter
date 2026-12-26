@@ -124,7 +124,7 @@ test('le script de la page n’importe que lib/accessoires-generateur.mjs et lib
 const decoder = (t) => t.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
 test('compétences : une ligne par compétence (« Compétence Force »), le bonus d’acquis au curseur, au dé ou saisi, qui donne le niveau, la couleur et le prix', options, () => {
-  const debut = main.indexOf('<table class="table-donnees table-donnees--serree acc-table acc-table--competences">');
+  const debut = main.indexOf('<table class="table-donnees table-donnees--serree acc-table acc-table--competences table-donnees--rangs">');
   const table = main.slice(debut, main.indexOf('</table>', debut));
   // une ligne : ses attributs (les valeurs ne contiennent pas de « " », échappé) et son contenu
   const lignes = table.split('<tr class="acc-ligne acc-effet acc-competence').slice(1).map((t) => {

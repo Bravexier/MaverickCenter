@@ -8,7 +8,7 @@ import { conversionsDe, milliers, pourquoiPasSupprimable, prixEnRf } from './com
 import { htmlAvecMonnaies, htmlDePiece, MONNAIES_DU_JEU } from './monnaies.mjs';
 import { CATEGORIES_D_INGREDIENTS } from './corps-composants.mjs';
 import { attributEd } from './edition-modele.mjs';
-import { RENDUS_DES_ARMES } from './armes-rendu.mjs';
+import { enMorceaux, RENDUS_DES_ARMES } from './armes-rendu.mjs';
 import { classeDeMagie, classeDeMateriau } from './palette-css.mjs';
 
 const ENTITES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -94,22 +94,25 @@ export function htmlDeLigneDeMateriau(r) {
   const pastille = `<span class="comp-teinte ${classeDeMateriau(r.id)}" aria-hidden="true"></span>`;
   const usages = (r.usages ?? []).map((u) => `<span class="comp-usage">${e(u)}</span>`).join(' ') || VIDE;
   const arme = r.arme
-    ? `<td class="comp-effet" data-ed="${ed('materiau_arme', { ressource_id: r.id }, 'effet_brut')}" data-ed-rendu="materiau-effet">${RENDUS_DES_ARMES['materiau-effet'](r.arme.effet_brut)}</td>`
-    : `<td class="comp-effet">${VIDE}</td>`;
-  const fabrication = `<td class="comp-fabrication">${r.fabrication ? e(r.fabrication) : VIDE}</td>`;
+    ? `<td class="comp-effet" data-label="Effets sur une arme" data-ed="${ed('materiau_arme', { ressource_id: r.id }, 'effet_brut')}" data-ed-rendu="materiau-effet">${RENDUS_DES_ARMES['materiau-effet'](r.arme.effet_brut)}</td>`
+    : `<td class="comp-effet" data-label="Effets sur une arme">${VIDE}</td>`;
+  const fabrication = `<td class="comp-fabrication" data-label="Fabrication">${r.fabrication ? e(r.fabrication) : VIDE}</td>`;
   return `<tr class="composant" id="${ancreDeComposant(r.id)}"${attributsDeLigne('materiau', { ressource_id: r.id }, r.citations, [r.nom, r.type, r.description, r.fabrication])}>`
     + `${nom(r, pastille)}<td class="comp-type" data-ed="${ed('materiau', { ressource_id: r.id }, 'type')}">${e(r.type ?? 'Autres')}</td>`
-    + `${prix(r)}${description(r)}${fabrication}${arme}<td class="comp-usages">${usages}</td></tr>`;
+    + `${prix(r)}${description(r)}${fabrication}${arme}<td class="comp-usages" data-label="Utilisé pour">${usages}</td></tr>`;
 }
 
-/** Les prix d'une gemme, par qualité : la gemme entière (bâton magique) puis le quart (accessoires). */
-const PRIX_D_UNE_GEMME = ['prix_commune_brut', 'prix_raffinee_brut', 'prix_parfaite_brut', 'quart_commune_brut', 'quart_raffinee_brut', 'quart_parfaite_brut'];
+/** Les prix d'une gemme, par qualité : la gemme entière (bâton magique) puis le quart (accessoires), et le titre de leur colonne. */
+export const PRIX_D_UNE_GEMME = {
+  prix_commune_brut: 'Gemme commune', prix_raffinee_brut: 'Gemme raffinée', prix_parfaite_brut: 'Gemme parfaite',
+  quart_commune_brut: 'Quart commune', quart_raffinee_brut: 'Quart raffinée', quart_parfaite_brut: 'Quart parfaite',
+};
 
 /** Une gemme : Magie | Nom | Description | gemme commune, raffinée, parfaite | quart commune, raffinée, parfaite. */
 export const htmlDeLigneDeGemme = (g) =>
   `<tr class="${classeDeLigneDeMagie(g.magie)}" id="${ancreDeComposant(g.id)}"${attributsDeLigne('gemme', { ressource_id: g.id }, g.citations, [g.nom, g.magie?.nom, g.description])}>`
   + `<td class="comp-magie-case">${htmlDeMagie(g.magie)}</td>${nom(g)}${description(g)}`
-  + PRIX_D_UNE_GEMME.map((c, i) => `<td class="comp-prix-case${i === 3 ? ' comp-quart' : ''}" data-ed="${ed('gemme', { ressource_id: g.id }, c)}" data-ed-rendu="composant-prix">${rendu('composant-prix', g[c])}</td>`).join('')
+  + Object.entries(PRIX_D_UNE_GEMME).map(([c, titre], i) => `<td class="comp-prix-case${i === 3 ? ' comp-quart' : ''}" data-label="${titre}" data-ed="${ed('gemme', { ressource_id: g.id }, c)}" data-ed-rendu="composant-prix">${rendu('composant-prix', g[c])}</td>`).join('')
   + '</tr>';
 
 /** Un bois de bâton magique : Magie | Nom | Description | Prix. */
@@ -123,7 +126,7 @@ export function htmlDeLigneDIngredient(i, { fruit = false } = {}) {
   return `<tr class="composant" id="${ancreDeComposant(i.id)}"${attributsDeLigne('ingredient', cle, i.citations, [i.nom, i.type_brut, i.affinite_brut])}>`
     + nom(i)
     + (fruit ? `<td class="comp-categorie" data-ed-lecture="${ed('ingredient_alchimie', cle, 'type_brut')}" data-ed-rendu="ingredient-categorie">${rendu('ingredient-categorie', i.type_brut, i)}</td>` : '')
-    + `<td data-ed="${ed('ingredient_alchimie', cle, 'type_brut')}">${e(i.type_brut)}</td>`
+    + `<td data-ed="${ed('ingredient_alchimie', cle, 'type_brut')}">${enMorceaux(e(i.type_brut))}</td>`
     + `<td data-ed="${ed('ingredient_alchimie', cle, 'affinite_brut')}">${e(i.affinite_brut)}</td></tr>`;
 }
 

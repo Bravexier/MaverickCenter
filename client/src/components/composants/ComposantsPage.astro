@@ -7,7 +7,7 @@ import { idDuTableauDIngredients, idDuTableauDObjets } from '../../lib/composant
 import { attributEd } from '../../lib/edition-modele.mjs';
 import { url } from '../../lib/wiki';
 import {
-  htmlDeLigneDeBois, htmlDeLigneDeGemme, htmlDeLigneDeMateriau, htmlDeLigneDeMonnaie, htmlDeLigneDIngredient, htmlDeLigneDObjet,
+  htmlDeLigneDeBois, htmlDeLigneDeGemme, htmlDeLigneDeMateriau, htmlDeLigneDeMonnaie, htmlDeLigneDIngredient, htmlDeLigneDObjet, PRIX_D_UNE_GEMME,
 } from '../../lib/composants-rendu.mjs';
 import { cssDesFamilles } from '../../lib/palette-css.mjs';
 
@@ -40,7 +40,6 @@ interface Contenu {
   lignes: string[];
   ajout: { entite: string; valeurs?: Record<string, string>; montrer?: string[]; libelle: string } | null;
 }
-const QUALITES = ['Commune', 'Raffinée', 'Parfaite'];
 /** Le contenu de chaque tableau, par l'id de son onglet (lib/composants-db.mjs#TABLEAUX_DES_COMPOSANTS). */
 const contenus: Record<string, Contenu> = {
   monnaie: {
@@ -52,7 +51,7 @@ const contenus: Record<string, Contenu> = {
     ajout: { entite: 'materiau', libelle: 'un matériau' },
   },
   gemmes: {
-    entetes: ['Magie', 'Gemme', 'Description', ...QUALITES.map((q) => `Gemme ${q.toLowerCase()}`), ...QUALITES.map((q) => `Quart ${q.toLowerCase()}`)],
+    entetes: ['Magie', 'Gemme', 'Description', ...Object.values(PRIX_D_UNE_GEMME)],
     lignes: composants.gemmes.map(htmlDeLigneDeGemme), ajout: { entite: 'gemme', libelle: 'une gemme' },
   },
   bois: {
@@ -125,7 +124,7 @@ const couleurs = cssDesFamilles(['materiau']);
         niveau={2}
         bloc="comp-tableau"
         class={`composants-panneau${i === 0 ? ' is-active' : ''}`}
-        classeTable="comp-table"
+        classeTable="comp-table table-donnees--rangs"
         attributsNom={{ 'data-ed': ed(t.id, 'titre') }}
         attributsNote={{ 'data-ed': ed(t.id, 'note'), 'data-ed-cadre': '' }}
         attributsTable={{ 'data-ajout': t.ajout ? JSON.stringify(t.ajout) : undefined }}

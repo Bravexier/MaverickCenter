@@ -209,6 +209,8 @@ const adressesRenommees = jsonDesAdressesRenommees();
     </footer>
     {edition && !portable && <Edition page={edition} />}
     <Infobulles />
+    {/* un tableau large, au contenu plus long que prévu, montre quand même toutes ses colonnes (décision R494 ; styles/global/tableaux.css) */}
+    <script is:inline src={url('js/tableaux-rangs.js')}></script>
     {
       /* Balise des pages (demande du propriétaire du 2026-10-15 : métriques « dans un but de suivi, maintenance et évolutions » ; serveur/metriques.mjs,
          page Debug) : une fois la page chargée, ses temps vus par le navigateur — premier octet (TTFB), DOMContentLoaded, chargement complet, LCP

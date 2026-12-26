@@ -514,7 +514,7 @@ test('les feuilles lisent les propriétés que posent les classes : bâtons (cei
   const ceinture = lire('src/styles/ceinture/ceinture.css');
   assert.equal(regleDe(ceinture, '.batons-table tr.baton'),
     ` --baton-fond: var(${fond}); --baton-texte: var(${texte}); ${ligneFond}: var(--baton-fond); ${ligneTexte}: var(--baton-texte); --mag: var(--baton-fond); `);
-  assert.match(lire('src/components/ceinture/BatonsMagiques.astro'), /classeTable="batons-table"/, 'le tableau des bâtons porte la classe que lit la règle');
+  assert.match(lire('src/components/ceinture/BatonsMagiques.astro'), /classeTable="batons-table[ "]/, 'le tableau des bâtons porte la classe que lit la règle');
   // la pastille de la gemme : la classe de la magie, dans les accessoires comme dans les bâtons (plus de `--g` en style)
   const equipement = lire('src/styles/equipement/equipement.css');
   const pastille = regleDe(equipement, '.acc-gemme');

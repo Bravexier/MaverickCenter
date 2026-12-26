@@ -146,7 +146,7 @@ const DE_SVG =
                 {consignes[p.id]?.map((c) => <p class="tableau__note acc-famille__note">{c}</p>)}
                 <div class="tableau__defile">
                   {competence ? (
-                    <table class="table-donnees table-donnees--serree acc-table acc-table--competences">
+                    <table class="table-donnees table-donnees--serree acc-table acc-table--competences table-donnees--rangs">
                       <thead>
                         <tr>
                           <th scope="col" class="acc-de-case"><button type="button" class="acc-de js-seul" data-de={facesDeLaPropriete(p)} data-de-bonus={facesDuBonus} aria-label={`Lancer ${de} : compétence`} title={`Lancer ${de}`}><Fragment set:html={DE_SVG} /><span class="acc-de__resultat" data-de-resultat></span></button><span class="acc-de-case__texte">Jet</span></th>
@@ -188,7 +188,7 @@ const DE_SVG =
                       </tbody>
                     </table>
                   ) : (
-                    <table class="table-donnees table-donnees--serree acc-table">
+                    <table class="table-donnees table-donnees--serree acc-table table-donnees--rangs">
                       <thead>
                         <tr>
                           <th scope="col" class="acc-de-case"><button type="button" class="acc-de js-seul" data-de={facesDeLaPropriete(p)} aria-label={`Lancer ${de} : ${p.nom.toLowerCase()}`} title={`Lancer ${de}`}><Fragment set:html={DE_SVG} /><span class="acc-de__resultat" data-de-resultat></span></button><span class="acc-de-case__texte">Jet</span></th>
