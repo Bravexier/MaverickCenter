@@ -63,9 +63,10 @@ import type { PanneauRendu } from '../equipement/PanneauDeRegles.astro';
 // rendus pour une famille fictive (lib/armes-rendu.mjs#MODELE_DE_FAMILLE), que l'extension remplit (le même HTML que celui de la page :
 // test/armes-html.test.mjs) ; la nouvelle famille s'insère à la fin des familles de sa catégorie et s'affiche.
 // CSS : styles/armes/armes.css (?raw, inséré ici seulement).
-// Armes élémentaires (décision R167 ; design du propriétaire : « Met juste directement l'arme élémentaire dans chaque tableau. » ; « en sélectionnant
-// l'arme élémentaire en question ça affichera ou non la bonne colone du tableau "amélioration" et grisera le "matériau" ») : les 14 de chaque famille à la
-// suite de ses armes (TableauArmes.astro), aucune pour une famille créée sur le site de dev (R167) ; en choisir une montre la colonne « Coût
+// Armes élémentaires (décision R401, qui remplace R167 pour les armes ; design du propriétaire, R167 : « Met juste directement l'arme élémentaire dans
+// chaque tableau. » ; « en sélectionnant l'arme élémentaire en question ça affichera ou non la bonne colone du tableau "amélioration" et grisera le
+// "matériau" ») : 3 par magie, chacune repliée sous son arme de base, dont un bouton la montre (TableauArmes.astro) ; toutes aussi, triées par magie,
+// dans le dernier tableau (décision R485, TableauElementaires.astro) ; en choisir une montre la colonne « Coût
 // élémentaire » des améliorations (les gemmes de sa magie) au lieu du coût matériel et grise les matériaux (src/scripts/armes.mjs : classe
 // `armes--elementaire` posée sur `.armes`) ; sans JavaScript et en mode modification, les deux colonnes de coût se voient. En mode modification, elles
 // restent en lecture (leur source est l'onglet « Pièces élémentaires » du classeur) : ni champ ni Supprimer ; une arme créée s'ajoute à la fin du tableau.
