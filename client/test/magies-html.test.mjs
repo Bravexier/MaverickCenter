@@ -484,7 +484,7 @@ test('pages de magie : « Sorts communs » puis les deux spécialisations, chacu
     assert.deepEqual([...commun.matchAll(/<section class="npm" id="npm-([^"]+)"/g)].map((m) => m[1]), communs.map((g) => String(g.niveau)), `${slug} : NPM du tableau commun`);
     assert.deepEqual(lignesDe(commun), communs.flatMap((g) => g.sorts.map((s) => s.slug)), `${slug} : sorts communs`);
     // puis chaque spécialisation, dans l'ordre 1, 2, côte à côte (R245 (2)) : dans un seul conteneur de deux colonnes, après le tableau commun
-    const iColonnes = sorts.indexOf('<div class="specialisations">');
+    const iColonnes = sorts.indexOf('<div class="specialisations"');
     assert.ok(iColonnes > iCommuns + commun.length - 1, `${slug} : les deux colonnes après le tableau commun`);
     const colonnes = contenu(sorts, iColonnes, 'div');
     assert.deepEqual([...colonnes.matchAll(/<section class="specialisation" id="specialisation-([^"]+)"/g)].map((m) => m[1]), specialisations.map((x) => ancreDeSpecialisation(x.specialisation.id)), `${slug} : une colonne par spécialisation, dans l'ordre`);
@@ -545,7 +545,7 @@ test('pages de magie : « Sorts communs » puis les deux spécialisations, chacu
   // le gabarit pose la classe sur les seules pages qui ont des spécialisations (le Potentiel Illimité : ses onglets en ont)
   for (const { slug, html } of pages) {
     const large = html.includes('<div class="magie-cadre magie-cadre--large">');
-    assert.equal(large, html.includes('<div class="specialisations">'), `${slug} : page large si et seulement si elle a des spécialisations`);
+    assert.equal(large, html.includes('<div class="specialisations"'), `${slug} : page large si et seulement si elle a des spécialisations`);
     if (slug === 'potentiel-illimite') assert.ok(large, 'le Potentiel Illimité est large (R249)');
   }
   // R321 (6) : plus de panneau latéral à côté de la page (les magies et les sections sont des sous-entrées du menu du site) : le cadre ne porte plus de grille à deux colonnes,
@@ -678,7 +678,7 @@ test('Potentiel Illimité : chaque onglet reprend, du NPM 1 à son plafond (R188
   for (const panneau of panneauxDuPotentiel()) {
     const cle = panneau.id.slice('sorts-'.length);
     const sections = [...panneau.html.matchAll(/<section class="specialisation" id="specialisation-[^"]+"/g)];
-    const iColonnes = panneau.html.indexOf('<div class="specialisations">');
+    const iColonnes = panneau.html.indexOf('<div class="specialisations"');
     assert.equal(iColonnes >= 0, sections.length > 0, `${cle} : un conteneur de colonnes si et seulement s'il y a des spécialisations`);
     if (sections.length === 0) continue;
     const colonnes = contenu(panneau.html, iColonnes, 'div');

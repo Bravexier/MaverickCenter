@@ -1,5 +1,6 @@
 ---
 import { sortAncre, type Magies, type SortDb } from '../../lib/magies';
+import { COLONNES } from '../../lib/sorts-tableau.mjs';
 import Info from './Info.astro';
 import LigneDeSort from './LigneDeSort.astro';
 
@@ -21,7 +22,6 @@ interface Props {
 }
 const { niveau, sorts, magies, prefixe = '', prefixeNpm = prefixe, titre: Titre = 'h3' } = Astro.props;
 
-const COLONNES = ['Nom', 'Type', 'Coût', 'Portée', 'Zone', 'D/S'];
 const id = `npm-${prefixeNpm}${niveau}`;
 const regles = magies.regles.filter((r) => r.niveau_sort === niveau);
 const texteDeRegle = (r: { titre: string; texte: string }) => (r.texte.startsWith(`${r.titre} : `) ? r.texte.slice(r.titre.length + 3) : r.texte);

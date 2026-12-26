@@ -21,7 +21,7 @@
 .specialisation__remarque .magie-prose > :last-child { margin-bottom: 0; }
 .sorts-communs > .npm:first-of-type, .specialisation > .npm:first-of-type { margin-top: 1rem; }
 /* Les deux spécialisations côte à côte (R245 (2), l'onglet du classeur : une colonne chacune, sa description puis ses tableaux du NPM 3 à 5) ; l'une sous
-   l'autre sous 72rem. `minmax(0, 1fr)` : une colonne peut rétrécir sous la largeur de son tableau, qui défile dans son cadre (.tableau--defile), jamais la page. */
+   l'autre sous 72rem. `minmax(0, 1fr)` : une colonne peut rétrécir sous la largeur de son tableau, qui change alors de forme (R496, plus bas) ; en mode modification, il défile dans son cadre (.tableau--defile), jamais la page. */
 .specialisations { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem 1.6rem; margin: 2rem 0 0; }
 .specialisations > .specialisation { margin: 0; min-width: 0; }
 @media (min-width: 72rem) {
@@ -33,7 +33,7 @@
 @media screen and (min-width: 72rem) {
   main:has(> .magie-cadre--large) { max-width: var(--max-magie-large, 120rem); }
 }
-/* Deux colonnes : tableaux resserrés (marges des cellules, largeurs minimales du nom et des dégâts levées : ils passent à la ligne), aucune colonne retirée ; le défilement du cadre reste le dernier recours */
+/* Deux colonnes : tableaux resserrés (marges des cellules, largeurs minimales du nom et des dégâts levées : ils passent à la ligne), aucune colonne retirée */
 @media screen and (min-width: 72rem) {
   .specialisations .table-donnees > thead th { padding-inline: 0.35rem; }
   .specialisations .table-donnees > tbody > tr > * { padding-inline: 0.35rem; }
@@ -46,7 +46,7 @@
   .specialisations .sorts .sort__cout-secondaire { max-width: none; }
 }
 /* Mêmes colonnes d'un tableau NPM à l'autre (écran, hors cartes du téléphone) : largeurs fixes données par le <colgroup> de TableauNpm.astro ; un mot ne se coupe
-   plus en plein milieu (D/S : « dégâts » entier, largeur plancher), le tableau défile dans son cadre plutôt que de s'écraser */
+   plus en plein milieu (D/S : « dégâts » entier, largeur plancher) ; en mode modification, le tableau défile dans son cadre plutôt que de s'écraser */
 @media screen and (min-width: 44.01rem) {
   .sorts.table-donnees { table-layout: fixed; min-width: 38rem; }
   .sorts .sort__dsb, .sorts .sort__nom { overflow-wrap: normal; word-break: normal; hyphens: manual; }
@@ -57,6 +57,62 @@
   .sorts__col--4 { width: 12%; }
   .sorts__col--5 { width: 12%; }
   .sorts__col--6 { width: 22%; }
+}
+/* Un groupe de tableaux plus large que son cadre montre quand même toutes ses colonnes (décision R496), hors du téléphone (ses cartes) et du mode modification (il
+   défile, comme avant). lib/sorts-tableau.mjs#placeDesSorts écrit la largeur que demande le plus large d'entre eux, soit 40em de leur cadre (la taille de police d'un
+   conteneur ne sert qu'à cela). Au-dessus de `--place`, les six colonnes : celle que son plus long mot fait déborder s'élargit, les autres gardent leur largeur. En
+   dessous, tout le groupe passe le Type sous le Nom, et sous `--place-rangs` un sort prend trois rangs. Une seule grille par tableau (subgrid) : ses colonnes suivent
+   leur plus long mot, sans rien couvrir. */
+@media screen and (min-width: 44.01rem) {
+  body:not(.ed-mode) .npm { container: npm / inline-size; font-size: calc(var(--place-rangs, 28rem) / 40); }
+  body:not(.ed-mode) .sorts-wrap { container: sorts / inline-size; font-size: calc(var(--place, 41rem) / 40); }
+  body:not(.ed-mode) .sorts.table-donnees { table-layout: auto; min-width: 0; }
+  body:not(.ed-mode) .sorts .sort__nom { min-width: 0; }
+  /* les détails d'un sort suivent la largeur du tableau, sans la commander */
+  body:not(.ed-mode) .sorts .sort-detail { contain: inline-size; }
+}
+@media screen and (min-width: 72rem) {
+  body:not(.ed-mode) .specialisations .sorts-wrap { --place: var(--place-cote); --marge: 0.35rem; --secondaire: 100%; }
+}
+/* la marge de droite d'une case passe à ce qu'elle contient : la largeur minimale d'une colonne ne la compte pas, et un mot qui tenait jusqu'au bord ne l'élargit pas */
+@container sorts (width >= 40em) {
+  .sorts-wrap > .sorts > * > tr:not(.sort__detail) > * { padding-right: 0; }
+  .sorts-wrap > .sorts > tbody > .sort__main > * > * { box-sizing: border-box; max-width: calc(100% - var(--marge, 0.75rem)); }
+  .sorts-wrap > .sorts > tbody > .sort__main > .sort__cout > .sort__cout-secondaire { max-width: min(var(--secondaire, 11rem), 100% - var(--marge, 0.75rem)); }
+  .sorts .sort__types { margin-right: -0.25rem; } /* l'espace après une pastille, de même */
+}
+@container sorts (width < 40em) {
+  .sorts > colgroup { display: none; }
+  .sorts.table-donnees { display: grid; grid-template-columns: minmax(min-content, 1.25fr) minmax(min-content, 0.55fr) minmax(min-content, 0.6fr) minmax(min-content, 0.7fr) minmax(min-content, 1fr); }
+  .sorts > :is(thead, tbody), .sorts > * > tr:not([hidden]) { display: grid; grid-template-columns: subgrid; }
+  .sorts > *, .sorts > * > tr, .sorts .sort__detail > td { grid-column: 1 / -1; }
+  .sorts > * > tr:not(.sort__detail) { grid-template-rows: auto 1fr; }
+  .sorts-wrap > .sorts > * > tr:not(.sort__detail) > :nth-child(n) { grid-row: 1 / 3; padding: 0.45rem 0.25rem; border: 0; background: none; }
+  .sorts-wrap > .sorts > * > tr:not(.sort__detail) > :nth-child(1) { grid-area: 1 / 1; padding-bottom: 0.1rem; }
+  .sorts-wrap > .sorts > * > tr:not(.sort__detail) > :nth-child(2) { grid-area: 2 / 1; padding: 0 0 0.45rem var(--retrait, 1.05rem); }
+  .sorts > thead { --retrait: 0.25rem; background: var(--fond-creux); border-bottom: 1px solid var(--filet-fort); }
+  .sorts > thead > tr > th { align-self: end; }
+  .sorts > tbody + tbody { border-top: 1px solid var(--border); }
+  .sorts :is(.genre, .marque, .nm) { padding-inline: 0.35rem; }
+  .sorts .sort__zone .nm { white-space: normal; }
+  .sorts .sort__choisir, .sorts .sort__reperes { padding-left: 0.8rem; }
+  .sorts .sort__detail > td { display: block; }
+  @container npm (width < 40em) {
+    .sorts.table-donnees { grid-template-columns: minmax(min-content, 1fr) minmax(min-content, 1fr) minmax(min-content, 1.4fr); }
+    .sorts > * > tr:not(.sort__detail) { grid-template-areas: 'nom nom dsb' 'type type dsb' 'cout portee zone'; grid-template-rows: auto 1fr auto; }
+    .sorts-wrap > .sorts > * > tr:not(.sort__detail) > :nth-child(n) { padding-block: 0.1rem 0.45rem; }
+    .sorts-wrap > .sorts > * > tr:not(.sort__detail) > :nth-child(1) { grid-area: nom; padding-block: 0.45rem 0.1rem; }
+    .sorts-wrap > .sorts > * > tr:not(.sort__detail) > :nth-child(2) { grid-area: type; padding-block: 0 0.15rem; }
+    .sorts-wrap > .sorts > * > tr:not(.sort__detail) > :nth-child(3) { grid-area: cout; padding-left: var(--retrait, 1.05rem); }
+    .sorts-wrap > .sorts > * > tr:not(.sort__detail) > :nth-child(4) { grid-area: portee; }
+    .sorts-wrap > .sorts > * > tr:not(.sort__detail) > :nth-child(5) { grid-area: zone; }
+    .sorts-wrap > .sorts > * > tr:not(.sort__detail) > :nth-child(6) { grid-area: dsb; padding-block: 0.45rem 0.15rem; }
+  }
+  @container npm (width < 26em) { /* un texte très agrandi : en dernier recours, un mot se coupe */
+    .sorts.table-donnees { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); }
+    .sorts :is(.sort__main, .sort__choisir, .sort__nom, .sort__dsb) { overflow-wrap: anywhere; }
+    .sorts .nm { white-space: normal; }
+  }
 }
 /* Les en-têtes et les cases courtes passent à la ligne quand la place manque (le cadre aux coins coupés, tracé par pseudo-éléments, ne couvre que la largeur visible : rien ne doit défiler d'abord ; la colonne de la maquette, 924 px, laisse moins de place qu'avant) */
 .sorts.table-donnees > thead th { white-space: normal; }
