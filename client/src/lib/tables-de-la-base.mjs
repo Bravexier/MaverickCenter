@@ -73,7 +73,7 @@ export const TABLES_DE_REGLES = Object.freeze([
   'mode_hyper_effet', 'mode_hyper_lecture', 'dieu', 'evenement', 'evenement_extrait', 'categorie_chronologie', 'evenement_categorie', 'categorie_classe', 'classe',
   'specialite', 'capacite', 'objet_depart', 'classe_objet_depart', 'classe_maitrise_armure', 'classe_maitrise_arme', 'maitrise_arme_part',
   'maitrise_arme_part_liste', 'capacite_nm_gagne', 'classe_annexe_entree', 'capacite_variable', 'capacite_npm_plafond',
-  'capacite_condition_emplacements', 'race', 'race_restriction_carac', 'ethnie', 'ethnie_resistance', 'race_classe', 'race_magie',
+  'capacite_condition_emplacements', 'don_bonus', 'race', 'race_restriction_carac', 'ethnie', 'ethnie_resistance', 'race_classe', 'race_magie',
   'race_don', 'race_don_tableau_colonne', 'race_don_tableau_ligne', 'race_don_tableau_cellule', 'echelle_relation', 'peuple',
   'relation_peuple', 'invocation', 'invocation_capacite_commune', 'invocation_resistance', 'invocation_bloc', 'invocation_bloc_magie', 'creature',
   'creature_ressource', 'creature_caracteristique', 'creature_bonus_npm', 'creature_attaque', 'creature_attaque_type', 'creature_capacite',
