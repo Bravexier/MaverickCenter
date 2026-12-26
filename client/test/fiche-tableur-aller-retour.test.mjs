@@ -23,12 +23,13 @@ import {
   CASES_RESISTANCES, casesDesDes, casesDuDon, DONS, lettresDeColonne, LONGUEUR_MAX_D_UNE_CASE, MAITRISES, MARQUEUR_DES_NOTES, ORDINATEUR, REMPLISSAGE_DE_ATTEINT,
 } from '../src/lib/fiche-tableur-cases.mjs';
 import { cellulesDeLaFiche, CLES_DE_LA_NOTE, enChiffres, lireLigneDeNote, lireSortPrepare, MODE_HYPER_CENT_DEBLOQUE } from '../src/lib/fiche-tableur-export.mjs';
-import { feuilleDeGrille, ficheDuClasseur, REMARQUE_MAITRISES_CSV } from '../src/lib/fiche-tableur-import.mjs';
+import { feuilleDeGrille, ficheDuClasseur, gainsDesMaximums, REMARQUE_MAITRISES_CSV } from '../src/lib/fiche-tableur-import.mjs';
 import { FIL_ROUGE, ficheDuFilRouge, ficheSansLesAbsents } from '../src/lib/guide-fil-rouge.mjs';
 import { ecrireXlsx, zonesDuClasseur } from '../src/lib/tableur-ecriture.mjs';
 import { lireClasseur } from '../src/lib/tableur-lecture.mjs';
 import { poserUneArmeElementaire, reglesAvecArmesElementaires } from './aide-armes-elementaires.mjs';
 import { baseDImport, reglesDImport } from './aide-base-d-import.mjs';
+import { reglesAvecDesBonus } from './aide-bonus-des-dons.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 
 // le tableur lit et écrit les noms, et le moteur lit ses règles dans les textes : tout est épinglé sur l'état d'import de la base (le site de dev
@@ -920,6 +921,31 @@ test('bi-classe au Potentiel Illimité : relue telle quelle, point fixe', async 
 test('les personnages fil rouge du guide : relus tels quels, point fixe', async () => {
   assert.equal(FIL_ROUGE.length, 4);
   for (const p of FIL_ROUGE) await verifier(ficheDuFilRouge(p), p.id);
+});
+
+test('bonus chiffrés des dons (décision R502) : écrits dans leurs cases, jamais pris pour des gains de niveau, d’un classeur de la page ou d’un autre ; point fixe', async () => {
+  const don = 'capacites/pugiliste-lutteur';
+  const f = {
+    ...ficheDuFilRouge(FIL_ROUGE[0]), classes: [{ rang: 1, classe_id: 'classes/pugiliste', specialite_id: 'classes/pugiliste#specialite:lutteur' }], maitrise_choix: [], xp: xpDuNiveau(5),
+    gains_sante: 12, gains_chakra: 20, armes: [{ rang: 1, arme_id: baseDe('pugilat'), materiau_id: regles.materiau_arme_defaut }],
+  };
+  const cases = [O.sante, O.chakra, O.initiative, O.vitesse, O.armure.apBase, O.armes[0].portee];
+  const lues = (cellules) => cases.map((c) => String(cellules[c] ?? ''));
+  const dImport = regles;
+  const avant = lues(cellulesDeLaFiche(regles, f, { date: DATE }).cellules);
+  regles = reglesAvecDesBonus('fiche-tableur-aller-retour', [['sante', 10], ['chakra', 7], ['initiative', 2], ['vitesse_sol', 1], ['armure_ap', 3], ['portee_armes', 2]]
+    .map(([cible, valeur]) => ({ capacite_id: don, cible, valeur })));
+  try {
+    const r = await verifier(f, 'bonus des dons');
+    const apres = lues(r.cellules);
+    assert.deepEqual(apres.filter((x, i) => x === avant[i]), [], 'chaque case porte son bonus');
+    // d'un classeur qui n'écrit pas les gains (R73) : le maximum lu, moins ce que la fiche calcule, dons compris
+    const a = M.attributsDe(regles, f);
+    const deduits = gainsDesMaximums(regles, f, a.sante, a.chakra);
+    assert.deepEqual([deduits.gains_sante, deduits.gains_chakra], [f.gains_sante, f.gains_chakra]);
+  } finally {
+    regles = dImport;
+  }
 });
 
 test('classeur exporté sous l’ancien nom du site : relu comme un nouveau, le bloc généré ni pris pour des notes ni dupliqué au réexport', async () => {

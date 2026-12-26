@@ -10,7 +10,7 @@ import { test } from 'node:test';
 const milliers = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 import {
   ameliorationDeBouclierExacte, analyserAmeliorationDeProtection, CASES_D_AMELIORATION_DE_BOUCLIER, colonnesDeLArmure, colonnesDuBouclier, coutDeLaPiece,
-  defenseEcrite, defenseExacte, degatsDeLArmure, forceDuPoids, nombreEcrit, prixDeLaForme, statsDeProtection, textesDeBouclierEcrits,
+  defenseEcrite, defenseExacte, degatsDeLArmure, degatsDeLEffet, forceDuPoids, nombreEcrit, prixDeLaForme, statsDeProtection, textesDeBouclierEcrits,
   textesDeLAmeliorationDeBouclier, texteDeLaDefense, totalDesAmeliorationsDeProtection, TYPES_D_ARMURE,
 } from '../src/lib/armure-champs.mjs';
 import { totalDeLArmureElementaire } from '../src/lib/armure-forge.mjs';
@@ -104,6 +104,16 @@ test('amélioration de bouclier : coût et effet lus exactement en quatre cases,
     const t = textesDeLAmeliorationDeBouclier(cases);
     assert.deepEqual(ameliorationDeBouclierExacte(t.cout_brut, t.effet_brut), { ...cases, bonus_am: null }, JSON.stringify(t));
   }
+});
+
+test('R98 : la double résistance écrite dans un effet se lit comme « x2 » ; un autre texte ne donne rien', () => {
+  const double = (type) => degatsDeLArmure(`x2 ${type}`, null);
+  assert.equal(double('Taille').length, 1);
+  for (const effet of ['Double résistance taille, les dégâts d\'estoc passent à travers les AP', 'Double résistance à la taille.', '{{x|Double résistance}} Taille', 'Solide. Double résistance à la Taille']) {
+    assert.deepEqual(degatsDeLEffet(effet), double('Taille'), effet);
+  }
+  assert.deepEqual(degatsDeLEffet('Double résistance à l’estoc'), double('Estoc'));
+  for (const effet of [null, '', 'Aucun', '+1 Vitesse, +2 INI', 'Résistance taille', 'Double résistance au Feu', 'les dégâts d\'estoc passent à travers les AP']) assert.deepEqual(degatsDeLEffet(effet), [], String(effet));
 });
 
 test('armures : prix, AP, AM, clé du nom et résistances refaits depuis leurs cases, sur toute la base ; un type de la liste', () => {

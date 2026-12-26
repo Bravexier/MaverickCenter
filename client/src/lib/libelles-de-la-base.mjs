@@ -302,6 +302,8 @@ export const NOMS_DES_COLONNES = geler({
   capacite_variable: { capacite_id: 'Don « Variable »', magie: 'Magie visée' },
   capacite_npm_plafond: { capacite_id: 'Don de classe', npm: 'Plafond de NPM' },
   capacite_condition_emplacements: { capacite_id: 'Don de classe' },
+  // les trois dons possibles d'un bonus (un seul par ligne) ; le reste est nommé par TABLES.don_bonus
+  don_bonus: { capacite_id: 'Don de classe', entree_id: 'Entrée du tableau annexe', race_don_id: 'Don de race' },
   classe_annexe_entree: {
     type_brut: 'Type (tel qu’écrit)', limite_brute: 'Limite (telle qu’écrite)', limite_nombre: 'Nombre d’utilisations',
     limite_periode: 'Période des utilisations', effet: 'Effet',

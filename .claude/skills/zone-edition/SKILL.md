@@ -1,7 +1,7 @@
 ---
 name: zone-edition
 description: "Mode modification du site de dev : champs data-ed, TABLES et CHAMPS_DE_TEXTE de edition-modele.mjs, rendus de edition-rendu.mjs, service /api/edition/, journal (rejeu : skill zone-edition-rejeu ; lots de changements : zone-edition-lots), colonnes dérivées. Texte et Markdown : zone-edition-texte. À charger avant de lire, modifier ou relire l'édition ou ses tests."
-paths: ["client/src/scripts/edition.mjs", "client/src/scripts/edition/**", "client/src/lib/edition-modele.mjs", "client/src/lib/edition-rendu.mjs", "client/src/lib/tables-de-la-base.mjs", "client/src/lib/libelles-de-la-base.mjs", "client/src/lib/dons-edition.mjs", "client/src/components/edition/**", "client/src/styles/edition/**", "client/serveur/edition.mjs", "client/serveur/edition-*.mjs", "client/test/*edition*.test.mjs", "client/test/tables-de-la-base.test.mjs", "client/test/suppressions-d11.test.mjs"]
+paths: ["client/src/scripts/edition.mjs", "client/src/scripts/edition/**", "client/src/lib/edition-modele.mjs", "client/src/lib/edition-rendu.mjs", "client/src/lib/tables-de-la-base.mjs", "client/src/lib/libelles-de-la-base.mjs", "client/src/lib/dons-edition.mjs", "client/src/lib/don-bonus.mjs", "client/src/lib/don-bonus-edition.mjs", "client/test/don-bonus.test.mjs", "client/src/components/edition/**", "client/src/styles/edition/**", "client/serveur/edition.mjs", "client/serveur/edition-*.mjs", "client/test/*edition*.test.mjs", "client/test/tables-de-la-base.test.mjs", "client/test/suppressions-d11.test.mjs"]
 user-invocable: false
 ---
 # Mode modification (site de dev)
@@ -62,8 +62,9 @@ user-invocable: false
 - La fiche d'un don créé ne porte que le mot-clé « capacité de classe » (0056).
 - Spécialisations de magie (R236 (1), `magie_specialisation`) : nom, description et remarque se modifient (le nom met `nom_cle` à jour ; id et ordre figés) ; ni création ni suppression ; `sort.specialisation_id` non modifiable. Skill `zone-magies`.
 - Magie d'un don « Variable » (R181, R192) : `capacite_variable`, écrite par `edition.mjs#magieDuDonVariable` (création) et `#suivreLaMagieDuDon` (changement ; quitter « Variable » la retire). Formulaire : `lib/dons-edition.mjs#champDeLaMagieDuDon`, `#avecLaMagieDuDon` (champ exigé pour « Variable » seulement).
+- Bonus chiffrés d'un don (`don_bonus`, R502 ; `serveur/edition-don-bonus.mjs`, vocabulaire `lib/don-bonus.mjs`) : forme jugée sur la ligne entière (400) ; un seul don, qui ne change pas ; seul un don passif en porte (R128) ; doublon (cible, famille d'armes, condition) : 409. Page : `scripts/edition/bonus-des-dons.mjs`, commun aux classes et aux races (HTML et opérations : `lib/don-bonus-edition.mjs`) ; ordre : retraits, modifications une fois leur place libérée, ajouts, car le service juge un doublon à chaque opération. Un domaine peut rendre `resume` pour une ligne sans nom.
 - `enregistrer` et `resoudreLeConflit` relèvent les magies des dons « Variable » au début de la transaction (`magiesDesDonsVariables`) et retirent les choix des fiches avant `noterLesRetraits` (`retirerLesChoixDesDonsChanges` : skill `zone-fiches-base`) ; toute nouvelle voie d'écriture de lots fait de même.
-- Supprimer un don note au journal ses règles en données (`capacite_variable`, `capacite_npm_plafond`, `capacite_condition_emplacements` : `TABLES_DES_REGLES_DU_DON`, `retirerLesReglesDuDon`) avant la ligne du don ; la liste est comparée au schéma (`serveur-edition-regles-du-don.test.mjs`).
+- Supprimer un don note au journal ses règles en données (`capacite_variable`, `capacite_npm_plafond`, `capacite_condition_emplacements`, `don_bonus` : `TABLES_DES_REGLES_DU_DON`, `retirerLesReglesDuDon`) avant la ligne du don ; la liste est comparée au schéma (`serveur-edition-regles-du-don.test.mjs`).
 
 ## Tests
 - `suppressions-d11`, `serveur-edition-nature-des-traces` (skill `zone-edition-rejeu`). Éditeur de texte : skill `zone-edition-texte`.

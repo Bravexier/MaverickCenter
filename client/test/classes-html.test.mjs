@@ -202,6 +202,9 @@ test('inventaire : infobulle de l’objet (glossaire) et « ou » entre deux opt
   assert.match(html, /<article class="annexe-classe__carte annexe-classe__carte--magie couleur-magie-sang">/);
   assert.doesNotMatch(html, /<article class="annexe-classe__carte[^>]*style=/);
   assert.match(html, /<h3><a href="[^"]*\/magies\/magie-du-sang\/">SANG<\/a><\/h3>/);
+  // chaque entrée porte l'id de sa ligne, une fois : le mode modification y accroche ses bonus (R502)
+  const entrees = [...html.matchAll(/<li data-ed-entree-annexe="([^"]+)">/g)].map((m) => m[1]);
+  assert.ok(entrees.length >= 14 && new Set(entrees).size === entrees.length, `${entrees.length} entrées`);
 });
 
 test('fiche d’un don : « Don » dans le bandeau et lien vers le don sur la page de la classe', options, () => {

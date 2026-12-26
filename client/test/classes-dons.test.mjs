@@ -262,6 +262,9 @@ test('départ, inventaire, tableau du Mage Bleu, race d’une classe raciale : l
   assert.equal(mageBleu.annexe.length, 14);
   assert.ok(mageBleu.annexe.every((a) => a.magie), 'chaque libellé est une magie');
   for (const a of mageBleu.annexe) for (const e of a.entrees) assert.ok(e.type && e.nom, `${a.libelle} : ${e.texte}`);
+  // l'id de chaque entrée passive arrive à la page, une fois : le mode modification y accroche ses bonus (R502 ; une autre n'en porte pas, R128)
+  const idsDesEntrees = db.prepare("SELECT id FROM classe_annexe_entree WHERE classe_id = 'classes/mage-bleu' AND type = 'passif'").all().map((e) => e.id);
+  assert.deepEqual(mageBleu.annexe.flatMap((a) => a.entrees.map((e) => e.id)).filter(Boolean).sort(), idsDesEntrees.sort());
   assert.deepEqual(classe('orios').race, { id: 'races/orios', nom: 'Orios' });
   assert.equal(barde.race, null);
   assert.ok(!('aSavoirLien' in classe('mage-bleu')), 'plus de lien vers le classeur (colonne chose_a_savoir_lien retirée, migration 0144)');

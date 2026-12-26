@@ -182,6 +182,39 @@ textarea.ed-saisie--ligne { resize: none; min-height: 0; }
 /* la « Magie liée » d'un don « Variable » sous son type (edition/classes.mjs, R181) : affichée seulement quand le type saisi est « Variable » */
 .ed-magie-du-don { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; margin-top: 0.3rem; }
 .ed-magie-du-don[hidden] { display: none; }
+/* Les bonus chiffrés d'un don (src/scripts/edition/bonus-des-dons.mjs ; décision R502) : au bas du don, une ligne par bonus (ce qu'il donne, en clair, puis ses
+   champs) ; sans bonus, le seul bouton d'ajout. Une carte de don peut être très étroite (un choix de quatre dons) : les champs passent à la ligne. */
+.ed-bonus { display: grid; gap: 0.4rem; min-width: 0; margin-top: 0.6rem; font-size: var(--fs-md); line-height: 1.4; }
+.ed-bonus [hidden] { display: none; }
+.ed-bonus__titre { margin: 0; font-weight: 600; }
+.ed-bonus__aide { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.ed-bonus__liste { display: grid; gap: 0.5rem; min-width: 0; }
+.ed-bonus__ligne {
+  min-width: 0;
+  margin: 0;
+  padding: 0.45rem 0.55rem 0.5rem;
+  background: color-mix(in srgb, var(--accent-soft) 40%, var(--surface));
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  scroll-margin-block: 4rem 8rem;
+}
+/* flottante, la légende se place dans le cadre au lieu d'en couper le trait */
+.ed-bonus__clair { float: left; width: 100%; margin-bottom: 0.35rem; padding: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ed-bonus__clair--incomplet { color: var(--muted); font-weight: 400; font-style: italic; }
+.ed-bonus__champs { clear: both; display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; margin-bottom: 0.45rem; }
+.ed-bonus__champ { flex: 1 1 11rem; min-width: 0; }
+.ed-bonus__champ--nombre { flex-grow: 0; flex-basis: auto; }
+.ed-bonus .ed-saisie { min-width: 0; text-overflow: ellipsis; scroll-margin-top: 30vh; }
+.ed-bonus__phrase { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.4rem; }
+.ed-bonus .ed-bonus__phrase .ed-nombre { width: 3.6rem; }
+.ed-bonus .ed-outil { justify-self: start; font-size: var(--fs-sm); }
+.ed-bonus__ajouter { color: var(--muted); border-color: var(--border); }
+.ed-bonus__ajouter:hover { color: var(--accent); border-color: var(--accent); }
+/* au doigt : des cibles assez hautes, et un texte assez grand pour qu'un iPhone n'agrandisse pas la page à la saisie */
+@media screen and (max-width: 47.9375rem) {
+  .ed-bonus :is(.ed-saisie, .ed-outil) { min-height: 2.75rem; font-size: 1rem; }
+}
 .ed-emplacement { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.55rem; }
 .ed-emplacement > .ed-libelle { min-width: 4.2rem; }
 .ed-curseur { flex: 1 1 8rem; min-width: 6rem; margin: 0; accent-color: var(--accent); }
@@ -201,7 +234,7 @@ body:not(.ed-mode) :is(.ed-capacite, .ed-ajout-capacite) { display: none; }
   body.ed-mode .bcarte[data-ep] li.bcapacite[data-eps] { display: revert; }
 }
 @media print {
-  .ed-capacite, .ed-ajout-capacite { display: none !important; }
+  .ed-bonus, .ed-capacite, .ed-ajout-capacite { display: none !important; }
 }
 
 /* Menus latéraux (src/scripts/edition/menus.mjs, glisser.mjs ; lot de l'édition des menus) : une poignée devant chaque entrée, à saisir à la souris, au

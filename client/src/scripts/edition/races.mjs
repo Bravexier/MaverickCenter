@@ -2,7 +2,8 @@
 //   - magies innées : une case à cocher par magie (la liste de l'onglet prime quand la race en a une, sinon la matrice de la fiche : R11, R8) ;
 //   - relations : « ajouter ou modifier l'emplacement d'une race (ou d'une ethnie) dans son tableau individuel de relation avec les autres races » :
 //     chaque race ou peuple cité change de niveau par une liste, un peuple absent s'ajoute à un niveau ; les relations entre les peuples de la race,
-//     case par case. Sens R12 : la case (A, B) dit comment A voit B. Une race sans peuple peut recevoir le sien.
+//     case par case. Sens R12 : la case (A, B) dit comment A voit B. Une race sans peuple peut recevoir le sien ;
+//   - bonus chiffrés que la fiche compte, sous chaque don de la race (décision R502 ; bonus-des-dons.mjs).
 // Les deux sections sont relues dans la base vivante (POST /api/edition/race/) et redessinées ici, avec le même HTML que les gabarits, quand la page
 // a été construite avant une modification.
 import { echapperHtml } from '../../lib/edition-rendu.mjs';
@@ -14,6 +15,7 @@ import { classeDeMagie } from '../../lib/palette-css.mjs';
 import { htmlDeLaMagie } from '../../lib/valeurs-fermees-rendu.mjs';
 // limites de caractéristiques (R324) : rendu, éditeur et opérations `bornes_de_race` (module pur, propre à ce script)
 import { htmlDesBornes, htmlEditeurDesBornes, operationsDeBornes } from '../../lib/race-bornes.mjs';
+import { bonusDesDons } from './bonus-des-dons.mjs';
 
 const TABLES_SUIVIES = new Set(['race_magie', 'relation_peuple', 'peuple', 'race_restriction_carac']);
 const sectionMagies = () => document.querySelector('[data-ed-magies-innees]');
@@ -227,6 +229,13 @@ function brancherRelations(ed) {
   });
 }
 
+// --- Dons ------------------------------------------------------------------------------------------------------------------------------------------
+/** Sous chaque don de la race, ses bonus chiffrés (R502) ; l'id et le nom du don sont ceux de la ligne que montre son titre (une ethnie, sinon un nom). */
+function poserLesBonus(ed) {
+  const lignes = [...document.querySelectorAll('.race-don h3[data-ed]')].map((titre) => ({ el: titre.closest('.race-don'), don: ed.editeurs.get(titre)?.ligne })).filter(({ don }) => don);
+  bonusDesDons.poser(ed, lignes.map(({ el, don }) => ({ el, nom: don.nom || don.etiquette, colonne: 'race_don_id', id: don.id, bonus: donnees.bonus[don.id] ?? [] })));
+}
+
 export const races = {
   nom: 'races',
   actif: (doc) => Boolean(doc.querySelector('[data-ed-magies-innees], [data-ed-relations], [data-ed-bornes]')),
@@ -241,16 +250,20 @@ export const races = {
 
   async debut(ed) {
     await charger(ed);
+    if (!ed.enEdition) return; // déjà repassé en lecture
     changements = new Map();
     cochees = new Set(donnees.magiesInnees.ids);
     editeurMagies(ed);
     brancherRelations(ed);
     dessinerBornes(ed, true);
     dessinerRelations(ed, true);
+    poserLesBonus(ed);
   },
 
+  verifier: () => bonusDesDons.refus(),
+
   operations(_ed, operations) {
-    const ops = [...operations];
+    const ops = [...operations, ...bonusDesDons.operations()];
     if (cochees && donnees && [...cochees].sort().join() !== [...donnees.magiesInnees.ids].sort().join()) {
       ops.push({ op: 'magies_innees', race: raceDeLaPage(), magies: [...cochees] });
     }
@@ -280,7 +293,10 @@ export const races = {
     dessinerRelations(ed, false);
   },
 
+  conflit: (_ed, e) => bonusDesDons.conflit(e),
+
   fin(ed) {
+    bonusDesDons.retirer();
     // abandon (crayon décoché) : on redessine l'état de la base ; après un enregistrement, apresEnregistrement le refait avec l'état neuf
     changements = new Map();
     cochees = null;

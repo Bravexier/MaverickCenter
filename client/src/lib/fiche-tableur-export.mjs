@@ -1099,7 +1099,7 @@ export function cellulesDeLaFiche(regles, fiche, { date = 'JJ/MM/AAAA', zones = 
   for (const j of valeursDuMoment(regles, f, attributs)) ecrire(CASES_DES_JAUGES[j.champ], `${j.hors ? f[j.champ] : j.valeur} / ${j.max}`, RELUE);
   if (attributs.quatriemeBarre) ecrire(O.libelleBarre4, attributs.quatriemeBarre.ressource);
   const a = attributs;
-  const bonusDInitiative = a.initiative || a.initiativeMetier || a.initiativeAccessoires;
+  const bonusDInitiative = a.initiative || a.initiativeMetier || a.initiativeAccessoires || a.initiativeDons;
   ecrire(O.initiative, bonusDInitiative ? `D20${a.initiativeBonus >= 0 ? '+' : '-'}${Math.abs(a.initiativeBonus)}` : 'D20');
   ecrire(O.vitesse, a.vitesseSol);
   ecrire(O.vitesseNage, a.vitesseNage);

@@ -15,7 +15,9 @@
 //     spécialité, le champ ne s'affiche et n'est exigé que pour le type « Variable », caché et non envoyé sinon ; sous le type d'un don existant, un choix
 //     de la magie s'affiche quand le type saisi est « Variable » (exigé quand il y passe, la magie actuelle sinon, à changer), et part dans l'opération
 //     « modifier » du don (`magie`) ; quitter « Variable » n'envoie rien, le service retire le lien (lib/dons-edition.mjs#champDeLaMagieDuDon,
-//     #avecLaMagieDuDon).
+//     #avecLaMagieDuDon) ;
+//   - les bonus chiffrés que la fiche compte (décision R502), sous chaque don passif et chaque entrée passive du tableau (bonus-des-dons.mjs) : ils partent
+//     avec les champs ; un don supprimé emporte les siens, un don en file reçoit les siens une fois créé.
 import { assemblerClasse } from '../../lib/classe-assemblage.mjs';
 import { analyserTypeDeDon } from '../../lib/classe-champs.mjs';
 import { ancresRedessinees } from '../../lib/classe-ancres.mjs';
@@ -23,12 +25,13 @@ import {
   doitRedessiner, empreinteDeStructure, htmlDesDons, htmlDesSpecialites, htmlDuRepereMagique,
 } from '../../lib/classe-dons-rendu.mjs';
 import {
-  avecLaMagieDuDon, champDeLaMagieDuDon, consequences, libelleDeRetrait, niveauxProposes, nomDuDonSuit, operationsDuLot, permissions,
+  avecLaMagieDuDon, champDeLaMagieDuDon, consequences, donsQuiPartent, libelleDeRetrait, niveauxProposes, nomDuDonSuit, operationsDuLot, permissions,
 } from '../../lib/dons-edition.mjs';
 import { CHAMPS_HORS_COLONNES, ENTITES, MAGIES_D_UN_DON_VARIABLE } from '../../lib/edition-modele.mjs';
 import { echapperHtml } from '../../lib/edition-rendu.mjs';
 import { htmlDUneAncre } from '../../lib/menu-ancre-rendu.mjs';
 import { cheminDePage } from '../../lib/metiers.mjs';
+import { bonusDesDons } from './bonus-des-dons.mjs';
 
 const racine = () => document.querySelector('.classe[data-ed-classe]');
 const classeDeLaPage = () => racine()?.dataset.edClasse ?? null;
@@ -341,6 +344,26 @@ function avecLesMagies(operations) {
   return sortie;
 }
 
+/**
+ * Mode modification : sous chaque don passif, et sous chaque entrée passive du tableau de l'onglet (le Mage Bleu, R181), ses bonus chiffrés (R502), lus dans
+ * l'état de la classe. Le texte d'une entrée, lui, ne se modifie pas ici.
+ */
+function poserLesBonus(ed) {
+  const dons = [...racine().querySelectorAll('article.don[id^="don-"]')].map((el) => ({ el, don: donParAncre(el.id) })).filter(({ don }) => don);
+  const entrees = [...racine().querySelectorAll('[data-ed-entree-annexe]')];
+  bonusDesDons.poser(ed, [
+    ...dons.map(({ el, don }) => ({ el, nom: don.nom, colonne: 'capacite_id', id: don.id, bonus: etat.bonus[don.id] ?? [], passif: don.type === 'passif' })),
+    ...entrees.map((el) => {
+      const id = el.dataset.edEntreeAnnexe;
+      const nom = el.querySelector('strong')?.textContent.replace(/\.$/, '') ?? 'cette entrée';
+      return { el, nom, colonne: 'entree_id', id, bonus: etat.entreesBonus[id] ?? [] };
+    }),
+  ]);
+}
+
+/** Les dons que le lot supprime (R502 : leurs bonus partent avec eux). */
+const partis = () => (etat ? donsQuiPartent({ etat, donsSupprimes: [...donsSupprimes], specialitesSupprimees: [...specialitesSupprimees] }) : new Set());
+
 const ajouterDon = (ed, { specialite = null, avec = null, libelle, aide }) => () => formulaire(ed, {
   entite: 'capacite',
   fixes: { classe_id: classeDeLaPage(), ...(specialite ? { specialite_id: specialite } : {}), ...(avec ? { avec } : {}) },
@@ -369,7 +392,7 @@ function afficherLaFile(ed) {
     carte.className = 'don ed-nouveau';
     const ou = v.avec ? `option de « ${nomDe(v.avec)} »` : v.specialite_id ? `spécialité ${nomDeSpecialite(v.specialite_id)}, niveau ${v.niveau}` : creation.entite === 'capacite' ? `don de classe, niveau ${v.niveau}` : 'spécialité, avec son don de spécialité (niveau 10)';
     carte.innerHTML = `<header class="don__tete"><span class="don__niveau">${creation.entite === 'specialite' ? 'Spécialité' : 'Don'}</span><h4 class="don__nom">${echapperHtml(v.nom)}</h4></header>`
-      + `<p class="don__precision">${echapperHtml(ou)} — sera créé à l’enregistrement</p>`;
+      + `<p class="don__precision">${echapperHtml(ou)} — sera créé à l’enregistrement ; ses bonus comptés par la fiche s’ajoutent ensuite</p>`;
     const outils = [
       bouton('Modifier', () => formulaire(ed, { entite: creation.entite, fixes: Object.fromEntries(Object.entries(v).filter(([k]) => ['classe_id', 'specialite_id', 'avec'].includes(k))),
         sans: creation.entite === 'capacite' ? ['classe_id', 'specialite_id', 'avec', ...(v.avec ? ['niveau'] : [])] : ['classe_id'], libelle: creation.libelle, aide: '', index: i })),
@@ -507,18 +530,20 @@ export const classes = {
   debut(ed) {
     // le choix de la « Magie liée » d'un don « Variable » montre sa magie actuelle, lue dans l'état de la classe (variables) : il ne se pose qu'une fois
     // l'état chargé, sinon la première entrée en mode modification montrerait « — inchangée — » ; l'état illisible, il se pose quand même
-    if (etat) {
+    const toutBrancher = () => {
       brancherLesMagies(ed);
+      poserLesBonus(ed);
       outils(ed);
+    };
+    if (etat) {
+      toutBrancher();
       return;
     }
     // deux issues séparées : une erreur levée en branchant (issue réussie) ne repasse pas par l'issue d'échec, qui brancherait les magies une 2e fois
     (chargement ?? charger(ed))
       .then(
         () => {
-          if (!ed.enEdition) return;
-          brancherLesMagies(ed);
-          outils(ed);
+          if (ed.enEdition) toutBrancher();
         },
         (e) => {
           if (ed.enEdition) brancherLesMagies(ed);
@@ -529,8 +554,8 @@ export const classes = {
   },
 
   verifier() {
-    const magie = refusDesMagies();
-    if (magie) return magie;
+    const refus = refusDesMagies() ?? bonusDesDons.refus(partis());
+    if (refus) return refus;
     if (!etat || (!file.length && !donsSupprimes.size && !specialitesSupprimees.size)) return null;
     try {
       lot([]);
@@ -543,17 +568,21 @@ export const classes = {
   },
 
   operations(_ed, champs) {
-    const operations = avecLesMagies(champs);
+    const operations = [...avecLesMagies(champs), ...bonusDesDons.operations(partis())];
     if (!etat || (!file.length && !donsSupprimes.size && !specialitesSupprimees.size)) return operations;
     return lot(operations);
   },
 
   async apresEnregistrement(ed) {
+    etat = null; // un retour immédiat en modification attend l'état neuf : ses bonus y sont
     await charger(ed);
     if (structureChangee()) redessiner(ed);
   },
 
+  conflit: (_ed, e) => bonusDesDons.conflit(e),
+
   fin() {
+    bonusDesDons.retirer();
     for (const el of document.querySelectorAll('.ed-outils-classe, .ed-file-classe')) el.remove();
     for (const el of document.querySelectorAll('.classe .ed-supprime')) el.classList.remove('ed-supprime');
     document.querySelector('#dons.ed-dons-vide')?.remove();

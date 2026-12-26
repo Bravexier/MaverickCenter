@@ -283,7 +283,8 @@ const sous = (valeurs, colonnes) => Object.fromEntries(colonnes.map((c) => [c, v
  *   - « inserer » : un mot-clé se crée par le service (`traduireLaCreationDUnMotCle` : id suivant, clé, puis vérification que la ligne créée est celle du
  *     lot) ; une page de notion aussi (`ancrage: { notion: true }`, `traduireLaPageDeNotion` : la page d'un mot-clé existant ou créé plus haut dans le lot,
  *     docs/chantier-pages-de-notion.md, §3) ; un don aussi (`traduireLaCreationDUnDon` : `creer_don_place`, la place exacte du lot, puis `verifier_ligne`, R345) ; une page du Codex et un bloc de
- *     description de la chronologie aussi (`traduireLaCreationDUnePageDuCodex`, `traduireLaCreationDUneDescription` : R464, R465) ; refusée sur les autres tables que le service crée lui-même (son identifiant, sa page, ses clés recalculées ne
+ *     description de la chronologie aussi (`traduireLaCreationDUnePageDuCodex`, `traduireLaCreationDUneDescription` : R464, R465) ; un bonus chiffré d'un don
+ *     aussi (`traduireLaCreationDUnBonus` : R502) ; refusée sur les autres tables que le service crée lui-même (son identifiant, sa page, ses clés recalculées ne
  *     se donnent pas d'un bloc) ; voie générique sinon.
  * L'ancrage des mots-clés (décision R309, serveur/edition-ancrage.mjs) : une création ancrée (`ancrage`) passe par `ancrer_nouveau`, un alignement par
  * `aligner_mot_cle`, chacun suivi de `verifier_ligne` ; le `mot_cle_id` d'une page, d'un sort ou d'un type de sort par `ancrer_element` ; une catégorie se crée par le service.
@@ -330,6 +331,7 @@ export function traduire(o, contexte = {}) {
     if (o.table === 'capacite') return traduireLaCreationDUnDon(o);
     if (o.table === 'regles_onglet') return traduireLaCreationDUnOnglet(o);
     if (o.table === 'evenement_extrait') return traduireLaCreationDUneDescription(o);
+    if (o.table === 'don_bonus') return traduireLaCreationDUnBonus(o);
     if (o.table === 'page' && o.apres.type === 'lore') return traduireLaCreationDUnePageDuCodex(o);
     return { refus: `« ${nomDeTable(o.table) ?? o.table} » : le service d’édition crée lui-même cette ligne (identifiant tiré du nom, page, clés recalculées) : un lot ne l’insère pas, elle se crée par le service` };
   }
@@ -442,6 +444,18 @@ function traduireLaCreationDUneDescription(o) {
   return { ops: [
     { op: 'creer_description_placee', valeurs: a },
     { op: 'verifier_ligne', table: 'evenement_extrait', cle: { evenement_id: a.evenement_id, rang: a.rang }, attendu: sous(a, Object.keys(a).filter((c) => c !== 'origine')) },
+  ] };
+}
+
+/**
+ * L'insertion d'un bonus d'un don par le lot (R502) : le service le crée, avec les refus en clair du site (serveur/edition-don-bonus.mjs), sous le numéro que le lot
+ * a reçu (`$numero`) : une opération refusée plus haut ne décale pas les suivantes. Le lot vérifie la ligne créée.
+ */
+function traduireLaCreationDUnBonus(o) {
+  const { id: _numero, ...valeurs } = o.apres;
+  return { ops: [
+    { op: 'creer', entite: 'don_bonus', valeurs, numero: o.cle.id },
+    { op: 'verifier_ligne', table: 'don_bonus', cle: o.cle, attendu: o.apres },
   ] };
 }
 

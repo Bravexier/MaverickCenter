@@ -29,9 +29,15 @@ const calcul = (termes: [number | null | undefined, string][], total: number | s
 // (décision R201 (2), G13, confirme R175 ; lib/fiche-moteur.mjs#attributsDe) : le calcul le dit quand le chakra est impair.
 const moitieDuChakra = (chakra: number) =>
   chakra % 2 ? 'pour la moitié du chakra (arrondie à l’inférieur)' : 'pour la moitié du chakra';
-/** Santé ou chakra : race, classe, magies, ethnie. */
+/** Santé ou chakra : race, classe, magies, ethnie, bonus chiffrés des dons (R502). */
 const attribut = (p: Perso, cle: 'sante' | 'chakra') =>
-  calcul([[p.race[cle], 'de la race'], [p.classe[cle], 'de la classe'], [p.magie[cle], 'de la magie innée'], [p.acquise?.[cle], 'de la magie acquise'], [p.ethnie?.[cle], 'de l’ethnie']], p.attributs[cle]);
+  calcul([[p.race[cle], 'de la race'], [p.classe[cle], 'de la classe'], [p.magie[cle], 'de la magie innée'], [p.acquise?.[cle], 'de la magie acquise'], [p.ethnie?.[cle], 'de l’ethnie'], [p.attributs.detail[cle].dons, 'des dons']], p.attributs[cle]);
+/** « 7 AM (classe magique, 3 des dons) » : une valeur, puis ses origines à dire, absentes omises. */
+const avecOrigines = (valeur: string, ...origines: (string | false)[]) => {
+  const dites = origines.filter(Boolean);
+  return dites.length ? `${valeur} (${dites.join(', ')})` : valeur;
+};
+const desDons = (n: number) => n !== 0 && `${n < 0 ? '−' : ''}${Math.abs(n)} des dons`;
 const offert = (p: Perso, cle: 'sante' | 'chakra') =>
   p.magie[cle] && p.acquise?.[cle]
     ? calcul([[p.magie[cle], 'de la magie innée'], [p.acquise[cle], 'de la magie acquise']], p.magie[cle] + p.acquise[cle])
@@ -189,16 +195,16 @@ const offert = (p: Perso, cle: 'sante' | 'chakra') =>
                 <dt>Chakra</dt>
                 <dd>{attribut(p, 'chakra')}</dd>
                 <dt>Barrière</dt>
-                <dd>{calcul([[p.attributs.detail.barriere.chakra, moitieDuChakra(p.attributs.chakra)], [p.race.barriere, 'de la race'], [p.classe.barriere, 'de la classe'], [p.ethnie?.barriere, 'de l’ethnie']], p.attributs.barriere)}</dd>
+                <dd>{calcul([[p.attributs.detail.barriere.chakra, moitieDuChakra(p.attributs.chakra)], [p.race.barriere, 'de la race'], [p.classe.barriere, 'de la classe'], [p.ethnie?.barriere, 'de l’ethnie'], [p.attributs.detail.barriere.dons, 'des dons']], p.attributs.barriere)}</dd>
                 <dt>Corruption maximale</dt>
                 <dd>{p.attributs.corruption}</dd>
                 {p.attributs.quatriemeBarre && (<><dt>{p.attributs.quatriemeBarre.ressource} (4ᵉ barre)</dt><dd>{p.attributs.quatriemeBarre.max}</dd></>)}
                 <dt>Vitesse</dt>
-                <dd>{p.attributs.vitesseSol} sur terre, {p.attributs.vitesseNage} à la nage</dd>
+                <dd>{avecOrigines(`${p.attributs.vitesseSol} sur terre`, desDons(p.attributs.dons.vitesseSol))}, {avecOrigines(`${p.attributs.vitesseNage} à la nage`, desDons(p.attributs.dons.vitesseNage))}</dd>
                 <dt>Armure de base</dt>
-                <dd>{p.attributs.ap} AP, {p.attributs.am} AM{p.classe.magique && p.attributs.am > 0 && ' (classe magique)'}</dd>
+                <dd>{avecOrigines(`${p.attributs.ap} AP`, desDons(p.attributs.dons.ap))}, {avecOrigines(`${p.attributs.am} AM`, p.classe.magique && p.attributs.am > 0 && 'classe magique', desDons(p.attributs.dons.am))}</dd>
                 <dt>Initiative</dt>
-                <dd>1D20 {p.attributs.initiative < 0 ? '−' : '+'} {Math.abs(p.attributs.initiative)} (Agilité {p.attributs.agilite})</dd>
+                <dd>{avecOrigines(`1D20 ${p.attributs.initiative < 0 ? '−' : '+'} ${Math.abs(p.attributs.initiative)}`, `Agilité ${p.attributs.agilite}`, desDons(p.attributs.dons.initiative))}</dd>
                 <dt>Dons</dt>
                 <dd>
                   <ul>{p.dons.map((d) => <li>{d.nom} : {d.liste.join(', ')}</li>)}</ul>

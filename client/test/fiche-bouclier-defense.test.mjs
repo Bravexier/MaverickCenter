@@ -139,6 +139,20 @@ test('degatsRecus (R98) : la formule du guide (« Les dégâts ») — armure, d
   assert.equal(M.degatsRecus(regles, feu, { entrants: 10, type: 'magies/potentiel-illimite' }), null);
 });
 
+test('R98 : la double résistance qu’écrit l’effet d’une armure particulière (« Double résistance taille » des cottes de mailles) compte comme un « x2 Taille »', () => {
+  for (const [id, ap] of [['cotte-de-maille-fer', 5], ['cotte-de-maille-bronze', 7]]) {
+    const armure = regles.armures.find((a) => a.id === `ressources/armures#armure:${id}`);
+    assert.deepEqual([armure.ap, armure.degats], [ap, [{ sens: 'resistance', type: 'taille', multiplicateur: 2 }]], id);
+    const f = fiche({ armure_id: armure.id });
+    const naturelle = M.defenseDe(regles, f).ap.total - ap;
+    const armureContre = (type) => M.degatsRecus(regles, f, { entrants: 100, type }).armure - naturelle;
+    assert.deepEqual(['taille', 'frappe'].map(armureContre), [4 * ap, ap], id);
+  }
+  // les autres armures particulières n'écrivent rien de tel
+  const lues = regles.armures.filter((a) => a.effet && a.degats.length).map((a) => a.nom);
+  assert.equal(lues.length, 2, lues.join(', '));
+});
+
 test('degatsRecus (R98, R155) : grande résistance ÷ 3 exactement, puis arrondi à l’inférieur ; grande vulnérabilité × 3, sensibilité × 4', () => {
   // Fenrir de glace, Glace innée : 1 cran de la page de la Glace + 1 cran de l'ethnie, grande résistance à la Glace (« dégâts subis ÷3 »)
   const fenrir = fiche({ race_id: 'races/fenrir', ethnie_id: 'races/fenrir#ethnie:fenrir-de-glace', magie_innee_id: 'magies/magie-de-la-glace' });

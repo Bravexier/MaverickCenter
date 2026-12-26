@@ -24,7 +24,7 @@
 --     L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 197;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 198;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -1855,6 +1855,44 @@ CREATE TABLE capacite_npm_plafond (
 CREATE TABLE capacite_condition_emplacements (
   capacite_id  TEXT    NOT NULL PRIMARY KEY REFERENCES capacite(id) ON DELETE CASCADE
 ) STRICT, WITHOUT ROWID;
+
+-- Bonus chiffrés d'un don, comptés par la fiche (décision R502, migration 0198 ; demande du propriétaire : « Il faudra repenser la table des dons pour inclure
+-- ce type de bonus. ») : ce que le don donne tout le temps et que la fiche additionne (l'AM de base du Moine, la santé du Lutteur, l'initiative du
+-- Myrmidon…), rangé comme une donnée du don et jamais relu de son texte. Un bonus de situation (« contre les non-morts ») n'a pas de ligne : le texte du don
+-- le mentionne (R128) ; ni un don de classe ou une entrée qui n'est pas un passif. Posé sur un don de race, il remplace ce que l'ethnie porte déjà
+-- (ethnie.bonus_ap…). Écrits et modifiés sur le site de dev, avec le don ; lus par lib/fiche-regles.mjs (`bonus` d'un don), comptés par
+-- lib/fiche-moteur.mjs#bonusDesDons ; le vocabulaire et ses noms : lib/don-bonus.mjs#CIBLES_DES_BONUS.
+-- Un bonus appartient à un seul don : un don de classe (`capacite_id`), une entrée du tableau annexe d'une classe (`entree_id`, les dons « Variable » du Mage
+-- Bleu, R181) ou un don de race (`race_don_id`).
+--   cible   : armure_ap, armure_am (de base), sante, chakra, barriere, initiative, vitesse_sol, vitesse_nage ; portee_armes et degats_armes : les armes de la
+--             famille `arme_famille_id`, ou toutes sans elle (une ligne par famille quand le don en cite plusieurs) ; symbiose_am : l'armure magique que donne la
+--             posture Symbiose (R100), multipliée par `valeur` ;
+--   valeur  : signée (« perd -2 mouvement sur l'eau ») ; avec `pas` et `niveaux`, elle augmente de `pas` tous les `niveaux` niveaux, à l'inférieur (R110) :
+--             valeur + pas × ⌊N ÷ niveaux⌋, N le niveau de la classe du don, ou le niveau global pour un don de race.
+CREATE TABLE don_bonus (
+  id              INTEGER PRIMARY KEY,
+  capacite_id     TEXT    REFERENCES capacite(id) ON DELETE CASCADE,
+  entree_id       TEXT    REFERENCES classe_annexe_entree(id) ON DELETE CASCADE,
+  race_don_id     TEXT    REFERENCES race_don(id) ON DELETE CASCADE,
+  cible           TEXT    NOT NULL CONSTRAINT don_bonus_cible CHECK (cible IN ('armure_ap', 'armure_am', 'sante', 'chakra', 'barriere', 'initiative', 'vitesse_sol',
+                                                                              'vitesse_nage', 'portee_armes', 'degats_armes', 'symbiose_am')),
+  arme_famille_id TEXT    REFERENCES arme_famille(id),   -- portee_armes, degats_armes : la seule famille visée ; NULL = toutes les armes
+  valeur          INTEGER NOT NULL,
+  pas             INTEGER,                               -- NULL : le bonus ne change pas avec le niveau
+  niveaux         INTEGER,
+  condition       TEXT    CONSTRAINT don_bonus_condition CHECK (condition IN ('sans_armure')),   -- NULL = toujours ; sans_armure : aucune armure portée
+  CONSTRAINT don_bonus_un_seul_don CHECK ((capacite_id IS NOT NULL) + (entree_id IS NOT NULL) + (race_don_id IS NOT NULL) = 1),
+  CONSTRAINT don_bonus_valeur CHECK (valeur <> 0 OR pas IS NOT NULL),
+  CONSTRAINT don_bonus_progression CHECK ((pas IS NULL) = (niveaux IS NULL) AND (pas IS NULL OR (pas <> 0 AND niveaux >= 1))),
+  CONSTRAINT don_bonus_famille CHECK (arme_famille_id IS NULL OR cible IN ('portee_armes', 'degats_armes')),
+  CONSTRAINT don_bonus_symbiose CHECK (cible <> 'symbiose_am' OR (valeur >= 2 AND pas IS NULL AND condition IS NULL))
+) STRICT;
+
+-- « les bonus d'un don » ; un don ne donne pas deux fois le même bonus : une famille d'armes ou une condition de plus en fait un autre
+CREATE UNIQUE INDEX don_bonus_capacite ON don_bonus (capacite_id, cible, COALESCE(arme_famille_id, ''), COALESCE(condition, '')) WHERE capacite_id IS NOT NULL;
+CREATE UNIQUE INDEX don_bonus_entree   ON don_bonus (entree_id, cible, COALESCE(arme_famille_id, ''), COALESCE(condition, ''))   WHERE entree_id IS NOT NULL;
+CREATE UNIQUE INDEX don_bonus_race_don ON don_bonus (race_don_id, cible, COALESCE(arme_famille_id, ''), COALESCE(condition, '')) WHERE race_don_id IS NOT NULL;
+CREATE INDEX don_bonus_arme_famille ON don_bonus (arme_famille_id) WHERE arme_famille_id IS NOT NULL;
 
 -- ====================================================================================================================
 -- 7. RACES, ETHNIES, ACCESSIBILITÉS (famille « races »)

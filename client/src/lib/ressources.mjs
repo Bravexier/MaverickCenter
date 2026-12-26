@@ -35,6 +35,9 @@
 //              toujours ou pour ces valeurs : le service les accepterait mais la page ne les montre pas),
 //              exiges?: { <champ>: <hors de quel cas> } (champs qu'ENTITES ne dit pas requis mais que le service exige, sauf dans ce cas : l'exemple de
 //              la documentation les remplit),
+//              exemple?: { <champ>: <valeur> | { ligneDe: <table>, ou?: { <colonne>: <valeur> } } } (ce que l'exemple de la documentation donne à ce
+//              champ, quand la valeur qu'il prendrait serait refusée : une valeur, ou une ligne de cette table, avec ces valeurs, qu'aucune ligne de la
+//              ressource ne cite),
 //              limite?: { champ, table, nombre, regle } (au plus `nombre` lignes de la ressource par valeur de `champ`, l'identifiant d'une ligne de
 //              `table` : l'exemple prend une ligne de `table` qui en a moins, sinon la documentation dit qu'il n'y en a pas) }
 //   colonnesFigees facultatif : colonnes de la table principale (dans TABLES) que la ressource ne laisse pas modifier : { <colonne>: <raison> |
@@ -415,6 +418,10 @@ export function defautsDuRegistre(modules = MODULES) {
           }
         }
         for (const c of Object.keys(e.exiges ?? {})) if (!champs[c]) defauts.push(`${quoi} : champ exigé « ${c} » inconnu de l’entité ${e.creer}`);
+        for (const [c, x] of Object.entries(e.exemple ?? {})) {
+          if (!champs[c]) defauts.push(`${quoi} : champ d’exemple « ${c} » inconnu de l’entité ${e.creer}`);
+          else if (typeof x === 'object' ? !x?.ligneDe : x === undefined) defauts.push(`${quoi} : exemple de « ${c} » mal formé`);
+        }
         if (e.limite && !(e.limite.champ in champs && e.limite.table && e.limite.nombre > 0 && e.limite.regle)) defauts.push(`${quoi} : limite mal formée`);
         for (const [c, f] of Object.entries(o.colonnesFigees ?? {})) {
           if (!TABLES[o.table]?.colonnes[c]) defauts.push(`${quoi} : colonne figée « ${c} » hors de TABLES (${o.table})`);
