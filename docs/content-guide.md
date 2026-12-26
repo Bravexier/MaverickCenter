@@ -436,7 +436,8 @@ Elle est choisie pour qu'**aucun trait ni aucune boucle ne passe sous une autre 
 et Sang parce que le trait Feu–Eau passerait sinon sous eux. Pour déplacer une pastille, vérifier ces conditions (`test/magies-html.test.mjs` les contrôle sur le site construit).
 Les tailles des pastilles du grand écran sont en unités de la carte (dans le composant, `LARGEUR_PASTILLE` × `HAUTEUR_PASTILLE` : 150 × 48 ; `TAILLES` : 134 de large pour les
 éléments, 200 pour le Potentiel Illimité), posées en
-`cqw` (`--l`, `--h`) : la géométrie des traits reste juste à toute largeur de carte. Chaque pointe s'arrête à 3 unités de sa pastille, prise comme une pilule (extrémités en
+`cqw` (`--l`, `--h`) : la géométrie des traits reste juste à toute largeur de carte. Le texte et les marges d'une pastille rétrécissent avec elle sous 57,5rem de carte, sans descendre
+sous 12 px, et un mot encore trop long élargit sa pastille au lieu de se couper ; sur un téléphone de moins de 350 px, le texte rétrécit aussi (R493). Chaque pointe s'arrête à 3 unités de sa pastille, prise comme une pilule (extrémités en
 demi-cercles) ; deux pointes qui sortent par la même extrémité glissent le long d'elle (l'une au-dessus de l'autre) au lieu d'être repoussées le long de leur trait, loin de la
 pastille (défaut signalé par le propriétaire sur Feu et Eau) ; seules celles qui se touchent encore (plus de place pour glisser) sont échelonnées le long de leur trait. Sous 60rem : deux colonnes, les paires côte à côte reliées par leur pointillé (incompatibles ou opposées), sans relations. Cette disposition est de la mise en page,
 pas un classement de règle. `test/magies-html.test.mjs` vérifie aussi qu'aucune pastille n'en touche une autre, du téléphone (320 px) au grand écran, et qu'il n'y a plus d'infobulle ;
