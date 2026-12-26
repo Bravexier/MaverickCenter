@@ -163,7 +163,8 @@ function htmlRelations(ed, { edition }) {
               if (a.id === b.id) return '<td class="regards__soi" aria-label="lui-même">—</td>';
               const e = relations.interne.cases.get(a.id).get(b.id);
               if (edition) return `<td>${choixNiveau(e?.id ?? '', `data-voit="${echapperHtml(a.id)}" data-vu="${echapperHtml(b.id)}" aria-label="${echapperHtml(`${a.nom} voit ${b.nom}`)}"`)}</td>`;
-              return e ? `<td class="regard--${echapperHtml(tonalite(e, neutre))} regard--${echapperHtml(e.id)}"><span class="regard__niveau">${echapperHtml(e.libelle)}</span></td>` : '<td></td>';
+              const vu = ` data-label="${echapperHtml(b.nom)}"`; // le peuple vu, que lit la fiche d'un écran étroit (R489)
+              return e ? `<td class="regard--${echapperHtml(tonalite(e, neutre))} regard--${echapperHtml(e.id)}"${vu}><span class="regard__niveau">${echapperHtml(e.libelle)}</span></td>` : `<td${vu}></td>`;
             })
             .join('')}</tr>`)
           .join('')}</tbody></table></div></div>`
