@@ -22,7 +22,10 @@
 // enregistrement du mode modification, qui réécrit ces cellules, la fiche suit sans recharger la page (évènement « armes:rafraichir »).
 // En mode modification (body.ed-mode) : rien ne se sélectionne (src/scripts/edition/armes.mjs vide la fiche) ; le menu et un seul tableau restent
 // (comme les onglets d'avant : « Je veux les onglets aussi », 2026-10-23).
-// État dans l'adresse : ?arme=<ancre de la ligne>&materiau=<ancre>&amelioration=<niveau>&competence=<ids>&depart=1 (une adresse `#arme-…` ouvre aussi
+// Tableau « Armes élémentaires » (R485, `#armes-elementaires`, après les familles) : toutes les armes élémentaires, avec son filtre par magie à bascule
+// (`?magie=feu,eau`), qui ne joue que dans ce tableau ; le filtre Compétence et « Arme de départ » y valent aussi et, eux seuls, peuvent cacher le
+// tableau et son entrée ; ses armes ne comptent pas dans le compte de la page.
+// État dans l'adresse : ?arme=<ancre de la ligne>&materiau=<ancre>&amelioration=<niveau>&competence=<ids>&depart=1&magie=<clés> (une adresse `#arme-…` ouvre aussi
 // l'arme ; aucun paramètre en commun avec ceux des autres pages de l'équipement, src/scripts/armures.mjs, accessoires.mjs : l'ancienne adresse
 // /ressources/equipement/?… mène à la page de son premier paramètre, lib/equipement.mjs#RENVOIS_DES_PAGES_ECLATEES), et
 // l'ancre : celle de la famille choisie (`#famille-<id>` : « On peut retenir l'onglet ouvert #epee par exemple »), que ce script garde
@@ -65,6 +68,11 @@ if (racine) {
   const boutonDepart = racine.querySelector('[data-armes-filtre-depart]');
   let choisies = [];
   let seulementDepart = false;
+  // filtre par magie du tableau « Armes élémentaires » (R485) : ses boutons donnent les magies connues, dans leur ordre
+  const ELEMENTAIRES = 'armes-elementaires';
+  const boutonsDesMagies = [...racine.querySelectorAll('[data-armes-magies] [data-armes-magie]')];
+  const magiesConnues = boutonsDesMagies.map((b) => b.dataset.armesMagie);
+  let magies = [];
   /** La ligne des effets d'une arme (la suivante), et l'arme d'une ligne d'effets. */
   const suiteDe = (ligne) => (ligne?.nextElementSibling?.classList.contains('arme-suite') ? ligne.nextElementSibling : null);
   const armeDeLaSuite = (suite) => (suite?.previousElementSibling?.classList.contains('arme') ? suite.previousElementSibling : null);
@@ -394,10 +402,12 @@ if (racine) {
 
   function adresse() {
     const p = new URLSearchParams(location.search);
-    for (const k of ['arme', 'materiau', 'amelioration', PARAMETRE_DES_COMPETENCES, PARAMETRE_DU_DEPART]) p.delete(k);
+    for (const k of ['arme', 'materiau', 'amelioration', PARAMETRE_DES_COMPETENCES, PARAMETRE_DU_DEPART, 'magie']) p.delete(k);
     const competences = ecrireCompetences(choisies, connues);
     if (competences) p.set(PARAMETRE_DES_COMPETENCES, competences);
     if (seulementDepart) p.set(PARAMETRE_DU_DEPART, '1');
+    const desMagies = ecrireCompetences(magies, magiesConnues);
+    if (desMagies) p.set('magie', desMagies);
     if (arme) p.set('arme', arme.id);
     if (materiau && !materiau.hasAttribute('data-defaut') && !estElementaire(arme)) p.set('materiau', materiau.id);
     if (niveau) p.set('amelioration', String(niveau));
@@ -452,6 +462,42 @@ if (racine) {
   }
 
   /**
+   * Le tableau « Armes élémentaires » (R485) : une arme reste si sa compétence passe le filtre de la page et si sa magie est choisie (toutes sans choix) ;
+   * le tableau et son entrée ne se cachent que si le filtre de la page n'y laisse rien ; les deux filtres ne laissant rien ensemble, un message le dit.
+   * Rend le nombre d'armes que laisse le filtre de la page (celui qui décide de la famille à afficher : le filtre par magie n'en change jamais).
+   */
+  function filtrerLesElementaires(tableau, actif) {
+    const parMagie = magies.length > 0 && !enEdition();
+    const lignes = [...tableau.querySelectorAll('tbody tr.arme')];
+    let offertes = 0;
+    let n = 0;
+    for (const l of lignes) {
+      const offerte = !actif || armeVisible(competencesDe(l), choisies, { seulementDepart });
+      const visible = offerte && (!parMagie || magies.includes(l.dataset.cleMagie));
+      l.classList.toggle('est-filtree', !visible);
+      if (offerte) offertes += 1;
+      if (visible) n += 1;
+    }
+    tableau.classList.toggle('est-filtree', actif && offertes === 0);
+    const texte = texteDuCompte(n, lignes.length, actif || parMagie);
+    const c = tableau.querySelector('.armes-famille__compte');
+    if (c) c.textContent = texte;
+    const entree = entreeDe(tableau);
+    if (entree) {
+      (entree.closest('li') ?? entree).hidden = actif && offertes === 0;
+      const co = entree.querySelector('[data-armes-menu-compte]');
+      if (co) co.textContent = texte;
+    }
+    const vide = tableau.querySelector('[data-armes-magies-vide]');
+    if (vide) vide.hidden = !(parMagie && n === 0 && offertes > 0);
+    tableau.querySelector('[data-armes-magies]')?.classList.toggle('est-actif', parMagie);
+    for (const b of boutonsDesMagies) b.setAttribute('aria-pressed', String(parMagie && magies.includes(b.dataset.armesMagie)));
+    const tout = tableau.querySelector('[data-armes-magies-tout]');
+    if (tout) tout.hidden = !parMagie;
+    return offertes;
+  }
+
+  /**
    * Applique le filtre : une arme reste si l'une de ses compétences est choisie (toutes sans choix) et, avec « Arme de départ », si c'en est une (tout
    * reste en mode modification) ; une famille sans arme affichée se cache, et son entrée du menu ; si la famille affichée n'a plus d'arme, la première
    * qui en a s'affiche, et l'adresse la suit ; sans filtre actif, rien ne se
@@ -464,6 +510,8 @@ if (racine) {
     let toutes = 0;
     const familles = tableauxDesFamilles();
     const comptes = familles.map((famille) => {
+      // le tableau « Armes élémentaires » a son propre traitement et ne compte pas dans le compte de la page (R401 (7), R485)
+      if (famille.id === ELEMENTAIRES) return filtrerLesElementaires(famille, actif);
       const lignes = [...famille.querySelectorAll('tbody tr.arme')].filter((l) => !estElementaire(l));
       let n = 0;
       for (const l of lignes) {
@@ -535,6 +583,13 @@ if (racine) {
         choisies = [];
         seulementDepart = false;
       }
+      filtrer();
+      adresse();
+      return;
+    }
+    const magie = cible.closest('[data-armes-magie]');
+    if (magie || cible.closest('[data-armes-magies-tout]')) {
+      magies = magie ? basculerCompetence(magies, magie.dataset.armesMagie, magiesConnues) : [];
       filtrer();
       adresse();
       return;
@@ -628,6 +683,7 @@ if (racine) {
   if (Number.isInteger(n) && lignesDAmelioration().some((l) => Number(l.dataset.niveau) === n)) niveau = n;
   choisies = lireCompetences(params.get(PARAMETRE_DES_COMPETENCES), connues);
   seulementDepart = lireDepart(params.get(PARAMETRE_DU_DEPART));
+  magies = lireCompetences(params.get('magie'), magiesConnues);
   // la famille de l'adresse (`#famille-<id>`, une ligne `#arme-…`), avant le filtre : il la remplace si elle n'a plus d'arme, et l'adresse suit
   depuisLAdresse();
   filtrer();

@@ -117,7 +117,8 @@ export async function ouvrirLeSite({ lancer = lancerLeNavigateur } = {}) {
 /**
  * Ce qui ne se voit pas dans les listes ouvertes que désigne `selecteur`, à la largeur courante de la fenêtre, quelle que soit leur forme (tableau, rangs, cartes) :
  * une case dont le contenu sort du cadre ou n'est pas affiché, deux cases d'une ligne l'une sur l'autre, une case décalée de l'en-tête de sa colonne. Une phrase par
- * liste, colonne et défaut ; aucune : tout se voit. Un écart d'arrondi (1 px, 2 px en hauteur : le texte dépasse sa ligne) n'en est pas un.
+ * liste, colonne et défaut ; aucune : tout se voit. Un écart d'arrondi (1 px, 2 px en hauteur : le texte dépasse sa ligne) n'en est pas un. Une ligne dont une
+ * case couvre plusieurs colonnes (les effets d'une arme, sous elle) n'a pas d'en-tête à suivre.
  */
 export const defautsDesListes = (page, selecteur) => page.locator(selecteur).evaluateAll((tables) => [...new Set(tables.flatMap((table) => {
   const cadre = table.closest('.tableau__defile').getBoundingClientRect();
@@ -125,11 +126,12 @@ export const defautsDesListes = (page, selecteur) => page.locator(selecteur).eva
   const croise = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 2 && b.top < a.bottom - 2;
   const colonnes = [...table.tHead.rows[0].cells].map((el) => ({ nom: el.textContent.trim(), boite: el.getBoundingClientRect() }));
   return [...table.rows].flatMap((ligne) => {
+    const enColonnes = [...ligne.cells].every((el) => el.colSpan === 1);
     const cases = [...ligne.cells].map((el, i) => ({ ...colonnes[i], ecrite: el.textContent.trim() !== '', case: el.getBoundingClientRect(), contenu: place(el) }));
     return cases.flatMap((c, i) => [
       c.ecrite && !c.contenu.width && 'n’est pas affichée',
       c.contenu.width && (c.contenu.left < cadre.left - 1 || c.contenu.right > cadre.right + 1) && 'sort du cadre',
-      (Math.abs(c.case.left - c.boite.left) > 1 || Math.abs(c.case.right - c.boite.right) > 1) && 'n’est pas à la place de son en-tête',
+      enColonnes && (Math.abs(c.case.left - c.boite.left) > 1 || Math.abs(c.case.right - c.boite.right) > 1) && 'n’est pas à la place de son en-tête',
       ...cases.slice(i + 1).map((autre) => croise(c.contenu, autre.contenu) && `chevauche « ${autre.nom} »`),
     ].filter(Boolean).map((defaut) => `${table.closest('[id]').id}, « ${c.nom} » ${defaut}`));
   });

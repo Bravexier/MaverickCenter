@@ -19,6 +19,14 @@ test('ancresDesFamilles : mêlée puis distance (R127), la première seule affic
   assert.throws(() => ancresDesFamilles([famille('x', 'autre')]), /sans menu/, 'une famille sans groupe arrête le build');
 });
 
+test('R485 : après la dernière famille, « Armes élémentaires » (#armes-elementaires), son compte de toutes les familles, sans dé ni champ', () => {
+  const avec = (id, categorie, n) => famille(id, categorie, { armes_elementaires: Array.from({ length: n }, (_, i) => ({ id: `${id}-${i}`, magie_ordre: i })) });
+  const ancres = ancresDesFamilles([avec('arc', 'distance', 2), avec('epee', 'contact', 1)]);
+  assert.deepEqual(ancres.map((a) => a.ancre), ['#famille-epee', '#famille-arc', '#armes-elementaires']);
+  const { famille: derniere } = ancres.at(-1);
+  assert.deepEqual([derniere.id, derniere.compte, derniere.de, derniere.actif, derniere.edNom, derniere.edDe], ['armes-menu-armes-elementaires', '3 armes', '', false, undefined, undefined]);
+});
+
 test('ancreDeFamille : le nom, le dé, les data-ed-lecture (R159), le compte des armes de base (R401), l’infobulle du dé', () => {
   const a = ancreDeFamille(famille('epee', 'contact', { armes: [arme(1), arme(2)], armes_elementaires: [arme(3)] }));
   assert.equal(a.libelle, 'Famille epee');

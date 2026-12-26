@@ -50,7 +50,7 @@ test('R401 : chaque arme élémentaire est rangée avec la famille de son arme d
 
 test('R401 : une arme élémentaire porte sa magie, son arme de base (dé, portée), son bonus, ses types de dégâts, ses compétences, sa capacité telle qu’écrite et la gemme de sa magie', () => {
   const gemmes = new Map(copie.prepare('SELECT g.magie_id, g.ressource_id, r.nom FROM gemme g JOIN ressource r ON r.id = g.ressource_id').all().map((g) => [g.magie_id, { id: g.ressource_id, nom: g.nom }]));
-  const lue = (id) => copie.prepare(`SELECT e.*, m.nom AS magie, a.nom AS arme_nom, a.type_id, COALESCE(a.de, t.de) AS de, t.de_regle, a.portee_min AS base_min, a.portee_max AS base_max, t.portee_min AS type_min, t.portee_max AS type_max
+  const lue = (id) => copie.prepare(`SELECT e.*, m.nom AS magie, m.ordre AS magie_ordre, a.nom AS arme_nom, a.type_id, COALESCE(a.de, t.de) AS de, t.de_regle, a.portee_min AS base_min, a.portee_max AS base_max, t.portee_min AS type_min, t.portee_max AS type_max
     FROM arme_elementaire e JOIN magie m ON m.id = e.magie_id JOIN arme a ON a.id = e.arme_id JOIN arme_type t ON t.id = a.type_id WHERE e.id = ?`).get(id);
   const competences = (type) => copie.prepare(`SELECT c.competence_id FROM arme_elementaire_type_competence c JOIN competence k ON k.id = c.competence_id
     WHERE c.type_id = ? ORDER BY k.ordre`).all(type).map((r) => r.competence_id);
@@ -62,7 +62,7 @@ test('R401 : une arme élémentaire porte sa magie, son arme de base (dé, port�
       // la portée : celle du tableau si elle y est écrite, sinon celle de l'arme de base (écrite sur l'arme, sinon celle de son type)
       const portee = l.portee_min !== null ? [l.portee_min, l.portee_max] : l.base_min !== null ? [l.base_min, l.base_max] : [l.type_min, l.type_max];
       assert.deepEqual(e, {
-        id: l.id, nom: l.nom, arme_id: l.arme_id, arme_nom: l.arme_nom, magie_id: l.magie_id, magie: l.magie, deux_mains: l.deux_mains === 1, bonus_degats: l.bonus_degats,
+        id: l.id, nom: l.nom, arme_id: l.arme_id, arme_nom: l.arme_nom, magie_id: l.magie_id, magie: l.magie, magie_ordre: l.magie_ordre, deux_mains: l.deux_mains === 1, bonus_degats: l.bonus_degats,
         effet: l.effet_brut, capacite_nom: l.capacite_nom, capacite_mode: l.capacite_mode, capacite_texte: l.capacite_texte, remarque: l.remarque, de: l.de, de_regle: l.de_regle,
         portee_min: portee[0], portee_max: portee[1], portee_ecrite: l.portee_min !== null,
         types_degats: copie.prepare('SELECT type_degats FROM arme_elementaire_degats WHERE arme_elementaire_id = ? ORDER BY type_degats').all(l.id).map((r) => r.type_degats),

@@ -32,7 +32,8 @@ import Tableau from '../Tableau.astro';
 // dans la case du nom de l'arme de base (l'écu de sa magie ; lib/armes-rendu.mjs#htmlDesBoutonsElementaires) montre sa ligne, dans la couleur de sa magie
 // (fond teinté, filet et liseré : styles/armes/armes.css ; lib/armes-rendu.mjs#htmlDeLigneDArmeElementaire). Demande du propriétaire, 2026-12-17 : « ajouter un bouton
 // sur les armes qu'on peut améliorer avec une pièce élémentaire […] En cliquant dessus ça affiche dessous l'arme élémentaire sur une nouvelle ligne » ; le tableau
-// séparé des armes élémentaires est retiré (« Le retirer »). En lecture sur le site de dev. Le compte du tableau (et de l'entrée du menu) compte les armes de base.
+// séparé des armes élémentaires était retiré (« Le retirer ») ; la décision R485 ajoute, sans rien changer ici, le tableau TableauElementaires.astro.
+// En lecture sur le site de dev. Le compte du tableau (et de l'entrée du menu) compte les armes de base.
 // Mode modification (site de dev) : chaque champ porte son `data-ed` ; les colonnes tirées de l'effet sont en lecture (`data-ed-lecture`, recalculées
 // par le service) ; cinq colonnes n'apparaissent qu'en mode modification (classe `ed-seul`) : Description, Coût, Effet (le texte de l'onglet du classeur, d'où
 // les colonnes tirées viennent), Arme de départ, Remarque (l'étoile ★ à côté du nom ; vidée, l'étoile part).

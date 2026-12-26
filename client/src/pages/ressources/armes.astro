@@ -18,7 +18,7 @@ const db = ouvrirBase();
 const armes = chargerArmes(db);
 const regles = await panneauRendu(db, page.id, avecPhraseDesArmesDeDepart);
 const piecesElementaires = await piecesElementairesRendues('armes');
-// les familles, sous l'entrée « Armes » du menu latéral du site (R321 (2) : sur cette page seulement ; `page: 'armes'` de lib/nav.mjs), mêlée puis distance (R127)
+// les familles, sous l'entrée « Armes » du menu latéral du site (R321 (2) : sur cette page seulement ; `page: 'armes'` de lib/nav.mjs), mêlée puis distance (R127), puis « Armes élémentaires » (R485)
 const ancres = { page: 'armes', entrees: ancresDesFamilles(armes.familles) };
 ---
 

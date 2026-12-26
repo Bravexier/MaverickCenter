@@ -66,6 +66,13 @@ html.js .armes .armes-filtre { display: flex; flex-wrap: wrap; align-items: cent
 body.ed-mode .armes-filtre { display: none !important; }
 body.ed-mode .armes .est-filtree { display: revert; }
 html.js .armes .sans-js { display: none; }
+/* Le filtre par magie du tableau « Armes élémentaires » (R485), en tête du tableau : des boutons à bascule comme ceux de la compétence, l'écu de la magie
+   puis son nom, dans sa couleur (la classe de la magie) ; le message quand les deux filtres ne laissent aucune arme */
+.armes-magies { padding: 0.5rem 0.75rem; }
+/* une magie n’a qu’une couleur : un fond plein, sans le dégradé des compétences */
+.armes .armes-magies__choix { background: var(--couleur); }
+.armes-magies__choix .icone { width: 1.2rem; height: 1.2rem; margin: 0 0.25rem 0 0; vertical-align: -0.3em; }
+.armes-magies__vide { margin: 0; padding: 0.5rem 0.75rem; color: var(--muted); }
 .armes-legende { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0; }
 .armes-legende__depart { display: inline-block; padding: 0.05rem 0.6rem; font-size: var(--fs-sm); border-radius: var(--radius-sm); background: var(--depart-fond-fort); box-shadow: inset 4px 0 0 var(--depart); }
 .armes-outils__boutons { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0; }
@@ -181,6 +188,47 @@ html.js .arme--elementaire.est-choisie > .arme__nom, html.js .arme--elementaire.
   box-shadow: inset 4px 0 0 var(--arm), inset 8px 0 0 var(--couleur), inset 9px 0 0 var(--elem-bord); }
 .arme-capacite__nom { font-weight: 700; }
 .arme-capacite__mode { font-style: italic; }
+
+/* Le tableau « Armes élémentaires » (R485) montre toutes ses colonnes à la largeur de son cadre (la fiche à côté le rétrécit autant qu'un téléphone), comme les
+   listes d'armures (styles/armures/armures.css) : un tableau, serré s'il le faut ; dans un cadre plus étroit, une carte par arme, dont l'en-tête suit la même
+   grille, où une valeur que rien d'autre ne nomme porte le nom de sa colonne (`data-label`, lib/armes-rendu.mjs). */
+#armes-elementaires .tableau__defile { container-type: inline-size; }
+@container (max-width: 54rem) {
+  #armes-elementaires tr > * { padding-left: 0.45rem; padding-right: 0.45rem; }
+}
+/* serré : il faut 760px sans, 615px avec ; sur un écran de 1280px, le cadre en a 629, barre de défilement ôtée */
+@container (max-width: 48rem) {
+  #armes-elementaires tr > * { min-width: 0; padding-left: 0.3rem; padding-right: 0.3rem; }
+  #armes-elementaires :is(thead th, .arme__degats, .arme-comp) { white-space: normal; }
+  #armes-elementaires .arme__nom { min-width: 6.9rem; overflow-wrap: anywhere; }
+  #armes-elementaires .arme__type { min-width: 5.7rem; overflow-wrap: anywhere; }
+}
+/* en tableau, le liseré d'une arme choisie (9px) s'arrête avant son nom */
+@container (width > 39rem) {
+  #armes-elementaires tr > :first-child { padding-left: 0.65rem; }
+}
+/* cartes : la ligne, et non plus ses cases, porte le filet, le liseré et le choix (`:where` : une ligne que le filtre cache le reste) */
+@container (max-width: 39rem) {
+  :where(#armes-elementaires) :is(table, thead, tbody, .arme-suite) { display: block; }
+  :where(#armes-elementaires) tr:not(.arme-suite) { display: grid; }
+  #armes-elementaires tr { grid-template-columns: minmax(0, 1fr) 3.9rem 4.4rem; padding-left: 5px; break-inside: avoid; }
+  #armes-elementaires tr > * { display: block; position: static; padding: 0.3rem 0.5rem; border: 0; box-shadow: none; text-align: left !important; overflow-wrap: anywhere; }
+  #armes-elementaires tr > :is(:nth-child(2), :nth-child(4)) { grid-column: span 2; }
+  #armes-elementaires thead > tr { background: var(--fond-creux); border-bottom: 1px solid var(--filet-fort); }
+  #armes-elementaires thead th { padding-top: 0.15rem; padding-bottom: 0.15rem; }
+  #armes-elementaires tbody > tr { box-shadow: inset 4px 0 0 var(--couleur), inset 5px 0 0 var(--elem-bord); }
+  #armes-elementaires tbody > tr.arme { border-top: 1px solid var(--elem-filet); }
+  body:not(.ed-mode) #armes-elementaires tbody > :is(.est-choisie, .est-choisie + tr) { box-shadow: inset 3px 0 0 var(--arm), inset 5px 0 0 var(--couleur); }
+  #armes-elementaires .arme-suite__marge { display: none; }
+  #armes-elementaires .arme__effets { padding-bottom: 0.75rem; }
+  #armes-elementaires .arme-comp { display: inline-block; }
+  #armes-elementaires td[data-label]::before { content: attr(data-label); display: block; font-size: var(--fs-xs); color: color-mix(in srgb, var(--text) 50%, var(--muted)); }
+}
+/* cartes d'un cadre plus étroit encore (texte agrandi par le lecteur) : une valeur par rang, sauf la portée et la solidité */
+@container (max-width: 17rem) {
+  #armes-elementaires tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #armes-elementaires tr > :nth-child(-n + 5) { grid-column: 1 / -1; }
+}
 
 .arme__choisir, .materiau__choisir, .amelioration__choisir { all: unset; cursor: pointer; font-weight: 700; line-height: 1.35; }
 .arme__choisir:hover, .amelioration__choisir:hover { text-decoration: underline dotted; }
