@@ -155,6 +155,32 @@ test('R502 — un lot qui retire un don de race ou une entrée du tableau annexe
   }
 });
 
+test('R502 — un lot qui a changé un bonus s’annule même si son don n’est plus un passif ; écrire ce bonus reste refusé', async () => {
+  const m = monde('plus-un-passif');
+  const avant = m.lignes();
+  const poser = async () => {
+    const lot = await m.deposer([modifier(m.ligne(1), { valeur: 6 }), modifier(m.ligne(3), { pas: 4 })]);
+    applicable(lot);
+    await appliquer(m.db, lot.id, {});
+    return lot.id;
+  };
+  const typer = (type) => m.db.prepare('UPDATE capacite SET type = ? WHERE id = ?').run(type, m.don.id);
+  // la ligne seule, puis le lot entier : l'annulation remet la valeur d'avant, elle n'en choisit pas une
+  const seule = await poser();
+  typer('action');
+  await annulerUneLigne(m.db, seule, 1, {});
+  assert.equal(m.ligne(1).valeur, 5);
+  const refuse = await m.deposer([modifier(m.ligne(1), { valeur: 7 })]);
+  assert.match(refuse.essai.operations[0].raison ?? refuse.essai.operations[0].message, /n’est pas un passif/);
+  await annuler(m.db, seule, {});
+  assert.deepEqual(m.lignes(), avant);
+  typer('passif');
+  const entier = await poser();
+  typer('action');
+  assert.equal((await annuler(m.db, entier, {})).etat, 'annule');
+  assert.deepEqual(m.lignes(), avant);
+});
+
 test('R502 — un lot crée un don avec ses bonus', async () => {
   const m = monde('don-neuf');
   // un don d'essai à une place libre de sa classe, décrit comme le service l'écrit

@@ -351,8 +351,9 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   départ** : choisir le métier les ajoute à l'inventaire, en changer retire ceux de l'ancien encore tels quels (même nom, même quantité :
   `inventaireSelonLeMetier`) ; un objet à choisir (« Pelle OU faucille… ») se choisit en pastilles (`choisirObjetDeMetier`). Dans les compétences, l'Acquis
   du métier s'affiche « +N » à côté du curseur : il compte dans le score, mais **le plafond de 5 par point de caractéristique de base prévaut sur lui**
-  (R38 : au-delà, il est rogné, sans erreur ; le curseur s'arrête à ce qu'il laisse) ; l'initiative affiche 1D20 + l'Agilité + le métier, la vitesse
-  celle de la race, de l'ethnie et du métier, moins le malus d'une armure lourde (R503).
+  (R38 : au-delà, il est rogné, sans erreur ; le curseur s'arrête à ce qu'il laisse) ; l'initiative affiche 1D20 + l'Agilité + le métier,
+  les accessoires et les dons (R502), la vitesse celle de la race, de l'ethnie, du métier, des accessoires et des dons, moins le malus d'une armure
+  lourde (R503).
 - **Objets de départ de la classe** (`objetsDesClasses`, `classe_objet_depart`), dans l'onglet « Choix », sous le métier. Source : guide, « Inventaire (Sac à
   dos) » : « L'inventaire de départ est déterminé par la Classe […]. Si jamais vous commencez avec 2 classes, prenez 5 objets parmi les 10 disponibles. »
   Choisir la classe les ajoute à l'inventaire, en changer retire ceux de l'ancienne encore tels quels (`inventaireSelonLesClasses`) ; chacun est une

@@ -72,14 +72,15 @@ export function domainesDesBonusDesDons({ refus, ErreurEdition, reference }) {
    * les valeurs de l'opération ; `avant` : la ligne en place, null à la création. Rend les colonnes qui suivent : la famille part quand la cible n'est plus
    * celle des armes, sauf si l'opération la donne (refus).
    */
-  function verifier(db, ligne, saisies, avant = null) {
+  function verifier({ db, annulation = false }, ligne, saisies, avant = null) {
     const cible = cibleDuBonus(ligne.cible);
     const don = nomDuDon(db, ligne);
     const quoi = `Bonus de ${don} (${cible.libelle})`;
     const { colonne, table } = DONS.find((d) => ligne[d.colonne]);
-    // la fiche ne compte que les passifs (R128, lib/fiche-moteur.mjs#bonusDesDons) ; un don de race n'a pas de type
+    // la fiche ne compte que les passifs (R128, lib/fiche-moteur.mjs#bonusDesDons) ; un don de race n'a pas de type. L'annulation d'un lot remet la ligne
+    // d'avant, même si le don a changé de type depuis : elle ne choisit pas ce bonus
     const { type = 'passif' } = lireLigne(db, table, { id: ligne[colonne] }) ?? {};
-    if (type !== 'passif') throw refus(`${quoi} : ce don n’est pas un passif ; la fiche ne compte que ce qu’un don donne tout le temps.`);
+    if (type !== 'passif' && !annulation) throw refus(`${quoi} : ce don n’est pas un passif ; la fiche ne compte que ce qu’un don donne tout le temps.`);
     const progresse = ligne.pas !== null;
     if (progresse !== (ligne.niveaux !== null)) throw refus(`${quoi} : l’augmentation et son nombre de niveaux vont ensemble ; donnez les deux, ou videz les deux.`);
     if (cible.multiplie) {
@@ -114,7 +115,7 @@ export function domainesDesBonusDesDons({ refus, ErreurEdition, reference }) {
   }
 
   const BONUS = {
-    colonnes: (ctx, ligne, valeurs, avant) => verifier(ctx.db, ligne, valeurs, avant),
+    colonnes: (ctx, ligne, valeurs, avant) => verifier(ctx, ligne, valeurs, avant),
     /** Le résumé d'une modification : le don et le bonus, pas le nom des champs. */
     resume(ctx, avant, apres) {
       const [ancien, nouveau] = [enClair(ctx.db, avant), enClair(ctx.db, apres)];
@@ -129,7 +130,7 @@ export function domainesDesBonusDesDons({ refus, ErreurEdition, reference }) {
       const id = colonne === 'capacite_id' ? reference(ctx, valeurs.capacite_id, 'capacite') : valeurs[colonne];
       if (!lireLigne(db, table, { id })) throw new ErreurEdition(404, `${introuvable} : ${id}`);
       const ligne = { capacite_id: null, entree_id: null, race_don_id: null, arme_famille_id: null, pas: null, niveaux: null, condition: null, ...valeurs, [colonne]: id };
-      verifier(db, ligne, valeurs);
+      verifier(ctx, ligne, valeurs);
       const numero = numeroDe(ctx, op);
       w.inserer('don_bonus', { id: numero, ...ligne });
       return { id: numero, resume: `Bonus ajouté à ${nomDuDon(db, ligne)} : ${enClair(db, ligne)}` };
