@@ -9,7 +9,7 @@
 // Fonctions pures, sans dépendance navigateur : le service (serveur/notes-de-version.mjs) et le processus de mise à jour
 // (serveur/paquet.mjs) lisent les tables puis appellent comparerBases ; la page affiche avec lib/notes-de-version-rendu.mjs.
 import { CATEGORIES_DE_MONSTRE, EPOQUES_SAISIE, OUI_NON, PORTEES_SAISIE, STATS_VARIABLES, TABLES } from './edition-modele.mjs';
-import { MAINS } from './arme-champs.mjs';
+import { CHOIX_DES_MAINS } from './arme-champs.mjs';
 import { CASES_D_AMELIORATION_DE_BOUCLIER } from './armure-champs.mjs';
 import { PAGES_DE_L_EQUIPEMENT, SOUS_ONGLETS_DE_LA_CEINTURE } from './equipement.mjs';
 import { FAMILLES_DE_LA_CEINTURE } from './ceinture-db.mjs';
@@ -352,7 +352,7 @@ const DEFINITIONS = [
     groupe: (r, x) => x.nom('arme_famille', r.famille_id), entite: (r) => r.nom, ordre: (r, x) => [1, x.ordre('arme_famille', r.famille_id), r.ordre ?? 0],
     valeur: (colonne, v, x) =>
       colonne === 'depart_possible' ? libelleDeChoix(OUI_NON, v)
-        : colonne === 'mains' ? (v ? libelleDeChoix(MAINS, v) : v)
+        : colonne === 'mains' ? (v ? libelleDeChoix(CHOIX_DES_MAINS, v) : v)
           : colonne === 'type_id' ? x.nom('arme_type', v) : v,
   },
   {

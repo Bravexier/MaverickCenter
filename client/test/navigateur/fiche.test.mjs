@@ -521,9 +521,6 @@ const pastillesVues = (l) => l.map((e) => {
   return { texte: e.textContent, couleurs: [...new Set((backgroundImage === 'none' ? backgroundColor : backgroundImage).match(/rgba?\([^)]+\)/g))] };
 });
 
-/** Le tag des mains sur la fiche, d'après la mention de la page Armes. */
-const TAG_DES_MAINS = { 'une main': ['1 main'], 'deux mains': ['2 mains'], 'une ou deux mains': ['Mixte'], '': [] };
-
 test('sous l’arme choisie, la pastille de sa compétence est celle de la page Armes, suivie de ses mains, d’un seul tenant ; « Aucune » les enlève ; la fiche rouverte les remontre', async (t) => {
   // une arme de chaque couple compétence et mains, lu sur la page Armes ; celles d'une même compétence se suivent : seules leurs mains changent
   const { page: armes } = await site.page(t);
@@ -531,7 +528,7 @@ test('sous l’arme choisie, la pastille de sa compétence est celle de la page 
   const modeles = armes.locator('tr.arme:not(.arme--elementaire) .arme-comp');
   const lignes = await modeles.evaluateAll((l) => l.map((e) => ({ id: e.closest('tr').dataset.arme, mention: e.closest('tr').querySelector('.arme__mains').textContent.trim() })));
   const sortes = [...new Map((await modeles.evaluateAll(pastillesVues))
-    .map((vue, i) => [`${vue.texte} ${lignes[i].mention}`, { id: lignes[i].id, vue, mains: TAG_DES_MAINS[lignes[i].mention] }])).values()]
+    .map((vue, i) => [`${vue.texte} ${lignes[i].mention}`, { id: lignes[i].id, vue, mains: lignes[i].mention ? [lignes[i].mention] : [] }])).values()]
     .sort((a, b) => a.vue.texte.localeCompare(b.vue.texte));
   assert.ok(sortes.some(({ vue }) => vue.couleurs.length === 1) && sortes.some(({ vue }) => vue.couleurs.length === 2), 'des pastilles d’une et de deux couleurs');
   for (const options of [{ largeur: 1280 }, { largeur: 768, hauteur: 1024, hasTouch: true }, TELEPHONE]) {

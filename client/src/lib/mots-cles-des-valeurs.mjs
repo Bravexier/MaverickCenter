@@ -9,6 +9,9 @@
 // l'autre, n'a donc aucun cache à invalider). Une base d'avant la migration 0125 n'a ni la table ni la colonne : aucun lien.
 //   - Une caractéristique et une compétence (caracteristique.mot_cle_id, competence.mot_cle_id, migration 0142) : `texte` = null (la page garde son libellé) ; une base
 //     d'avant la 0142 n'a pas la colonne : l'objet correspondant reste vide.
+//   - Les mains d'une arme (arme.mains, décision R504) : aucune colonne ne les lie, le mot-clé est retrouvé par sa clé (arme-champs.mjs#MAINS), ou par une clé
+//     qu'il a quittée ; `texte` = null (la page garde son libellé).
+import { MAINS } from './arme-champs.mjs';
 import { lireUnMotCle } from './mots-cles-db.mjs';
 import { classeDuMotCle } from './mots-cles-liens.mjs';
 
@@ -25,15 +28,27 @@ const lienDe = (m, { texte = null, magie_id = null } = {}) => ({
   url: m.url ?? null, icone: m.icone ?? null, texte, magie_id,
 });
 
+/** Le mot-clé de clé `cle`, sinon celui qui l'a quittée ; null sans l'un ni l'autre. */
+function motCleDeCle(db, cle) {
+  const trouve = db.prepare('SELECT id FROM mot_cle WHERE cle = ?').get(cle)
+    ?? (existe(db, 'mot_cle_ancienne_cle') ? db.prepare('SELECT mot_cle_id AS id FROM mot_cle_ancienne_cle WHERE cle = ?').get(cle) : null);
+  return trouve ? lireUnMotCle(db, trouve.id) : null;
+}
+
 /**
  * Les liens de toutes les valeurs fermées : { degats: { [type de dégâts]: lien | null }, magies: { [id de magie]: lien | null },
  * caracteristiques: { [id de caracteristique]: lien | null }, competences: { [id de competence]: lien | null } } — chaque type de dégâts de type_degats, chaque
- * magie, caractéristique et compétence y a sa clé (null sans mot-clé ; objet vide si la colonne n'existe pas encore). Un lien est celui de lienDe ci-dessus.
+ * magie, caractéristique et compétence y a sa clé (null sans mot-clé ; objet vide si la colonne n'existe pas encore) ; et mains : { une, deux, une_ou_deux },
+ * null sans mot-clé. Un lien est celui de lienDe ci-dessus.
  * @param {import('node:sqlite').DatabaseSync} db
  */
 export function liensDesValeursFermees(db) {
-  const sortie = { degats: {}, magies: {}, caracteristiques: {}, competences: {} };
-  if (!existe(db, 'mot_cle')) return sortie;
+  const sortie = { degats: {}, magies: {}, caracteristiques: {}, competences: {}, mains: {} };
+  if (!existe(db, 'mot_cle') || !aLaColonne(db, 'mot_cle', 'cle')) return sortie;
+  for (const { valeur, cle } of MAINS) {
+    const m = motCleDeCle(db, cle);
+    sortie.mains[valeur] = m ? lienDe(m) : null;
+  }
   // le mot-clé d'une magie est celui de sa page (même id ; migration 0150) : « magie » est liée quand la page porte la colonne
   const tablesLiees = ['magie', 'type_degats', 'caracteristique', 'competence']
     .filter((t) => existe(db, t) && aLaColonne(db, t === 'magie' ? 'page' : t, 'mot_cle_id'));

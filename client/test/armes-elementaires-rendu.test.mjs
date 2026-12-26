@@ -119,11 +119,11 @@ test('R401 : les mains — « deux mains » quand le tableau l’écrit, sinon u
   assert.equal(mainsDUneArmeElementaire({ deux_mains: true }), 'deux');
   for (const { ae } of toutes) {
     const html = ligneDe(ae);
-    assert.ok(html.includes(`</button></span><span class="arme__mains">${RENDUS_DES_ARMES['arme-mains'](ae.deux_mains ? 'deux' : 'une_ou_deux')}</span>`), `${ae.id} : ses mains`);
+    assert.ok(html.includes(`</button></span><span class="arme__mains">${RENDUS_DES_ARMES['arme-mains'](ae.deux_mains ? 'deux' : 'une_ou_deux', ae, contexte)}</span>`), `${ae.id} : ses mains`);
   }
   const f = armes.familles.find((x) => x.armes.some((a) => a.mains === 'une_ou_deux'));
   const catalogue = htmlDeLigneDArme(f.armes.find((a) => a.mains === 'une_ou_deux'), contexte);
-  assert.match(catalogue, /<\/button><\/span><span class="arme__mains"[^>]*>[^<]*<\/span><span class="arme__note"/);
+  assert.match(catalogue, /<\/button><\/span><span class="arme__mains"[^>]*><span class="arme-main">[^<]*<\/span><\/span><span class="arme__note"/);
 });
 
 test('R401, type de dégâts : la colonne dit les types physiques écrits (tous, aucun choix), puis « + » et la magie ; sans type écrit, la magie seule', () => {

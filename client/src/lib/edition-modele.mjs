@@ -19,7 +19,7 @@
 import { NIVEAUX_DE_DON, TYPES_DE_DON_SAISIE } from './dons-edition.mjs';
 import { POTENTIEL_ILLIMITE } from './potentiel-illimite.mjs';
 import { dimensionsDuPortrait, empreinte, estUnPortrait, limiteDePortrait, PORTRAIT_MAX, resumeDuPortrait } from './portrait.mjs';
-import { ECRITURES_DE_COMPETENCE, MAINS } from './arme-champs.mjs';
+import { CHOIX_DES_MAINS, ECRITURES_DE_COMPETENCE } from './arme-champs.mjs';
 import { TYPES_D_ARMURE } from './armure-champs.mjs';
 import { EPOQUES, PORTEES } from './chronologie.mjs';
 
@@ -423,7 +423,7 @@ export const TABLES = {
     libelle: 'Arme',
     colonnes: {
       nom: { type: 'ligne', libelle: 'Nom', requis: true },
-      mains: { type: 'choix', libelle: 'Mains', choix: MAINS },
+      mains: { type: 'choix', libelle: 'Mains', choix: CHOIX_DES_MAINS },
       competence_brut: { type: 'choix', libelle: 'Compétence', requis: true, choix: ECRITURES_DE_COMPETENCE.map((c) => ({ valeur: c, libelle: c })) },
       type_id: { type: 'choix', libelle: 'Type d’arme', requis: true, liste: 'typesDArmes' },
       cout_brut: { type: 'ligne', libelle: 'Coût (« 10 Ro »)' },

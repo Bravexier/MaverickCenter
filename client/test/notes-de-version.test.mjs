@@ -146,7 +146,7 @@ test('armes (migration 0034) : une arme sous sa famille, un matériau, une amél
   const lignes = comparerBases(ref, dev).filter((l) => l.domaine === 'armes');
   const champ = (c) => lignes.find((l) => l.champ === c);
   assert.deepEqual([champ('Arme de départ').avant, champ('Arme de départ').apres, champ('Arme de départ').groupe], ['Non', 'Oui', 'ÉPÉES']);
-  assert.deepEqual([champ('Mains').nature, champ('Mains').apres], ['ajoute', 'deux mains']);
+  assert.deepEqual([champ('Mains').nature, champ('Mains').apres], ['ajoute', 'Deux mains']);
   assert.deepEqual([champ('Type d’arme').avant, champ('Type d’arme').apres], ['Épée', 'Dague']);
   // les effets d'un matériau sur une arme : domaine des composants (décision R62)
   assert.ok(!lignes.some((l) => l.table_nom === 'materiau_arme'));
