@@ -633,11 +633,11 @@ Cas limites non reposés : le dé de la surcharge au Mode Hyper 100 % et les dé
 
 ## 18. Mains des armes (2026-12-26)
 
-Chaque arme du tableau porte « 1 main », « 2 mains » ou « mixte » (R501). Pour ces armes, aucun texte ne le dit clairement : la valeur du site reste à confirmer.
+Chaque arme du tableau porte « Une main », « Deux mains » ou « Bâtarde » (R501, libellés de R504). Pour ces armes, aucun texte ne le dit clairement : la valeur du site reste à confirmer.
 
 | # | Question | Ce que fait le site en attendant |
 | --- | --- | --- |
-| MA1 | **Armes de poing en paire** (Gants, Griffes, Griffe d'ours, Glasius, Poing de Puissance, Tonfa) : (a) mixte ; (b) 2 mains. Le don « Étourdissement » du Boxeur écrit : « Les coups avec des armes de pugilats avec un bouclier ont 5% de chance d'étourdir l'ennemi. » | (a), mixte |
-| MA2 | **Armes de jambes** (Grèves, Grèves cloutées, Super jambe, Tibia de Véloce), qui laissent les mains libres : (a) 1 main ; (b) 2 mains ; (c) mixte. | (a), 1 main |
-| MA3 | **Lances simples** (Lance, Lance fine, Lanclair, Harpon, Trident, Bident) : (a) mixte ; (b) 2 mains. | (a), mixte |
+| MA1 | **Armes de poing en paire** (Gants, Griffes, Griffe d'ours, Glasius, Poing de Puissance, Tonfa) : (a) bâtarde ; (b) deux mains. Le don « Étourdissement » du Boxeur écrit : « Les coups avec des armes de pugilats avec un bouclier ont 5% de chance d'étourdir l'ennemi. » | **Décidé (R504)** : (a), bâtarde |
+| MA2 | **Armes de jambes** (Grèves, Grèves cloutées, Super jambe, Tibia de Véloce), qui laissent les mains libres : (a) une main ; (b) deux mains ; (c) bâtarde. | **Décidé (R504)** : (c), bâtarde |
+| MA3 | **Lances simples** (Lance, Lance fine, Lanclair, Harpon, Trident, Bident) : (a) bâtarde ; (b) deux mains. | (a), bâtarde |
 | MA4 | **Armes de monstres** : 11 n'ont pas de valeur (Aiguille de vitrail, Arc du rayon, Dague crépusculaire, Épée d'argile, Épée de verre, Griffe de boue, Griffe de carcalanche, Lame de cristal, Lame de verre rouge, Lance de sable, Lance d'os jaune), et elles ne se modifient pas sur le site (R45 : « des armes qui sont exclusives pour des monstres »). (a) les laisser sans tag ; (b) leur donner aussi leurs mains. | (a), aucun tag |
