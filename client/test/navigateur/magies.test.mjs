@@ -107,3 +107,19 @@ test('R493 : aucun nom n’est coupé en plein mot dans les pastilles de la cart
   }
   assert.deepEqual(erreurs, []);
 });
+
+test('R493 : un texte agrandi dans les réglages du navigateur ne fait pas se toucher les pastilles, ni se couper un nom sur la carte large', async (t) => {
+  const { page, contexte, erreurs } = await site.page(t);
+  const reglages = await contexte.newCDPSession(page);
+  for (const taille of [20, 24]) { // 16 px par défaut : un texte à 125 et à 150 % ; les seuils en rem suivent
+    await reglages.send('Page.setFontSizes', { fontSizes: { standard: taille } });
+    await ouvrir(page, 'ouvert');
+    for (const largeur of [320, 360, 390, 768, 1024, 1280, 1536, 1920]) {
+      await page.setViewportSize({ width: largeur, height: 900 });
+      const { coupes, serrees } = await pastilles(page);
+      assert.deepEqual(serrees, [], `à ${largeur} px, texte de ${taille} px`);
+      if (largeur > 60 * taille) assert.deepEqual(coupes, [], `à ${largeur} px, texte de ${taille} px`);
+    }
+  }
+  assert.deepEqual(erreurs, []);
+});
