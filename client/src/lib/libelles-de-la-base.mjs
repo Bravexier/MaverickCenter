@@ -153,6 +153,7 @@ export const NOMS_DES_TABLES = Object.freeze({
   personnage_maitrise_choix: 'Maîtrise d’arme choisie du personnage',
   personnage_objet: 'Objet du sac ou de la ceinture du personnage',
   personnage_resistance_choix: 'Résistance choisie du personnage',
+  personnage_don_choix: 'Choix d’un don du personnage',
   personnage_sort: 'Sort du personnage',
   personnage_specialisation_magie: 'Spécialisation magique du personnage',
 });
@@ -237,7 +238,8 @@ const geler = (o) => Object.freeze(Object.fromEntries(Object.entries(o).map(([k,
 
 /** Le nom des colonnes propres à une table (sans libellé dans TABLES, ou dont le nom commun ne dit pas assez). */
 export const NOMS_DES_COLONNES = geler({
-  personnage: { biographie: 'Biographie' },
+  personnage: { biographie: 'Biographie', sexe: 'Sexe' },
+  personnage_don_choix: { source: 'Don', zone: 'Endroit du corps' },
   creature: { bloc_id: 'Bloc d’invocation', invocation_id: 'Invocation' },
   arme_type: { de: 'Dé de dégâts', de_regle: 'Règle du dé', portee_min: 'Portée minimale', portee_max: 'Portée maximale', portee_brut: 'Portée (telle qu’écrite)' },
   baton_magique: { recette_id: 'Recette' },

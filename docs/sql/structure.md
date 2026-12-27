@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 198 : 233 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 200 : 234 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -21,7 +21,7 @@
 - [9. ÉQUIPEMENT, RESSOURCES, CRAFT, MÉTIERS (familles « equipement », « craft », « docs_typees »)](#9-équipement-ressources-craft-métiers-familles--equipement---craft---docstypees) : `monnaie`, `niveau_alchimie`, `affinite`, `arme_famille`, `arme_type`, `ressource`, `materiau_arme`, `materiau_armure`, `materiau_bouclier`, `materiau`, `gemme`, `bois`, `ingredient_alchimie`, `potion`, `potion_etat`, `kit_alchimie`, `fiole_verre`, `recette`, `recette_genre_test`, `recette_produit`, `recette_ingredient`, `baton_magique`, `metier`, `metier_bonus`, `metier_recette_famille`, `metier_objet_depart`, `arme`, `arme_degats`, `arme_prerequis`, `arme_elementaire`, `arme_elementaire_degats`, `arme_elementaire_type_competence`, `armure_emplacement`, `armure`, `armure_degats`, `armure_elementaire`, `armure_elementaire_effet`, `bouclier_classe`, `bouclier_poids`, `bouclier`, `amelioration_cible`, `amelioration_equipement`, `accessoire_emplacement`, `accessoire_propriete`, `accessoire_effet`, `accessoire_effet_gemme`, `accessoire_effet_cible`, `accessoire_monture`, `familier`, `familier_effet`, `batiment`, `machine_guerre`, `maladie`, `maladie_methode`
 - [10. TRANSVERSAL : écarts entre sources](#10-transversal--écarts-entre-sources) : `ecart_source`, `correction`
 - [12. VUES (toujours à jour : rien à recalculer)](#12-vues-toujours-à-jour--rien-à-recalculer) : `v_page_entite`, `v_affinite`, `v_ingredient_alchimie`, `cle_page`, `v_mot_cle`, `v_mot_cle_synonyme`, `v_magie_incompatible`, `v_race_carac_borne`, `v_race_magie_innee`, `v_ethnie_descriptif`, `v_race_don_tableau_cellule`, `v_regard_peuple`, `v_creature_magie`, `v_creature_resistance`, `v_creature_cout_invocation`, `v_creature_meme_bloc`, `v_arme`, `v_amelioration_total`, `v_objet_ceinture`, `v_niveau`, `v_classe_depart`, `v_capacite_exclusive`, `v_maitrise_arme_part_famille`
-- [13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)](#13-personnages--les-vraies-fiches-joueurs-et-prétirés-les-groupes-de-jeu-et-la-visibilité-saisie-jamais-importée--migration-0011) : `utilisateur`, `utilisateur_role`, `personnage`, `personnage_portrait`, `personnage_dieu`, `personnage_biographie_image`, `personnage_partage`, `personnage_classe`, `personnage_specialisation_magie`, `personnage_caracteristique`, `personnage_competence`, `personnage_entrainement`, `personnage_acquis_choix`, `personnage_resistance_choix`, `personnage_metier_bonus`, `personnage_capacite`, `personnage_don_obtenu`, `personnage_sort`, `personnage_sort_prepare`, `personnage_livre_sort`, `personnage_maitrise_choix`, `v_personnage_maitrise_choix`, `personnage_arme`, `personnage_armure_partie`, `personnage_bouclier_materiau`, `personnage_accessoire`, `personnage_objet`, `personnage_action_usage`, `groupe`, `groupe_membre`, `galerie_image`, `galerie_lien`, `galerie_fichier`, `v_personnage_niveau`, `v_personnage_don_acquis`, `v_personnage_maitrise_part`, `v_personnage_maitrise_arme`, `v_personnage_visible`, `v_personnage_controle`
+- [13. PERSONNAGES : les vraies fiches (joueurs et prétirés), les groupes de jeu et la visibilité (saisie, jamais importée ; migration 0011)](#13-personnages--les-vraies-fiches-joueurs-et-prétirés-les-groupes-de-jeu-et-la-visibilité-saisie-jamais-importée--migration-0011) : `utilisateur`, `utilisateur_role`, `personnage`, `personnage_portrait`, `personnage_dieu`, `personnage_biographie_image`, `personnage_partage`, `personnage_classe`, `personnage_specialisation_magie`, `personnage_caracteristique`, `personnage_competence`, `personnage_entrainement`, `personnage_acquis_choix`, `personnage_resistance_choix`, `personnage_don_choix`, `personnage_metier_bonus`, `personnage_capacite`, `personnage_don_obtenu`, `personnage_sort`, `personnage_sort_prepare`, `personnage_livre_sort`, `personnage_maitrise_choix`, `v_personnage_maitrise_choix`, `personnage_arme`, `personnage_armure_partie`, `personnage_bouclier_materiau`, `personnage_accessoire`, `personnage_objet`, `personnage_action_usage`, `groupe`, `groupe_membre`, `galerie_image`, `galerie_lien`, `galerie_fichier`, `v_personnage_niveau`, `v_personnage_don_acquis`, `v_personnage_maitrise_part`, `v_personnage_maitrise_arme`, `v_personnage_visible`, `v_personnage_controle`
 - [14. ÉDITION : le journal des modifications faites depuis le site de dev (saisie, jamais importée ; migration 0017)](#14-édition--le-journal-des-modifications-faites-depuis-le-site-de-dev-saisie-jamais-importée--migration-0017) : `modification_lot`, `modification`, `lot_de_changements`, `numero_donne`, `note_version_brouillon`, `migration_recue`
 - [15. NOTES DE VERSION : ce que chaque version a changé dans les règles, et l'historique des modifications faites sur le site de dev](#15-notes-de-version--ce-que-chaque-version-a-changé-dans-les-règles-et-lhistorique-des-modifications-faites-sur-le-site-de-dev) : `note_version`, `note_version_ligne`, `note_version_ligne_partie`, `historique_lot`, `historique_modification`
 
@@ -1224,7 +1224,7 @@ Dons acquis qui comptent comme une condition de plus dans le nombre d'emplacemen
 
 ### `don_bonus`
 
-Bonus chiffrés d'un don, comptés par la fiche (décision R502, migration 0198 ; demande du propriétaire : « Il faudra repenser la table des dons pour inclure ce type de bonus. ») : ce que le don donne tout le temps et que la fiche additionne (l'AM de base du Moine, la santé du Lutteur, l'initiative du Myrmidon…), rangé comme une donnée du don et jamais relu de son texte. Un bonus de situation (« contre les non-morts ») n'a pas de ligne : le texte du don le mentionne (R128) ; ni un don de classe ou une entrée qui n'est pas un passif. Posé sur un don de race, il remplace ce que l'ethnie porte déjà (ethnie.bonus_ap…). Écrits et modifiés sur le site de dev, avec le don ; lus par lib/fiche-regles.mjs (`bonus` d'un don), comptés par lib/fiche-moteur.mjs#bonusDesDons ; le vocabulaire et ses noms : lib/don-bonus.mjs#CIBLES_DES_BONUS. Un bonus appartient à un seul don : un don de classe (`capacite_id`), une entrée du tableau annexe d'une classe (`entree_id`, les dons « Variable » du Mage Bleu, R181) ou un don de race (`race_don_id`). cible : armure_ap, armure_am (de base), sante, chakra, barriere, initiative, vitesse_sol, vitesse_nage ; portee_armes et degats_armes : les armes de la famille `arme_famille_id`, ou toutes sans elle (une ligne par famille quand le don en cite plusieurs) ; symbiose_am : l'armure magique que donne la posture Symbiose (R100), multipliée par `valeur` ; valeur : signée (« perd -2 mouvement sur l'eau ») ; avec `pas` et `niveaux`, elle augmente de `pas` tous les `niveaux` niveaux, à l'inférieur (R110) : valeur + pas × ⌊N ÷ niveaux⌋, N le niveau de la classe du don, ou le niveau global pour un don de race.
+Bonus chiffrés d'un don, comptés par la fiche (décision R502, migration 0198 ; demande du propriétaire : « Il faudra repenser la table des dons pour inclure ce type de bonus. ») : ce que le don donne tout le temps et que la fiche additionne (l'AM de base du Moine, la santé du Lutteur, l'initiative du Myrmidon…), rangé comme une donnée du don et jamais relu de son texte. Un bonus de situation (« contre les non-morts ») n'a pas de ligne : le texte du don le mentionne (R128) ; ni un don de classe ou une entrée qui n'est pas un passif. Posé sur un don de race, il remplace ce que l'ethnie porte déjà (ethnie.bonus_ap…). Écrits et modifiés sur le site de dev, avec le don ; lus par lib/fiche-regles.mjs (`bonus` d'un don), comptés par lib/fiche-moteur.mjs#bonusDesDons ; le vocabulaire et ses noms : lib/don-bonus.mjs#CIBLES_DES_BONUS. Un bonus appartient à un seul don : un don de classe (`capacite_id`), une entrée du tableau annexe d'une classe (`entree_id`, les dons « Variable » du Mage Bleu, R181) ou un don de race (`race_don_id`). cible : armure_ap, armure_am (de base), sante, chakra, barriere, initiative, vitesse_sol, vitesse_nage ; portee_armes et degats_armes : les armes de la famille `arme_famille_id` (une ligne par famille quand le don en cite plusieurs) ou du genre `arme_genre`, ou toutes sans eux ; symbiose_am : l'armure magique que donne la posture Symbiose (R100), multipliée par `valeur` ; degats_sorts (les sorts d'attaque, R102, R500), portee_sorts, degats_subis et degats_magiques_subis (dégâts reçus, montant fixe retiré à la toute fin du calcul, R508) ; arme_genre (R507) : contact, distance (catégorie de la famille), legeres (une compétence de l'arme est l'Arme Légère), elementaires, choisie (la famille que le joueur choisit sur sa fiche pour ce don : personnage_don_choix) ; jamais avec `arme_famille_id` ; posture_id : le bonus ne joue que dans cette posture ; mesure (R509) : « tous les N » compte N % de santé perdue ou N points de chakra du moment au lieu de N niveaux ; zone (R510) : l'endroit du corps protégé (armure_ap, armure_am), `choisie` = choisi sur la fiche ; type_degats_id : degats_subis contre ce seul type ; ce qui dépend du moment (posture, mesure, santé, chakra) ne vise jamais santé, chakra, barrière ni Symbiose ; valeur : signée (« perd -2 mouvement sur l'eau ») ; avec `pas` et `niveaux`, elle augmente de `pas` tous les `niveaux` niveaux, à l'inférieur (R110) : valeur + pas × ⌊N ÷ niveaux⌋, N le niveau de la classe du don, ou le niveau global pour un don de race (avec `mesure`, N la santé perdue en % ou le chakra du moment) ; condition : sans_armure, avec_armure, deux_armes, sante_sous_moitie, chakra_sur_moitie, premier_coup_du_tour (dégâts reçus seulement) ; NULL = toujours.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
@@ -1233,11 +1233,16 @@ Bonus chiffrés d'un don, comptés par la fiche (décision R502, migration 0198 
 | `entree_id` | TEXT | non | → classe_annexe_entree.id |  |
 | `race_don_id` | TEXT | non | → race_don.id |  |
 | `cible` | TEXT | oui |  |  |
-| `arme_famille_id` | TEXT | non | → arme_famille.id | portee_armes, degats_armes : la seule famille visée ; NULL = toutes les armes |
+| `arme_famille_id` | TEXT | non | → arme_famille.id | portee_armes, degats_armes : la seule famille visée ; NULL avec arme_genre NULL = toutes les armes |
 | `valeur` | INTEGER | oui |  |  |
-| `pas` | INTEGER | non |  | NULL : le bonus ne change pas avec le niveau |
+| `pas` | INTEGER | non |  | NULL : le bonus ne change pas avec le niveau ni la mesure |
 | `niveaux` | INTEGER | non |  |  |
-| `condition` | TEXT | non |  | NULL = toujours ; sans_armure : aucune armure portée |
+| `condition` | TEXT | non |  |  |
+| `arme_genre` | TEXT | non |  |  |
+| `posture_id` | TEXT | non | → posture.id | le bonus ne joue que dans cette posture ; NULL = toutes |
+| `mesure` | TEXT | non |  | ce que « tous les N » (niveaux) compte ; NULL = le niveau |
+| `zone` | TEXT | non |  | armure_ap, armure_am : NULL = partout |
+| `type_degats_id` | TEXT | non | → type_degats.id | degats_subis : le seul type visé ; NULL = tous les coups |
 
 ## 7. RACES, ETHNIES, ACCESSIBILITÉS (famille « races »)
 
@@ -3373,6 +3378,7 @@ Une fiche de personnage : le haut de l'onglet Personnage (identité, magies, ali
 | `mode_hyper_100` | INTEGER | oui |  |  |
 | `mode_hyper_semaine` | INTEGER | non |  |  |
 | `biographie` | TEXT | non |  |  |
+| `sexe` | TEXT | non |  |  |
 
 ### `personnage_portrait`
 
@@ -3492,6 +3498,17 @@ Résistance à choisir (décision R124, migration 0069) : Drakos orange, tableau
 | `rang` | INTEGER | oui | PK 3 |  |
 | `etat_id` | TEXT | non | → etat.id | l'altération d'état retenue (R124) ; NULL pour une magie |
 | `magie_id` | TEXT | non | → magie.id | la magie choisie ou tirée (R137, migration 0071) ; NULL pour une altération |
+
+### `personnage_don_choix`
+
+Ce qu'un don fait choisir sur la fiche (décisions R507, R510 ; migration 0200) : la famille d'armes qu'il vise (don_bonus.arme_genre = 'choisie') ou l'endroit du corps qu'il protège en plus des jambes (don_bonus.zone = 'choisie'), `source` = l'id du don (de classe, d'entrée ou de race) ; une ligne retient l'un ou l'autre, jamais les deux (un don ne demande qu'un choix par fiche). Un choix devenu sans effet est ignoré par la fiche.
+
+| Colonne | Type | Obligatoire | Clé | Description |
+| --- | --- | --- | --- | --- |
+| `personnage_id` | TEXT | oui | PK 1, → personnage.id |  |
+| `source` | TEXT | oui | PK 2 |  |
+| `arme_famille_id` | TEXT | non | → arme_famille.id |  |
+| `zone` | TEXT | non |  |  |
 
 ### `personnage_metier_bonus`
 

@@ -55,6 +55,7 @@ test('0198 : rejouée sur la base d’avant, la migration rend la structure de d
     db.exec('DROP TABLE don_bonus');
     db.exec('BEGIN');
     rejouerLaMigration(db, '0198-bonus-des-dons.sql');
+    rejouerLaMigration(db, '0199-bonus-des-dons-elargis.sql'); // la table élargie (décisions R506 à R510), pour rejoindre la structure d'aujourd'hui
     db.exec('COMMIT');
     assert.deepEqual(comparerLesSchemas(db, baseNeuve()), []);
     assert.equal(combien(db), 0, 'structure seule : aucune ligne');

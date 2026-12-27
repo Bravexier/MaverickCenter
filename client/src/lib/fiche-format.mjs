@@ -12,7 +12,7 @@
  */
 export const TABLES_FICHES = Object.freeze([
   'utilisateur', 'utilisateur_role', 'personnage', 'personnage_portrait', 'personnage_dieu', 'personnage_biographie_image', 'personnage_partage', 'personnage_classe', 'personnage_specialisation_magie', 'personnage_caracteristique', 'personnage_competence',
-  'personnage_entrainement', 'personnage_acquis_choix', 'personnage_resistance_choix', 'personnage_metier_bonus', 'personnage_capacite',
+  'personnage_entrainement', 'personnage_acquis_choix', 'personnage_resistance_choix', 'personnage_don_choix', 'personnage_metier_bonus', 'personnage_capacite',
   'personnage_don_obtenu', 'personnage_sort', 'personnage_sort_prepare', 'personnage_livre_sort', 'personnage_maitrise_choix', 'personnage_arme', 'personnage_armure_partie', 'personnage_bouclier_materiau', 'personnage_accessoire', 'personnage_objet', 'personnage_action_usage', 'groupe',
   'groupe_membre', 'galerie_image', 'galerie_lien', 'galerie_fichier',
 ]);
@@ -54,6 +54,9 @@ export const PARTIES_DE_FICHE = Object.freeze({
   // (décision R137, migration 0071 : Ocultomancien « Résilience » ; l'Anansi d'Arcane n'en relève plus depuis R339 ; décision R505 : une vulnérabilité de la
   // magie innée, Ocultomancien « Adaptation »)
   resistance_choix: 'personnage_resistance_choix',
+  // le choix qu'un don demande à la fiche, famille d'armes ou endroit du corps (décisions R507 et R510, migration 0200) : { source (l'id du don),
+  // arme_famille_id | zone } ; un choix par don, aucune ligne = choix en attente
+  don_choix: 'personnage_don_choix',
 });
 
 /**
@@ -750,6 +753,8 @@ export function ficheVide(nom = '') {
     gains_sante: 0,
     gains_chakra: 0,
     nm_mj: 0,
+    // « Sexe » : F, M ou rien (décision R511, migration 0200)
+    sexe: null,
     // le Mode Hyper et le Mode Hyper 100 % décochés (décision R172, migration 0084 ; le compteur de la semaine, mode_hyper_semaine, absent : au maximum)
     mode_hyper: 0,
     mode_hyper_100: 0,

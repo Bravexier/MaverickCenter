@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { CIBLES_DES_BONUS, CONDITIONS_DES_BONUS, cibleDuBonus, texteDuBonus } from '../src/lib/don-bonus.mjs';
+import { CIBLES_DES_BONUS, CONDITIONS_DES_BONUS, GENRES_D_ARMES, MESURES_DES_BONUS, ZONES_DES_BONUS, cibleDuBonus, conditionDuBonus, sujetDuBonus, texteDuBonus } from '../src/lib/don-bonus.mjs';
 
 const db = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
 db.exec(readFileSync(new URL('../../data/schema.sql', import.meta.url), 'utf8'));
@@ -37,7 +37,10 @@ const passe = (valeurs) => {
 test('R502 : le vocabulaire d’un bonus est celui que la table admet, sans valeur en double et chacune avec son nom', () => {
   assert.deepEqual(CIBLES_DES_BONUS.map((c) => c.valeur).sort(), admises('don_bonus_cible'));
   assert.deepEqual(CONDITIONS_DES_BONUS.map((c) => c.valeur).sort(), admises('don_bonus_condition'));
-  for (const liste of [CIBLES_DES_BONUS, CONDITIONS_DES_BONUS]) {
+  assert.deepEqual(GENRES_D_ARMES.map((c) => c.valeur).sort(), admises('don_bonus_arme_genre'));
+  assert.deepEqual(MESURES_DES_BONUS.map((c) => c.valeur).sort(), admises('don_bonus_mesure'));
+  assert.deepEqual(ZONES_DES_BONUS.map((c) => c.valeur).sort(), admises('don_bonus_zone'));
+  for (const liste of [CIBLES_DES_BONUS, CONDITIONS_DES_BONUS, GENRES_D_ARMES, MESURES_DES_BONUS, ZONES_DES_BONUS]) {
     assert.equal(new Set(liste.map((c) => c.libelle)).size, liste.length, 'des noms distincts');
     for (const c of liste) assert.ok(c.libelle && c.libelle !== c.valeur, c.valeur);
   }
@@ -45,14 +48,43 @@ test('R502 : le vocabulaire d’un bonus est celui que la table admet, sans vale
   assert.equal(cibleDuBonus('inconnue'), null);
 });
 
-test('R502 : `armes` et `multiplie` disent ce que la table admet d’une cible (famille d’armes, progression, condition)', () => {
-  for (const { valeur: cible, armes, multiplie } of CIBLES_DES_BONUS) {
+test('R502, R507 à R510 : les drapeaux d’une cible et d’une condition disent ce que la table admet (armes, endroit, type, moment, dégâts reçus)', () => {
+  for (const { valeur: cible, armes, multiplie, endroit, typeDeDegats, sansMoment, recus } of CIBLES_DES_BONUS) {
     assert.ok(passe({ cible, valeur: 2 }), cible);
     assert.equal(passe({ cible, valeur: 2, arme_famille_id: 'famille' }), Boolean(armes), `${cible} : une famille d’armes`);
+    for (const { valeur: arme_genre } of GENRES_D_ARMES) assert.equal(passe({ cible, valeur: 2, arme_genre }), Boolean(armes), `${cible} : ${arme_genre}`);
+    for (const { valeur: zone } of ZONES_DES_BONUS) assert.equal(passe({ cible, valeur: 2, zone }), Boolean(endroit), `${cible} : ${zone}`);
+    assert.equal(passe({ cible, valeur: 2, type_degats_id: 'glace' }), Boolean(typeDeDegats), `${cible} : un type de dégâts`);
     assert.equal(passe({ cible, valeur: 2, pas: 1, niveaux: 5 }), !multiplie, `${cible} : une progression`);
     assert.equal(passe({ cible, valeur: 1 }), !multiplie, `${cible} : une valeur de 1`);
-    for (const { valeur: condition } of CONDITIONS_DES_BONUS) assert.equal(passe({ cible, valeur: 2, condition }), !multiplie, `${cible} : ${condition}`);
+    assert.equal(passe({ cible, valeur: 2, posture_id: 'posture' }), !sansMoment, `${cible} : une posture`);
+    for (const { valeur: mesure } of MESURES_DES_BONUS) assert.equal(passe({ cible, valeur: 2, pas: 1, niveaux: 5, mesure }), !sansMoment, `${cible} : ${mesure}`);
+    for (const { valeur: condition, moment, recus: surLesRecus } of CONDITIONS_DES_BONUS) {
+      const admise = !multiplie && !(moment && sansMoment) && !(surLesRecus && !recus);
+      assert.equal(passe({ cible, valeur: 2, condition }), admise, `${cible} : ${condition}`);
+    }
   }
+});
+
+test('R506 à R510 : les phrases d’un bonus à plusieurs dimensions', () => {
+  const lignes = [
+    [{ cible: 'degats_armes', valeur: 3, arme_genre: 'contact' }, {}, 'Dégâts des armes (de contact) +3'],
+    [{ cible: 'degats_armes', valeur: 15, arme_genre: 'choisie' }, {}, 'Dégâts des armes (famille choisie sur la fiche) +15'],
+    [{ cible: 'degats_armes', valeur: 0, pas: 2, niveaux: 10, mesure: 'sante_perdue' }, {}, 'Dégâts des armes +2 tous les 10 % de santé perdue'],
+    [{ cible: 'degats_sorts', valeur: 0, pas: 1, niveaux: 15, mesure: 'chakra' }, {}, 'Dégâts des sorts d’attaque +1 tous les 15 points de chakra'],
+    [{ cible: 'portee_sorts', valeur: 3, condition: 'chakra_sur_moitie' }, {}, 'Portée des sorts +3, chakra au-dessus de 50 %'],
+    [{ cible: 'degats_subis', valeur: -6, type_degats_id: 'glace' }, { type: 'Glace' }, 'Dégâts reçus (Glace) −6'],
+    [{ cible: 'degats_magiques_subis', valeur: -4, condition: 'premier_coup_du_tour' }, {}, 'Dégâts magiques reçus −4, premier coup du tour'],
+    [{ cible: 'armure_ap', valeur: 2, pas: 2, niveaux: 5, zone: 'jambes' }, {}, 'Armure physique (AP) de base (jambes) +2, puis +2 tous les 5 niveaux'],
+    [{ cible: 'degats_armes', valeur: 8, arme_genre: 'contact', posture_id: 'guide/postures#posture:neutre' }, { posture: 'Neutre' }, 'Dégâts des armes (de contact) +8, posture Neutre'],
+  ];
+  for (const [bonus, options, attendu] of lignes) assert.equal(texteDuBonus(bonus, options), attendu);
+  // le sujet et la condition seuls, pour les noms d'une ligne (retrait, refus)
+  const bonus = { cible: 'degats_armes', arme_genre: 'legeres', posture_id: 'p', condition: 'sante_sous_moitie' };
+  assert.equal(sujetDuBonus(bonus), 'Dégâts des armes (légères)');
+  assert.equal(conditionDuBonus(bonus, { posture: 'Neutre' }), ', santé sous 50 %, posture Neutre');
+  assert.equal(sujetDuBonus({ cible: 'armure_am', zone: 'choisie' }), 'Armure magique (AM) de base (endroit choisi sur la fiche)');
+  assert.equal(sujetDuBonus({ cible: 'degats_subis', type_degats_id: 'glace' }), 'Dégâts reçus (glace)', 'sans nom, l’identifiant');
 });
 
 test('R502 : un bonus s’écrit en une ligne', () => {
