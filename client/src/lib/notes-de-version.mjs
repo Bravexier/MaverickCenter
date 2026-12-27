@@ -11,7 +11,7 @@
 import { CATEGORIES_DE_MONSTRE, EPOQUES_SAISIE, OUI_NON, PORTEES_SAISIE, STATS_VARIABLES, TABLES } from './edition-modele.mjs';
 import { CHOIX_DES_MAINS } from './arme-champs.mjs';
 import { CASES_D_AMELIORATION_DE_BOUCLIER } from './armure-champs.mjs';
-import { texteDuBonus } from './don-bonus.mjs';
+import { nomDuTypeDeDegats, texteDuBonus } from './don-bonus.mjs';
 import { PAGES_DE_L_EQUIPEMENT, SOUS_ONGLETS_DE_LA_CEINTURE } from './equipement.mjs';
 import { FAMILLES_DE_LA_CEINTURE } from './ceinture-db.mjs';
 import { adresseDeLaPage, adresseQuiSuit } from './adresses-db.mjs';
@@ -107,9 +107,9 @@ export const TABLES_LUES = [
 
 /**
  * Tables lues avec elles pour nommer leurs lignes, sans être décrites : une entrée du tableau annexe d'une classe porte des bonus chiffrés (comparerBonusDesDons),
- * ses propres changements restent ceux d'une « autre table » (comparerAutresTables).
+ * ses propres changements restent ceux d'une « autre table » (comparerAutresTables) ; de même le type de dégâts qu'un bonus vise, nommé par sa magie.
  */
-export const TABLES_POUR_NOMMER = Object.freeze(['classe_annexe_entree']);
+export const TABLES_POUR_NOMMER = Object.freeze(['classe_annexe_entree', 'type_degats']);
 
 /** Les ressources de la page des composants, par genre (dans l'ordre de la page), et leur groupe dans la note. */
 const GROUPES_DE_COMPOSANT = {
@@ -574,7 +574,7 @@ function contexte(ref, dev) {
   const index = (base) => ({
     ...Object.fromEntries(['magie', 'classe', 'specialite', 'race', 'categorie_classe', 'peuple', 'caracteristique', 'monstre_espece', 'monstre',
       'arme_famille', 'arme_type', 'ressource', 'evenement', 'categorie_chronologie', 'mot_cle', 'categorie_mot_cle', 'page', 'monstre_capacite_commune', 'bouclier_classe',
-      'bouclier_poids', 'panneau_regles', 'niveau_alchimie', 'sort', 'type_sort', 'capacite', 'race_don', ...TABLES_POUR_NOMMER]
+      'bouclier_poids', 'panneau_regles', 'niveau_alchimie', 'sort', 'type_sort', 'capacite', 'race_don', 'posture', ...TABLES_POUR_NOMMER]
       .map((t) => [t, parId(lignesDe(base, t))])),
     // la tranche de score du butin, par rang (migration 0150 : le score « min-max » ne se stocke plus sur chaque case)
     tranche: new Map((lignesDe(base, 'monstre_butin_tranche') ?? []).map((t) => [t.rang, t])),
@@ -816,10 +816,10 @@ const DONS_A_BONUS = Object.freeze([
  */
 function comparerBonusDesDons(ref, dev, x) {
   const donDe = (r) => DONS_A_BONUS.find((d) => r[d.colonne]);
-  // appariés d'abord par don, cible, famille d'armes et condition (un bonus retiré puis remis à l'identique change de numéro, pas de sens), puis par numéro
+  // appariés d'abord par don et par tout ce qui distingue deux de ses bonus (un bonus retiré puis remis à l'identique change de numéro, pas de sens), puis par numéro
   const restent = [ref, dev].map((base) => new Set(lignesDe(base, 'don_bonus')));
   const paires = [];
-  for (const par of [['cible', 'arme_famille_id', 'condition'], ['id']]) {
+  for (const par of [['cible', 'arme_famille_id', 'arme_genre', 'condition', 'posture_id', 'mesure', 'zone', 'type_degats_id'], ['id']]) {
     const cle = (r) => JSON.stringify([...DONS_A_BONUS.map((d) => r[d.colonne] ?? null), ...par.map((c) => r[c] ?? null)]);
     const nouveaux = new Map([...restent[1]].map((r) => [cle(r), r]));
     for (const avant of [...restent[0]]) {
@@ -831,7 +831,8 @@ function comparerBonusDesDons(ref, dev, x) {
     }
   }
   paires.push(...[...restent[0]].map((r) => [r, null]), ...[...restent[1]].map((r) => [null, r]));
-  const enClair = (r) => (r ? texteDuBonus(r, { famille: x.nom('arme_famille', r.arme_famille_id) }) : null);
+  const typeDe = (id) => (id ? nomDuTypeDeDegats(id, x.nom('magie', x.ligne('type_degats', id)?.magie_id)) : null);
+  const enClair = (r) => (r ? texteDuBonus(r, { famille: x.nom('arme_famille', r.arme_famille_id), posture: x.nom('posture', r.posture_id), type: typeDe(r.type_degats_id) }) : null);
   const sortie = [];
   for (const [ancien, nouveau] of paires) {
     const r = nouveau ?? ancien;

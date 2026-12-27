@@ -133,7 +133,7 @@ import { contexteDuCorpsDesPotions, domainesDesConsommables, niveauxDAlchimie, r
 import { corpsDeLaPotionApres, ErreurCorpsPotions, estUnePotion, pageDeLaPotion, TABLES_DES_POTIONS } from '../src/lib/corps-potions.mjs';
 import { categoriesDeLaChronologie, domainesDeLaChronologie } from './edition-chronologie.mjs';
 import { domainesDesPanneaux } from './edition-panneaux.mjs';
-import { bonusParDon, domainesDesBonusDesDons, retirerLesBonusDe } from './edition-don-bonus.mjs';
+import { bonusParDon, domainesDesBonusDesDons, retirerLesBonusDe, typesDeDegatsNommes } from './edition-don-bonus.mjs';
 import { domainesDuPlan, verifierLesOnglets } from './edition-plan.mjs';
 import { estUnePageDeNotion, outilsDesNotions } from './edition-notions.mjs';
 import { raisonsDeProtection } from '../src/lib/pages-protegees.mjs';
@@ -4743,6 +4743,9 @@ export function listes(db) {
     // les familles de la page des armes (formulaire « Nouvelle arme » : pas les armes de monstres, décision R45), celles créées sur le site comprises
     // (R159), avec leur catégorie (la barre mêlée ou distance de leur onglet : R127)
     famillesDArmes: db.prepare('SELECT id AS valeur, nom AS libelle, categorie FROM arme_famille WHERE maitrisable = 1 ORDER BY ordre').all(),
+    // les bonus des dons (R509, R510) : la posture qui les limite et le type de dégâts reçus qu'ils visent
+    postures: db.prepare('SELECT id AS valeur, nom AS libelle FROM posture ORDER BY ordre').all(),
+    typesDeDegats: typesDeDegatsNommes(db),
     // la page des composants : les magies sans gemme ni bois (formulaires « Nouvelle gemme », « Nouveau bois » : une par magie), jamais le Potentiel
     // Illimité (décision R160 : lib/edition-modele.mjs#MAGIES_SANS_OBJET_PAR_MAGIE)
     magiesSansGemme: magiesSansGemme(db),

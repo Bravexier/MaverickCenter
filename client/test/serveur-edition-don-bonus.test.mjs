@@ -68,7 +68,7 @@ test('R502 — un bonus s’ajoute à un don de classe, à une entrée du tablea
   ]);
   const [a, b, c] = r.crees.map((x) => x.id);
   assert.ok([a, b, c].every(Number.isInteger) && a < b && b < c, `des numéros croissants : ${a}, ${b}, ${c}`);
-  const vide = { capacite_id: null, entree_id: null, race_don_id: null, arme_famille_id: null, pas: null, niveaux: null, condition: null };
+  const vide = { capacite_id: null, entree_id: null, race_don_id: null, arme_famille_id: null, pas: null, niveaux: null, condition: null, arme_genre: null, posture_id: null, mesure: null, zone: null, type_degats_id: null };
   assert.deepEqual(bonusDe(a), { ...vide, id: a, capacite_id: FIDELITE, cible: 'armure_am', valeur: 5 });
   assert.deepEqual(bonusDe(b), { ...vide, id: b, entree_id: ENTREE.id, cible: 'initiative', valeur: 1, pas: 1, niveaux: 5, condition: 'sans_armure' });
   assert.deepEqual(bonusDe(c), { ...vide, id: c, race_don_id: DON_DE_RACE.id, cible: 'portee_armes', arme_famille_id: FAMILLE.valeur, valeur: 2 });
@@ -229,7 +229,7 @@ test('R502 — un bonus modifié : valeur, augmentation ajoutée puis vidée, fa
   // la cible n'est plus celle des armes : la famille part d'elle-même, notée avec elle
   const sansFamille = ops([modifier(id, { cible: 'vitesse_nage', condition: 'sans_armure' })]);
   assert.deepEqual(bonusDe(id), {
-    id, capacite_id: FIDELITE, entree_id: null, race_don_id: null, cible: 'vitesse_nage', arme_famille_id: null, valeur: 3, pas: null, niveaux: null, condition: 'sans_armure',
+    id, capacite_id: FIDELITE, entree_id: null, race_don_id: null, cible: 'vitesse_nage', arme_famille_id: null, valeur: 3, pas: null, niveaux: null, condition: 'sans_armure', arme_genre: null, posture_id: null, mesure: null, zone: null, type_degats_id: null,
   });
   assert.equal(JSON.parse(journal(sansFamille)[0].avant).arme_famille_id, FAMILLE.valeur);
   // la Symbiose n'a pas de condition : elle s'enlève dans le même enregistrement
@@ -361,4 +361,139 @@ test('R502 — l’API /api/v1/bonus-des-dons/ crée, lit, modifie et retire un 
   assert.equal(appel('POST', '/api/v1/bonus-des-dons/', { capacite_id: FIDELITE, cible: 'initiative', valeur: 4 }).statut, 409);
   assert.equal(appel('DELETE', adresse).statut, 200);
   assert.equal(appel('GET', adresse).statut, 404);
+});
+
+// Les limites de la migration 0199 (décisions R506 à R510) : la famille choisie, l'endroit, le type de dégâts, la posture, la mesure
+const [POSTURE, AUTRE_POSTURE] = listes(db).postures;
+const TYPES = listes(db).typesDeDegats;
+const typeDe = (id) => TYPES.find((t) => t.valeur === id);
+const deFidelite = (valeurs) => creer({ capacite_id: FIDELITE, ...valeurs });
+
+test('R506 à R510 — le service propose les postures et les types de dégâts par leur nom', () => {
+  assert.deepEqual(listes(db).postures.map((p) => ({ ...p })), lignes('SELECT id AS valeur, nom AS libelle FROM posture ORDER BY ordre'));
+  // les types qu'un coup de la fiche peut être : physiques, ou d'une magie
+  const offerts = lignes("SELECT id FROM type_degats WHERE magie_id IS NOT NULL OR id IN ('estoc', 'frappe', 'taille', 'physique')");
+  assert.deepEqual(TYPES.map((t) => t.valeur).toSorted(), offerts.map((t) => t.id).toSorted());
+  for (const { valeur, libelle } of TYPES) {
+    const magie = ligne('SELECT m.nom FROM type_degats t JOIN magie m ON m.id = t.magie_id WHERE t.id = ?', valeur);
+    assert.equal(libelle, magie?.nom ?? `${valeur[0].toUpperCase()}${valeur.slice(1)}`);
+  }
+});
+
+test('R508 — un type qu’aucun coup de la fiche ne peut être (sonore, acide) est refusé en clair ; un bonus déjà posé avec lui reste lisible et se corrige', () => {
+  vider();
+  for (const type of ['sonore', 'acide']) refuse(deFidelite({ cible: 'degats_subis', type_degats_id: type, valeur: -1 }), 400, /aucun coup de la fiche/);
+  const [id] = ops([deFidelite({ cible: 'degats_subis', type_degats_id: 'glace', valeur: -1 })]).crees.map((x) => x.id);
+  refuse(modifier(id, { type_degats_id: 'sonore' }), 400, /aucun coup de la fiche/);
+  // un bonus posé avant ce refus
+  db.prepare("UPDATE don_bonus SET type_degats_id = 'sonore' WHERE id = ?").run(id);
+  assert.ok(resumeDuLot(ops([modifier(id, { valeur: -2 })])).includes('Dégâts reçus (Sonore) −2'));
+  assert.equal(bonusDe(id).type_degats_id, 'sonore');
+  ops([modifier(id, { type_degats_id: 'feu' })]);
+  assert.equal(bonusDe(id).type_degats_id, 'feu');
+  vider();
+});
+
+test('R506 à R510 — un bonus à limites s’enregistre et se dit avec le nom de la posture et du type de dégâts', () => {
+  vider();
+  const r = ops([
+    deFidelite({ cible: 'degats_armes', arme_genre: 'contact', valeur: 8, posture_id: POSTURE.valeur }),
+    deFidelite({ cible: 'degats_subis', type_degats_id: 'glace', valeur: -6 }),
+    deFidelite({ cible: 'armure_ap', zone: 'jambes', valeur: 2, pas: 2, niveaux: 5 }),
+    deFidelite({ cible: 'degats_sorts', valeur: 0, pas: 1, niveaux: 15, mesure: 'chakra' }),
+  ]);
+  const resume = resumeDuLot(r);
+  for (const attendu of [
+    `Dégâts des armes (de contact) +8, posture ${POSTURE.libelle}`,
+    `Dégâts reçus (${typeDe('glace').libelle}) −6`,
+    'Armure physique (AP) de base (jambes) +2, puis +2 tous les 5 niveaux',
+    'Dégâts des sorts d’attaque +1 tous les 15 points de chakra',
+  ]) assert.ok(resume.includes(attendu), `${attendu} : ${resume}`);
+});
+
+test('R506 à R510 — chaque combinaison que la table refuse est dite en clair', () => {
+  vider();
+  const cas = [
+    [{ cible: 'degats_armes', arme_famille_id: FAMILLE.valeur, arme_genre: 'contact', valeur: 1 }, /une famille d’armes précise ou un genre d’armes/],
+    [{ cible: 'sante', arme_genre: 'contact', valeur: 1 }, /ne porte pas sur les armes/],
+    [{ cible: 'initiative', zone: 'tete', valeur: 1 }, /ne protège pas un endroit/],
+    [{ cible: 'armure_ap', type_degats_id: 'glace', valeur: 1 }, /ne porte pas sur un type de dégâts/],
+    [{ cible: 'initiative', type_degats_id: 'glace', valeur: 1 }, /ne porte pas sur un type de dégâts/],
+    [{ cible: 'degats_subis', type_degats_id: 'aucun-type', valeur: -1 }, /type de dégâts inconnu/],
+    [{ cible: 'initiative', posture_id: 'aucune-posture', valeur: 1 }, /posture inconnue/],
+    [{ cible: 'sante', posture_id: POSTURE.valeur, valeur: 1 }, /la posture/],
+    [{ cible: 'symbiose_am', posture_id: POSTURE.valeur, valeur: 2 }, /la posture/],
+    [{ cible: 'chakra', valeur: 1, pas: 1, niveaux: 5, mesure: 'sante_perdue' }, /ne se compte pas/],
+    [{ cible: 'initiative', valeur: 1, mesure: 'chakra' }, /augmentation/],
+    [{ cible: 'barriere', condition: 'sante_sous_moitie', valeur: 1 }, /condition/],
+    [{ cible: 'sante', condition: 'chakra_sur_moitie', valeur: 1 }, /condition/],
+    [{ cible: 'initiative', condition: 'premier_coup_du_tour', valeur: 1 }, /dégâts reçus/],
+  ];
+  for (const [valeurs, motif] of cas) refuse(deFidelite(valeurs), 400, motif);
+  // une valeur hors du vocabulaire : un refus en français, jamais la contrainte de la base
+  for (const valeurs of [{ condition: 'un-jour' }, { arme_genre: 'lourdes' }, { mesure: 'x' }, { zone: 'x' }]) {
+    refuse(deFidelite({ cible: 'degats_armes', valeur: 1, ...valeurs }), 400, /^(?!.*CHECK)/);
+  }
+  assert.equal(lignes('SELECT id FROM don_bonus').length, 0);
+});
+
+test('R506 à R510 — deux bonus qui diffèrent par une limite en font deux ; les mêmes limites, un seul (409)', () => {
+  vider();
+  const autres = [
+    { cible: 'degats_subis', valeur: -1 }, { cible: 'degats_subis', valeur: -1, type_degats_id: 'glace' }, { cible: 'degats_subis', valeur: -1, type_degats_id: 'feu' },
+    { cible: 'armure_ap', valeur: 1 }, { cible: 'armure_ap', valeur: 1, zone: 'bras' },
+    { cible: 'degats_armes', valeur: 1 }, { cible: 'degats_armes', valeur: 1, arme_genre: 'legeres' }, { cible: 'degats_armes', valeur: 1, posture_id: POSTURE.valeur },
+    { cible: 'degats_armes', valeur: 1, posture_id: AUTRE_POSTURE.valeur }, { cible: 'degats_armes', valeur: 1, pas: 1, niveaux: 10, mesure: 'sante_perdue' },
+  ];
+  ops(autres.map(deFidelite));
+  for (const valeurs of autres) refuse(deFidelite({ ...valeurs, valeur: valeurs.valeur * 3 }), 409, /donne déjà ce bonus/);
+});
+
+test('R510 — un don ne mêle pas une famille d’armes choisie et un endroit choisi : la fiche n’a qu’un choix par don', () => {
+  vider();
+  const [zone] = ops([deFidelite({ cible: 'armure_ap', valeur: 2, zone: 'choisie' })]).crees.map((x) => x.id);
+  refuse(deFidelite({ cible: 'degats_armes', valeur: 2, arme_genre: 'choisie' }), 400, /un seul choix/);
+  // un autre don, et une autre zone, ne sont pas concernés
+  ops([creer({ capacite_id: POSTURES, cible: 'degats_armes', valeur: 2, arme_genre: 'choisie' }), deFidelite({ cible: 'armure_am', valeur: 2, zone: 'choisie' })]);
+  refuse(creer({ capacite_id: POSTURES, cible: 'armure_am', valeur: 2, zone: 'choisie' }), 400, /un seul choix/);
+  const armes = ops([deFidelite({ cible: 'degats_armes', valeur: 2 })]).crees[0].id;
+  refuse(modifier(armes, { arme_genre: 'choisie' }), 400, /un seul choix/);
+  assert.ok(zone);
+});
+
+test('R506 à R510 — changer la cible vide les limites que la nouvelle n’admet pas', () => {
+  vider();
+  const [a, b, c, d] = ops([
+    deFidelite({ cible: 'degats_armes', arme_genre: 'contact', valeur: 1, posture_id: POSTURE.valeur }),
+    deFidelite({ cible: 'armure_ap', zone: 'bras', valeur: 1 }),
+    deFidelite({ cible: 'degats_subis', type_degats_id: 'glace', valeur: -1 }),
+    deFidelite({ cible: 'initiative', valeur: 1, pas: 1, niveaux: 5, mesure: 'chakra' }),
+  ]).crees.map((x) => x.id);
+  ops([modifier(a, { cible: 'sante' }), modifier(b, { cible: 'vitesse_sol' }), modifier(c, { cible: 'vitesse_nage' }), modifier(d, { pas: null, niveaux: null })]);
+  assert.deepEqual([bonusDe(a).arme_genre, bonusDe(a).posture_id, bonusDe(b).zone, bonusDe(c).type_degats_id, bonusDe(d).mesure], [null, null, null, null, null]);
+  // une famille précise remplace le genre, et le genre la famille
+  vider();
+  const e = ajouter({ capacite_id: FIDELITE, cible: 'degats_armes', arme_genre: 'contact', valeur: 1 });
+  ops([modifier(e, { arme_famille_id: FAMILLE.valeur })]);
+  assert.deepEqual([bonusDe(e).arme_genre, bonusDe(e).arme_famille_id], [null, FAMILLE.valeur]);
+  ops([modifier(e, { arme_genre: 'distance' })]);
+  assert.deepEqual([bonusDe(e).arme_genre, bonusDe(e).arme_famille_id], ['distance', null]);
+});
+
+test('R506 à R510 — le formulaire et le service s’accordent sur les nouvelles limites, et le formulaire envoie un échange de choix sans refus', () => {
+  vider();
+  const combiner = (tous) => tous.reduce((sorties, liste) => sorties.flatMap((s) => liste.map((x) => [...s, x])), [[]]);
+  const essais = combiner([['initiative', 'sante', 'degats_armes', 'armure_ap', 'degats_subis'], [null, 'sante_sous_moitie', 'premier_coup_du_tour'], [null, 'chakra'], [null, 1]]);
+  for (const [cible, condition, mesure, pas] of essais) {
+    const saisis = { cible, valeur: 1, condition, mesure, pas, niveaux: pas && 5 };
+    const dons = [{ nom: 'Fidélité d’essai', colonne: 'capacite_id', id: FIDELITE, lignes: [{ avant: null, saisie: saisieDuBonus(saisis), retire: false }] }];
+    if (refusDesBonus(dons)) refuse(deFidelite(saisis), 400, /./);
+    else ops([supprimer(ops(operationsDesBonus(dons)).crees[0].id)]);
+  }
+  const [zone, armes] = ops([deFidelite({ cible: 'armure_ap', valeur: 2, zone: 'choisie' }), deFidelite({ cible: 'degats_armes', valeur: 2 })]).crees.map((x) => x.id);
+  const ligneDe = (id, change) => ({ avant: bonusDe(id), saisie: { ...saisieDuBonus(bonusDe(id)), ...change }, retire: false });
+  const dons = [{ nom: 'Fidélité d’essai', colonne: 'capacite_id', id: FIDELITE, lignes: [ligneDe(armes, { armes: 'genre:choisie' }), ligneDe(zone, { zone: 'tete' })] }];
+  assert.equal(refusDesBonus(dons), null);
+  ops(operationsDesBonus(dons));
+  assert.deepEqual([bonusDe(zone).zone, bonusDe(armes).arme_genre], ['tete', 'choisie']);
 });

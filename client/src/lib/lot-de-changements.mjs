@@ -111,10 +111,14 @@ export const TABLES_LOGIQUES_DES_LOTS = Object.freeze({
 export const COLONNES_LOGIQUES_DU_MOT_CLE = Object.freeze(['libelle', 'url', 'description', 'couleur', 'icone']);
 /**
  * Les colonnes qu'une migration a ajoutées, NULL permise, après que des lots ont été écrits et appliqués (migration 0136 : la définition, la couleur et
- * l'icône d'une page et d'un sort) : l'`avant` d'une suppression écrite avant elle ne les porte pas. Absentes de cet `avant`, elles valent NULL : le lot
+ * l'icône d'une page et d'un sort ; migration 0199 : les limites d'un bonus de don) : l'`avant` d'une suppression écrite avant elle ne les porte pas. Absentes de cet `avant`, elles valent NULL : le lot
  * ancien reste valide et annulable (R291), et un lot neuf qui les omet attend NULL, comparé comme s'il l'écrivait (`comparerAvecLaBase`).
  */
-export const COLONNES_VENUES_APRES = Object.freeze({ page: Object.freeze(['definition', 'couleur', 'icone']), sort: Object.freeze(['definition', 'couleur', 'icone']) });
+export const COLONNES_VENUES_APRES = Object.freeze({
+  page: Object.freeze(['definition', 'couleur', 'icone']),
+  sort: Object.freeze(['definition', 'couleur', 'icone']),
+  don_bonus: Object.freeze(['arme_genre', 'posture_id', 'mesure', 'zone', 'type_degats_id']), // les limites d'un bonus (0199)
+});
 /**
  * Les colonnes OBLIGATOIRES qu'une migration a ajoutées après que des lots ont été écrits : l'`avant` d'une suppression d'avant ne les porte pas, et elles ne valent jamais
  * NULL (le type d'un mot-clé, migration 0137) : absentes de l'`avant`, elles ne se comparent pas (le lot ancien reste valide, comme pour `COLONNES_VENUES_APRES`).

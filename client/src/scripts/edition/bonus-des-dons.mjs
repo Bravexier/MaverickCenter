@@ -2,10 +2,12 @@
 // chaque don, un bloc « Bonus comptés par la fiche » où l'on change, ajoute et retire ses bonus. Rien ne part avant « Enregistrer » : l'extension de la page
 // contrôle les blocs (`refus`) et joint leurs opérations à celles des champs du don, dans le même lot (`operations`).
 // Le HTML, la lecture d'une saisie, les refus et les opérations sont dans src/lib/don-bonus-edition.mjs (pur).
-import { champsMontres, clairDeLaLigne, enClair, htmlDUnBonus, htmlDuBloc, operationsDesBonus, refusDesBonus, saisieDuBonus } from '../../lib/don-bonus-edition.mjs';
+import {
+  CHAMPS_SELON_LA_CIBLE, champsMontres, choixAdmis, clairDeLaLigne, enClair, htmlDUnBonus, htmlDuBloc, operationsDesBonus, refusDesBonus, saisieDuBonus,
+} from '../../lib/don-bonus-edition.mjs';
 
 let dons = []; // les dons de la page en modification : { nom, colonne, id, bloc, lignes }
-let familles = []; // les familles d'armes que la liste propose (serveur/edition.mjs#listes)
+let listes = {}; // les familles d'armes, les postures et les types de dégâts que le formulaire propose (serveur/edition.mjs#listes)
 
 const elementDe = (html) => {
   const gabarit = document.createElement('template');
@@ -26,13 +28,22 @@ const ligneDe = (avant, el) => ({
 
 /** Montre les champs que la cible choisie demande, marque ceux qui ont changé et refait la phrase en clair. */
 function rafraichir(ligne) {
-  const { avant, el, retire, saisie } = ligne;
-  const montres = champsMontres(saisie.cible);
-  for (const champ of ['famille', 'progression', 'condition']) el.querySelector(`[data-champ="${champ}"]`).hidden = !montres[champ];
+  const { avant, el, retire } = ligne;
+  const { cible } = ligne.saisie;
+  // un choix que la nouvelle cible n'admet pas ne se propose plus, et ne reste pas choisi
+  for (const colonne of ['condition', 'mesure']) {
+    const liste = el.querySelector(`[data-colonne="${colonne}"]`);
+    const admis = choixAdmis(colonne, cible);
+    for (const option of liste.options) option.hidden = option.disabled = Boolean(option.value) && !admis.includes(option.value);
+    if (liste.value && !admis.includes(liste.value)) liste.value = '';
+  }
+  const { saisie } = ligne;
+  const montres = champsMontres(cible);
+  for (const champ of CHAMPS_SELON_LA_CIBLE) el.querySelector(`[data-champ="${champ}"]`).hidden = !montres[champ];
   el.querySelector('[data-champ="valeur"] .ed-libelle').textContent = montres.valeur;
   const enBase = saisieDuBonus(avant);
   for (const c of champsDe(ligne)) c.classList.toggle('ed-modifiee', c.value !== enBase[c.dataset.colonne]);
-  const { texte, complet } = clairDeLaLigne(ligne, familles);
+  const { texte, complet } = clairDeLaLigne(ligne, listes);
   const clair = el.querySelector('.ed-bonus__clair');
   clair.textContent = texte;
   clair.classList.toggle('ed-bonus__clair--incomplet', !complet);
@@ -64,7 +75,7 @@ function brancher(ed, don) {
 
   bloc.addEventListener('click', (e) => {
     if (e.target.closest('.ed-bonus__ajouter')) {
-      const ligne = ligneDe(null, elementDe(htmlDUnBonus(null, { colonne: don.colonne, familles })));
+      const ligne = ligneDe(null, elementDe(htmlDUnBonus(null, { colonne: don.colonne, listes })));
       lignes.push(ligne);
       bloc.querySelector('.ed-bonus__liste').append(ligne.el);
       tete.hidden = false;
@@ -106,9 +117,9 @@ export const bonusDesDons = {
    */
   poser(ed, donsDeLaPage) {
     this.retirer();
-    familles = ed.listes.famillesDArmes ?? [];
+    listes = ed.listes;
     dons = donsDeLaPage.filter(({ bonus, passif = true }) => passif || bonus.length).map(({ el, nom, colonne, id, bonus, passif }) => {
-      const bloc = elementDe(htmlDuBloc({ nom, colonne, bonus, passif }, familles));
+      const bloc = elementDe(htmlDuBloc({ nom, colonne, bonus, passif }, listes));
       const elements = [...bloc.querySelectorAll('.ed-bonus__ligne')];
       const don = { nom, colonne, id, bloc, lignes: bonus.map((b, i) => ligneDe(b, elements[i])) };
       brancher(ed, don);
@@ -143,7 +154,7 @@ export const bonusDesDons = {
     for (const c of champsDe(ligne)) if (c.value === ancien[c.dataset.colonne]) c.value = actuel[c.dataset.colonne];
     ligne.avant = e.corps.ligne;
     rafraichir(ligne);
-    return `Un bonus de « ${don.nom} » a changé entre-temps (autre onglet ou autre personne) : il est maintenant « ${enClair(ligne.avant, familles)} ». Ce que vous avez saisi est resté ; vérifiez-le, puis enregistrez de nouveau pour le garder.`;
+    return `Un bonus de « ${don.nom} » a changé entre-temps (autre onglet ou autre personne) : il est maintenant « ${enClair(ligne.avant, listes)} ». Ce que vous avez saisi est resté ; vérifiez-le, puis enregistrez de nouveau pour le garder.`;
   },
 
   /**
