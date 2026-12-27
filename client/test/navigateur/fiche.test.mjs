@@ -7,13 +7,34 @@ import { after, before, test } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { REPONSES_SEULES } from '../../src/lib/dieux-seuls.mjs';
+import { poserDesBonus } from '../aide-bonus-des-dons.mjs';
 import { ouvrirLeSite } from './aide-navigateur.mjs';
 
 const TELEPHONE = { largeur: 360, hauteur: 740, isMobile: true, hasTouch: true };
 const NOM = '[data-champ="nom"]';
 
 let site;
-before(async () => { site = await ouvrirLeSite(); });
+// le bonus à famille d'armes choisie est posé dans la base du service : ceux du site de dev se modifient librement
+// des bonus d'essai sur un même don du Moine : une famille d'armes choisie, un endroit du corps, le premier coup du tour, et des bonus du moment
+// (« chakra au-dessus de 50 % » : vrai sur une fiche neuve, au chakra plein)
+const BONUS = [
+  { cible: 'degats_armes', valeur: 6, arme_genre: 'choisie' },
+  { cible: 'armure_ap', valeur: 3, zone: 'jambes' },
+  { cible: 'degats_magiques_subis', valeur: -4, condition: 'premier_coup_du_tour' },
+  { cible: 'vitesse_sol', valeur: 7, condition: 'chakra_sur_moitie' },
+  { cible: 'initiative', valeur: 9, condition: 'chakra_sur_moitie' },
+  { cible: 'armure_am', valeur: 5, condition: 'chakra_sur_moitie' },
+].map((b) => ({ capacite_id: 'capacites/moine-fidelite', ...b }))
+  // un bonus du moment (R509) d'un autre don, pour l'infobulle d'une arme
+  .concat({ capacite_id: 'capacites/anansi-coup-dpatte', cible: 'degats_armes', valeur: 3, posture_id: 'guide/postures#posture:neutre' });
+// une armure que tout le monde peut porter, et l'effet d'essai qu'elle écrit (R515)
+const ARMURE = 'ressources/armures#armure:vetement-de-voyage';
+before(async () => {
+  site = await ouvrirLeSite({ preparer: (db) => {
+    poserDesBonus(db, BONUS);
+    db.prepare('UPDATE armure SET effet = ? WHERE id = ?').run('1 Croix en AGI, +2 INI, +1 Vitesse', ARMURE);
+  } });
+});
 after(() => site?.fermer());
 
 /** Une fiche de joueur vierge, ses règles chargées. */
@@ -648,7 +669,7 @@ function nomsConstruits(ids) {
 }
 const echapperNom = (nom) => nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Une fiche nommée avec sa magie innée, sa classe, sa spécialité, l'expérience du dernier niveau et ce don coché. */
+/** Une fiche nommée avec sa magie innée, sa classe, sa spécialité, l'expérience du dernier niveau et ce don coché (`don` null : aucun). */
 async function ficheAvecLeDon(t, { magie, classe, specialite, don }) {
   const o = await ficheVierge(t);
   const { page } = o;
@@ -665,6 +686,7 @@ async function ficheAvecLeDon(t, { magie, classe, specialite, don }) {
   await page.locator('#xp').blur();
   await page.locator('a[href="#zone-identite"]').click();
   await pastille('choix-specialite-1', specialite);
+  if (!don) return o;
   await page.locator('a[href="#zone-progression"]').click();
   await page.locator('#dons').getByRole('radio', { name: new RegExp(`^${echapperNom(don)} \\(`) }).check();
   return o;
@@ -712,7 +734,7 @@ test('R505 : par « Matérialiste », l’arme portée en Symbiose montre ses d�
   const rang = await liste.evaluate((s) => [...s.options].findIndex((o) => o.value !== ''));
   await carte.locator('[aria-haspopup="listbox"]').click();
   await page.locator('[role="listbox"]:visible [role="option"]').nth(rang).click();
-  const degats = carte.locator('.objet__des');
+  const degats = carte.locator('.objet__tete .objet__des');
   const lu = () => degats.evaluate((e) => ({ texte: e.textContent, bulle: e.dataset.infobulle ?? e.title, grisee: e.hasAttribute('data-cassee') }));
   const sansPosture = await lu();
   await page.locator('#postures button.posture-carte').filter({ hasText: noms.posture }).click();
@@ -721,5 +743,258 @@ test('R505 : par « Matérialiste », l’arme portée en Symbiose montre ses d�
   assert.equal(enSymbiose.texte, sansPosture.texte, 'l’arme garde ses dégâts');
   assert.match(enSymbiose.texte, /\d/);
   assert.ok(enSymbiose.bulle.includes(noms.don) && enSymbiose.bulle.includes(`(${noms.magie})`), enSymbiose.bulle);
+  assert.deepEqual(erreurs, []);
+});
+
+// ------------------------------------------------------------------ R507, R511 : « Sexe » et le choix d'un don
+
+test('R507, R511 : le sexe et la famille d’armes d’un don se choisissent, s’enregistrent et se retrouvent', async (t) => {
+  const noms = nomsConstruits({ classe: ['classe', 'classes/moine'] });
+  const { page, erreurs } = await ficheVierge(t);
+  await page.locator(NOM).fill('Sexe et don');
+  await page.locator('[data-champ="sexe"]').selectOption('F');
+  await page.locator('#choix-classe-1 > summary').click();
+  await page.locator('#choix-classe-1 button[aria-pressed]:visible').filter({ hasText: new RegExp(`^${echapperNom(noms.classe)}`) }).first().click();
+  await page.locator('a[href="#zone-progression"]').click();
+  await page.locator('#xp').fill('1000000');
+  await page.locator('#xp').blur();
+  const ouvrirLesPassifs = async () => {
+    await page.locator('a[href="#zone-jeu"]').click();
+    await page.locator('a[href="#etape-passifs"]').click();
+  };
+  await ouvrirLesPassifs();
+  const choix = page.locator('#dons-a-choisir').getByRole('combobox');
+  const famille = await choix.locator('option').nth(1).getAttribute('value');
+  await choix.selectOption(famille);
+  await enregistrer(page);
+  await rouvrir(page);
+  await page.waitForFunction((valeur) => document.querySelector('#dons-a-choisir select')?.value === valeur, famille);
+  assert.equal(await page.locator('[data-champ="sexe"]').inputValue(), 'F');
+  assert.deepEqual(erreurs, []);
+});
+
+// ------------------------------------------------------------------ R509, R510 : ce que les dons donnent, sur la fiche
+
+/** Un Moine de dernier niveau, sa magie innée choisie : il a le don des bonus d'essai. */
+async function ficheDuMoine(t, options) {
+  const noms = nomsConstruits({ classe: ['classe', 'classes/moine'], don: ['capacite', 'capacites/moine-fidelite'] });
+  const o = await ficheVierge(t, options);
+  const { page } = o;
+  await page.locator(NOM).fill('Moine aux bonus');
+  await choisir(page, 'choix-race');
+  await choisir(page, 'choix-magie-innee', 1);
+  await page.locator('#choix-classe-1 > summary').click();
+  await page.locator('#choix-classe-1 button[aria-pressed]:visible').filter({ hasText: new RegExp(`^${echapperNom(noms.classe)}`) }).first().click();
+  await page.locator('a[href="#zone-progression"]').click();
+  await page.locator('#xp').fill('1000000');
+  await page.locator('#xp').blur();
+  return { ...o, don: noms.don };
+}
+const bulle = (l) => l.evaluate((e) => e.dataset.infobulle ?? e.title);
+
+test('R509 : la vitesse et l’initiative ajoutent les bonus du moment, nommés avec leur raison ; l’AM le nomme aussi ; à 0 de chakra, ils s’en vont', async (t) => {
+  const { page, erreurs, don } = await ficheDuMoine(t);
+  const tuile = (nom) => page.locator('#attributs-pastilles li').filter({ hasText: nom });
+  const lu = async (nom) => ({ valeur: Number(/(−\s*)?\d+$/.exec((await tuile(nom).innerText()).trim())[0].replace(/−\s*/, '-')), bulle: await bulle(tuile(nom)) });
+  const am = page.locator('#defense-tuiles li').nth(1);
+  const [vitesse, initiative] = [await lu('Vitesse'), await lu('Initiative')];
+  const armureMagique = await am.locator('strong').innerText();
+  for (const [x, texte] of [[vitesse, `+7 ${don}`], [initiative, `+9 ${don}`]]) assert.ok(x.bulle.includes(texte) && x.bulle.includes('chakra au-dessus de 50 %'), x.bulle);
+  assert.ok((await bulle(am)).includes(`${don}`), await bulle(am));
+  const chakra = page.locator('#attributs-barres input[type="range"][aria-label^="Chakra"]');
+  await chakra.fill('0');
+  assert.equal((await lu('Vitesse')).valeur, vitesse.valeur - 7);
+  assert.equal((await lu('Initiative')).valeur, initiative.valeur - 9);
+  assert.equal(Number(await am.locator('strong').innerText()), Number(armureMagique) - 5);
+  assert.ok(!(await lu('Vitesse')).bulle.includes(don));
+  assert.deepEqual(erreurs, []);
+});
+
+test('R510 : sans armure, un don qui protège un endroit du corps fait paraître « Partie touchée », et l’infobulle de l’AP la dit', async (t) => {
+  const { page, erreurs, don } = await ficheDuMoine(t);
+  const partie = page.locator('#defense select[aria-label="Partie touchée"]');
+  const ap = page.locator('#defense-tuiles li').first();
+  await partie.waitFor();
+  const torse = Number(await ap.locator('strong').innerText());
+  await partie.selectOption('jambe-droit');
+  assert.equal(Number(await ap.locator('strong').innerText()), torse + 3);
+  const texte = await bulle(ap);
+  assert.ok(texte.includes('Partie touchée') && texte.includes(don), texte);
+  assert.deepEqual(erreurs, []);
+});
+
+test('R515 : l’armure portée donne son initiative, sa vitesse et sa croix, nommées ; les cases restent celles du joueur ; retirée, tout s’en va', async (t) => {
+  const { page, erreurs } = await ficheDuMoine(t);
+  const tuile = async (nom) => {
+    const li = page.locator('#attributs-pastilles li').filter({ hasText: nom });
+    return { valeur: Number(/(−\s*)?\d+$/.exec((await li.innerText()).trim())[0].replace(/−\s*/, '-')), bulle: await bulle(li) };
+  };
+  const agilite = page.locator('#etape-caracteristiques .carac-ligne').filter({ has: page.getByRole('group', { name: 'Agilité : croix' }) });
+  const marque = agilite.locator('.carac-ligne__armure');
+  const liste = page.locator('#armures select[aria-label="Armure"]');
+  const porter = async (id) => {
+    await page.locator('a[href="#zone-equipement"]').click();
+    const rang = await liste.evaluate((s, voulu) => [...s.options].findIndex((o) => o.value === voulu), id);
+    assert.ok(rang >= 0, 'l’armure est proposée');
+    await page.locator('#armures [aria-haspopup="listbox"]').first().click();
+    await page.locator('[role="listbox"]:visible [role="option"]').nth(rang).click();
+  };
+  const avant = [await tuile('Initiative'), await tuile('Vitesse')];
+  assert.equal(await marque.isVisible(), false);
+  await porter(ARMURE);
+  const nom = (await liste.evaluate((s) => s.selectedOptions[0].textContent)).split(' (')[0].trim();
+  const portee = [await tuile('Initiative'), await tuile('Vitesse')];
+  assert.deepEqual(portee.map((x) => x.valeur), [avant[0].valeur + 2, avant[1].valeur + 1]);
+  assert.ok(portee.every((x) => x.bulle.includes(nom)), portee.map((x) => x.bulle).join(' | '));
+  await page.locator('a[href="#zone-jeu"]').click();
+  await marque.waitFor();
+  assert.ok((await bulle(marque)).includes(nom), await bulle(marque));
+  const cases = agilite.locator('input[type="checkbox"]');
+  assert.deepEqual([await cases.nth(0).isChecked(), await cases.nth(1).isChecked()], [false, false]);
+  await cases.nth(0).check();
+  assert.match(await bulle(marque), /2 croix, compétences inutilisables/);
+  await porter('');
+  assert.deepEqual([await tuile('Initiative'), await tuile('Vitesse')], avant);
+  await page.locator('a[href="#zone-jeu"]').click();
+  assert.equal(await marque.isVisible(), false);
+  assert.deepEqual(erreurs, []);
+});
+
+test('R509 : « Premier coup du tour » ne paraît que pour un coup que ce don rencontre, cochée d’office ; l’aperçu et « Appliquer » la suivent', async (t) => {
+  const { page, erreurs, don } = await ficheDuMoine(t);
+  const defense = page.locator('#defense');
+  const case_ = defense.getByLabel('Premier coup du tour');
+  const recus = defense.locator('.defense__recus');
+  await defense.getByLabel('Dégâts entrants').fill('50');
+  assert.equal(await case_.isVisible(), false, 'un coup physique');
+  await defense.getByLabel('Type de dégâts').selectOption('magique');
+  await defense.getByLabel('Élément des dégâts').selectOption({ index: 1 });
+  await case_.waitFor();
+  assert.equal(await case_.isChecked(), true);
+  assert.ok((await bulle(case_.locator('..'))).includes(don));
+  const [premier, apercu] = [parseInt(await recus.innerText(), 10), await defense.locator('.defense__apercu').innerText()];
+  await case_.uncheck();
+  assert.equal(parseInt(await recus.innerText(), 10), premier + 4);
+  assert.notEqual(await defense.locator('.defense__apercu').innerText(), apercu);
+  const barriere = page.locator('#attributs-barres input[type="range"][aria-label^="Barrière"]');
+  const sante = page.locator('#attributs-barres input[type="range"][aria-label^="Santé"]');
+  const total = async () => Number(await barriere.inputValue()) + Number(await sante.inputValue());
+  const avant = await total();
+  await defense.getByRole('button', { name: 'Appliquer' }).click();
+  assert.equal(await total(), avant - (premier + 4));
+  assert.deepEqual(erreurs, []);
+});
+
+test('R512 : une 4ᵉ barre venue d’un don le nomme dans son infobulle', async (t) => {
+  const noms = nomsConstruits({ magie: ['magie', 'magies/potentiel-illimite'], classe: ['classe', 'classes/archimage'], don: ['capacite', 'capacites/archimage-moissonneur'] });
+  const { page, erreurs } = await ficheVierge(t);
+  await page.locator(NOM).fill('Barre d’un don');
+  await page.locator('#choix-magie-innee > summary').click();
+  await page.locator('#choix-magie-innee button[aria-pressed]:visible').filter({ hasText: new RegExp(`^${echapperNom(noms.magie)}`) }).first().click();
+  await page.locator('#choix-classe-1 > summary').click();
+  await page.locator('#choix-classe-1 button[aria-pressed]:visible').filter({ hasText: new RegExp(`^${echapperNom(noms.classe)}`) }).first().click();
+  await page.locator('a[href="#zone-progression"]').click();
+  await page.locator('#xp').fill('1000000');
+  await page.locator('#xp').blur();
+  await page.locator('#dons').getByRole('radio', { name: new RegExp(`^${echapperNom(noms.don)} \\(`) }).check();
+  const textes = await page.locator('#attributs-barres [title], #attributs-barres [data-infobulle]').evaluateAll((l) => l.map((e) => e.dataset.infobulle ?? e.title));
+  const barre = textes.filter((x) => x.includes('4ᵉ barre'));
+  assert.ok(barre.some((x) => x.includes(noms.don)), textes.join(' | '));
+  assert.deepEqual(erreurs, []);
+});
+
+test('sur un téléphone de 360 px, aucune tuile de l’en-tête n’est coupée', async (t) => {
+  const { page, erreurs } = await ficheVierge(t, TELEPHONE);
+  await page.locator(NOM).fill('Tuiles au téléphone');
+  await choisir(page, 'choix-race');
+  const dehors = await page.locator('#zone-bandeau').evaluate((zone) => [...zone.querySelectorAll('#attributs-pastilles li')]
+    .filter((li) => li.getBoundingClientRect().right > zone.getBoundingClientRect().right).map((li) => li.innerText));
+  assert.deepEqual(dehors, []);
+  assert.deepEqual(erreurs, []);
+});
+
+// ------------------------------------------------------------------ R511 : la ligne « Patte » et la ligne « Bouclier »
+
+/** La pastille `.objet__des` de `zone` : son texte, son infobulle, grisée ou non. */
+const pastilleDe = (zone) => zone.locator('.objet__des').evaluate((e) => ({ texte: e.textContent, bulle: e.dataset.infobulle ?? e.title, grisee: e.hasAttribute('data-cassee') }));
+const sansDefilementDeCote = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test('R511, R509 : sous une arme de contact, la patte a sa ligne ; son type suit le sexe ; le bonus du moment est nommé sur l’arme', async (t) => {
+  const noms = nomsConstruits({
+    magie: ['magie', 'magies/magie-du-feu'], classe: ['classe', 'classes/anansi'], specialite: ['specialite', 'classes/anansi#specialite:marionnettiste'],
+    don: ['capacite', 'capacites/anansi-coup-dpatte'], posture: ['posture', 'guide/postures#posture:neutre'], offensive: ['posture', 'guide/postures#posture:offensif'],
+  });
+  const { page, erreurs } = await ficheAvecLeDon(t, { ...noms, don: null });
+  const armes = await page.evaluate(async () => {
+    const r = await (await fetch('/fiche/regles.json')).json();
+    const de = (categorie) => r.armes.filter((a) => r.familles_armes.find((f) => f.id === a.famille_id)?.categorie === categorie).map((a) => a.id);
+    return { contact: de('contact'), distance: de('distance') };
+  });
+  await page.locator('a[href="#zone-jeu"]').click();
+  await page.locator('a[href="#etape-armes"]').click();
+  const carte = page.locator('#armes > .objet').first();
+  const prendre = async (ids) => {
+    const rang = await carte.locator('select').first().evaluate((s, voulus) => [...s.options].findIndex((o) => voulus.includes(o.value)), ids);
+    assert.ok(rang >= 0, 'une arme proposée');
+    await carte.locator('[aria-haspopup="listbox"]').click();
+    await page.locator('[role="listbox"]:visible [role="option"]').nth(rang).click();
+  };
+  const patte = carte.locator('.objet__patte');
+  assert.equal(await patte.isVisible(), false, 'sans arme, pas de ligne');
+  await prendre(armes.contact);
+  await patte.waitFor();
+  assert.match(await patte.innerText(), /Patte/);
+  const lue = await pastilleDe(patte);
+  assert.match(lue.texte, /^\d+D\d+$/);
+  assert.ok(lue.bulle.includes(noms.don), lue.bulle);
+  for (const [sexe, type, autre] of [['F', 'Estoc', 'Frappe'], ['M', 'Frappe', 'Estoc']]) {
+    await page.locator('a[href="#zone-identite"]').click();
+    await page.locator('[data-champ="sexe"]').selectOption(sexe);
+    await page.locator('a[href="#zone-jeu"]').click();
+    const ligne = await patte.innerText();
+    assert.ok(ligne.includes(type) && !ligne.includes(autre), ligne);
+  }
+  await page.locator('#postures button.posture-carte').filter({ hasText: noms.posture }).click();
+  assert.ok((await pastilleDe(carte.locator('.objet__tete'))).bulle.includes(noms.don), 'le don du moment dans l’infobulle de l’arme');
+  // une posture qui donne le maximum des dés : la patte dit d'où vient sa valeur, comme l'arme
+  await page.locator('#postures button.posture-carte').filter({ hasText: noms.offensive }).click();
+  const auMaximum = await pastilleDe(patte);
+  assert.match(auMaximum.texte, /^\d+$/);
+  assert.ok(auMaximum.bulle.includes(noms.offensive) && auMaximum.bulle.includes(auMaximum.texte), auMaximum.bulle);
+  assert.equal(await patte.locator('.objet__des').evaluate((e) => e.hasAttribute('data-posture')), true, 'marquée comme changée par la posture');
+  await page.locator('#postures button.posture-carte').filter({ hasText: noms.posture }).click();
+  await carte.locator('.objet__solidite input[type="range"]').fill('0');
+  const cassee = await pastilleDe(patte);
+  assert.deepEqual([cassee.texte, cassee.grisee], ['Cassée', true]);
+  assert.ok(cassee.bulle.includes(lue.texte), cassee.bulle);
+  await page.setViewportSize({ width: 360, height: 740 });
+  assert.equal(await sansDefilementDeCote(page), 0);
+  await prendre(armes.distance);
+  assert.equal(await patte.isVisible(), false, 'arme à distance');
+  assert.deepEqual(erreurs, []);
+});
+
+test('R511 : le bouclier du Protecteur a sa ligne de dégâts, avec l’infobulle d’une arme ; cassé, elle part', async (t) => {
+  const noms = nomsConstruits({
+    magie: ['magie', 'magies/magie-du-feu'], classe: ['classe', 'classes/cuirasse'], specialite: ['specialite', 'classes/cuirasse#specialite:protecteur'],
+    don: ['capacite', 'capacites/cuirasse-protecteur'],
+  });
+  const { page, erreurs } = await ficheAvecLeDon(t, { ...noms, don: null });
+  await page.locator('a[href="#zone-equipement"]').click();
+  const bloc = page.locator('#bouclier');
+  const ligne = bloc.locator('.bouclier__degats');
+  await bloc.getByRole('combobox', { name: 'Bouclier : forme' }).selectOption({ index: 1 });
+  assert.equal(await ligne.isVisible(), false, 'sans matériau, pas de ligne');
+  await bloc.getByRole('combobox', { name: 'Bouclier : matériau principal' }).selectOption({ index: 1 });
+  await ligne.waitFor();
+  assert.match(await ligne.innerText(), /Bouclier/);
+  const lue = await pastilleDe(ligne);
+  assert.match(lue.texte, /\d/);
+  assert.match(lue.bulle, /maîtrise/);
+  assert.ok(lue.bulle.includes(noms.don), lue.bulle);
+  await page.setViewportSize({ width: 360, height: 740 });
+  assert.equal(await sansDefilementDeCote(page), 0);
+  await bloc.getByRole('slider', { name: 'Bouclier : solidité' }).fill('0');
+  assert.equal(await ligne.isVisible(), false, 'bouclier cassé');
   assert.deepEqual(erreurs, []);
 });

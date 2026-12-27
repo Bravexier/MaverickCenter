@@ -49,7 +49,7 @@ import {
   bouclierApresChoix, bouclierDe, catalogueDuSac, defenseDe, degatsRecus, ecritureDesMateriauxDuBouclier, effetDeCompetence, effetsDAccessoireProposes, materiauxDuBouclierPossibles, PARTIE_PAR_DEFAUT, partiesDuCorps, valeurDeCompetenceBornee,
   propositionsDuCatalogue, soliditeDuBouclierAEcrire, valeurDEffetDAccessoire,
   appliquerDegatsRecus, CASES_DE_LA_BARRIERE, coupDeDegats, elementsDeDegats, medusainDOffice, TYPES_DE_COUP,
-  acquisApresChoix, acquisApresRepartition, acquisChoixValables, acquisDesDons, magieAuChoix, magieTireeParLeMj, resistanceApresChoix, resistanceChoixValables, entrainementDe, entrainementsAEnregistrer, batonDuSac, contexteDesSorts, degatsDArmeDuMoment, magiesDesBatons, nomDuBaton, postureDuMoment, sortDuMoment,
+  acquisApresChoix, acquisApresRepartition, acquisChoixValables, acquisDesDons, magieAuChoix, magieTireeParLeMj, resistanceApresChoix, resistanceChoixValables, choixDesDons, donChoixApresChoix, donChoixValables, entrainementDe, entrainementsAEnregistrer, batonDuSac, contexteDesSorts, coupDePatte, degatsDArmeDuMoment, degatsDuBouclier, magiesDesBatons, nomDuBaton, postureDuMoment, sortDuMoment,
   creaturesDuSort, sacrificeDuSort, lignesDeLaPosture, lignesDuCritique, critiqueAffichee,
   carteDeMaitrise, compteurDeMaitrise, infobulleDeClasse, infobulleDeSpecialite, infobulleDuDonAChoisir,
   infobulleDArme, infobulleDArmeElementaire, infobulleDArmure, infobulleDArmureElementaire, infobulleDeMetier, infobulleDeSort, TYPES_DE_DON, groupesDArmesParMaitrise, ligneDeMaitrise, maitriseApresChoix, maitriseChoixValables, maitrisesParFamille, presentationDuCompteurDeMaitrise, sourcesDeMaitrise,
@@ -745,6 +745,8 @@ function enteteDeCaracteristique(k) {
   const croix1 = caseDeCroix(1, '1ʳᵉ croix : −20 % aux compétences');
   const croix2 = caseDeCroix(2, '2ᵉ croix : compétences inutilisables');
   const valeur = el('span', { class: 'carac-ligne__valeur' });
+  // la croix que donne l'armure portée (décision R515) : à côté des cases, qui restent celles du joueur et seules enregistrées
+  const deLArmure = el('span', { class: 'carac-ligne__armure', tabindex: '0', hidden: true });
   synchro(() => {
     const c = bornes();
     const piste = pisteDeCaracteristique(regles, c);
@@ -756,6 +758,13 @@ function enteteDeCaracteristique(k) {
     for (const [nom, part] of [['--bas', piste.bas], ['--haut', piste.haut]]) if (zone.style.getPropertyValue(nom) !== `${part}%`) zone.style.setProperty(nom, `${part}%`);
     poser(croix1, c.croix >= 1);
     poser(croix2, c.croix >= 2);
+    const n = c.croixArmure ?? 0;
+    deLArmure.hidden = !n;
+    const marque = n ? `+${n} croix` : '';
+    if (deLArmure.textContent !== marque) deLArmure.textContent = marque;
+    const effet = (croix) => (croix >= 2 ? 'compétences inutilisables' : '−20 % aux compétences');
+    infobulle(deLArmure, n ? [`${trouver(regles.armures ?? [], fiche.armure_id)?.nom ?? 'Armure'} : ${n} croix, ${effet(n)}, tant qu’elle est portée`,
+      ...((c.croixComptees ?? n) > n ? [`Avec les vôtres : ${c.croixComptees} croix, ${effet(c.croixComptees)}`] : [])].join('\n') : '');
     const v = valeurDeCaracteristique(c, regles.constantes['accessoire.caracteristique_max']);
     if (valeur.textContent !== v.texte) valeur.textContent = v.texte;
     valeur.toggleAttribute('data-hors', c.base !== null && (c.base < c.min || c.base > c.max));
@@ -766,7 +775,7 @@ function enteteDeCaracteristique(k) {
   return el('tr', { class: 'carac-ligne' }, el('td', { colspan: '4' }, el('div', { class: 'carac-ligne__corps' },
     el('span', { class: 'carac-ligne__nom' }, nomAffiche('caracteristiques', k.id, k.nom)),
     el('span', { class: 'piste' }, zone, base),
-    el('span', { class: 'carac-ligne__droite' }, valeur, el('span', { class: 'croix', role: 'group', 'aria-label': `${k.nom} : croix` }, croix1, croix2)))));
+    el('span', { class: 'carac-ligne__droite' }, valeur, el('span', { class: 'croix', role: 'group', 'aria-label': `${k.nom} : croix` }, croix1, croix2), deLArmure))));
 }
 
 function construireCaracteristiques() {
@@ -1734,6 +1743,27 @@ function construireEntrainement() {
  * compétence, chacune sans celles que les autres ont prises ; « à répartir au choix » : les compétences et leurs points ; un choix à faire est surligné et
  * dans la liste des choix à faire.
  */
+/** Le choix qu'un don acquis demande, famille d'armes (décision R507) ou endroit du corps (R510) : une ligne par don, sa liste, surlignée tant qu'il n'est pas fait. */
+function construireDonsAChoisir() {
+  const choix = choixDesDons(regles, fiche);
+  $('dons-choix-bloc').hidden = !choix.length;
+  reconstruire($('dons-a-choisir'), JSON.stringify(choix.map((c) => [c.source, c.nom, c.options])), () => choix.map((c) => {
+    const li = el('li', { class: 'fiche-champ acquis-choix__ligne', dataset: { choixCle: cleDeChoix.donChoix(c.source) } });
+    const quoi = c.genre === 'famille' ? 'famille d’armes' : 'endroit du corps';
+    const liste = el('select', {
+      'aria-label': `${c.nom} : ${quoi} à choisir`,
+      onchange: (ev) => { Object.assign(fiche, donChoixApresChoix(fiche, c.source, c.genre, ev.target.value || null)); changer(); },
+    }, option('', 'Choisir…'), c.options.map((o) => option(o.id, o.nom)));
+    li.append(el('span', {}, `${c.nom} : ${quoi}`), liste);
+    synchro(() => {
+      const fait = choixDesDons(regles, fiche).find((x) => x.source === c.source);
+      poser(liste, fait?.choisi ?? '');
+      li.toggleAttribute('data-a-choisir', !fait?.fait);
+    });
+    return li;
+  }));
+}
+
 /** Pourquoi un bonus d'acquis écrit dans un don ou l'armure n'est pas compté (lib/acquis-texte.mjs, décision R104 ; questions de docs/sql/a-valider.md). */
 const RAISONS_DE_L_ACQUIS = {
   situation: 'selon la situation (à compter au moment du jet)',
@@ -2042,7 +2072,10 @@ const JAUGES = {
     detail: (j) => `${detailDe(calcul.attributs.detail.chakra)}${j.reduction ? ` ; ${j.chakra} − ${j.reduction} de corruption` : ''}`,
   },
   barre4_actuelle: {
-    a: 'barre4', nom: () => calcul.attributs.quatriemeBarre?.ressource ?? '4ᵉ barre', detail: () => '4ᵉ barre, de la magie',
+    a: 'barre4', nom: () => calcul.attributs.quatriemeBarre?.ressource ?? '4ᵉ barre', detail: () => {
+      const don = calcul.attributs.quatriemeBarre?.don;
+      return don ? `4ᵉ barre, du don « ${don} »` : '4ᵉ barre, de la magie';
+    },
     classe: () => calcul.attributs.quatriemeBarre?.classe ?? null,
   },
   corruption: { a: 'corruption', nom: () => 'Corruption', detail: () => 'Au plus le chakra ; elle en prend la place' },
@@ -2140,23 +2173,31 @@ function construireAttributs() {
   reconstruire($('attributs-corruption'), 'fixe', () => carteDeJauge('corruption'));
   const a = calcul.attributs;
   const lourde = a.vitesseSol === null ? null : a.armureLourde;   // le malus de l'armure lourde portée (décision R503), dit dans les infobulles des vitesses
+  // ce que les dons donnent au moment présent (décision R509) et l'armure portée (R515, déjà dans les totaux), nommés dans les infobulles
+  const donsDuMoment = (cible) => (a.donsDuMoment ?? []).filter((b) => b.cible === cible).map((b) => `${signe(b.valeur)} ${b.nom} (${b.raison})`);
+  const deLArmure = (valeur) => (valeur ? `${signe(valeur)} de l’armure (${trouver(regles.armures ?? [], fiche.armure_id)?.nom ?? 'portée'})` : null);
   const pastilles = [
     // 1D20 + le bonus de l'Agilité + celui du métier (« +X INI », décision R33)
     // la posture du moment y ajoute le sien (décision R100 : Vigilance « +2 initiative »)
     ...(() => {
-      const bonus = a.initiativeBonus + a.initiativePosture;
-      const ecrit = a.initiative || a.initiativeMetier || a.initiativeAccessoires || a.initiativeDons || a.initiativePosture;
+      const bonus = a.initiativeBonus + a.initiativePosture + (a.initiativeDonsDuMoment ?? 0);
+      const ecrit = a.initiative || a.initiativeMetier || a.initiativeAccessoires || a.initiativeDons || a.initiativePosture
+        || a.initiativeDonsDuMoment || a.initiativeArmure;
       return [['Initiative', ecrit ? `1D20 ${bonus >= 0 ? '+' : '−'} ${Math.abs(bonus)}` : '1D20',
         [a.initiative?.note ?? 'Selon l’Agilité', a.initiativeMetier ? `${signe(a.initiativeMetier)} du métier` : null,
           a.initiativeAccessoires ? `${signe(a.initiativeAccessoires)} des accessoires` : null,
           a.initiativeDons ? `${signe(a.initiativeDons)} des dons` : null,
+          deLArmure(a.initiativeArmure),
+          ...donsDuMoment('initiative'),
           a.initiativePosture ? `${signe(a.initiativePosture)} (${nomDeLaPosture()})` : null].filter(Boolean).join(' · ')]];
     })(),
     // vitesse et vitesse de nage de la race, de l'ethnie et du métier (décision R37) ; le Mode Hyper actif y ajoute ce qu'écrit l'effet de la race
     // (décision R172 : Humain, Jackalope), une valeur du moment comme la posture
-    ['Vitesse', a.vitesseSol === null ? '—' : a.vitesseSol + a.vitesseModeHyper,
-      `Vitesse sur terre (race et ethnie${a.vitesseMetier ? `, ${signe(a.vitesseMetier)} du métier` : ''}${a.vitesseAccessoires ? `, ${signe(a.vitesseAccessoires)} des accessoires` : ''}${a.vitesseDons ? `, ${signe(a.vitesseDons)} des dons` : ''}${lourde?.sol ? `, ${signe(lourde.sol)} de l’armure lourde` : ''}${lourde?.leve ? `, malus de l’armure lourde levé : ${lourde.leve}` : ''}${a.vitesseModeHyperDetail.map((l) => `, ${signe(l.valeur)} ${l.nom}`).join('')})`],
-    ['Nage', a.vitesseNage ?? '—', lourde?.nageNulle ? 'Vitesse de nage nulle : armure lourde' : `Vitesse de nage (race et ethnie${a.vitesseNageMetier ? `, ${signe(a.vitesseNageMetier)} du métier` : ''}${a.vitesseNageDons ? `, ${signe(a.vitesseNageDons)} des dons` : ''}${lourde ? `, permise par « ${lourde.nom} »` : ''})`],
+    ['Vitesse', a.vitesseSol === null ? '—' : Math.max(0, a.vitesseSol + a.vitesseModeHyper + (a.vitesseDonsDuMoment ?? 0)),
+      [`Vitesse sur terre (race et ethnie${a.vitesseMetier ? `, ${signe(a.vitesseMetier)} du métier` : ''}${a.vitesseAccessoires ? `, ${signe(a.vitesseAccessoires)} des accessoires` : ''}${a.vitesseDons ? `, ${signe(a.vitesseDons)} des dons` : ''}${lourde?.sol ? `, ${signe(lourde.sol)} de l’armure lourde` : ''}${lourde?.leve ? `, malus de l’armure lourde levé : ${lourde.leve}` : ''}${a.vitesseModeHyperDetail.map((l) => `, ${signe(l.valeur)} ${l.nom}`).join('')})`, deLArmure(a.vitesseArmure), ...donsDuMoment('vitesse_sol')].filter(Boolean).join(' · ')],
+    ['Nage', a.vitesseNage === null ? '—' : Math.max(0, a.vitesseNage + (a.vitesseNageDonsDuMoment ?? 0)),
+      lourde?.nageNulle ? 'Vitesse de nage nulle : armure lourde' : [`Vitesse de nage (race et ethnie${a.vitesseNageMetier ? `, ${signe(a.vitesseNageMetier)} du métier` : ''}${a.vitesseNageDons ? `, ${signe(a.vitesseNageDons)} des dons` : ''}${lourde ? `, permise par « ${lourde.nom} »` : ''})`,
+        ...donsDuMoment('vitesse_nage')].join(' · ')],
   ];
   reconstruire($('attributs-pastilles'), JSON.stringify(pastilles), () => pastilles.map(([nom, valeur, titre]) => el('li', { title: titre }, el('strong', {}, `${nom} `), String(valeur))));
 }
@@ -3219,6 +3260,48 @@ function pastilleDesMains(arme) {
   return el('li', {}, el('span', { class: 'choix__pastille choix__pastille--contour' }, contenu));
 }
 
+/** Ce que dit une pastille de dégâts grisée, avant son détail : arme cassée (R74) ou inutilisable dans la posture, avec la valeur qu'elle aurait. */
+const lignesSansDegats = (valeur, dur, inutilisable) => [
+  ...(dur?.cassee ? [`Arme cassée (solidité 0 / ${dur.max}). Réparée : ${valeur}`] : []),
+  ...(inutilisable ? [`Posture ${inutilisable} : « Impossible d’utiliser les armes ou objets ». Hors de cette posture : ${valeur}`] : []),
+];
+
+/**
+ * La pastille des dégâts du moment d'une arme, ou du bouclier qui frappe (R511) : sa valeur, grisée quand elle ne sert pas, son détail en infobulle.
+ * `d` : degatsDArmeDuMoment ou degatsDuBouclier ; `dur` : la solidité d'une arme (un bouclier cassé n'a pas de ligne).
+ */
+function poserLesDegats(des, d, dur = null) {
+  const valeur = d.diviseur > 1 ? `(${d.texte}) ÷ ${d.diviseur}` : d.texte;
+  des.textContent = dur?.cassee ? 'Cassée' : d.inutilisable ? d.inutilisable : valeur;
+  des.toggleAttribute('data-cassee', Boolean(dur?.cassee || d.inutilisable));
+  des.title = [
+    ...lignesSansDegats(valeur, dur, d.inutilisable),
+    ...[ligneDeLArmeEnSymbiose(d, Boolean(dur?.cassee))].filter(Boolean),
+    `${d.notation} : ${d.nombre} dé${d.nombre > 1 ? 's' : ''} (maîtrise) de ${d.de ?? '—'}`,
+    ...(d.deDuDon ? [`${d.deDuDon.nom} : ${d.deDuDon.de} au lieu du ${d.deDuDon.avant}`] : []),
+    ...d.bonus.map((b) => `${signe(b.valeur)} ${b.nom}`),
+    ...d.moment.map((b) => (b.des ? `${b.nom} : +${b.des} dé${b.des > 1 ? 's' : ''}` : `${b.nom} : ${b.valeur}`)),
+    ...(d.diviseur > 1 ? [`Posture ${calcul.posture.posture.nom} : dégâts infligés ÷ ${d.diviseur}, avant l’armure`] : []),
+    ...d.porteeDetail.map((p) => `Portée ${signe(p.valeur)} ${p.nom}`),
+    ...(d.nonComptes.length ? ['Non comptés :', ...d.nonComptes.map((n) => `+${n.valeur} ${n.nom} (${n.raison === 'mains' ? 'arme à une main non écrite' : RAISONS[n.raison]})`)] : []),
+  ].join('\n');
+  des.toggleAttribute('data-posture', Boolean(d.moment.length || d.diviseur > 1 || d.enSymbiose));
+}
+
+/** La pastille du coup de patte (R511) : les dons qui le donnent en infobulle, et la posture quand elle change ses dégâts. `coup` : coupDePatte. */
+function poserLaPatte(pastille, coup, dur, inutilisable) {
+  const valeur = coup.diviseur > 1 ? `(${coup.texte}) ÷ ${coup.diviseur}` : coup.texte;
+  pastille.textContent = dur?.cassee ? 'Cassée' : inutilisable ?? valeur;
+  pastille.toggleAttribute('data-cassee', Boolean(dur?.cassee || inutilisable));
+  pastille.title = [
+    ...lignesSansDegats(valeur, dur, inutilisable),
+    `${coup.notation} : coup de patte, ${coup.noms.join(', ')}`,
+    ...coup.moment.map((b) => `${b.nom} : ${b.valeur}`),
+    ...(coup.diviseur > 1 ? [`Posture ${calcul.posture.posture.nom} : dégâts infligés ÷ ${coup.diviseur}, avant l’armure`] : []),
+  ].join('\n');
+  pastille.toggleAttribute('data-posture', Boolean(coup.moment.length || coup.diviseur > 1));
+}
+
 function construireEquipement() {
   // la liste de chaque arme (décision R167) : les armes du catalogue, et directement les armes élémentaires des magies du personnage (innée et acquise,
   // jamais le Potentiel Illimité : armesElementairesProposees), dans le groupe de leur famille, chacune sur le fond de sa magie ; une arme élémentaire
@@ -3292,6 +3375,9 @@ function construireEquipement() {
     // malus d'attaque de cette main (attaqueADeuxArmes, décision du propriétaire : « −10 % si ambidextre » ; l'arme 1 est l'arme principale)
     const des = el('strong', { class: 'objet__des' });
     const etoile = el('span', { class: 'objet__etoile', tabindex: '0', role: 'img' }, '★');
+    const patteDes = el('strong', { class: 'objet__des' });
+    const patteType = el('span', {});
+    const patte = el('p', { class: 'objet__ligne objet__patte' }, el('span', { class: 'objet__ligne-nom' }, 'Patte'), patteDes, patteType);
     const resume = el('span', { class: 'objet__resume' });
     // la solidité du moment (décision R74 : « Un slider qui va de 0 au max de l'arme. A zéro, l'arme est cassée ») : un curseur de 0 au maximum de l'arme
     // (durabiliteDArme : arme forgée, au moins 1 ; arme élémentaire, 4 + les crans de sa ligne d'amélioration, R167), « N / M » à côté ; clic droit ou
@@ -3358,23 +3444,14 @@ function construireEquipement() {
       const d = degatsDArmeDuMoment(regles, fiche, rang);
       des.hidden = !d;
       // une arme cassée : la pastille de ses dés grisée, « Cassée » (décision R74) ; ses dégâts, réparée, restent en infobulle ; de même en Symbiose
-      des.toggleAttribute('data-cassee', Boolean(d && (dur?.cassee || d.inutilisable)));
-      if (d) {
-        const valeur = d.diviseur > 1 ? `(${d.texte}) ÷ ${d.diviseur}` : d.texte;
-        des.textContent = dur?.cassee ? 'Cassée' : d.inutilisable ? d.inutilisable : valeur;
-        des.title = [
-          ...(dur?.cassee ? [`Arme cassée (solidité 0 / ${dur.max}). Réparée : ${valeur}`] : []),
-          ...(d.inutilisable ? [`Posture ${d.inutilisable} : « Impossible d’utiliser les armes ou objets ». Hors de cette posture : ${valeur}`] : []),
-          ...[ligneDeLArmeEnSymbiose(d, Boolean(dur?.cassee))].filter(Boolean),
-          `${d.notation} : ${d.nombre} dé${d.nombre > 1 ? 's' : ''} (maîtrise) de ${d.de ?? '—'}`,
-          ...(d.deDuDon ? [`${d.deDuDon.nom} : ${d.deDuDon.de} au lieu du ${d.deDuDon.avant}`] : []),
-          ...d.bonus.map((b) => `${signe(b.valeur)} ${b.nom}`),
-          ...d.moment.map((b) => (b.des ? `${b.nom} : +${b.des} dé${b.des > 1 ? 's' : ''}` : `${b.nom} : ${b.valeur}`)),
-          ...(d.diviseur > 1 ? [`Posture ${calcul.posture.posture.nom} : dégâts infligés ÷ ${d.diviseur}, avant l’armure`] : []),
-          ...d.porteeDetail.map((p) => `Portée ${signe(p.valeur)} ${p.nom}`),
-          ...(d.nonComptes.length ? ['Non comptés :', ...d.nonComptes.map((n) => `+${n.valeur} ${n.nom} (${n.raison === 'mains' ? 'arme à une main non écrite' : RAISONS[n.raison]})`)] : []),
-        ].join('\n');
-        des.toggleAttribute('data-posture', Boolean(d.moment.length || d.diviseur > 1 || d.enSymbiose));
+      if (d) poserLesDegats(des, d, dur);
+      // le coup de patte qui suit l'arme de contact (R511). Arme inutilisable : le moteur n'en rend rien, sa ligne le dit quand même, avec ce qu'il
+      // ferait hors de la posture, comme celle de l'arme
+      const coup = coupDePatte(regles, fiche, rang) ?? (d?.inutilisable ? coupDePatte(regles, { ...fiche, posture_id: null }, rang) : null);
+      patte.hidden = !coup;
+      if (coup) {
+        poserLaPatte(patteDes, coup, dur, d.inutilisable);
+        patteType.textContent = coup.element ? `${coup.typeTexte} ou ${coup.element.nom}` : coup.typeTexte;
       }
       const deux = attaqueADeuxArmes(regles, fiche);
       const main = deux?.mains[rang - 1];
@@ -3395,7 +3472,7 @@ function construireEquipement() {
     });
     // à portée de main (demande du propriétaire) : l'arme et ses dés ; composition (grisée pour une arme élémentaire), amélioration et effet en plus
     // repliés (décision R167 : plus de champ « Élément » ni « Amélioration de l'élément », un seul niveau d'amélioration)
-    return el('div', { class: 'objet' }, el('div', { class: 'objet__tete' }, el('h4', {}, `Arme ${rang}`), el('span', { class: 'objet__degats' }, des, etoile)),
+    return el('div', { class: 'objet' }, el('div', { class: 'objet__tete' }, el('h4', {}, `Arme ${rang}`), el('span', { class: 'objet__degats' }, des, etoile)), patte,
       el('label', { class: 'fiche-champ' }, el('span', { class: 'visuellement-cache' }, 'Arme'), listeDeChoix(choixDArme, { cle: `arme-${rang}` })),
       etiquettes, effetDeLArme, rappels,
       soliditeLigne,
@@ -3592,7 +3669,17 @@ function construireEquipement() {
     const soliditeLigne = el('div', { class: 'objet__solidite' }, el('span', { class: 'objet__solidite-nom' }, 'Solidité'), curseur, valeur);
     // aucune classe prise n'a de bouclier (décision R469 (2)) : signalé, rien n'est retiré
     const interdit = el('p', { class: 'bouclier__interdit', role: 'status' }, 'La classe du personnage n’a pas de bouclier.');
+    // le bouclier qui frappe (R511) : sa ligne de dégâts, comme celle d'une arme ; rien sans le don, sans bouclier complet, ou cassé
+    const frappeDes = el('strong', { class: 'objet__des' });
+    const frappeType = el('span', {});
+    const frappe = el('p', { class: 'objet__ligne bouclier__degats' }, el('span', { class: 'objet__ligne-nom' }, 'Bouclier'), frappeDes, frappeType);
     synchro(() => {
+      const coup = degatsDuBouclier(regles, fiche);
+      frappe.hidden = !coup;
+      if (coup) {
+        poserLesDegats(frappeDes, coup);
+        frappeType.textContent = coup.type?.nom ?? '';
+      }
       const b = bouclierDe(regles, fiche);
       interdit.hidden = !b?.interdit;
       for (const l of lignes) l.maj(b);
@@ -3615,10 +3702,10 @@ function construireEquipement() {
         for (const t of [tuileAp, tuileAm]) t.li.toggleAttribute('data-cassee', casse);
         ecrire(tuileAp, String(casse ? 0 : b.ap));
         infobulle(tuileAp.li, [...pourquoi, ...(casse ? [`Réparé : ${b.ap} AP`] : []),
-          b.nom, ...detail('ap', 'AP'), ...(b.amelioration?.bonus_ap ? [`Amélioration niveau ${b.amelioration.niveau} : +${b.amelioration.bonus_ap} AP`] : []),
+          b.nom, ...detail('ap', 'AP'), ...(b.renforts ?? []).map((r) => `${r.nom} : +${r.ap} AP`), ...(b.amelioration?.bonus_ap ? [`Amélioration niveau ${b.amelioration.niveau} : +${b.amelioration.bonus_ap} AP`] : []),
           ...(casse ? [] : ['Comptés en parade partielle (guide « Fiche de personnage : Armure/Défense/Bouclier »)'])].join('\n'));
         ecrire(tuileAm, String(casse ? 0 : b.am));
-        infobulle(tuileAm.li, [...pourquoi, ...(casse ? [`Réparé : ${b.am} AM`] : []), b.nom, ...detail('am', 'AM'),
+        infobulle(tuileAm.li, [...pourquoi, ...(casse ? [`Réparé : ${b.am} AM`] : []), b.nom, ...detail('am', 'AM'), ...(b.renforts ?? []).map((r) => `${r.nom} : +${r.am} AM`),
           ...(casse ? [] : ['Comptés en parade partielle'])].join('\n'));
         tuilePoids.li.hidden = !b.poids;
         // la couleur du poids (R92) : sa classe (regles.json : `classe` de chaque poids, famille `poids` de la feuille de la page), jamais un style
@@ -3648,7 +3735,7 @@ function construireEquipement() {
         composition,
         el('label', { class: 'fiche-champ' }, el('span', {}, 'Amélioration'), amelioration)),
       interdit,
-      tuiles, soliditeLigne);
+      tuiles, frappe, soliditeLigne);
   });
 
   // les accessoires (décision R97) : six emplacements, chacun un effet de la table, choisi dans une liste rangée (effetsDAccessoireProposes : par
@@ -3863,8 +3950,11 @@ function construireEquipement() {
  */
 const degatsEnCours = {
   entrants: '', type: 'estoc', element: '', partie: PARTIE_PAR_DEFAUT, reduits: false, parade: false, don: false, ignoreArmure: false,
-  medusain: null,
+  medusain: null, premierCoup: true,
 };
+
+/** Un don protège un endroit du corps (bonus à `zone`, décision R510) : la partie touchée compte, avec ou sans armure. */
+const unDonParZone = () => [...calcul.attributs.dons, ...calcul.attributs.donsDuMoment].some((b) => b.zone && (b.cible === 'armure_ap' || b.cible === 'armure_am'));
 
 /**
  * La défense du personnage, dans la 2ᵉ ligne des attributs (demande du propriétaire du 2026-10-29 : « une 2em ligne où tu y déplacera : les AP / AM /
@@ -3891,7 +3981,7 @@ function construireDefense() {
       const avecArmure = Boolean(partiesDeLArmure(regles, fiche));
       const d = defenseDe(regles, fiche, calcul.attributs, { partie: degatsEnCours.partie });
       // la partie touchée et les parties cassées (R108), avec une armure seulement
-      const parPartie = !avecArmure || !d.partie ? [] : [
+      const parPartie = !(avecArmure || unDonParZone()) || !d.partie ? [] : [
         `Partie touchée : ${d.partie.nom}${d.partie.cassee ? ' (cassée : l’armure n’y compte pas)' : ''}`,
         ...(d.cassees.length ? [`Parties cassées (l’armure n’y compte pas, décision R108) : ${d.cassees.map((x) => x.nom).join(', ')}`] : []),
       ];
@@ -3928,6 +4018,9 @@ function construireDefense() {
     const parade = el('input', { type: 'checkbox', onchange: (ev) => { degatsEnCours.parade = ev.target.checked; majDefense(); } });
     const paradeLabel = el('label', { class: 'fiche-coche' }, parade, 'Au bouclier');
     const don = el('input', { type: 'checkbox', onchange: (ev) => { degatsEnCours.don = ev.target.checked; majDefense(); } });
+    // « premier coup du tour » (décision R509) : montrée seulement quand un don la rencontre pour ce coup
+    const premier = el('input', { type: 'checkbox', checked: true, onchange: (ev) => { degatsEnCours.premierCoup = ev.target.checked; majDefense(); } });
+    const premierLabel = el('label', { class: 'fiche-coche', hidden: true }, premier, 'Premier coup du tour');
     // « L'attaque ignore l'armure » (décision R172) : l'AP ou l'AM ne compte pas, sauf l'AP et l'AM naturels d'un Marcass en Mode Hyper
     const ignore = el('input', { type: 'checkbox', onchange: (ev) => { degatsEnCours.ignoreArmure = ev.target.checked; majDefense(); } });
     const recus = el('output', { class: 'defense__recus', 'aria-live': 'polite' });
@@ -3960,7 +4053,7 @@ function construireDefense() {
     synchro(() => {
       const avecArmure = Boolean(partiesDeLArmure(regles, fiche));
       const d = defenseDe(regles, fiche, calcul.attributs, { partie: degatsEnCours.partie });
-      partie.hidden = !avecArmure;
+      partie.hidden = !(avecArmure || unDonParZone());
       for (const o of partie.options) {
         const x = parties.find((y) => y.id === o.value);
         const texte = `${x.nom}${d.cassees.some((y) => y.id === x.id) ? ' (cassée)' : ''}`;
@@ -3989,6 +4082,10 @@ function construireDefense() {
           : `La parade partielle se fait au bouclier : ses AP et AM s’ajoutent à l’armure (${d.bouclier.nom} : +${d.bouclier.ap} AP, +${d.bouclier.am} AM).`);
       const coup = { ...degatsEnCours, element: degatsEnCours.element || null };
       const r = degatsEnCours.entrants === '' || !coupDeDegats(regles, coup) ? null : degatsRecus(regles, fiche, coup);
+      const unique = coupDeDegats(regles, coup) ? degatsRecus(regles, fiche, { ...coup, entrants: 0 }).uneFoisParTour : [];
+      premierLabel.hidden = !unique.length;
+      poser(premier, degatsEnCours.premierCoup);
+      infobulle(premierLabel, unique.map((u) => `${u.nom} : ${signe(u.valeur)} au premier coup reçu dans le tour`).join('\n'));
       // écrit seulement quand il change : c'est une région annoncée aux lecteurs d'écran (aria-live), et la fiche est rafraîchie à chaque frappe
       const texteRecus = r ? `${r.recus} reçus` : '—';
       if (recus.textContent !== texteRecus) recus.textContent = texteRecus;
@@ -4013,6 +4110,7 @@ function construireDefense() {
         el('span', { class: 'defense__titre' }, 'Dégâts reçus'), entrants, type, element, partie,
         el('label', { class: 'fiche-coche', title: 'Esquive ou parade partielle : les dégâts sont divisés par 2 après l’armure' }, reduits, 'Dégâts réduits'),
         paradeLabel,
+        premierLabel,
         el('label', { class: 'fiche-coche', title: 'Formule des dégâts : « ÷ 2 si un don divise les dégâts » (selon la situation : à cocher)' }, don, 'Don ÷ 2'),
         el('label', { class: 'fiche-coche', title: 'Aucune réduction : ni l’AP ou l’AM, ni l’armure, ni le bouclier, ni l’AP et l’AM naturels du Marcass en Mode Hyper (décisions R172, R178)' }, ignore, 'L’attaque ignore l’armure'),
         recus),
@@ -4538,6 +4636,7 @@ function rafraichir() {
   construireTuilesDeSorts();
   construirePassifs();
   construireEntrainement();
+  construireDonsAChoisir();
   construireAcquisAChoisir();
   construireAttributs();
   construirePostures();
@@ -4751,6 +4850,8 @@ function aEnvoyer() {
   // la résistance au choix de la ligne du tableau de la race (décision R124) : celle de la race et de l'ethnie de la fiche, une de ses options ; celle d'un
   // don débloqué (décisions R137, R163, R505), de même
   f.resistance_choix = resistanceChoixValables(regles, f);
+  // le choix d'un don (décisions R507, R510) : ceux des dons acquis, parmi leurs options
+  f.don_choix = donChoixValables(regles, f);
   // les maîtrises d'armes (décision R148) : la famille de chaque point à choisir d'une source acquise, parmi ses options ; plus de dés par famille (une
   // liste maitrises_armes envoyée avec maitrise_choix serait refusée : 409)
   f.maitrise_choix = maitriseChoixValables(regles, f);
