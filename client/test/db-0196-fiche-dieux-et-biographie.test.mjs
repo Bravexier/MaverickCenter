@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { comparerLesSchemas } from '../serveur/structure-sur-place.mjs';
+import { appliquerLa0200, remettreLesFichesDAvant0200 } from './aide-migration-rejouee.mjs';
 
 const lire = (chemin) => readFileSync(new URL(`../../data/${chemin}`, import.meta.url), 'utf8');
 const MIGRATION = lire('migrations/0196-fiche-dieux-et-biographie.sql');
@@ -27,6 +28,7 @@ const poserUneFiche = (db, id) => db.prepare(`INSERT INTO personnage (id, nature
 /** La base d'avant 0196, avec des fiches : un dieu, « Pas de Dieu choisi », rien. Clés étrangères suspendues, comme à l'application sur place. */
 function baseAvant() {
   const db = baseDuSchema();
+  remettreLesFichesDAvant0200(db); // postérieure : défaite ici, rejouée avant de comparer au schéma courant
   db.exec(`PRAGMA foreign_keys = OFF; DROP TABLE personnage_dieu; DROP TABLE personnage_biographie_image;
     ALTER TABLE personnage DROP COLUMN biographie; ALTER TABLE personnage ADD COLUMN dieu_choisi_id TEXT REFERENCES dieu(id)`);
   // la famille citée par `dieu.origine` n'est pas lue : clés étrangères suspendues
@@ -48,6 +50,7 @@ test('0196 : chaque dieu choisi passe au rang 1, « rien choisi » reste sans li
     { personnage_id: 'pas-de-dieu', dieu_id: 'pas-de-dieu-choisi', rang: 1 },
   ]);
   assert.deepEqual(lignes(db, 'SELECT * FROM personnage ORDER BY id'), avant.map((f) => ({ ...f, biographie: null })));
+  appliquerLa0200(db);
   assert.deepEqual(comparerLesSchemas(db, baseDuSchema()), []);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check(personnage_dieu)').all(), []);
 });
