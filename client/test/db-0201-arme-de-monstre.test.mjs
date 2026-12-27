@@ -1,4 +1,4 @@
-// Migration 0199 (décision R517) : la mention « arme de monstre » d'une arme, colonne arme.de_monstre. Lignes d'essai sur la structure de
+// Migration 0201 (décision R517) : la mention « arme de monstre » d'une arme, colonne arme.de_monstre. Lignes d'essai sur la structure de
 // data/schema.sql, aucun contenu lu.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { trouverRacine } from '../src/lib/donnees.mjs';
 
 const lire = (...chemin) => readFileSync(join(trouverRacine(), 'data', ...chemin), 'utf8');
 const SCHEMA = lire('schema.sql');
-const MIGRATION = lire('migrations', '0199-arme-de-monstre.sql');
+const MIGRATION = lire('migrations', '0201-arme-de-monstre.sql');
 
 /** Une arme d'essai ; les clés étrangères sont suspendues (seule la colonne ajoutée est jugée). */
 function poserUneArme(db, id, extra = {}) {
@@ -22,7 +22,7 @@ function poserUneArme(db, id, extra = {}) {
   db.prepare(`INSERT INTO arme (${noms.join(', ')}) VALUES (${noms.map(() => '?').join(', ')})`).run(...noms.map((n) => o[n]));
 }
 
-test('R517, migration 0199 : les armes en place ne sont pas des armes de monstres, la structure est celle de data/schema.sql', () => {
+test('R517, migration 0201 : les armes en place ne sont pas des armes de monstres, la structure est celle de data/schema.sql', () => {
   const avant = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false });
   avant.exec(SCHEMA);
   avant.exec('ALTER TABLE arme DROP COLUMN de_monstre');

@@ -359,7 +359,7 @@ const DEFINITIONS = [
     groupe: (r, x) => x.nom('arme_famille', r.famille_id), entite: (r) => r.nom, ordre: (r, x) => [1, x.ordre('arme_famille', r.famille_id), r.ordre ?? 0],
     valeur: (colonne, v, x) =>
       colonne === 'depart_possible' ? libelleDeChoix(OUI_NON, v)
-        // R517 : une base d'avant la migration 0199 n'a pas la mention, qui vaut « Non »
+        // R517 : une base d'avant la migration 0201 n'a pas la mention, qui vaut « Non »
         : colonne === 'de_monstre' ? libelleDeChoix(OUI_NON, v ?? 0)
           : colonne === 'famille_id' ? (v ? x.nom('arme_famille', v) : v)
         : colonne === 'mains' ? (v ? libelleDeChoix(CHOIX_DES_MAINS, v) : v)
