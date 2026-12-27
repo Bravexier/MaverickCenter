@@ -126,17 +126,44 @@ export function domainesDesArmes({ refus, ErreurEdition, synchroniser, provenanc
   /** Le corps de la page après la modification d'une ligne : sa ligne Markdown réécrite ; un corps sans la forme de l'importeur refuse le lot. */
   const suivreLeCorps = (ctx, table, avant, apres) => suivreLeCorpsDesArmes(ctx, table, avant, apres, ErreurEdition);
 
+  /**
+   * La famille d'arrivée d'une arme déplacée (décision R517) : une famille de la page, jamais ARME DE MONSTRES, sauf par l'annulation d'un lot (R291 : la
+   * ligne revient comme avant) ; un nom déjà pris dans la famille : 409. L'arme va à la fin de sa nouvelle famille, son identifiant inchangé. En
+   * annulation, son rang est celui que l'annulation remet ensuite (serveur/edition.mjs#ecrire_modifier, qui refait alors le tableau dans l'ordre).
+   */
+  function rangementDeLArme(ctx, ligne, valeurs, avant) {
+    const { db } = ctx;
+    const id = reference(ctx, ligne.famille_id, 'arme_famille');
+    const famille = lireLigne(db, 'arme_famille', { id });
+    if (!famille) throw refus(`${avant.nom} : famille d’armes inconnue (${id}).`);
+    if (!famille.maitrisable && !ctx.annulation) {
+      throw refus(`${avant.nom} : aucune arme n’entre dans « ${famille.nom} » ; une arme de monstre se range dans sa famille avec la mention « Arme de monstre » (décision R517).`);
+    }
+    const cle = 'nom' in valeurs ? normalize(ligne.nom) : avant.nom_cle;
+    if (db.prepare('SELECT 1 FROM arme WHERE famille_id = ? AND nom_cle = ? AND id <> ?').get(famille.id, cle, avant.id)) {
+      throw new ErreurEdition(409, `La famille « ${famille.nom} » a déjà une arme « ${ligne.nom} ».`);
+    }
+    if (ctx.annulation) return { famille_id: famille.id };
+    const ordre = (db.prepare('SELECT max(ordre) AS m FROM arme WHERE famille_id = ?').get(famille.id).m ?? 0) + 1;
+    return { famille_id: famille.id, ordre };
+  }
+
   const ARME = {
     colonnes(ctx, ligne, valeurs, avant) {
       const { db } = ctx;
-      // les armes de monstres n'ont ni effet ni coût, et pas de ligne sur la page (décision R45)
-      if (!lireLigne(db, 'arme_famille', { id: avant.famille_id })?.maitrisable) throw refus(`${avant.nom} : les armes de monstres ne se modifient pas ici.`);
+      // décision R517 : une arme change de famille ; une arme encore dans ARME DE MONSTRES (R45) n'en sort qu'en changeant de famille, sinon figée
+      const deplacee = 'famille_id' in valeurs && ligne.famille_id !== avant.famille_id;
+      if (!deplacee && !lireLigne(db, 'arme_famille', { id: avant.famille_id })?.maitrisable) {
+        throw refus(`${avant.nom} : les armes de monstres ne se modifient pas ici.`);
+      }
+      const rangee = deplacee ? rangementDeLArme(ctx, ligne, valeurs, avant) : {};
+      const monstre = 'de_monstre' in valeurs ? { de_monstre: Number(valeurs.de_monstre) } : {};
       const type = lireLigne(db, 'arme_type', { id: ligne.type_id });
       if (!type) throw refus(`Type d’arme inconnu : ${ligne.type_id}`);
       const depart = 'depart_possible' in valeurs ? { depart_possible: Number(valeurs.depart_possible) } : {};
       const colonnes = colonnesDeLArme({ ...ligne, ...depart }, type, caracteristiques(db), avant);
       refuserSansCran(db, { ...ligne, ...colonnes });
-      return { ...colonnes, ...depart };
+      return { ...colonnes, ...depart, ...monstre, ...rangee };
     },
     deriver(ctx, avant, apres) {
       if ((apres.effet ?? null) !== (avant.effet ?? null)) suivreLesDetails(ctx, apres);
@@ -165,7 +192,7 @@ export function domainesDesArmes({ refus, ErreurEdition, synchroniser, provenanc
         id, famille_id: famille.id, type_id: type.id, nom: valeurs.nom, nom_cle: cle, mains: valeurs.mains ?? null, competence_brut: valeurs.competence_brut,
         cout_brut: valeurs.cout_brut ?? null, effet: valeurs.effet ?? null, description: valeurs.description ?? null,
         depart_possible: Number(valeurs.depart_possible ?? 0), ordre, origine: ORIGINE, source_ref: `${provenance(instant)} › ${valeurs.nom}`,
-        remarque: valeurs.remarque ?? null,
+        remarque: valeurs.remarque ?? null, de_monstre: Number(valeurs.de_monstre ?? 0),
       };
       const colonnes = colonnesDeLArme(ligne, type, caracteristiques(db));
       refuserSansCran(db, { ...ligne, ...colonnes });

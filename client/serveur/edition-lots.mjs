@@ -336,6 +336,7 @@ export function traduire(o, contexte = {}) {
     if (o.table === 'regles_onglet') return traduireLaCreationDUnOnglet(o);
     if (o.table === 'evenement_extrait') return traduireLaCreationDUneDescription(o);
     if (o.table === 'don_bonus') return traduireLaCreationDUnBonus(o);
+    if (o.table === 'arme') return traduireLaCreationDUneArme(o);
     if (o.table === 'page' && o.apres.type === 'lore') return traduireLaCreationDUnePageDuCodex(o);
     return { refus: `« ${nomDeTable(o.table) ?? o.table} » : le service d’édition crée lui-même cette ligne (identifiant tiré du nom, page, clés recalculées) : un lot ne l’insère pas, elle se crée par le service` };
   }
@@ -461,6 +462,18 @@ function traduireLaCreationDUnBonus(o) {
     { op: 'creer', entite: 'don_bonus', valeurs, numero: o.cle.id },
     { op: 'verifier_ligne', table: 'don_bonus', cle: o.cle, attendu: o.apres },
   ] };
+}
+
+/**
+ * L'insertion d'une arme par le lot (R517 : l'Étendard déchiré aussi en BÂTON DE COMBAT) : le service la CRÉE comme une création ordinaire (identifiant tiré
+ * du nom, rang à la fin de sa famille, colonnes et corps), le lot VÉRIFIE que la ligne créée est celle qu'il décrit (identifiant compris : sinon 409).
+ * Un champ que la création ne prend pas : refus. L'annulation la retire par la suppression ordinaire d'une arme (R52).
+ */
+function traduireLaCreationDUneArme(o) {
+  const { id, ...valeurs } = o.apres;
+  const inconnues = Object.keys(valeurs).filter((c) => !Object.hasOwn(ENTITES.arme.champs, c));
+  if (inconnues.length) return { refus: `« Arme » : le service d’édition ne crée pas une arme avec ${inconnues.map((c) => `« ${c} »`).join(', ')}` };
+  return { ops: [{ op: 'creer', entite: 'arme', valeurs }, { op: 'verifier_ligne', table: 'arme', cle: { id }, attendu: o.apres }] };
 }
 
 /** Les colonnes d'un don qu'un lot décrit à sa création (R345) : la place, le nom, le type, l'effet ; le service tire le reste (origine, remarque vide, colonnes du type). */

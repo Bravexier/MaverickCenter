@@ -16,7 +16,7 @@
 // « Ils se calculent ») : la ressource des cibles d'amélioration (`amelioration_cible`) le sert, calculé des niveaux (vue v_amelioration_total).
 import { CASES_D_AMELIORATION_DE_BOUCLIER } from '../armure-champs.mjs';
 
-/** La famille des armes de monstres (arme_famille.maitrisable = 0, décision R45) : ses armes ne se créent, ne se modifient ni ne se suppriment. */
+/** La famille ARME DE MONSTRES (arme_famille.maitrisable = 0, décision R45) : aucune arme n'y entre ; les siennes ne se modifient que pour en sortir (R517). */
 const ARMES_DE_MONSTRES = ['arme-de-monstres'];
 
 /**
@@ -33,19 +33,20 @@ export const RESSOURCES = [
     nom: 'Arme',
     noms: 'Armes',
     description:
-      'Les armes de l’onglet « Armes » du classeur « Ressources et Craft » (une ligne par arme et par bandeau, hors armes de monstres), rendues sur ' +
+      'Les armes de l’onglet « Armes » du classeur « Ressources et Craft » (une ligne par arme et par bandeau, sauf sous le bandeau ARME DE MONSTRES), rendues sur ' +
       'la page Armes, /ressources/armes/ : nom, mains, compétence (décision R48), type, coût, effet, description, arme de départ (fond bleu de la source), remarque ' +
       '(l’étoile à côté du nom, R91) ; le service ' +
       'tire de l’effet le dé, le bonus de dégâts, la portée (R50), la solidité et la provenance, ainsi que les types de dégâts et les minimums de ' +
       'caractéristique (dans le détail) ; une arme se crée dans une famille (identifiant tiré du nom puis figé) et se supprime : elle est alors retirée ' +
-      'des fiches qui l’ont, avec une note datée (décision R52).',
+      'des fiches qui l’ont, avec une note datée (décision R52). Sa famille (`famille_id`) se change, l’arme allant à la fin de la nouvelle, identifiant ' +
+      'inchangé (nom déjà pris : 409 ; jamais ARME DE MONSTRES), et `de_monstre` porte la mention « Arme de monstre » (décision R517).',
     table: 'arme',
     condition: { famille_id: { sauf: ARMES_DE_MONSTRES } },
     derivees: [
       { table: 'arme_degats', parent: { arme_id: 'id' } },
       { table: 'arme_prerequis', parent: { arme_id: 'id' } },
     ],
-    liste: ['id', 'nom', 'famille_id', 'type_id', 'competence_brut', 'cout_brut', 'depart_possible'],
+    liste: ['id', 'nom', 'famille_id', 'type_id', 'competence_brut', 'cout_brut', 'depart_possible', 'de_monstre'],
     recherche: ['nom', 'competence_brut'],
     tri: 'nom',
     ecriture: { creer: 'arme', supprimer: 'arme' },
@@ -57,7 +58,8 @@ export const RESSOURCES = [
     description:
       'Les armes du bandeau « ARME DE MONSTRES » de l’onglet « Armes » (« Se référer à la catégorie d’arme ») : sans coût ni effet, exclusives aux ' +
       'monstres et sans maîtrise d’arme (décision R45), absentes de la page des armes ; le site de dev ne les crée, ne les modifie ni ne les supprime : ' +
-      'en lecture seule.',
+      'en lecture seule. Depuis la décision R517, les armes de monstres se rangent dans les autres familles avec la mention (`armes/`, `de_monstre`) : ' +
+      'ne restent ici que celles qui n’ont pas encore été rangées.',
     table: 'arme',
     condition: { famille_id: ARMES_DE_MONSTRES },
     lectureSeule: true,

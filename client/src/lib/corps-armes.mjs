@@ -228,6 +228,7 @@ export function corpsDesArmesApres(corps, table, avant, apres, contexte) {
     const famille = contexte.familles.find((f) => f.id === ligne.famille_id);
     if (!famille) throw new ErreurCorpsArmes(`famille inconnue : ${ligne.famille_id}`);
     const bornes = (lignes) => section(lignes, titreDeFamille(famille), famille.nom);
+    if (avant && apres && avant.famille_id !== apres.famille_id) return corpsAvecArmeDeplacee(corps, avant, apres, famille, contexte);
     let sortie;
     if (!avant) sortie = ajouterDansSection(corps, bornes, ligneDArme(apres), `${famille.nom} › ${apres.nom}`); // une arme créée : à la fin de son tableau
     else if (!apres) sortie = remplacerDansSection(corps, bornes, ligneDArme(avant), null, `${famille.nom} › ${avant.nom}`); // supprimée : sa ligne part
@@ -269,6 +270,29 @@ export function corpsDesArmesApres(corps, table, avant, apres, contexte) {
     return lignes.join('\n');
   }
   return corps;
+}
+
+/**
+ * Une arme changée de famille (décision R517) : sa ligne et sa remarque quittent la section de l'ancienne famille et entrent dans celle de la nouvelle
+ * (`famille`), à la fin, ou à son rang si des armes de la famille viennent après elle (l'annulation d'un lot la remet à sa place). La liste des armes de
+ * départ, groupée par famille, suit.
+ */
+function corpsAvecArmeDeplacee(corps, avant, apres, famille, contexte) {
+  const ancienne = contexte.familles.find((f) => f.id === avant.famille_id);
+  if (!ancienne) throw new ErreurCorpsArmes(`famille inconnue : ${avant.famille_id}`);
+  const de = (lignes) => section(lignes, titreDeFamille(ancienne), ancienne.nom);
+  const vers = (lignes) => section(lignes, titreDeFamille(famille), famille.nom);
+  let sortie = remplacerDansSection(corps, de, ligneDArme(avant), null, `${ancienne.nom} › ${avant.nom}`);
+  sortie = corpsAvecRemarqueDArme(sortie, de, avant, null, `${ancienne.nom} › ${avant.nom}`);
+  const lignes = sortie.split('\n');
+  const [debut, fin] = vers(lignes);
+  // déjà là : le tableau a été refait depuis les tables par le déplacement d'une autre arme (rejeu du journal)
+  if (!lignes.slice(debut + 1, fin).includes(ligneDArme(apres))) sortie = ajouterDansSection(sortie, vers, ligneDArme(apres), `${famille.nom} › ${apres.nom}`);
+  sortie = corpsAvecRemarqueDArme(sortie, vers, null, apres, `${famille.nom} › ${apres.nom}`);
+  const armes = contexte.armes().map((x) => (x.id === apres.id ? apres : x));
+  if (armes.some((x) => x.famille_id === famille.id && x.id !== apres.id && x.ordre > apres.ordre)) sortie = corpsAvecLesArmesDeLaFamille(sortie, famille, armes);
+  if (avant.depart_possible === 1 || apres.depart_possible === 1) sortie = corpsAvecArmesDeDepart(sortie, contexte.familles, contexte.armes());
+  return sortie;
 }
 
 /**

@@ -442,11 +442,14 @@ export const TABLES = {
   },
   // Armes (page /ressources/armes/, demande du propriétaire : « tout peut être éditable à l'instar des autres pages ») : les cellules de l'onglet « Armes » ;
   // le service en tire les colonnes typées (dé, bonus, portée, solidité, provenance…), les types de dégâts et les minimums de caractéristique
-  // (lib/arme-champs.mjs), et suit le corps de la page (lib/corps-armes.mjs). Pas les armes de monstres (absentes de la page).
+  // (lib/arme-champs.mjs), et suit le corps de la page (lib/corps-armes.mjs). La famille et la mention « Arme de monstre » se modifient (décision R517) ;
+  // aucune arme n'entre dans la famille ARME DE MONSTRES (R45).
   arme: {
     libelle: 'Arme',
     colonnes: {
       nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      famille_id: { type: 'choix', libelle: 'Famille d’armes', requis: true, liste: 'famillesDArmes' },
+      de_monstre: { type: 'choix', libelle: 'Arme de monstre', requis: true, choix: OUI_NON },
       mains: { type: 'choix', libelle: 'Mains', choix: CHOIX_DES_MAINS },
       competence_brut: { type: 'choix', libelle: 'Compétence', requis: true, choix: ECRITURES_DE_COMPETENCE.map((c) => ({ valeur: c, libelle: c })) },
       type_id: { type: 'choix', libelle: 'Type d’arme', requis: true, liste: 'typesDArmes' },
@@ -1229,6 +1232,8 @@ export const ENTITES = {
       // une famille de la page, ou « @i » : celle créée par l'opération i du même lot (décision R159)
       famille_id: { type: 'choix', libelle: 'Famille (le tableau où l’arme s’ajoute)', requis: true, liste: 'famillesDArmes' },
       ...champsDe('arme', ['nom', 'mains', 'competence_brut', 'type_id', 'cout_brut', 'effet', 'description', 'depart_possible', 'remarque']),
+      // facultative à la création (absente : non), décision R517
+      de_monstre: { type: 'choix', libelle: 'Arme de monstre', choix: OUI_NON },
     },
   },
   // une famille d'armes (un onglet de la page des armes, décision R159) : nom, dé, catégorie (contact ou distance, jamais changée ensuite) et en-tête de
