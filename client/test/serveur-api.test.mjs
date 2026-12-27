@@ -701,6 +701,8 @@ test('colonnes ajoutées par les migrations 0045, 0055, 0060, 0061, 0066, 0067, 
       nm_mj: 0,
       mode_hyper: 0, mode_hyper_100: 0, mode_hyper_semaine: null,
       biographie: null,
+      // « Sexe » (décision R511, migration 0200)
+      sexe: null,
     },
     personnage_arme: { durabilite: null, type_degats_choisi: null },
     personnage_sort: { prepare: 0, prepare_jet: null, prepare_posture_id: null, prepare_hyper: 0, prepare_cent: 0, prepare_critique: null },

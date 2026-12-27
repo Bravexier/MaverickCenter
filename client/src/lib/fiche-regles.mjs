@@ -15,10 +15,12 @@ import { armureNaturelleEcrite, effetsDuModeHyper } from './mode-hyper-texte.mjs
 import { CLASS_GROUPS, classCategory } from './class-groups.mjs';
 import { COMPETENCES_D_ARME, competencesDArme, durabiliteDeLArme, MAINS, porteeDeLArme } from './arme-champs.mjs';
 import { degatsDeLEffet } from './armure-champs.mjs';
+import { apTraverseeEcrite, cransDArmureEcrits, materiauRenforceEcrit, effetsPortesEcrits } from './armure-texte.mjs';
 import { DURABILITE_MIN, MATERIAU_PAR_DEFAUT } from './arme-forge.mjs';
 import { BATON_A_REGLER, contenanceEcrite, effetsDeBaton, exemplairesDeCeintureEcrits, nomDeBaton, sacSansForceEcrit } from './ceinture-texte.mjs';
 import { armeEnSymbioseEcrite, bonusDeDegatsEcrit, deDesArmesEcrit, degatsDeMagieEcrits, DONS_SANS_DEGATS, tousLesDegatsEcrits } from './degats-texte.mjs';
 import { donneUnBouclier, effetDeBouclierEcrit } from './bouclier-texte.mjs';
+import { barreDebloqueeEcrite, bouclierArmeEcrit, coupDePatteEcrit, desDePatteEcrits, patteElementaireEcrite } from './don-mecanique-texte.mjs';
 import { bonusDeSortsEcrits, preparationEcrite } from './sort-bonus-texte.mjs';
 import { DONS_SANS_ACQUIS, lecteurDAcquis } from './acquis-texte.mjs';
 import { critiqueDeLAccessoire, critiqueDuDon } from './critique-texte.mjs';
@@ -201,6 +203,7 @@ function reglesDeLaBase(db) {
       rang: i + 1, crans: c.crans, magie: true,
       ...(c.vulnerabilites_magie_innee ? { vulnerabilites_magie_innee: true } : { options: magiesSubies.filter((id) => !c.sauf.includes(id)) }),
       ...(c.alteration ? { alteration: true } : {}),
+      ...(c.differentes ? { differentes: true } : {}),
     }));
     if (siMagieInnee && lecture.effets.some((e) => e.id === null)) {
       au_choix.push({ rang: au_choix.length + 1, magie: true, options: magiesSubies.filter((id) => id !== siMagieInnee), si_magie_innee: siMagieInnee, de, remplace_magie_innee: true });
@@ -218,7 +221,9 @@ function reglesDeLaBase(db) {
   const bornes = parCle(lignes(db, 'SELECT race_id, caracteristique_id, minimum, maximum FROM v_race_carac_borne'), 'race_id');
   // les bonus chiffrés d'un don (table don_bonus, décision R502), de race, de classe ou d'une entrée du tableau du Mage Bleu, dans leur ordre : ce que la
   // fiche compte tout le temps (lib/fiche-moteur.mjs#bonusDesDons) ; sans famille, toutes les armes ; sans condition, toujours
-  const bonusDesDons = lignes(db, 'SELECT capacite_id, entree_id, race_don_id, cible, arme_famille_id, valeur, pas, niveaux, condition FROM don_bonus ORDER BY id');
+  // chaque bonus avec ses limites (R506 à R510) ; `element` : la magie du type de dégâts visé, null pour un type physique ou sans type
+  const bonusDesDons = lignes(db, `SELECT b.capacite_id, b.entree_id, b.race_don_id, b.cible, b.arme_famille_id, b.arme_genre, b.valeur, b.pas, b.niveaux, b.mesure, b.condition,
+    b.posture_id, b.zone, b.type_degats_id, t.magie_id AS element FROM don_bonus b LEFT JOIN type_degats t ON t.id = b.type_degats_id ORDER BY b.id`);
   const bonusParDon = parCle(bonusDesDons.map(({ capacite_id, entree_id, race_don_id, ...bonus }) => ({ don: capacite_id ?? entree_id ?? race_don_id, bonus })), 'don', (r) => r.bonus);
   const bonusDuDon = (id) => (bonusParDon.has(id) ? { bonus: bonusParDon.get(id) } : {});
   const donsDeRace = parCle(lignes(db, 'SELECT id, race_id, forme, etiquette, nom, texte, ethnie_id FROM race_don ORDER BY race_id, rang'), 'race_id',
@@ -230,13 +235,15 @@ function reglesDeLaBase(db) {
       // l'armure naturelle qu'il écrit (« +2 Armure magique (+2 tous les 5 niveaux) » : lib/mode-hyper-texte.mjs), dans l'armure de base de la fiche et
       // gardée par l'effet de Mode Hyper qui la nomme (décisions R172, Marcass : « Oui, le compter » ; R177 : « Oui, toujours »)
       const armure = armureNaturelleEcrite(d.texte);
+      // le matériau dont il renforce chaque part portée, armure ou bouclier (« Le matériau BOIS a ses effets triplés… » : décision R510)
+      const renfort = materiauRenforceEcrit(d.texte);
       // son bonus de réussite critique, dans une posture (« (Posture X) Augmente la réussite critique de +N% » : décision R180) ou tout le temps
       // (« a +N à la réussite critique » : décision R505) : lib/critique-texte.mjs
       const critique = critiqueDuDon(d.texte);
       return {
         id: d.id, forme: d.forme, nom: d.nom, etiquette: d.etiquette, texte: d.texte, ethnie_id: d.ethnie_id, ...resistancesEcrites(resistancesDuTexte(d.texte)),
         ...(sorts.length ? { sorts } : {}), ...(acquis.length ? { acquis } : {}), ...(armure.length ? { armure_naturelle: armure } : {}),
-        ...(critique ? { critique } : {}), ...bonusDuDon(d.id),
+        ...(critique ? { critique } : {}), ...(renfort ? { materiau_renforce: renfort } : {}), ...bonusDuDon(d.id),
       };
     });
   const colonnesDuTableau = parCle(lignes(db, 'SELECT race_id, rang, libelle FROM race_don_tableau_colonne ORDER BY race_id, rang'), 'race_id');
@@ -415,6 +422,20 @@ function reglesDeLaBase(db) {
     const tous = d.type === 'passif' ? tousLesDegatsEcrits(d.effet) : null;
     return tous === null ? [] : [{ cible: 'degats', valeur: tous, vises: { tous: true } }];
   };
+  // les dons à mécanique propre (lib/don-mecanique-texte.mjs), passifs seulement : une 4ᵉ barre (décision R512), le coup de patte et le bouclier qui frappe
+  // (décision R511)
+  const mecaniquesEcrites = (d) => {
+    if (d.type !== 'passif') return {};
+    const barre = barreDebloqueeEcrite(d.effet);
+    const patte = coupDePatteEcrit(d.effet);
+    const enPlus = desDePatteEcrits(d.effet);
+    const bouclier = bouclierArmeEcrit(d.effet);
+    const elementaire = patteElementaireEcrite(d.effet);
+    return {
+      ...(barre ? { debloque_barre: barre } : {}), ...(patte ? { coup_de_patte: patte } : {}), ...(enPlus ? { patte_en_plus: enPlus } : {}),
+      ...(bouclier ? { bouclier_arme: bouclier } : {}), ...(elementaire ? { patte_elementaire: true } : {}),
+    };
+  };
   const degatsEcrits = (d) => {
     const b = d.type === 'passif' && !DONS_SANS_DEGATS.includes(d.id) ? bonusDeDegatsEcrit(d.effet) : null;
     const magie = d.type === 'passif' ? degatsDeMagieEcrits(d.effet) : null;
@@ -442,7 +463,15 @@ function reglesDeLaBase(db) {
   // liraient un contresens (« augmente la faiblesse à la foudre » de « Gluant », pris pour une résistance)
   const entreeEcrite = (e) => {
     const sorts = sortsDeTousLesDegats(e);
-    return { ...(sorts.length ? { degats: bonusDeDegatsEcrit(e.effet), sorts } : {}), ...critiqueEtMalusEcrits(e) };
+    return { ...(sorts.length ? { degats: bonusDeDegatsEcrit(e.effet), sorts } : {}), ...critiqueEtMalusEcrits(e), ...crans(e) };
+  };
+  // les crans que l'entrée donne à la résistance de l'armure portée, et le cran qu'elle retire à une magie (« Gluant » : la Foudre), lus avec ou sans
+  // armure par resistancesDe (décision R506 ; lib/armure-texte.mjs)
+  const crans = (e) => {
+    const lu = e.type === 'passif' ? cransDArmureEcrits(e.effet) : null;
+    if (!lu) return {};
+    const magie = lu.faiblesse ? magies.find((m) => normalize(m.nom) === lu.faiblesse) : null;
+    return { armure_crans: lu.crans, ...(magie ? { resistances: { effets: [{ type: 'magie', id: magie.id, crans: -1 }] } } : {}) };
   };
   // Familles d'armes : dé, paliers selon la Force (Pugilat), si une maîtrise peut s'y mettre (décision R45), contact ou distance (arme_famille.categorie,
   // décision R127 : « Arc / arbalète / arme de jet ou Bombe sont bien les 4 types d'armes à distance »), et les compétences que donnent ses armes (R48 :
@@ -612,7 +641,7 @@ function reglesDeLaBase(db) {
           ...(d.limite_nombre !== null && d.limite_periode
             ? { limite: { nombre: d.limite_nombre, periode: d.limite_periode, genre: genreDeLaPeriode(d.limite_periode) } } : {}),
           // ses résistances et immunités, s'il est passif : un don actif ne joue pas en permanence (R128, R505), comme son critique et ses dégâts
-          ...(d.type === 'passif' ? resistancesEcrites(resistancesDuTexte(d.effet, d.remarque)) : {}), ...degatsEcrits(d),
+          ...(d.type === 'passif' ? resistancesEcrites(resistancesDuTexte(d.effet, d.remarque)) : {}), ...degatsEcrits(d), ...mecaniquesEcrites(d),
           // ses bonus chiffrés (don_bonus : décision R502) ; absents pour un don qui n'en a pas
           ...bonusDuDon(d.id),
           // ses parts de maîtrise d'arme (maitrise_arme_part : décisions R148, R150, R151) et ses NM de sorts gagnés (capacite_nm_gagne : R154), quand il en a
@@ -836,15 +865,36 @@ function reglesDeLaBase(db) {
       const degats = parCle(lignes(db, 'SELECT armure_id, sens, type_degats, multiplicateur FROM armure_degats ORDER BY armure_id, sens, type_degats'), 'armure_id', enRegle);
       // les bonus d'acquis qu'écrit son effet (« +25% Stabilité », « +5% Magie ou Concentration » : « Les bonus de race/classe/don/équipement vont dans la
       // case Acquis », guide « Fiche de personnage : Compétences » ; décision R104)
-      // (décisions R157, R158 : « Cassée, l'armure ne donne plus aucun de ses effets, bonus comme malus, jusqu'à sa réparation » — l'initiative, la vitesse et
-      // les croix qu'écrit l'effet, « +3 INI », « -5 INI, 1 Croix en AGI », ne sont pas lus ; un effet qu'on lira un jour devra cesser, comme l'acquis, quand
-      // l'armure à cran uni est à 0 : lib/fiche-moteur.mjs#armureCassee. Le malus de la catégorie Lourd, lui, reste : « Non, elle pèse toujours », R158)
-      // `effet` : son texte tel qu'écrit, montré seulement (l'infobulle de son option dans la liste Armure : lib/fiche-moteur.mjs#infobulleDArmure ;
-      // demande du propriétaire), jamais lu par un calcul ; absent quand l'armure n'en a pas
-      return lignes(db, 'SELECT id, nom, type, ap, am, solidite, solidite_uni, effet FROM armure ORDER BY ordre').map(({ effet, ...a }) => {
-        const acquis = horsDuTableau(lireAcquis(effet));
-        return { ...a, degats: degats.get(a.id) ?? degatsDeLEffet(effet).map(enRegle), ...(acquis.length ? { acquis } : {}), ...(effet?.trim() ? { effet } : {}) };
-      });
+      // `porte` : l'initiative, la vitesse et les croix qu'écrit son effet (« +3 INI », « -5 INI, 1 Croix en AGI » : décision R515), la caractéristique de la
+      // croix par son identifiant ; absent sans rien à compter. Comme l'acquis, ils cessent quand l'armure est cassée (décisions R157, R158 :
+      // lib/fiche-moteur.mjs#effetsDeLArmurePortee). Le malus de la catégorie Lourd, lui, reste : « Non, elle pèse toujours », R158
+      // `effet` : son texte tel qu'écrit, montré (l'infobulle de son option dans la liste Armure : lib/fiche-moteur.mjs#infobulleDArmure ; demande du
+      // propriétaire) ; le calcul n'en tire que ce que les lecteurs ci-dessous en lisent ; absent quand l'armure n'en a pas
+      // « AGI » : le début du nom de la caractéristique, sans accent
+      const caracs = lignes(db, 'SELECT id, nom FROM caracteristique').map((k) => ({ id: k.id, nom: k.nom.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase() }));
+      const porteDe = (effet) => {
+        const lu = effetsPortesEcrits(effet);
+        if (!lu) return null;
+        const croix = lu.croix.flatMap((x) => {
+          const k = caracs.find((c) => c.nom.startsWith(x.lettre));
+          return k ? [{ caracteristique_id: k.id, croix: x.croix }] : [];
+        });
+        return lu.initiative || lu.vitesse || croix.length ? { initiative: lu.initiative, vitesse: lu.vitesse, croix } : null;
+      };
+      return lignes(db, 'SELECT id, nom, type, ap, am, solidite, solidite_uni, effet, materiau_ligne_id, materiau_colonne_id FROM armure ORDER BY ordre')
+        .map(({ effet, materiau_ligne_id: ligne, materiau_colonne_id: colonne, ...a }) => {
+          const acquis = horsDuTableau(lireAcquis(effet));
+          // ses deux parts de matériau (une armure combinée), pour le matériau qu'un don renforce (décision R510) ; `traversee` : les types de dégâts
+          // contre lesquels son AP ne compte pas (décision R506)
+          const materiaux = [ligne, colonne].filter(Boolean).map(nomDeRessource);
+          const traversee = apTraverseeEcrite(effet);
+          const porte = porteDe(effet);
+          return {
+            ...a, degats: degats.get(a.id) ?? degatsDeLEffet(effet).map(enRegle), ...(materiaux.length ? { materiaux } : {}),
+            ...(traversee.length ? { traversee } : {}), ...(acquis.length ? { acquis } : {}), ...(porte ? { porte } : {}),
+            ...(effet?.trim() ? { effet } : {}),
+          };
+        });
     })(),
     // la magie de chaque armure élémentaire (armure_elementaire.magie_id) : la fiche auto écrit l'élément d'une armure par le nom de sa magie, l'import en
     // tableur la retrouve par la magie et la catégorie de l'armure (lib/fiche-tableur-import.mjs)

@@ -131,6 +131,11 @@ const AU_CHOIX = /\bau choix\b|\baleatoire\b|\bune (?:magie|vulnerabilite|altera
  */
 const MAGIE_AU_CHOIX = /^-?\s*(?:augmente de )?(\d+) crans? (?:de |la )resistance (?:a|sur) une magie (au choix|aleatoire)\b(.*)$/;
 /**
+ * « Choisissez 2 magies auxquelles vous allez être résistant. » (texte plié ; Omnittant « Choix », décision R512) : autant de magies au choix, toutes
+ * différentes, un cran chacune, parmi les magies qu'on subit ; [, le nombre].
+ */
+const MAGIES_AU_CHOIX_DIFFERENTES = /^choisissez (\d+) magies auxquelles vous allez etre resistant\.?$/;
+/**
  * « Réduit de 1 cran une vulnérabilité magique possédée en raison de la magie innée » (texte plié ; Ocultomancien « Adaptation », décision R505) : un cran à
  * une des magies auxquelles la magie innée est vulnérable ; [, les crans, absents de « d'un cran »].
  */
@@ -206,6 +211,14 @@ export function lecteurDeResistances(cibles, porteurs = []) {
       if (!accordee || RESTREINTE.test(t)) return;
       if (AU_CHOIX.test(accordee[1])) lecture.choix = true;
       else lecture.effets.push(...immunisees(accordee[1]));
+      return;
+    }
+    // « deux magies auxquelles vous allez être résistant » (décision R512) : la phrase n'écrit ni « cran » ni « résistance »
+    const differentes = MAGIES_AU_CHOIX_DIFFERENTES.exec(t);
+    if (differentes) {
+      for (let i = 0; i < Number(differentes[1]); i += 1) {
+        (lecture.magies_au_choix ??= []).push({ crans: 1, sauf: [], alteration: false, aleatoire: false, differentes: true });
+      }
       return;
     }
     if (!PARLE_DE_RESISTANCE.test(t)) return;

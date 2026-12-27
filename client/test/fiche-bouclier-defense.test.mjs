@@ -101,10 +101,10 @@ test('defenseDe (R98) : base, accessoires, armure portée et son amélioration ;
   assert.equal(avec.ap.total - d.ap.total, acc.effets.find((c) => c.cible === 'armure_ap').valeur);
 });
 
-test('degatsRecus (R98) : la formule du guide (« Les dégâts ») — armure, défense partielle ÷ 2, résistance ou faiblesse ; arrondi à l’inférieur', () => {
-  // physique : l'armure résiste à un type (AP × 2), y est faible (AP ÷ 2), « x2 » double l'effet (réponse « Sur les AP »)
+test('degatsRecus (R98, R506) : la formule du guide (« Les dégâts ») — armure, défense partielle ÷ 2, résistance ou faiblesse ; arrondi à l’inférieur', () => {
+  // physique : l'armure résiste à un type (AP × 2), y est faible (AP ÷ 2) ; « x2 » est le palier double, × 3 ou ÷ 3 (R506)
   const avec = (sens, multiplicateur) => regles.armures.find((a) => a.ap >= 2 && a.degats.some((r) => r.sens === sens && r.multiplicateur === multiplicateur));
-  for (const [sens, multiplicateur, facteur] of [['resistance', 1, 2], ['vulnerabilite', 1, 0.5], ['resistance', 2, 4], ['vulnerabilite', 2, 0.25]]) {
+  for (const [sens, multiplicateur, facteur] of [['resistance', 1, 2], ['vulnerabilite', 1, 0.5], ['resistance', 2, 3], ['vulnerabilite', 2, 1 / 3]]) {
     const armure = avec(sens, multiplicateur);
     const type = armure.degats.find((r) => r.sens === sens && r.multiplicateur === multiplicateur).type;
     const f = fiche({ armure_id: armure.id });
@@ -139,14 +139,14 @@ test('degatsRecus (R98) : la formule du guide (« Les dégâts ») — armure, d
   assert.equal(M.degatsRecus(regles, feu, { entrants: 10, type: 'magies/potentiel-illimite' }), null);
 });
 
-test('R98 : la double résistance qu’écrit l’effet d’une armure particulière (« Double résistance taille » des cottes de mailles) compte comme un « x2 Taille »', () => {
+test('R98, R506 : la double résistance qu’écrit l’effet d’une armure particulière (« Double résistance taille » des cottes de mailles) compte comme un « x2 Taille » ; l’estoc passe à travers leurs AP (R506)', () => {
   for (const [id, ap] of [['cotte-de-maille-fer', 5], ['cotte-de-maille-bronze', 7]]) {
     const armure = regles.armures.find((a) => a.id === `ressources/armures#armure:${id}`);
     assert.deepEqual([armure.ap, armure.degats], [ap, [{ sens: 'resistance', type: 'taille', multiplicateur: 2 }]], id);
     const f = fiche({ armure_id: armure.id });
     const naturelle = M.defenseDe(regles, f).ap.total - ap;
     const armureContre = (type) => M.degatsRecus(regles, f, { entrants: 100, type }).armure - naturelle;
-    assert.deepEqual(['taille', 'frappe'].map(armureContre), [4 * ap, ap], id);
+    assert.deepEqual(['taille', 'frappe', 'estoc'].map(armureContre), [3 * ap, ap, 0], id);
   }
   // les autres armures particulières n'écrivent rien de tel
   const lues = regles.armures.filter((a) => a.effet && a.degats.length).map((a) => a.nom);

@@ -39,10 +39,10 @@
 import { RAISONS } from './degats-texte.mjs';
 import { ARMURE_ENTIERE, PARTIES_DE_FICHE, gainsDeLaProgression } from './fiche-format.mjs';
 import {
-  EMPLACEMENTS_ACCESSOIRES, accessoiresDesSorts, acquisChoixGardes, alignementDe, artisanatDe, bouclierDe, ecritureDesMateriauxDuBouclier, attaqueADeuxArmes, attributsDe, bonusDuMetier, budgetCaracteristiques,
+  EMPLACEMENTS_ACCESSOIRES, accessoiresDesSorts, acquisChoixGardes, alignementDe, artisanatDe, bouclierDe, ecritureDesMateriauxDuBouclier, attaqueADeuxArmes, attributsDe, effetsDeLArmurePortee, bonusDuMetier, budgetCaracteristiques,
   caracteristiquesCompletes, caracteristiquesDe, choixEnAttente, classesDe, competencesDe, degatsDArme, donDeBase, donsAcquis, donsDeRace, durabiliteDArme,
   armureParPartie, emplacementsDeSorts, livresDe, maitriseDesSorts, maitrisesParFamille, modeHyperDe, nmDuSort, npmDesSorts, partiesDeLArmure, progressionXp, resistancesDe, sortPrepare,
-  sourcesDeMaitrise, trouver, valeursDuMoment, armeDeLaLigne, actionsDeLaFiche, donsVariables,
+  sourcesDeMaitrise, trouver, valeursDuMoment, armeDeLaLigne, actionsDeLaFiche, donsVariables, choixDesDons,
 } from './fiche-moteur.mjs';
 import {
   CASES_CARACTERISTIQUES, CASES_COMPETENCES, CASES_POSTURES, CASES_RESISTANCES, DONS, EMPLACEMENTS_DU_MODELE, LONGUEUR_MAX_D_UNE_CASE, MAITRISES,
@@ -58,6 +58,8 @@ import { ajusterLeTexte, sansLaCoupure, tientDans } from './tableur-mesure.mjs';
 /** Lignes de la case NOTE sous MARQUEUR_DES_NOTES, dans l'ordre où l'export les écrit : « <clé> : <valeur> » (ligneDeNote, lireLigneDeNote). */
 export const CLES_DE_LA_NOTE = Object.freeze({
   biClasse: 'Bi-classé',
+  // « Sexe », F ou M (décision R511) : le modèle n'a pas de case pour lui
+  sexe: 'Sexe',
   caracteristiqueMagie: 'Caractéristique de la magie innée',
   // la magie de la posture Symbiose quand le personnage en a deux (décision R100) : le modèle n'a pas de case pour elle
   symbioseMagie: 'Magie de la symbiose',
@@ -100,8 +102,12 @@ export const CLES_DE_LA_NOTE = Object.freeze({
   // la résistance au choix d'une ligne du tableau de la race (décision R124) : « <ligne> : <altération> » (« Écaille draconique : Poison ») ; à une magie,
   // d'un don (décisions R137, R505) : « <don> : <magie> » (« Adaptation (Ocultomancien) : Eau »)
   resistanceChoix: 'Résistance au choix',
+  // la famille d'armes ou l'endroit du corps choisi pour un don (décisions R507, R510) : « <don> : <choix> » (« Fidélité (Moine) : Épées »)
+  donChoix: 'Choix d’un don',
   resistancesAuChoix: 'Résistances au choix (non comptées)',
   modeHyperCent: 'Mode Hyper 100 %',
+  // la croix de l'armure portée (décision R515) : comptée dans les scores, jamais cochée dans les cases, que l'import relit
+  croixArmure: 'Croix de l\'armure',
   choixAFaire: 'Choix à faire',
   // dernière ligne, écrite seulement quand la case NOTE pleine a perdu des lignes de données (texteDeLaNote) : l'import sait alors qu'une suite a pu manquer
   lignesRetirees: 'Lignes retirées (case NOTE pleine)',
@@ -115,7 +121,7 @@ export const SUITE_DE_LA_CASE = 'Suite de la case';
 const LIGNE_DE_SUITE = /^suite-de-la-case-([a-z]{1,3}[1-9]\d*)$/;
 
 /** Les lignes d'information : refaites à chaque export d'après le reste de la fiche, l'import les ignore (la ligne d'export aussi : ligneDExport). */
-export const CLES_D_INFORMATION = Object.freeze([CLES_DE_LA_NOTE.resistancesAuChoix, CLES_DE_LA_NOTE.modeHyperCent, CLES_DE_LA_NOTE.choixAFaire]);
+export const CLES_D_INFORMATION = Object.freeze([CLES_DE_LA_NOTE.resistancesAuChoix, CLES_DE_LA_NOTE.modeHyperCent, CLES_DE_LA_NOTE.croixArmure, CLES_DE_LA_NOTE.choixAFaire]);
 
 /** Emplacement d'accessoire sans case dans le modèle → sa clé dans la note ; aucun depuis que la fiche n'a plus Ceinture ni Autre (décision R97). */
 export const CLES_DES_ACCESSOIRES_SANS_CASE = Object.freeze(Object.fromEntries(EMPLACEMENTS_ACCESSOIRES
@@ -1100,7 +1106,7 @@ export function cellulesDeLaFiche(regles, fiche, { date = 'JJ/MM/AAAA', zones = 
   for (const j of valeursDuMoment(regles, f, attributs)) ecrire(CASES_DES_JAUGES[j.champ], `${j.hors ? f[j.champ] : j.valeur} / ${j.max}`, RELUE);
   if (attributs.quatriemeBarre) ecrire(O.libelleBarre4, attributs.quatriemeBarre.ressource);
   const a = attributs;
-  const bonusDInitiative = a.initiative || a.initiativeMetier || a.initiativeAccessoires || a.initiativeDons;
+  const bonusDInitiative = a.initiative || a.initiativeMetier || a.initiativeAccessoires || a.initiativeDons || a.initiativeArmure;
   ecrire(O.initiative, bonusDInitiative ? `D20${a.initiativeBonus >= 0 ? '+' : '-'}${Math.abs(a.initiativeBonus)}` : 'D20');
   ecrire(O.vitesse, a.vitesseSol);
   ecrire(O.vitesseNage, a.vitesseNage);
@@ -1346,6 +1352,7 @@ export function cellulesDeLaFiche(regles, fiche, { date = 'JJ/MM/AAAA', zones = 
   // la note : celles du joueur, puis ce que le modèle n'a pas de case pour écrire (des données du personnage, jamais un texte de règles)
   const K = CLES_DE_LA_NOTE;
   noter(K.biClasse, f.mode_classe === 'bi' ? OUI : NON);
+  if (f.sexe) noter(K.sexe, f.sexe);
   if (innee && !innee.caracteristique_id && f.caracteristique_magie_id) noter(K.caracteristiqueMagie, nomDe(regles.caracteristiques, f.caracteristique_magie_id));
   if (f.symbiose_magie_id) noter(K.symbioseMagie, nomDe(regles.magies, f.symbiose_magie_id));
   noter(K.gains, texteDesGains(f));
@@ -1392,8 +1399,13 @@ export function cellulesDeLaFiche(regles, fiche, { date = 'JJ/MM/AAAA', zones = 
   // une altération d'état (R124) ou une magie (R137 : Ocultomancien « Résilience » ; plus l'Anansi d'Arcane, R339 ; R505 : « Adaptation », quand la magie
   // innée a plusieurs vulnérabilités), par son nom
   for (const c of resistances.aChoisir) if (c.fait) noter(K.resistanceChoix, `${c.nom} : ${nomDe(c.magie ? regles.magies : regles.etats, c.choisi)}`);
+  for (const c of choixDesDons(regles, f)) if (c.fait) noter(K.donChoix, `${c.nom} : ${c.options.find((o) => o.id === c.choisi).nom}`);
   noter(K.resistancesAuChoix, resistances.auChoix.join(', '));
   if (hyper?.cent.debloque) noter(K.modeHyperCent, MODE_HYPER_CENT_DEBLOQUE);
+  const portee = effetsDeLArmurePortee(regles, f);
+  if (portee?.croix.length) {
+    noter(K.croixArmure, `${portee.nom} : ${portee.croix.map((x) => `${x.croix} croix en ${nomDe(regles.caracteristiques, x.caracteristique_id)}`).join(', ')}, tant qu'elle est portée`);
+  }
   noter(K.choixAFaire, choixEnAttente(regles, f).map((c) => c.libelle).join(SEPARATEUR_DE_LISTE));
   const alignements = {};
   const suites = zones ? reporterLesDebordements(cellules, lus, alignements, zones, O.note) : [];

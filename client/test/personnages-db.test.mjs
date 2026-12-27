@@ -27,7 +27,7 @@ db.exec('PRAGMA foreign_keys = ON');
 
 const TABLES = [
   'utilisateur', 'utilisateur_role', 'personnage', 'personnage_partage', 'personnage_classe', 'personnage_caracteristique', 'personnage_competence',
-  'personnage_entrainement', 'personnage_acquis_choix', 'personnage_resistance_choix', 'personnage_metier_bonus', 'personnage_capacite', 'personnage_don_obtenu', 'personnage_sort',
+  'personnage_entrainement', 'personnage_acquis_choix', 'personnage_resistance_choix', 'personnage_don_choix', 'personnage_metier_bonus', 'personnage_capacite', 'personnage_don_obtenu', 'personnage_sort',
   'personnage_sort_prepare', 'personnage_portrait', 'personnage_livre_sort',
   'personnage_maitrise_choix', 'personnage_arme', 'personnage_armure_partie', 'personnage_bouclier_materiau', 'personnage_accessoire', 'personnage_objet',
   'personnage_action_usage', 'groupe',
@@ -345,6 +345,23 @@ test('résistance à une magie au choix (décision R137, migration 0071 : Oculto
   assert.deepEqual(controle('res-2'), [], 'le choix n’est pas une règle de la vue');
   db.prepare("DELETE FROM personnage WHERE id = 'res-2'").run();
   assert.equal(db.prepare("SELECT count(*) AS n FROM personnage_resistance_choix WHERE personnage_id = 'res-2'").get().n, 0, 'cascade');
+});
+
+test('« Sexe » et choix d’un don (décisions R507, R510, R511, migration 0200) : F, M ou rien ; une famille d’armes ou un endroit, jamais les deux, un choix par don', () => {
+  personnageValide('don-choix');
+  const sexe = (v) => db.prepare("UPDATE personnage SET sexe = ? WHERE id = 'don-choix'").run(v);
+  for (const v of ['F', 'M', null]) sexe(v);
+  assert.throws(() => sexe('X'), /CHECK/);
+  const famille = db.prepare('SELECT id FROM arme_famille LIMIT 1').get().id;
+  const choix = (l) => inserer('personnage_don_choix', { personnage_id: 'don-choix', source: 'capacites/moine-fidelite', ...l });
+  choix({ arme_famille_id: famille });
+  assert.throws(() => choix({ zone: 'tete' }), /UNIQUE/);
+  assert.throws(() => choix({ source: 'x', arme_famille_id: 'famille-inconnue' }), /FOREIGN KEY/);
+  assert.throws(() => choix({ source: 'x' }), /CHECK/);
+  assert.throws(() => choix({ source: 'x', arme_famille_id: famille, zone: 'tete' }), /CHECK/);
+  assert.throws(() => choix({ source: 'x', zone: 'jambes' }), /CHECK/);
+  db.prepare("DELETE FROM personnage WHERE id = 'don-choix'").run();
+  assert.equal(db.prepare("SELECT count(*) AS n FROM personnage_don_choix WHERE personnage_id = 'don-choix'").get().n, 0, 'cascade');
 });
 
 test('magie tirée d’un don du Flagelleur (décision R163 : « Punis-moi ... », « ... plus fort ! » d’un personnage du Potentiel Illimité) : la voie de R137, source = le don, une des 14 magies, sans migration', () => {
