@@ -16,7 +16,7 @@ const racine = dossierTemporaire('edition-lots-don-bonus');
 const ouvertes = [];
 after(() => ouvertes.forEach((db) => db.close()));
 
-const COLONNES = ['id', 'capacite_id', 'entree_id', 'race_don_id', 'cible', 'arme_famille_id', 'valeur', 'pas', 'niveaux', 'condition'];
+const COLONNES = ['id', 'capacite_id', 'entree_id', 'race_don_id', 'cible', 'arme_famille_id', 'valeur', 'pas', 'niveaux', 'condition', 'arme_genre', 'posture_id', 'mesure', 'zone', 'type_degats_id'];
 /** Une ligne entière de don_bonus. */
 const bonus = (valeurs) => ({ ...Object.fromEntries(COLONNES.map((c) => [c, null])), ...valeurs });
 const inserer = (jeton, valeurs) => ({ table: 'don_bonus', cle: { id: { $numero: jeton } }, operation: 'inserer', apres: bonus({ id: { $numero: jeton }, ...valeurs }) });
@@ -335,5 +335,141 @@ test('R502 — un lot qui écrit deux fois un bonus, un autre passant entre les 
     { table: 'don_bonus', cle: { id: 1 }, operation: 'modifier', avant: { valeur: 5 }, apres: { valeur: 9 } },
   ]);
   annuler(m.db, lot.id, {});
+  assert.deepEqual(m.lignes(), avant);
+});
+
+test('R502, R291 — un lot écrit avant la migration 0199 (ses lignes sans les colonnes venues après) s’annule, ligne par ligne puis en entier', async () => {
+  const m = monde('avant-0199');
+  const avant = m.lignes();
+  const lot = await m.deposer([
+    inserer('a', { capacite_id: m.autre.id, cible: 'armure_am', valeur: 4 }),
+    inserer('b', { entree_id: m.entree.id, cible: 'initiative', valeur: 1, pas: 1, niveaux: 5 }),
+    modifier(m.ligne(1), { valeur: 6 }),
+    retirer('don_bonus', m.ligne(3)),
+  ]);
+  applicable(lot);
+  assert.equal((await appliquer(m.db, lot.id, {})).etat, 'applique');
+  // le journal tel qu'il a été écrit avant la migration 0199 : ses lignes ne disent pas les colonnes venues depuis
+  const venues = COLONNES.slice(COLONNES.indexOf('condition') + 1);
+  const tables = m.toutes("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('modification', 'historique_modification')").map((t) => t.name);
+  let vieillies = 0;
+  for (const table of tables) {
+    for (const image of ['avant', 'apres']) {
+      vieillies += Number(m.db.prepare(`UPDATE ${table} SET ${image} = json_remove(${image}, ${venues.map((c) => `'$.${c}'`).join(', ')})
+        WHERE table_nom = 'don_bonus' AND ${image} IS NOT NULL`).run().changes);
+    }
+  }
+  assert.ok(vieillies >= 4, `des lignes du journal ramenées à l’ancienne forme : ${vieillies}`);
+
+  const sansEcart = (etat) => assert.deepEqual(etat.bilan.annulation?.operations?.filter((o) => o.etat === 'gardee') ?? [], []);
+  annulerUneLigne(m.db, lot.id, 1, {});
+  assert.deepEqual(m.lignes().map((l) => [l.cible, l.valeur]), [['armure_am', 6], ['portee_armes', 2], ['initiative', 1]], 'la ligne insérée est retirée');
+  sansEcart(await annuler(m.db, lot.id, {}));
+  assert.deepEqual(m.lignes(), avant, 'aucune ligne jugée « changée depuis » : tout est remis, la ligne retirée comprise');
+});
+
+test('R502 — un lot de la forme d’avant la migration 0199 se rejoue : insertion, modification et retrait sans les colonnes venues après', async () => {
+  const m = monde('rejoue-avant-0199');
+  const ancienne = (ligne) => Object.fromEntries(Object.entries(ligne).slice(0, Object.keys(ligne).indexOf('condition') + 1));
+  const insertion = inserer('a', { capacite_id: m.autre.id, cible: 'armure_am', valeur: 4 });
+  const lot = await m.deposer([{ ...insertion, apres: ancienne(insertion.apres) }, modifier(m.ligne(1), { valeur: 6 }), retirer('don_bonus', ancienne(m.ligne(3)))]);
+  applicable(lot);
+  assert.equal((await appliquer(m.db, lot.id, {})).etat, 'applique');
+  assert.deepEqual(m.lignes().map((l) => [l.cible, l.valeur, l.zone]), [['armure_am', 6, null], ['portee_armes', 2, null], ['armure_am', 4, null]]);
+});
+
+test('R506 à R510 — un lot écrit les limites d’un bonus, les nomme, et s’annule ligne par ligne', async () => {
+  const m = monde('limites');
+  const avant = m.lignes();
+  const [posture] = m.toutes('SELECT id, nom FROM posture ORDER BY ordre');
+  const lot = await m.deposer([
+    inserer('a', { capacite_id: m.autre.id, cible: 'degats_armes', arme_genre: 'contact', valeur: 8, posture_id: posture.id }),
+    inserer('b', { capacite_id: m.autre.id, cible: 'degats_subis', type_degats_id: 'glace', valeur: -6 }),
+    inserer('c', { capacite_id: m.autre.id, cible: 'degats_sorts', valeur: 0, pas: 1, niveaux: 15, mesure: 'chakra' }),
+    modifier(m.ligne(1), { zone: 'jambes' }),
+    // la cible n'admet plus l'endroit ni la famille : le service vide les limites sans que le lot le dise
+    modifier(m.ligne(2), { cible: 'vitesse_sol' }),
+  ]);
+  applicable(lot);
+  const noms = lot.essai.operations.map((o) => o.apercu.ligne);
+  assert.ok(noms[0].includes(posture.nom), noms[0]);
+  assert.ok(noms[1].includes('(Glace)'), noms[1]);
+  assert.equal((await appliquer(m.db, lot.id, {})).etat, 'applique');
+  assert.deepEqual(m.lignes().map((l) => [l.cible, l.arme_genre, l.posture_id, l.mesure, l.zone, l.type_degats_id]), [
+    ['armure_am', null, null, null, 'jambes', null], ['vitesse_sol', null, null, null, null, null], ['sante', null, null, null, null, null],
+    ['degats_armes', 'contact', posture.id, null, null, null], ['degats_subis', null, null, null, null, 'glace'], ['degats_sorts', null, null, 'chakra', null, null],
+  ]);
+  const ecrites = lire(m.db, lot.id).lignes;
+  await annulerUneLigne(m.db, lot.id, ecrites.find((l) => l.ligne === noms[1]).n, {});
+  assert.equal(m.lignes().some((l) => l.type_degats_id === 'glace'), false, 'la ligne ajoutée s’annule seule');
+  assert.equal((await annuler(m.db, lot.id, {})).etat, 'annule');
+  assert.deepEqual(m.lignes(), avant);
+});
+
+test('R506 à R510 — un lot refuse avec une raison lisible une valeur hors du vocabulaire ou une combinaison interdite', async () => {
+  const m = monde('hors-vocabulaire');
+  const de = (valeurs) => ({ capacite_id: m.autre.id, cible: 'degats_armes', valeur: 1, ...valeurs });
+  const cas = [
+    de({ arme_genre: 'lourdes' }), de({ condition: 'un-jour' }), de({ mesure: 'x', pas: 1, niveaux: 1 }), de({ cible: 'armure_am', zone: 'x' }),
+    de({ posture_id: 'aucune-posture' }), de({ cible: 'degats_subis', type_degats_id: 'aucun-type' }), de({ cible: 'sante', zone: 'tete' }),
+  ];
+  const lot = await m.deposer(cas.map((valeurs, i) => inserer(`x${i}`, valeurs)));
+  assert.notEqual(lot.essai.verdict, 'applicable');
+  for (const [i, o] of lot.essai.operations.entries()) {
+    const raison = o.raison ?? o.message;
+    assert.ok(raison, `${i} : ${JSON.stringify(o)}`);
+    assert.doesNotMatch(raison, /CHECK|constraint|SQLITE|\{/i, raison);
+  }
+});
+
+// chaque colonne venue après cible, famille et condition : trois valeurs que trois bonus d'un même don portent, le reste étant égal
+const DIMENSIONS_VENUES = [
+  ['type_degats_id', { cible: 'degats_subis', valeur: -1 }, ['glace', 'feu', 'frappe']],
+  ['zone', { cible: 'armure_ap', valeur: 1 }, ['tete', 'torse', 'bras']],
+  ['arme_genre', { cible: 'degats_armes', valeur: 1 }, ['contact', 'distance', null]],
+  ['posture_id', { cible: 'degats_armes', valeur: 1 }, null],
+  ['mesure', { cible: 'degats_armes', valeur: 1, pas: 1, niveaux: 10 }, ['sante_perdue', 'chakra', null]],
+];
+
+for (const [colonne, commun, choisies] of DIMENSIONS_VENUES) {
+  test(`R506 à R510, R291 — deux bonus d’un don qui ne diffèrent que par « ${colonne} » coexistent, s’annulent et se remettent chacun sans toucher l’autre`, async () => {
+    const m = monde(`dimension-${colonne}`);
+    m.db.exec('DELETE FROM don_bonus');
+    const [x, y, z] = choisies ?? m.toutes('SELECT id FROM posture ORDER BY ordre LIMIT 3').map((p) => p.id);
+    const de = (v, valeur) => ({ capacite_id: m.don.id, ...commun, [colonne]: v, ...(valeur ? { valeur } : {}) });
+    const lire2 = () => m.lignes().map((l) => [l.id, l[colonne], l.valeur]);
+
+    // deux ajouts du même lot coexistent ; l'un s'annule sans toucher l'autre
+    const pose = await deposerEtAppliquer(m, [inserer('a', de(x)), inserer('b', de(y))]);
+    const [a, b] = m.lignes();
+    assert.deepEqual([a[colonne], b[colonne]], [x, y]);
+    annulerUneLigne(m.db, pose.id, lire(m.db, pose.id).lignes[0].n, {});
+    assert.deepEqual(m.lignes(), [b]);
+
+    // « a » retiré, « b » prend sa place, « c » reste à côté : le lot annulé en entier remet les trois
+    await deposerEtAppliquer(m, [inserer('a', de(x)), inserer('c', de(z))]);
+    const avant = lire2();
+    const lot = await deposerEtAppliquer(m, [
+      retirer('don_bonus', m.lignes().find((l) => l[colonne] === x)),
+      modifier(m.lignes().find((l) => l[colonne] === y), { [colonne]: x }),
+    ]);
+    // la place du bonus retiré est prise par l'autre, qui doit être annulé d'abord
+    const retire = lire(m.db, lot.id).lignes.find((l) => l.genre === 'supprimer');
+    assert.deepEqual([retire.annulable_seule, retire.depend_de.length], [false, 1], JSON.stringify(retire));
+    assert.equal((await annuler(m.db, lot.id, {})).etat, 'annule');
+    assert.deepEqual(lire2().sort(), avant.sort());
+  });
+}
+
+test('R510, R291 — un lot qui passe un don d’un choix à l’autre s’applique et s’annule', async () => {
+  const m = monde('deux-choix');
+  const de = (valeurs) => ({ capacite_id: m.autre.id, valeur: 2, ...valeurs });
+  await appliquer(m.db, (await m.deposer([inserer('a', de({ cible: 'armure_ap', zone: 'choisie' }))])).id, {});
+  const avant = m.lignes();
+  const zone = avant.find((l) => l.zone === 'choisie');
+  const lot = await m.deposer([modifier(zone, { zone: 'tete' }), inserer('b', de({ cible: 'degats_armes', arme_genre: 'choisie' }))]);
+  applicable(lot);
+  assert.equal((await appliquer(m.db, lot.id, {})).etat, 'applique');
+  assert.equal((await annuler(m.db, lot.id, {})).etat, 'annule');
   assert.deepEqual(m.lignes(), avant);
 });

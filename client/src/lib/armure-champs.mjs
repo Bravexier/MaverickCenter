@@ -97,8 +97,8 @@ export function degatsDeLArmure(resistanceBrut, faiblesseBrut) {
 
 /**
  * La double résistance qu'écrit l'effet d'une armure particulière, qui n'a pas de case « Résistance » (« Double résistance taille » des deux cottes de
- * mailles) : les lignes de « x2 Taille » (degatsDeLArmure), que la fiche applique aux AP comme celles de la grille (décision R98). Le reste de l'effet
- * (« les dégâts d'estoc passent à travers les AP ») n'est pas lu : question DA2, docs/sql/a-valider.md.
+ * mailles) : les lignes de « x2 Taille » (degatsDeLArmure), que la fiche applique aux AP comme celles de la grille (décisions R98, R506). Le reste de
+ * l'effet (« les dégâts d'estoc passent à travers les AP ») se lit à part : lib/armure-texte.mjs#apTraverseeEcrite.
  */
 export function degatsDeLEffet(effet) {
   const type = /\bdouble-resistance-(?:a-la-|a-l|au-)?(taille|estoc|frappe)\b/.exec(normalize(texteSansBalises(effet ?? '')))?.[1];

@@ -959,3 +959,27 @@ test('mots-clés (R232, R233) : les synonymes et les catégories d’un mot-clé
   assert.ok(lignes.some((l) => l.entite === 'Glace' && l.nature === 'ajoute' && l.champ === null), 'le mot-clé ajouté');
   assert.ok(!lignes.some((l) => l.entite === 'Glace' && l.champ === 'Synonymes'), 'ses synonymes ne sont pas dits à part');
 });
+
+test('bonus d’un don à limites (R506 à R510) : posture et type de dégâts par leur nom, et deux bonus que seule une limite distingue ne se confondent pas', () => {
+  const bonus = (id, cible, valeur, valeurs = {}) => ({
+    id, capacite_id: 'capacites/limites', entree_id: null, race_don_id: null, cible, arme_famille_id: null, valeur, pas: null, niveaux: null, condition: null,
+    arme_genre: null, posture_id: null, mesure: null, zone: null, type_degats_id: null, ...valeurs,
+  });
+  const ref = { tables: {
+    classe: [{ id: 'classes/essai', nom: 'Classe d’essai', ordre: 1 }], specialite: [],
+    capacite: [{ id: 'capacites/limites', classe_id: 'classes/essai', specialite_id: null, nom: 'Limites', niveau: 1, nature: 'classe', ligne: 1, rang: 1, type_brut: null, effet: 'Effet.' }],
+    posture: [{ id: 'posture:a', nom: 'Posture A', ordre: 1 }], magie: [{ id: 'magies/essai', nom: 'Magie d’essai', ordre: 1 }],
+    type_degats: [{ id: 'givre', magie_id: 'magies/essai', mot_cle_id: null }, { id: 'taille', magie_id: null, mot_cle_id: null }],
+    don_bonus: [bonus(1, 'degats_subis', -1, { type_degats_id: 'givre' }), bonus(2, 'degats_subis', -2, { type_degats_id: 'taille' })],
+  } };
+  const dev = structuredClone(ref);
+  // retirés puis remis à l'identique sous d'autres numéros, dans l'autre ordre : rien à dire ; un seul change
+  dev.tables.don_bonus = [
+    bonus(11, 'degats_subis', -2, { type_degats_id: 'taille' }), bonus(10, 'degats_subis', -3, { type_degats_id: 'givre' }),
+    bonus(12, 'degats_armes', 8, { arme_genre: 'contact', posture_id: 'posture:a' }),
+  ];
+  assert.deepEqual(comparerBases(ref, dev).map((l) => [l.nature, l.avant, l.apres]), [
+    ['modifie', 'Dégâts reçus (Magie d’essai) −1', 'Dégâts reçus (Magie d’essai) −3'],
+    ['ajoute', null, 'Dégâts des armes (de contact) +8, posture Posture A'],
+  ]);
+});

@@ -72,9 +72,11 @@ const champCouvert = (page) => page.evaluate(() => {
   return document.elementFromPoint(x + width / 2, y + height / 2) !== document.activeElement;
 });
 const saisieDe = (ligne) => ligne.locator('[data-colonne]').evaluateAll((champs) => Object.fromEntries(champs.map((c) => [c.dataset.colonne, c.value])));
-const VIDE = { arme_famille_id: '', pas: '', niveaux: '', condition: '' };
-const entier = (bonus) => ({ arme_famille_id: null, pas: null, niveaux: null, condition: null, ...bonus });
-const clair = (bonus) => texteDuBonus(entier(bonus));
+/** Les champs du formulaire, vides, et les colonnes envoyées, nulles (R506 à R510). */
+const VIDE = { armes: '', zone: '', type_degats_id: '', posture_id: '', pas: '', niveaux: '', mesure: '', condition: '' };
+const NULLES = { arme_famille_id: null, arme_genre: null, zone: null, type_degats_id: null, posture_id: null, pas: null, niveaux: null, mesure: null, condition: null };
+const entier = (bonus) => ({ ...NULLES, ...bonus });
+const clair = (bonus, noms) => texteDuBonus(entier(bonus), noms);
 
 for (const [nom, { adresse, ou, colonne }] of Object.entries(SORTES)) {
   test(`R502 : ${nom} : un bonus s’ajoute, se retrouve, se change et se retire ; en lecture, la page ne change pas`, async (t) => {
@@ -92,7 +94,8 @@ for (const [nom, { adresse, ou, colonne }] of Object.entries(SORTES)) {
     assert.equal(await don.locator('.ed-bonus > :visible').count(), 1);
     await don.locator('.ed-bonus__ajouter').click();
     await ligne.locator('[data-colonne="cible"]').selectOption('armure_am');
-    await page.keyboard.press('Tab');
+    // la valeur s'atteint au clavier, après les limites que la cible propose (R506 à R510)
+    for (let i = 0; i < 4 && !(await page.evaluate(() => document.activeElement.dataset.colonne === 'valeur')); i += 1) await page.keyboard.press('Tab');
     await page.keyboard.type('+5');
     assert.equal(await ligne.locator('legend').innerText(), clair({ cible: 'armure_am', valeur: 5 }));
     const [creation, ...autres] = await enregistrer(page, () => page.keyboard.press('Control+s'));
@@ -395,6 +398,64 @@ function pageDuPlusGrandChoix() {
   return avec(n)[0];
 }
 
+/** La valeur et le libellé de l'option au libellé le plus long d'un choix de la ligne. */
+const lePlusLong = (ligne, colonne) => ligne.locator(`[data-colonne="${colonne}"] option`)
+  .evaluateAll((o) => o.filter((x) => x.value && !x.disabled).map((x) => ({ valeur: x.value, libelle: x.label })).toSorted((a, b) => b.libelle.length - a.libelle.length)[0]);
+/** Les champs qu'une ligne montre, dans l'ordre de la page. */
+const montres = (ligne) => ligne.locator('[data-colonne]:visible').evaluateAll((champs) => champs.map((c) => c.dataset.colonne));
+
+/** Un bonus de chaque sorte de champ venue avec R506 à R510 : la cible, la saisie, ce qui part, et les noms que sa phrase écrit (lus dans les choix). */
+const NEUFS = {
+  'un genre d’armes': { cible: 'degats_armes', saisie: { armes: 'genre:contact', valeur: '8' }, envoi: { arme_genre: 'contact', valeur: 8 } },
+  'la famille choisie sur la fiche': { cible: 'portee_armes', saisie: { armes: 'genre:choisie', valeur: '2' }, envoi: { arme_genre: 'choisie', valeur: 2 } },
+  'un endroit du corps': { cible: 'armure_ap', saisie: { zone: 'jambes', valeur: '2' }, envoi: { zone: 'jambes', valeur: 2 } },
+  'un type de dégâts': { cible: 'degats_subis', nomme: ['type_degats_id', 'type'], saisie: { valeur: '-6' }, envoi: { valeur: -6 } },
+  'une posture': { cible: 'initiative', nomme: ['posture_id', 'posture'], saisie: { valeur: '3' }, envoi: { valeur: 3 } },
+  'une progression à la santé perdue': {
+    cible: 'degats_sorts', saisie: { valeur: '0', pas: '1', niveaux: '10', mesure: 'sante_perdue' }, envoi: { valeur: 0, pas: 1, niveaux: 10, mesure: 'sante_perdue' },
+  },
+};
+
+for (const [quoi, { cible, nomme, saisie, envoi }] of Object.entries(NEUFS)) {
+  test(`R506 à R510 : ${quoi} : le champ se montre, part avec « Enregistrer » et se retrouve ; caché par une autre cible, il n’est pas envoyé`, async (t) => {
+    const { page, erreurs } = await ouvrir(t, CLASSE());
+    await modifier(page);
+    const don = page.locator(PASSIF).first();
+    const ligne = await ajouter(don, { cible });
+    const noms = {};
+    const attendu = { ...envoi };
+    const tape = { ...saisie };
+    if (nomme) {
+      const [colonne, nom] = nomme;
+      const { valeur, libelle } = await lePlusLong(ligne, colonne);
+      [noms[nom], attendu[colonne], tape[colonne]] = [libelle, valeur, valeur];
+    }
+    await remplir(ligne, tape);
+    assert.equal(await ligne.locator('legend').innerText(), clair({ cible, ...attendu }, noms));
+    const [creation] = await enregistrer(page);
+    const { capacite_id: id, ...valeurs } = creation.valeurs;
+    assert.ok(id);
+    assert.deepEqual(valeurs, { cible, ...attendu });
+
+    await page.reload();
+    await modifier(page);
+    const relue = don.locator('.ed-bonus__ligne').last();
+    const retrouve = await saisieDe(relue);
+    for (const [colonne, valeur] of Object.entries(tape)) assert.equal(retrouve[colonne], colonne === 'valeur' ? String(Number(valeur)) : valeur, colonne);
+    // une cible qui n'a ni armes, ni endroit, ni type, ni posture : ses seuls champs se montrent, et le reste part vide
+    await remplir(relue, { cible: 'sante', valeur: '1' });
+    await remplir(relue, { pas: '', niveaux: '' });
+    assert.deepEqual((await montres(relue)).filter((c) => ['armes', 'zone', 'type_degats_id', 'posture_id'].includes(c)), []);
+    const [modification] = await enregistrer(page);
+    assert.deepEqual(modification.valeurs, entier({ cible: 'sante', valeur: 1 }));
+    assert.deepEqual(erreurs, []);
+    // le don repart sans bonus pour le test suivant
+    await modifier(page);
+    await relue.locator('.ed-bonus__retirer').click();
+    await enregistrer(page);
+  });
+}
+
 for (const [largeur, hauteur] of [[320, 568], [390, 844], [768, 1024], [1280, 800]]) {
   test(`R502 : à ${largeur} px, un bonus complet se voit et se remplit en entier sous chaque sorte de don, même dans le choix le plus serré`, async (t) => {
     for (const adresse of new Set([CLASSE(), RACE(), pageDuPlusGrandChoix()])) {
@@ -407,10 +468,13 @@ for (const [largeur, hauteur] of [[320, 568], [390, 844], [768, 1024], [1280, 80
       if (choix.length) dons.push(lesChoix.nth(choix.indexOf(Math.max(...choix))).locator(PASSIF).first());
       assert.ok(dons.length, adresse);
       for (const don of dons) {
-        const ligne = await ajouter(don, { cible: 'portee_armes' });
-        // la famille au nom le plus long
-        const famille = await ligne.locator('[data-colonne="arme_famille_id"] option').evaluateAll((o) => o.toSorted((a, b) => b.label.length - a.label.length)[0].value);
-        await remplir(ligne, { arme_famille_id: famille, valeur: '-10', pas: '+10', niveaux: '10', condition: 'sans_armure' });
+        // un bonus de chaque sorte de champ, chaque choix sur son option au libellé le plus long
+        for (const cible of ['degats_armes', 'armure_ap', 'degats_subis']) {
+          const ligne = await ajouter(don, { cible, valeur: '-10', pas: '+10', niveaux: '10' });
+          for (const colonne of (await montres(ligne)).filter((c) => !['cible', 'valeur', 'pas', 'niveaux'].includes(c))) {
+            await remplir(ligne, { [colonne]: (await lePlusLong(ligne, colonne)).valeur });
+          }
+        }
       }
       assert.deepEqual(await defauts(page), [], adresse);
     }

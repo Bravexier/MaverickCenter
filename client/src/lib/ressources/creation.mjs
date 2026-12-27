@@ -226,16 +226,18 @@ export const RESSOURCES = [
     nom: 'Bonus d’un don',
     noms: 'Bonus des dons',
     description:
-      'Les bonus chiffrés que la fiche compte tout le temps pour un don (décision R502) : ce qu’il change (`cible` : AP ou AM de base, santé, chakra, barrière, ' +
-      'initiative, vitesses, portée ou dégâts des armes, AM de la posture Symbiose), sa valeur, et sa progression avec le niveau (`pas` tous les `niveaux`, R110). ' +
+      'Les bonus chiffrés que la fiche compte pour un don (décision R502) : ce qu’il change (`cible` : AP ou AM de base, santé, chakra, barrière, ' +
+      'initiative, vitesses, portée ou dégâts des armes, AM de la posture Symbiose, dégâts et portée des sorts, dégâts reçus), sa valeur, et sa progression ' +
+      '(`pas` tous les `niveaux` : niveaux, R110, ou ce que dit `mesure`, santé perdue ou chakra, R509). Il peut se limiter à des armes (`arme_famille_id` ou ' +
+      '`arme_genre`, R507), à un endroit du corps (`zone`, R510), à un type de dégâts reçus (`type_degats_id`), à une `posture_id` ou à une `condition`. ' +
       'Un bonus appartient à un seul don : un don de classe (`capacite_id`), une entrée du tableau annexe d’une classe (`entree_id`) ou un don de race ' +
-      '(`race_don_id`), donné à sa création et qui ne change plus ; un don ne donne qu’une fois un même bonus (cible, famille d’armes et condition : `409`). ' +
+      '(`race_don_id`), donné à sa création et qui ne change plus ; un don ne donne qu’une fois un même bonus (la même cible avec les mêmes limites : `409`). ' +
       'Un PATCH qui vide `pas` et `niveaux` enlève la progression ; une cible qui n’est plus celle des armes vide `arme_famille_id`. ' +
-      'Un bonus de situation n’en a pas : le texte du don le mentionne (R128).',
+      'Une situation que ces limites ne disent pas reste dans le texte du don (R128).',
     // trois parents possibles : ni un enfant ni une dérivée de l'un d'eux (une table ne se range qu'une fois), sa propre ressource, filtrée par son don
     table: 'don_bonus',
     libelle: 'cible',
-    liste: ['id', 'capacite_id', 'entree_id', 'race_don_id', 'cible', 'arme_famille_id', 'valeur', 'pas', 'niveaux', 'condition'],
+    liste: ['id', 'capacite_id', 'entree_id', 'race_don_id', 'cible', 'arme_famille_id', 'arme_genre', 'valeur', 'pas', 'niveaux', 'mesure', 'condition', 'posture_id', 'zone', 'type_degats_id'],
     recherche: ['cible', 'capacite_id', 'entree_id', 'race_don_id'],
     tri: 'id',
     // un seul des trois dons, qu'ENTITES ne peut pas dire requis (serveur/edition-don-bonus.mjs) : l'exemple prend un don de classe passif sans bonus, et 1 (une valeur de 0 est refusée)

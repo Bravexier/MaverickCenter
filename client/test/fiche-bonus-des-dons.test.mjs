@@ -3,6 +3,7 @@
 // Symbiose. Les bonus sont posés par le test sur une copie de l'état d'import (test/aide-bonus-des-dons.mjs) : ceux du site de dev se modifient librement.
 //   node --test test/fiche-bonus-des-dons.test.mjs
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { CIBLES_DES_BONUS, CONDITIONS_DES_BONUS } from '../src/lib/don-bonus.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
@@ -10,6 +11,7 @@ import { ficheVide } from '../src/lib/fiche-format.mjs';
 import * as M from '../src/lib/fiche-moteur.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
 import { reglesAvecDesBonus } from './aide-bonus-des-dons.mjs';
+import { cheminDImport } from './aide-base-d-import.mjs';
 
 const don = (id, cible, valeur, reste = {}) => ({ capacite_id: `capacites/${id}`, cible, valeur, ...reste });
 const entree = (id, cible, valeur, reste = {}) => ({ entree_id: `classes/mage-bleu#entree:${id}`, cible, valeur, ...reste });
@@ -163,12 +165,25 @@ test('R502, R181 : une entrée du tableau du Mage Bleu compte une fois obtenue ;
 });
 
 test('R502 : chaque condition que le site de dev propose est tenue par la fiche : le bonus tombe dès qu’elle n’est plus vraie', () => {
-  const ROMPUE = { sans_armure: { armure_id: avec.armures[0].id } };
-  assert.deepEqual(CONDITIONS_DES_BONUS.map((c) => c.valeur).sort(), Object.keys(ROMPUE).sort(), 'une condition nouvelle s’ajoute au moteur et à ce test');
-  for (const [condition, etat] of Object.entries(ROMPUE)) {
+  const epee = avec.armes.find((a) => a.famille_id === 'epees').id;
+  const armure = { armure_id: avec.armures[0].id };
+  const deuxArmes = { armes: [{ rang: 1, arme_id: epee }, { rang: 2, arme_id: epee }] };
+  // par condition : la fiche où elle est vraie, puis la même où elle ne l'est plus (R507, R509, R510). La défense compte aussi les bonus du moment
+  // (R509), que les totaux des attributs ne comptent pas
+  const ROMPUE = {
+    sans_armure: [{}, armure], avec_armure: [armure, {}], deux_armes: [deuxArmes, { armes: deuxArmes.armes.slice(1) }],
+    sante_sous_moitie: [{ sante_actuelle: 0 }, {}], chakra_sur_moitie: [{}, { chakra_actuel: 0 }],
+  };
+  // « premier coup du tour » ne vise que les dégâts reçus : la condition est l'option de degatsRecus (R508)
+  assert.deepEqual(CONDITIONS_DES_BONUS.map((c) => c.valeur).sort(), [...Object.keys(ROMPUE), 'premier_coup_du_tour'].sort(), 'une condition nouvelle s’ajoute au moteur et à ce test');
+  const ap = (regles, f) => M.defenseDe(regles, f).ap.total;
+  for (const [condition, [vraie, rompue]] of Object.entries(ROMPUE)) {
     const regles = reglesAvecDesBonus(`condition-${condition}`, [don('moine-fidelite', 'armure_ap', 3, { condition })]);
-    assert.deepEqual([ecart(fiche('moine', 5), 'ap', regles), ecart(fiche('moine', 5, etat), 'ap', regles)], [3, 0], condition);
+    assert.deepEqual([vraie, rompue].map((x) => ap(regles, fiche('moine', 5, x)) - ap(sans, fiche('moine', 5, x))), [3, 0], condition);
   }
+  const regles = reglesAvecDesBonus('condition-premier-coup', [don('moine-fidelite', 'degats_subis', -3, { condition: 'premier_coup_du_tour' })]);
+  const recus = (premierCoup) => M.degatsRecus(regles, fiche('moine', 5), { entrants: 100, type: 'taille', premierCoup }).recus;
+  assert.equal(recus(false) - recus(true), 3);
 });
 
 test('R502 : « L’AM de Symbiose est Doublée » double l’AM de la posture, en Symbiose comme au Mode Hyper 100 %, et rien d’autre', () => {
@@ -235,10 +250,18 @@ test('R502 : la donnée d’un don de race remplace ce que l’ethnie porte déj
 });
 
 test('R502 : chaque cible que le site de dev propose est comptée par la fiche', () => {
+  const sort = { id: 'essai#sort', nom: 'Essai', magie_id: 'magies/magie-du-feu', niveau: 1, types: ['attaque'], attaque: true };
   const chiffres = (regles, f) => {
     const a = M.attributsDe(regles, f);
     const d = M.degatsDArme(regles, f, 1);
+    const lance = M.sortDuMoment(regles, f, sort, { dsb: '3d6 dégâts', portee: '5', cout: '4', effets: '' });
+    // l'armure ignorée : seuls les montants fixes des dons changent ce qui est reçu
+    const recus = (coup) => M.degatsRecus(regles, f, { entrants: 100, ignoreArmure: true, ...coup }).recus;
+    const physiques = recus({ type: 'taille' });
     return {
+      degats_sorts: lance.dsb.detail.reduce((s, l) => s + l.valeur, 0), portee_sorts: Number(lance.portee.texte), degats_subis: physiques,
+      // ce que « dégâts magiques reçus » ajoute à un coup qui a un élément, au-delà d'un coup physique
+      degats_magiques_subis: recus({ type: 'magique', element: 'magies/magie-du-vide' }) - physiques,
       armure_ap: a.ap, armure_am: a.am, sante: a.sante, chakra: a.chakra, barriere: a.barriere, initiative: a.initiativeBonus, vitesse_sol: a.vitesseSol, vitesse_nage: a.vitesseNage,
       portee_armes: d.porteeEnPlus, degats_armes: d.total, symbiose_am: M.postureDuMoment(regles, f).symbiose.am,
     };
@@ -261,4 +284,33 @@ test('R502 : les règles de la fiche portent chaque bonus de la base du jour, su
   const regles = chargerReglesDeFiche(db);
   const portes = [...regles.classes.flatMap((c) => [...c.dons, ...(c.entrees ?? [])]), ...regles.races.flatMap((r) => r.dons)].flatMap((d) => (d.bonus ?? []).map((b) => `${d.id} ${b.cible} ${b.valeur}`));
   assert.deepEqual(portes.sort(), enBase.map((b) => `${b.capacite_id ?? b.entree_id ?? b.race_don_id} ${b.cible} ${b.valeur}`).sort());
+});
+
+test('R506 à R510 : chaque bonus arrive à la fiche avec ses limites, et la magie de son type de dégâts', () => {
+  const posture = sans.postures[0].id;
+  const db = new DatabaseSync(cheminDImport(), { readOnly: true });
+  const [elementaire, physique] = ['IS NOT NULL', 'IS NULL'].map((q) => ({ ...db.prepare(`SELECT id, magie_id FROM type_degats WHERE magie_id ${q} ORDER BY id`).get() }));
+  db.close();
+  const regles = reglesAvecDesBonus('limites', [
+    don('moine-fidelite', 'degats_subis', -6, { type_degats_id: elementaire.id }),
+    don('moine-fidelite', 'degats_subis', 2, { type_degats_id: physique.id }),
+    don('moine-fidelite', 'degats_armes', 0, { pas: 2, niveaux: 10, mesure: 'sante_perdue', arme_genre: 'contact', posture_id: posture }),
+    don('moine-fidelite', 'armure_ap', 2, { zone: 'jambes', condition: 'sans_armure' }),
+  ]);
+  const lus = regles.classes.flatMap((c) => c.dons).find((d) => d.id === 'capacites/moine-fidelite').bonus;
+  const vide = { arme_famille_id: null, arme_genre: null, pas: null, niveaux: null, mesure: null, condition: null, posture_id: null, zone: null, type_degats_id: null, element: null };
+  assert.deepEqual(lus, [
+    { ...vide, cible: 'degats_subis', valeur: -6, type_degats_id: elementaire.id, element: elementaire.magie_id },
+    { ...vide, cible: 'degats_subis', valeur: 2, type_degats_id: physique.id },
+    { ...vide, cible: 'degats_armes', arme_genre: 'contact', valeur: 0, pas: 2, niveaux: 10, mesure: 'sante_perdue', posture_id: posture },
+    { ...vide, cible: 'armure_ap', valeur: 2, condition: 'sans_armure', zone: 'jambes' },
+  ]);
+});
+
+test('R507, R510 : le choix que la fiche porte pour un don se retrouve par le don ; rien tant qu’il n’est pas fait', () => {
+  const choix = [{ source: 'capacites/a', arme_famille_id: 'epees' }, { source: 'races/b#don:c', zone: 'torse' }];
+  assert.deepEqual(M.choixDuDon({ don_choix: choix }, 'races/b#don:c'), choix[1]);
+  assert.deepEqual(M.choixDuDon({ don_choix: choix }, 'capacites/a'), choix[0]);
+  assert.equal(M.choixDuDon({ don_choix: choix }, 'capacites/z'), null);
+  assert.equal(M.choixDuDon(ficheVide('Essai'), 'capacites/a'), null, 'une fiche sans ce champ');
 });

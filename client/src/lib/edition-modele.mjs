@@ -17,7 +17,7 @@
 // Fonctions et constantes pures, sans dépendance (sauf lib/dons-edition.mjs, lib/don-bonus.mjs, lib/portrait.mjs, lib/arme-champs.mjs, lib/armure-champs.mjs et
 // lib/potentiel-illimite.mjs, purs eux aussi) : partagées par le service, les gabarits Astro et le script des pages (src/scripts/edition.mjs).
 import { NIVEAUX_DE_DON, TYPES_DE_DON_SAISIE } from './dons-edition.mjs';
-import { CIBLES_DES_BONUS, CONDITIONS_DES_BONUS } from './don-bonus.mjs';
+import { CIBLES_DES_BONUS, CONDITIONS_DES_BONUS, GENRES_D_ARMES, MESURES_DES_BONUS, ZONES_DES_BONUS } from './don-bonus.mjs';
 import { POTENTIEL_ILLIMITE } from './potentiel-illimite.mjs';
 import { dimensionsDuPortrait, empreinte, estUnPortrait, limiteDePortrait, PORTRAIT_MAX, resumeDuPortrait } from './portrait.mjs';
 import { CHOIX_DES_MAINS, ECRITURES_DE_COMPETENCE } from './arme-champs.mjs';
@@ -311,8 +311,13 @@ export const TABLES = {
         aide: 'Négative pour un malus ; pour la posture Symbiose, le nombre qui multiplie son armure magique (2 au moins).',
       },
       pas: { type: 'entier', libelle: 'Augmentation avec le niveau', aide: 'Ajoutée à la valeur à chaque palier de niveaux (R110) ; vide : la valeur ne change pas avec le niveau.' },
-      niveaux: { type: 'entier', libelle: 'Tous les combien de niveaux', min: 1, aide: 'Donné avec l’augmentation, ou vide comme elle.' },
-      condition: { type: 'choix', libelle: 'Condition', choix: CONDITIONS_DES_BONUS, libelleVide: 'Toujours' },
+      niveaux: { type: 'entier', libelle: 'Tous les combien', min: 1, aide: 'Donné avec l’augmentation, ou vide comme elle.' },
+      condition: { type: 'choix', libelle: 'Quand', choix: CONDITIONS_DES_BONUS, libelleVide: 'Toujours' },
+      arme_genre: { type: 'choix', libelle: 'Armes', choix: GENRES_D_ARMES, libelleVide: 'Toutes les armes', aide: 'Au lieu d’une famille d’armes, seulement pour la portée et les dégâts des armes.' },
+      posture_id: { type: 'choix', libelle: 'Posture', liste: 'postures', libelleVide: 'Toutes les postures' },
+      mesure: { type: 'choix', libelle: 'Progression comptée sur', choix: MESURES_DES_BONUS, libelleVide: 'Les niveaux' },
+      zone: { type: 'choix', libelle: 'Endroit', choix: ZONES_DES_BONUS, libelleVide: 'Partout', aide: 'Seulement pour l’AP et l’AM.' },
+      type_degats_id: { type: 'choix', libelle: 'Type de dégâts', liste: 'typesDeDegats', libelleVide: 'Tous les coups', aide: 'Seulement pour les dégâts reçus.' },
     },
   },
   // Sorts : chaque case du tableau et du détail (une ligne peut avoir un effet dû aux NM dans plusieurs colonnes)
@@ -1472,7 +1477,7 @@ export const ENTITES = {
       capacite_id: { type: 'ligne', libelle: 'Don de classe (identifiant, ou « @i » : créé plus haut dans le lot)' },
       entree_id: { type: 'ligne', libelle: 'Entrée du tableau annexe de la classe (identifiant)' },
       race_don_id: { type: 'ligne', libelle: 'Don de race (identifiant)' },
-      ...champsDe('don_bonus', ['cible', 'arme_famille_id', 'valeur', 'pas', 'niveaux', 'condition']),
+      ...champsDe('don_bonus', ['cible', 'arme_famille_id', 'arme_genre', 'valeur', 'pas', 'niveaux', 'mesure', 'condition', 'posture_id', 'zone', 'type_degats_id']),
     },
   },
 };

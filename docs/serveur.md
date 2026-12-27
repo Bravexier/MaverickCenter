@@ -367,8 +367,11 @@ Les adresses finissent par « / », comme celles du site : en développement, As
 service (qui accepte les deux formes).
 
 **Une fiche en JSON** (`fiche-format.mjs`) : les colonnes de `personnage` à la racine, sous leur nom ; une liste par table de détail
-(`classes`, `caracteristiques`, `competences`, `entrainements`, `acquis_choix`, `resistance_choix`, `metier_bonus`, `capacites`, `dons_obtenus`, `sorts`, `livres_sorts`, `maitrise_choix`, `armes`,
+(`classes`, `caracteristiques`, `competences`, `entrainements`, `acquis_choix`, `resistance_choix`, `don_choix`, `metier_bonus`, `capacites`, `dons_obtenus`, `sorts`, `livres_sorts`, `maitrise_choix`, `armes`,
 `armure_parties`, `accessoires`, `inventaire`, `ceinture`, `actions_usage`, `dieux`), chaque ligne avec les colonnes de sa table sans `personnage_id` ; et `version`.
+La colonne `sexe` (R511, migration 0200) vaut `F`, `M` ou rien, et `don_choix` (`[{ source, arme_famille_id, zone }]`, R507 et R510) le choix qu'un
+don demande : `source` est le don, l'une des deux autres colonnes est remplie (famille d'armes, ou `tete`, `torse`, `bras`) ; toute autre valeur est
+refusée.
 `dieux` (`[{ dieu_id, rang }]`, R478, migration 0196) : les dieux choisis, dans l'ordre ; liste vide = rien choisi ; un dieu une seule fois, et une réponse seule
 (`lib/dieux-seuls.mjs` : « Pas de Dieu choisi », « Agnostique », « Athée », « Ni Dieu Ni Maître ») ne se mêle à aucun autre choix (`400`). Un envoi d'avant
 avec `dieu_choisi_id` est converti en une ligne de rang 1 ; envoyé avec une liste qui ne contient pas ce dieu : `409` (`PAGE_D_AVANT`).
@@ -459,12 +462,12 @@ n'est pas un champ inconnu : elle est ignorée (fichier exporté avant).
   refusée ; la page convertissant elle-même les `nm_cadeau` lus en `nm_mj`, une fiche qui a des NM du MJ ne s'enregistre pas sur cette base), 0084
   (`mode_hyper`, `mode_hyper_100`, `mode_hyper_semaine`, le Mode Hyper activable, R172 : décochés et compteur au maximum ignorés, un autre état refusé),
   0086 (`prepare_hyper`, `prepare_cent` de `personnage_sort`, un sort préparé en Mode Hyper ou au Mode Hyper 100 %, R172 : à 0 ignorés, à 1 refusés) et
-  0089 (`prepare_critique` de `personnage_sort`, la réussite critique figée du sort préparé, R182 : vide ignorée, notée refusée) ; sur une
+  0089 (`prepare_critique` de `personnage_sort`, la réussite critique figée du sort préparé, R182 : vide ignorée, notée refusée) et 0200 (`sexe`, R511 : vide ignoré, F ou M refusé) ; sur une
   base d'avant 0060, la page convertit elle-même la fiche lue (accessoires d'avant) et note, datés, ce qu'elle perd. Une table de la fiche que la base n'a pas encore
   (`personnage_armure_partie`, 0055 ; `personnage_entrainement` et `personnage_acquis_choix`, 0062 ; `personnage_resistance_choix`, 0069, la
   résistance au choix du Drakos orange, liste `resistance_choix` ; `personnage_maitrise_choix`, 0076, liste `maitrise_choix`, les anciens dés laissés
   intacts pour la reconstruction suivante ; `personnage_livre_sort`, 0082, liste `livres_sorts` : un livre ne s'enregistre pas sur cette base ; `personnage_action_usage`, 0085, liste
-  `actions_usage` ; `personnage_don_obtenu`, 0088, liste `dons_obtenus` ; `personnage_specialisation_magie`, 0118, liste `specialisations_magie`, la spécialisation magique choisie par magie, R236) se lit vide, et une liste non vide pour elle est
+  `actions_usage` ; `personnage_don_obtenu`, 0088, liste `dons_obtenus` ; `personnage_specialisation_magie`, 0118, liste `specialisations_magie`, la spécialisation magique choisie par magie, R236 ; `personnage_don_choix`, 0200, liste `don_choix`, le choix d'un don, R507 et R510) se lit vide, et une liste non vide pour elle est
   refusée (« pas encore dans cette base, ses lignes seraient perdues ») ; une colonne retirée qu'une base d'avant exige encore (`statut`,
   `competences[].acquis`) y prend sa valeur de départ.
 - **Contrôles** : les règles de `v_personnage_controle` enfreintes sont rendues avec chaque fiche ; toute fiche est contrôlée, même inachevée, et
@@ -670,23 +673,27 @@ applique des règles déjà écrites :
   un choix de la magie s'affiche quand le type saisi est « Variable » — exigé quand le don y passe, « inchangée » ou sa magie actuelle (`variables` de
   l'état de la classe : `{ [id du don]: 'innee' | 'acquise' }`, chaque don « Variable » de la classe et de ses spécialités,
   `serveur/edition.mjs#donneesDeClasse`) sinon — et part en `magie` dans l'opération `modifier` du don (`#avecLaMagieDuDon`).
-- **bonus chiffrés d'un don** (décision R502, migration 0198 ; table `don_bonus`, `serveur/edition-don-bonus.mjs`, vocabulaire et écriture en une ligne : `lib/don-bonus.mjs`) :
+- **bonus chiffrés d'un don** (décisions R502 et R506 à R510, migrations 0198 et 0199 ; table `don_bonus`, `serveur/edition-don-bonus.mjs`, vocabulaire et écriture en une ligne : `lib/don-bonus.mjs`) :
   ce que la fiche compte tout le temps pour un don, une ligne par bonus. Il se crée (`creer`, entité `don_bonus`) pour un seul don : `capacite_id` (ou « @i », le don créé par
   l'opération i du même lot), `entree_id` (une entrée du tableau annexe) ou `race_don_id` ; il se modifie (`modifier`, table `don_bonus` : `cible`, `arme_famille_id`, `valeur`,
-  `pas`, `niveaux`, `condition`) et se supprime, sans changer de don. Sa forme se juge sur la ligne entière, avant et après, et se refuse en clair (`400`) : don ou entrée qui n'est pas un passif (R128), valeur de 0 sans
-  progression, `pas` sans `niveaux` ou l'inverse, famille d'armes sur autre chose que les armes ou hors de la liste `famillesDArmes`, et pour la Symbiose, qui multiplie, une
-  valeur sous 2, une progression ou une condition ; un bonus que le même don donne déjà (cible, famille, condition) : `409`. Une cible qui quitte les armes vide la famille
-  d'elle-même ; vider `pas` et `niveaux` enlève la progression. Retirer un bonus déjà retiré n'est pas une erreur, sauf par l'API (`404`) ; le modifier se refuse, comme le retirer quand un ajout du même envoi le reprend (`present: true`) (`404`, la table et la clé
-  dans la réponse : la page fait de sa ligne un ajout). Le formulaire envoie les six colonnes dès qu'une change. Un lot de changements ne fait pas changer un bonus de don ; son annulation défait d'abord
-  les bonus dont la place est libre (à défaut, l'ordre inverse de leur dernière écriture) et garde en entier un bonus changé depuis, ou que le don donne de nouveau ; la page du lot
-  le dit de même, et une ligne dont une autre du lot occupe la place s'annule après elle. Le résumé dit le don et le bonus (« Bonus ajouté à « Fidélité » : Armure magique (AM) de base +5 »), comme les lignes
+  `pas`, `niveaux`, `condition`, `arme_genre`, `posture_id`, `mesure`, `zone`, `type_degats_id`) et se supprime, sans changer de don. Sa forme se juge sur la ligne entière, avant et après, et se refuse en clair (`400`) : don ou entrée qui n'est pas un passif (R128), valeur de 0 sans
+  progression, `pas` sans `niveaux` ou l'inverse, et pour la Symbiose, qui multiplie, une valeur sous 2, une progression ou une condition. Chaque limite va avec sa cible
+  (vocabulaire : `lib/don-bonus.mjs`) : une famille d'armes précise (liste `famillesDArmes`) ou un genre d'armes (`arme_genre`, famille choisie sur la fiche comprise), jamais les
+  deux, pour la portée et les dégâts des armes ; un endroit du corps (`zone`, endroit choisi sur la fiche compris) pour l'armure AP ou AM ; un type de dégâts
+  (`type_degats_id`, liste `typesDeDegats`, nommé par sa magie) pour les dégâts reçus ; une posture (`posture_id`, liste `postures`) et les conditions de santé, de chakra ou
+  de premier coup (ce dernier pour les dégâts reçus) pour les cibles qui peuvent changer en jeu ; une `mesure` (santé perdue, points de chakra) à la place des niveaux,
+  avec une progression seulement. Un don ne demande pas à la fois une famille d'armes et un endroit choisis : la fiche n'a qu'un choix par don (R510). Un bonus que le même don
+  donne déjà (mêmes cible et limites) : `409`. Une cible ou une progression changée vide d'elle-même les limites qu'elle n'admet plus ; vider `pas` et `niveaux` enlève la progression. Retirer un bonus déjà retiré n'est pas une erreur, sauf par l'API (`404`) ; le modifier se refuse, comme le retirer quand un ajout du même envoi le reprend (`present: true`) (`404`, la table et la clé
+  dans la réponse : la page fait de sa ligne un ajout). Le formulaire envoie toutes les colonnes dès qu'une change. Un lot de changements ne fait pas changer un bonus de don ; son annulation défait d'abord
+  les bonus dont la place est libre (à défaut, l'ordre inverse de leur dernière écriture) et garde en entier un bonus changé depuis, que le don donne de nouveau,
+  ou dont le retour mêlerait les deux choix sur la fiche ; la page du lot le dit de même, et une ligne dont une autre du lot occupe la place s'annule après elle. Le résumé dit le don et le bonus (« Bonus ajouté à « Fidélité » : Armure magique (AM) de base +5 »), comme les lignes
   d'un lot de changements (`#nomDUnBonus`). Les bonus se lisent avec les dons : `bonus` et `entreesBonus` de l'état d'une classe, `bonus` de celui d'une race
   (`{ [id du don]: [lignes de don_bonus] }`, dans l'ordre de leur numéro ; `#bonusParDon`).
   Sur la page d'une classe et sur celle d'une race (`src/scripts/edition/bonus-des-dons.mjs`, commun aux deux extensions ; HTML, refus et opérations : `lib/don-bonus-edition.mjs`),
   un bloc « Bonus comptés par la fiche » suit chaque don passif, et chaque entrée passive du tableau annexe (son id est sur sa puce : `data-ed-entree-annexe`) ; un autre don n'en a pas
   (R128), sauf s'il garde des bonus d'un temps où il était passif : ils se disent non comptés et ne peuvent que se retirer. Une ligne par bonus, redite en clair
-  pendant la saisie, et « + Ajouter un bonus », seul visible quand le don n'en a pas. La famille d'armes ne se montre que pour les armes, la progression et la condition jamais pour la
-  Symbiose ; un champ caché ne compte pas. Les bonus partent dans le lot des champs de la page : les retraits, puis chaque modification après celle qui libère sa place (le service juge
+  pendant la saisie, et « + Ajouter un bonus », seul visible quand le don n'en a pas. Chaque cible ne montre que ses champs (`champsMontres`) : armes, endroit,
+  type de dégâts, posture, condition, progression (« puis +P tous les N » niveaux, % de santé perdue ou points de chakra) ; la Symbiose n'en a aucun. Un champ caché n'est pas envoyé. Les bonus partent dans le lot des champs de la page : les retraits, puis chaque modification après celle qui libère sa place (le service juge
   un doublon à chaque opération ; de deux bonus qui échangent leur place, l'un est retiré puis ajouté), puis les ajouts. Les refus ci-dessus se disent avant l'envoi, en nommant le don.
   Un bonus ajouté sans aucun nombre ne part pas ; ceux d'un don marqué « Supprimer » partent avec lui ; un don en file reçoit les siens une fois créé.
 

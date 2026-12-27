@@ -124,7 +124,7 @@ test('/fiche/ : chaque champ dans son bloc (demandes du propriétaire)', options
   const portrait = bloc('portrait');
   const identite = bloc('identite');
   const race = bloc('race');
-  for (const champ of ['nom', 'surnom', 'lieu_origine', 'metier_id']) assert.match(identite, new RegExp(`data-champ="${champ}"`), `identité : ${champ}`);
+  for (const champ of ['nom', 'surnom', 'sexe', 'lieu_origine', 'metier_id']) assert.match(identite, new RegExp(`data-champ="${champ}"`), `identité : ${champ}`);
   assert.match(identite, /id="dieux-choisis"/, 'identité : les dieux choisis, une liste par dieu (R478)');
   for (const champ of ['alignement_loyal', 'alignement_chaotique', 'alignement_bon', 'alignement_mauvais']) assert.match(portrait, new RegExp(`data-champ="${champ}"`), `alignement : ${champ}`);
   // la mise en page du 2026-11-13 (demande du propriétaire) : le métier à droite du lieu d'origine, l'alignement sous le portrait, chaque classe avec sa
@@ -198,6 +198,9 @@ test('/fiche/ : chaque champ dans son bloc (demandes du propriétaire)', options
   assert.equal([...html.matchAll(/id="entrainement"/g)].length, 1, 'un seul bloc de l’entraînement');
   assert.ok(!html.includes('data-champ="entrainement"') && !html.includes('id="fiche-entrainement"'), 'plus de texte libre d’entraînement');
   assert.match(dons, /<div id="acquis-choix-bloc" hidden>/);
+  // « Sexe » (R511) : vide, F ou M ; le choix d'un don (R507, R510) a sa liste dans les passifs
+  assert.match(identite, /<select data-champ="sexe"[^>]*><option value=""><\/option><option value="F">F<\/option><option value="M">M<\/option><\/select>/);
+  assert.match(dons, /<div id="dons-choix-bloc" hidden>/);
   assert.match(dons, /<div id="acquis-non-comptes-bloc" hidden>/);
   const aide = /<p class="fiche-aide" id="entrainement-aide">([\s\S]*?)<\/p>/.exec(entrainement)?.[1] ?? '';
   const guide = aideDeLEntrainement(ouvrirBase());

@@ -202,6 +202,7 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
             <label class="fiche-champ identite__nom"><span>Nom</span><input data-champ="nom" required maxlength="120" autocomplete="off" placeholder="Nom du personnage" /></label>
             <div class="identite__ligne">
               <label class="fiche-champ"><span>Surnom</span><input data-champ="surnom" maxlength="120" autocomplete="off" /></label>
+              <label class="fiche-champ"><span>Sexe</span><select data-champ="sexe"><option value=""></option><option value="F">F</option><option value="M">M</option></select></label>
               <label class="fiche-champ"><span>Lieu d’origine</span><input data-champ="lieu_origine" maxlength="120" autocomplete="off" /></label>
               {/* le métier, facultatif (demande du propriétaire du 2026-11-13) ; ce qu'il donne et ses choix sont dans le cadre « Choix » de l'onglet Progression */}
               <label class="choix-liste"><span class="choix__etiquette">Métier</span><select data-champ="metier_id" id="metiers"><option value="">Sans métier (facultatif)</option></select></label>
@@ -356,6 +357,8 @@ if (!client && process.env.SITE_GOOGLE_CLIENT_ID?.trim()) console.warn('[fiche] 
             <div><h4 class="fiche-sous-titre">Dons raciaux</h4><ul id="dons-race" class="dons-liste" aria-label="Dons de la race"></ul></div>
             <div><h4 class="fiche-sous-titre">Dons de classe</h4><div id="dons-classes" class="dons-classes"></div></div>
             <div><h4 class="fiche-sous-titre">Équipement</h4><ul id="passifs-equipement" class="dons-liste" aria-label="Effets de l’équipement porté"></ul></div>
+            {/* la famille d'armes ou l'endroit du corps qu'un don demande de choisir (décisions R507, R510) */}
+            <div id="dons-choix-bloc" hidden><h4 class="fiche-sous-titre" id="titre-dons-choix">Choix des dons</h4><ul id="dons-a-choisir" class="acquis-choix" aria-labelledby="titre-dons-choix"></ul></div>
             {/* les bonus d'acquis « X ou Y » des dons débloqués (décision R104) : la compétence se choisit ici */}
             <div id="acquis-choix-bloc" hidden><h4 class="fiche-sous-titre" id="titre-acquis-choix">Acquis à choisir</h4><ul id="acquis-choix" class="acquis-choix" aria-labelledby="titre-acquis-choix"></ul></div>
             <div id="acquis-non-comptes-bloc" hidden><h4 class="fiche-sous-titre" id="titre-acquis-non-comptes">Bonus d’acquis non comptés</h4><ul id="acquis-non-comptes" class="acquis-non-comptes" aria-labelledby="titre-acquis-non-comptes"></ul></div>

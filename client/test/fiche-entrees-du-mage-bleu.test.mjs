@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { copyFileSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { cransDArmureEcrits } from '../src/lib/armure-texte.mjs';
 import { critiqueDuDon } from '../src/lib/critique-texte.mjs';
 import * as D from '../src/lib/degats-texte.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
@@ -134,11 +135,14 @@ test('R505 : « Diminue de N% le malus pour toucher une cible de la posture X »
   ]) assert.equal(malusDePostureDiminue(texte), null, String(texte));
 });
 
-test('R505 : sur les 54 entrées de l’import, trois lectures, celles des dons de classe, et rien d’autre', () => {
+test('R505, R506 : sur les 54 entrées de l’import, les trois lectures des dons de classe, les crans d’armure, et rien d’autre', () => {
   const attendus = {
     [SOLAIRE]: { degats: { valeur: 5, portee: { toutes: true } }, sorts: [{ cible: 'degats', valeur: 5, vises: { tous: true } }] },
     [CRITIQUE]: { critique: { valeur: 2 } },
     [TEMERAIRE]: { malus_diminue: { posture: 'offensif', valeur: 5 } },
+    // R506 : « Squelettique » et « Gluant » montent l'armure d'un cran ; « Gluant » retire aussi un cran à la Foudre du personnage
+    'classes/mage-bleu#entree:necromancie:squelettique': { armure_crans: [{ type: 'estoc', crans: 1 }] },
+    'classes/mage-bleu#entree:eau:gluant': { armure_crans: [{ type: 'frappe', crans: 1 }], resistances: { effets: [{ type: 'magie', id: 'magies/magie-de-la-foudre', crans: -1 }] } },
   };
   assert.equal(entreesDe(regles).length, 54);
   for (const e of entreesDe(regles)) assert.deepEqual(lusDans(e), attendus[e.id] ?? {}, e.id);
@@ -376,7 +380,7 @@ test('R505 : le classeur — les dégâts écrits portent le +5 et départagent 
 
 // ------------------------------------------------------------------ la base du jour : rien d'autre
 
-test('R505, base du jour : une entrée n’est lue que par ces trois phrases, et seulement Passif ; celle qui n’en écrit aucune et n’a pas de bonus chiffré (R502) ne change rien à la fiche', () => {
+test('R505, R506, base du jour : une entrée n’est lue que par ces phrases, et seulement Passif ; celle qui n’en écrit aucune et n’a pas de bonus chiffré (R502) ne change rien à la fiche', () => {
   const unArmement = [...armes].slice(0, 4).map((a) => a.id).filter((id) => duJour.armes.some((a) => a.id === id));
   const sorts = duJour.sorts.map((s) => [s, auNm(s)]);
   const photo = (f) => {
@@ -391,11 +395,16 @@ test('R505, base du jour : une entrée n’est lue que par ces trois phrases, et
   for (const e of entreesDe(duJour)) {
     const passif = e.type === 'passif';
     const [tous, critique, malus] = [D.tousLesDegatsEcrits(e.effet), critiqueDuDon(e.effet), malusDePostureDiminue(e.effet)].map((x) => (passif ? x : null));
-    assert.deepEqual(lusDans(e), {
+    const armure = passif ? cransDArmureEcrits(e.effet) : null;
+    // les crans et la Foudre qu'ils coûtent : épinglés par fiche-echelle-des-armures.test.mjs
+    const { armure_crans, resistances, ...lus } = lusDans(e);
+    assert.deepEqual(armure_crans, armure?.crans, e.id);
+    assert.equal(!!resistances, !!armure?.faiblesse, e.id);
+    assert.deepEqual(lus, {
       ...(tous === null ? {} : { degats: { valeur: tous, portee: { toutes: true } }, sorts: [{ cible: 'degats', valeur: tous, vises: { tous: true } }] }),
       ...(critique ? { critique } : {}), ...(malus ? { malus_diminue: malus } : {}),
     }, e.id);
-    if (tous !== null || critique || malus || e.bonus || !source) continue;
+    if (tous !== null || critique || malus || armure || e.bonus || !source) continue;
     muettes += 1;
     for (const posture_id of [null, POSTURE('offensif')]) {
       const [avec, sans] = [true, false].map((obtenue) => photo({ ...mageBleu(e.id, { r: duJour, obtenue, posture_id }), dons_obtenus: obtenue ? [{ source: source.id, entree_id: e.id }] : [] }));

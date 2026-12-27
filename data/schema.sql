@@ -24,7 +24,7 @@
 --     L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 198;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 200;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -1865,34 +1865,62 @@ CREATE TABLE capacite_condition_emplacements (
 -- Un bonus appartient à un seul don : un don de classe (`capacite_id`), une entrée du tableau annexe d'une classe (`entree_id`, les dons « Variable » du Mage
 -- Bleu, R181) ou un don de race (`race_don_id`).
 --   cible   : armure_ap, armure_am (de base), sante, chakra, barriere, initiative, vitesse_sol, vitesse_nage ; portee_armes et degats_armes : les armes de la
---             famille `arme_famille_id`, ou toutes sans elle (une ligne par famille quand le don en cite plusieurs) ; symbiose_am : l'armure magique que donne la
---             posture Symbiose (R100), multipliée par `valeur` ;
+--             famille `arme_famille_id` (une ligne par famille quand le don en cite plusieurs) ou du genre `arme_genre`, ou toutes sans eux ; symbiose_am :
+--             l'armure magique que donne la posture Symbiose (R100), multipliée par `valeur` ; degats_sorts (les sorts d'attaque, R102, R500), portee_sorts,
+--             degats_subis et degats_magiques_subis (dégâts reçus, montant fixe retiré à la toute fin du calcul, R508) ;
+--   arme_genre (R507) : contact, distance (catégorie de la famille), legeres (une compétence de l'arme est l'Arme Légère), elementaires, choisie (la famille
+--             que le joueur choisit sur sa fiche pour ce don : personnage_don_choix) ; jamais avec `arme_famille_id` ;
+--   posture_id : le bonus ne joue que dans cette posture ; mesure (R509) : « tous les N » compte N % de santé perdue ou N points de chakra du moment au lieu
+--             de N niveaux ; zone (R510) : l'endroit du corps protégé (armure_ap, armure_am), `choisie` = choisi sur la fiche ; type_degats_id : degats_subis
+--             contre ce seul type ; ce qui dépend du moment (posture, mesure, santé, chakra) ne vise jamais santé, chakra, barrière ni Symbiose ;
 --   valeur  : signée (« perd -2 mouvement sur l'eau ») ; avec `pas` et `niveaux`, elle augmente de `pas` tous les `niveaux` niveaux, à l'inférieur (R110) :
---             valeur + pas × ⌊N ÷ niveaux⌋, N le niveau de la classe du don, ou le niveau global pour un don de race.
+--             valeur + pas × ⌊N ÷ niveaux⌋, N le niveau de la classe du don, ou le niveau global pour un don de race (avec `mesure`, N la santé perdue
+--             en % ou le chakra du moment) ;
+--   condition : sans_armure, avec_armure, deux_armes, sante_sous_moitie, chakra_sur_moitie, premier_coup_du_tour (dégâts reçus seulement) ; NULL = toujours.
 CREATE TABLE don_bonus (
   id              INTEGER PRIMARY KEY,
   capacite_id     TEXT    REFERENCES capacite(id) ON DELETE CASCADE,
   entree_id       TEXT    REFERENCES classe_annexe_entree(id) ON DELETE CASCADE,
   race_don_id     TEXT    REFERENCES race_don(id) ON DELETE CASCADE,
   cible           TEXT    NOT NULL CONSTRAINT don_bonus_cible CHECK (cible IN ('armure_ap', 'armure_am', 'sante', 'chakra', 'barriere', 'initiative', 'vitesse_sol',
-                                                                              'vitesse_nage', 'portee_armes', 'degats_armes', 'symbiose_am')),
-  arme_famille_id TEXT    REFERENCES arme_famille(id),   -- portee_armes, degats_armes : la seule famille visée ; NULL = toutes les armes
+                                                                              'vitesse_nage', 'portee_armes', 'degats_armes', 'symbiose_am', 'degats_sorts',
+                                                                              'portee_sorts', 'degats_subis', 'degats_magiques_subis')),
+  arme_famille_id TEXT    REFERENCES arme_famille(id),   -- portee_armes, degats_armes : la seule famille visée ; NULL avec arme_genre NULL = toutes les armes
   valeur          INTEGER NOT NULL,
-  pas             INTEGER,                               -- NULL : le bonus ne change pas avec le niveau
+  pas             INTEGER,                               -- NULL : le bonus ne change pas avec le niveau ni la mesure
   niveaux         INTEGER,
-  condition       TEXT    CONSTRAINT don_bonus_condition CHECK (condition IN ('sans_armure')),   -- NULL = toujours ; sans_armure : aucune armure portée
+  condition       TEXT    CONSTRAINT don_bonus_condition CHECK (condition IN ('sans_armure', 'avec_armure', 'deux_armes', 'sante_sous_moitie',
+                                                                              'chakra_sur_moitie', 'premier_coup_du_tour')),   -- NULL = toujours
+  arme_genre      TEXT    CONSTRAINT don_bonus_arme_genre CHECK (arme_genre IN ('contact', 'distance', 'legeres', 'elementaires', 'choisie')),
+  posture_id      TEXT    REFERENCES posture(id),        -- le bonus ne joue que dans cette posture ; NULL = toutes
+  mesure          TEXT    CONSTRAINT don_bonus_mesure CHECK (mesure IN ('sante_perdue', 'chakra')),   -- ce que « tous les N » (niveaux) compte ; NULL = le niveau
+  zone            TEXT    CONSTRAINT don_bonus_zone CHECK (zone IN ('tete', 'torse', 'bras', 'jambes', 'choisie')),   -- armure_ap, armure_am : NULL = partout
+  type_degats_id  TEXT    REFERENCES type_degats(id),    -- degats_subis : le seul type visé ; NULL = tous les coups
   CONSTRAINT don_bonus_un_seul_don CHECK ((capacite_id IS NOT NULL) + (entree_id IS NOT NULL) + (race_don_id IS NOT NULL) = 1),
   CONSTRAINT don_bonus_valeur CHECK (valeur <> 0 OR pas IS NOT NULL),
   CONSTRAINT don_bonus_progression CHECK ((pas IS NULL) = (niveaux IS NULL) AND (pas IS NULL OR (pas <> 0 AND niveaux >= 1))),
-  CONSTRAINT don_bonus_famille CHECK (arme_famille_id IS NULL OR cible IN ('portee_armes', 'degats_armes')),
+  CONSTRAINT don_bonus_famille CHECK ((arme_famille_id IS NULL AND arme_genre IS NULL) OR cible IN ('portee_armes', 'degats_armes')),
+  CONSTRAINT don_bonus_famille_ou_genre CHECK (arme_famille_id IS NULL OR arme_genre IS NULL),
+  CONSTRAINT don_bonus_mesure_avec_pas CHECK (mesure IS NULL OR pas IS NOT NULL),
+  CONSTRAINT don_bonus_zone_armure CHECK (zone IS NULL OR cible IN ('armure_ap', 'armure_am')),
+  CONSTRAINT don_bonus_type_de_degats CHECK (type_degats_id IS NULL OR cible = 'degats_subis'),
+  CONSTRAINT don_bonus_moment CHECK (cible NOT IN ('sante', 'chakra', 'barriere', 'symbiose_am')
+    OR (posture_id IS NULL AND mesure IS NULL AND (condition IS NULL OR condition NOT IN ('sante_sous_moitie', 'chakra_sur_moitie')))),
+  CONSTRAINT don_bonus_premier_coup CHECK (condition IS NULL OR condition <> 'premier_coup_du_tour' OR cible IN ('degats_subis', 'degats_magiques_subis')),
   CONSTRAINT don_bonus_symbiose CHECK (cible <> 'symbiose_am' OR (valeur >= 2 AND pas IS NULL AND condition IS NULL))
 ) STRICT;
 
--- « les bonus d'un don » ; un don ne donne pas deux fois le même bonus : une famille d'armes ou une condition de plus en fait un autre
-CREATE UNIQUE INDEX don_bonus_capacite ON don_bonus (capacite_id, cible, COALESCE(arme_famille_id, ''), COALESCE(condition, '')) WHERE capacite_id IS NOT NULL;
-CREATE UNIQUE INDEX don_bonus_entree   ON don_bonus (entree_id, cible, COALESCE(arme_famille_id, ''), COALESCE(condition, ''))   WHERE entree_id IS NOT NULL;
-CREATE UNIQUE INDEX don_bonus_race_don ON don_bonus (race_don_id, cible, COALESCE(arme_famille_id, ''), COALESCE(condition, '')) WHERE race_don_id IS NOT NULL;
+-- « les bonus d'un don » ; un don ne donne pas deux fois le même bonus : une dimension de plus (famille ou genre d'armes, condition, posture, mesure,
+-- endroit, type de dégâts) en fait un autre
+CREATE UNIQUE INDEX don_bonus_capacite ON don_bonus (capacite_id, cible, COALESCE(arme_famille_id, ''), COALESCE(condition, ''), COALESCE(arme_genre, ''), COALESCE(posture_id, ''),
+  COALESCE(mesure, ''), COALESCE(zone, ''), COALESCE(type_degats_id, '')) WHERE capacite_id IS NOT NULL;
+CREATE UNIQUE INDEX don_bonus_entree ON don_bonus (entree_id, cible, COALESCE(arme_famille_id, ''), COALESCE(condition, ''), COALESCE(arme_genre, ''), COALESCE(posture_id, ''),
+  COALESCE(mesure, ''), COALESCE(zone, ''), COALESCE(type_degats_id, '')) WHERE entree_id IS NOT NULL;
+CREATE UNIQUE INDEX don_bonus_race_don ON don_bonus (race_don_id, cible, COALESCE(arme_famille_id, ''), COALESCE(condition, ''), COALESCE(arme_genre, ''), COALESCE(posture_id, ''),
+  COALESCE(mesure, ''), COALESCE(zone, ''), COALESCE(type_degats_id, '')) WHERE race_don_id IS NOT NULL;
 CREATE INDEX don_bonus_arme_famille ON don_bonus (arme_famille_id) WHERE arme_famille_id IS NOT NULL;
+CREATE INDEX don_bonus_posture ON don_bonus (posture_id) WHERE posture_id IS NOT NULL;
+CREATE INDEX don_bonus_type_degats ON don_bonus (type_degats_id) WHERE type_degats_id IS NOT NULL;
 
 -- ====================================================================================================================
 -- 7. RACES, ETHNIES, ACCESSIBILITÉS (famille « races »)
@@ -4662,6 +4690,8 @@ CREATE TABLE personnage (
   -- biographie : le lore du personnage, écrit par son joueur, en Markdown restreint que le service vérifie ; NULL : aucune (jamais de texte vide). La limite
   -- d'une page A4 est mesurée par la page /fiche/ ; ce CHECK n'est qu'un garde-fou, en caractères (balisage et références d'images compris).
   biographie            TEXT CONSTRAINT personnage_biographie_longueur CHECK (biographie IS NULL OR length(biographie) BETWEEN 1 AND 6000),
+  -- « Sexe » de l'onglet Identité, facultatif (décision R511, migration 0200) : il décide du type du coup de patte de l'Anansi (F : estoc, M : frappe).
+  sexe                  TEXT CHECK (sexe IN ('F', 'M')),
   CHECK ((nature = 'joueur') = (proprietaire_id IS NOT NULL)),   -- seule la fiche d'un joueur a un propriétaire ; un prétiré et une fiche détachée n'en ont pas
   CHECK (nature <> 'pretire' OR visibilite = 'tous'),         -- « Les prétirés sont visibles par tous »
   CHECK (magie_acquise_id IS NULL OR magie_acquise_id <> magie_innee_id)
@@ -4829,6 +4859,18 @@ CREATE TABLE personnage_resistance_choix (
   magie_id       TEXT    REFERENCES magie(id),   -- la magie choisie ou tirée (R137, migration 0071) ; NULL pour une altération
   PRIMARY KEY (personnage_id, source, rang),
   CHECK ((etat_id IS NULL) <> (magie_id IS NULL))
+) STRICT, WITHOUT ROWID;
+
+-- Ce qu'un don fait choisir sur la fiche (décisions R507, R510 ; migration 0200) : la famille d'armes qu'il vise (don_bonus.arme_genre = 'choisie') ou
+-- l'endroit du corps qu'il protège en plus des jambes (don_bonus.zone = 'choisie'), `source` = l'id du don (de classe, d'entrée ou de race) ; une ligne
+-- retient l'un ou l'autre, jamais les deux (un don ne demande qu'un choix par fiche). Un choix devenu sans effet est ignoré par la fiche.
+CREATE TABLE personnage_don_choix (
+  personnage_id    TEXT    NOT NULL REFERENCES personnage(id) ON DELETE CASCADE,
+  source           TEXT    NOT NULL CHECK (length(source) > 0),
+  arme_famille_id  TEXT    REFERENCES arme_famille(id),
+  zone             TEXT    CHECK (zone IN ('tete', 'torse', 'bras')),
+  PRIMARY KEY (personnage_id, source),
+  CHECK ((arme_famille_id IS NULL) <> (zone IS NULL))
 ) STRICT, WITHOUT ROWID;
 
 -- Bonus de métier choisis (décision R33 : « En cas de choix c'est à saisir dans la fiche de personnage ») : pour chaque rang de metier_bonus du métier

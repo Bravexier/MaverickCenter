@@ -6,7 +6,7 @@ import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
 import { cheminDImport } from './aide-base-d-import.mjs';
 import { fichierTemporaire } from './aide-dossier-temporaire.mjs';
 
-const COLONNES = ['id', 'capacite_id', 'entree_id', 'race_don_id', 'cible', 'arme_famille_id', 'valeur', 'pas', 'niveaux', 'condition'];
+const COLONNES = ['id', 'capacite_id', 'entree_id', 'race_don_id', 'cible', 'arme_famille_id', 'valeur', 'pas', 'niveaux', 'condition', 'arme_genre', 'posture_id', 'mesure', 'zone', 'type_degats_id'];
 
 /** Pose dans `db` (une copie d'essai, ouverte en écriture) les seuls bonus donnés : [{ capacite_id | entree_id | race_don_id, cible, valeur, … }], numérotés de 1 à n. */
 export function poserDesBonus(db, bonus) {

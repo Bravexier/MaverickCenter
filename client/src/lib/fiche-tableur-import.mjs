@@ -63,7 +63,7 @@ import {
   famillesMaitrisables, gainsDeNiveau, magieAcquiseValable, maitriseChoixValables, maitriseDArme, maitrisesParFamille, maitriseDesSorts, minimumDeLEmplacement,
   partiesApresReglage, sourcesDeMaitrise,
   armureParPartie, aUnLivre, bouclierDe, jetDuSortPrepare, partiesDeLArmure, sortsDesLivres, refusMagieAcquise, soliditeDuBouclierAEcrire, sortPrepare, trouver, armeDeLaLigne,
-  modeHyperDe, actionsDeLaFiche,
+  modeHyperDe, actionsDeLaFiche, choixDesDons as choixDemandesParLesDons, donChoixApresChoix,
 } from './fiche-moteur.mjs';
 import { lignesDeDieux, melangeDeDieux } from './dieux-seuls.mjs';
 import { estLeLogoDOrigine } from './portrait.mjs';
@@ -202,7 +202,7 @@ export function lireLaNote(texte) {
     } else if (lue.nom === 'accessoire') {
       if ((valeurs.accessoires ??= []).some((a) => a.emplacement === lue.emplacement)) doubles.push(ligne);
       else valeurs.accessoires.push({ emplacement: lue.emplacement, valeur: lue.valeur });
-    } else if (['evenement', 'entrainementTexte', 'maitriseChoix', 'donObtenu', 'specialisationMagique', 'autreDieu', 'acquisChoix', 'resistanceChoix', 'sortPrepare', 'compteurAction'].includes(lue.nom)) (valeurs[lue.nom] ??= []).push(lue.valeur);
+    } else if (['evenement', 'entrainementTexte', 'maitriseChoix', 'donObtenu', 'specialisationMagique', 'autreDieu', 'acquisChoix', 'resistanceChoix', 'donChoix', 'sortPrepare', 'compteurAction'].includes(lue.nom)) (valeurs[lue.nom] ??= []).push(lue.valeur);
     else if (valeurs[lue.nom]) doubles.push(ligne);
     else valeurs[lue.nom] = [lue.valeur];
   }
@@ -595,6 +595,12 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
     if (bi !== undefined) perdu(`Bi-classé : « ${bi} » illisible (oui ou non)`);
     const [n1, n2, global] = [nombre(d.niveau1), nombre(d.niveau2), nombre(d.niveauGlobal)];
     f.mode_classe = f.classes.length === 2 && global !== null && n1 === global && n2 === global && global < 20 ? 'bi' : 'mono';
+  }
+
+  const sexe = notee('sexe')[0];
+  if (sexe !== undefined) {
+    f.sexe = ['F', 'M'].find((v) => cle(v) === cle(sexe)) ?? null;
+    if (!f.sexe) perdu(`Sexe « ${sexe} » : F ou M seulement`);
   }
 
   // ---- caractéristiques (base, croix)
@@ -1021,6 +1027,22 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
     f.resistance_choix.push(choix.magie ? { source: choix.source, rang: choix.rang, magie_id: magie.id } : { source: choix.source, rang: choix.rang, etat_id: etat.id });
   }
   f.resistance_choix = resistanceChoixValables(regles, f);
+
+  // ---- le choix d'un don, lignes « Choix d’un don » de la note : « <don> : <famille d'armes ou endroit> », une des options d'un don de la fiche (R507, R510)
+  f.don_choix = [];
+  const donsAChoix = choixDemandesParLesDons(regles, f);
+  for (const ligne of notee('donChoix')) {
+    const coupe = ligne.lastIndexOf(' : ');
+    const [nom, valeur] = coupe < 0 ? ['', ligne] : [ligne.slice(0, coupe), ligne.slice(coupe + 3).trim()];
+    const libres = parNomOuDAvant(donsAChoix.map((c) => ({ ...c, noms_d_avant: libellesDAvant(c.nom, c.source) })), nom, (c) => cle(c.nom) === cle(nom))
+      .filter((c) => !f.don_choix.some((y) => y.source === c.source));
+    const [choix] = libres.flatMap((c) => c.options.filter((o) => cle(o.nom) === cle(valeur)).map((o) => ({ ...c, valeur: o.id })));
+    if (!choix) {
+      perdu(`Choix d’un don « ${ligne} » : ${libres.length ? 'pas une option de ce choix' : 'aucun don de ce nom ne demande de choix dans cette fiche'}`);
+      continue;
+    }
+    Object.assign(f, donChoixApresChoix(f, choix.source, choix.genre, choix.valeur));
+  }
 
   // ---- compétences : naturel et acquis écrits (entiers)
   const caseDeCompetence = new Map(CASES_COMPETENCES.map((c) => [c.id, c]));

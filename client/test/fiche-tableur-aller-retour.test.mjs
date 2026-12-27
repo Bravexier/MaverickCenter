@@ -67,6 +67,7 @@ function commeLaPage(fiche) {
   f.entrainements = M.entrainementsAEnregistrer(f);
   f.acquis_choix = M.acquisChoixValables(regles, f);
   f.resistance_choix = M.resistanceChoixValables(regles, f);
+  f.don_choix = M.donChoixValables(regles, f);
   // les maîtrises d'armes (décision R148) : la famille de chaque point à choisir d'une source acquise, parmi ses options ; plus de dés par famille
   f.maitrise_choix = M.maitriseChoixValables(regles, f);
   delete f.maitrises_armes;
@@ -979,6 +980,40 @@ test('bonus chiffrés des dons (décision R502) : écrits dans leurs cases, jama
     const a = M.attributsDe(regles, f);
     const deduits = gainsDesMaximums(regles, f, a.sante, a.chakra);
     assert.deepEqual([deduits.gains_sante, deduits.gains_chakra], [f.gains_sante, f.gains_chakra]);
+  } finally {
+    regles = dImport;
+  }
+});
+
+test('« Sexe » (R511) et choix d’un don, famille d’armes ou endroit (R507, R510) : écrits dans la note, relus tels quels, point fixe ; une valeur qui n’en est pas une est signalée non reprise', async () => {
+  const FIDELITE = 'capacites/moine-fidelite';
+  const DON_DE_RACE = 'races/orios#don:terre-en-innee';
+  const dImport = regles;
+  regles = reglesAvecDesBonus('fiche-tableur-aller-retour', [
+    { capacite_id: FIDELITE, cible: 'degats_armes', valeur: 6, arme_genre: 'choisie' },
+    { race_don_id: DON_DE_RACE, cible: 'armure_ap', valeur: 2, zone: 'choisie' },
+  ]);
+  try {
+    const famille = M.famillesMaitrisables(regles)[0];
+    const f = {
+      ...ficheVide('Fidèle'), sexe: 'F', race_id: 'races/orios', ethnie_id: 'races/orios#ethnie:orios-de-terre', magie_innee_id: 'magies/magie-de-la-terre', xp: xpDuNiveau(5),
+      mode_classe: 'bi', classes: [{ rang: 1, classe_id: 'classes/moine', specialite_id: null }], caracteristiques: regles.caracteristiques.map((k) => ({ caracteristique_id: k.id, base: 3, croix: 0 })),
+      don_choix: [{ source: FIDELITE, arme_famille_id: famille.id }, { source: DON_DE_RACE, zone: 'torse' }],
+    };
+    assert.deepEqual(commeLaPage(f).don_choix, f.don_choix, 'les choix faits');
+    const r = await verifier(f, 'sexe et choix des dons');
+    assert.equal(r.fiche.sexe, 'F');
+    assert.deepEqual(r.fiche.don_choix, f.don_choix);
+    const noms = M.choixDesDons(regles, f).map((c) => c.nom);
+    const lignes = lignesDeLaNote(r.cellules);
+    assert.deepEqual(lignes.filter((l) => l.nom === 'sexe').map((l) => l.valeur), ['F']);
+    assert.deepEqual(lignes.filter((l) => l.nom === 'donChoix').map((l) => l.valeur), [`${noms[0]} : ${famille.nom}`, `${noms[1]} : Torse`]);
+    const note = r.cellules[ORDINATEUR.note].replace('Sexe : F', 'Sexe : X').replace(`${noms[1]} : Torse`, `${noms[1]} : Jambes`);
+    const classeur = await lireClasseur(await ecrireXlsx(MODELE, { cellules: { ...r.cellules, [ORDINATEUR.note]: note }, remplis: r.remplis, alignements: r.alignements, descriptionImage: 'logo', titre: f.nom }), { nom: 'essai.xlsx' });
+    const relu = ficheDuClasseur(regles, classeur.feuille('Personnage'), { nomFichier: 'essai.xlsx', date: DATE, logo: LOGO, empreintePortrait: null });
+    assert.equal(relu.fiche.sexe, null);
+    assert.deepEqual(relu.fiche.don_choix, [f.don_choix[0]]);
+    for (const motif of [/^Sexe « X »/, /Choix d’un don « .*Jambes »/]) assert.ok(relu.nonRepris.some((l) => motif.test(l)), relu.nonRepris.join('\n'));
   } finally {
     regles = dImport;
   }

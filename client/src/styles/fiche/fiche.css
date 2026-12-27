@@ -209,7 +209,8 @@ html.js .fiche-panneau:not(.is-active), html.js .jeu-panneau:not(.is-active) { d
 /* sur téléphone, AP et AM sur un rang, initiative, vitesse et nage sur le suivant : côte à côte, les cinq débordaient de l'écran */
 @media (max-width: 30rem) {
   .fiche .attributs-tuiles { grid-template-columns: minmax(0, 1fr); }
-  .fiche .fiche-bandeau .attributs-pastilles { grid-template-columns: repeat(3, auto); justify-content: start; gap: 0.3rem; }
+  /* à côté du portrait, la place manque à 360 px pour les trois : la dernière passe à la ligne au lieu d’être coupée */
+  .fiche .fiche-bandeau .attributs-pastilles { display: flex; flex-wrap: wrap; gap: 0.3rem; }
   .fiche .fiche-bandeau .defense__tuile, .fiche .fiche-bandeau .attributs-pastilles li { padding-inline: 0.3rem; font-size: 1rem; }
 }
 /* un champ trop étroit pour son texte ou son indication le coupe par des points de suspension, jamais en plein mot */
@@ -978,6 +979,9 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .carac-ligne__nom { font-size: 1rem; font-weight: 700; }
 .carac-ligne .mot-cle[class*='couleur-'] { color: inherit; }
 .carac-ligne__droite { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; }
+/* la croix de l'armure portée (R515), sous les cases : jamais plus large qu'elles sur un téléphone */
+.carac-ligne__armure { padding: 0.15rem 0.3rem; border-radius: var(--radius); background: var(--surface); color: var(--danger); font-size: var(--fs-xs); font-weight: 600; line-height: 1; white-space: nowrap; cursor: help; }
+.carac-ligne__armure[hidden] { display: none; }
 /* le chiffre final : une case de taille fixe, le chiffre centré dedans, quelle que soit la valeur (demande du propriétaire : qu'il ressorte et soit bien cadré) */
 .carac-ligne__valeur {
   display: inline-grid;
@@ -1243,6 +1247,10 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .objet__tete { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
 .objet__degats { display: inline-flex; align-items: center; gap: 0.2rem; }
 .objet__des { padding: 0 0.5rem; border-radius: var(--radius-pill); background: var(--etape); color: var(--texte-sur-fonce); font-size: var(--fs-md); font-variant-numeric: tabular-nums; cursor: help; }
+/* sous une arme de contact, la patte ; sous les tuiles du bouclier qui frappe, ses dégâts (R511) */
+.objet__ligne { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem; margin: 0; font-size: var(--fs-xs); }
+.objet__ligne[hidden] { display: none; }
+.objet__ligne-nom { font-weight: 600; }
 .objet__etoile { color: var(--etoile); font-size: 1rem; line-height: 1; cursor: help; }
 .objet__etoile:focus-visible { outline: 2px solid var(--etape); outline-offset: 2px; border-radius: var(--radius-xxs); }
 /* une arme cassée (décision R74 : « La tuile des dés de dégâts devra alors être grisée et indiquée "Cassée" ») : seule la pastille des dés est grisée */
@@ -1532,6 +1540,8 @@ html:not(.js) .fiche-onglets, html:not(.js) .jeu-onglets__barre { display: none;
 .entrainement__attente { color: var(--muted); font-size: var(--fs-xs); font-style: italic; }
 .entrainement__attente[hidden] { display: none; }
 .acquis-choix { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
+/* un choix à faire est entouré à 5 px de sa ligne : deux lignes voisines ne se chevauchent pas */
+.acquis-choix:has(> [data-a-choisir]) { gap: 0.8rem; padding-block: 5px; }
 /* « à répartir au choix » (décision R104) : chaque compétence et ses points, ce qui reste à répartir */
 .acquis-choix__reste { display: block; color: var(--muted); font-size: var(--fs-xs); }
 .acquis-choix__part { display: flex; align-items: center; gap: 0.3rem; min-width: 0; }

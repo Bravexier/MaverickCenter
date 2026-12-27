@@ -15,6 +15,8 @@ import { rejouerLaMigration } from './aide-migration-rejouee.mjs';
 const MIGRATION = '0084-r172-mode-hyper-activable.sql';
 const CONTRAINTE = 'personnage_mode_hyper_100_avec_mode_hyper';
 const COLONNES = ['mode_hyper', 'mode_hyper_100', 'mode_hyper_semaine'];
+/** Ajoutées depuis : la biographie (migration 0196, R479), le « Sexe » (migration 0200, R511). */
+const COLONNES_SUIVANTES = ['biographie', 'sexe'];
 const INSTANT = '2026-10-29T12:00:00Z';
 const lire = (chemin) => readFileSync(new URL(`../../${chemin}`, import.meta.url), 'utf8');
 
@@ -42,7 +44,7 @@ const etat = (db, id) => ({ ...db.prepare(`SELECT ${COLONNES.join(', ')} FROM pe
 
 test('R172 : personnage finit par mode_hyper, mode_hyper_100 (0/1, 0 par défaut) et mode_hyper_semaine (NULL par défaut), sans ligne dans data/rows', () => {
   const db = ouvrirBase({ sansExemples: false });
-  const colonnes = db.prepare('PRAGMA table_xinfo(personnage)').all().filter((c) => c.name !== 'biographie');   // ajoutée depuis (migration 0196, R479)
+  const colonnes = db.prepare('PRAGMA table_xinfo(personnage)').all().filter((c) => !COLONNES_SUIVANTES.includes(c.name));
   assert.deepEqual(colonnes.slice(-3).map(({ name, type, notnull, dflt_value: defaut }) => ({ name, type, notnull, defaut })), [
     { name: 'mode_hyper', type: 'INTEGER', notnull: 1, defaut: '0' },
     { name: 'mode_hyper_100', type: 'INTEGER', notnull: 1, defaut: '0' },
@@ -83,7 +85,7 @@ test('R172 : le Mode Hyper 100 % ne s\'enregistre qu\'avec le Mode Hyper ; cases
 
 test('R172 : la migration 0084 donne à une fiche d\'avant les valeurs par défaut (rien d\'actif, compteur au maximum) et la table de data/schema.sql', (t) => {
   const db = copie(t);
-  db.exec('ALTER TABLE personnage DROP COLUMN biographie');   // ajoutée depuis (migration 0196, R479)
+  for (const c of COLONNES_SUIVANTES) db.exec(`ALTER TABLE personnage DROP COLUMN ${c}`);
   const attendu = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'personnage'").get().sql;
   // la table d'avant 0084 : sans les trois colonnes (mode_hyper_100 d'abord : sa contrainte lit mode_hyper)
   for (const c of ['mode_hyper_100', 'mode_hyper', 'mode_hyper_semaine']) db.exec(`ALTER TABLE personnage DROP COLUMN ${c}`);

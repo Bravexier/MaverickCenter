@@ -360,10 +360,11 @@ test('R505 (5) : l’arme élémentaire de la magie de la Symbiose garde ce qu�
   assert.deepEqual(emplacement(f(OMBRE)), emplacement(f(OMBRE, { capacites: [] })));
 });
 
-test('R505 (5) : par « Matérialiste », un bonus « aux dégâts de X » ne s’ajoute pas à l’arme — ni la magie de l’arme, ni celle de la Symbiose ; il est dit non compté ; le bonus propre de l’arme reste', () => {
+test('R513 : par « Matérialiste », un bonus « aux dégâts de X » de la magie de la Symbiose s’ajoute à l’arme, quelle qu’elle soit ; celui d’une autre magie reste non compté', () => {
   const jouet = donDe('satyre-jouet-denfer'); // Terre, Foudre, Feu
   const nomDuJouet = nomDe(jouet);
   const nonCompte = { nom: nomDuJouet, valeur: 10, raison: 'arme_en_symbiose' };
+  const ajoute = { nom: nomDuJouet, valeur: 10 };
   const f = (x = {}) => {
     const g = avecLeDon('martiale-materialiste', { posture_id: SYMBIOSE, armes: [armeDuCatalogue('epees')], ...x });
     return { ...g, classes: [...g.classes, { rang: 2, classe_id: jouet.classe.id, specialite_id: jouet.specialite_id }], xp: xpDuNiveau(jouet.niveau), capacites: [...g.capacites, { capacite_id: jouet.id }] };
@@ -372,25 +373,28 @@ test('R505 (5) : par « Matérialiste », un bonus « aux dégâts de X » ne s�
   const lu = (g) => M.degatsDArmeDuMoment(regles, g, 1);
   const elementaire = (magie) => [{ rang: 1, arme_elementaire_id: posees[magie].id }];
   const cas = [
-    ['une épée ordinaire, Symbiose du Feu (la magie de la Symbiose)', f()],
-    ['l’épée élémentaire de Feu, Symbiose d’Ombre (la magie de l’arme)', f({ magie_acquise_id: OMBRE, symbiose_magie_id: OMBRE, armes: elementaire(FEU) })],
-    ['l’épée élémentaire d’Ombre, Symbiose du Feu (la magie de la Symbiose)', f({ magie_innee_id: FEU, magie_acquise_id: OMBRE, symbiose_magie_id: FEU, armes: elementaire(OMBRE) })],
-    ['l’épée élémentaire de Feu, la magie de la Symbiose à choisir', f({ magie_acquise_id: OMBRE, armes: elementaire(FEU) })],
+    ['une épée ordinaire, Symbiose du Feu', f(), true],
+    ['l’épée élémentaire d’Ombre, Symbiose du Feu', f({ magie_innee_id: FEU, magie_acquise_id: OMBRE, symbiose_magie_id: FEU, armes: elementaire(OMBRE) }), true],
+    ['l’épée élémentaire de Feu, Symbiose d’Ombre (la magie de l’arme ne compte pas)', f({ magie_acquise_id: OMBRE, symbiose_magie_id: OMBRE, armes: elementaire(FEU) }), false],
+    ['l’épée élémentaire de Feu, la magie de la Symbiose à choisir', f({ magie_acquise_id: OMBRE, armes: elementaire(FEU) }), false],
+    ['l’épée élémentaire de Feu, Potentiel Illimité', f({ magie_innee_id: PI, armes: elementaire(FEU) }), false],
   ];
-  for (const [quoi, g] of cas) {
+  for (const [quoi, g, compte] of cas) {
     const [avec, sans] = [lu(g), lu(sansJouet(g))];
     assert.equal(avec.inutilisable, null, quoi);
     assert.ok(avec.enSymbiose, quoi);
-    assert.deepEqual([avec.bonus, avec.total, avec.texte], [sans.bonus, sans.total, sans.texte], `${quoi} : rien ne s’ajoute, l’arme garde les siens`);
-    assert.deepEqual(avec.nonComptes, [...sans.nonComptes, nonCompte], quoi);
+    assert.deepEqual(avec.bonus, compte ? [...sans.bonus, ajoute] : sans.bonus, quoi);
+    assert.equal(avec.total, sans.total + (compte ? 10 : 0), quoi);
+    assert.deepEqual(avec.nonComptes, compte ? sans.nonComptes : [...sans.nonComptes, nonCompte], quoi);
   }
   // une magie que le don ne nomme pas, de l'arme comme de la Symbiose : rien à dire
   const ombre = f({ magie_innee_id: OMBRE });
   assert.deepEqual(lu(ombre).nonComptes, lu(sansJouet(ombre)).nonComptes);
+  assert.equal(lu(ombre).total, lu(sansJouet(ombre)).total);
   // hors de la Symbiose, l'arme élémentaire de Feu le compte toujours (R167)
   const hors = f({ posture_id: null, armes: elementaire(FEU) });
-  assert.deepEqual(lu(hors).bonus.filter((b) => b.nom === nomDuJouet), [{ nom: nomDuJouet, valeur: 10 }]);
-  assert.ok(RAISONS.arme_en_symbiose);
+  assert.deepEqual(lu(hors).bonus.filter((b) => b.nom === nomDuJouet), [ajoute]);
+  assert.match(RAISONS.arme_en_symbiose, /inflige les dégâts de la magie/);
 });
 
 test('R505 (5), R109, R74 : l’infobulle de l’arme en Symbiose nomme la magie ; pour le Potentiel Illimité elle n’en prête aucune ; une arme cassée n’en dit rien', () => {

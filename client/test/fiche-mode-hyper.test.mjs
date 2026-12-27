@@ -259,7 +259,9 @@ test('R177 : le don d’ethnie du Marcass « +2 Armure magique (+2 tous les 5 ni
     for (const e of regles.ethnies.filter((x) => x.race_id === race.id)) {
       const f = fiche({ race_id: race.id, ethnie_id: e.id }, 20);
       assert.equal(M.armureDesDonsDeRace(regles, f, 'am') + M.armureDesDonsDeRace(regles, f, 'ap'), 0, e.id);
-      assert.deepEqual([M.attributsDe(regles, f).ap, M.attributsDe(regles, f).am], [race.ap + e.ap, race.am + e.am], e.id);
+      // R510 : là où le don de race triple le bois, les AP et AM écrites sur l'ethnie ne comptent plus
+      const ethnie = race.dons.some((d) => d.materiau_renforce && d.ethnie_id === e.id) ? { ap: 0, am: 0 } : e;
+      assert.deepEqual([M.attributsDe(regles, f).ap, M.attributsDe(regles, f).am], [race.ap + ethnie.ap, race.am + ethnie.am], e.id);
     }
   }
 });

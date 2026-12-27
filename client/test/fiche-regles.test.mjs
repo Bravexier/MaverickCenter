@@ -633,8 +633,8 @@ test('décision R181 : les 54 entrées du tableau du Mage Bleu (classes[].entree
   const avecEntrees = regles.classes.filter((c) => 'entrees' in c);
   assert.deepEqual(avecEntrees.map((c) => c.id), ['classes/mage-bleu'], 'seule une classe qui a son tableau porte des entrées');
   // ses colonnes seules : ses bonus chiffrés (don_bonus, R502) et ce que ses trois phrases permanentes disent (R505) ont leurs essais
-  // (test/fiche-bonus-des-dons.test.mjs, test/fiche-entrees-du-mage-bleu.test.mjs)
-  const colonnes = ({ bonus, degats, sorts, critique, malus_diminue, ...e }) => e;
+  // (test/fiche-bonus-des-dons.test.mjs, test/fiche-entrees-du-mage-bleu.test.mjs) ; les crans d'armure et la Foudre qu'ils coûtent (R506) : fiche-echelle-des-armures
+  const colonnes = ({ bonus, degats, sorts, critique, malus_diminue, armure_crans, resistances, ...e }) => e;
   assert.deepEqual(avecEntrees[0].entrees.map(colonnes), lignes.map((e) => ({
     id: e.id, magie_id: e.magie_id, rang: e.rang, nom: sans(e.nom), type: e.type, type_brut: e.type_brut,
     limite: e.limite_nombre === null ? null : { nombre: e.limite_nombre, periode: e.limite_periode, genre: genreDeLaPeriode(e.limite_periode) },

@@ -213,7 +213,7 @@ export const RAISONS = Object.freeze({
   deux_armes: 'avec deux armes',
   bouclier: 'avec un bouclier',
   portee: 'armes visées non écrites',
-  arme_en_symbiose: 'arme en Symbiose : la règle ne dit pas que ce bonus s’ajoute',
+  arme_en_symbiose: 'arme en Symbiose : elle inflige les dégâts de la magie de la Symbiose',
 });
 
 /** La valeur d'un bonus lu pour un niveau de classe (une formule « base + pas / N niveaux » s'y calcule). */

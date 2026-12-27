@@ -35,14 +35,14 @@ const DEPART_DES_COLONNES_RETIREES_DE_DETAIL = Object.freeze({ personnage_compet
  * (gains de niveau en deux totaux, R73 ; durabilité d'une arme, R74 ; son entraînement en texte, R71, retiré par la migration 0062 :
  * COLONNES_RETIREES), de la migration 0055 (l'armure de la fiche, R95), de la migration 0060 (le bouclier : amélioration et solidité, R96) et de la migration
  * 0061 (la magie de la Symbiose, R100), de la migration 0081 (le type de dégâts choisi d'une arme élémentaire, R167), de la migration 0066 (les NM du MJ de la fiche, R118) et de la migration 0067 (le sort préparé, son jet et sa
- * posture, R115) et de la migration 0071 (la magie d'une résistance au choix, R137), et de la migration 0084 (le Mode Hyper, le Mode Hyper 100 % et le compteur de la semaine, R172), et de la migration 0086 (un sort préparé en Mode Hyper ou au Mode Hyper 100 %, R172, Q82), et de la migration 0089 (la réussite critique figée du sort préparé, R182). L'arme choisie d'un choix d'acquis (R119, migration 0067) n'en est
+ * posture, R115) et de la migration 0071 (la magie d'une résistance au choix, R137), et de la migration 0084 (le Mode Hyper, le Mode Hyper 100 % et le compteur de la semaine, R172), et de la migration 0086 (un sort préparé en Mode Hyper ou au Mode Hyper 100 %, R172, Q82), et de la migration 0089 (la réussite critique figée du sort préparé, R182) et de la migration 0200 (« Sexe », R511). L'arme choisie d'un choix d'acquis (R119, migration 0067) n'en est
  * plus : la migration 0076 l'a retirée (R152, COLONNES_RETIREES).
  * Quand le service retombe sur sa base d'avant (reconstruction échouée, docs/serveur.md), la page à jour les envoie quand même (ficheVide met les gains à 0) :
  * une de ces colonnes que la base n'a pas est ignorée tant qu'elle ne porte rien (sa valeur de départ, ou vide : null, « "" ») ; autrement, « champ
  * inconnu » (ce qu'elle porte serait perdu). De même une table de la fiche que la base n'a pas encore (personnage_armure_partie, 0055 ;
  * personnage_entrainement et personnage_acquis_choix, 0062 ; personnage_resistance_choix, 0069, la résistance au choix du Drakos orange, R124 ;
  * personnage_maitrise_choix, 0076, les choix de maîtrise d'armes, R148 ; personnage_livre_sort, 0082, les livres de sort, R169 ; personnage_action_usage, 0085, les compteurs d'actions, R173 ; personnage_don_obtenu, 0088,
- * les dons obtenus des dons « Variable » du Mage Bleu, R181 ; personnage_specialisation_magie, 0118, la spécialisation magique choisie par magie, R236 : partiesDeLaBase) se lit vide, et une liste non vide pour elle est refusée.
+ * les dons obtenus des dons « Variable » du Mage Bleu, R181 ; personnage_don_choix, 0200, le choix d'un don, R507 ; personnage_specialisation_magie, 0118, la spécialisation magique choisie par magie, R236 : partiesDeLaBase) se lit vide, et une liste non vide pour elle est refusée.
  */
 export const DEPART_DES_COLONNES_AJOUTEES = Object.freeze({
   personnage: Object.freeze({
@@ -53,6 +53,7 @@ export const DEPART_DES_COLONNES_AJOUTEES = Object.freeze({
     nm_mj: 0,
     mode_hyper: 0, mode_hyper_100: 0, mode_hyper_semaine: null,
     biographie: null,
+    sexe: null,
   }),
   personnage_arme: Object.freeze({ durabilite: null, type_degats_choisi: null }),
   // (le sort préparé : table personnage_sort_prepare depuis la migration 0183, mais les champs du JSON restent ceux-ci : une base d'avant les a en colonnes)
@@ -766,6 +767,9 @@ const CHECKS_DE_LA_FICHE = Object.freeze({
   'materiau_id IS NULL OR arme_id IS NOT NULL': 'une arme élémentaire n’a pas de matériau (décision R167)',
   'type_degats_choisi IS NULL OR arme_elementaire_id IS NOT NULL': 'le type de dégâts d’une arme ne se choisit plus (décision R401)',
   // les matériaux du bouclier (migration 0197, R481) : le rang et la quantité de chaque ligne
+  "sexe IN ('F', 'M')": 'le sexe d’un personnage est F, M ou vide (décision R511)',
+  "zone IN ('tete', 'torse', 'bras')": 'l’endroit choisi pour un don est Tête, Torse ou Bras (décision R510)',
+  '(arme_famille_id IS NULL) <> (zone IS NULL)': 'le choix d’un don est une famille d’armes ou un endroit du corps, l’un des deux (décisions R507, R510)',
   'rang BETWEEN 1 AND 5': 'le rang d’un matériau du bouclier va de 1 à 5',
   'quantite >= 1': 'valeur hors des bornes (la quantité est d’au moins 1)',
   // un sort préparé en Mode Hyper ou au 100 % (migration 0086, contrainte nommée : SQLite donne son nom ; depuis la 0183, la ligne de personnage_sort_prepare

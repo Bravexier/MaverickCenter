@@ -300,7 +300,8 @@ test('toute la base : un don qui parle de cran de résistance donne quelque chos
   const lectures = textesDesDons(baseDImport()).map((d) => ({ id: d.id, ...lire(d.texte, d.colonne === undefined ? { remarque: d.remarque } : { colonne: d.colonne }) }));
   assert.ok(lectures.some((l) => l.effets.length) && lectures.some((l) => l.choix));
   assert.deepEqual(lectures.filter((l) => l.magies_au_choix && l.id !== 'races/anansi#don:arcane-en-innee').map((l) => [l.id, Boolean(l.magies_au_choix[0].vulnerabilites_magie_innee)]).sort(),
-    [['capacites/ocultomancien-adaptation', true], ['capacites/ocultomancien-resilience', false]], '« Adaptation », décision R505 : parmi les vulnérabilités de la magie innée');
+    [['capacites/archimage-choix', false], // « deux magies » (décision R512)
+    ['capacites/ocultomancien-adaptation', true], ['capacites/ocultomancien-resilience', false]], '« Adaptation », décision R505 : parmi les vulnérabilités de la magie innée');
   // les immunités, à l'import (décision R505) : celles des dons de classe et du Mort-Vivant, une seule cible chacune
   assert.deepEqual(lectures.filter((l) => l.effets.some((e) => e.immunite)).map((l) => `${l.id} : ${l.effets.map((e) => e.id?.split(':').at(-1) ?? e.type).join(', ')}`).sort(), [
     'capacites/anansi-anti-corps : poison', 'capacites/guerrier-brave : couardise', 'capacites/jackalope-oreille-dacier : surdite', 'capacites/kitsune-vue-claire : aveuglement',
@@ -349,4 +350,13 @@ test('import : chaque ethnie a, d’après son onglet, les crans que la fiche au
     for (const x of lues.filter((y) => y.alteration)) assert.ok(attendu.includes(`magie:${e.magie_id}:${x.valeur}`), `${e.id} : l’altération de sa magie`);
   }
   assert.equal(avecChoix, 1, 'Drakos Orange (« Au choix parmi les autres », décision R124)');
+});
+
+test('R512 : « N magies auxquelles vous allez être résistant » laisse N magies différentes au choix, et rien pour une autre phrase', () => {
+  const lire = lecteurDeResistances([]);
+  const une = { crans: 1, sauf: [], alteration: false, aleatoire: false, differentes: true };
+  assert.deepEqual(lire('Choisissez 2 magies auxquelles vous allez être résistant.').magies_au_choix, [une, une]);
+  for (const autre of ['Choisissez 2 magies auxquelles vous allez être vulnérable.', 'Choisissez 2 magies.', 'Choisissez 2 sorts auxquels vous allez être résistant.']) {
+    assert.equal(lire(autre).magies_au_choix, undefined, autre);
+  }
 });

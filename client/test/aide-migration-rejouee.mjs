@@ -34,6 +34,7 @@ const TABLES_RETIREES_PAR_LA_0139 = [
 ];
 
 const MIGRATION_0197 = '0197-bouclier-a-plusieurs-materiaux.sql';
+const MIGRATION_0200 = '0200-sexe-et-choix-des-dons.sql';
 
 /**
  * La forme d'avant la 0197 (R481) sur une base neuve : `personnage.bouclier_materiau_id` présente, `personnage_bouclier_materiau` absente. Les migrations
@@ -50,6 +51,16 @@ export function remettreLeBouclierDAvant0197(db) {
 /** Joue la migration 0197 sur une base remise à la forme d'avant puis migrée. */
 export function appliquerLa0197(db) {
   db.exec(readFileSync(join(racine, 'data', 'migrations', MIGRATION_0197), 'utf8'));
+}
+
+/** La forme d'avant la 0200 (R507, R510, R511) sur une base neuve : ni `personnage.sexe`, ni `personnage_don_choix`. `appliquerLa0200` les redonne. */
+export function remettreLesFichesDAvant0200(db) {
+  db.exec('DROP TABLE personnage_don_choix; ALTER TABLE personnage DROP COLUMN sexe');
+}
+
+/** Joue la migration 0200 sur une base remise à la forme d'avant puis migrée. */
+export function appliquerLa0200(db) {
+  db.exec(readFileSync(join(racine, 'data', 'migrations', MIGRATION_0200), 'utf8'));
 }
 
 /** Le texte d'une vue v_personnage_controle courante, ses contrôles du bouclier remis dans leur forme d'avant la 0197 (lue dans la 0190). */

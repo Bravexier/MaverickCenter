@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 501 décisions, de R1 à R505, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 512 décisions, de R1 à R516, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -507,3 +507,14 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R503 | Fiche : le malus de vitesse des armures lourdes (2026-… |
 | R504 | Mains d'une arme : libellés et mots-clés (2026-12-26).… |
 | R505 | Dons : ce que la fiche lisait mal, ou pas, dans leur t… |
+| R506 | Armures : l'échelle des résistances, « un cran » et le… |
+| R507 | Dons : avec quelles armes comptent un « +N dégâts » et… |
+| R508 | Dégâts reçus changés d'un nombre fixe : à quel moment… |
+| R509 | Dons liés à la santé ou au chakra du moment : la fiche… |
+| R510 | AP des dons qui dépendent de ce que l'on porte (2026-1… |
+| R511 | Fiche : la patte de l'Anansi, le bouclier du Cuirassé… |
+| R512 | Omnittant : les barres d'âme et de sang, et « Choix »… |
+| R513 | Martiale « Matérialiste » : le +10 « aux dégâts de X »… |
+| R514 | Glossaire : la résistance et la vulnérabilité magiques… |
+| R515 | Effets écrits des armures portées : initiative, vitess… |
+| R516 | Arbalètes : jamais « Bâtarde » (2026-12-27). L'Arbalét… |

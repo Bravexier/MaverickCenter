@@ -206,7 +206,9 @@ textarea.ed-saisie--ligne { resize: none; min-height: 0; }
 .ed-bonus__champ { flex: 1 1 11rem; min-width: 0; }
 .ed-bonus__champ--nombre { flex-grow: 0; flex-basis: auto; }
 .ed-bonus .ed-saisie { min-width: 0; text-overflow: ellipsis; scroll-margin-top: 30vh; }
+.ed-bonus__champ--progression { flex-basis: 100%; }
 .ed-bonus__phrase { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.4rem; }
+.ed-bonus .ed-bonus__phrase select { flex: 1 1 8rem; width: auto; max-width: 18rem; }
 .ed-bonus .ed-bonus__phrase .ed-nombre { width: 3.6rem; }
 .ed-bonus .ed-outil { justify-self: start; font-size: var(--fs-sm); }
 .ed-bonus__ajouter { color: var(--muted); border-color: var(--border); }
