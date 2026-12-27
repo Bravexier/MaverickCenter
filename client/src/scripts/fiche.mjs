@@ -3302,6 +3302,14 @@ function poserLaPatte(pastille, coup, dur, inutilisable) {
   pastille.toggleAttribute('data-posture', Boolean(coup.moment.length || coup.diviseur > 1));
 }
 
+/** La mention d'une arme de monstre (décision R517), au contour comme les mains : un simple tag, sans mot-clé ni définition ; rien pour une autre arme. */
+function pastilleDeMonstre(arme) {
+  return arme?.de_monstre ? el('li', {}, el('span', { class: 'choix__pastille choix__pastille--contour' }, 'Arme de monstre')) : null;
+}
+
+/** Le nom d'une arme du catalogue dans la liste des armes : une arme de monstre le dit (R517). */
+const nomDArmeDeLaListe = (arme) => (arme.de_monstre ? `${arme.nom} (arme de monstre)` : arme.nom);
+
 function construireEquipement() {
   // la liste de chaque arme (décision R167) : les armes du catalogue, et directement les armes élémentaires des magies du personnage (innée et acquise,
   // jamais le Potentiel Illimité : armesElementairesProposees), dans le groupe de leur famille, chacune sur le fond de sa magie ; une arme élémentaire
@@ -3327,7 +3335,7 @@ function construireEquipement() {
     // les groupes du catalogue, la maîtrise la plus haute d'abord (groupesDArmesParMaitrise, demande du propriétaire du 2026-10-23 : puis par ordre
     // alphabétique à maîtrise égale ; « Autres » à la fin) ; les armes élémentaires proposées à la fin du groupe de leur famille (celle de leur arme de base)
     const groupesDuCatalogue = () => groupesDArmesParMaitrise(regles, fiche, calcul.maitrises.familles).map((g) => g.famille);
-    const parFamille = new Map(groupesDArmesParMaitrise(regles, fiche, calcul.maitrises.familles).map((g) => [g.famille, el('optgroup', { label: g.nom }, g.armes.map((a) => el('option', { value: a.id, title: infobulleDArme(a) }, a.nom)))]));
+    const parFamille = new Map(groupesDArmesParMaitrise(regles, fiche, calcul.maitrises.familles).map((g) => [g.famille, el('optgroup', { label: g.nom }, g.armes.map((a) => el('option', { value: a.id, title: infobulleDArme(a) }, nomDArmeDeLaListe(a))))]));
     for (const a of armesProposees) {
       const f = trouver(regles.familles_armes, trouver(regles.armes, a.arme_id)?.famille_id);
       if (!f) continue;
@@ -3381,7 +3389,7 @@ function construireEquipement() {
     const resume = el('span', { class: 'objet__resume' });
     // la solidité du moment (décision R74 : « Un slider qui va de 0 au max de l'arme. A zéro, l'arme est cassée ») : un curseur de 0 au maximum de l'arme
     // (durabiliteDArme : arme forgée, au moins 1 ; arme élémentaire, 4 + les crans de sa ligne d'amélioration, R167), « N / M » à côté ; clic droit ou
-    // Entrée : saisir le nombre. Caché pour une arme sans solidité (arme de monstre). Le maximum ou plus s'enregistre « à son maximum » (durabiliteAEcrire)
+    // Entrée : saisir le nombre. Caché pour une arme sans solidité (celles restées dans ARME DE MONSTRES, R45 et R517). Le maximum ou plus s'enregistre « à son maximum » (durabiliteAEcrire)
     const solidite = el('input', {
       type: 'range', min: '0', step: '1', class: 'curseur', 'aria-label': `Arme ${rang} : solidité`,
       oninput: (ev) => {
@@ -3409,7 +3417,7 @@ function construireEquipement() {
       const cleDesEtiquettes = arme?.id ?? '';
       if (etiquettes.dataset.cle !== cleDesEtiquettes) {
         etiquettes.dataset.cle = cleDesEtiquettes;
-        etiquettes.replaceChildren(...[pastilleDeLArme(arme), pastilleDesMains(arme)].filter(Boolean));
+        etiquettes.replaceChildren(...[pastilleDeLArme(arme), pastilleDesMains(arme), pastilleDeMonstre(arme)].filter(Boolean));
       }
       etiquettes.hidden = !etiquettes.childElementCount;
       const lignesDEffet = element ? effetDeLArmeElementaire(element) : [];

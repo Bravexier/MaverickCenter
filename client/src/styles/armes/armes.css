@@ -268,9 +268,9 @@ body:not(.ed-mode) #armes [id^="famille-"] .tableau__defile { container: famille
   :where(#armes [id^="famille-"]) tr:not(.arme-suite) { display: grid; }
   #armes [id^="famille-"] tr { padding-left: 5px; break-inside: avoid; }
   #armes [id^="famille-"] tr > * { position: static; min-width: 0; padding: 0.4rem 0.3rem; border: 0; box-shadow: none; overflow-wrap: anywhere; }
-  #armes [id^="famille-"] :is(thead th, .arme-dgt, .arme-main) { white-space: normal; }
+  #armes [id^="famille-"] :is(thead th, .arme-dgt, .arme-main, .arme-monstre) { white-space: normal; }
   #armes [id^="famille-"] :is(.arme__type, .arme__origine) { font-size: var(--fs-md); }
-  #armes [id^="famille-"] :is(.arme-comp, .arme-dgt, .arme-main) { padding-left: 0.35rem; padding-right: 0.35rem; }
+  #armes [id^="famille-"] :is(.arme-comp, .arme-dgt, .arme-main, .arme-monstre) { padding-left: 0.35rem; padding-right: 0.35rem; }
   #armes [id^="famille-"] .arme__types { padding-right: 0; }
   #armes [id^="famille-"] .arme-suite__marge { display: none; }
   #armes [id^="famille-"] .arme__effets { padding-top: 0; padding-bottom: 0.65rem; }
@@ -307,6 +307,14 @@ body:not(.ed-mode) #armes [id^="famille-"] .tableau__defile { container: famille
 .arme__mains { display: block; font-size: var(--fs-xs); font-weight: 400; line-height: 1.45; }
 .arme__mains .arme-main { margin: 0; }
 .arme__mains:empty { display: none; }
+/* la mention « Arme de monstre » (R517), à côté du tag des mains quand il y en a un, sinon à sa place */
+.arme__monstre { display: block; font-size: var(--fs-xs); font-weight: 400; line-height: 1.45; }
+.arme__monstre .arme-monstre { margin: 0; }
+.arme__monstre:empty { display: none; }
+.arme__libelle:has(~ .arme__monstre:not(:empty)) { display: block; }
+.arme__mains:not(:empty):has(+ .arme__monstre:not(:empty)) { display: inline-block; margin-right: 0.25rem; }
+.arme__mains:not(:empty) + .arme__monstre { display: inline-block; }
+.arme__mains:not(:empty) + .arme__monstre:empty { display: none; }
 
 /* Les armes élémentaires d'une arme de base (R401 ; demande du propriétaire, 2026-12-17) : repliées sous elle quand JavaScript est là (sans lui, elles se lisent
    à la suite) ; un bouton par arme élémentaire dans la case du nom, avec l'écu de sa magie (`.icone--magie-<id>`, EcusDesMagies) ; `.est-depliee` montre

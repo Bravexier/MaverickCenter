@@ -238,7 +238,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   garde que ce qui manque : à son maximum, rien (`personnage_arme.durabilite` NULL, `durabiliteAEcrire`) ; une autre arme est neuve (`armesApresChoix`), une
   autre composition ou amélioration ramène la solidité sous le nouveau maximum (`armesApresReglage`, une arme pleine le reste ; `armesValables` à
   l'enregistrement). À 0, la pastille des dégâts est **grisée** et dit **« Cassée »**, ses dégâts (réparée) en infobulle ; ils restent comptés ailleurs (tableur,
-  attaque à deux armes). Pas de curseur pour une arme de monstre (sans solidité, R45). Le moteur recopie le calcul de `lib/arme-forge.mjs`, que son script ne
+  attaque à deux armes). Pas de curseur pour une arme restée dans ARME DE MONSTRES (sans solidité, R45) ; une arme de monstre rangée dans une famille (R517) a sa solidité. Le moteur recopie le calcul de `lib/arme-forge.mjs`, que son script ne
   peut pas importer (le script de la page Armes l'importe) : `test/fiche-durabilite.test.mjs` compare les deux sur toutes les combinaisons de la base
   (`forgerArme`, et `forgerArmeElementaire` pour chaque arme élémentaire et chaque niveau).
 - **Armure** (décision R95 : « Les emplacement d'armure restent. L'armure peut casser à certains endroits seulement. (sauf si comme pour les armures
@@ -313,6 +313,9 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   l'écrit (R401), « Bâtarde » sinon (R167). Données : `regles.armes[].competences`, `regles.armes[].mains`, `regles.competences[].libelle_arme`,
   `regles.libelles_des_mains` et `regles.liens.mains` ; rendu : `pastilleDeLArme` et
   `pastilleDesMains` (`scripts/fiche.mjs`).
+- **Arme de monstre** (décision R517, `regles.armes[].de_monstre`) : sous l'arme choisie, après les deux pastilles, le tag « Arme de monstre »
+  (`pastilleDeMonstre`), et dans la liste déroulante « Nom (arme de monstre) » (`nomDArmeDeLaListe`). Rangée dans sa famille, elle la suit sans
+  exception (maîtrise, solidité, matériau).
 - **Attaque à deux armes** (décision R46, `attaqueADeuxArmes`) : avec deux armes de mêlée, une **étoile** à côté des dégâts de chaque arme donne son malus en
   infobulle (« −10 % si ambidextre ») : −20 % main directrice (l'arme 1), −40 % main secondaire, moitié pour la main qui tient une dague, moitié pour un
   Bimane, cumulables ; Équilibré et Équilibre s'en retranchent (texte des dons), Directrice, Fausse Patte et Ravageur sont signalés. Plus de case « Ambidextrie ».
@@ -1136,7 +1139,7 @@ le service est juge, la page ne fait que le dire (le niveau lu dans `window.mave
   dégâts écrits avec elle vont dans `nonRepris`). D'un classeur d'avant (une arme du catalogue, « Élément : X » et « Amélioration de l'élément :
   niv. N » ; à la fiche auto, l'élément en AI17 / AV17 ; « Type de dégâts : … ») : ni l'élément, ni son amélioration, ni le type de dégâts ne sont
   repris (`nonRepris`, R401) ; l'arme garde sa composition et son amélioration ; une arme cassée, « 0 / M », garde ses dégâts en AG10 (ils départagent
-  deux armes du même nom à l'import) ; une arme de monstre (sans solidité, R45) laisse le « / » du modèle. La case **« Entraînement »** (L42) porte les
+  deux armes du même nom à l'import) ; une arme restée dans ARME DE MONSTRES (sans solidité, R45) laisse le « / » du modèle. La case **« Entraînement »** (L42) porte les
   compétences de l'entraînement (R104), « Nom points » jointes par « | » (« Magie 2 | Concentration 10 », la forme de la fiche auto ; une case relue, sa
   suite dans la note si elle est trop longue) ; chaque ligne de texte libre est une ligne « Entraînement : … » de la note, et chaque choix d'acquis d'un don
   une ligne « Acquis au choix : <don> : <compétence> » (« … : Arc 6, Calme 4 » pour une répartition ; les deux choix du Templier, R121, deux lignes dans
@@ -1274,7 +1277,7 @@ le service est juge, la page ne fait que le dire (le niveau lu dans `window.mave
   sans place sur le site (sac de l'inventaire en AA38), un AP ou un AM de la grille de l'armure autre que celui que calcule le site (R108 ; sans armure
   reconnue aussi), de même pour l'AP et l'AM du bouclier (AN26, AS26 : 0 cassé, R108 ; sans bouclier complet aussi), une composition de bouclier
   qui ne se lit pas entière (ci-dessous), une solidité de bouclier sans bouclier complet ou illisible, une solidité d'arme illisible,
-  sans arme reconnue ou pour une arme sans solidité (arme de monstre), une ligne de « Bonus/ Malus » (AQ21) qui ne nomme pas d'armure, une pièce d'armure au-delà de la première (R95), la solidité d'une partie
+  sans arme reconnue ou pour une arme sans solidité (ARME DE MONSTRES), une ligne de « Bonus/ Malus » (AQ21) qui ne nomme pas d'armure, une pièce d'armure au-delà de la première (R95), la solidité d'une partie
   de l'armure illisible ou sans armure reconnue, une
   ligne de note en double (la première compte), une image hors de A1 ou une seconde image. Les **matériaux du bouclier** (R481) se relisent de AF26 (« Fer », « 2 Fer, 1 Mythril, 2 Bois »,
   « Fer ×2, Mythril ×1 ») : un seul nom sans quantité donne toute la classe de la forme ; une somme différente de la classe est gardée telle quelle (le

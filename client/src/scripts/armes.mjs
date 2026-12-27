@@ -175,6 +175,8 @@ if (racine) {
     return {
       nom: ligne.querySelector('.arme__choisir')?.textContent.trim() ?? '',
       mains: ligne.querySelector('.arme__mains')?.textContent.trim() ?? '',
+      // la mention « Arme de monstre » de sa ligne (R517), vide pour une autre arme
+      monstre: ligne.querySelector('.arme__monstre')?.textContent.trim() ?? '',
       competence: ligne.querySelector('.arme__competence')?.innerHTML ?? '',
       type: ligne.querySelector('.arme__type')?.textContent.trim() ?? '',
       note: famille?.dataset.note ?? '',
@@ -350,17 +352,21 @@ if (racine) {
     ].join('');
     // coût : l'arme, l'amélioration (niveaux 1 à N), et les matériaux (un pour forger l'arme, ceux des niveaux), achetés ou fournis
     const c = f.cout;
+    // une arme sans prix écrit (arme de monstre, R517) : aucun montant n'est inventé, ni « 0 » ni un total « ou … » ; seuls les niveaux d'amélioration se comptent
+    const sansPrix = c.arme === null;
+    const roFourni = sansPrix && !c.amelioration ? null : ro(c.ro_materiaux_fournis);
+    const ou = sansPrix || c.ro_total === null ? '' : ` <span class="arme-fiche__ou">ou</span> ${ro(c.ro_total)}`;
     const detailMat = m ? `${c.materiaux} × ${e(m.nom)}${c.materiaux > 1 ? ` (1 pour forger l’arme, ${c.materiaux - 1} pour l’amélioration)` : ''}` : '';
     const totalCout = m
-      ? `${ro(c.ro_materiaux_fournis)} + ${c.materiaux} × ${e(m.nom)}${c.ro_total === null ? '' : ` <span class="arme-fiche__ou">ou</span> ${ro(c.ro_total)}`}`
-      : ro(c.ro_materiaux_fournis);
+      ? `${roFourni ? `${roFourni} + ` : ''}${c.materiaux} × ${e(m.nom)}${ou}`
+      : roFourni ?? '—';
     const cout = [
       ligne(`${e(a.nom)}${a.unite ? ' (à l’unité)' : ''}`, c.arme === null ? '—' : ro(c.arme)),
       ...(niveau ? [ligne(`${titreNiveau} (niveaux +1 à +${niveau})`, ro(c.amelioration))] : []),
       ...(m ? [ligne(`Matériaux : ${detailMat}`, c.prix_materiau === null ? '—' : `${c.materiaux} × ${ro(c.prix_materiau)}`)] : []),
       ligne('Total', totalCout, 'eq-bulle__total'),
     ].join('');
-    const detailCout = m ? `+ ${c.materiaux} × ${e(m.nom)}${c.ro_total === null ? '' : ` <span class="arme-fiche__ou">ou</span> ${ro(c.ro_total)}`}` : '';
+    const detailCout = m && roFourni ? `+ ${c.materiaux} × ${e(m.nom)}${ou}` : '';
     if (bulles) {
       bulles.innerHTML = [
         bulle('arme-bulle-degats', 'Dégâts', degats, a.regle ? `${e(a.regle)}.` : ''),
@@ -378,12 +384,12 @@ if (racine) {
         <h2 id="arme-fiche-titre">${e(a.nom)}</h2>
         <button type="button" class="armes-cote__fermer" data-armes-fermer>Fermer</button>
       </header>
-      <p class="arme-fiche__identite">${sousTitre ? `<span class="arme-fiche__sous-titre">${sousTitre}</span>` : ''}${a.competence}${a.depart ? '<span class="arme-fiche__depart" title="Arme de départ">Arme de départ</span>' : ''}</p>
+      <p class="arme-fiche__identite">${sousTitre ? `<span class="arme-fiche__sous-titre">${sousTitre}</span>` : ''}${a.competence}${a.monstre ? `<span class="arme-monstre">${e(a.monstre)}</span>` : ''}${a.depart ? '<span class="arme-fiche__depart" title="Arme de départ">Arme de départ</span>' : ''}</p>
       <p class="arme-fiche__forge">Forgée en ${mat || '—'} <span aria-hidden="true">·</span> <span class="arme-fiche__niveau">${titreNiveau}</span></p>
       <div class="arme-fiche__tuiles">
         ${tuile('arme-bulle-degats', 'Dégâts', e(f.degats))}
         ${tuile('arme-bulle-durabilite', 'Solidité', String(f.durabilite.total))}
-        ${tuile('arme-bulle-cout', 'Coût', ro(c.ro_materiaux_fournis), detailCout)}
+        ${tuile('arme-bulle-cout', 'Coût', roFourni ?? '—', detailCout)}
       </div>
       <div class="arme-fiche__infos">
         <p class="arme-fiche__effets"><span class="arme-fiche__types">${a.types}${a.portee ? `<span class="arme-fiche__portee">portée ${e(a.portee)}</span>` : ''}</span>${a.sansEffets ? '' : a.effets}${effetsDuMateriau}</p>

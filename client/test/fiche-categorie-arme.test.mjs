@@ -110,3 +110,18 @@ test('sans arme, d’une compétence inconnue ou sans mains écrites : aucune pa
   const mains = duScript('pastilleDesMains', regles);
   for (const arme of [null, undefined, {}, { mains: null }, { mains: 'inconnue' }]) assert.equal(mains(arme), null);
 });
+
+test('R517 : une arme de monstre porte le tag « Arme de monstre » sous l’arme et le dit dans la liste ; les autres, rien', () => {
+  const tag = duScript('pastilleDeMonstre', regles);
+  const nom = vm.runInNewContext(`${script.match(/\nconst nomDArmeDeLaListe = .*;\n/)[0]}\nnomDArmeDeLaListe;`);
+  const deMonstre = new Set(db.prepare('SELECT id FROM arme WHERE de_monstre = 1').all().map((a) => a.id));
+  for (const a of regles.armes) {
+    const attendue = deMonstre.has(a.id);
+    assert.equal(tag(armeDeLaLigne(regles, { arme_id: a.id }))?.textContent ?? null, attendue ? 'Arme de monstre' : null, a.id);
+    assert.equal(nom(a), attendue ? `${a.nom} (arme de monstre)` : a.nom, a.id);
+  }
+  // le cas avec mention, même si la base courante n'en porte aucune
+  assert.equal(tag({ de_monstre: true }).textContent, 'Arme de monstre');
+  assert.equal(nom({ nom: 'Arme d’essai', de_monstre: true }), 'Arme d’essai (arme de monstre)');
+  for (const arme of [null, undefined, {}, { de_monstre: false }]) assert.equal(tag(arme), null);
+});

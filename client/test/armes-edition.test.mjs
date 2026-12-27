@@ -156,6 +156,9 @@ test('une arme créée (« + Ajouter une arme ») : à la fin du tableau de sa f
   p.panneau.querySelector('.arme__durabilite').dataset.label = 'Solidité rendue';
   cliquer(bouton);
   assert.equal(ed.dernierFormulaire?.titre, 'Nouvelle arme');
+  // R517 : le champ « Arme de monstre », « Non » au départ
+  const champ = ed.dernierFormulaire.champs.find((c) => c.nom === 'de_monstre');
+  assert.deepEqual([champ?.libelle, champ?.valeur, champ?.choix.map((c) => c.libelle)], ['Arme de monstre', '0', ['Non', 'Oui']]);
   await ed.dernierFormulaire.valider({});
   const lignes = p.panneau.querySelectorAll('tbody tr.arme');
   assert.equal(lignes.at(-1).dataset.arme, nouvelle.id, 'à la fin du tableau de sa famille');
@@ -338,4 +341,15 @@ test('R401 : les armes élémentaires en lecture — ni bouton Supprimer ni cham
     [presente, deuxElementaires[0], nouvelle, deuxElementaires[1], creee].flatMap(({ id }) => [id, `effets de ${id}`]), 'à la fin du tableau de sa famille');
   assert.deepEqual(p.comptes(), ['3 armes', '3 armes'], 'les armes du catalogue seules : une arme élémentaire se lit sous son arme de base (R401)');
   p.extension.fin(ed);
+});
+
+test('R517 : la ligne d’une arme de monstre porte sa mention (et « Oui » en mode modification), sans « null » pour un coût ou un effet absent', () => {
+  const [arme] = chargerArmes(db).familles.flatMap((f) => f.armes);
+  const sienne = htmlDeLigneDArme({ ...arme, de_monstre: 1, cout_brut: null, effet: null, description: null, provenance: null }, contexte);
+  assert.match(sienne, /<span class="arme-monstre">Arme de monstre<\/span>/);
+  assert.match(sienne, /arme__monstre-choix[^>]*>Oui</);
+  assert.doesNotMatch(sienne, /null|NaN|undefined/);
+  const autre = htmlDeLigneDArme({ ...arme, de_monstre: 0 }, contexte);
+  assert.ok(!autre.includes('class="arme-monstre"'));
+  assert.match(autre, /arme__monstre-choix[^>]*>Non</);
 });
