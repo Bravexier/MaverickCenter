@@ -38,7 +38,7 @@ const classeDeLaPage = () => racine()?.dataset.edClasse ?? null;
 const slugDe = (id) => id.slice(id.indexOf('/') + 1);
 
 let etat = null; // état vivant de la classe (serveur/edition.mjs#donneesDeClasse)
-let chargement = null;
+let entree = 0; // le numéro de l'entrée en mode modification : une lecture demandée par une entrée quittée ne branche rien
 let ancresConstruites = null; // ancres des dons de la page construite : leurs fiches existent (un don créé depuis renvoie à son ancre)
 const file = []; // créations en attente : { entite, valeurs, libelle }
 const magiesDesDons = new Map(); // élément [data-ed] du type d'un don → { id, controle, etaitVariable, actuelle, champ, choix } (mode modification)
@@ -53,15 +53,7 @@ const donsSupprimes = new Set();
 const specialitesSupprimees = new Set();
 
 async function charger(ed) {
-  // un échec n'est pas gardé : la prochaine entrée en mode modification relance la lecture
-  chargement = ed.appel('POST', 'edition/classe/', { classe: classeDeLaPage() }).then(
-    (r) => (etat = r),
-    (e) => {
-      chargement = null;
-      throw e;
-    },
-  );
-  return chargement;
+  etat = await ed.appel('POST', 'edition/classe/', { classe: classeDeLaPage() });
 }
 
 const assemblee = () => assemblerClasse({ specialites: etat.specialites, dons: etat.dons, exclusions: etat.exclusions, typesDon: etat.typesDon });
@@ -520,7 +512,6 @@ export const classes = {
     } catch (e) {
       // les autres extensions s'appliquent quand même ; les boutons des spécialités et des dons attendront un nouvel essai (passage en mode modification)
       etat = null;
-      chargement = null;
       ed.annoncer(`État de la classe illisible : ${e.message}`, 'erreur');
       return;
     }
@@ -530,23 +521,22 @@ export const classes = {
   debut(ed) {
     // le choix de la « Magie liée » d'un don « Variable » montre sa magie actuelle, lue dans l'état de la classe (variables) : il ne se pose qu'une fois
     // l'état chargé, sinon la première entrée en mode modification montrerait « — inchangée — » ; l'état illisible, il se pose quand même
+    // l'état est relu à chaque entrée : les bonus et les dons ont pu changer ailleurs
+    const celleCi = ++entree;
+    const encore = () => ed.enEdition && celleCi === entree;
     const toutBrancher = () => {
       brancherLesMagies(ed);
       poserLesBonus(ed);
       outils(ed);
     };
-    if (etat) {
-      toutBrancher();
-      return;
-    }
     // deux issues séparées : une erreur levée en branchant (issue réussie) ne repasse pas par l'issue d'échec, qui brancherait les magies une 2e fois
-    (chargement ?? charger(ed))
+    charger(ed)
       .then(
         () => {
-          if (ed.enEdition) toutBrancher();
+          if (encore()) toutBrancher();
         },
         (e) => {
-          if (ed.enEdition) brancherLesMagies(ed);
+          if (encore()) brancherLesMagies(ed);
           ed.annoncer(`Classe : ${e.message}`, 'erreur');
         },
       )
@@ -574,14 +564,15 @@ export const classes = {
   },
 
   async apresEnregistrement(ed) {
-    etat = null; // un retour immédiat en modification attend l'état neuf : ses bonus y sont
     await charger(ed);
-    if (structureChangee()) redessiner(ed);
+    // déjà revenu en modification : redessiner effacerait les champs posés, la sortie s'en chargera
+    if (!ed.enEdition && structureChangee()) redessiner(ed);
   },
 
+  refus: (_ed, e) => bonusDesDons.refusDuService(e),
   conflit: (_ed, e) => bonusDesDons.conflit(e),
 
-  fin() {
+  fin(ed) {
     bonusDesDons.retirer();
     for (const el of document.querySelectorAll('.ed-outils-classe, .ed-file-classe')) el.remove();
     for (const el of document.querySelectorAll('.classe .ed-supprime')) el.classList.remove('ed-supprime');
@@ -590,5 +581,6 @@ export const classes = {
     magiesDesDons.clear();
     donsSupprimes.clear();
     specialitesSupprimees.clear();
+    if (etat && structureChangee()) redessiner(ed); // la disposition relue pendant la modification attendait la lecture
   },
 };

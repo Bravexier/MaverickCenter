@@ -61,6 +61,7 @@ import { corpsEntierDesArmes } from './edition-armes.mjs';
 import { corpsEntierDesArmures, corpsEntierDesPiecesElementaires } from './edition-armures.mjs';
 import { corpsEntierDeLaPageDesComposants } from './edition-composants.mjs';
 import { contexteDuCorpsDesPotions, potionsParPage } from './edition-consommables.mjs';
+import { COLONNES_DU_DON, ligneQuiTientLaPlace, motifDeGarderUnBonus, ordreDesBonus } from './edition-don-bonus.mjs';
 import { lireLigne, monterLePlafond, nouveauLot, plusHautNumero, structure } from './edition-journal.mjs';
 
 /** Le format de l'essai enregistré (`lot_de_changements.essai`). */
@@ -307,6 +308,9 @@ export function traduire(o, contexte = {}) {
     }
     const ancre = TABLES_ANCRABLES.includes(o.table) && Object.hasOwn(o.apres, 'mot_cle_id');
     const colonnes = Object.keys(o.apres).filter((c) => !(ancre && c === 'mot_cle_id'));
+    if (o.table === 'don_bonus' && colonnes.some((c) => COLONNES_DU_DON.includes(c))) {
+      return { refus: 'un bonus ne change pas de don : retirez-le, puis ajoutez-le à l’autre don' };
+    }
     const connues = TABLES[o.table]?.colonnes ?? {};
     // une colonne dérivée (le corps d'une page typée : le service la refait depuis les tables et refuse qu'on l'écrive) passe par le journal, comme celles qu'il ne connaît pas
     const duService = colonnes.filter((c) => Object.hasOwn(connues, c) && !colonneDerivee(o.table, o.cle, c));
@@ -953,6 +957,8 @@ function lignesDuLot(db, lotId) {
  * avant ses enfants), puis les colonnes qu'il a changées (dans l'ordre du lot : le service recalcule ce qui en dépend, une clé, une page ; la remise d'une
  * colonne dérivée qu'il recalculait déjà la trouve remise : `deja`), enfin les lignes qu'il a créées (supprimées, la dernière créée d'abord : un enfant avant
  * son parent).
+ * Les bonus des dons (don_bonus, qu'aucune table ne cite) se défont à part, après les lignes réinsérées et avant le reste : un don ne donne qu'une fois un même
+ * bonus, sa place doit être libre avant d'être reprise (edition-don-bonus.mjs#ordreDesBonus, en partant de la dernière écriture au journal).
  */
 function planDeLAnnulation(db, lotId, lignes = null) {
   const journal = lignesDuLot(db, lotId);
@@ -962,12 +968,16 @@ function planDeLAnnulation(db, lotId, lignes = null) {
     throw new ErreurEdition(404, `Ligne introuvable dans ce lot : ${lignes.filter((n) => !nets.some((x) => x.rang === n)).join(', ')}`);
   }
   // le rang de son retrait, pas de sa première écriture : un mot-clé dont l'adresse s'est vidée avant qu'il parte revient avant ses catégories
-  const retraits = new Map(journal.filter((l) => l.operation === 'supprimer').map((l) => [JSON.stringify([l.table, l.cle]), l.rang]));
-  const rangDuRetrait = (n) => retraits.get(JSON.stringify([n.table, n.cle]));
+  const laLigne = (n) => JSON.stringify([n.table, n.cle]);
+  const retraits = new Map(journal.filter((l) => l.operation === 'supprimer').map((l) => [laLigne(l), l.rang]));
+  const rangDuRetrait = (n) => retraits.get(laLigne(n));
+  const dernieres = new Map(journal.map((l) => [laLigne(l), l.rang]));
+  const autres = choisis.filter((n) => n.table !== 'don_bonus');
   return [
-    ...choisis.filter((n) => n.genre === 'supprimer').sort((a, b) => rangDuRetrait(b) - rangDuRetrait(a)),
-    ...choisis.filter((n) => n.genre === 'modifier'),
-    ...choisis.filter((n) => n.genre === 'inserer').reverse(),
+    ...autres.filter((n) => n.genre === 'supprimer').sort((a, b) => rangDuRetrait(b) - rangDuRetrait(a)),
+    ...ordreDesBonus(db, choisis.filter((n) => n.table === 'don_bonus').sort((a, b) => dernieres.get(laLigne(b)) - dernieres.get(laLigne(a)))),
+    ...autres.filter((n) => n.genre === 'modifier'),
+    ...autres.filter((n) => n.genre === 'inserer').reverse(),
   ];
 }
 
@@ -1228,6 +1238,8 @@ function annulerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new S
         return noter('gardee');
       }
       if (estUnRenvoiDeCle(nets, net)) return noter('gardee', { raison: 'cle_gardee', message: MOTIF_DU_RENVOI }); // encore là : sa clé n'est pas revenue
+      const bonusGarde = net.table === 'don_bonus' ? motifDeGarderUnBonus(db, vu, jugement, depose.lot_id) : null;
+      if (bonusGarde) return noter('gardee', { raison: 'bonus_change', message: bonusGarde });
       const { ops, refus, rien } = operationsDeLAnnulation(db, vu, jugement, nets);
       if (refus) return refuser(refus);
       // le type et les synonymes d'avant la migration 0137 que la base d'aujourd'hui ne reçoit plus : rien à remettre, jamais un refus (R291)
@@ -1254,11 +1266,12 @@ function annulerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new S
       hote.differerLesCles();
       mentions = lecteurDesMentions(db);
       hote.lireLesMentionsPar(mentions);
-      plan.filter((n) => n.genre === 'supprimer').forEach((net) => remettre(net));
+      const dabord = (n) => n.genre === 'supprimer' || n.table === 'don_bonus'; // les lignes retirées, et les bonus dans leur ordre
+      plan.filter(dabord).forEach((net) => remettre(net));
       const lecture = lectureDesBalises(motsClesDeLaBase(db, { elements: false }), clesDAvantLeLot(nets)); // après les réinsertions : leurs mots-clés sont de nouveau cités
       // une ligne d'un groupe gardé ne se coupe pas en deux : elle est notée une fois, entière
       // le renvoi d'une clé quittée se juge après le recalcul, qui le retire si la clé revient
-      const parties = plan.filter((n) => n.genre !== 'supprimer').map((net) => (gardes.has(net.rang) || neResteRienARemettre(net) ? { net, dabord: net, ensuite: null }
+      const parties = plan.filter((n) => !dabord(n)).map((net) => (gardes.has(net.rang) || neResteRienARemettre(net) ? { net, dabord: net, ensuite: null }
         : estUnRenvoiDeCle(nets, net) ? { net, dabord: null, ensuite: net } : { net, ...partiesDeLaRemise(net, lecture) }));
       for (const { net, dabord } of parties) if (dabord) remettre(dabord, { complet: net });
       hote.executer({ op: 'recalculer_les_cles' });
@@ -1269,8 +1282,9 @@ function annulerLeLot(db, depose, { essai, ouverts = new Set(), baseline = new S
     sorties.verrous = [...verrous].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
     if (!essai) {
       if (!hote.ecrites()) {
+        const bonusGarde = sorties.operations.find((o) => o.raison === 'bonus_change')?.message;
         throw new ErreurEdition(409, depose.lignes
-          ? 'Rien à remettre pour cette ligne : ses valeurs ont changé depuis (le site prime), ou sont déjà revenues à ce qu’elles étaient. Le lot reste appliqué.'
+          ? (bonusGarde ? `${bonusGarde} Le lot reste appliqué.` : 'Rien à remettre pour cette ligne : ses valeurs ont changé depuis (le site prime), ou sont déjà revenues à ce qu’elles étaient. Le lot reste appliqué.')
           : 'Rien à remettre : chaque valeur du lot a changé depuis (le site prime), ou est déjà revenue à ce qu’elle était. Le lot reste appliqué.', { operations: sorties.operations.map(resumerLOperation) });
       }
       const nouveaux = problemesNes(db, baseline);
@@ -1813,7 +1827,7 @@ function etiquettesDesLignes(db, nets) {
  * @param {Set<number>} annulees les lignes déjà annulées (elles ne tiennent plus rien)
  * @param {Map<number, string>} etiquettes
  */
-export function dependancesDesLignes(db, nets, annulees = new Set(), etiquettes = new Map()) {
+export function dependancesDesLignes(db, nets, annulees = new Set(), etiquettes = new Map(), lotId = null) {
   const etrangeres = memoriser((table) => etrangeresDe(db, table));
   const actuelle = memoriser((rang) => {
     const net = nets.find((n) => n.rang === rang);
@@ -1866,6 +1880,12 @@ export function dependancesDesLignes(db, nets, annulees = new Set(), etiquettes 
       }
     }
   }
+  // un bonus ne reprend sa place qu'une fois partie la ligne du lot qui l'occupe
+  const bonus = actives.filter((n) => n.table === 'don_bonus').map((net) => ({ net, jugement: juge.juger(net, actuelle(net.rang)) }));
+  for (const { net, jugement } of bonus) {
+    const tient = ligneQuiTientLaPlace(db, net, jugement, bonus, lotId);
+    if (tient) dependances.get(net.rang).push({ rangs: [tient.rang], raison: `la ligne ${tient.rang} du lot (${nom(tient)}) occupe sa place : annulez celle-là d’abord` });
+  }
   const derivee = (n) => n.genre === 'modifier' && Object.keys(n.fin).every((c) => { try { return colonneDerivee(n.table, n.cle, c); } catch { return false; } });
   const tenantes = actives.filter((n) => !derivee(n));
   for (const a of actives.filter(derivee)) {
@@ -1901,7 +1921,7 @@ const lignesDejaAnnulees = (ligne) => new Set(Object.keys(jsonOuNull(ligne.bilan
 /** Les dépendances des lignes du lot `depose` (R291), sur la base `db` (la copie de l'aperçu ou la base vivante). */
 function dependancesDuLot(db, depose) {
   const nets = netsDuLot(db, depose.lot_id);
-  return dependancesDesLignes(db, nets, lignesDejaAnnulees(ligneOuErreur(db, depose.id)), etiquettesDesLignes(db, nets));
+  return dependancesDesLignes(db, nets, lignesDejaAnnulees(ligneOuErreur(db, depose.id)), etiquettesDesLignes(db, nets), depose.lot_id);
 }
 
 /**
@@ -1998,7 +2018,7 @@ export function lignesDuLotApplique(db, ligne, { production = null } = {}) {
   const annulees = bilan.lignes_annulees ?? {};
   const duLotEntier = new Map((bilan.annulation?.operations ?? []).map((o) => [o.rang_du_lot, o]));
   const etiquettes = etiquettesDesLignes(db, nets);
-  const dependances = ligne.etat === 'applique' ? dependancesDesLignes(db, nets, new Set(Object.keys(annulees).map(Number)), etiquettes) : new Map();
+  const dependances = ligne.etat === 'applique' ? dependancesDesLignes(db, nets, new Set(Object.keys(annulees).map(Number)), etiquettes, ligne.lot_id) : new Map();
   const juge = jugeDesLignes(db, nets);
   const groupes = lignesEmportees(nets, ligne, db);
   const gardes = ligne.etat === 'applique' ? groupesGardes(db, nets, ligne, new Set(Object.keys(annulees).map(Number))) : new Map();
@@ -2044,16 +2064,21 @@ export function lignesDuLotApplique(db, ligne, { production = null } = {}) {
       const cleSeule = ligne.etat === 'applique' && !motifDuGroupe && juge.seuleLaCle(cible, actuelleJugee);
       // emportée avec la ligne qui l'a causée (`lignesEmportees`), une clé recalculée s'annule avec son groupe
       const cleRecalculee = ligne.etat === 'applique' && !motifDuGroupe && !groupes.has(net.rang) && jugement.remises.length > 0 && estUneCleRecalculee(net);
-      const etat = motifDuGroupe || jugement.gardees.length ? 'modifiee_depuis' : jugement.remises.length || cleSeule ? 'en_place' : 'comme_avant';
+      const tenue = motifDuGroupe || cleSeule || cleRecalculee ? [] : tenueDe(net.rang);
+      // un bonus se juge en entier, comme au clic ; celui qui attend seulement sa place le dit par sa dépendance
+      const bonusGarde = ligne.etat === 'applique' && net.table === 'don_bonus' && !tenue.length && (net.genre !== 'modifier' || actuelle) && jugement.etat !== 'deja'
+        ? motifDeGarderUnBonus(db, net, jugement, ligne.lot_id) : null;
+      const etat = motifDuGroupe || bonusGarde || jugement.gardees.length ? 'modifiee_depuis' : jugement.remises.length || cleSeule ? 'en_place' : 'comme_avant';
       const sansRemise = !jugement.remises.length || resteSeulementLaCle(cible, jugement); // une clé ne se remet pas : il ne reste rien à remettre sur cette ligne
       const renvoiGarde = ligne.etat === 'applique' && !motifDuGroupe && Boolean(actuelle) && estUnRenvoiDeCle(nets, net);
-      const tenue = motifDuGroupe || cleSeule || cleRecalculee || renvoiGarde ? [] : tenueDe(net.rang);
+      if (renvoiGarde) tenue.length = 0;
       let motif = null;
       if (retiree) motif = motifDesColonnesRetirees(db, net); // rien à remettre : son élément ne reçoit pas ces champs
       else if (motifDuGroupe) motif = motifDuGroupe;
       else if (cleSeule) motif = MOTIF_DE_LA_CLE_SEULE;
       else if (cleRecalculee) motif = MOTIF_DE_LA_CLE_RECALCULEE;
       else if (renvoiGarde) motif = MOTIF_DU_RENVOI;
+      else if (bonusGarde) motif = bonusGarde;
       else if (sansRemise) motif = motifSansRemise(etat);
       else if (ligne.etat !== 'applique') motif = ligne.etat === 'annule' ? 'Le lot est annulé.' : 'Ce lot n’est pas appliqué.';
       else if (tenue.length) motif = `Cette ligne ne s’annule pas seule : ${tenue.map((d) => d.raison).join(' ; ')}.`;

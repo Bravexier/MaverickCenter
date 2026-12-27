@@ -76,9 +76,9 @@ test('R502 — un bonus s’ajoute à un don de classe, à une entrée du tablea
   assert.deepEqual(journal(r).map((l) => [l.operation, JSON.parse(l.cle), l.avant]), [a, b, c].map((id) => ['inserer', { id }, null]));
   // le résumé nomme le don et le bonus, jamais un numéro
   const resume = resumeDuLot(r);
-  assert.ok(resume.includes('Bonus ajouté à Fidélité d’essai : Armure magique (AM) de base +5'), resume);
-  assert.ok(resume.includes(`Bonus ajouté à ${ENTREE.nom} : Initiative +1, puis +1 tous les 5 niveaux, sans armure portée`), resume);
-  assert.ok(resume.includes(`Bonus ajouté à ${DON_DE_RACE.nom} : Portée des armes (`), resume);
+  assert.ok(resume.includes('Bonus ajouté à « Fidélité d’essai » : Armure magique (AM) de base +5'), resume);
+  assert.ok(resume.includes(`Bonus ajouté à « ${ENTREE.nom} » : Initiative +1, puis +1 tous les 5 niveaux, sans armure portée`), resume);
+  assert.ok(resume.includes(`Bonus ajouté à « ${DON_DE_RACE.nom} » : Portée des armes (`), resume);
   assert.ok(!resume.includes(FIDELITE) && !resume.includes(DON_DE_RACE.id), resume);
 });
 
@@ -132,7 +132,7 @@ test('R502 — un bonus naît avec son don : « @i » désigne le don créé plu
     { capacite_id: r.crees[0].id, cible: 'sante', valeur: 0, pas: 2, niveaux: 5 },
     { capacite_id: r.crees[0].id, cible: 'chakra', valeur: -1, pas: null, niveaux: null },
   ]);
-  assert.match(resumeDuLot(r), /Bonus ajouté à Don né avec son bonus : Santé \+2 tous les 5 niveaux/);
+  assert.match(resumeDuLot(r), /Bonus ajouté à « Don né avec son bonus » : Santé \+2 tous les 5 niveaux/);
   refuse(creer({ capacite_id: '@0', cible: 'sante', valeur: 1 }), 400, /« @0 » ne désigne pas un don créé plus haut dans ce lot/);
 });
 
@@ -195,7 +195,7 @@ test('R502 — un même don ne donne qu’une fois un même bonus (409) ; une au
     creer({ capacite_id: POSTURES, ...armes({}) }),
   ]);
   // le refus nomme le don et le bonus déjà donné
-  refuse(creer({ capacite_id: FIDELITE, ...armes({ valeur: 3 }) }), 409, /Fidélité d’essai donne déjà ce bonus : Dégâts des armes \+1\b/);
+  refuse(creer({ capacite_id: FIDELITE, ...armes({ valeur: 3 }) }), 409, /« Fidélité d’essai » donne déjà ce bonus : Dégâts des armes \+1\b/);
   refuse(creer({ capacite_id: FIDELITE, ...armes({ valeur: 3, arme_famille_id: FAMILLE.valeur }) }), 409, /donne déjà ce bonus : Dégâts des armes \(/);
   refuse(creer({ capacite_id: FIDELITE, ...armes({ valeur: 3, condition: 'sans_armure' }) }), 409, /donne déjà ce bonus : Dégâts des armes \+1, sans armure portée/);
   // à la modification aussi, sans se compter soi-même
@@ -211,7 +211,7 @@ test('R502 — un bonus modifié : valeur, augmentation ajoutée puis vidée, fa
   const r = ops([modifier(id, { valeur: '3' }, { valeur: 2 })]);
   assert.equal(bonusDe(id).valeur, 3);
   assert.deepEqual(journal(r).map((l) => [l.operation, JSON.parse(l.avant), JSON.parse(l.apres)]), [['modifier', { valeur: 2 }, { valeur: 3 }]], 'seul ce qui change est noté');
-  assert.match(resumeDuLot(r), /^Bonus de Fidélité d’essai modifié : Portée des armes \(.+\) \+3, au lieu de Portée des armes \(.+\) \+2$/);
+  assert.match(resumeDuLot(r), /^Bonus de « Fidélité d’essai » modifié : Portée des armes \(.+\) \+3, au lieu de Portée des armes \(.+\) \+2$/);
 
   ops([modifier(id, { pas: 1, niveaux: 5 })]);
   assert.deepEqual([bonusDe(id).pas, bonusDe(id).niveaux], [1, 5]);
@@ -259,16 +259,24 @@ test('R502 — un bonus modifié entre-temps par quelqu’un d’autre : 409 ave
   assert.equal(bonusDe(id).valeur, 6);
 });
 
-test('R502 — un bonus retiré est noté en entier et dit en clair ; son numéro n’est jamais redonné ; retiré deux fois, il est introuvable', () => {
+test('R502 — un bonus retiré est noté en entier et dit en clair ; son numéro n’est jamais redonné ; retiré deux fois, ce n’est pas une erreur ; le modifier se refuse en clair', () => {
   vider();
   const id = ajouter({ capacite_id: FIDELITE, cible: 'vitesse_sol', valeur: -2 });
   const avant = bonusDe(id);
   const r = ops([supprimer(id)]);
   assert.deepEqual(journal(r).map((l) => [l.operation, JSON.parse(l.avant), l.apres]), [['supprimer', avant, null]]);
-  assert.equal(resumeDuLot(r), 'Bonus retiré de Fidélité d’essai : Vitesse au sol −2');
+  assert.equal(resumeDuLot(r), 'Bonus retiré de « Fidélité d’essai » : Vitesse au sol −2');
   assert.ok(ajouter({ capacite_id: FIDELITE, cible: 'vitesse_sol', valeur: -2 }) > id);
-  refuse(supprimer(id), 404, /Bonus introuvable/);
-  refuse(modifier(id, { valeur: 1 }), 404, /introuvable/);
+  // déjà retiré (autre onglet, autre personne) : rien à faire, et le reste du même envoi part
+  const encore = ops([supprimer(id)]);
+  assert.deepEqual([encore.lot, encore.modifications], [null, 0]);
+  const avecAutre = ops([supprimer(id), creer({ capacite_id: FIDELITE, cible: 'chakra', valeur: 1 })]);
+  assert.match(resumeDuLot(avecAutre), /^Bonus ajouté à « Fidélité d’essai » : Chakra \+1$/);
+  // le retrait d'un bonus qu'un ajout du même envoi reprend : refusé comme une modification, rien n'est recréé en silence
+  assert.throws(() => ops([{ ...supprimer(id), present: true }, creer({ capacite_id: FIDELITE, cible: 'sante', valeur: 1 })]),
+    (e) => e.statut === 404 && /a déjà été retiré/.test(e.message) && e.details.table === 'don_bonus' && e.details.cle.id === id);
+  refuse(modifier(id, { valeur: 1 }), 404, /a déjà été retiré/);
+  assert.throws(() => ops([modifier(id, { valeur: 1 })]), (e) => !e.message.includes('{') && e.details.table === 'don_bonus' && e.details.cle.id === id);
 });
 
 test('R502 — la page d’une classe et celle d’une race lisent les bonus par don, dans l’ordre de leur numéro', () => {

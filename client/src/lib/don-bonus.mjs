@@ -14,7 +14,7 @@ export const CIBLES_DES_BONUS = Object.freeze([
   { valeur: 'barriere', libelle: 'Barrière' },
   { valeur: 'initiative', libelle: 'Initiative' },
   { valeur: 'vitesse_sol', libelle: 'Vitesse au sol' },
-  { valeur: 'vitesse_nage', libelle: 'Vitesse dans l’eau' },
+  { valeur: 'vitesse_nage', libelle: 'Vitesse de nage' },
   { valeur: 'portee_armes', libelle: 'Portée des armes', armes: true },
   { valeur: 'degats_armes', libelle: 'Dégâts des armes', armes: true },
   { valeur: 'symbiose_am', libelle: 'Armure magique de la posture Symbiose', multiplie: true },

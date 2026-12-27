@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
 import { ouvrirBaseVivante } from '../serveur/base-vivante.mjs';
 import { annuler, annulerUneLigne, appliquer, deposer, lire, traduire } from '../serveur/edition-lots.mjs';
+import { enregistrer } from '../serveur/edition.mjs';
 import { copieDeLaBaseLegere } from './aide-base-legere.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
@@ -202,4 +203,137 @@ test('R502 — un lot crée un don avec ses bonus', async () => {
   await annuler(m.db, lot.id, {});
   assert.equal(m.lignes().length, 3);
   assert.equal(m.un('SELECT count(*) AS n FROM capacite WHERE id = ?', id).n, 0);
+});
+
+/** Deux bonus de plus sur le premier don (nᵒˢ 4 et 5), posés sans passer par le journal. */
+function deuxDePlus(m) {
+  const poser = (id, cible, valeur) => m.db.prepare('INSERT INTO don_bonus (id, capacite_id, cible, valeur) VALUES (?, ?, ?, ?)').run(id, m.don.id, cible, valeur);
+  poser(4, 'sante', 2);
+  poser(5, 'barriere', 3);
+}
+/** Un changement fait à la main sur le site, noté au journal. */
+const aLaMain = (m, operations) => enregistrer(m.db, { page: 'classes/', operations });
+const deposerEtAppliquer = async (m, operations) => {
+  const lot = await m.deposer(operations);
+  applicable(lot);
+  assert.equal((await appliquer(m.db, lot.id, {})).etat, 'applique');
+  return lot;
+};
+
+test('R502, R291 — un lot qui remplace ou déplace un bonus s’annule : les places se libèrent avant d’être reprises', async () => {
+  const remplacements = {
+    'retirer puis ajouter le même bonus': (m) => [retirer('don_bonus', m.ligne(1)), inserer('a', { capacite_id: m.don.id, cible: 'armure_am', valeur: 6 })],
+    'retirer puis passer un autre à sa place': (m) => [retirer('don_bonus', m.ligne(1)), modifier(m.ligne(4), { cible: 'armure_am' })],
+    'deux cibles qui se suivent': (m) => [modifier(m.ligne(4), { cible: 'chakra' }), modifier(m.ligne(5), { cible: 'sante' })],
+  };
+  let n = 0;
+  for (const [quoi, operations] of Object.entries(remplacements)) {
+    const m = monde(`remplace-${n += 1}`);
+    deuxDePlus(m);
+    const avant = m.lignes();
+    const lot = await deposerEtAppliquer(m, operations(m));
+    assert.equal((await annuler(m.db, lot.id, {})).etat, 'annule', quoi);
+    assert.deepEqual(m.lignes(), avant, quoi);
+  }
+});
+
+test('R502, R291 — un bonus changé ou remis à la main après le lot est gardé en entier ; le reste du lot s’annule', async () => {
+  const cas = {
+    'remis après son retrait': {
+      lot: (m) => retirer('don_bonus', m.ligne(1)),
+      main: (m) => ({ op: 'creer', entite: 'don_bonus', valeurs: { capacite_id: m.don.id, cible: 'armure_am', valeur: 7 } }),
+    },
+    'progression posée par le lot, nombre de niveaux changé à la main': {
+      lot: (m) => modifier(m.ligne(1), { pas: 1, niveaux: 5 }),
+      main: () => ({ op: 'modifier', table: 'don_bonus', cle: { id: 1 }, valeurs: { niveaux: 10 } }),
+    },
+    'cible changée par le lot, progression ajoutée à la main': {
+      lot: (m) => modifier(m.ligne(1), { cible: 'sante' }),
+      main: () => ({ op: 'modifier', table: 'don_bonus', cle: { id: 1 }, valeurs: { pas: 1, niveaux: 5 } }),
+    },
+    'progression posée par le lot, valeur changée à la main': {
+      lot: (m) => modifier(m.ligne(1), { pas: 1, niveaux: 5 }),
+      main: () => ({ op: 'modifier', table: 'don_bonus', cle: { id: 1 }, valeurs: { valeur: 4 } }),
+    },
+    'le don donne de nouveau le bonus que le lot avait déplacé': {
+      lot: (m) => modifier(m.ligne(1), { cible: 'sante' }),
+      main: (m) => ({ op: 'creer', entite: 'don_bonus', valeurs: { capacite_id: m.don.id, cible: 'armure_am', valeur: 9 } }),
+    },
+  };
+  let n = 0;
+  for (const [quoi, { lot: changement, main }] of Object.entries(cas)) {
+    const m = monde(`main-${n += 1}`);
+    const temoin = m.ligne(3);
+    const lot = await deposerEtAppliquer(m, [changement(m), modifier(temoin, { pas: 4 })]);
+    aLaMain(m, [main(m)]);
+    const attendues = m.lignes().map((b) => (b.id === temoin.id ? temoin : b));
+    assert.equal((await annuler(m.db, lot.id, {})).etat, 'annule', quoi);
+    assert.deepEqual(m.lignes(), attendues, quoi);
+  }
+});
+
+test('R502 — un lot ne fait pas passer un bonus d’un don à un autre : refusé en clair', async () => {
+  const m = monde('change-de-don');
+  const vers = [
+    { capacite_id: m.autre.id },
+    { capacite_id: null, race_don_id: m.donDeRace.id },
+    { capacite_id: null, entree_id: m.entree.id },
+  ];
+  for (const apres of vers) {
+    const lot = await m.deposer([modifier(m.ligne(1), apres)]);
+    assert.notEqual(lot.essai.verdict, 'applicable', JSON.stringify(apres));
+    assert.match(JSON.stringify(lot.essai.operations), /ne change pas de don/, JSON.stringify(apres));
+  }
+});
+
+test('R502 — la page d’un lot juge un bonus en entier : changé à la main dans une autre colonne, sa ligne ne s’annule pas seule', async () => {
+  const m = monde('page-en-entier');
+  const lot = await deposerEtAppliquer(m, [modifier(m.ligne(1), { valeur: 6 }), modifier(m.ligne(3), { pas: 4 })]);
+  aLaMain(m, [{ op: 'modifier', table: 'don_bonus', cle: { id: 1 }, valeurs: { cible: 'chakra' } }]);
+  const ligne = lire(m.db, lot.id).lignes.find((l) => l.n === 1);
+  assert.deepEqual([ligne.etat, ligne.annulable_seule], ['modifiee_depuis', false]);
+  assert.match(ligne.motif, /changé depuis/);
+  assert.throws(() => annulerUneLigne(m.db, lot.id, 1, {}), (e) => e.statut === 409 && /changé depuis/.test(e.message));
+  assert.equal(m.ligne(1).valeur, 6);
+});
+
+test('R502 — un lot qui remplace ou déplace un bonus : la ligne qui attend sa place le dit, et s’annule après celle qui l’occupe', async () => {
+  for (const [quoi, liberer] of Object.entries({
+    remplace: (m) => retirer('don_bonus', m.ligne(1)),
+    deplace: (m) => modifier(m.ligne(1), { cible: 'sante' }),
+  })) {
+    const m = monde(`place-${quoi}`);
+    const avant = m.lignes();
+    const lot = await deposerEtAppliquer(m, [liberer(m), inserer('a', { capacite_id: m.don.id, cible: 'armure_am', valeur: 6 })]);
+    const [ancienne, ajout] = lire(m.db, lot.id).lignes;
+    assert.deepEqual([ancienne.etat, ancienne.annulable_seule, ancienne.depend_de], ['en_place', false, [ajout.n]], quoi);
+    assert.match(ancienne.motif, /ne s’annule pas seule/, quoi);
+    assert.equal(ajout.annulable_seule, true, quoi);
+    assert.throws(() => annulerUneLigne(m.db, lot.id, ancienne.n, {}), (e) => e.statut === 409 && /ne s’annule pas seule/.test(e.message), quoi);
+    annulerUneLigne(m.db, lot.id, ajout.n, {});
+    annulerUneLigne(m.db, lot.id, ancienne.n, {});
+    assert.deepEqual(m.lignes(), avant, quoi);
+  }
+});
+
+test('R502 — la place prise à la main après le lot : la page et le refus de la ligne seule disent que le don donne déjà ce bonus', async () => {
+  const m = monde('place-prise-a-la-main');
+  const lot = await deposerEtAppliquer(m, [retirer('don_bonus', m.ligne(1)), modifier(m.ligne(3), { pas: 4 })]);
+  aLaMain(m, [{ op: 'creer', entite: 'don_bonus', valeurs: { capacite_id: m.don.id, cible: 'armure_am', valeur: 9 } }]);
+  const ligne = lire(m.db, lot.id).lignes.find((l) => l.genre === 'supprimer');
+  assert.deepEqual([ligne.etat, ligne.annulable_seule], ['modifiee_depuis', false]);
+  assert.match(ligne.motif, /donne déjà ce bonus/);
+  assert.throws(() => annulerUneLigne(m.db, lot.id, ligne.n, {}), (e) => e.statut === 409 && /donne déjà ce bonus/.test(e.message));
+});
+
+test('R502 — un lot qui écrit deux fois un bonus, un autre passant entre les deux : annulé en entier', async () => {
+  const m = monde('deux-ecritures');
+  const avant = m.lignes();
+  const lot = await deposerEtAppliquer(m, [
+    modifier(m.ligne(1), { cible: 'initiative' }),
+    modifier(m.ligne(2), { cible: 'armure_am' }),
+    { table: 'don_bonus', cle: { id: 1 }, operation: 'modifier', avant: { valeur: 5 }, apres: { valeur: 9 } },
+  ]);
+  annuler(m.db, lot.id, {});
+  assert.deepEqual(m.lignes(), avant);
 });
