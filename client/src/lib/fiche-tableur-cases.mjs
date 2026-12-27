@@ -64,20 +64,21 @@ export const CASES_CARACTERISTIQUES = Object.freeze([
 ].map(Object.freeze));
 
 /** Familles d'armes des lignes 2 à 7 (« Maîtrise d'armes ») : à gauche (libellé en AA), à droite (libellé en AR) ; ids de `arme_famille`.
- * Les noms du modèle ne sont pas ceux de la base (« Masses (d10) » = MASSE/MARTEAU) : table fixe. ARME DE MONSTRES n'a pas de ligne (R45). */
+ * Les noms du modèle ne sont pas ceux de la base (« Masses (d10) » = MASSE/MARTEAU) : table fixe. ARME DE MONSTRES n'a pas de ligne (R45).
+ * `libelle` : la case et le nom de la famille au modèle, suivi de son dé (« Bombes (d6) ») ; l'export ne le réécrit qu'avec le dé d'un don (R505). */
 export const MAITRISES = Object.freeze([
-  { famille: 'dagues', ligne: 2, cote: 'gauche' },
-  { famille: 'epees', ligne: 3, cote: 'gauche' },
-  { famille: 'masse-marteau', ligne: 4, cote: 'gauche' },
-  { famille: 'hache', ligne: 5, cote: 'gauche' },
-  { famille: 'lance-arme-dhast', ligne: 6, cote: 'gauche' },
-  { famille: 'pugilat', ligne: 7, cote: 'gauche' },
-  { famille: 'baton-de-combat', ligne: 2, cote: 'droite' },
-  { famille: 'arme-de-jet', ligne: 3, cote: 'droite' },
-  { famille: 'bombes', ligne: 4, cote: 'droite' },
-  { famille: 'arc', ligne: 5, cote: 'droite' },
-  { famille: 'arbalete', ligne: 6, cote: 'droite' },
-].map(Object.freeze));
+  { famille: 'dagues', ligne: 2, cote: 'gauche', nom: 'Dagues' },
+  { famille: 'epees', ligne: 3, cote: 'gauche', nom: 'Épées' },
+  { famille: 'masse-marteau', ligne: 4, cote: 'gauche', nom: 'Masses' },
+  { famille: 'hache', ligne: 5, cote: 'gauche', nom: 'Haches' },
+  { famille: 'lance-arme-dhast', ligne: 6, cote: 'gauche', nom: "Armes d'Hast" },
+  { famille: 'pugilat', ligne: 7, cote: 'gauche', nom: 'Pugilat' },
+  { famille: 'baton-de-combat', ligne: 2, cote: 'droite', nom: 'Bâton de combat' },
+  { famille: 'arme-de-jet', ligne: 3, cote: 'droite', nom: 'Armes de jet' },
+  { famille: 'bombes', ligne: 4, cote: 'droite', nom: 'Bombes' },
+  { famille: 'arc', ligne: 5, cote: 'droite', nom: 'Arcs' },
+  { famille: 'arbalete', ligne: 6, cote: 'droite', nom: 'Arbalètes' },
+].map(({ nom, ...m }) => Object.freeze({ ...m, libelle: Object.freeze({ adresse: `${m.cote === 'gauche' ? 'AA' : 'AR'}${m.ligne}`, nom }) })));
 
 /** Modèle ordinateur : les cases « 2d 3d 4d 5d » d'une famille (le 2e dé, le 3e…), à gauche de AI à AL, à droite en miroir de AQ à AN.
  * Un dé atteint = sa case remplie (couleur REMPLISSAGE_DE_ATTEINT à l'export ; à l'import, toute couleur — sauf un fond commun à toutes les cases de

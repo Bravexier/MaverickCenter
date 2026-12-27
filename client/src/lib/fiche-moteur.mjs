@@ -328,29 +328,46 @@ export function competencesDe(regles, fiche) {
     const score = utilisable ? carac.valeur * constante(regles, 'competence.base_par_point_caracteristique') + naturel + acquis + malus + jet : null;
     // la posture du moment (décision R100) : un bonus au jet, pas un Acquis — `score` reste celui de la fiche (tableur), `scoreDuMoment` le compte
     const bonusPosture = bonusDePostureSurCompetence(posture, k);
+    const postureDons = donsSurLeMalusDePosture(posture, k);
     const scoreDuMoment = score === null ? null : score + bonusPosture;
     return {
       id: k.id, nom: k.nom, caracteristique_id: k.caracteristique_id, naturel, maxNaturel, plafondAcquis, plafondBonus,
       acquis, acquisBrut: entrainementBrut + donsBrut + metierBrut + accessoireBrut,
       entrainement: entrainementCompte, entrainementBrut, dons: donsComptes, donsBrut, donsDetail, metier, metierBrut, accessoire, accessoireBrut,
-      jet, jetDetail, score, posture: bonusPosture, scoreDuMoment,
+      jet, jetDetail, score, posture: bonusPosture, postureDons, scoreDuMoment,
       critique: critiqueDe(regles, posture, k, scoreDuMoment, sourcesCritique),
     };
   });
 }
 
 /**
+ * Ce que la posture du moment change au score d'une compétence (un élément de competencesDe), pour l'infobulle du score de la page (décision R100) : ce que sa
+ * ligne écrit, « 60 % -10 (posture Offensif) » (`nom` : celui de la posture), puis ce que chaque don retire de son malus, « +5 Téméraire (Mage Bleu) (malus de la
+ * posture diminué) » (décision R505), dit même quand il n'en reste rien. [] sans effet de la posture.
+ */
+export function lignesDeLaPosture(c, nom) {
+  const ecrit = c.posture - c.postureDons.reduce((s, d) => s + d.valeur, 0);
+  return [
+    ...(ecrit ? [`${c.score} % ${signeDe(ecrit)} (${nom})`] : []),
+    ...c.postureDons.map((d) => `${signeDe(d.valeur)} ${d.nom} (malus de la posture diminué)`),
+  ];
+}
+
+/**
  * Ce qui touche la réussite critique en permanence, hors posture et score (décisions R180 (4), R182 (3) ; « Seulement ce qui joue en permanence », R128) :
- * les dons acquis — de classe, passifs, et de race — dont le texte écrit « (Posture X) Augmente la réussite critique de +N% » (`critique` des règles :
- * lib/critique-texte.mjs#critiqueDuDon, Sci du Crit), seulement mentionnés (R182 (3) : ils dépendent de l'arme utilisée), et les accessoires portés
- * « Augmente la réussite critique de N%, peu importe le jet. » (lib/critique-texte.mjs#critiqueDeLAccessoire ; maudit : l'effet contraire, R54), comptés.
- * `contact` : les compétences des armes de contact (competencesDeContact), où un don de posture se mentionne. { dons: [{ nom, critique: { postures,
- * valeur } }], accessoires: [{ nom, valeur }], contact }. Jamais les sorts « à la prochaine attaque », les dons actifs, l'arme utilisée, la tenaille ni une
- * situation (Q88 : (a)).
+ * - les dons du personnage — de classe, passifs, les entrées obtenues du Mage Bleu comprises (donsDeClasseComptes), et de race — dont le texte écrit un bonus
+ *   (`critique` des règles : lib/critique-texte.mjs#critiqueDuDon) : « (Posture X) Augmente la réussite critique de +N% » (Sci du Crit), seulement mentionné
+ *   (R182 (3) : il dépend de l'arme utilisée), ou « a +N à la réussite critique » sans posture (« Science du critique », décision R505), compté ;
+ * - les accessoires portés « Augmente la réussite critique de N%, peu importe le jet. » (lib/critique-texte.mjs#critiqueDeLAccessoire ; maudit : l'effet
+ *   contraire, R54), comptés.
+ * `contact` : les compétences des armes de contact (competencesDeContact), où un don de posture se mentionne. { dons: [{ nom, critique: { postures (absent
+ * d'un don compté), valeur } }], accessoires: [{ nom, valeur }], contact }. Jamais les sorts « à la prochaine attaque », les dons actifs, l'arme utilisée, la
+ * tenaille ni une situation (Q88 : (a)).
  */
 export function sourcesDuCritique(regles, fiche) {
   const vus = new Set();
-  const dons = [...donsAcquis(regles, fiche).flatMap((c) => c.dons), ...donsDeRace(regles, fiche).dons]
+  const deRace = donsDeRace(regles, fiche).dons.map((d) => ({ ...d, nom: d.nom ?? d.etiquette ?? 'Don de race' }));
+  const dons = [...donsDeClasseComptes(regles, fiche).map((x) => x.don), ...deRace]
     .filter((d) => d.critique && !vus.has(d.id) && vus.add(d.id));
   const accessoires = (fiche.accessoires ?? []).flatMap((a) => {
     const effet = trouver(regles.accessoires ?? [], a.accessoire_effet_id);
@@ -371,12 +388,14 @@ export function competencesDeContact(regles) {
 
 /**
  * Le bonus de réussite critique d'une compétence au moment présent (décision R180), null à deux croix (`scoreDuMoment` null) :
- * { base, bonus, brut, rogne, releve, plafond, plancher, plage, origines: [{ origine: 'palier' | 'posture' | 'accessoire', nom, valeur }], mentions: [{ nom, valeur }] }.
+ * { base, bonus, brut, rogne, releve, plafond, plancher, plage, origines: [{ origine: 'palier' | 'posture' | 'don' | 'accessoire', nom, valeur }],
+ *   mentions: [{ nom, valeur }] }.
  * - le palier, lu sur le score du moment (posture comprise : « 113 de base en offensif ça passe à 103 ») : de `critique.palier_1_score_min` (96) à
  *   `critique.palier_2_score_min` − 1 (102), `critique.palier_1_bonus` (+2) ; à partir de `critique.palier_2_score_min` (103), `critique.palier_2_bonus`
  *   (+5 au total), sans borne haute ; « sur tout jet, quelle que soit la posture » ;
  * - chaque ligne de réussite critique des postures actives qui vise la compétence (`posture.critique` : posture_critique, 'posture') ; au Mode Hyper
  *   100 %, l'Offensif et le Défensif ensemble (R172) ;
+ * - chaque don qui l'écrit sans posture (« Science du critique », décision R505), sur toutes les compétences ;
  * - chaque accessoire porté, sur toutes les compétences.
  * `mentions` : chaque don de posture (Sci du Crit) dont une posture écrite est active (`posture.noms` ; au Mode Hyper 100 %, toutes), sur les compétences
  * des armes de contact (`sources.contact`) : il ne vaut qu'avec une arme de contact (décision R182 (3), Q90 : « Le mentionner seulement ») et dépend de
@@ -400,9 +419,10 @@ export function critiqueDe(regles, posture, k, scoreDuMoment, sources = { dons: 
   for (const l of posture?.critique ?? []) {
     if (l.competences.includes(k.id)) origines.push({ origine: 'posture', nom: `posture ${l.posture}${posture.cent ? ', Mode Hyper 100 %' : ''}`, valeur: l.valeur });
   }
+  for (const d of sources.dons ?? []) if (!d.critique.postures) origines.push({ origine: 'don', nom: d.nom, valeur: d.critique.valeur });
   for (const a of sources.accessoires ?? []) origines.push({ origine: 'accessoire', nom: a.nom, valeur: a.valeur });
   const contact = (sources.contact ?? []).includes(k.id);
-  const mentions = (sources.dons ?? []).filter((d) => contact && d.critique.postures.some((p) => posture?.noms?.includes(p)))
+  const mentions = (sources.dons ?? []).filter((d) => contact && d.critique.postures?.some((p) => posture?.noms?.includes(p)))
     .map((d) => ({ nom: d.nom, valeur: d.critique.valeur }));
   const brut = origines.reduce((t, o) => t + o.valeur, 0);
   const rogne = Math.max(0, brut - (plafond - base));
@@ -676,9 +696,9 @@ export const sourceDuTableau = (fiche) => `${fiche.race_id}#tableau:${fiche.ethn
 
 /**
  * Les résistances au choix de la fiche qui restent valables (décision R124 : une ligne du tableau de la race de la fiche, son ethnie, le même rang, une
- * de ses options ; décision R137 : un don débloqué qui laisse une magie au choix, une de ses options) : celles qu'on enregistre
- * (personnage_resistance_choix : `etat_id`, ou `magie_id` pour une magie) ; un choix devenu sans effet (une autre ethnie, une autre race, un don qui
- * n'est plus débloqué) part.
+ * de ses options ; décision R137 : un don débloqué qui laisse une magie au choix, une de ses options ; décision R505 : une vulnérabilité de la magie
+ * innée) : celles qu'on enregistre (personnage_resistance_choix : `etat_id`, ou `magie_id` pour une magie) ; un choix devenu sans effet (une autre ethnie,
+ * une autre race, un don qui n'est plus débloqué, une autre magie innée qui n'a pas cette vulnérabilité) part.
  */
 export function resistanceChoixValables(regles, fiche) {
   return resistancesDe(regles, fiche, { avecLaPosture: false }).aChoisir.filter((c) => c.fait)
@@ -1441,8 +1461,16 @@ export function notationDesDes(de, nombre) {
  * Le dé d'une famille d'armes pour ce personnage : celui de sa Force quand la famille en dépend (Pugilat : « D6 1-2 Force, D8 3-4 Force, D10 5 Force »,
  * arme_famille.note_brut, `de_selon_force` des règles), sinon le dé de la famille. La Force compte le +1 de la magie innée (caracteristiquesDe) ; une Force
  * qu'aucun palier n'écrit garde le dé de la famille tel qu'écrit. { de, force } (force : null quand le dé n'en dépend pas).
+ * Un don acquis qui fait passer la famille sur un autre dé l'emporte (décision R505 : « Artilleur » du Grenadier, « les bombes passent sur le D12 » ;
+ * `de_des_armes` des règles, lib/degats-texte.mjs#deDesArmesEcrit) : { de, force: null, don (le nom du don), avant (le dé de la famille sans lui) }.
  */
 export function deDeLaFamille(regles, fiche, famille) {
+  const sansDon = deDeLaFamilleSansDon(regles, fiche, famille);
+  const duDon = famille ? donAcquisQui(regles, fiche, (d) => d.de_des_armes?.familles.includes(famille.id)) : null;
+  return duDon ? { de: duDon.don.de_des_armes.de, force: null, don: duDon.nom, avant: sansDon.de } : sansDon;
+}
+
+function deDeLaFamilleSansDon(regles, fiche, famille) {
   if (!famille?.de_selon_force) return { de: famille?.de ?? null, force: null };
   const force = caracteristiquesDe(regles, fiche).find((c) => c.id === 'force')?.valeur ?? null;
   const palier = famille.de_selon_force.find((p) => force >= p.min && force <= p.max);
@@ -1468,6 +1496,15 @@ export function donsAcquis(regles, fiche) {
     }));
 }
 
+/** Le premier don de classe acquis qui remplit `critere`, avec le nom qu'un détail de la fiche lui donne : { don, nom: « Artilleur (Grenadier) » }, ou null. */
+function donAcquisQui(regles, fiche, critere) {
+  for (const c of donsAcquis(regles, fiche)) {
+    const don = c.dons.find(critere);
+    if (don) return { don, nom: `${don.nom} (${c.classe.nom})` };
+  }
+  return null;
+}
+
 /**
  * Dons de la race du personnage (rappel sous les sorts, demande du propriétaire) : le don de base de l'onglet (Méditation, Repos…), le don de son ethnie
  * (race_don : un don par ethnie, ou un seul pour la race) et la ligne de son ethnie dans le tableau de dons de la race (Drakos : « Écaille draconique »
@@ -1488,9 +1525,21 @@ export function donsDeRace(regles, fiche) {
 }
 
 /**
+ * Les dons de classe que la fiche compte (décisions R502, R505), classe par classe : les dons acquis (donsAcquis), puis les entrées qu'obtiennent les dons
+ * « Variable » de cette classe (R181 : donsVariables, `choisi`), qui se comptent comme eux. [{ don (le don ou l'entrée), nom (celui d'un détail de la fiche :
+ * « Fidélité (Moine) », « Force solaire (Mage Bleu) »), niveau (de la classe) }]. Une entrée ne porte que ses bonus chiffrés et ce que trois phrases y écrivent
+ * (lib/fiche-regles.mjs#entreeEcrite) : le reste de son texte n'est jamais compté.
+ */
+function donsDeClasseComptes(regles, fiche) {
+  const obtenues = donsVariables(regles, fiche).dons.filter((v) => v.etat === 'choisi');
+  return donsAcquis(regles, fiche).flatMap((c) => [...c.dons, ...obtenues.filter((v) => v.rang === c.rang).map((v) => v.entree)]
+    .map((don) => ({ don, nom: `${don.nom} (${c.classe.nom})`, niveau: c.niveau })));
+}
+
+/**
  * Les bonus chiffrés que donnent les dons du personnage (décision R502 : « Il faudra repenser la table des dons pour inclure ce type de bonus » ; `bonus`
- * d'un don, d'une entrée et d'un don de race : table don_bonus) : ses dons de classe acquis (donsAcquis), les entrées obtenues par ses dons « Variable »
- * (R181 : donsVariables, `choisi`) et les dons de sa race (donsDeRace). [{ don (son identifiant), nom (« Fidélité (Moine) »), cible, arme_famille_id
+ * d'un don, d'une entrée et d'un don de race : table don_bonus) : ses dons de classe acquis et les entrées obtenues par ses dons « Variable »
+ * (donsDeClasseComptes), et les dons de sa race (donsDeRace). [{ don (son identifiant), nom (« Fidélité (Moine) »), cible, arme_famille_id
  * (null : toutes les armes), valeur }], dans l'ordre de la fiche ; une valeur nulle n'y est pas.
  * Une progression se compte comme R110 : valeur + pas × ⌊niveau ÷ niveaux⌋, au niveau de la classe du don, au niveau global pour un don de race. Un bonus
  * « sans armure » ne compte pas avec une armure portée, de base ou élémentaire ; un bouclier n'est pas une armure. Une situation (posture, rage, moment du
@@ -1508,11 +1557,7 @@ export function bonusDesDons(regles, fiche) {
       if (valeur) comptes.push({ don: don.id, nom, cible: b.cible, arme_famille_id: b.arme_famille_id ?? null, valeur });
     }
   };
-  const obtenues = donsVariables(regles, fiche).dons.filter((v) => v.etat === 'choisi');
-  for (const c of donsAcquis(regles, fiche)) {
-    const siens = [...c.dons, ...obtenues.filter((v) => v.rang === c.rang).map((v) => v.entree)];
-    for (const d of siens.filter((x) => x.type === 'passif')) lire(d, `${d.nom} (${c.classe.nom})`, c.niveau);
-  }
+  for (const { don, nom, niveau } of donsDeClasseComptes(regles, fiche)) if (don.type === 'passif') lire(don, nom, niveau);
   const race = trouver(regles.races, fiche.race_id);
   for (const d of donsDeRace(regles, fiche).dons) lire(d, d.nom ? `${d.nom} (${race.nom})` : `${race.nom}${d.etiquette ? ` (${d.etiquette})` : ''}`, niveauGlobal(regles, fiche.xp));
   return comptes;
@@ -1613,8 +1658,9 @@ const suitLaFamilleDuSauf = (p) => p.genre === 'suit' && !!p.sauf && p.suit?.fam
  * somme de ce que lui donnent les sources (parts imposées, points choisis, parts qui suivent une famille choisie, accessoire), au moins 0 (« sans
  * descendre sous 0 », R151) ; 4 points comptés au plus (`comptes`, plafond maitrise_arme.des_max − maitrise_arme.des_sans_maitrise, R149), `excedent`
  * signalé sans rien refuser ; `des` : 1 + les points comptés ; le dé de la famille, selon la Force pour le Pugilat (deDeLaFamille : `de`, `force`), et sa
- * notation (« 3D10 »). `detail` : d'où viennent ses points, une ligne par source et par genre de part ({ source, titre, genre, points }).
- * [{ famille, nom, points, comptes, excedent, des, de, force, notation, detail }].
+ * notation (« 3D10 »). `detail` : d'où viennent ses points, une ligne par source et par genre de part ({ source, titre, genre, points }). `don` : le nom du
+ * don qui donne son dé à la famille (deDeLaFamille, décision R505), absent sinon.
+ * [{ famille, nom, points, comptes, excedent, des, de, force, notation, detail, don? }].
  */
 export function maitrisesParFamille(regles, fiche, sources = sourcesDeMaitrise(regles, fiche)) {
   const apports = [];
@@ -1636,8 +1682,8 @@ export function maitrisesParFamille(regles, fiche, sources = sourcesDeMaitrise(r
     const points = Math.max(0, detail.reduce((t, d) => t + d.points, 0));
     const comptes = Math.min(points, m.pointsMax);
     const des = m.desSansMaitrise + comptes;
-    const { de, force } = deDeLaFamille(regles, fiche, f);
-    return { famille: f.id, nom: f.nom, points, comptes, excedent: points - comptes, des, de, force, notation: notationDesDes(de, des), detail };
+    const { de, force, don } = deDeLaFamille(regles, fiche, f);
+    return { famille: f.id, nom: f.nom, points, comptes, excedent: points - comptes, des, de, force, notation: notationDesDes(de, des), detail, ...(don ? { don } : {}) };
   });
 }
 
@@ -1765,12 +1811,13 @@ export function carteDeMaitrise(regles, s) {
 
 /**
  * Une ligne du tableau des familles du bloc Maîtrises (maitrisesParFamille) : d'où viennent ses points, en mots (« Guerrier (maîtrise 1) +1 »,
- * « Mage saphir (Mage Bleu) +2 (suit un choix) »), et ses alertes : les points au-delà du plafond (R149, « 5 points : 1 au-delà du plafond, non compté »,
- * ton 'avertissement' : « ne devrai pas remonter une erreur. Juste un avertissement, surtout quand ils sont imposées », décision R170 ; le calcul ne
- * change pas) ; un total des sources sous 0, ramené à 0 (R151, ton 'info'). { detail: [texte], alertes: [{ ton, texte }] }.
+ * « Mage saphir (Mage Bleu) +2 (suit un choix) »), le dé qu'un don lui donne (« Artilleur (Grenadier) : D12 », décision R505), et ses alertes : les points
+ * au-delà du plafond (R149, « 5 points : 1 au-delà du plafond, non compté », ton 'avertissement' : « ne devrai pas remonter une erreur. Juste un
+ * avertissement, surtout quand ils sont imposées », décision R170 ; le calcul ne change pas) ; un total des sources sous 0, ramené à 0 (R151, ton
+ * 'info'). { detail: [texte], alertes: [{ ton, texte }] }.
  */
 export function ligneDeMaitrise(m) {
-  const detail = m.detail.map((d) => `${d.titre} ${pointsSignes(d.points)}${d.genre === 'suit' ? ' (suit un choix)' : ''}`);
+  const detail = [...m.detail.map((d) => `${d.titre} ${pointsSignes(d.points)}${d.genre === 'suit' ? ' (suit un choix)' : ''}`), ...(m.don ? [`${m.don} : ${m.de}`] : [])];
   const alertes = [];
   if (m.excedent) alertes.push({ ton: 'avertissement', texte: `${pluriel(m.points, 'point')} : ${m.excedent} au-delà du plafond, non compté${m.excedent > 1 ? 's' : ''}` });
   const brut = m.detail.reduce((t, d) => t + d.points, 0);
@@ -1802,17 +1849,30 @@ export function presentationDuCompteurDeMaitrise(compteur, sources) {
 export const palierDesCrans = (paliers, crans) => (paliers ?? []).find((p) => (p.min === null || crans >= p.min) && (p.max === null || crans <= p.max)) ?? null;
 
 /**
+ * Les magies auxquelles une magie est vulnérable (les crans négatifs de sa liste, magie_resistance ; ni ses altérations d'état ni ses types physiques), dans
+ * l'ordre des magies : « une vulnérabilité magique possédée en raison de la magie innée » (décision R505 : Ocultomancien « Adaptation »).
+ */
+const vulnerabilitesMagiques = (regles, magie) => regles.magies.map((m) => m.id)
+  .filter((id) => (magie?.resistances ?? []).some((e) => e.type === 'magie' && e.id === id && e.crans < 0));
+
+/** Une immunité dans l'infobulle d'une résistance : d'où elle vient, et la réserve qu'écrit le même texte. */
+export const origineDImmunite = ({ nom, reserve }) => `immunisé (${nom})${reserve ? ` : ${reserve}` : ''}`;
+
+/**
  * Résistances et faiblesses du personnage (tableau « Résistance / Faiblesse (Magie et Altération d'état) » de la fiche auto V15.2.2, Personnage!BA2:BI12,
  * demande du propriétaire) : pour chaque magie et chaque altération d'état, la somme de ses crans (guide « Créer sa fiche », Tableau Résistances/Faiblesses :
  * « Deux vulnérabilités à la même magie entraînent une grande vulnérabilité et deux résistances à la même magie entraînent une grande résistance »),
  * rangée dans l'un des six paliers de la fiche (resistance_palier : 3 et plus immunité, 2 grande résistance… −3 et moins sensibilité) ; à 0, rien.
  * Les crans viennent de la magie innée et de la magie acquise (les listes de leur page, magie_resistance) et de ce que les dons écrivent
  * (lib/resistance-texte.mjs ; race : don unique et don de l'ethnie, ligne de l'ethnie dans le tableau de dons ; classes : dons acquis). Une immunité
- * écrite (« Immunisé contre le poison ») met la cible en immunité quels que soient ses crans ; une résistance au choix n'est pas comptée et `auChoix`
+ * écrite (« Immunisé contre le poison », « Immunité au saignement », « Ne peut pas subir l'état « Fatigue » » : décision R505) met la cible en immunité quels
+ * que soient ses crans ; une résistance au choix n'est pas comptée et `auChoix`
  * nomme les dons qui en laissent une, sauf « Au choix parmi les autres » (Drakos orange, décision R124) : une altération des autres lignes du tableau,
  * choisie dans le tiroir (personnage_resistance_choix), comptée une fois choisie ; et sauf une magie au choix ou tirée (décision R137 : Ocultomancien
  * « Résilience » ; plus l'Anansi d'Arcane depuis R339, sans l'Arcane ni la Corruption), la magie choisie de même, avec l'altération d'état de cette magie quand le don
- * l'écrit ; `aChoisir` : [{ source, rang, nom, crans, options (etat_id, ou magie_id quand `magie`), magie, alteration, choisi, fait }]. Les
+ * l'écrit ; et sauf « une vulnérabilité magique possédée en raison de la magie innée » (décision R505 : Ocultomancien « Adaptation »), +1 cran à UNE magie
+ * à laquelle la magie innée est vulnérable : aucune, rien ; une seule, comptée d'office ; plusieurs, choisie de même (`vulnerabilitesMagieInnee`) ;
+ * `aChoisir` : [{ source, rang, nom, crans, options (etat_id, ou magie_id quand `magie`), magie, alteration, choisi, fait }]. Les
  * accessoires portés aussi (« Résistance X et Y » : un cran chacune, décision R54), et l'armure élémentaire portée (décisions R165, R166 : ses effets
  * écrits, `regles.armures_elementaires[].resistances` — « +1 cran de résistance au Feu », l'Arcane et la Corruption tels qu'écrits, « immunité à la
  * brûlure » —, comme un accessoire, origine « <nom> (armure élémentaire) » ; sauf incomplète, une partie à 0 : R413),
@@ -1825,7 +1885,8 @@ export const palierDesCrans = (paliers, crans) => (paliers ?? []).find((p) => (p
  * En posture Symbiose avec deux magies, la magie désactivée (postureDuMoment, `symbiose.inactive`) perd ses résistances et faiblesses (décision R111 :
  * « La seule perte de la magie sont ses sorts et ses résistances et faiblesses ») : ses listes ne comptent plus, ni dans le cumul ni dans l'annulation
  * avec l'autre magie (R85) ; les dons (ceux qui visent « la magie innée » compris), l'ethnie, les accessoires et l'armure élémentaire (un effet
- * d'équipement, R166, même quand sa magie est la magie désactivée) restent. `desactivee` : cette magie
+ * d'équipement, R166, même quand sa magie est la magie désactivée) restent, sauf le cran d'« Adaptation » (R505) quand c'est la magie innée : elle n'a plus
+ * de vulnérabilité à réduire, le choix reste fait. `desactivee` : cette magie
  * ({ id, nom }), null sinon. `options.avecLaPosture` (vrai par défaut, la page) : faux, la posture du moment est ignorée, aucune magie n'est
  * désactivée (l'export en tableur, qui écrit les valeurs de la fiche, pas celles de la posture : docs/character-generator.md, « Export »).
  * Les trois types de dégâts physiques (décision R174 : « rajouter les 3 type de physique dans le tableau de résistance », « Oui, palier personnel ») :
@@ -1876,7 +1937,7 @@ export function resistancesDe(regles, fiche, { avecLaPosture = true, avecLeModeH
     const c = cibles.get(cle);
     if (effet.immunite) c.immunite = true;
     else c.crans += effet.crans;
-    c.origines.push(effet.immunite ? { nom: origine, immunite: true } : { nom: origine, crans: effet.crans });
+    c.origines.push(effet.immunite ? { nom: origine, immunite: true, ...(effet.reserve ? { reserve: effet.reserve } : {}) } : { nom: origine, crans: effet.crans });
   };
   const aChoisir = [];
   const lire = (resistances, origine, source) => {
@@ -1886,20 +1947,28 @@ export function resistancesDe(regles, fiche, { avecLaPosture = true, avecLeModeH
     // « Au choix parmi les autres » (Drakos orange, décision R124 : « Tu peux en avoir un avec +5% Ruse et résisstance Poison ») : l'altération choisie,
     // une des options (les autres lignes du tableau), reçoit ses crans ; une magie au choix ou tirée (décision R137 : Ocultomancien « Résilience »,
     // R339 : plus l'Anansi d'Arcane), la magie choisie, et l'altération d'état de cette magie quand le don l'écrit (`alteration` : etat_magie) ; la magie tirée d'un
-    // don qui vise la magie innée (R163), seulement quand la magie innée est celle que nomme sa remarque (`si_magie_innee` : le Potentiel Illimité)
+    // don qui vise la magie innée (R163), seulement quand la magie innée est celle que nomme sa remarque (`si_magie_innee` : le Potentiel Illimité) ; une
+    // vulnérabilité de la magie innée (décision R505 : Ocultomancien « Adaptation »), une des magies auxquelles elle est vulnérable — rien à choisir quand
+    // il n'y en a qu'une, comptée d'office, ni quand il n'y en a pas
     for (const c of resistances?.au_choix ?? []) {
       if (c.remplace_magie_innee && fiche.magie_innee_id !== c.si_magie_innee) continue;
       const choisiDe = (x) => (c.magie ? x.magie_id : x.etat_id);
-      const fait = (fiche.resistance_choix ?? []).find((x) => x.source === source && entier(x.rang) === c.rang && c.options.includes(choisiDe(x))) ?? null;
+      const options = c.vulnerabilites_magie_innee ? vulnerabilitesMagiques(regles, innee) : c.options;
+      const office = Boolean(c.vulnerabilites_magie_innee) && options.length < 2;
+      const choix = office ? options.map((id) => ({ source, rang: c.rang, magie_id: id })) : fiche.resistance_choix ?? [];
+      const fait = choix.find((x) => x.source === source && entier(x.rang) === c.rang && options.includes(choisiDe(x))) ?? null;
+      // en Symbiose, la magie innée désactivée n'a plus de vulnérabilité (R111) : il n'y a rien à réduire, le choix reste fait
+      const compte = fait && !(c.vulnerabilites_magie_innee && innee.id === desactivee?.id);
       if (c.remplace_magie_innee) magieDuDon = fait ? trouver(regles.magies, fait.magie_id) : null;
-      else if (fait && c.magie) {
+      else if (compte && c.magie) {
         compter({ type: 'magie', id: fait.magie_id, crans: c.crans }, origine);
         const etat = c.alteration ? trouver(regles.magies, fait.magie_id)?.etat_id : null;
         if (etat) compter({ type: 'etat', id: etat, crans: c.crans }, origine);
-      } else if (fait) compter({ type: 'etat', id: fait.etat_id, crans: c.crans }, origine);
-      aChoisir.push({
-        source, rang: c.rang, nom: origine, crans: c.crans ?? null, options: c.options, magie: Boolean(c.magie), alteration: Boolean(c.alteration),
+      } else if (compte) compter({ type: 'etat', id: fait.etat_id, crans: c.crans }, origine);
+      if (!office) aChoisir.push({
+        source, rang: c.rang, nom: origine, crans: c.crans ?? null, options, magie: Boolean(c.magie), alteration: Boolean(c.alteration),
         ...(c.remplace_magie_innee ? { remplaceMagieInnee: true, de: c.de ?? null } : {}),
+        ...(c.vulnerabilites_magie_innee ? { vulnerabilitesMagieInnee: true } : {}),
         choisi: fait ? choisiDe(fait) : null, fait: Boolean(fait),
       });
     }
@@ -2359,10 +2428,14 @@ export function nmDuSort(ligne, fiche) {
   return { total, livre, comptes: total - livre };
 }
 
+/** La ligne d'infobulle d'un sort préparé dont le NM du moment (`nmDuMoment`) dépasse celui du curseur : d'où vient le NM ajouté. */
+export const lignesDuNm = ({ base, detail }) => (detail.length ? [`NM ${base}, ${detail.map((d) => `+${d.valeur} ${d.nom}`).join(', ')}`] : []);
+
 /**
  * Le NM d'un sort de la fiche à son moment, celui auquel ses valeurs se lisent (décision R134) : celui de sa ligne (nmDuSort), plus les NM que les dons
- * débloqués donnent au sort préparé (« À l'aise » du Mage Vert : « Donne un NM supplémentaire au sort préparé. Ne peut pas dépasser 3 NM. », lu dans son
- * texte par lib/sort-bonus-texte.mjs, cible `nm`, jamais par le nom du don), sans dépasser leur plafond ni celui d'un sort (constante sort.nm_max).
+ * débloqués donnent au sort préparé (« À l'aise » du Mage Vert : « Donne un NM supplémentaire au sort préparé. Ne peut pas dépasser 3 NM. », ou dans
+ * l'écriture de R346 (6), « Le sort influé obtient +1NM. (Maximum 3) » : décision R505 ; lu dans son texte par lib/sort-bonus-texte.mjs, cible `nm`, jamais
+ * par le nom du don), sans dépasser leur plafond ni celui d'un sort (constante sort.nm_max).
  * Ces NM ne s'enregistrent pas et ne comptent pas dans le décompte (maitriseDesSorts). `contexte` : contexteDesSorts. { total, base (le NM de la
  * ligne), detail: [{ nom, valeur }] }.
  */
@@ -2651,6 +2724,12 @@ export function infobulleDArmureElementaire(armure, magie = null) {
  */
 export const magieTireeParLeMj = (c) => `magie tirée${c.de ? ` au ${c.de}` : ''} par le MJ (tient lieu de magie innée pour ce don)`;
 
+/**
+ * La magie que demande une résistance au choix (un choix de resistancesDe().aChoisir, `magie`) : une magie (décision R137), ou une de celles auxquelles la
+ * magie innée est vulnérable (`vulnerabilitesMagieInnee`, décision R505 : « Adaptation ») ; le tiroir et la liste sous le tableau des résistances.
+ */
+export const magieAuChoix = (c) => (c.vulnerabilitesMagieInnee ? 'une magie à laquelle la magie innée est vulnérable' : 'une magie');
+
 /** La clé d'un choix à faire (choixEnAttente), la même sur sa tuile dans la page (`data-choix-cle`). */
 export const cleDeChoix = {
   specialite: (rang) => `specialite:${rang}`,
@@ -2774,15 +2853,15 @@ export function choixEnAttente(regles, fiche) {
     });
   }
   // la résistance « Au choix parmi les autres » de la ligne du tableau de la race (Drakos orange, décision R124), une magie au choix ou tirée d'un don
-  // (décision R137 : Ocultomancien « Résilience » ; R339 : plus l'Anansi d'Arcane), la magie tirée par le MJ qui tient lieu de magie innée pour un don du Flagelleur
-  // d'un personnage du Potentiel Illimité (décision R163)
+  // (décision R137 : Ocultomancien « Résilience » ; R339 : plus l'Anansi d'Arcane), une vulnérabilité de la magie innée (décision R505 : Ocultomancien
+  // « Adaptation »), la magie tirée par le MJ qui tient lieu de magie innée pour un don du Flagelleur d'un personnage du Potentiel Illimité (décision R163)
   for (const c of resistancesDe(regles, fiche, { avecLaPosture: false }).aChoisir) {
     if (c.fait) continue;
     const noms = c.options.map((o) => trouver((c.magie ? regles.magies : regles.etats) ?? [], o)?.nom ?? o).join(' ou ');
     attente.push({
       nature: 'resistance', cle: cleDeChoix.resistance(c.source, c.rang),
       libelle: c.remplaceMagieInnee ? `${c.nom} : ${magieTireeParLeMj(c)}`
-        : `Résistance ${c.nom} : +${c.crans} cran ${c.magie ? `à une magie (${noms})${c.alteration ? ' et son altération d’état' : ''}` : noms}`,
+        : `Résistance ${c.nom} : +${c.crans} cran ${c.magie ? `à ${magieAuChoix(c)} (${noms})${c.alteration ? ' et son altération d’état' : ''}` : noms}`,
     });
   }
   // la magie de la posture Symbiose prise avec deux magies (décision R100)
@@ -4084,7 +4163,8 @@ export function appliquerDegatsRecus(regles, fiche, recus, cases = {}, attributs
 /**
  * Les dégâts d'une arme (rang 1 ou 2), pour sa pastille (demande du propriétaire : « rajouter les bonus dus aux améliorations et potentiels passifs de
  * classes ») : autant de dés que la maîtrise de sa famille en donne (maitrisesParFamille), le dé de l'arme (« D8 au lieu du D10 » de son effet, sinon celui de son
- * type ; Pugilat : selon la Force, deDeLaFamille), plus les bonus qui se cumulent (page « Armes » : « tous les bonus se cumulent une fois l'arme forgée ») —
+ * type ; Pugilat : selon la Force, deDeLaFamille ; un don qui fait passer sa famille sur un autre dé l'emporte sur les deux, « Artilleur » : « les bombes
+ * passent sur le D12 », décision R505, nommé dans `deDuDon`), plus les bonus qui se cumulent (page « Armes » : « tous les bonus se cumulent une fois l'arme forgée ») —
  * celui de l'arme, de sa composition et de son amélioration (colonnes bonus_degats de la base). Une arme élémentaire (décision R401 : armeDeLaLigne) : les dés
  * de la maîtrise de la famille de son arme de base, le dé de son arme de base, le bonus écrit dans son tableau (bonus_degats) et l'effet de la ligne
  * d'amélioration, sans matériau ; les bonus du personnage s'appliquent comme à toute arme de sa famille — et ceux des
@@ -4092,13 +4172,14 @@ export function appliquerDegatsRecus(regles, fiche, recus, cases = {}, attributs
  * formule « 3+x […] x = +2 dégâts/6 niveaux » au niveau de la classe du don ; « Pour chaque cran de solidité perdu, l'arme en question fera +4 Dégâts »,
  * Vieille Branche, `parCranPerdu` : décision R107, sa valeur × les crans perdus de CETTE arme, son maximum moins sa solidité du moment (durabiliteDArme),
  * rien pour une arme intacte, sans solidité ou cassée — à 0, la pastille dit « Cassée » (R74) et sa valeur réparée est celle de l'arme sans cran perdu).
- * Un bonus de don qui ne se compte pas (situation, au choix, armes visées non écrites…) est rendu dans `nonComptes`. null sans arme.
+ * Un bonus de don qui ne se compte pas (situation, au choix, armes visées non écrites…) est rendu dans `nonComptes`. null sans arme. L'entrée qu'obtient un
+ * don « Variable » du Mage Bleu compte comme un don de classe (« Force solaire », « Augmente tous les dégâts de +5 » : décision R505, donsDeClasseComptes).
  * Les bonus chiffrés des dons (décision R502 : bonusDesDons) sur toutes les armes ou sur sa famille : leurs dégâts, et leur portée avec celle des
  * accessoires (`porteeDetail` : ce qui la donne) ; le texte d'un don qui a ses dégâts d'arme en données ne se lit plus.
- * { notation, nombre, de, total, texte, bonus: [{ nom, valeur }], nonComptes: [{ nom, valeur, raison }], porteeEnPlus, porteeDetail: [{ nom, valeur }],
- * elementaire (l'arme élémentaire portée, ou null) }.
+ * { notation, nombre, de, deDuDon ({ nom, de, avant } : le don qui change le dé et celui que l'arme avait ; null sinon), total, texte,
+ * bonus: [{ nom, valeur }], nonComptes: [{ nom, valeur, raison }], porteeEnPlus, porteeDetail: [{ nom, valeur }], elementaire (l'arme élémentaire portée, ou null) }.
  */
-export function degatsDArme(regles, fiche, rang) {
+export function degatsDArme(regles, fiche, rang, { enSymbiose = null } = {}) {
   const ligne = (fiche.armes ?? []).find((x) => entier(x.rang) === rang);
   const arme = armeDeLaLigne(regles, ligne);
   if (!arme) return null;
@@ -4106,7 +4187,10 @@ export function degatsDArme(regles, fiche, rang) {
   // les dés calculés de sa famille (maitrisesParFamille, décisions R148, R149 : 5 au plus) ; une famille sans maîtrise (ARME DE MONSTRES, décision R45)
   // garde le dé seul
   const nombre = maitrisesParFamille(regles, fiche).find((m) => m.famille === arme.famille_id)?.des ?? maitriseDArme(regles).desSansMaitrise;
-  const de = arme.de ?? deDeLaFamille(regles, fiche, famille).de;
+  const deSaFamille = deDeLaFamille(regles, fiche, famille);
+  const deSansDon = arme.de ?? deSaFamille.avant ?? deSaFamille.de;
+  const de = deSaFamille.don ? deSaFamille.de : deSansDon;
+  const deDuDon = de === deSansDon ? null : { nom: deSaFamille.don, de, avant: deSansDon };
   const bonus = [];
   const ajouter = (nom, valeur) => { if (valeur) bonus.push({ nom, valeur }); };
   ajouter(arme.nom, arme.bonus_degats);
@@ -4119,23 +4203,26 @@ export function degatsDArme(regles, fiche, rang) {
   // décision R107 : les crans perdus de cette arme (maximum de l'arme forgée, R51, moins sa solidité du moment) ; une arme cassée n'en compte aucun (R74)
   const solidite = durabiliteDArme(regles, fiche, rang);
   const cransPerdus = solidite && !solidite.cassee ? solidite.max - solidite.actuelle : 0;
-  for (const c of donsAcquis(regles, fiche)) {
-    for (const d of c.dons) {
-      const b = d.degats;
-      if (!b || aUnBonus(d, 'degats_armes')) continue;
-      const valeur = 'valeur' in b ? b.valeur : b.base + b.pas * Math.floor(c.niveau / b.niveaux);
-      const nom = `${d.nom} (${c.classe.nom})`;
-      if (b.raison) {
-        nonComptes.push({ nom, valeur, raison: b.raison });
-        continue;
-      }
-      const p = b.portee;
-      const vise = p.toutes || (p.cac && !estADistance(regles, arme)) || (p.types ?? []).some((t) => arme.types_degats?.includes(t))
-        || ((p.familles ?? []).includes(arme.famille_id) && (!p.mains || arme.mains === p.mains));
-      if (vise && b.parCranPerdu) ajouter(`${nom} : ${cransPerdus} cran${cransPerdus > 1 ? 's' : ''} perdu${cransPerdus > 1 ? 's' : ''}`, valeur * cransPerdus);
-      else if (vise) ajouter(nom, valeur);
-      else if ((p.familles ?? []).includes(arme.famille_id) && p.mains && !arme.mains) nonComptes.push({ nom, valeur, raison: 'mains' });
+  for (const { don, nom, niveau } of donsDeClasseComptes(regles, fiche)) {
+    const b = don.degats;
+    if (!b || aUnBonus(don, 'degats_armes')) continue;
+    const valeur = 'valeur' in b ? b.valeur : b.base + b.pas * Math.floor(niveau / b.niveaux);
+    if (b.raison) {
+      nonComptes.push({ nom, valeur, raison: b.raison });
+      continue;
     }
+    const p = b.portee;
+    const vise = p.toutes || (p.cac && !estADistance(regles, arme)) || (p.types ?? []).some((t) => arme.types_degats?.includes(t))
+      || ((p.familles ?? []).includes(arme.famille_id) && (!p.mains || arme.mains === p.mains));
+    // par « Matérialiste », un bonus « aux dégâts de X » ne s'ajoute pas à l'arme : ni pour la magie de l'arme, ni pour celle de la Symbiose (R505)
+    const deMagie = enSymbiose && (p.types ?? []).some((t) => t.startsWith('magies/'));
+    if (deMagie && (vise || p.types.includes(enSymbiose.magie))) {
+      nonComptes.push({ nom, valeur, raison: 'arme_en_symbiose' });
+      continue;
+    }
+    if (vise && b.parCranPerdu) ajouter(`${nom} : ${cransPerdus} cran${cransPerdus > 1 ? 's' : ''} perdu${cransPerdus > 1 ? 's' : ''}`, valeur * cransPerdus);
+    else if (vise) ajouter(nom, valeur);
+    else if ((p.familles ?? []).includes(arme.famille_id) && p.mains && !arme.mains) nonComptes.push({ nom, valeur, raison: 'mains' });
   }
   // les bonus chiffrés des dons (décision R502) qui portent sur les armes : toutes, ou celles d'une famille
   const desDons = bonusDesDons(regles, fiche).filter((b) => b.arme_famille_id === null || b.arme_famille_id === arme.famille_id);
@@ -4164,7 +4251,7 @@ export function degatsDArme(regles, fiche, rang) {
   const total = bonus.reduce((s, b) => s + b.valeur, 0);
   const texte = total > 0 ? `${notation}+${total}` : total < 0 ? `${notation}${total}` : notation;
   const porteeEnPlus = porteeDetail.reduce((s, p) => s + p.valeur, 0);
-  return { notation, nombre, de, total, texte, bonus, nonComptes, porteeEnPlus, porteeDetail, elementaire: arme.elementaire ?? null };
+  return { notation, nombre, de, deDuDon, total, texte, bonus, nonComptes, porteeEnPlus, porteeDetail, elementaire: arme.elementaire ?? null };
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------------------
@@ -4190,7 +4277,8 @@ export function magiesDeLaSymbiose(regles, fiche) {
 
 /**
  * La posture du moment et ce qu'elle change (décision R100), ou null sans posture :
- * { posture, libelle, noms, cent, competences: [{ toutes | caracteristiques | competences, valeur }], initiative, ap, am, degatsMaximum, diviseur, crans,
+ * { posture, libelle, noms, cent, competences: [{ toutes | caracteristiques | competences, valeur, dons? (ce que des dons retirent d'un malus, compris dans
+ *   `valeur`, décision R505 : malusDiminue) }], initiative, ap, am, degatsMaximum, diviseur, crans,
  *   symbiose: { magie (la magie de la symbiose, null tant qu'elle n'est pas choisie), magies (celles dont les sorts reçoivent son bonus et qu'elle
  *   immunise : [magie], ou les deux en Mode Hyper 100 %), possibles, aChoisir, degats (dégâts et soin des sorts de ces magies), am, amDesDons (ce qu'y
  *   ajoute un don qui la multiplie, décision R502 : [{ nom, valeur }], compris dans am), immunite, inactive (l'autre magie), potentielIllimite } | null,
@@ -4243,7 +4331,7 @@ export function postureDuMoment(regles, fiche, { cent: centForce } = {}) {
   for (const l of r.lignes) {
     const c = l.chiffre;
     if (!c) continue;
-    if (c.cible === 'competences') r.competences.push(c);
+    if (c.cible === 'competences') r.competences.push(c.valeur < 0 ? malusDiminue(regles, fiche, r.noms, c) : c);
     else if (c.cible === 'initiative') r.initiative += c.valeur;
     else if (c.cible === 'armure') {
       const v = c.pas * Math.ceil(niveau / c.niveaux);
@@ -4281,11 +4369,36 @@ export function postureDuMoment(regles, fiche, { cent: centForce } = {}) {
   return r;
 }
 
+/**
+ * Le malus d'une posture (« Malus de 10% pour toucher une cible » de l'Offensif, R100) une fois diminué par les dons qui l'écrivent (décision R505 : « Diminue de
+ * 5% le malus pour toucher une cible de la posture offensive », « Téméraire » du Mage Bleu ; `malus_diminue` : lib/posture-texte.mjs#malusDePostureDiminue) :
+ * la ligne, sa `valeur` diminuée et `dons` : [{ nom, valeur (ce que chacun en retire) }] ; jamais plus que le malus, qui ne devient pas un bonus. La ligne telle
+ * quelle sans un tel don. `noms` : les postures actives. Au Mode Hyper 100 %, l'inconvénient ne joue pas (R172) : rien à diminuer.
+ */
+function malusDiminue(regles, fiche, noms, ligne) {
+  let { valeur } = ligne;
+  const dons = [];
+  for (const { don, nom } of donsDeClasseComptes(regles, fiche)) {
+    const diminue = don.malus_diminue;
+    const retire = diminue && noms.includes(diminue.posture) ? Math.min(diminue.valeur, -valeur) : 0;
+    if (!retire) continue;
+    valeur += retire;
+    dons.push({ nom, valeur: retire });
+  }
+  return dons.length ? { ...ligne, valeur, dons } : ligne;
+}
+
+/** Les lignes de la posture du moment qui visent la compétence `k` ({ id, caracteristique_id }). */
+const lignesDePostureSur = (posture, k) => (posture?.competences ?? [])
+  .filter((c) => c.toutes || c.caracteristiques?.includes(k.caracteristique_id) || c.competences?.includes(k.id));
+
 /** Le bonus de la posture du moment sur la compétence `k` ({ id, caracteristique_id }) : la somme des lignes qui la visent. */
 export function bonusDePostureSurCompetence(posture, k) {
-  if (!posture) return 0;
-  return posture.competences.reduce((s, c) => s + ((c.toutes || c.caracteristiques?.includes(k.caracteristique_id) || c.competences?.includes(k.id)) ? c.valeur : 0), 0);
+  return lignesDePostureSur(posture, k).reduce((s, c) => s + c.valeur, 0);
 }
+
+/** Ce que des dons retirent du malus de la posture du moment sur la compétence `k` (décision R505 : malusDiminue), compris dans son bonus : [{ nom, valeur }]. */
+const donsSurLeMalusDePosture = (posture, k) => lignesDePostureSur(posture, k).flatMap((c) => c.dons ?? []);
 
 /**
  * Le Mode Hyper et le Mode Hyper 100 % du personnage (demande du propriétaire : leurs cases à côté des postures, une fois débloqués) : débloqués au niveau
@@ -4832,16 +4945,17 @@ function viseLeSort(vises, sort, fiche, portee, estPrepare = false) {
 }
 
 /**
- * Les bonus de sorts écrits qui valent pour ce personnage (décision R102) : ceux des dons de classe débloqués, des dons de race de son ethnie et de
- * l'armure élémentaire portée (décision R165), chacun avec son nom. [{ nom, cible, valeur | parNpm | base/pas/niveaux, vises, raison?, posture?, niveau? }] — `niveau` :
+ * Les bonus de sorts écrits qui valent pour ce personnage (décision R102) : ceux des dons de classe débloqués et des entrées obtenues par les dons « Variable »
+ * du Mage Bleu (« Force solaire » : décision R505, donsDeClasseComptes), des dons de race de son ethnie et de l'armure élémentaire portée (décision R165), chacun
+ * avec son nom. [{ nom, cible, valeur | parNpm | base/pas/niveaux, vises, raison?, posture?, niveau? }] — `niveau` :
  * celui d'une progression « base + pas × ⌊niveau ÷ niveaux⌋ » (décision R110) : le niveau de la classe pour un don de classe (« 3+x […] x = +2/6
  * niveaux »), sauf s'il écrit « niveaux globaux » ; le niveau global pour un don de race ou d'ethnie.
  */
 export function bonusDeSortsDuPersonnage(regles, fiche) {
   const bonus = [];
   const global = niveauGlobal(regles, fiche.xp);
-  for (const c of donsAcquis(regles, fiche)) {
-    for (const d of c.dons) for (const b of d.sorts ?? []) bonus.push({ ...b, nom: `${d.nom} (${c.classe.nom})`, niveau: b.niveauGlobal ? global : c.niveau });
+  for (const { don, nom, niveau } of donsDeClasseComptes(regles, fiche)) {
+    for (const b of don.sorts ?? []) bonus.push({ ...b, nom, niveau: b.niveauGlobal ? global : niveau });
   }
   for (const d of donsDeRace(regles, fiche).dons) for (const b of d.sorts ?? []) bonus.push({ ...b, nom: d.nom ?? d.etiquette ?? 'Don de race', niveau: global });
   // l'armure élémentaire portée (décision R165 : l'armure de la fiche) : ses bonus comptent (R102). Elle a six parties : R158 (armure à cran uni cassée) ne
@@ -5268,25 +5382,33 @@ export function sortDuMoment(regles, fiche, sort, auNm, contexte = contexteDesSo
  * d'utiliser les armes » (`inutilisable`) — sauf l'arme élémentaire de la magie de la Symbiose (décision R167, exception à R112 : « l'arme élémentaire de
  * la magie de la Symbiose reste utilisable et reçoit le bonus de dégâts de la posture », celui de R100, +5 et +2 par NPM au-delà du premier, le NPM
  * accessible) ; tant que la magie de la Symbiose n'est pas choisie, ou pour le Potentiel Illimité (R109 : sa Symbiose n'a pas de magie), aucune arme
- * élémentaire ne correspond.
+ * élémentaire ne correspond. Et sauf un don acquis qui l'écrit (décision R505 : « Matérialiste » de la Martiale, « Permet d'utiliser son arme dans cette
+ * posture et l'arme inflige les dégâts de la magie en symbiose ») : toute autre arme portée sert, `enSymbiose` dit le don et la magie de ses dégâts (null tant
+ * qu'elle est à choisir, et pour le Potentiel Illimité), sans le bonus de dégâts de la posture, qu'aucune phrase du don ne donne (R168, pour un don comparable
+ * du Mage Vert).
  * Le Mode Hyper actif (décision R172) : les dés que l'effet de la race écrit (Humain, « 1d de dégâts en plus pour toutes les attaques » ; Nain, « 2d de
  * dégâts physiques en plus » : du dé de l'arme), +15 (« Dégâts physiques ») et, en Mode Hyper 100 %, +10 ; le Mode Hyper 100 % cumule les postures
  * sans leurs inconvénients (postureDuMoment : le maximum de l'Offensif, ni ÷ 2 ni armes inutilisables ; la Symbiose de ses deux magies sur leurs armes
- * élémentaires). null sans arme. { ...degatsDArme, texte, moment: [{ nom, valeur, des? }], diviseur, inutilisable }.
+ * élémentaires). null sans arme. { ...degatsDArme, texte, moment: [{ nom, valeur, des? }], diviseur, inutilisable, enSymbiose: { nom, magie: { id, nom } | null } | null }.
  */
 export function degatsDArmeDuMoment(regles, fiche, rang) {
-  const d = degatsDArme(regles, fiche, rang);
-  if (!d) return null;
   const posture = postureDuMoment(regles, fiche);
+  const arme = armeDeLaLigne(regles, (fiche.armes ?? []).find((x) => entier(x.rang) === rang));
+  // décision R167 : l'arme élémentaire de la magie de la Symbiose (postureDuMoment : symbiose.magies, vide tant qu'elle n'est pas choisie et pour le
+  // Potentiel Illimité ; ses deux magies en Mode Hyper 100 %, R172)
+  const magieDeSymbiose = arme?.elementaire ? posture?.symbiose?.magies?.find((m) => m.id === arme.elementaire.magie_id) ?? null : null;
+  const symbiose = (posture?.armesInutilisables || posture?.cent) && magieDeSymbiose ? posture.symbiose : null;
+  // décision R505 : le don qui laisse servir l'arme que R112 interdit (celle de R167 n'en a pas besoin et garde son bonus) ; la magie de la Symbiose, dite
+  // une fois choisie, null pour le Potentiel Illimité (R109)
+  const donDeSymbiose = posture?.armesInutilisables && !symbiose ? donAcquisQui(regles, fiche, (x) => x.arme_en_symbiose) : null;
+  const magieDuDon = donDeSymbiose ? posture.symbiose?.magie ?? null : null;
+  const d = degatsDArme(regles, fiche, rang, donDeSymbiose ? { enSymbiose: { magie: magieDuDon?.id ?? null } } : {});
+  if (!d) return null;
   const hyper = modeHyperDuMoment(regles, fiche);
   const faces = /^D(\d+)$/i.exec(String(d.de ?? '').trim());
   const moment = [];
   let nombre = d.nombre;
   let total = d.total;
-  // décision R167 : l'arme élémentaire de la magie de la Symbiose (postureDuMoment : symbiose.magies, vide tant qu'elle n'est pas choisie et pour le
-  // Potentiel Illimité ; ses deux magies en Mode Hyper 100 %, R172)
-  const magieDeSymbiose = d.elementaire ? posture?.symbiose?.magies?.find((m) => m.id === d.elementaire.magie_id) ?? null : null;
-  const symbiose = (posture?.armesInutilisables || posture?.cent) && magieDeSymbiose ? posture.symbiose : null;
   if (symbiose?.degats) {
     total += symbiose.degats;
     moment.push({ nom: `${posture.cent ? 'Mode Hyper 100 % : Symbiose' : `Posture ${posture.posture.nom}`} (${magieDeSymbiose.nom})`, valeur: symbiose.degats });
@@ -5327,8 +5449,23 @@ export function degatsDArmeDuMoment(regles, fiche, rang) {
   return {
     ...d, texte, moment,
     diviseur: posture?.diviseur > 1 ? posture.diviseur : 1,
-    inutilisable: posture?.armesInutilisables && !symbiose ? posture.posture.nom : null,
+    inutilisable: posture?.armesInutilisables && !symbiose && !donDeSymbiose ? posture.posture.nom : null,
+    enSymbiose: donDeSymbiose ? {
+      nom: donDeSymbiose.nom, magie: magieDuDon && { id: magieDuDon.id, nom: magieDuDon.nom },
+      ...(posture.symbiose?.potentielIllimite ? { potentielIllimite: true } : {}),
+    } : null,
   };
+}
+
+/**
+ * La ligne d'infobulle d'une arme qui sert en Symbiose par un don (`degatsDArmeDuMoment`, `enSymbiose`) ; la magie de la Symbiose n'est dite que quand elle
+ * en a une (pas le Potentiel Illimité, R109) ; null hors de ce cas et pour une arme cassée, qui ne sert pas (R74).
+ */
+export function ligneDeLArmeEnSymbiose({ enSymbiose }, cassee) {
+  if (!enSymbiose || cassee) return null;
+  const { nom, magie, potentielIllimite } = enSymbiose;
+  const debut = `${nom} : l’arme reste utilisable`;
+  return potentielIllimite ? debut : `${debut}, ses dégâts sont ceux de la magie de la Symbiose${magie ? ` (${magie.nom})` : ''}`;
 }
 
 // ------------------------------------------------------------------------------------------------------------------------------------------------
@@ -5339,8 +5476,9 @@ export function degatsDArmeDuMoment(regles, fiche, rang) {
 // ne se prend qu'une fois (Q93). Le choix est une ligne de fiche.dons_obtenus ({ source, entree_id } : personnage_don_obtenu, migration 0088).
 // « (Ne peut pas être changé une fois choisi) » n'est qu'un rappel (Q95) : le choix reste modifiable. Quand la magie visée n'a plus d'entrée libre
 // (l'Arcane et l'Espace/Temps n'en ont que 3), le don ne donne rien et la fiche le dit (Q96). Un choix dont le don n'est plus acquis (niveau, spécialité,
-// don à choix, classe) est gardé sans effet et signalé (choix de game-design, comme maitrise_source_perdue de R148). Aucun calcul ne lit l'effet d'une
-// entrée : il est montré tel qu'écrit (« cette créature »). Pendant SQL : les règles don_obtenu_* de v_personnage_controle.
+// don à choix, classe) est gardé sans effet et signalé (choix de game-design, comme maitrise_source_perdue de R148). L'effet d'une entrée est montré tel
+// qu'écrit (« cette créature ») ; la fiche n'en compte que ses bonus chiffrés (don_bonus, décision R502) et trois phrases qui jouent tout le temps (« Force
+// solaire », « Science du critique », « Téméraire » : décision R505, donsDeClasseComptes). Pendant SQL : les règles don_obtenu_* de v_personnage_controle.
 // ------------------------------------------------------------------------------------------------------------------------------------------------
 
 /** Les entrées de toutes les classes (classes[].entrees), par identifiant, avec leur classe. */
@@ -5532,10 +5670,10 @@ const sansTypeDeTete = (texte) => String(texte ?? '').replace(/^\((?:Action|Réa
  * le type écrit une précision illisible, « X tour/combat » : genre `texte`), compteur (compteurDeLAction), seBrise (« l'objet se brise après »),
  * emplacement (accessoire), grisee (pourquoi elle est grisée, null sinon), epuisee (compteur à 0), utilisable (la sélectionner la consomme) }.
  * Grisée : la capacité d'une arme élémentaire cassée (solidité à 0, R74 ; réponse du propriétaire à Q80 : « Non, grisée ») ; une action d'équipement en
- * Symbiose (« Impossible d'utiliser les armes ou objets », R112 : comme « Utiliser » à la ceinture), sauf
- * l'arme élémentaire de la magie de la Symbiose (R167) ; jamais en Mode Hyper 100 % (R172 : sans les inconvénients des postures) ; jamais un don
- * (« (Posture X) », « (Rage) » restent listés tels qu'écrits) ; un compteur à 0 (`epuisee`). Une action sans compteur (sans limite écrite, rappel,
- * texte) n'est jamais grisée par sa limite.
+ * Symbiose (« Impossible d'utiliser les armes ou objets », R112 : comme « Utiliser » à la ceinture), sauf celle d'une arme qui y sert : l'arme élémentaire
+ * de la magie de la Symbiose (R167), toute arme élémentaire avec « Matérialiste » (R505) ; jamais en Mode Hyper 100 % (R172 : sans les inconvénients des
+ * postures) ; jamais un don (« (Posture X) », « (Rage) » restent listés tels qu'écrits) ; un compteur à 0 (`epuisee`). Une action sans compteur (sans
+ * limite écrite, rappel, texte) n'est jamais grisée par sa limite.
  */
 export function actionsDeLaFiche(regles, fiche) {
   const posture = postureDuMoment(regles, fiche);
@@ -5592,8 +5730,8 @@ export function actionsDeLaFiche(regles, fiche) {
     const element = ligne?.arme_id ? null : trouver(regles.armes_elementaires ?? [], ligne?.arme_elementaire_id);
     if (!element || !['actif', 'action'].includes(element.capacite_mode)) continue;
     // décision R167 : l'arme élémentaire de la magie de la Symbiose reste utilisable (postureDuMoment : symbiose.magies, vide tant qu'elle n'est pas
-    // choisie et pour le Potentiel Illimité)
-    const permise = Boolean(posture?.symbiose?.magies?.some((m) => m.id === element.magie_id));
+    // choisie et pour le Potentiel Illimité) ; avec « Matérialiste », toute arme portée l'est (décision R505), sa capacité avec elle
+    const permise = Boolean(posture?.symbiose?.magies?.some((m) => m.id === element.magie_id) || donAcquisQui(regles, fiche, (d) => d.arme_en_symbiose));
     // réponse du propriétaire à Q80 (« Non, grisée ») : l'arme cassée (solidité à 0, décision R74) ne sert plus, sa capacité non plus
     const cassee = durabiliteDArme(regles, fiche, rang)?.cassee ? 'Arme cassée (solidité à 0, décision R74) : réparez-la pour utiliser sa capacité' : null;
     ajouter({

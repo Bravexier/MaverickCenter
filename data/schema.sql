@@ -4811,7 +4811,7 @@ CREATE TABLE personnage_acquis_choix (
 -- ethnie_resistance type déjà pour leurs ethnies : 13 altérations, de Saignement à Peur), lues par la fiche, jamais écrites ici ; une seule résistance
 -- par choix (clé primaire).
 -- Résistance à une magie au choix (décision R137, migration 0071 : « Q43: Oui ») : Ocultomancien « Résilience » (« Augmente de 1 cran la résistance à
--- une magie au choix, à l'exception de l'arcane et de la corruption », source = l'identifiant du don, capacite.id) et Anansi d'Arcane (« 1 cran de
+-- une magie au choix », Arcane et Corruption comprises depuis R346 (3) ; source = l'identifiant du don, capacite.id) et Anansi d'Arcane (« 1 cran de
 -- résistance sur une magie aléatoire (sauf arcane et corruption) et son altération d'état », source = race_don.id) : la magie choisie ou tirée
 -- (`magie_id`), dont l'altération d'état (etat_magie) se lit dans les règles quand le don l'écrit, jamais gardée ici. Une ligne retient une altération
 -- (`etat_id`) ou une magie (`magie_id`), jamais les deux ni aucune.
@@ -4819,6 +4819,8 @@ CREATE TABLE personnage_acquis_choix (
 -- « Punis-moi ... » et « ... plus fort ! » (source = capacite.id, rang 1) retiennent une magie hors PI (`magie_id`), qui tient lieu de magie innée
 -- pour ces deux dons seulement ; le choix est retiré par la page et l'import du tableur quand la magie innée n'est plus le Potentiel Illimité
 -- (lib/fiche-moteur.mjs#resistanceChoixValables), ni la base ni le service ne le retirent : une ligne restée est ignorée par le moteur (comme R137).
+-- Vulnérabilité réduite (décision R505) : Ocultomancien « Adaptation » (« Réduit de 1 cran une vulnérabilité magique possédée en raison de la magie
+-- innée », source = capacite.id) retient la magie (`magie_id`) quand la magie innée est vulnérable à plusieurs ; une seule se compte sans choix.
 CREATE TABLE personnage_resistance_choix (
   personnage_id  TEXT    NOT NULL REFERENCES personnage(id) ON DELETE CASCADE,
   source         TEXT    NOT NULL CHECK (length(source) > 0),

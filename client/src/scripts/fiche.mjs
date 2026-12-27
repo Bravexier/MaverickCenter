@@ -43,14 +43,14 @@ import {
   durabiliteAEcrire, durabiliteDArme, emplacementsDeSorts, ethnieCompatible, ethnieImposee, ethniesDeLaRace, famillesMaitrisables, inventaireSelonLeMetier, inventaireSelonLesClasses, lignesDeSorts, magieAcquiseValable,
   magiesInneesPermises, maitriseDArme, maitriseDesSorts, gainsDeNiveau, detailDesDesBonus, niveauGlobal, bornesDuNm, nmDuSort, npmDesSorts, objetChoisi, objetsDesClasses, objetsDuMetier, prendreObjetDeClasse, progressionXp,
   bornesDuMultiplicateur, livreAuPlafond, livresAEnregistrer, livresApresAjout, livresApresChangement, livresApresRetrait, livresDe, multiplicateurDuCout, sortAuNm, sortPourUnLivre, sortsDesLivres, donDePreparation, jetDuSortPrepare, sortPrepare, sortsAEnregistrer, texteDuCritiquePrepare, sortsApresLeJet,
-  sortsApresChoixDEmplacement, sortsApresPreparation, sortsApresLaSymbiose, nmDuMoment, magieInactiveDuSort,
+  sortsApresChoixDEmplacement, sortsApresPreparation, sortsApresLaSymbiose, lignesDuNm, ligneDeLArmeEnSymbiose, nmDuMoment, origineDImmunite, magieInactiveDuSort,
   refusClasse, refusMagieAcquise, resistancesDe, sortsParNpm, trouver, ecrireValeurDuMoment, valeursDuMoment,
   armureApresChoix, armuresProposees, partiesApresReglage, partiesDeLArmure, partiesValables, poidsPortableDe, retraitsDeLArmureHorsListe,
   bouclierApresChoix, bouclierDe, catalogueDuSac, defenseDe, degatsRecus, ecritureDesMateriauxDuBouclier, effetDeCompetence, effetsDAccessoireProposes, materiauxDuBouclierPossibles, PARTIE_PAR_DEFAUT, partiesDuCorps, valeurDeCompetenceBornee,
   propositionsDuCatalogue, soliditeDuBouclierAEcrire, valeurDEffetDAccessoire,
   appliquerDegatsRecus, CASES_DE_LA_BARRIERE, coupDeDegats, elementsDeDegats, medusainDOffice, TYPES_DE_COUP,
-  acquisApresChoix, acquisApresRepartition, acquisChoixValables, acquisDesDons, magieTireeParLeMj, resistanceApresChoix, resistanceChoixValables, entrainementDe, entrainementsAEnregistrer, batonDuSac, contexteDesSorts, degatsDArmeDuMoment, magiesDesBatons, nomDuBaton, postureDuMoment, sortDuMoment,
-  creaturesDuSort, sacrificeDuSort, lignesDuCritique, critiqueAffichee,
+  acquisApresChoix, acquisApresRepartition, acquisChoixValables, acquisDesDons, magieAuChoix, magieTireeParLeMj, resistanceApresChoix, resistanceChoixValables, entrainementDe, entrainementsAEnregistrer, batonDuSac, contexteDesSorts, degatsDArmeDuMoment, magiesDesBatons, nomDuBaton, postureDuMoment, sortDuMoment,
+  creaturesDuSort, sacrificeDuSort, lignesDeLaPosture, lignesDuCritique, critiqueAffichee,
   carteDeMaitrise, compteurDeMaitrise, infobulleDeClasse, infobulleDeSpecialite, infobulleDuDonAChoisir,
   infobulleDArme, infobulleDArmeElementaire, infobulleDArmure, infobulleDArmureElementaire, infobulleDeMetier, infobulleDeSort, TYPES_DE_DON, groupesDArmesParMaitrise, ligneDeMaitrise, maitriseApresChoix, maitriseChoixValables, maitrisesParFamille, presentationDuCompteurDeMaitrise, sourcesDeMaitrise,
   armeDeLaLigne, armesElementairesProposees, effetDeLArmeElementaire, sortsFerDAutreElement, typeDeDegatsAffiche,
@@ -538,8 +538,9 @@ function construireMagies() {
  * ses magies (dans leur couleur) puis ses altérations d'état (cerclées de la couleur de leur magie), puis les types physiques (décision R174 : Estoc,
  * Frappe, Taille, cerclés de la couleur du palier), le détail des crans en infobulle (resistancesDe) ;
  * sous le tableau, les résistances à choisir — de la ligne du tableau de la race (« Au choix parmi les autres » du Drakos orange, décision R124 : une
- * liste des altérations des autres lignes), d'un don qui laisse une magie au choix ou tirée (décision R137 : Ocultomancien « Résilience », Anansi
- * d'Arcane : une liste des magies) ; personnage_resistance_choix ; surlignées et dans la liste des choix à faire tant qu'elles ne sont pas faites —, puis les
+ * liste des altérations des autres lignes), d'un don qui laisse une magie au choix ou tirée (décision R137 : Ocultomancien « Résilience » : une liste
+ * des magies) ou, quand la magie innée est vulnérable à plusieurs magies, l'une d'elles (décision R505 : Ocultomancien « Adaptation ») ;
+ * personnage_resistance_choix ; surlignées et dans la liste des choix à faire tant qu'elles ne sont pas faites —, puis les
  * dons qui laissent une autre résistance au choix (pas comptée).
  */
 function construireResistances() {
@@ -548,10 +549,10 @@ function construireResistances() {
   blocDuChoix.hidden = !resistancesAChoisir.length;
   reconstruire(blocDuChoix, JSON.stringify(resistancesAChoisir.map((c) => [c.source, c.rang, c.options])), () => resistancesAChoisir.map((c) => {
     const li = el('li', { class: 'fiche-champ acquis-choix__ligne', dataset: { choixCle: cleDeChoix.resistance(c.source, c.rang) } });
-    // une altération d'état (Drakos orange, R124) ou une magie, choisie ou tirée, et son altération quand le don l'écrit (R137) ; la magie tirée par le
-    // MJ qui tient lieu de magie innée pour un don du Flagelleur d'un personnage du Potentiel Illimité (R163)
+    // une altération d'état (Drakos orange, R124) ou une magie, choisie ou tirée, et son altération quand le don l'écrit (R137), une vulnérabilité de la
+    // magie innée (R505) ; la magie tirée par le MJ qui tient lieu de magie innée pour un don du Flagelleur d'un personnage du Potentiel Illimité (R163)
     const quoi = c.remplaceMagieInnee ? magieTireeParLeMj(c)
-      : `+${c.crans} cran de résistance${c.magie ? ` à une magie${c.alteration ? ' et à son altération d’état' : ''}` : ''}`;
+      : `+${c.crans} cran de résistance${c.magie ? ` à ${magieAuChoix(c)}${c.alteration ? ' et à son altération d’état' : ''}` : ''}`;
     const liste = el('select', {
       'aria-label': `${c.nom} : ${quoi} à choisir`,
       onchange: (ev) => { Object.assign(fiche, resistanceApresChoix(fiche, c.source, c.rang, ev.target.value || null, c.magie)); changer(); },
@@ -566,7 +567,7 @@ function construireResistances() {
   }));
   const magieDeLEtat = new Map(regles.magies.filter((m) => m.etat_id).map((m) => [m.etat_id, m]));
   const palierTeinte = (id) => { const x = trouver(regles.resistance_paliers, id); return x?.classe ? x : null; };
-  const detail = (c) => `${c.nom} : ${c.origines.map((o) => (o.immunite ? `immunisé (${o.nom})` : `${o.nom} ${signe(o.crans)}`)).join(' · ')}`
+  const detail = (c) => `${c.nom} : ${c.origines.map((o) => (o.immunite ? origineDImmunite(o) : `${o.nom} ${signe(o.crans)}`)).join(' · ')}`
     + (c.immunite || c.origines.length < 2 ? '' : ` = ${signe(c.crans)}`);
   reconstruire($('resistances'), JSON.stringify(paliers.map((p) => p.cibles.map(detail))), () => paliers.map((p) => el('tr', { class: trouver(regles.resistance_paliers, p.id)?.classe ?? null, dataset: { palier: p.id } },
     el('th', { scope: 'row' }, p.libelle, el('small', {}, p.effet)),
@@ -821,7 +822,8 @@ function construireCaracteristiques() {
           // le bonus au jet d'un don (décision R122 : « +5% à tout jet impliquant la Perception ») est dans le score, hors acquis : son détail, comme la posture
           const detail = [
             ...(c.jet ? [`${c.score - c.jet} % ${signe(c.jet)} au jet = ${c.score} %`, ...c.jetDetail.map((d) => `${signe(d.valeur)} ${d.nom} (bonus au jet, hors acquis)`)] : []),
-            ...(c.posture ? [`${c.score} % ${signe(c.posture)} (${nomDeLaPosture()})`] : []),
+            // la posture du moment, et le don qui en diminue le malus (décision R505 : « Téméraire »)
+            ...lignesDeLaPosture(c, nomDeLaPosture()),
             // la réussite critique (décision R180) : dès que son bonus n'est pas nul, le total, ses origines et le plafond (lignesDuCritique)
             ...lignesDuCritique(c.critique),
           ];
@@ -1590,7 +1592,7 @@ function tuileDeSort(sort, chargeable) {
       ...(sort.remarque && sort.remarque !== description ? [`Remarque : ${sort.remarque}`] : []),
       ...(manque ? [`Chakra insuffisant : ${texteDeCout} demandé, ${chakra} actuel`] : []),
       `Coût : ${texteDeCout}${sort.cout_secondaire ? ` + ${sort.cout_secondaire}` : ''}`,
-      ...calculsDuSort(sort, m, auNm),
+      ...lignesDuNm(nmLu), ...calculsDuSort(sort, m, auNm),
       ...(mc?.motCle && mc.infobulle ? ['Mot-clé', mc.infobulle.replace('\n', ' : ')] : []),
     ].join('\n');
     infobulle(carte, texte);
@@ -3351,7 +3353,8 @@ function construireEquipement() {
         ].join('\n');
       }
       // les dégâts du moment (décisions R100, R102) : la posture (Offensif : le maximum ; Défensif : ÷ 2 ; Symbiose : arme inutilisable, sauf l'arme
-      // élémentaire de la magie de la Symbiose, avec le bonus de la posture : R167) et un dé au maximum
+      // élémentaire de la magie de la Symbiose, avec le bonus de la posture : R167, et toute arme avec un don qui l'écrit, aux dégâts de cette magie, sans ce
+      // bonus : « Matérialiste », R505) et un dé au maximum ; le don qui change le dé de l'arme (« Artilleur », R505) est nommé
       const d = degatsDArmeDuMoment(regles, fiche, rang);
       des.hidden = !d;
       // une arme cassée : la pastille de ses dés grisée, « Cassée » (décision R74) ; ses dégâts, réparée, restent en infobulle ; de même en Symbiose
@@ -3362,14 +3365,16 @@ function construireEquipement() {
         des.title = [
           ...(dur?.cassee ? [`Arme cassée (solidité 0 / ${dur.max}). Réparée : ${valeur}`] : []),
           ...(d.inutilisable ? [`Posture ${d.inutilisable} : « Impossible d’utiliser les armes ou objets ». Hors de cette posture : ${valeur}`] : []),
+          ...[ligneDeLArmeEnSymbiose(d, Boolean(dur?.cassee))].filter(Boolean),
           `${d.notation} : ${d.nombre} dé${d.nombre > 1 ? 's' : ''} (maîtrise) de ${d.de ?? '—'}`,
+          ...(d.deDuDon ? [`${d.deDuDon.nom} : ${d.deDuDon.de} au lieu du ${d.deDuDon.avant}`] : []),
           ...d.bonus.map((b) => `${signe(b.valeur)} ${b.nom}`),
           ...d.moment.map((b) => (b.des ? `${b.nom} : +${b.des} dé${b.des > 1 ? 's' : ''}` : `${b.nom} : ${b.valeur}`)),
           ...(d.diviseur > 1 ? [`Posture ${calcul.posture.posture.nom} : dégâts infligés ÷ ${d.diviseur}, avant l’armure`] : []),
           ...d.porteeDetail.map((p) => `Portée ${signe(p.valeur)} ${p.nom}`),
           ...(d.nonComptes.length ? ['Non comptés :', ...d.nonComptes.map((n) => `+${n.valeur} ${n.nom} (${n.raison === 'mains' ? 'arme à une main non écrite' : RAISONS[n.raison]})`)] : []),
         ].join('\n');
-        des.toggleAttribute('data-posture', Boolean(d.moment.length || d.diviseur > 1));
+        des.toggleAttribute('data-posture', Boolean(d.moment.length || d.diviseur > 1 || d.enSymbiose));
       }
       const deux = attaqueADeuxArmes(regles, fiche);
       const main = deux?.mains[rang - 1];
@@ -4743,7 +4748,8 @@ function aEnvoyer() {
   // l'entraînement (décision R104) : une compétence par ligne, ou un texte non vide ; rangées dans l'ordre ; les choix d'acquis des dons débloqués
   f.entrainements = entrainementsAEnregistrer(f);
   f.acquis_choix = acquisChoixValables(regles, f);
-  // la résistance au choix de la ligne du tableau de la race (décision R124) : celle de la race et de l'ethnie de la fiche, une de ses options
+  // la résistance au choix de la ligne du tableau de la race (décision R124) : celle de la race et de l'ethnie de la fiche, une de ses options ; celle d'un
+  // don débloqué (décisions R137, R163, R505), de même
   f.resistance_choix = resistanceChoixValables(regles, f);
   // les maîtrises d'armes (décision R148) : la famille de chaque point à choisir d'une source acquise, parmi ses options ; plus de dés par famille (une
   // liste maitrises_armes envoyée avec maitrise_choix serait refusée : 409)

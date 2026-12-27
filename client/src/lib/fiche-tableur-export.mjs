@@ -97,7 +97,8 @@ export const CLES_DE_LA_NOTE = Object.freeze({
   // « <don> : <compétence> (<famille d'armes>) » (l'arme choisie, décision R119 : « Flétrisseur (Tueur) : Arme Légère (DAGUES) » ; la famille est celle
   // de la maîtrise au choix de la classe du don, calculée, décision R152 : l'import ne la relit pas)
   acquisChoix: 'Acquis au choix',
-  // la résistance au choix d'une ligne du tableau de la race (décision R124) : « <ligne> : <altération> » (« Écaille draconique : Poison »)
+  // la résistance au choix d'une ligne du tableau de la race (décision R124) : « <ligne> : <altération> » (« Écaille draconique : Poison ») ; à une magie,
+  // d'un don (décisions R137, R505) : « <don> : <magie> » (« Adaptation (Ocultomancien) : Eau »)
   resistanceChoix: 'Résistance au choix',
   resistancesAuChoix: 'Résistances au choix (non comptées)',
   modeHyperCent: 'Mode Hyper 100 %',
@@ -1128,11 +1129,13 @@ export function cellulesDeLaFiche(regles, fiche, { date = 'JJ/MM/AAAA', zones = 
   }
 
   // maîtrises : les dés calculés (décisions R148, R149 : maitrisesParFamille, 5 dés au plus), le 2e dé, le 3e… remplis (les « 2d », « 3d » du modèle
-  // restent écrits) ; l'import ne les relit pas, il les compare au calcul
+  // restent écrits) ; l'import ne les relit pas, il les compare au calcul. Le dé que le modèle écrit à côté de la famille (« Bombes (d6) ») suit le don qui le
+  // change (« Bombes (d12) » : « Artilleur », décision R505), comme les dégâts de l'arme ; sans don, le libellé du modèle reste
   const maitrises = maitrisesParFamille(regles, f);
   for (const m of MAITRISES) {
     const l = maitrises.find((x) => x.famille === m.famille);
     if (!l) continue;
+    if (l.don) ecrire(m.libelle.adresse, `${m.libelle.nom} (${l.de.toLowerCase()})`);
     for (const adresse of casesDesDes(m).slice(0, Math.max(0, l.des - 1))) remplis[adresse] = REMPLISSAGE_DE_ATTEINT;
   }
   // une famille que la grille fixe du modèle n'a pas (créée sur le site de dev, décision R159 ; limite du classeur, pas une règle) : ses dés ne vont dans
@@ -1386,7 +1389,8 @@ export function cellulesDeLaFiche(regles, fiche, { date = 'JJ/MM/AAAA', zones = 
     const arme = c.arme && c.choisi ? ` (${nomDe(regles.familles_armes, c.arme_famille_id)})` : '';
     if (choisi) noter(K.acquisChoix, `${c.nom} : ${choisi}${arme}`);
   }
-  // une altération d'état (R124) ou une magie (R137 : Ocultomancien « Résilience » ; plus l'Anansi d'Arcane, R339), par son nom
+  // une altération d'état (R124) ou une magie (R137 : Ocultomancien « Résilience » ; plus l'Anansi d'Arcane, R339 ; R505 : « Adaptation », quand la magie
+  // innée a plusieurs vulnérabilités), par son nom
   for (const c of resistances.aChoisir) if (c.fait) noter(K.resistanceChoix, `${c.nom} : ${nomDe(c.magie ? regles.magies : regles.etats, c.choisi)}`);
   noter(K.resistancesAuChoix, resistances.auChoix.join(', '));
   if (hyper?.cent.debloque) noter(K.modeHyperCent, MODE_HYPER_CENT_DEBLOQUE);

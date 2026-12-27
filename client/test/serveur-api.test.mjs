@@ -1258,6 +1258,14 @@ test('résistance à une magie au choix (décision R137, migration 0071) : la ma
   }
 });
 
+test('une vulnérabilité de la magie innée (décision R505 : Ocultomancien « Adaptation ») : la magie_id dont la source est le don, enregistrée et relue à l’identique à côté de « Résilience », comme R137', () => {
+  const choix = ['capacites/ocultomancien-adaptation', 'capacites/ocultomancien-resilience'].map((source) => ({ source, rang: 1, magie_id: 'magies/magie-de-leau' }));
+  const r = appel('POST', '/api/personnages', { ...ficheConforme('Adaptée'), magie_innee_id: 'magies/magie-du-feu', resistance_choix: choix });
+  assert.equal(r.statut, 201, JSON.stringify(r.corps));
+  assert.deepEqual(r.corps.personnage.resistance_choix, choix.map((c) => ({ ...c, etat_id: null })));
+  assert.deepEqual(lire(r.corps.personnage.id), r.corps, 'relue à l’identique');
+});
+
 test('magie tirée d’un don du Flagelleur (décision R163) : la magie_id dont la source est le don, enregistrée et relue à l’identique, comme R137', () => {
   const choix = [
     { source: 'capacites/flagelleur-plus-fort', rang: 1, magie_id: 'magies/magie-de-la-glace' },

@@ -823,6 +823,42 @@ test('résistances à une magie (décision R137) : « Résilience » (une magie 
   assert.deepEqual(relu.fiche.resistance_choix, []);
 });
 
+test('une vulnérabilité de la magie innée (décision R505) : « Adaptation » (Ocultomancien) dans la note (« Résistance au choix »), relue telle quelle, point fixe ; une magie à laquelle la magie innée n’est pas vulnérable : non reprise ; une seule vulnérabilité, comptée d’office : aucune ligne', async () => {
+  const ADAPTATION = 'capacites/ocultomancien-adaptation';
+  const { niveau, specialite_id: specialite } = regles.classes.find((c) => c.id === 'classes/ocultomancien').dons.find((d) => d.id === ADAPTATION);
+  const tisseuse = (magie, choix) => {
+    const f = {
+      ...ficheVide('Tisseuse'), race_id: 'races/humain', ethnie_id: 'races/humain#ethnie:humain-toundra', magie_innee_id: magie, mode_classe: 'bi', xp: xpDuNiveau(niveau),
+      classes: [{ rang: 1, classe_id: 'classes/ocultomancien', specialite_id: specialite }],
+      caracteristiques: regles.caracteristiques.map((k) => ({ caracteristique_id: k.id, base: 3, croix: 0 })),
+      resistance_choix: choix ? [{ source: ADAPTATION, rang: 1, magie_id: choix }] : [],
+    };
+    f.capacites = M.donsAChoisir(regles, f).flatMap((d) => d.groupes.map((g) => ({ capacite_id: g.options.find((o) => o.id === ADAPTATION)?.id ?? g.options[0].id })));
+    assert.ok(f.capacites.some((c) => c.capacite_id === ADAPTATION), 'le don pris');
+    return f;
+  };
+  const nomDe = (id) => regles.magies.find((m) => m.id === id).nom;
+  const vulnerable = (magie, id) => regles.magies.find((m) => m.id === magie).resistances.some((e) => e.type === 'magie' && e.id === id && e.crans < 0);
+  const [FEU, EAU, ESPACE] = ['magies/magie-du-feu', 'magies/magie-de-leau', 'magies/magie-de-lespace-temps'];
+  assert.ok(vulnerable(FEU, EAU) && !vulnerable(FEU, ESPACE), 'le Feu est vulnérable à l’Eau, pas à l’Espace/Temps');
+  const f = tisseuse(FEU, EAU);
+  assert.deepEqual(commeLaPage(f).resistance_choix, f.resistance_choix, 'le choix fait');
+  const r = await verifier(f, 'une vulnérabilité de la magie innée');
+  assert.deepEqual(r.fiche.resistance_choix, f.resistance_choix);
+  const note = (x) => lignesDeLaNote(x.cellules).filter((l) => l.nom === 'resistanceChoix').map((l) => l.valeur);
+  assert.deepEqual(note(r), [`Adaptation (Ocultomancien) : ${nomDe(EAU)}`]);
+  // une magie que la magie innée ne craint pas : pas reprise, l'import le dit
+  const ligne = `Adaptation (Ocultomancien) : ${nomDe(ESPACE)}`;
+  const cellules = { ...r.cellules, [ORDINATEUR.note]: r.cellules[ORDINATEUR.note].replace(`Résistance au choix : ${note(r)[0]}`, `Résistance au choix : ${ligne}`) };
+  const classeur = await lireClasseur(await ecrireXlsx(MODELE, { cellules, remplis: r.remplis, alignements: r.alignements, descriptionImage: 'logo', titre: f.nom }), { nom: 'essai.xlsx' });
+  const relu = ficheDuClasseur(regles, classeur.feuille('Personnage'), { nomFichier: 'essai.xlsx', date: DATE, logo: LOGO, empreintePortrait: null });
+  assert.ok(relu.nonRepris.includes(`Résistance au choix « ${ligne} » : pas une option de ce choix`), relu.nonRepris.join('\n'));
+  assert.deepEqual(relu.fiche.resistance_choix, []);
+  // l'Espace/Temps n'est vulnérable qu'à une magie : rien à choisir ni à écrire, l'aller-retour reste le même
+  const office = tisseuse(ESPACE);
+  assert.deepEqual(note(await verifier(office, 'une seule vulnérabilité')), []);
+});
+
 test('magie tirée d’un don du Flagelleur (décision R163) : Potentiel Illimité, Archimage et Flagelleur Masochiste, « Punis-moi ... » : « Punis-moi ... (Flagelleur) : Feu » dans la note, relue telle quelle, point fixe ; les paliers exportés la comptent', async () => {
   const PUNIS = 'capacites/flagelleur-puni-moi';
   const f = {
