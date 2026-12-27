@@ -1,7 +1,7 @@
 # Ce qu'il reste à valider sur la base de données
 
 Deux listes : les **choix de forme** du schéma (ce que tu peux relire dans [`apercu.md`](apercu.md)) et les **questions de contenu** que les sources ne tranchent pas.
-Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R503, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
+Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R517, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
 
 ## 1. Choix de forme du schéma
 
@@ -640,7 +640,8 @@ Chaque arme du tableau porte « Une main », « Deux mains » ou « Bâtarde » 
 | MA1 | **Armes de poing en paire** (Gants, Griffes, Griffe d'ours, Glasius, Poing de Puissance, Tonfa) : (a) bâtarde ; (b) deux mains. Le don « Étourdissement » du Boxeur écrit : « Les coups avec des armes de pugilats avec un bouclier ont 5% de chance d'étourdir l'ennemi. » | **Décidé (R504)** : (a), bâtarde |
 | MA2 | **Armes de jambes** (Grèves, Grèves cloutées, Super jambe, Tibia de Véloce), qui laissent les mains libres : (a) une main ; (b) deux mains ; (c) bâtarde. | **Décidé (R504)** : (c), bâtarde |
 | MA3 | **Lances simples** (Lance, Lance fine, Lanclair, Harpon, Trident, Bident) : (a) bâtarde ; (b) deux mains. | (a), bâtarde |
-| MA4 | **Armes de monstres** : 11 n'ont pas de valeur (Aiguille de vitrail, Arc du rayon, Dague crépusculaire, Épée d'argile, Épée de verre, Griffe de boue, Griffe de carcalanche, Lame de cristal, Lame de verre rouge, Lance de sable, Lance d'os jaune), et elles ne se modifient pas sur le site (R45 : « des armes qui sont exclusives pour des monstres »). (a) les laisser sans tag ; (b) leur donner aussi leurs mains. | (a), aucun tag |
+| MA4 | **Armes de monstres** : 11 n'ont pas de valeur (Aiguille de vitrail, Arc du rayon, Dague crépusculaire, Épée d'argile, Épée de verre, Griffe de boue, Griffe de carcalanche, Lame de cristal, Lame de verre rouge, Lance de sable, Lance d'os jaune), et elles ne se modifient pas sur le site (R45 : « des armes qui sont exclusives pour des monstres »). (a) les laisser sans tag ; (b) leur donner aussi leurs mains. | **Décidé (R517)** : elles se rangent parmi les autres armes, avec la mention « Arme de monstre » ; leurs mains se remplissent selon R501 |
+| MA5 | **Maîtrise d'une arme de monstre** (R517) : rangée parmi les épées, une épée de monstre (a) profite de la maîtrise Épées comme les autres épées ; (b) n'a jamais de maîtrise (R45 : « Donc pas de Maitrise à mettre dessus. »). | **Décidé (R517)** : (a), la maîtrise de sa famille |
 
 ## 19. Dons et armures : ce que la fiche ne compte pas, questions (2026-12-26)
 

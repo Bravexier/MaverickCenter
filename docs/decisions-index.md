@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 512 décisions, de R1 à R516, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 513 décisions, de R1 à R517, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -518,3 +518,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R514 | Glossaire : la résistance et la vulnérabilité magiques… |
 | R515 | Effets écrits des armures portées : initiative, vitess… |
 | R516 | Arbalètes : jamais « Bâtarde » (2026-12-27). L'Arbalét… |
+| R517 | Armes de monstres rangées parmi les autres (2026-12-27… |
