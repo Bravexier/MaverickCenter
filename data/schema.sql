@@ -24,7 +24,7 @@
 --     L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 200;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 201;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -3489,6 +3489,7 @@ CREATE TABLE arme (
   origine          TEXT    NOT NULL REFERENCES famille(id) CHECK (origine IN ('equipement', 'craft', 'docs_typees')),
   source_ref       TEXT    NOT NULL CHECK (length(source_ref) > 0),
   remarque TEXT,   -- remarque ou information supplémentaire (texte libre, vide par défaut) ; reprend les notes de cellule du classeur de la ligne
+  de_monstre       INTEGER NOT NULL DEFAULT 0 CHECK (de_monstre IN (0, 1)),   -- 1 : arme de monstre, rangée dans sa famille comme les autres, avec la mention (décision R517, migration 0201)
   UNIQUE (famille_id, nom_cle),
   CHECK ((portee_min IS NULL) = (portee_max IS NULL)),
   CHECK (portee_max IS NULL OR portee_max >= portee_min),

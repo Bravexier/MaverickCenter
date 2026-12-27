@@ -811,8 +811,13 @@ ne sert qu'à la recherche et aux `[[liens]]`, et suit les tables à chaque modi
   un type de dégâts au mot-clé de clé `une-main`, `deux-mains` ou `batarde` (ou d'une clé qu'il a quittée) ; sans mot-clé, le libellé nu ; sans valeur, rien.
   Mêmes libellés dans le panneau de l'arme, le mode modification et les notes de version (`lib/arme-champs.mjs#MAINS`). La mention de la cellule Nom
   (« une ou deux mains ») reste celle de l'onglet.
-- **Un tableau par famille** (bandeau de l'onglet du classeur : Épées, Dagues…), celui que montre son entrée du menu, qui ne se replie plus ; sans les armes de monstres
-  (décision R45), aéré (« l'affichage est trop serré »). Colonnes : Nom (la description en infobulle), Compétence, Type, Dégâts, Type de dégâts, Portée, Solidité, Origine ; les **effets
+- **Arme de monstre** (`arme.de_monstre`, décision R517) : une arme de monstre est rangée dans sa famille comme les autres, avec la mention « Arme de
+  monstre » : un tag sous le nom, à côté de celui des mains, repris dans la fiche de l'arme ; un simple tag, sans mot-clé ni définition. Sans prix écrit,
+  la fiche de l'arme ne compte aucun montant pour elle (« — », ni « 0 » ni total « ou … » ; les niveaux d'amélioration et les matériaux se comptent
+  comme pour les autres). En mode modification : colonne « Arme de monstre » (Oui / Non), comme « Arme de départ », et le champ du formulaire
+  « Nouvelle arme » ; la famille d'une arme ne se change pas à l'écran (le service et les lots le font).
+- **Un tableau par famille** (bandeau de l'onglet du classeur : Épées, Dagues…), celui que montre son entrée du menu, qui ne se replie plus ; sans la famille ARME DE
+  MONSTRES (décisions R45 et R517 : les armes rangées ailleurs s'affichent), aéré (« l'affichage est trop serré »). Colonnes : Nom (la description en infobulle), Compétence, Type, Dégâts, Type de dégâts, Portée, Solidité, Origine ; les **effets
   supplémentaires** sur une seconde ligne, sous l'arme (« à l'instar des sorts choisis de la fiche de personnage » : `tr.arme-suite`, cachée quand l'arme
   n'en a pas ; survol, sélection et couleur avec l'arme). Les colonnes Dégâts (dé de l'arme, « D8 au lieu du D10 » de son effet, sinon celui de son type ;
   plus son bonus), Type de dégâts, Portée (1 par défaut, décision R50), Solidité (le mot-clé du glossaire, sa définition en infobulle ; 2 crans de base, corrigés par « 1 seul cran » ou « ±1 cran »), Origine

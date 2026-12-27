@@ -379,11 +379,23 @@ async function chargerLaForge(recherche = '') {
       el('td', {}, el('span', { class: 'arme-cout', 'data-ro': '15' }))),
     el('tr', { class: `arme-suite${classes ? ' arme-suite--elementaire couleur-magie-sang' : ''}` }, el('td', { class: 'arme__effets' }, el('span', { class: 'arme-effet' }, 'Pointe bordeaux'))),
   ];
+  // une arme de monstre rangée dans la famille (R517) : sa mention, ni prix ni effet
+  const monstre = [
+    el('tr', { class: 'arme', id: 'arme-monstre', 'data-arme': 'arme-monstre' },
+      el('th', { class: 'arme__nom' }, el('button', { class: 'arme__choisir' }, 'arme-monstre'), el('span', { class: 'arme__mains' }, 'deux mains'),
+        el('span', { class: 'arme__monstre' }, el('span', { class: 'arme-monstre' }, 'Arme de monstre'))),
+      el('td', { class: 'arme__type' }, 'Arc'),
+      el('td', {}, el('span', { class: 'arme-degats', 'data-de': 'D8', 'data-bonus': '0' })),
+      el('td', {}, el('span', { 'data-durabilite': '2' })),
+      el('td', {}, el('span', { class: 'arme-cout' }, '—'))),
+    el('tr', { class: 'arme-suite' }, el('td', { class: 'arme__effets' }, el('span', { class: 'vide' }, '—'))),
+  ];
   const famille = el('section', { class: 'tableau armes-famille is-active', id: 'famille-arc' },
     el('h4', { class: 'armes-famille__titre' }, el('span', { class: 'armes-famille__compte' }, '2 armes')),
     el('table', {}, el('tbody', {},
       ...ligneDArme('arme-arc-arc-court', '', {}, 'D8', 0, 2, 'arc', 'deux mains',
         [el('button', { class: 'arme__elementaire', 'data-arme-elementaire': 'arme-elementaire-arc-sang', 'aria-expanded': 'false', 'aria-controls': 'arme-elementaire-arc-sang' })]),
+      ...monstre,
       ...ligneDArme('arme-elementaire-arc-sang', 'arme--elementaire couleur-magie-sang', { 'data-elementaire': 'Sang', 'data-gemme': 'Grenat', 'data-base': 'arme-arc-arc-court' }, 'D8', 8, 4, 'arc arme-legere', 'une ou deux mains'))));
   const racine = el('div', { class: 'armes', 'data-armes': '' },
     el('div', { 'data-armes-filtre': '' }, el('button', { class: 'armes-filtre__choix', 'data-competence': 'arc', 'aria-pressed': 'false' })),
@@ -540,4 +552,20 @@ test('R401 : une arme élémentaire choisie se replie avec son bouton et ferme l
   const q = await chargerLaForge('?arme=arme-elementaire-arc-sang');
   assert.equal(q.q('#arme-elementaire-arc-sang').classList.contains('est-depliee'), true);
   assert.equal(q.q('[data-arme-elementaire]').getAttribute('aria-expanded'), 'true');
+});
+
+test('R517 : la fiche d’une arme de monstre dit « Arme de monstre » ; sans prix écrit, aucun montant inventé ni « null »', async () => {
+  const p = await chargerLaForge();
+  p.clic('#arme-monstre .arme__choisir');
+  assert.equal(p.q('.arme-fiche__identite .arme-monstre').textContent, 'Arme de monstre');
+  const texte = () => `${p.q('.arme-fiche').innerHTML} ${p.q('[data-armes-bulles]').innerHTML}`;
+  assert.equal(p.tuiles().at(-1), '—', 'sans prix ni amélioration');
+  assert.doesNotMatch(texte(), /null|NaN|undefined|arme-fiche__ou/);
+  // forgée : seuls les niveaux d'amélioration ont un montant, jamais un total « ou … » qui passerait pour le prix de l'arme
+  p.clic('#amelioration-5 .amelioration__choisir');
+  assert.notEqual(p.tuiles().at(-1), '—');
+  assert.doesNotMatch(texte(), /null|NaN|undefined|arme-fiche__ou/);
+  // une autre arme : plus de mention
+  p.clic('#arme-arc-arc-court .arme__choisir');
+  assert.equal(p.q('.arme-fiche__identite .arme-monstre'), null);
 });

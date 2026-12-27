@@ -108,7 +108,7 @@ métier : `/api/v1/metiers/metiers%2Facrobate/` ; une capacité de carte de mons
 | `?<colonne>=<valeur>` | Égalité ; répété, l'une OU l'autre (`?famille_id=a&famille_id=b`) ; vide, la colonne est vide (NULL, ou texte vide) ; une colonne inconnue : `400` qui donne les colonnes |
 
 Une liste ne rend que les colonnes de liste de la ressource (`liste` du catalogue) ; une liste de lignes liées, toutes leurs colonnes. Une
-ressource qui ne prend qu'une partie d'une table (les armes sans celles des monstres, les pages du guide…) applique toujours sa condition.
+ressource qui ne prend qu'une partie d'une table (les armes sans le bandeau ARME DE MONSTRES, les pages du guide…) applique toujours sa condition.
 Une colonne de la table qui s'appelle `cle` ou `adresse` (`alias`, `invocation_bloc`, `note_version_ligne`, `historique_modification` : `historique/<lot>/modifications/<rang>`) se lit
 `colonne_cle` / `colonne_adresse` dans une liste ou une ligne liée (le détail, `element`, la garde sous son nom).
 
@@ -313,6 +313,8 @@ son niveau et ses contrôles se recalculent (R42).
 | `batons-magiques/` | Bâtons magiques | `baton_magique` | modifier | — |
 | `panneaux-de-regles/` | Panneaux de règles | `panneau_regles` | modifier | `blocs` (créer, modifier, supprimer) |
 | `machines-de-guerre/` | Machines de guerre | `machine_guerre` | modifier | — |
+
+**Armes** (décision R517) : `famille_id` se change par `PATCH armes/<id>/` (l'arme va à la fin de sa nouvelle famille, identifiant inchangé ; nom déjà pris : `409` ; jamais ARME DE MONSTRES : `400`) ; `de_monstre` (`0` / `1`, facultatif à la création) porte la mention « Arme de monstre », filtrable (`armes/?de_monstre=1`). `armes-de-monstres/` ne sert plus que les armes encore sous l'ancien bandeau, en lecture seule.
 
 ### Artisanat et ressources (`artisanat`)
 

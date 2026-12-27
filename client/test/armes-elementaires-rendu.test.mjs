@@ -123,7 +123,7 @@ test('R401 : les mains — « deux mains » quand le tableau l’écrit, sinon u
   }
   const f = armes.familles.find((x) => x.armes.some((a) => a.mains === 'une_ou_deux'));
   const catalogue = htmlDeLigneDArme(f.armes.find((a) => a.mains === 'une_ou_deux'), contexte);
-  assert.match(catalogue, /<\/button><\/span><span class="arme__mains"[^>]*><span class="arme-main">[^<]*<\/span><\/span><span class="arme__note"/);
+  assert.match(catalogue, /<\/button><\/span><span class="arme__mains"[^>]*><span class="arme-main">[^<]*<\/span><\/span><span class="arme__monstre"/);
 });
 
 test('R401, type de dégâts : la colonne dit les types physiques écrits (tous, aucun choix), puis « + » et la magie ; sans type écrit, la magie seule', () => {

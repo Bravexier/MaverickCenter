@@ -43,6 +43,7 @@ const APRES_REMARQUE = {
   caracteristique: ['mot_cle_id', 'ordre_carte'], competence: ['mot_cle_id'], dieu: ['mot_cle_id'], maladie: ['page_id'], affinite: ['magie_id'],
   creature_attaque: ['type_ecriture'],   // 0192 : l'écriture d'origine du type (ALTER TABLE, la copie type_brut retirée)
   materiau_arme: ['genre'], materiau_armure: ['genre'],   // 0148 : le genre constant de l'extension de ressource (table reconstruite, colonne en dernier avant ses contraintes)
+  arme: ['de_monstre'],   // 0201 : la mention « Arme de monstre » (ALTER TABLE, R517)
 };
 
 test('toute table d’entités a une colonne `remarque` TEXT facultative, en dernier (sauf colonnes ajoutées ensuite par migration) ; aucune autre table n’en a (la table page non plus)', () => {

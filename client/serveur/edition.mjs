@@ -122,7 +122,7 @@ import {
   ancienneCleDeCibleDeDefense, ancienneEcritureDesCapacites, ancienneEcritureDesResistances, capacitesDeMonstre, domainesDuBestiaire, especesDeMonstres, groupesDeMonstres, lignesDuBestiaire as lignesRenduesDuBestiaire,
   operationsDuBestiaire,
 } from './edition-bestiaire.mjs';
-import { contexteDuCorpsDesArmes, domainesDesArmes } from './edition-armes.mjs';
+import { contexteDuCorpsDesArmes, domainesDesArmes, suivreLeCorpsDesArmes } from './edition-armes.mjs';
 import {
   ameliorationsParCible, ancienneEcritureDesArmures, domainesDesArmures, ecrituresDesValeursCalculees, niveauxDeLaCible, TABLES_DES_VALEURS_CALCULEES, valeursCalculeesParLeLot,
 } from './edition-armures.mjs';
@@ -4374,6 +4374,10 @@ const OPERATIONS_DU_LOT = {
     if (gelee) throw new ErreurEdition(409, gelee);
     const modifiee = ctx.w.modifier(op.table, op.cle, op.valeurs);
     suivreLeTableauDesDons(ctx, op.table, avant, modifiee ?? lireLigne(ctx.db, op.table, op.cle));
+    // le rang d'une arme remis par l'annulation d'un lot (décision R517 : une arme rendue à sa famille) : son tableau du corps revient dans l'ordre
+    if (op.table === 'arme' && ctx.annulation && Object.hasOwn(op.valeurs, 'ordre')) {
+      suivreLeCorpsDesArmes(ctx, 'arme', avant, modifiee ?? lireLigne(ctx.db, op.table, op.cle), ErreurEdition);
+    }
     // le titre de la page d'une race ou d'une classe suit son nom s'il le portait encore (R316 (6)) ; l'adresse suit en fin de lot (edition-adresses.mjs). Ici et
     // non en fin de lot : l'annulation repasse par cette opération pour le nom, et le titre revient avec lui
     if ((op.table === 'race' || op.table === 'classe') && Object.hasOwn(op.valeurs, 'nom')) suivrePage(ctx, avant.id, { titre: [avant.nom, op.valeurs.nom] });

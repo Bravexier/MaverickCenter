@@ -159,7 +159,7 @@ test('une ligne par arme, dans l’ordre de l’onglet (mêlée, puis distance) 
   assert.equal(new Set(ids).size, ids.length, 'identifiants uniques');
 });
 
-test('colonnes : Nom, Compétence, Type, Dégâts, Type de dégâts, Portée, Solidité, Origine ; Description, Coût, Effet, départ et Remarque en mode modification', options, () => {
+test('colonnes : Nom, Compétence, Type, Dégâts, Type de dégâts, Portée, Solidité, Origine ; Description, Coût, Effet, départ, arme de monstre et Remarque en mode modification', options, () => {
   const tete = main.slice(main.indexOf('<thead>'), main.indexOf('</thead>'));
   const colonnes = [...tete.matchAll(/<th scope="col"(?: class="ed-seul")?>(.*?)<\/th>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
   // « Solidité » partout à la place de « Durabilité » : l'en-tête est le mot-clé du glossaire, sa définition en infobulle (migration 0058)
@@ -179,8 +179,8 @@ test('colonnes : Nom, Compétence, Type, Dégâts, Type de dégâts, Portée, So
     assert.ok(historiqueSite(base).supprimee('mot_cle', { id: idSolidite }), 'le mot-clé « solidite » manque sans que le site de dev l’ait supprimé');
   }
   assert.ok(!/durabilit/i.test(main.replace(/data-[\w-]*durabilite[\w-]*(="[^"]*")?|arme-bulle-durabilite|arme__durabilite|arme-durabilite/g, '')), 'plus de « durabilité » affichée');
-  assert.equal(colonnes.length - 5, COLONNES_D_UNE_ARME);
-  assert.equal((tete.match(/class="ed-seul"/g) ?? []).length, 5);
+  assert.equal(colonnes.length - 6, COLONNES_D_UNE_ARME);
+  assert.equal((tete.match(/class="ed-seul"/g) ?? []).length, 6);
   assert.equal(colonnes.at(-1), 'Remarque');
 });
 
@@ -202,6 +202,9 @@ test('armes de départ en bleu avec l’infobulle « Arme de départ » ; descri
     assert.equal(ligne.includes('arme--depart') && ligne.includes('title="Arme de départ"'), a.depart_possible === 1, a.id);
     if (a.description) assert.ok(ligne.includes(`title="${echapper(texteSansBalises(a.description, vocabulaire))}"`), `${a.id} : description en infobulle`);
     assert.ok(ligne.includes(`data-ed="${echapper(attributEd('arme', { id: a.id }, 'effet'))}"`), `${a.id} : effet modifiable`);
+    // la mention « Arme de monstre » (R517) : sous le nom si la base la porte, modifiable dans sa colonne
+    assert.equal(ligne.includes('<span class="arme-monstre">'), a.de_monstre === 1, `${a.id} : la mention`);
+    assert.ok(ligne.includes(`data-ed="${echapper(attributEd('arme', { id: a.id }, 'de_monstre'))}"`), `${a.id} : mention modifiable`);
     // la remarque (demande du propriétaire, décision R91) : modifiable dans sa colonne, l'étoile à côté du nom refaite depuis la ligne (en lecture)
     assert.ok(ligne.includes(`<td class="arme__remarque-texte ed-seul" data-ed="${echapper(attributEd('arme', { id: a.id }, 'remarque'))}">`), `${a.id} : remarque modifiable`);
     assert.ok(ligne.includes(`<span class="arme__note" data-ed-lecture="${echapper(attributEd('arme', { id: a.id }, 'remarque'))}" data-ed-rendu="arme-remarque">`), `${a.id} : étoile en lecture`);

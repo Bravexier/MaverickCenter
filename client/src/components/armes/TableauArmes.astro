@@ -35,8 +35,8 @@ import Tableau from '../Tableau.astro';
 // séparé des armes élémentaires était retiré (« Le retirer ») ; la décision R485 ajoute, sans rien changer ici, le tableau TableauElementaires.astro.
 // En lecture sur le site de dev. Le compte du tableau (et de l'entrée du menu) compte les armes de base.
 // Mode modification (site de dev) : chaque champ porte son `data-ed` ; les colonnes tirées de l'effet sont en lecture (`data-ed-lecture`, recalculées
-// par le service) ; cinq colonnes n'apparaissent qu'en mode modification (classe `ed-seul`) : Description, Coût, Effet (le texte de l'onglet du classeur, d'où
-// les colonnes tirées viennent), Arme de départ, Remarque (l'étoile ★ à côté du nom ; vidée, l'étoile part).
+// par le service) ; six colonnes n'apparaissent qu'en mode modification (classe `ed-seul`) : Description, Coût, Effet (le texte de l'onglet du classeur, d'où
+// les colonnes tirées viennent), Arme de départ, Arme de monstre (R517), Remarque (l'étoile ★ à côté du nom ; vidée, l'étoile part).
 type Armes = ReturnType<typeof chargerArmes>;
 interface Props {
   famille: Omit<Armes['familles'][number], 'categorie' | 'armes'> & { armes: readonly Armes['familles'][number]['armes'][number][] };
@@ -83,6 +83,7 @@ const ed = (colonne: string) => attributEd('arme_famille', { id: famille.id }, c
       <th scope="col" class="ed-seul"><span data-ed={ed('cout_libelle')}>{famille.cout_libelle}</span></th>
       <th scope="col" class="ed-seul">Effet (texte de l’onglet)</th>
       <th scope="col" class="ed-seul">Arme de départ</th>
+      <th scope="col" class="ed-seul">Arme de monstre</th>
       <th scope="col" class="ed-seul">Remarque</th>
     </tr>
   </thead>

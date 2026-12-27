@@ -116,6 +116,9 @@ export function htmlDesEffets(effet) {
  * balise du glossaire (« {{…|Espace/Temps}} », que le site ne reconnaîtrait plus). `html` : déjà échappé. */
 export const enMorceaux = (html) => html.replace(/\{\{.*?\}\}|\//g, (m) => (m === '/' ? '/<wbr>' : m));
 
+/** La mention d'une arme de monstre (`arme.de_monstre`, décision R517) : un simple tag, sans mot-clé ni définition. */
+export const MENTION_DE_MONSTRE = 'Arme de monstre';
+
 /** Rendus nommés (attribut `data-ed-rendu`), fusionnés dans lib/edition-rendu.mjs#RENDUS : (valeur de la colonne, ligne, contexte) → HTML. */
 export const RENDUS_DES_ARMES = {
   // le tag des mains, relié à son mot-clé comme un type de dégâts (décision R504) ; rien sans valeur
@@ -123,6 +126,9 @@ export const RENDUS_DES_ARMES = {
     const m = MAINS.find((x) => x.valeur === valeur);
     return m ? `<span class="arme-main">${htmlDeLaValeur(ctx.liens?.mains?.[valeur] ?? null, m.affiche)}</span>` : '';
   },
+  // la mention sous le nom, à côté des mains (R517) ; rien pour une autre arme
+  'arme-monstre': (valeur) => (Number(valeur) === 1 ? `<span class="arme-monstre">${MENTION_DE_MONSTRE}</span>` : ''),
+  'arme-monstre-choix': (valeur) => (Number(valeur) === 1 ? 'Oui' : 'Non'),
   'arme-competence': (valeur, _ligne, ctx = {}) => htmlDeCompetence(valeur, ctx),
   'arme-type': (valeur, _ligne, ctx = {}) => enMorceaux(e(typeDe(valeur, ctx)?.libelle ?? valeur ?? '')),
   // dégâts de l'arme nue : son dé et son bonus (« D10+5 »)
@@ -217,7 +223,7 @@ export const COLONNES_D_UNE_ARME = 8;
  * construction du site : src/scripts/edition/armes.mjs) : un seul HTML, deux `<tr>`. La première porte les colonnes ; la seconde (`arme-suite`), sous
  * elle, ses effets supplémentaires, comme l'effet d'un sort choisi sous sa ligne dans la fiche de personnage (demande du propriétaire) ; vide, elle se
  * cache (styles/armes/armes.css). Chaque champ porte son `data-ed` ; les colonnes tirées de l'effet sont en lecture (`data-ed-lecture`) ; Description,
- * Coût, Effet, Arme de départ et Remarque ne s'affichent qu'en mode modification (`ed-seul`) ; l'étoile de la remarque, à côté du nom, est en lecture
+ * Coût, Effet, Arme de départ, Arme de monstre et Remarque ne s'affichent qu'en mode modification (`ed-seul`) ; l'étoile de la remarque, à côté du nom, est en lecture
  * (refaite depuis la ligne après un enregistrement : elle part avec une remarque vidée, apparaît avec une remarque saisie). `a` : la ligne de la table arme.
  * Portée, Solidité et Origine portent le nom de leur colonne (`data-label`, celui de l'en-tête) : dans un cadre étroit, une arme est une carte, où rien d'autre
  * ne les nomme (R487, styles/armes/armes.css).
@@ -231,6 +237,7 @@ export function htmlDeLigneDArme(a, ctx = {}) {
     + '<th scope="row" class="arme__nom">'
     + `<span class="arme__libelle" data-ed="${ed('nom')}" data-ed-cible=".arme__choisir"><button type="button" class="arme__choisir" aria-pressed="false"${a.description ? ` title="${e(a.description)}"` : ''}>${e(a.nom)}</button></span>`
     + `<span class="arme__mains" data-ed="${ed('mains')}" data-ed-rendu="arme-mains">${rendu('arme-mains', 'mains')}</span>`
+    + `<span class="arme__monstre" data-ed-lecture="${ed('de_monstre')}" data-ed-rendu="arme-monstre">${rendu('arme-monstre', 'de_monstre')}</span>`
     + `<span class="arme__note" data-ed-lecture="${ed('remarque')}" data-ed-rendu="arme-remarque">${rendu('arme-remarque', 'remarque')}</span>`
     + htmlDesBoutonsElementaires(ctx.elementaires)
     + '</th>'
@@ -245,6 +252,7 @@ export function htmlDeLigneDArme(a, ctx = {}) {
     + `<td class="arme__cout ed-seul" data-ed="${ed('cout_brut')}" data-ed-rendu="arme-cout">${rendu('arme-cout', 'cout_brut')}</td>`
     + `<td class="arme__effet ed-seul" data-ed="${ed('effet')}">${e(a.effet ?? '')}</td>`
     + `<td class="arme__depart ed-seul" data-ed="${ed('depart_possible')}" data-ed-rendu="arme-depart">${rendu('arme-depart', 'depart_possible')}</td>`
+    + `<td class="arme__monstre-choix ed-seul" data-ed="${ed('de_monstre')}" data-ed-rendu="arme-monstre-choix">${rendu('arme-monstre-choix', 'de_monstre')}</td>`
     + `<td class="arme__remarque-texte ed-seul" data-ed="${ed('remarque')}">${e(a.remarque ?? '')}</td>`
     + '</tr>'
     + `<tr class="arme-suite" data-arme-suite="${e(a.id)}"><td class="arme-suite__marge"></td>`
@@ -359,7 +367,7 @@ export function htmlDeLigneDArmeElementaire(ae, { solidite, liste = false }, ctx
     + `<td class="arme__durabilite"${attribut('label', '{{solidite}}')}><span class="arme-durabilite" data-durabilite="${crans}" title="${crans} cran${crans > 1 ? 's' : ''} de solidité">${crans}</span></td>`
     + (liste ? '' : `<td class="arme__origine"${attribut('label', 'Origine')}>${VIDE}</td>`
       + '<td class="arme__description ed-seul"></td><td class="arme__cout ed-seul"></td><td class="arme__effet ed-seul"></td>'
-      + '<td class="arme__depart ed-seul"></td><td class="arme__remarque-texte ed-seul"></td>')
+      + '<td class="arme__depart ed-seul"></td><td class="arme__monstre-choix ed-seul"></td><td class="arme__remarque-texte ed-seul"></td>')
     + '</tr>'
     + `<tr class="arme-suite arme-suite--elementaire ${couleur}" data-arme-suite="${e(ae.id)}"><td class="arme-suite__marge"></td>`
     + `<td class="arme__effets" colspan="${(liste ? COLONNES_DE_LA_LISTE_ELEMENTAIRE : COLONNES_D_UNE_ARME) - 1}">${htmlDesEffetsElementaires(ae)}</td></tr>`;

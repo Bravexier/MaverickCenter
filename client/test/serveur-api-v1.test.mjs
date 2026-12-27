@@ -235,8 +235,11 @@ test('les exemples de la description servent tels quels (un client qui les enver
       continue;
     }
     if (r.erreurs.length) {
-      // seule une table encore vide n'a pas de ligne d'exemple (les catégories de la chronologie, créées sur le site de dev)
-      assert.equal(ligne(`SELECT count(*) AS n FROM "${tableDe(op.chemin)}"`).n, 0, `${op.id} : ${r.erreurs.join(' ')}`);
+      // seule une ressource encore vide n'a pas de ligne d'exemple : une table vide (les catégories de la chronologie, créées sur le site de dev) ou une
+      // partie de table vide (armes-de-monstres, une fois les armes rangées dans les autres familles : R517)
+      const [, , cle, , enfant] = op.chemin.split('/');
+      const vide = enfant ? ligne(`SELECT count(*) AS n FROM "${tableDe(op.chemin)}"`).n : ok(appel('GET', `/api/v1/${cle}/`)).total;
+      assert.equal(vide, 0, `${op.id} : ${r.erreurs.join(' ')}`);
       continue;
     }
     const u = new URL(r.url, 'http://service');
