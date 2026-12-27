@@ -10,14 +10,14 @@
 import { groupesDeChoix, typeDeDon } from './classe-dons.mjs';
 import { ditClasseMagique } from './classe-magique.mjs';
 import { COULEURS_ALIGNEMENTS } from './caracteristiques-postures.mjs';
-import { effetDePosture } from './posture-texte.mjs';
+import { effetDePosture, malusDePostureDiminue } from './posture-texte.mjs';
 import { armureNaturelleEcrite, effetsDuModeHyper } from './mode-hyper-texte.mjs';
 import { CLASS_GROUPS, classCategory } from './class-groups.mjs';
 import { COMPETENCES_D_ARME, competencesDArme, durabiliteDeLArme, MAINS, porteeDeLArme } from './arme-champs.mjs';
 import { degatsDeLEffet } from './armure-champs.mjs';
 import { DURABILITE_MIN, MATERIAU_PAR_DEFAUT } from './arme-forge.mjs';
 import { BATON_A_REGLER, contenanceEcrite, effetsDeBaton, exemplairesDeCeintureEcrits, nomDeBaton, sacSansForceEcrit } from './ceinture-texte.mjs';
-import { bonusDeDegatsEcrit, DONS_SANS_DEGATS } from './degats-texte.mjs';
+import { armeEnSymbioseEcrite, bonusDeDegatsEcrit, deDesArmesEcrit, degatsDeMagieEcrits, DONS_SANS_DEGATS, tousLesDegatsEcrits } from './degats-texte.mjs';
 import { donneUnBouclier, effetDeBouclierEcrit } from './bouclier-texte.mjs';
 import { bonusDeSortsEcrits, preparationEcrite } from './sort-bonus-texte.mjs';
 import { DONS_SANS_ACQUIS, lecteurDAcquis } from './acquis-texte.mjs';
@@ -178,7 +178,7 @@ function reglesDeLaBase(db) {
                    WHERE cible_type IN ('magie', 'etat')
                    UNION SELECT DISTINCT 'etat', cible_etat_id, cible_brut FROM ethnie_resistance WHERE cible_etat_id IS NOT NULL`),
     // (0150, C9 et C10 : le nom d'une magie d'ethnie est celui de la magie, déjà listé plus haut ; cible_type se lit de la clé renseignée ; seule l'écriture d'une altération d'état reste)
-  ]);
+  ], lignes(db, 'SELECT nom FROM race').map((r) => r.nom));
   /** `resistances` d'un don quand son texte en écrit (ou en laisse au choix) ; rien sinon, pour garder regles.json léger. */
   const resistancesEcrites = (lecture) => (lecture.effets.length || lecture.choix || lecture.au_choix?.length ? { resistances: lecture } : {});
   // Une magie au choix ou tirée (décision R137, « Q43: Oui » : Ocultomancien « Résilience » ; l'Anansi d'Arcane n'en relève plus, R339 ; lib/resistance-texte.mjs, `magies_au_choix`) :
@@ -186,7 +186,9 @@ function reglesDeLaBase(db) {
   // les magies de la base, dans leur ordre, sans celles que le texte du don exclut (« à l'exception de… » : l'Ocultomancien « Résilience » n'en écrit plus, l'Arcane et la
   // Corruption sont choisissables, R137 révisée par R346 (3)) ni le Potentiel Illimité (R139), qui n'est pas une forme de
   // magie qu'on subit (décision R98 : « L'une des 14 formes de magie hors PI ») ; `alteration` : le cran va aussi à l'altération d'état de la magie
-  // choisie (etat_magie, `magies[].etat_id`), que la fiche lit.
+  // choisie (etat_magie, `magies[].etat_id`), que la fiche lit. « Une vulnérabilité magique possédée en raison de la magie innée » (Ocultomancien
+  // « Adaptation », décision R505) : `vulnerabilites_magie_innee` au lieu d'`options`, qui dépendent de la magie innée du personnage (les magies de sa liste
+  // de faiblesses : lib/fiche-moteur.mjs#resistancesDe les lit).
   const magiesSubies = lignes(db, "SELECT id FROM magie WHERE id <> 'magies/potentiel-illimite' ORDER BY ordre").map((m) => m.id);
   // Un don qui vise la magie innée et dont la remarque dit « Dans le cas du potentiel illimité, lancer un D14 pour déterminer une résistance magique
   // aléatoire » (Flagelleur, « Punis-moi ... » et « ... plus fort ! » ; décision R163 : « A chaque choix de don, tu choisi la résistance / altération
@@ -196,7 +198,9 @@ function reglesDeLaBase(db) {
   const resistancesDuTexte = (texte, remarque = null) => {
     const { magies_au_choix: magiesAuChoix = [], si_magie_innee: siMagieInnee, de, ...lecture } = lireResistances(texte, { remarque });
     const au_choix = magiesAuChoix.map((c, i) => ({
-      rang: i + 1, crans: c.crans, magie: true, options: magiesSubies.filter((id) => !c.sauf.includes(id)), ...(c.alteration ? { alteration: true } : {}),
+      rang: i + 1, crans: c.crans, magie: true,
+      ...(c.vulnerabilites_magie_innee ? { vulnerabilites_magie_innee: true } : { options: magiesSubies.filter((id) => !c.sauf.includes(id)) }),
+      ...(c.alteration ? { alteration: true } : {}),
     }));
     if (siMagieInnee && lecture.effets.some((e) => e.id === null)) {
       au_choix.push({ rang: au_choix.length + 1, magie: true, options: magiesSubies.filter((id) => id !== siMagieInnee), si_magie_innee: siMagieInnee, de, remplace_magie_innee: true });
@@ -226,7 +230,8 @@ function reglesDeLaBase(db) {
       // l'armure naturelle qu'il écrit (« +2 Armure magique (+2 tous les 5 niveaux) » : lib/mode-hyper-texte.mjs), dans l'armure de base de la fiche et
       // gardée par l'effet de Mode Hyper qui la nomme (décisions R172, Marcass : « Oui, le compter » ; R177 : « Oui, toujours »)
       const armure = armureNaturelleEcrite(d.texte);
-      // son bonus de réussite critique dans une posture (« (Posture X) Augmente la réussite critique de +N% » : lib/critique-texte.mjs, décision R180)
+      // son bonus de réussite critique, dans une posture (« (Posture X) Augmente la réussite critique de +N% » : décision R180) ou tout le temps
+      // (« a +N à la réussite critique » : décision R505) : lib/critique-texte.mjs
       const critique = critiqueDuDon(d.texte);
       return {
         id: d.id, forme: d.forme, nom: d.nom, etiquette: d.etiquette, texte: d.texte, ethnie_id: d.ethnie_id, ...resistancesEcrites(resistancesDuTexte(d.texte)),
@@ -401,13 +406,43 @@ function reglesDeLaBase(db) {
   // maîtrise d'arme que donne chacun (`maitrise`, maitrise_arme_part : ses points, R32, R148), ses NM de sorts gagnés (`nm_gagnes`, R154), le plafond de
   // NPM qu'il relève (`npm_plafond`, R188) et, pour une base d'avant R345, s'il compte comme une condition d'emplacements de sorts (`condition_emplacements`, R189 abrogée : plus aucune ligne).
   // bonus de dégâts d'arme qu'écrit un don passif (lib/degats-texte.mjs : pastille des dégâts des armes, demande du propriétaire), sauf DONS_SANS_DEGATS ; rien sinon
-  // et ses bonus de sorts (coût, dégâts, soin, portée : lib/sort-bonus-texte.mjs, décision R102)
+  // et ses bonus de sorts (coût, dégâts, soin, portée : lib/sort-bonus-texte.mjs, décision R102). « Les dégâts de X, Y et Z augmentent de +N » (Tissière et les
+  // dons de son écriture) donne les deux, d'une seule lecture (degatsDeMagieEcrits, décision R505) : `degats` sur une arme élémentaire de ces magies (R167),
+  // `sorts` sur les dégâts de leurs sorts. Le dé qu'il donne à une famille d'armes (« Artilleur » : `de_des_armes`) et l'arme qu'il laisse utiliser en Symbiose
+  // (« Matérialiste » : `arme_en_symbiose`) : décision R505. « Augmente tous les dégâts de +N » (décision R505 : tousLesDegatsEcrits) vaut de même pour toutes
+  // les armes (`degats`) et pour les dégâts de tous les sorts (`sorts`)
+  const sortsDeTousLesDegats = (d) => {
+    const tous = d.type === 'passif' ? tousLesDegatsEcrits(d.effet) : null;
+    return tous === null ? [] : [{ cible: 'degats', valeur: tous, vises: { tous: true } }];
+  };
   const degatsEcrits = (d) => {
     const b = d.type === 'passif' && !DONS_SANS_DEGATS.includes(d.id) ? bonusDeDegatsEcrit(d.effet) : null;
-    const sorts = d.type === 'passif' ? bonusDeSortsEcrits(d.effet) : [];
+    const magie = d.type === 'passif' ? degatsDeMagieEcrits(d.effet) : null;
+    const sorts = d.type === 'passif'
+      ? [...bonusDeSortsEcrits(d.effet), ...(magie ? [{ cible: 'degats', valeur: magie.valeur, vises: { magies: magie.magies } }] : []), ...sortsDeTousLesDegats(d)] : [];
+    const de = d.type === 'passif' ? deDesArmesEcrit(d.effet) : null;
     // ce qu'il fait du bouclier porté (Bouclier d'attaque, Bouragé, Mur du Boxeur : lib/bouclier-texte.mjs, décisions R255, R267)
     const bouclier = d.type === 'passif' ? effetDeBouclierEcrit(d.effet) : null;
-    return { ...(b ? { degats: b } : {}), ...(sorts.length ? { sorts } : {}), ...(bouclier ? { bouclier } : {}), ...(donneUnBouclier(d.effet) ? { boucliers_donnes: true } : {}) };
+    return {
+      ...(b ? { degats: b } : {}), ...(sorts.length ? { sorts } : {}), ...(de ? { de_des_armes: de } : {}),
+      ...(d.type === 'passif' && armeEnSymbioseEcrite(d.effet) ? { arme_en_symbiose: true } : {}),
+      ...(bouclier ? { bouclier } : {}), ...(donneUnBouclier(d.effet) ? { boucliers_donnes: true } : {}),
+    };
+  };
+  // ce qu'un passif écrit de la réussite critique (dans une posture, « (Posture Offensif) Augmente la réussite critique de +5% », Sci du Crit : décision
+  // R180 ; tout le temps, « a +2 à la réussite critique » : décision R505 ; lib/critique-texte.mjs) et du malus d'une posture (« Diminue de 5% le malus pour
+  // toucher une cible de la posture offensive » : décision R505, lib/posture-texte.mjs) ; un don actif ne joue pas en permanence (R128)
+  const critiqueEtMalusEcrits = (d) => {
+    const critique = d.type === 'passif' ? critiqueDuDon(d.effet) : null;
+    const malus = d.type === 'passif' ? malusDePostureDiminue(d.effet) : null;
+    return { ...(critique ? { critique } : {}), ...(malus ? { malus_diminue: malus } : {}) };
+  };
+  // d'une entrée Passif du tableau du Mage Bleu (décision R181), seulement ces trois lectures d'un don de classe (décision R505 : « Force solaire », « Science
+  // du critique », « Téméraire »). Les autres lecteurs n'y passent pas : ils ajouteraient des mentions « selon la situation » (« Moteur thermique ») et
+  // liraient un contresens (« augmente la faiblesse à la foudre » de « Gluant », pris pour une résistance)
+  const entreeEcrite = (e) => {
+    const sorts = sortsDeTousLesDegats(e);
+    return { ...(sorts.length ? { degats: bonusDeDegatsEcrit(e.effet), sorts } : {}), ...critiqueEtMalusEcrits(e) };
   };
   // Familles d'armes : dé, paliers selon la Force (Pugilat), si une maîtrise peut s'y mettre (décision R45), contact ou distance (arme_famille.categorie,
   // décision R127 : « Arc / arbalète / arme de jet ou Bombe sont bien les 4 types d'armes à distance »), et les compétences que donnent ses armes (R48 :
@@ -499,14 +534,16 @@ function reglesDeLaBase(db) {
   // Secondaire), et les entrées du tableau du bas de l'onglet de sa classe (classe_annexe_entree), dans l'ordre du tableau (une ligne par magie, puis
   // l'ordre du texte) : { id, magie_id (celle de sa ligne, classe_annexe_entree.magie_id), rang (dans sa ligne), nom, type ('passif', 'actif', 'action',
   // 'reaction'), type_brut (l'en-tête tel qu'écrit, « (Actif 2 fois/combat) »), limite ({ nombre, periode, genre } comme celle d'un don, R173 :
-  // genreDeLaPeriode ; null sans limite « N fois/période »), effet } ; textes tels qu'en base, sans balises. Rien n'est relu des textes ici
+  // genreDeLaPeriode ; null sans limite « N fois/période »), effet } ; textes tels qu'en base, sans balises. Avec ses bonus chiffrés (`bonus` : don_bonus, décision
+  // R502), et ce que trois phrases d'une entrée Passif disent d'un effet qui joue tout le temps (`degats` et `sorts`, `critique`, `malus_diminue` : décision R505,
+  // entreeEcrite) ; rien d'autre n'est relu des textes ici
   const magiesVisees = new Map(lignes(db, 'SELECT capacite_id, magie FROM capacite_variable').map((r) => [r.capacite_id, r.magie]));
   const entreesDesClasses = parCle(lignes(db, `SELECT e.classe_id, e.id, e.magie_id, e.rang, e.nom, e.type, e.type_brut, e.limite_nombre, e.limite_periode, e.effet
       FROM classe_annexe_entree e JOIN magie m ON m.id = e.magie_id ORDER BY e.classe_id, m.ordre, e.rang`), 'classe_id',
   (e) => ({
     id: e.id, magie_id: e.magie_id, rang: e.rang, nom: e.nom, type: e.type, type_brut: e.type_brut,
     limite: e.limite_nombre !== null && e.limite_periode ? { nombre: e.limite_nombre, periode: e.limite_periode, genre: genreDeLaPeriode(e.limite_periode) } : null,
-    effet: e.effet, ...bonusDuDon(e.id),
+    effet: e.effet, ...bonusDuDon(e.id), ...entreeEcrite(e),
   }));
   // une maîtrise au choix porte ses familles (`au_choix` : familles, null si son « sauf » ne se lit pas ; décision R119) ; chaque ligne, sa source
   // (`source` : lib/maitrise-arme.mjs#idDeSourceDeClasse, l'identifiant que la fiche enregistre dans personnage_maitrise_choix) et ses parts
@@ -574,7 +611,8 @@ function reglesDeLaBase(db) {
           // lib/limite-texte.mjs#genreDeLaPeriode : `combat`, remis par « Fin de combat » ; `manuel`, remonté à la main ; `rappel`) ; absente sans limite lue
           ...(d.limite_nombre !== null && d.limite_periode
             ? { limite: { nombre: d.limite_nombre, periode: d.limite_periode, genre: genreDeLaPeriode(d.limite_periode) } } : {}),
-          ...resistancesEcrites(resistancesDuTexte(d.effet, d.remarque)), ...degatsEcrits(d),
+          // ses résistances et immunités, s'il est passif : un don actif ne joue pas en permanence (R128, R505), comme son critique et ses dégâts
+          ...(d.type === 'passif' ? resistancesEcrites(resistancesDuTexte(d.effet, d.remarque)) : {}), ...degatsEcrits(d),
           // ses bonus chiffrés (don_bonus : décision R502) ; absents pour un don qui n'en a pas
           ...bonusDuDon(d.id),
           // ses parts de maîtrise d'arme (maitrise_arme_part : décisions R148, R150, R151) et ses NM de sorts gagnés (capacite_nm_gagne : R154), quand il en a
@@ -594,9 +632,8 @@ function reglesDeLaBase(db) {
           ...(() => { const acquis = DONS_SANS_ACQUIS.includes(d.id) ? [] : horsDuTableau(lireAcquis(d.effet)); return acquis.length ? { acquis } : {}; })(),
           // le sort qu'il permet de préparer (« Préparation », « Chargement » : décision R115, lib/sort-bonus-texte.mjs#preparationEcrite)
           ...(() => { const preparation = preparationEcrite(d.effet); return preparation ? { preparation } : {}; })(),
-          // son bonus de réussite critique dans une posture, s'il est passif (« (Posture Offensif) Augmente la réussite critique de +5% », Sci du Crit :
-          // lib/critique-texte.mjs, décision R180 ; un don actif ne joue pas en permanence, R128)
-          ...(() => { const critique = d.type === 'passif' ? critiqueDuDon(d.effet) : null; return critique ? { critique } : {}; })(),
+          // son bonus de réussite critique et le malus de posture qu'il diminue, s'il est passif (décisions R180, R505 : critiqueEtMalusEcrits)
+          ...critiqueEtMalusEcrits(d),
           // (plus de rappel du critique du premier coup écrit dans la remarque d'un don : R182 (5) est abandonnée, R346 (2), « Super coup » n'a plus de remarque)
         })),
       };
@@ -817,7 +854,7 @@ function reglesDeLaBase(db) {
     // celui des colonnes de l'onglet (une par magie : Sang, Arcane… Ombre ; le même pour les quatre poids) ; `effets`, les lignes de sa cellule « Effet(s) »
     // telles qu'écrites (armure_elementaire_effet). Rangées par magie (`ordre`), puis par identifiant (l'ordre des poids est à la page : valeurDuPoids)
     // `resistances` (décisions R165, R166 : « Le compter dans ce lot ») : les crans et immunités qu'écrivent ses effets, lus comme ceux des dons
-    // (lib/resistance-texte.mjs, avec l'option `immunites` des armures élémentaires seulement : « … et immunité à la brûlure ») ; l'Arcane et la
+    // (lib/resistance-texte.mjs : « … et immunité à la brûlure ») ; l'Arcane et la
     // Corruption tels qu'écrits (la colonne Arcane donne la Corruption, et l'inverse) ; absent quand ses effets n'en écrivent pas
     // `actions` (décision R173 : « les effets "(Action)" et "(Réaction)" de l'armure élémentaire portée » ; réponse du propriétaire à Q79, « Deviennent des
     // actions » : aussi les effets « (actif) » et ceux qui écrivent une limite d'usage, « (1 fois par combat) ») : pour chaque effet qui écrit un type
@@ -831,7 +868,7 @@ function reglesDeLaBase(db) {
         .map((a) => {
           const effets = (lignesDEffets.get(a.id) ?? []).map((e) => e.texte);
           const sorts = effets.flatMap(bonusDeSortsEcrits);
-          const lues = effets.map((t) => lireResistances(t, { immunites: true }));
+          const lues = effets.map((t) => lireResistances(t));
           const actions = (lignesDEffets.get(a.id) ?? []).flatMap((e, index) => (typeDActionEcrit(e.texte) || limiteEcrite(e.texte)
             ? [{ rang: e.rang, index, type: typeDActionEcrit(e.texte), limite: limiteEcrite(e.texte) }] : []));
           return {

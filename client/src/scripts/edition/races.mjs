@@ -249,7 +249,12 @@ export const races = {
   },
 
   async debut(ed) {
-    await charger(ed);
+    try {
+      await charger(ed);
+    } catch (e) {
+      ed.annoncer(`Race : ${e.message}`, 'erreur');
+      return;
+    }
     if (!ed.enEdition) return; // déjà repassé en lecture
     changements = new Map();
     cochees = new Set(donnees.magiesInnees.ids);
@@ -293,6 +298,7 @@ export const races = {
     dessinerRelations(ed, false);
   },
 
+  refus: (_ed, e) => bonusDesDons.refusDuService(e),
   conflit: (_ed, e) => bonusDesDons.conflit(e),
 
   fin(ed) {

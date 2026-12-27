@@ -51,7 +51,8 @@ export const PARTIES_DE_FICHE = Object.freeze({
   entrainements: 'personnage_entrainement',
   acquis_choix: 'personnage_acquis_choix',
   // la résistance au choix d'une ligne du tableau de la race (décision R124, migration 0069 : Drakos orange), ou à une magie au choix ou tirée d'un don
-  // (décision R137, migration 0071 : Ocultomancien « Résilience » ; l'Anansi d'Arcane n'en relève plus depuis R339)
+  // (décision R137, migration 0071 : Ocultomancien « Résilience » ; l'Anansi d'Arcane n'en relève plus depuis R339 ; décision R505 : une vulnérabilité de la
+  // magie innée, Ocultomancien « Adaptation »)
   resistance_choix: 'personnage_resistance_choix',
 });
 

@@ -151,14 +151,16 @@ function operationsDUnDon({ colonne, id, lignes }) {
   const aModifier = gardees.filter((l) => l.avant).map((l) => ({ ...l, changees: COLONNES.filter((c) => l.bonus[c] !== l.avant[c]) })).filter((l) => l.changees.length);
   while (aModifier.length) {
     const libre = aModifier.findIndex(({ avant, bonus }) => ![...enPlace].some(([autre, cle]) => autre !== avant.id && cle === cleDuBonus(bonus)));
-    const [{ avant, bonus, changees }] = aModifier.splice(Math.max(libre, 0), 1);
+    const [{ avant, bonus }] = aModifier.splice(Math.max(libre, 0), 1);
     if (libre < 0) {
-      operations.push(supprimer(avant));
+      // ce retrait sera suivi d'un ajout : retiré entre-temps ailleurs, le service le refuse au lieu de recréer le bonus sans rien dire
+      operations.push({ ...supprimer(avant), present: true });
       enPlace.delete(avant.id);
       ajouts.push(bonus);
       continue;
     }
-    const valeursDe = (b) => Object.fromEntries(changees.map((c) => [c, b[c]]));
+    // les six colonnes, dès qu'une change : la valeur ne veut rien dire sans sa cible, et le service signale alors le conflit sur celle que l'envoi ne change pas
+    const valeursDe = (b) => Object.fromEntries(COLONNES.map((c) => [c, b[c]]));
     operations.push({ op: 'modifier', table: 'don_bonus', cle: { id: avant.id }, valeurs: valeursDe(bonus), avant: valeursDe(avant) });
     enPlace.set(avant.id, cleDuBonus(bonus));
   }

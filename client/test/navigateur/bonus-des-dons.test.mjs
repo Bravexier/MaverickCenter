@@ -73,7 +73,8 @@ const champCouvert = (page) => page.evaluate(() => {
 });
 const saisieDe = (ligne) => ligne.locator('[data-colonne]').evaluateAll((champs) => Object.fromEntries(champs.map((c) => [c.dataset.colonne, c.value])));
 const VIDE = { arme_famille_id: '', pas: '', niveaux: '', condition: '' };
-const clair = (bonus) => texteDuBonus({ arme_famille_id: null, pas: null, niveaux: null, condition: null, ...bonus });
+const entier = (bonus) => ({ arme_famille_id: null, pas: null, niveaux: null, condition: null, ...bonus });
+const clair = (bonus) => texteDuBonus(entier(bonus));
 
 for (const [nom, { adresse, ou, colonne }] of Object.entries(SORTES)) {
   test(`R502 : ${nom} : un bonus s’ajoute, se retrouve, se change et se retire ; en lecture, la page ne change pas`, async (t) => {
@@ -101,14 +102,15 @@ for (const [nom, { adresse, ou, colonne }] of Object.entries(SORTES)) {
     assert.deepEqual([creation.op, creation.entite, valeurs], ['creer', 'don_bonus', { cible: 'armure_am', valeur: 5 }]);
     await relire();
 
-    // après un rechargement, il est là ; changé, seules ses colonnes changées partent
+    // après un rechargement, il est là ; changé, il part entier, avec ce qu'il valait
     await page.reload();
     await modifier(page);
     assert.deepEqual(await saisieDe(ligne), { ...VIDE, cible: 'armure_am', valeur: '5' });
     await remplir(ligne, { valeur: '7', pas: '1', niveaux: '5' });
     const relacher = await retenirLEtat(page);
     const [modification] = await enregistrer(page);
-    assert.deepEqual([modification.op, modification.valeurs, modification.avant], ['modifier', { valeur: 7, pas: 1, niveaux: 5 }, { valeur: 5, pas: null, niveaux: null }]);
+    assert.deepEqual([modification.op, modification.valeurs, modification.avant],
+      ['modifier', entier({ cible: 'armure_am', valeur: 7, pas: 1, niveaux: 5 }), entier({ cible: 'armure_am', valeur: 5 })]);
     await relire();
 
     // de retour aussitôt, sans recharger : aucun bloc tant que l'état d'après l'enregistrement n'est pas là, puis le bonus tel qu'il vient d'être enregistré
@@ -226,10 +228,124 @@ test('R502 : un bonus changé entre-temps par quelqu’un d’autre : la page ga
   await page.locator('.ed-annonce:visible', { hasText: clair({ cible: 'initiative', valeur: 3, condition: 'sans_armure' }) }).waitFor();
   assert.deepEqual(await saisieDe(ligne), { ...VIDE, cible: 'initiative', valeur: '2', condition: 'sans_armure' });
   const [modification] = await enregistrer(page);
-  assert.deepEqual([modification.valeurs, modification.avant], [{ valeur: 2 }, { valeur: 3 }]);
+  assert.deepEqual([modification.valeurs, modification.avant], [2, 3].map((valeur) => entier({ cible: 'initiative', valeur, condition: 'sans_armure' })));
   await modifier(page);
   await ligne.locator('.ed-bonus__retirer').click();
   await enregistrer(page);
+});
+
+test('R502 : un bonus arrivé ou retiré ailleurs se voit dès que la page d’une classe repasse en modification', async (t) => {
+  const { page } = await ouvrir(t, CLASSE());
+  const don = page.locator(`${PASSIF}:visible`).nth(1);
+  const lignes = don.locator('.ed-bonus__ligne');
+  await modifier(page);
+  const depart = await lignes.count();
+  await page.locator('.ed-crayon').click();
+
+  const ailleurs = (await ouvrir(t, CLASSE())).page;
+  const chezLui = ailleurs.locator(`${PASSIF}:visible`).nth(1);
+  await modifier(ailleurs);
+  await ajouter(chezLui, { cible: 'vitesse_nage', valeur: '-3' });
+  await enregistrer(ailleurs);
+  await modifier(page);
+  await lignes.nth(depart).waitFor();
+
+  await page.locator('.ed-crayon').click();
+  await modifier(ailleurs);
+  await chezLui.locator('.ed-bonus__retirer').last().click();
+  await enregistrer(ailleurs);
+  await modifier(page);
+  assert.equal(await lignes.count(), depart);
+});
+
+// chaque page a son propre branchement du refus (classes.mjs, races.mjs)
+for (const [page_, sorte, lequel] of [['d’une classe', 'un don de classe', (p) => p.locator(`${PASSIF}:visible`).nth(2)], ['d’une race', 'un don de race', (p) => p.locator('article.race-don').first()]]) {
+  test(`R502 : page ${page_} : un bonus retiré ailleurs pendant qu’on le change : le don est nommé, la saisie reste, et un second envoi le remet`, async (t) => {
+    const { adresse } = SORTES[sorte];
+    const { page } = await ouvrir(t, adresse());
+    const don = lequel(page);
+    await modifier(page);
+    await ajouter(don, { cible: 'vitesse_sol', valeur: '1' });
+    await enregistrer(page);
+    await modifier(page);
+    const ligne = don.locator('.ed-bonus__ligne').last();
+    await ligne.waitFor();
+
+    const ailleurs = (await ouvrir(t, adresse())).page;
+    await modifier(ailleurs);
+    await lequel(ailleurs).locator('.ed-bonus__retirer').last().click();
+    await enregistrer(ailleurs);
+
+    await remplir(ligne, { valeur: '4' });
+    await page.locator('.ed-confirmer').click();
+    const annonce = page.locator('.ed-annonce:visible', { hasText: /« [^»]+ »/ });
+    await annonce.waitFor();
+    assert.doesNotMatch(await annonce.innerText(), /[{}]|operations\[/);
+    assert.equal((await saisieDe(ligne)).valeur, '4');
+    const [remis] = await enregistrer(page);
+    assert.deepEqual([remis.op, remis.valeurs.cible, remis.valeurs.valeur], ['creer', 'vitesse_sol', 4]);
+    await modifier(page);
+    await ligne.locator('.ed-bonus__retirer').click();
+    await enregistrer(page);
+  });
+}
+
+test('R502 : sur un téléphone, « Retirer » laisse la ligne en vue et lève la marque d’un refus', async (t) => {
+  const { page } = await ouvrir(t, RACE(), { largeur: 320, hauteur: 568, hasTouch: true });
+  await modifier(page);
+  const don = page.locator('article.race-don').nth(1);
+  await ajouter(don, { cible: 'armure_ap', valeur: '1', pas: '1', niveaux: '5', condition: 'sans_armure' });
+  await enregistrer(page);
+  await modifier(page);
+  await don.locator('.ed-bonus__ligne').first().waitFor();
+  const ligne = don.locator('.ed-bonus__ligne').nth(await don.locator('.ed-bonus__ligne').count() - 1);
+  await ajouter(don, { cible: 'armure_ap', valeur: '2', condition: 'sans_armure' });
+  // Safari n'ancre pas le défilement : sans cela, Chromium garderait le bouton en place tout seul
+  await page.evaluate(() => { document.documentElement.style.overflowAnchor = 'none'; });
+  await page.locator('.ed-confirmer').click();
+  await don.locator('[aria-invalid]').first().waitFor();
+
+  const retirer = ligne.locator('.ed-bonus__retirer');
+  await retirer.evaluate((b) => scrollBy({ top: b.getBoundingClientRect().top - 90, behavior: 'instant' }));
+  await retirer.click();
+  assert.equal(await page.locator('[aria-invalid]').count(), 0);
+  const { y, height } = await retirer.boundingBox();
+  assert.ok(y >= 0 && y + height <= 568, `« Retirer » est à ${y} px`);
+});
+
+test('R502 : revenir vite en modification après un enregistrement ne double aucun outil et n’efface aucun champ', async (t) => {
+  const { page, erreurs } = await ouvrir(t, CLASSE());
+  page.on('dialog', (d) => d.accept());
+  await modifier(page);
+  const parti = page.locator(`${PASSIF}:visible`, { has: page.locator('.ed-supprimer') }).last();
+  const idParti = await parti.getAttribute('id');
+  await parti.locator('.ed-supprimer').click();
+  const relacher = await retenirLEtat(page);
+  await enregistrer(page); // un don supprimé : la page se redessinera avec l'état neuf
+  const crayon = page.locator('.ed-crayon');
+  for (let clic = 0; clic < 3; clic += 1) await crayon.click();
+  await page.locator(`${PASSIF} .don__nom .ed-saisie`).first().waitFor({ state: 'attached' });
+  relacher();
+  await page.locator('.ed-bonus').first().waitFor({ state: 'attached' });
+  await page.waitForLoadState('networkidle');
+  // le don supprimé reste dessiné jusqu'à la sortie, sans rien à modifier
+  const parDon = await page.locator(`article.don[id^="don-"]:not([id="${idParti}"])`).evaluateAll((dons) => dons.map((d) => [
+    d.querySelectorAll('.ed-outils-classe').length, d.querySelectorAll('.don__nom .ed-saisie').length]));
+  assert.ok(parDon.some(([outils]) => outils === 1), JSON.stringify(parDon));
+  assert.deepEqual(parDon.filter(([outils, champs]) => outils > 1 || champs !== 1), []);
+  // à la sortie, la page se redessine avec la disposition relue
+  page.on('dialog', (d) => d.accept());
+  await page.locator('.ed-crayon').click();
+  await page.locator(`[id="${idParti}"]`).waitFor({ state: 'detached' });
+  assert.deepEqual(erreurs, []);
+});
+
+test('R502 : l’état d’une race illisible se dit, sans erreur dans la page', async (t) => {
+  const { page, erreurs } = await ouvrir(t, RACE());
+  await page.route(/\/api\/edition\/race\/$/, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ erreur: 'panne d’essai' }) }));
+  await page.locator('.ed-crayon').click();
+  await page.locator('.ed-annonce:visible', { hasText: 'panne d’essai' }).waitFor();
+  assert.deepEqual(erreurs.filter((e) => /exception|uncaught/i.test(String(e))), []);
 });
 
 test('R502 : les frappes et les clics du bloc y restent : ni raccourci du site, ni ouverture du don', async (t) => {
@@ -271,9 +387,17 @@ const defauts = (page) => page.evaluate(() => {
   return trouves;
 });
 
+/** La page construite dont un choix réunit le plus de dons : un « ou » de plus par don, jusqu'à ce qu'aucune n'en ait autant. */
+function pageDuPlusGrandChoix() {
+  const avec = (n) => pagesConstruites(new RegExp(`class="choix__options">(?:(?:(?!class="choix__options")[^])*?class="choix__ou"){${n}}`));
+  let n = 1;
+  while (avec(n + 1).length) n += 1;
+  return avec(n)[0];
+}
+
 for (const [largeur, hauteur] of [[320, 568], [390, 844], [768, 1024], [1280, 800]]) {
   test(`R502 : à ${largeur} px, un bonus complet se voit et se remplit en entier sous chaque sorte de don, même dans le choix le plus serré`, async (t) => {
-    for (const adresse of [CLASSE(), RACE()]) {
+    for (const adresse of new Set([CLASSE(), RACE(), pageDuPlusGrandChoix()])) {
       const { page } = await ouvrir(t, adresse, { largeur, hauteur, hasTouch: largeur < 768 });
       await modifier(page);
       const dons = Object.values(SORTES).filter((s) => s.adresse() === adresse).map((s) => page.locator(s.ou).first());
@@ -281,6 +405,7 @@ for (const [largeur, hauteur] of [[320, 568], [390, 844], [768, 1024], [1280, 80
       const lesChoix = page.locator(`.choix:visible:has(${PASSIF})`);
       const choix = await lesChoix.evaluateAll((tous) => tous.map((c) => c.querySelectorAll('article.don').length));
       if (choix.length) dons.push(lesChoix.nth(choix.indexOf(Math.max(...choix))).locator(PASSIF).first());
+      assert.ok(dons.length, adresse);
       for (const don of dons) {
         const ligne = await ajouter(don, { cible: 'portee_armes' });
         // la famille au nom le plus long

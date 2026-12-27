@@ -297,7 +297,7 @@ test('bonus chiffrés d’un don (R502) : dits sous leur don, en une ligne chacu
     'classes | Classe d’essai | Don ÉPÉISTE › Lame | Bonus | retire | Santé +2 → ',
     'classes | Classe d’essai | Don ÉPÉISTE › Lame | Bonus | ajoute |  → Portée des armes (Bombes) +2',
     'classes | Classe d’essai | Entrée du tableau annexe Attrape-moi ! | Bonus | modifie | Barrière +4 → Barrière +4, sans armure portée',
-    'races | Race d’essai | Don racial Peau dure | Bonus | ajoute |  → Vitesse dans l’eau −2',
+    'races | Race d’essai | Don racial Peau dure | Bonus | ajoute |  → Vitesse de nage −2',
     'races | Race d’essai | Don racial Parti aussi | (entité) | retire | Don racial Parti aussi → ',
   ]);
   assert.ok(lignes.every((l) => l.sens === 'neutre'), 'aucun critère du propriétaire ne donne de couleur à un bonus (R29)');
@@ -319,12 +319,21 @@ test('bonus chiffrés d’un don (R502) : dits sous leur don, en une ligne chacu
     'classes | Classe d’essai | Don Fidélité | Bonus | ajoute |  → Initiative +1, puis +1 tous les 5 niveaux',
     'classes | Classe d’essai | Don Fidélité | Bonus | ajoute |  → Chakra +7',
   ]);
-  // une entrée du tableau annexe ajoutée avec son bonus : la ligne de l'entrée le dit (les « autres tables »)
+  // retiré puis remis à l'identique, sous un autre numéro : rien n'a changé ; remis avec une autre valeur : une seule ligne, sous son vrai numéro
+  const remis = structuredClone(ref);
+  remis.tables.don_bonus.find((b) => b.id === 9002).id = 9100;
+  assert.deepEqual(comparerBases(ref, remis), []);
+  remis.tables.don_bonus.find((b) => b.id === 9100).valeur = 8;
+  assert.deepEqual(comparerBases(ref, remis).map((l) => [l.cle.id, l.nature]), [[9100, 'modifie']]);
+  // une entrée du tableau annexe neuve n'est pas dite par la note publiée (elle n'est qu'une « autre table ») : son bonus se dit
   const avecLesAutres = (base) => ({ ...base, autres: { classe_annexe_entree: { colonnes: ['id', 'classe_id', 'magie_id', 'rang', 'nom'], cle: ['id'], lignes: base.tables.classe_annexe_entree } } });
   const sansEntree = structuredClone(ref);
   sansEntree.tables.classe_annexe_entree = [];
   sansEntree.tables.don_bonus = sansEntree.tables.don_bonus.filter((b) => !b.entree_id);
-  assert.deepEqual(comparerBases(avecLesAutres(sansEntree), avecLesAutres(ref)).map((l) => [l.domaine, l.entite, l.nature]), [['autres-tables', 'classes/essai#annexe:feu-1', 'ajoute']]);
+  assert.deepEqual(comparerBases(avecLesAutres(sansEntree), avecLesAutres(ref)).map((l) => [l.domaine, l.entite, l.champ ?? null, l.nature]), [
+    ['classes', 'Entrée du tableau annexe Attrape-moi !', 'Bonus', 'ajoute'],
+    ['autres-tables', 'classes/essai#annexe:feu-1', null, 'ajoute'],
+  ]);
 });
 
 test('capacités de monstre (décisions R66, R69) : description commune modifiée, capacité ajoutée à une carte ou retirée, valeur propre ; première livraison en une ligne par table', () => {

@@ -54,11 +54,17 @@ const SORTS_PREPARES = /\bsorts? offensifs? (non )?pr[ée]par[ée]s?\b/;
  */
 const SORTS_CHARGES = /\bsorts? d'attaque charg[ée]s?(?![a-zà-ÿ])/;
 /**
- * « Donne un NM supplémentaire au sort préparé. Ne peut pas dépasser 3 NM. » (« À l'aise » du Mage Vert, dans sa version de la décision R134) : les NM
- * donnés au sort préparé ([, « un » ou un nombre]) et leur plafond ([, le plafond]).
+ * Les NM donnés au sort préparé (« un » ou un nombre) et leur plafond, dans les deux écritures d'« À l'aise » du Mage Vert : « Donne un NM supplémentaire au
+ * sort préparé. Ne peut pas dépasser 3 NM. » (décision R134) et « Le sort influé obtient +1NM. (Maximum 3) » (R346 (6), qui confirme R134 ; décision R505).
+ * Le sort « influé » est ici le sort préparé, celui de « Chargement » (« Permet d'influer un sort d'attaque… », R115). Partout ailleurs « influé » reste une
+ * situation (SITUATION) : seul se compte un don dont une décision le dit.
  */
-const NM_DU_SORT_PREPARE = /\bdonne (un|\d+) nm suppl[ée]mentaires? au sort pr[ée]par[ée](?![a-zà-ÿ])/;
+const NM_DU_SORT_PREPARE = [/\bdonne (un|\d+) nm suppl[ée]mentaires? au sort pr[ée]par[ée](?![a-zà-ÿ])/];
+/** L'écriture de R346 (6), lue en entier : autre chose autour (condition, posture, durée) est une situation (R128) ; [, les NM, le plafond]. */
+const NM_DU_SORT_INFLUE = /^le sort influ[ée] obtient \+(\d+) ?nm\.?(?: \(max(?:imum)? (\d+)(?: ?nm)?\))?\.?$/;
 const PLAFOND_DES_NM = /\bne peu[tx] pas d[ée]passer (\d+) ?nm\b/;
+/** Ce que capture la première écriture de `ecritures` que porte le texte, ou null. */
+const premiereEcriture = (ecritures, t) => ecritures.map((re) => re.exec(t)?.[1]).find(Boolean) ?? null;
 
 /** Ce qui rend une phrase dépendante d'une situation (jamais comptée). */
 const SITUATION = new RegExp([
@@ -130,12 +136,13 @@ export function bonusDeSortsEcrits(texte) {
       });
     });
   const bonus = [];
-  // « Donne un NM supplémentaire au sort préparé. Ne peut pas dépasser 3 NM. » (décision R134) : +1 NM au sort préparé, au plus 3 ; le plafond est
-  // une autre phrase du même texte
-  const nm = NM_DU_SORT_PREPARE.exec(t);
+  // « Donne un NM supplémentaire au sort préparé. Ne peut pas dépasser 3 NM. » (décision R134), « Le sort influé obtient +1NM. (Maximum 3) » (R346 (6),
+  // R505) : +1 NM au sort préparé, au plus 3 ; le plafond est une autre phrase du même texte
+  const influe = NM_DU_SORT_INFLUE.exec(t);
+  const nm = influe?.[1] ?? premiereEcriture(NM_DU_SORT_PREPARE, t);
   if (nm) {
-    const plafond = PLAFOND_DES_NM.exec(t);
-    bonus.push({ cible: 'nm', valeur: nm[1] === 'un' ? 1 : Number(nm[1]), vises: { tous: true, prepare: true }, ...(plafond ? { max: Number(plafond[1]) } : {}) });
+    const plafond = influe ? influe[2] : PLAFOND_DES_NM.exec(t)?.[1];
+    bonus.push({ cible: 'nm', valeur: nm === 'un' ? 1 : Number(nm), vises: { tous: true, prepare: true }, ...(plafond ? { max: Number(plafond) } : {}) });
   }
   const posture = /^\(posture ([a-zé]+)\)/.exec(t)?.[1] ?? null;
   for (const { phrase, vises: visesDeLaProposition } of propositions) {

@@ -49,11 +49,15 @@ function brancher(ed, don) {
   const tete = bloc.querySelector('.ed-bonus__tete');
   const ligneSous = (el) => lignes.find((l) => l.el.contains(el));
 
-  bloc.addEventListener('input', (e) => {
+  const oublierLeRefus = () => {
     for (const c of bloc.querySelectorAll('.ed-invalide')) {
       c.classList.remove('ed-invalide');
       c.removeAttribute('aria-invalid');
     }
+  };
+
+  bloc.addEventListener('input', (e) => {
+    oublierLeRefus();
     rafraichir(ligneSous(e.target));
     ed.marquerModifie();
   });
@@ -68,9 +72,11 @@ function brancher(ed, don) {
       ligne.el.scrollIntoView({ block: 'nearest' }); // entier s'il tient dans l'écran, au-dessus des boutons flottants (sa marge de défilement)
     } else if (e.target.closest('.ed-bonus__retirer')) {
       const ligne = ligneSous(e.target);
+      oublierLeRefus();
       if (ligne.avant) {
         ligne.retire = !ligne.retire;
         rafraichir(ligne);
+        ligne.el.scrollIntoView({ block: 'nearest' }); // les champs se replient au-dessus du bouton, qui sortirait de l'écran
         ed.marquerModifie();
         return;
       }
@@ -138,6 +144,24 @@ export const bonusDesDons = {
     ligne.avant = e.corps.ligne;
     rafraichir(ligne);
     return `Un bonus de « ${don.nom} » a changé entre-temps (autre onglet ou autre personne) : il est maintenant « ${enClair(ligne.avant, familles)} ». Ce que vous avez saisi est resté ; vérifiez-le, puis enregistrez de nouveau pour le garder.`;
+  },
+
+  /**
+   * Un bonus changé ici, retiré ailleurs : sa ligne devient un ajout, la saisie restant ; le don est nommé et la page dit quoi faire. Sinon null.
+   * (Retirer un bonus déjà retiré n'est pas un refus : le service n'a rien à faire.)
+   */
+  refusDuService(e) {
+    if (e.statut !== 404 || e.corps?.table !== 'don_bonus') return null;
+    const don = dons.find((d) => d.lignes.some((l) => l.avant?.id === e.corps.cle?.id));
+    if (!don) return null;
+    const ligne = don.lignes.find((l) => l.avant?.id === e.corps.cle.id);
+    ligne.avant = null;
+    rafraichir(ligne);
+    const champ = champsDe(ligne)[0];
+    champ.closest('[id]')?.dispatchEvent(new CustomEvent('onglets:ouvrir', { bubbles: true }));
+    champ.focus({ preventScroll: true });
+    ligne.el.scrollIntoView({ block: 'nearest' });
+    return `Non enregistré : un bonus de « ${don.nom} » a été retiré entre-temps (autre onglet ou autre personne). Ce que vous avez saisi est resté : enregistrez de nouveau pour le remettre, ou cliquez « Retirer » sur sa ligne pour le laisser retiré.`;
   },
 
   /** Retire les blocs : la page de lecture n'en garde rien. */

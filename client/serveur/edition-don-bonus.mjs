@@ -16,6 +16,8 @@ const DONS = Object.freeze([
   { colonne: 'race_don_id', table: 'race_don', de: 'race_id', introuvable: 'Don de race introuvable' },
 ]);
 const LESQUELS = 'un don de classe, une entrée du tableau annexe ou un don de race';
+/** Les colonnes de don_bonus qui disent à quel don un bonus appartient : aucune ne se modifie. */
+export const COLONNES_DU_DON = Object.freeze(DONS.map((d) => d.colonne));
 
 /** Une base d'avant la migration 0198 n'a pas la table : elle se lit sans bonus. */
 const aLesBonus = (db) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'don_bonus'").get());
@@ -38,6 +40,89 @@ const enClair = (db, bonus) => texteDuBonus(bonus, familleDe(db, bonus));
 export function nomDUnBonus(db, bonus) {
   const don = bonus?.cible ? nomDuDon(db, bonus) : null;
   return don && `« ${don} » : ${sujetDuBonus(bonus, familleDe(db, bonus))}${conditionDuBonus(bonus)}`;
+}
+
+/** La ligne par laquelle le don de `bonus` donne déjà ce bonus (même cible, même famille, même condition), hors la ligne `sauf`. */
+function memeBonus(db, bonus, sauf) {
+  const { colonne } = DONS.find((d) => bonus[d.colonne]);
+  return db.prepare(`SELECT * FROM don_bonus WHERE "${colonne}" = ? AND cible = ? AND arme_famille_id IS ? AND condition IS ? AND id IS NOT ?`)
+    .get(bonus[colonne], bonus.cible, bonus.arme_famille_id ?? null, bonus.condition ?? null, sauf);
+}
+
+/** Vrai si une écriture d'après le lot `lotId` a changé une colonne de ce bonus : la première qui touche une colonne dit ce que le lot y avait laissé. */
+function changeDepuis(db, cle, actuelle, lotId) {
+  const lire = (table, filtre = '') => (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)
+    ? db.prepare(`SELECT lot_id, rang, avant FROM ${table} WHERE table_nom = 'don_bonus' AND cle = ? AND lot_id > ? AND operation = 'modifier'${filtre}`).all(JSON.stringify(cle), lotId)
+    : []);
+  const laissees = {};
+  const suites = [...lire('modification', " AND etat <> 'conflit'"), ...lire('historique_modification')];
+  for (const { avant } of suites.sort((a, b) => a.lot_id.localeCompare(b.lot_id) || a.rang - b.rang)) {
+    for (const [colonne, valeur] of Object.entries(JSON.parse(avant))) if (!(colonne in laissees)) laissees[colonne] = valeur;
+  }
+  return Object.entries(laissees).some(([colonne, valeur]) => (actuelle[colonne] ?? null) !== (valeur ?? null));
+}
+
+/** Vrai si un bonus que le lot a modifié a été changé depuis, dans n'importe quelle colonne. */
+const bonusChangeDepuis = (db, net, jugement, lotId) => net.genre === 'modifier'
+  && (jugement.gardees.length > 0 || jugement.deja.length > 0 || changeDepuis(db, net.cle, lireLigne(db, 'don_bonus', net.cle), lotId));
+
+/** La ligne d'un bonus une fois l'annulation faite : null pour celui que le lot a inséré (il part). */
+const bonusRemis = (db, net, colonnes) => {
+  if (net.genre === 'inserer') return null;
+  if (net.genre === 'supprimer') return net.origine;
+  return { ...lireLigne(db, 'don_bonus', net.cle), ...Object.fromEntries((colonnes ?? Object.keys(net.origine)).map((c) => [c, net.origine[c]])) };
+};
+
+/**
+ * Pourquoi l'annulation d'un lot garde un bonus tel quel (R291 : le site prime), ou null. Un bonus se juge en entier, sa valeur ne voulant rien dire sans sa
+ * cible : changé depuis le lot, dans n'importe quelle colonne, il n'est pas remis colonne par colonne ; et le don ne reçoit pas deux fois le même.
+ * @param {{ genre: string, cle: object, origine: object | null }} net la ligne de l'effet net du lot
+ * @param {{ remises: string[], deja: string[], gardees: object[] }} jugement lib/lot-de-changements.mjs#jugerLAnnulation
+ */
+export function motifDeGarderUnBonus(db, net, jugement, lotId) {
+  if (net.genre === 'inserer') return null; // retiré seulement s'il vaut encore en entier ce que le lot a inséré
+  if (bonusChangeDepuis(db, net, jugement, lotId)) return 'Rien à remettre : ce bonus a été changé depuis (le site prime), il est gardé en entier.';
+  const autre = memeBonus(db, bonusRemis(db, net, jugement.remises), net.cle.id);
+  return autre ? `Rien à remettre : « ${nomDuDon(db, autre)} » donne déjà ce bonus : ${enClair(db, autre)}.` : null;
+}
+
+/**
+ * La ligne du lot qui occupe la place que `net` doit reprendre, et dont l'annulation la libère (elle s'annule donc d'abord) ; null si la place est libre, ou
+ * si ce qui l'occupe ne s'annulera pas. `actives` : les bonus du lot encore à remettre, chacun avec son jugement ({ net, jugement }).
+ */
+export function ligneQuiTientLaPlace(db, net, jugement, actives, lotId) {
+  if (net.genre === 'inserer' || bonusChangeDepuis(db, net, jugement, lotId)) return null;
+  const autre = memeBonus(db, bonusRemis(db, net), net.cle.id);
+  const tient = autre && actives.find((a) => a.net.cle.id === autre.id && a.net.genre !== 'supprimer');
+  if (!tient) return null;
+  if (tient.net.genre === 'inserer') return tient.jugement.gardees.length ? null : tient.net;
+  if (bonusChangeDepuis(db, tient.net, tient.jugement, lotId)) return null;
+  return cleDeLaPlace(bonusRemis(db, tient.net)) === cleDeLaPlace(autre) ? null : tient.net;
+}
+
+/** Ce qu'un don ne donne qu'une fois : le don, la cible, la famille d'armes et la condition. */
+const cleDeLaPlace = (b) => JSON.stringify([...COLONNES_DU_DON, 'cible', 'arme_famille_id', 'condition'].map((c) => b[c] ?? null));
+
+/**
+ * L'ordre dans lequel une annulation défait les bonus `nets` : à chaque pas, le premier dont la place est libre ; à défaut, le premier (il sera gardé).
+ */
+export function ordreDesBonus(db, nets) {
+  if (!nets.length) return [];
+  const places = new Map(db.prepare('SELECT * FROM don_bonus').all().map((b) => [b.id, cleDeLaPlace(b)]));
+  const restent = [...nets];
+  const ordre = [];
+  const libre = (net) => {
+    if (net.genre === 'inserer' || (net.genre === 'modifier' && !places.has(net.cle.id))) return true;
+    const place = cleDeLaPlace(bonusRemis(db, net));
+    return ![...places].some(([id, autre]) => id !== net.cle.id && autre === place);
+  };
+  while (restent.length) {
+    const [net] = restent.splice(Math.max(restent.findIndex(libre), 0), 1);
+    ordre.push(net);
+    if (net.genre === 'inserer') places.delete(net.cle.id);
+    else if (net.genre === 'supprimer' || places.has(net.cle.id)) places.set(net.cle.id, cleDeLaPlace(bonusRemis(db, net)));
+  }
+  return ordre;
 }
 
 /**
@@ -75,7 +160,7 @@ export function domainesDesBonusDesDons({ refus, ErreurEdition, reference }) {
   function verifier({ db, annulation = false }, ligne, saisies, avant = null) {
     const cible = cibleDuBonus(ligne.cible);
     const don = nomDuDon(db, ligne);
-    const quoi = `Bonus de ${don} (${cible.libelle})`;
+    const quoi = `Bonus de « ${don} » (${cible.libelle})`;
     const { colonne, table } = DONS.find((d) => ligne[d.colonne]);
     // la fiche ne compte que les passifs (R128, lib/fiche-moteur.mjs#bonusDesDons) ; un don de race n'a pas de type. L'annulation d'un lot remet la ligne
     // d'avant, même si le don a changé de type depuis : elle ne choisit pas ce bonus
@@ -100,9 +185,8 @@ export function domainesDesBonusDesDons({ refus, ErreurEdition, reference }) {
       // la liste du formulaire (serveur/edition.mjs#listes) : les familles qui se maîtrisent (R45)
       throw refus(`${quoi} : famille d’armes inconnue (${ligne.arme_famille_id}).`);
     }
-    const autre = db.prepare(`SELECT * FROM don_bonus WHERE "${colonne}" = ? AND cible = ? AND arme_famille_id IS ? AND condition IS ? AND id IS NOT ?`)
-      .get(ligne[colonne], ligne.cible, { ...ligne, ...suite }.arme_famille_id, ligne.condition, avant?.id ?? null);
-    if (autre) throw new ErreurEdition(409, `${don} donne déjà ce bonus : ${enClair(db, autre)}. Modifiez celui-là.`);
+    const autre = memeBonus(db, { ...ligne, ...suite }, avant?.id ?? null);
+    if (autre) throw new ErreurEdition(409, `« ${don} » donne déjà ce bonus : ${enClair(db, autre)}. Modifiez celui-là.`);
     return suite;
   }
 
@@ -119,7 +203,7 @@ export function domainesDesBonusDesDons({ refus, ErreurEdition, reference }) {
     /** Le résumé d'une modification : le don et le bonus, pas le nom des champs. */
     resume(ctx, avant, apres) {
       const [ancien, nouveau] = [enClair(ctx.db, avant), enClair(ctx.db, apres)];
-      return `Bonus de ${nomDuDon(ctx.db, apres)} modifié : ${nouveau}${nouveau === ancien ? '' : `, au lieu de ${ancien}`}`;
+      return `Bonus de « ${nomDuDon(ctx.db, apres)} » modifié : ${nouveau}${nouveau === ancien ? '' : `, au lieu de ${ancien}`}`;
     },
     creer(ctx, valeurs, op) {
       const { db, w } = ctx;
@@ -133,15 +217,23 @@ export function domainesDesBonusDesDons({ refus, ErreurEdition, reference }) {
       verifier(ctx, ligne, valeurs);
       const numero = numeroDe(ctx, op);
       w.inserer('don_bonus', { id: numero, ...ligne });
-      return { id: numero, resume: `Bonus ajouté à ${nomDuDon(db, ligne)} : ${enClair(db, ligne)}` };
+      return { id: numero, resume: `Bonus ajouté à « ${nomDuDon(db, ligne)} » : ${enClair(db, ligne)}` };
     },
-    supprimer(ctx, cle) {
+    supprimer(ctx, cle, op) {
       const { db, w } = ctx;
       const bonus = lireLigne(db, 'don_bonus', cle);
-      if (!bonus) throw new ErreurEdition(404, `Bonus introuvable : ${JSON.stringify(cle)}`);
+      if (!bonus) {
+        // un retrait qu'un ajout du même envoi suit (`present`) se refuse comme une modification
+        if (op?.present) throw BONUS.disparu(cle);
+        // déjà retiré (autre onglet, autre personne, ou avec son don dans le même lot) : rien à faire ; l'API, elle, ne trouve pas la ligne
+        if (ctx.voie === 'route') throw new ErreurEdition(404, `Bonus introuvable : ${cle?.id}`);
+        return { resume: null };
+      }
       w.supprimer('don_bonus', { id: bonus.id });
-      return { resume: `Bonus retiré de ${nomDuDon(db, bonus)} : ${enClair(db, bonus)}` };
+      return { resume: `Bonus retiré de « ${nomDuDon(db, bonus)} » : ${enClair(db, bonus)}` };
     },
+    /** Le refus d'une modification dont la ligne n'est plus là ; la page s'y retrouve par la table et la clé. */
+    disparu: (cle) => new ErreurEdition(404, 'Ce bonus a déjà été retiré (autre onglet ou autre personne) : il ne se modifie plus.', { table: 'don_bonus', cle }),
   };
 
   return { don_bonus: BONUS };

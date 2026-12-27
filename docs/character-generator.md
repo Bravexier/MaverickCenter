@@ -198,7 +198,8 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   « Hadale », Rokh « Ciel père », Minotaure « Soif », Satyre « Jouet d'enfer », Médusain « Abyssal », Jackalope « Jambière », Marcass, Olwman « Obscure »,
   dont « Temps » écrit seul est l'Espace/Temps) : lus par leur écriture commune, sans liste (`lib/degats-texte.mjs#degatsDeMagieEcrits`, rendus comme un
   bonus visant les types de dégâts de magie de l'arme). Une autre écriture n'est pas lue : « Fil conducteur » (Médusain, « quand ils sont faits dans
-  l'eau ») reste non compté (R128). Les sorts ne lisent pas ces dons (rien de compté de ce côté). Sous la liste, son **effet** : sa capacité « Nom (mode) :
+  l'eau ») reste non compté (R128), une liste qui nomme autre chose que des magies aussi. La même lecture compte ces dons sur les **dégâts des sorts** de
+  leurs magies (décision R505 : « Sorts du moment », plus bas). Sous la liste, son **effet** : sa capacité « Nom (mode) :
   texte », puis l'effet de son tableau tel qu'écrit (`effetDeLArmeElementaire`). **Sorts « Fer »** (`regles.sorts[].fer`) :
   sous une arme élémentaire, un rappel en rouge pour chaque sort « Fer » de la fiche d'un autre élément que l'arme (« Fer brûlant : sort « Fer » d'un autre
   élément que cette arme », la phrase de la page « Pièces élémentaires » en infobulle ; `sortsFerDAutreElement`) ; rien n'est compté.
@@ -217,10 +218,13 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   spécialisation (« Arcane, NPM 3 · Construction », `infobulleDeSort`, initiale seule en majuscule à l'affichage : R270, `nomDeSpecialisation` ; la base garde ses capitales), le groupe « Hors des magies ou du niveau » garde son nom, et la pastille d'une spécialisation (même nom) montre sa
   description (`regles.magies[].specialisations[].description`).
 - **Dégâts des armes** (`degatsDArme`) : une pastille « XDY+Z » par arme — les dés de la maîtrise de sa famille, le dé de l'arme (son effet, sinon son type ;
-  le Pugilat selon la Force), plus les bonus qui se cumulent (page « Armes ») : l'arme, sa composition et son amélioration (une arme élémentaire : le dé
+  le Pugilat selon la Force ; avant eux, celui qu'un don acquis donne à sa famille, décision R505 : « Artilleur » du Grenadier, « les bombes passent sur le
+  D12 », lu par `lib/degats-texte.mjs#deDesArmesEcrit`, « Artilleur (Grenadier) : D12 au lieu du D6 » en infobulle ; que ces bombes « n'infligent plus les
+  dégâts de zone » reste dans son texte), plus les bonus qui se cumulent (page « Armes ») : l'arme, sa composition et son amélioration (une arme élémentaire : le dé
   de son arme de base, le bonus de son tableau et l'effet de sa ligne d'amélioration, sans matériau, décision R401), et les **dons passifs acquis** dont le texte dit quelles armes ils visent (`lib/degats-texte.mjs` : famille, type de dégâts, armes de corps à corps,
   toutes les armes ; formule « 3+x […] x = +2 dégâts/6 niveaux » au niveau de la classe ; un don qui a une ligne « dégâts des armes » dans `don_bonus`
-  compte par elle, R502). Le détail est en infobulle, avec les bonus de dons qui ne se
+  compte par elle, R502). « Augmente tous les dégâts de +5 […] » (« Force solaire », une entrée qu'obtient le Mage Bleu, R181) vaut pour chaque arme portée
+  (décision R505, `tousLesDegatsEcrits`). Le détail est en infobulle, avec les bonus de dons qui ne se
   comptent pas (situation, au choix, deux armes, bouclier, armes visées non écrites : « augmente les dégâts de 3 » de Tir renforcé, par exemple).
   « Vieille Branche » du Mage Vert (« Pour chaque cran de solidité perdu, l'arme en question fera +4 Dégâts », décision R107) compte sur **chaque arme
   portée, avec ses propres crans perdus** : +4 par cran que le curseur de solidité a perdu (maximum de l'arme forgée moins sa solidité du moment), dans sa
@@ -408,26 +412,41 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   `capacite.remarque`, lue par `lib/resistance-texte.mjs` : `si_magie_innee`) devient un choix du tiroir : la magie tirée au D14 par le MJ, parmi les 14
   magies (Arcane et Corruption comprises), « tient lieu de magie innée pour ce don » seulement (`remplace_magie_innee` de `resistances.au_choix` ; le
   PI n'hérite pas de ses listes : R139, R160) ; table `personnage_resistance_choix` (`source` = le don, `magie_id`) ; le choix part quand la magie
-  innée n'est plus le PI (`resistanceChoixValables`) ; rien ne compte tant qu'il n'est pas fait. Une immunité écrite (« Immunisé contre le poison » du Mort-Vivant) range la cible en immunité ; une autre
-  résistance au choix (« Réduit de 1 cran une vulnérabilité magique… ») n'est pas comptée et la fiche le signale sous le tableau. Une **magie au choix ou
-  tirée** (décision R137, qui ne vaut plus que pour l'Ocultomancien « Résilience » : « une magie au choix, à l'exception de l'arcane et de la corruption » ; l'Anansi d'Arcane
-  n'en a plus depuis R339 : +1 cran à la magie innée et son altération d'état, comme Nécromancie et Ombre) est un choix du tiroir : une liste des magies sous le tableau, les 12 sans l'Arcane, la
-  Corruption ni le Potentiel Illimité (`lib/resistance-texte.mjs`, `magies_au_choix` ; `lib/fiche-regles.mjs`, `resistances.au_choix` avec `magie` ; le
+  innée n'est plus le PI (`resistanceChoixValables`) ; rien ne compte tant qu'il n'est pas fait. Une **immunité écrite** range la cible en immunité, dans un don
+  comme dans une armure élémentaire (décision R505, question Q59) : « Immunisé contre le poison » (Mort-Vivant), « Immunité au saignement » (Minotaure et
+  Orios, « Sang contrôlé »), « Immunité à la paralysie » (Rokh, « Isolant »), « une immunité à l'altération d'état lié à la magie innée » (Tueur,
+  « Anticorps ... » : l'altération de la magie innée du personnage, `etat_magie_innee` ; rien pour le Potentiel Illimité, qui n'en a pas) et « Ne peut pas
+  subir l'état « Fatigue » » (Pugiliste, « Infatigable »). La phrase négative du même texte qui précise cette immunité (« N'immunise pas de la fatigue due à
+  des combats trop longs ») est montrée avec elle dans l'infobulle, en réserve. L'immunité ouvre la phrase (avec ou sans « Il », « Elle » ou le nom d'une
+  race ; « Il » et « Elle » ne comptent pas après une phrase qui nomme un autre : cible, allié, adversaire, familier, invocation, golem, monture…), ou suit un autre gain (« +1 cran de résistance au Feu et immunité à la
+  brûlure ») ; seules comptent les magies et les altérations connues (« pièges au sol » : rien). Jamais celle qui ne vaut pas tout le temps (R128 : « pendant
+  2 tours », « en cas de », « en combat », « sauf la nuit », « (Rage) » ou « (Posture …) » en tête du don, une autre phrase qui n'est tout entière qu'une durée ou une limite
+  d'usage (« Dure 2 tours. », « Peut être utilisé une fois par jour. » ; elle écarte alors aussi les crans du don, alors que « Une fois par jour, vous pouvez
+  cracher des flammes. » décrit une autre capacité et n'écarte rien), un don actif), d'un autre que le porteur ou
+  partielle (« à 95% », « Poison 1 »). Une phrase négative (« N'immunise pas de la fatigue due à des combats trop longs ») ne donne ni cran ni immunité.
+  L'Ocultomancien « Adaptation » (« Réduit de 1 cran une vulnérabilité magique possédée en raison de la magie innée », décision R505) donne +1 cran à **une
+  des magies auxquelles la magie innée est vulnérable** (sa liste de faiblesses, `magie_resistance`) : aucune (le Potentiel Illimité), rien ; une seule (le
+  Vide : l'Espace/Temps), comptée d'office ; plusieurs (le Feu : l'Eau ou le Vent), un choix du tiroir et de la liste sous le tableau, enregistré comme celui de « Résilience »
+  ci-dessous (`resistances.au_choix` avec `vulnerabilites_magie_innee` au lieu d'`options`, que `resistancesDe` lit dans la magie innée de la fiche) ; il part
+  quand la magie innée n'a plus cette vulnérabilité. En Symbiose, magie innée désactivée (R111), il n'y a rien à réduire : le cran ne compte pas, le choix reste.
+  Une autre résistance au choix n'est pas comptée et la fiche la signale sous le tableau. Une **magie au choix ou
+  tirée** (décision R137, qui ne vaut plus que pour l'Ocultomancien « Résilience » : « Augmente de 1 cran la résistance à une magie au choix. », Arcane et Corruption comprises depuis R346 (3) ; l'Anansi d'Arcane
+  n'en a plus depuis R339 : +1 cran à la magie innée et son altération d'état, comme Nécromancie et Ombre) est un choix du tiroir : une liste des magies sous le tableau, les 14 sans
+  le Potentiel Illimité, moins celles que le texte exclut (`lib/resistance-texte.mjs`, `magies_au_choix` ; `lib/fiche-regles.mjs`, `resistances.au_choix` avec `magie` ; le
   Potentiel Illimité, qui n'est pas une forme de magie qu'on subit, R98 : lecture de Claude, question Q46) ; la magie retenue gagne +1 cran (l'Anansi d'Arcane, R339, reçoit +1 cran à sa magie innée et à son altération d'état, `etat_magie`, sans choix) ; table `personnage_resistance_choix`, colonne `magie_id` (migration 0071). Le Drakos orange (« Au choix parmi les
   autres », décision R124) **choisit** son cran : une liste sous le tableau (surlignée, et dans le tiroir des choix tant qu'elle n'est pas faite) propose les
   altérations des autres lignes du tableau « Écaille draconique », lues au build (`lib/fiche-regles.mjs`, `resistances.au_choix` de la ligne : Saignement à
   Peur, 13, jamais écrites à la main), et le cran choisi compte (`resistancesDe`, `aChoisir`, `resistanceApresChoix` ; table `personnage_resistance_choix`,
   migration 0069 ; un choix d'une autre ethnie part à l'enregistrement : `resistanceChoixValables`). Les accessoires portés (« Résistance X et Y »,
   R54) et **l'armure élémentaire portée** (décisions R165, R166, « Le compter dans ce lot ») ajoutent leurs crans : ceux qu'écrivent ses effets
-  (`regles.armures_elementaires[].resistances`, lus par `lib/resistance-texte.mjs` avec l'option `immunites`, réservée aux armures élémentaires) — le
+  (`regles.armures_elementaires[].resistances`, lus par `lib/resistance-texte.mjs` comme ceux d'un don) — le
   rang 1 de chacune, « +1 cran de résistance au Feu… », l'Arcane et la Corruption tels qu'écrits (la colonne Arcane donne +1 à la Corruption, la colonne
   Corruption +1 à l'Arcane), et Vêtement Glace « +1 cran de résistance au Feu et immunité à la brûlure » (+1 au Feu, immunité à la Brûlure) ; rien des
   bonus de sorts ni des effets sur les ennemis, temporaires ou situationnels ; l'amélioration n'en donne aucune. L'origine de l'infobulle : « <nom>
   (armure élémentaire) ». Ils comptent armure complète (une partie à 0 : plus rien, R413) et quand sa magie est
   celle que la Symbiose désactive (un effet d'équipement, comme les accessoires) ; pour le Flagelleur (R163), ce sont des crans positifs, que
-  « ... plus fort ! » garde et que « Punis-moi ... » complète (une immunité écrite prévaut toujours) ; `degatsRecus` et l'export en tableur suivent. Les immunités écrites
-  dans des dons (« Immunité au saignement », « Immunité à la paralysie ») restent non comptées (un lot à part). Pas encore : les autres objets (armure
-  de base, bouclier).
+  « ... plus fort ! » garde et que « Punis-moi ... » complète (une immunité écrite prévaut toujours) ; `degatsRecus` et l'export en tableur suivent. Pas encore : les autres objets
+  (armure de base, bouclier).
   Les résistances et faiblesses des combinaisons de deux magies (R85 ; la vue `v_resistance_combinaison`, sans lecteur, est retirée à la 0186) ne sont pas affichées : « Il seront dans leur onglet
   statistiques après qu'on ai finalisé toute la fiche de personnages. » ; pas dans la fiche : « Non c'est pour la page du site plus tard » (le propriétaire, 2026-10-16) : la page
   Statistiques du site (E12, `feuille-de-route.md`).
@@ -485,7 +504,10 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   « Plafond : +12 % ramené à +10 % (jamais plus de 1 à 15) » quand le plafond rogne, « Plancher : -6 % ramené à -4 % (jamais moins de 1 à 1) » quand
   le plancher relève : décision R203). Les origines : le **palier**, lu sur le score du
   moment (posture comprise : 113 en Offensif donne 103), de 96 à 102 % +2, à partir de 103 % +5 au total, sans borne haute, sur tout jet ; la
-  **posture** (ci-dessous, « Posture du moment ») ; un **accessoire** porté « Augmente la réussite critique de N%, peu importe le jet. »
+  **posture** (ci-dessous, « Posture du moment ») ; un **don** passif dont tout le texte l'écrit, sans posture ni situation, « Cette créature a +2 à la réussite
+  critique et à l'échec critique. » (« Science du critique », une entrée qu'obtient le Mage Bleu, R181 ; décision R505, `critiqueDuDon`), sur toutes les
+  compétences, « +2 % (Science du critique) » (l'échec critique n'est pas sur la fiche, R182 (1)) ; un **accessoire** porté « Augmente la réussite critique
+  de N%, peu importe le jet. »
   (`critiqueDeLAccessoire`), sur toutes les compétences (maudit : l'effet contraire, R54). Le total est **plafonné** pour que la base (5) plus le bonus
   ne dépasse pas 15, et **relevé** pour que la plage ne descende jamais sous « 1 à 1 » (décision R203, constante `critique.plancher` : six
   accessoires maudits sur un score sans palier donnent −6, ramené à −4, « 1 à 1 » ; la plage figée d'un sort préparé ne descend donc jamais sous 1).
@@ -526,6 +548,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
     `arme_famille.maitrisable`, `famillesMaitrisables`) ; une famille créée sur le site de dev a sa ligne, et entre dans les sélecteurs de sa catégorie
     et dans celui de l'accessoire (décision R159 ; le classeur exporté garde sa grille de 11 familles : `docs/serveur.md`, « Édition »). Le **Pugilat** montre le seul dé de la Force du personnage, +1 de la magie innée compris
     (`deDeLaFamille` : « D6 1-2 Force, D8 3-4 Force, D10 5 Force », note de la famille, lue par `lib/maitrise-arme.mjs#desSelonLaForce`), en infobulle.
+    Une famille dont un don change le dé montre celui du don, nommé après les sources de ses points (« Artilleur (Grenadier) : D12 », décision R505).
     La légende dit la règle depuis les constantes (`maitrise_arme.*`).
   - **Dans le coin du bloc**, « N points · M à choisir » (`compteurDeMaitrise`, `presentationDuCompteurDeMaitrise` : la somme signée des sources, et les
     points sans famille ; les points de chaque source en infobulle ; en rouge quand une limite écrite est dépassée).
@@ -632,8 +655,10 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   choisir, ni avec le Potentiel Illimité inné (sa Symbiose n'a pas de magie, R109). **Un seul sort préparé à la fois**, même bi-classé Mage Rouge et
   Mage Vert, utilisable pour n'importe quel type d'attaque, de contact ou à distance (décision R136) : l'aide du bloc le dit. Le sort préparé se lit à
   son **NM du moment** (`nmDuMoment`) : celui du curseur, plus les NM que lui donnent les dons débloqués, lus dans leur texte (« À l'aise » du Mage Vert,
-  nouvelle version de la décision R134 : « Donne un NM supplémentaire au sort préparé. Ne peut pas dépasser 3 NM. », migration 0071) ; la case NM
-  l'écrit « 1+1 », l'infobulle dit d'où vient le NM ajouté, qui ne compte pas dans le décompte ni ne s'enregistre.
+  nouvelle version de la décision R134 : « Donne un NM supplémentaire au sort préparé. Ne peut pas dépasser 3 NM. », migration 0071 ; ou dans l'écriture de
+  R346 (6), qui la confirme : « Le sort influé obtient +1NM. (Maximum 3) », décision R505) ; la case NM
+  garde le NM du curseur, les valeurs de la tuile se lisent au NM du moment et son infobulle dit d'où vient le NM ajouté (« NM 1, +1 À l'aise (Mage
+  Vert) »), qui ne compte pas dans le décompte ni ne s'enregistre.
 - **Actions**, juste sous la ceinture (décision R173 : « Il faudrait lister toutes les actions utilisables (dons, accessoire activable(s) directement sous
   la case de la ceinture. ») : `actionsDeLaFiche`, dans cet ordre — le **don de base de la race** (« Méditation » ou « Repos », « Action 3 fois/jour »,
   lu dans le texte de l'onglet par `lib/limite-texte.mjs`, jamais par son nom ; `races[].don_base_action` des règles), les **dons de classe débloqués
@@ -654,7 +679,8 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   (`remonterLAction` : la remontée à la main, et la reprise d'une sélection faite par erreur). Une action sans limite écrite (ou en rappel) n'a pas
   de compteur, son nom n'est pas un bouton, et elle n'est jamais grisée par sa limite. Un accessoire « l'objet se brise après » **quitte son
   emplacement** dès qu'il est utilisé. **En Symbiose**, les actions d'équipement (accessoires, armes et armure élémentaires) sont **grisées comme
-  « Utiliser » à la ceinture** (R112), sauf l'arme élémentaire de la magie de la Symbiose (R167) ; rien n'est grisé pour cette raison en Mode Hyper 100 %
+  « Utiliser » à la ceinture** (R112), sauf l'arme élémentaire de la magie de la Symbiose (R167) et, avec « Matérialiste », toute arme élémentaire (R505) ;
+  rien n'est grisé pour cette raison en Mode Hyper 100 %
   (R172) ; les dons ne le sont jamais. La capacité d'une **arme élémentaire cassée** (solidité à 0, R74) est grisée, la raison dessous (réponse du
   propriétaire à Q80 : « Non, grisée ») ; réparée, elle resert. Une action qui quitte la liste (un accessoire qui se brise) rend le focus à sa voisine. Un don présent dans deux classes d'un bi-classé a **un compteur par classe** (sa clé est l'identifiant du don).
   Les compteurs entamés s'enregistrent avec la fiche (`actions_usage`, table `personnage_action_usage`) ; la **clé** d'une action (`cleDAction`) porte
@@ -675,8 +701,13 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   Un choix dont le don n'est **plus acquis** (niveau baissé, Anti-monstre au lieu de Mime, Mage Bleu retiré, choisi avant son niveau) est **gardé sans
   effet** et signalé (`don_obtenu_source_perdue`), listé sous le bloc avec « Retirer » ; un choix **hors de la liste** (magie changée) aussi, et revient
   dans le tiroir. Une entrée Actif, Action ou Réaction obtenue est une **action** (ci-dessus : clé `entree:<entrée>`, compteur, « Fin de combat » ou
-  rappel comme un don de R173) ; une entrée Passif est un **passif**, juste après son don. Aucun calcul ne lit l'effet d'une entrée : il est affiché tel
-  qu'écrit (« cette créature »). Moteur : `donsVariables` (états `choisi`, `a_choisir`, `hors_liste`, `epuise`, `sans_magie_acquise`,
+  rappel comme un don de R173) ; une entrée Passif est un **passif**, juste après son don. L'effet d'une entrée est affiché tel
+  qu'écrit (« cette créature ») ; la fiche n'en compte que ses **bonus chiffrés** (`don_bonus`, R502) et, pour une entrée Passif, **trois phrases** qui jouent
+  tout le temps, comme un don de sa classe (décision R505 ; `lib/fiche-regles.mjs#entreeEcrite`, `donsDeClasseComptes`) : « Augmente tous les dégâts de +5 (+7 en
+  grand soleil) mais prend 10% de la santé max […] » (« Force solaire » : +5 à chaque arme portée et à chaque sort d'attaque ; le grand soleil et la santé perdue
+  restent dans le texte, R128), « […] a +2 à la réussite critique […] » (« Science du critique ») et « Diminue de 5% le malus pour toucher une cible de la
+  posture offensive. » (« Téméraire »). Un don de classe passif qui écrit l'une d'elles compte pareil ; toute autre entrée reste un texte
+  (`test/fiche-entrees-du-mage-bleu.test.mjs`). Moteur : `donsVariables` (états `choisi`, `a_choisir`, `hors_liste`, `epuise`, `sans_magie_acquise`,
   `sans_magie_innee` ; les choix gardés dans `perdus`), `texteDuDonVariable`, `donsObtenusApresChoix`, `donsObtenusValables` (l'envoi : un choix par don,
   une entrée une fois, les choix gardés compris) ; tests `test/fiche-dons-variables.test.mjs` (comparés aux règles `don_obtenu_*` de la base).
 - **Passifs**, juste après les actions (décision R173 ; ils remplacent les « Dons débloqués ») : `passifsDeLaFiche` — les **dons raciaux** (le don de
@@ -769,7 +800,8 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   (l'arme du bonus « de l'arme choisie », R152) ; plus de total de points par don (l'ancien `points_maitrise` du quota de R32) ;
   rien de recalculé : les seuls textes lus le sont par `lib/maitrise-arme.mjs` (parts de maîtrise d'un don, paliers du Pugilat ; `test/maitrise-arme.test.mjs`
   le rejoue sur toute la base) et par `lib/resistance-texte.mjs` (crans et immunités d'un don ; `test/resistance-texte.test.mjs` le rejoue sur toute la base et
-  vérifie, sur les textes de l'import, l'accord des onglets avec les résistances des ethnies de la fiche auto, `ethnie_resistance`). Les balises du
+  vérifie, sur les textes de l'import, l'accord des onglets avec les résistances des ethnies de la fiche auto, `ethnie_resistance` ;
+  `test/fiche-dons-resistances.test.mjs` : ce qu'en fait la fiche, R505). Les balises du
   glossaire des mots-clés (« {{recharge-longue}} », `docs/content-guide.md`, « Mots-clés (glossaire) ») sont retirées de tout texte lu dans la base,
   avant ces lectures comme dans le JSON, et lues comme les découpages : la fiche n'en montre que le texte affiché (le texte écrit, que la balise d'une
   case porte toujours, sinon le libellé ; jamais la définition, même pour le mode complet), ni gras ni infobulle.
@@ -883,21 +915,28 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   son volet armure ne change pas.
 - **Posture du moment** (décision R100) : la posture cochée recalcule ce que son tableau chiffre (`lib/posture-texte.mjs`, `postureDuMoment`) — le
   score du moment des compétences (`scoreDuMoment` : Neutre +5 Social et Volonté, Focus +10 partout, Vigilance +5 Perception, Offensif −10 aux
-  compétences d'attaque ; en vert ou en rouge, le détail en infobulle), la réussite critique (décision R180 : « +5% à la réussite critique » de
+  compétences d'attaque ; −5 avec « Téméraire » du Mage Bleu, « Diminue de 5% le malus pour toucher une cible de la posture offensive » : décision R505,
+  `malusDePostureDiminue`, jamais plus que le malus, rien au Mode Hyper 100 % qui ne l'a pas ; en vert ou en rouge, le détail en infobulle, le don nommé :
+  `lignesDeLaPosture`), la réussite critique (décision R180 : « +5% à la réussite critique » de
   l'Offensif sur Arc, Arbalète, Arme légère, Arme lourde, Magie et Concentration — Concentration sans le −10 —, « +5% à la RC à la défense » du
   Défensif sur Esquive et Parade, les deux au Mode Hyper 100 % ; les compétences de `posture_critique`, `bonus = 'posture'` ; `postureDuMoment` :
   `critique` ; un don de posture est seulement mentionné, sur `noms`, R182 ; détail plus haut, « Caractéristiques »), l'initiative (Vigilance +2), l'AP et l'AM (Défensif 2 × ⌈N ÷ 4⌉, Symbiose AM
   +4 +2 par puissance magique au-delà de la première), les dégâts des armes (`degatsDArmeDuMoment` : Offensif le maximum, « 6D6+4 » → « 40 » ;
   Défensif « ÷ 2 » ; Symbiose : pastille grisée, sauf l'arme élémentaire de la magie de la Symbiose, décision R167, exception à R112 : utilisable,
   avec le bonus de dégâts de la posture, +5 et +2 par puissance magique au-delà de la première, « Posture Symbiose (Sang) » en infobulle ; tant que
-  la magie de la Symbiose est à choisir, et pour le Potentiel Illimité, aucune arme élémentaire ne correspond), les sorts (ci-dessous) et les dégâts reçus (Symbiose : immunité à sa magie). La magie de la
+  la magie de la Symbiose est à choisir, et pour le Potentiel Illimité, aucune arme élémentaire ne correspond ; avec « Matérialiste » de la Martiale,
+  « Permet d'utiliser son arme dans cette posture et l'arme inflige les dégâts de la magie en symbiose », toute autre arme portée sert aussi, décision
+  R505 : sa pastille garde ses dégâts, sans le bonus de la posture, que le don n'écrit pas (R168), et son infobulle dit qu'ils sont ceux de la magie de la
+  Symbiose, nommée une fois choisie ; pour le Potentiel Illimité, qui n'en a pas, qu'elle reste utilisable seulement, et rien sur une arme cassée. Un don
+  « les dégâts de X augmentent » ne s'ajoute pas à une arme qui sert ainsi, ni pour la magie de l'arme ni pour celle de la Symbiose : il est dans les « Non
+  comptés » ; le bonus propre de l'arme reste ; `lib/degats-texte.mjs#armeEnSymbioseEcrite`), les sorts (ci-dessous) et les dégâts reçus (Symbiose : immunité à sa magie). La magie de la
   Symbiose se choisit à côté des postures quand le personnage en a deux (`personnage.symbiose_magie_id`, migration 0061) ; l'autre magie est
   désactivée : ses sorts grisés et **ses résistances et faiblesses retirées** (décision R111 : « La seule perte de la magie sont ses sorts et ses
   résistances et faiblesses » ; `resistancesDe` ne compte plus ses listes, ni leur part du cumul ou de l'annulation avec l'autre magie (R85), et le dit
   sous le tableau des résistances ; les dons, l'ethnie et les accessoires restent, et les dégâts reçus suivent ; le classeur, lui, les écrit sans la
   posture du moment, comme le reste de l'export : `resistancesDe(…, { avecLaPosture: false })`) ; elle garde son effet de Mode Hyper,
   sa 4ᵉ barre (Sang, âmes…), la santé et le chakra qu'elle donne et le +1 de caractéristique de la magie innée. En Symbiose (décision R112 : « on ne
-  peut que lancer des sorts »), les armes des emplacements sont grisées (sauf l'arme élémentaire de sa magie : R167) et « Utiliser » à la ceinture aussi, sauf pour un parchemin ; **tous les effets
+  peut que lancer des sorts »), les armes des emplacements sont grisées (sauf l'arme élémentaire de sa magie : R167, et toute arme avec « Matérialiste » : R505) et « Utiliser » à la ceinture aussi, sauf pour un parchemin ; **tous les effets
   passifs restent** : accessoires, bâtons à la ceinture, armure et bouclier (en parade partielle). **Le Potentiel Illimité** (décision R109 : « Le cas du PI est particulier / Il a les bonus de dégâts, d'AM / Mais il
   n'a pas l'immunité à une magie ni même le devoir de choisir une magie ») : en Symbiose, ni magie à choisir ni immunité, l'AM de la posture et son
   bonus de dégâts et de soin (« +5 (+2/NPM) ») sur **tous ses sorts, quelle que soit leur magie** (« Posture Symbiose (Potentiel Illimité) » dans le
@@ -930,7 +969,11 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   attaque » (décision R500 ; les crans de dé, le dé au maximum d'un accessoire, Offensif et Défensif restent ; soins inchangés) ;
   chaque valeur changée en gras souligné, le détail, ce qui n'est pas compté et les rappels des bâtons en infobulle. Les bonus de sorts des dons et
   des armures élémentaires sont lus dans leur texte au build (`lib/sort-bonus-texte.mjs`) ; un bonus lié à une situation n'est jamais compté ; ceux de
-  l'armure élémentaire portée comptent toujours (décision R165 : six parties, jamais cassée au sens de R158). **Sorts
+  l'armure élémentaire portée comptent toujours (décision R165 : six parties, jamais cassée au sens de R158). « Les dégâts de X, Y et Z augmentent de +N »
+  (« Tissière » de l'Anansi et les onze autres dons de cette écriture, plus haut avec les armes élémentaires) ajoute N aux dégâts de chaque sort d'attaque de ces
+  magies (décisions R505 et R500 ; R102 : « avoir le calcul des dégâts de chaque sort […] à jour avec différents passifs de classe »), jamais à un soin ni à un sort
+  « Fer » (R164) ; « Augmente tous les dégâts de +5 […] » (« Force solaire » du Mage Bleu, R181) l'ajoute de même aux sorts d'attaque de toutes les magies
+  (décision R505). **Sorts
   grenades** (décision R114) : « Pardon ?!? » du Grenadier (niveau de classe 20, passif : « Les bombes et les sorts "grenades" font +11 dégâts. ») ajoute
   +11 aux sorts qui portent l'**étiquette** « Sort grenade » (`sort_mot_cle`, migration 0067 : les 14 sorts « Grenade… », `regles.sorts[].mots_cles` ;
   jamais un sort par son nom : `ETIQUETTES_DES_SORTS`) et aux armes de la famille BOMBES (`degatsDArme`, `lib/degats-texte.mjs`). **Sorts fer**
@@ -945,7 +988,7 @@ garde d'une fiche se saisit (section 13 de `data/schema.sql`, ci-dessous).
   « d'attaque » (`sort_type` `attaque`, comme le sort que « Préparation » permet de préparer ; décision R132) ; sans sort
   préparé, « … ou rapide » vaut pour tous les sorts d'attaque. Le Mage Vert n'a pas d'équivalent écrit de ces deux dons. « Soralongé » (« Augmente la
   portée des sorts d'attaque chargés de +2 ») donne +2 de portée au sort préparé, le sort chargé (décision R133 : `SORTS_CHARGES`) ; « À l'aise » lui
-  donne un NM (décision R134, ci-dessus). Ses autres dons qui parlent du sort influé — « Point Faible », « Visée Laser », « ... Enchanté ! » —, comme
+  donne un NM (décisions R134 et R505, ci-dessus : « le sort influé » y est le sort préparé). Ses autres dons qui parlent du sort influé — « Point Faible », « Visée Laser », « ... Enchanté ! » —, comme
   « Instant Sort » du Mage Rouge (« Préparer un sort de niveau 1 et 2 dans la main devient un IC. »), ne sont pas comptés (aucune décision ne les
   nomme). Une
   **progression par niveau** (décision R110 : arrondi à l'inférieur) : « +2 aux dégâts magiques, qui augmente de +2 tous les 5 niveaux globaux »
@@ -1049,7 +1092,8 @@ le service est juge, la page ne fait que le dire (le niveau lu dans `window.mave
 - **Export** (`lib/fiche-tableur-export.mjs`, `cellulesDeLaFiche`) : les valeurs de la fiche, calculées par les mêmes fonctions du moteur que la
   page, jamais une règle de plus. Deux sommes pour l'affichage, comme la fiche auto : bonus d'une caractéristique = magie + accessoires (G18,
   correction 9 de [`fiche-auto.md`](fiche-auto.md)), acquis d'une compétence = l'acquis calculé (R104 : entraînement, dons, métier, accessoires, rognés
-  au plafond) ; dégâts de l'arme forgée (R49) ; portée d'une arme, celle de la page
+  au plafond) ; dégâts de l'arme forgée (R49), au dé qu'un don donne à sa famille, que le libellé de la famille suit alors (« Bombes (d12) » au lieu du
+  « Bombes (d6) » du modèle : « Artilleur », décision R505, `MAITRISES[].libelle` ; l'import ne le relit pas) ; portée d'une arme, celle de la page
   « Armes » (R50 : la portée écrite, 1 par défaut), plus celle des accessoires et des dons (R502) ; « Deux armes : −N % » dans l'effet de l'arme (R46) ; sorts au NM du
   sort ; paliers de résistance et leur effet tels que la base les écrit (R155), leurs cibles dans la case de chaque palier (BI2 à BI12 : les
   magies, les altérations, puis les types physiques, R174 : « Estoc, Frappe, Taille » en BI8 pour le Potentiel Illimité ; non relues), sans la posture du moment (en Symbiose, la magie désactivée garde ses
@@ -1086,7 +1130,8 @@ le service est juge, la page ne fait que le dire (le niveau lu dans `window.mave
   la fiche auto, comme « Don obtenu »), les dieux choisis après le premier (R478 ; S5 garde le premier) une ligne « Autre dieu choisi : <dieu> » chacun, dans
   l'ordre (relue par son nom ; un nom introuvable, un doublon ou une réponse seule mêlée à un autre dieu sont perdus et dits), et chaque résistance au choix une
   ligne « Résistance au choix : <ligne ou don> : <altération ou magie> » (d'une ligne du tableau de la race : « Écaille draconique : Poison », R124 ; d'un
-  don qui laisse une magie au choix ou tirée : « Résilience (Ocultomancien) : Glace », R137 ; la magie tirée d'un don du
+  don qui laisse une magie au choix ou tirée : « Résilience (Ocultomancien) : Glace », R137 ; une vulnérabilité de la magie innée,
+  quand elle en a plusieurs : « Adaptation (Ocultomancien) : Eau », R505 ; la magie tirée d'un don du
   Flagelleur d'un personnage du Potentiel Illimité : « Punis-moi ... (Flagelleur) : Feu », R163 ; relue si c'est une option du choix de la fiche) ; le nom et le type du modèle restent. Les dés de maîtrise
   calculés (`maitrisesParFamille`, R148, R149 : 5 au plus) sont remplis de gris (`REMPLISSAGE_DE_ATTEINT`), la posture du moment marquée « ✔ ». Ce qui n'a pas de case (bi-classe, caractéristique du
   Potentiel Illimité, gains de niveau — deux totaux, R73 : « Gains de niveau : santé X, chakra Y » ; la note d'un classeur exporté avant, niveau par
@@ -1373,7 +1418,7 @@ pas, et la note datée est le seul signal.
 | `personnage_competence` | Points « Nat. » de chaque compétence (G22…) ; l'**Acquis** n'y est plus écrit depuis la migration 0062 : il se calcule (décision R104) |
 | `personnage_entrainement` | Les lignes de l'entraînement (L42 ; décision R104, migration 0062) : une compétence et ses points (0 à 10, 15 compétences au plus : règles de la vue), ou un texte libre |
 | `personnage_acquis_choix` | Les choix d'acquis des dons (décision R104) : pour un bonus « X ou Y », la compétence retenue ; pour « à répartir au choix », chaque compétence et ses points (`valeur`) ; `source` = le don (pour la ligne de l'ethnie du tableau de la race, `<race>#tableau:<ethnie>` : « 5% parmi les autres » du Drakos orange, R124), `rang` = le rang du choix dans son texte ; pour « de la compétence de l'arme choisie » (décision R119), la compétence qui reçoit le bonus : l'arme est la famille choisie pour la maîtrise au choix de la classe (`personnage_maitrise_choix`, décision R152) ; la colonne `arme_famille_id` (migration 0067), qui doublait ce choix, est retirée par la migration 0076 |
-| `personnage_resistance_choix` | Un choix de résistance : `source` (celle du choix d'acquis de la ligne, ou l'identifiant du don), `rang` (1 = le premier) et l'altération d'état (`etat_id`) ou la magie (`magie_id`) retenue, l'une ou l'autre. Trois sortes : une altération d'une ligne du tableau de la race (« Au choix parmi les autres » du Drakos orange, décision R124, migration 0069), +1 cran ; une magie au choix ou tirée d'un don (Ocultomancien « Résilience », Anansi d'Arcane : décision R137, migration 0071), +1 cran à cette magie (et, pour l'Anansi, à son altération, lue dans `etat_magie`) ; la magie tirée au D14 par le MJ pour « Punis-moi ... » ou « ... plus fort ! » d'un personnage du Potentiel Illimité (une des 14 magies : décision R163, sans migration), sans cran par elle-même : elle tient lieu de magie innée pour ce don seulement (ses listes de résistances et de faiblesses aux altérations servent au don, le PI n'en hérite pas) ; une de ses options (la page les lit, la base ne les écrit pas) ; un choix d'une autre ethnie ou d'un don qui n'est plus débloqué part à l'enregistrement (`resistanceChoixValables`) ; ligne « Résistance au choix » de la note du tableur |
+| `personnage_resistance_choix` | Un choix de résistance : `source` (celle du choix d'acquis de la ligne, ou l'identifiant du don), `rang` (1 = le premier) et l'altération d'état (`etat_id`) ou la magie (`magie_id`) retenue, l'une ou l'autre. Quatre sortes : une altération d'une ligne du tableau de la race (« Au choix parmi les autres » du Drakos orange, décision R124, migration 0069), +1 cran ; une magie au choix ou tirée d'un don (Ocultomancien « Résilience », Anansi d'Arcane : décision R137, migration 0071), +1 cran à cette magie (et, pour l'Anansi, à son altération, lue dans `etat_magie`) ; une des magies auxquelles la magie innée est vulnérable (Ocultomancien « Adaptation » : décision R505, sans migration), +1 cran à cette magie ; la magie tirée au D14 par le MJ pour « Punis-moi ... » ou « ... plus fort ! » d'un personnage du Potentiel Illimité (une des 14 magies : décision R163, sans migration), sans cran par elle-même : elle tient lieu de magie innée pour ce don seulement (ses listes de résistances et de faiblesses aux altérations servent au don, le PI n'en hérite pas) ; une de ses options (la page les lit, la base ne les écrit pas) ; un choix d'une autre ethnie ou d'un don qui n'est plus débloqué part à l'enregistrement (`resistanceChoixValables`) ; ligne « Résistance au choix » de la note du tableur |
 | `personnage_metier_bonus` | Pour chaque rang de bonus du métier qui propose plusieurs compétences, celle que le joueur retient (décision R33) |
 | `personnage_capacite` | Dons de classe **à choix** (options d'une ligne, paliers de l'Omnittant) ; les autres se déduisent |
 | `personnage_sort` | Sorts de la liste (AA55:AY74) et leur NM (toutes origines comprises), dont celui d'un livre quand le sort en a un (`personnage_livre_sort` ; décisions R118, R169 : la colonne `nm_livre` est retirée par la migration 0082) ; les NM du MJ, notés sort par sort jusqu'à la migration 0066 (`nm_cadeau`), sont ceux de la fiche ; le sort préparé (décision R115, migration 0067 : `prepare`, un seul par fiche), son jet de magie (`prepare_jet`, D100) et la posture du moment de sa préparation (`prepare_posture_id`), et s'il a été préparé en Mode Hyper ou au Mode Hyper 100 % (`prepare_hyper`, `prepare_cent`, 0/1, décision R172, migration 0086 : `prepare_hyper` exige `prepare`, `prepare_cent` exige `prepare_hyper`), que les autres sorts n'ont pas ; pas de case dans la fiche auto |

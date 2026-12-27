@@ -7,7 +7,12 @@
 // Une seule exception à « chaque » (une situation) : « Pour chaque cran de solidité perdu, l'arme en question fera +4 Dégâts. » (Vieille Branche du
 // Mage Vert, décision R107), lu tel qu'écrit et seulement ainsi (`PAR_CRAN_PERDU`) : un bonus par cran perdu de chaque arme portée (`parCranPerdu`),
 // que lib/fiche-moteur.mjs#degatsDArme multiplie par les crans perdus de l'arme.
-// Sans dépendance : lu au build par lib/fiche-regles.mjs, testé sur toute la base (test/degats-texte.test.mjs).
+// Une phrase ne nomme aucune arme et les vise pourtant toutes, avec les sorts : « Augmente tous les dégâts de +5 […] » (« Force solaire », une entrée du Mage
+// Bleu ; décision R505 : `tousLesDegatsEcrits`), lue en entier et seulement ainsi.
+// Deux phrases sur les armes qui ne sont pas un bonus se lisent aussi ici (décision R505) : le dé qu'un don donne à une famille (« les bombes passent sur le
+// D12 », deDesArmesEcrit) et l'arme qu'il laisse utiliser en Symbiose (armeEnSymbioseEcrite).
+// Sans dépendance : lu au build par lib/fiche-regles.mjs, testé sur toute la base (test/degats-texte.test.mjs, test/fiche-dons-sorts-et-armes.test.mjs,
+// test/fiche-entrees-du-mage-bleu.test.mjs).
 
 /** Un mot entier (les lettres accentuées comptent comme des lettres : `\\b` ne les connaît pas). */
 const mot = (source) => new RegExp(`(?<!\\p{L})(?:${source})(?!\\p{L})`, 'u');
@@ -49,7 +54,8 @@ const PAR_CRAN_PERDU = /^pour chaque cran de solidit[ée] perdu, l'arme en quest
  * { valeur, portee: { types: [magies] } } : les types de dégâts de magie (l'identifiant de la magie) d'une arme élémentaire
  * (lib/fiche-moteur.mjs#armeDeLaLigne, `types_degats`) ; aucune liste de noms. Une autre écriture n'est pas lue : « augmentent de 5 quand ils sont faits
  * dans l'eau » (Médusain « Fil conducteur », une situation : R128) reste non compté. « Temps » écrit seul désigne l'Espace/Temps (réponse du
- * propriétaire : « Oui, ça sera pareil pour tous les autres dons de ce style »).
+ * propriétaire : « Oui, ça sera pareil pour tous les autres dons de ce style »). La même lecture (degatsDeMagieEcrits) donne le bonus aux dégâts des sorts de
+ * ces magies (décision R505 ; R102 : « le calcul des dégâts de chaque sort […] à jour avec différents passifs de classe ») : lib/fiche-regles.mjs#degatsEcrits.
  */
 const DEGATS_DE_MAGIE = /^les d[ée]g[âa]ts (?:d'|de |du |de la |de l')(.+?) augmentent (?:de )?\+\s?(\d+)\.?$/;
 /** Les magies et les mots qui les nomment (identifiants de la table magie, comme lib/sort-bonus-texte.mjs, que ce module sans dépendance n'importe pas). */
@@ -61,12 +67,48 @@ const MAGIES = [
   ['magies/magie-de-la-lumiere', /lumi[èe]re/], ['magies/magie-de-lombre', /\bombre\b/],
 ];
 
-/** « Les dégâts de X, Y et Z augmentent de +N » (le texte entier) : { valeur, magies } ; null pour une autre écriture. */
+/**
+ * Décision R505 (« Force solaire », une entrée du tableau du Mage Bleu : « Augmente tous les dégâts de +5 (+7 en grand soleil) mais prend 10% de la santé max
+ * en dégâts à chaque fin de tour. ») : tout le texte, tel qu'écrit (normalisé). Seule compte la valeur qui joue tout le temps ; une autre valeur, entre
+ * parenthèses avec sa situation, et la contrepartie (« mais prend … ») restent dans le texte (R128). Tout autre mot (« (Rage) » en tête, « en forêt », « si … »,
+ * un pourcentage) : le texte n'est pas lu.
+ */
+const TOUS_LES_DEGATS = /^augmente tous les d[ée]g[âa]ts de \+?\s?(\d+)(?: \(\+\s?\d+ [^()]+\))?(?: mais prend \d+ ?% de la sant[ée] max en d[ée]g[âa]ts(?: [àa] chaque (?:fin|d[ée]but) de (?:son )?tour)?)?\.?$/;
+
+/**
+ * Décision R505 (« Artilleur » du Grenadier : « […] les bombes passent sur le D12 mais n'infligent plus les dégâts de zone. ») : ce qui nomme les armes et les
+ * faces de leur nouveau dé. La perte des dégâts de zone, que la fiche ne chiffre pas, reste dans le texte.
+ */
+// au début d'une phrase, ou d'une proposition ouverte par un bonus chiffré (« +2 points de maîtrise Bombes, les bombes passent… ») ; après le dé, la fin de
+// la proposition ou « mais n'… »
+const DE_DES_ARMES = /(?:^|[.;] ?|\+\d[^.;]*?, )les ((?:(?!\bmais\b)[^,.;:])+?) passent sur le d(\d+)(?=$| ?[.;]| mais n['’])/;
+/** Ce qui, en plus d'une situation, fait du dé celui d'un moment : il n'est pas compté. */
+const DE_D_UN_MOMENT = /\ben rage\b|\bprochaine?s?\b|\bune fois\b|\bpremier tour\b|\bapr[èe]s\b/;
+/** Décision R505 (« Matérialiste » de la Martiale) : tout le texte du don, tel qu'écrit (normalisé), et rien d'autre. */
+const ARME_EN_SYMBIOSE = /^\(posture symbiose\) permet d'utiliser son arme dans cette posture et l'arme inflige les d[ée]g[âa]ts de la magie en symbiose\.?$/;
+
+/** Ce qui relie les magies d'une liste : « Sang, d'Eau et Terre ». « Ou » n'en est pas (un bonus au choix). */
+const LIAISONS = /^(?:[\s,]|\bet\b|\b(?:de|du|la)\b|\b[dl]')*$/;
+
+/**
+ * « Les dégâts de X, Y et Z augmentent de +N » (le texte entier) : { valeur, magies } ; null pour une autre écriture, et quand la liste nomme autre chose
+ * que des magies (« les dégâts de l'arme de Feu » ne sont pas ceux des sorts de Feu, décision R505).
+ */
 export function degatsDeMagieEcrits(texte) {
   const m = DEGATS_DE_MAGIE.exec(normaliser(texte).trim());
   if (!m) return null;
-  const magies = MAGIES.filter(([, re]) => re.test(m[1])).map(([id]) => id);
-  return magies.length ? { valeur: Number(m[2]), magies } : null;
+  const nommees = MAGIES.filter(([, re]) => re.test(m[1]));
+  const reste = nommees.reduce((t, [, re]) => t.replace(re, ' '), m[1]);
+  return nommees.length && LIAISONS.test(reste) ? { valeur: Number(m[2]), magies: nommees.map(([id]) => id) } : null;
+}
+
+/**
+ * « Augmente tous les dégâts de +N » (le texte entier, décision R505) : N, qui vaut pour toutes les armes et pour les dégâts de tous les sorts, jamais pour un
+ * soin ; null pour une autre écriture (« Rage audacieuse » de la Martiale, « (Rage) Augmente tous les dégâts de +5. », reste une situation : R128).
+ */
+export function tousLesDegatsEcrits(texte) {
+  const m = TOUS_LES_DEGATS.exec(normaliser(texte).trim());
+  return m ? Number(m[1]) : null;
 }
 
 const normaliser = (texte) => String(texte ?? '').toLowerCase().replace(/[’]/g, "'").replace(/\s+/g, ' ');
@@ -102,7 +144,8 @@ function valeurDe(texte) {
  * sans arme citée). { valeur | base, pas, niveaux, portee } quand il se compte ; { valeur | base, pas, niveaux, raison } sinon, `raison` ∈ 'situation',
  * 'au_choix', 'deux_armes', 'bouclier', 'portee' (les armes visées ne sont pas écrites). « Pour chaque cran de solidité perdu, l'arme en question fera +4
  * Dégâts. » (décision R107) : { valeur: 4, portee: { toutes: true }, parCranPerdu: true }, la valeur d'un cran perdu. « Les dégâts de X, Y et Z
- * augmentent de +N » (décision R167 : Tissière et les dons de son écriture) : { valeur, portee: { types: [magies] } } (degatsDeMagieEcrits).
+ * augmentent de +N » (décision R167 : Tissière et les dons de son écriture) : { valeur, portee: { types: [magies] } } (degatsDeMagieEcrits). « Augmente
+ * tous les dégâts de +N » (décision R505) : { valeur, portee: { toutes: true } } (tousLesDegatsEcrits).
  */
 export function bonusDeDegatsEcrit(texte) {
   const t = normaliser(texte);
@@ -113,6 +156,9 @@ export function bonusDeDegatsEcrit(texte) {
   // décision R107, avant les situations (« chaque ») : cette écriture seule, le texte entier
   const parCran = PAR_CRAN_PERDU.exec(t.trim());
   if (parCran) return { valeur: Number(parCran[1]), portee: { toutes: true }, parCranPerdu: true };
+  // décision R505, avant les situations aussi (« à chaque fin de tour » n'est que la contrepartie) : tous les dégâts, donc toutes les armes
+  const tous = tousLesDegatsEcrits(texte);
+  if (tous !== null) return { valeur: tous, portee: { toutes: true } };
   // le morceau qui porte le bonus : la phrase (ou la ligne) où il est écrit ; une formule « x = … » se lit sur tout le texte
   const valeur = valeurDe(t);
   if (!valeur) return null;
@@ -132,6 +178,25 @@ export function bonusDeDegatsEcrit(texte) {
 }
 
 /**
+ * Le dé qu'un don passif donne aux armes des familles qu'il nomme (décision R505) : « les bombes passent sur le D12 » → { de: 'D12', familles: ['bombes'] }.
+ * null sans cette écriture, sans famille nommée (« les armes passent sur le D12 ») ou quand le texte dit une situation (R128).
+ */
+export function deDesArmesEcrit(texte) {
+  const t = normaliser(texte);
+  const m = DE_DES_ARMES.exec(t);
+  if (!m || SITUATION.test(t) || DE_D_UN_MOMENT.test(t)) return null;
+  const familles = FAMILLES.filter(([, re]) => re.test(m[1])).map(([id]) => id);
+  return familles.length ? { de: `D${m[2]}`, familles } : null;
+}
+
+/**
+ * Vrai si le don laisse utiliser son arme en Symbiose (décision R505, exception à R112) : « (Posture Symbiose) Permet d'utiliser son arme dans cette posture et
+ * l'arme inflige les dégâts de la magie en symbiose. » Une autre phrase de la Symbiose n'y suffit pas : « Meilleure attaque ... » (R168) « ne rend pas à lui
+ * seul une arme utilisable ».
+ */
+export const armeEnSymbioseEcrite = (texte) => ARME_EN_SYMBIOSE.test(normaliser(texte).trim());
+
+/**
  * Les dons de classe dont le texte se lit comme un bonus de dégâts d'arme et dont la fiche ne compte ni ne mentionne rien : liste d'exclusion par identifiant
  * (figé), jamais par le nom ; ils restent un passif écrit, sans chiffre de ce lecteur :
  *   - « Bouragé » du Boxeur : son bonus (« +2 par poids du bouclier », aux dégâts de pugilat dès qu'un bouclier est porté) est lu par `lib/bouclier-texte.mjs`
@@ -148,6 +213,7 @@ export const RAISONS = Object.freeze({
   deux_armes: 'avec deux armes',
   bouclier: 'avec un bouclier',
   portee: 'armes visées non écrites',
+  arme_en_symbiose: 'arme en Symbiose : la règle ne dit pas que ce bonus s’ajoute',
 });
 
 /** La valeur d'un bonus lu pour un niveau de classe (une formule « base + pas / N niveaux » s'y calcule). */

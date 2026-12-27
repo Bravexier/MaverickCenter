@@ -543,7 +543,7 @@ test('résistances (tableau « Résistance / Faiblesse » de la fiche) : les six
   }
   // un don qui n'écrit rien de tel n'a pas de champ (regles.json reste léger)
   const dons = [...regles.races.flatMap((r) => r.dons), ...regles.classes.flatMap((c) => c.dons)];
-  assert.ok(dons.some((d) => d.resistances?.effets.length) && dons.some((d) => d.resistances?.choix));
+  assert.ok(dons.some((d) => d.resistances?.effets.length) && dons.some((d) => d.resistances?.au_choix?.length));
   for (const d of dons.filter((x) => x.resistances)) assert.ok(d.resistances.effets.length || d.resistances.choix || d.resistances.au_choix?.length);
   assert.ok(regles.races.find((r) => r.id === 'races/drakos').dons_tableau.lignes.every((l) => l.resistances), 'chaque ligne du Drakos : son cran, ou au choix');
 });
@@ -632,8 +632,10 @@ test('décision R181 : les 54 entrées du tableau du Mage Bleu (classes[].entree
   assert.equal(lignes.length, 54);
   const avecEntrees = regles.classes.filter((c) => 'entrees' in c);
   assert.deepEqual(avecEntrees.map((c) => c.id), ['classes/mage-bleu'], 'seule une classe qui a son tableau porte des entrées');
-  // (les bonus chiffrés d'une entrée, qui se posent sur le site de dev : fiche-bonus-des-dons.test.mjs)
-  assert.deepEqual(avecEntrees[0].entrees.map(({ bonus, ...e }) => e), lignes.map((e) => ({
+  // ses colonnes seules : ses bonus chiffrés (don_bonus, R502) et ce que ses trois phrases permanentes disent (R505) ont leurs essais
+  // (test/fiche-bonus-des-dons.test.mjs, test/fiche-entrees-du-mage-bleu.test.mjs)
+  const colonnes = ({ bonus, degats, sorts, critique, malus_diminue, ...e }) => e;
+  assert.deepEqual(avecEntrees[0].entrees.map(colonnes), lignes.map((e) => ({
     id: e.id, magie_id: e.magie_id, rang: e.rang, nom: sans(e.nom), type: e.type, type_brut: e.type_brut,
     limite: e.limite_nombre === null ? null : { nombre: e.limite_nombre, periode: e.limite_periode, genre: genreDeLaPeriode(e.limite_periode) },
     effet: sans(e.effet),

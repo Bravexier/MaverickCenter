@@ -4,7 +4,9 @@
 // se lit ici en un effet chiffré, seulement quand son écriture est l'une de celles ci-dessous ; une autre ligne n'est qu'affichée (« Intervention »,
 // « Provocation »…). Ce qu'aucune ligne n'écrit vient des réponses du propriétaire du 2026-10-17, citées. La réussite critique (décision R180) : la
 // ligne ne donne que la valeur ; les compétences où elle compte sont dans la base (posture_critique), jamais ici.
-// Sans dépendance : lu au build par lib/fiche-regles.mjs, testé sur toutes les lignes de la base (test/fiche-postures-sorts.test.mjs).
+// Un don peut diminuer le malus de l'une de ces lignes (« Téméraire », une entrée du Mage Bleu, décision R505 : malusDePostureDiminue).
+// Sans dépendance : lu au build par lib/fiche-regles.mjs, testé sur toutes les lignes de la base (test/fiche-postures-sorts.test.mjs,
+// test/fiche-entrees-du-mage-bleu.test.mjs).
 
 /**
  * Les compétences d'attaque (réponse « Compétences d'attaque » du propriétaire à « Malus de 10% pour toucher une cible » de la posture Offensif : « −10
@@ -68,4 +70,16 @@ export function effetDePosture(texte) {
     if (m) return lire(m);
   }
   return null;
+}
+
+/** Décision R505 (« Téméraire ») : tout le texte du don, tel qu'écrit, et rien d'autre ; « Malus de 10% pour toucher une cible » est la ligne qu'il diminue. */
+const MALUS_DIMINUE = /^Diminue de (\d+)\s*% le malus pour toucher une cible de la posture (\p{L}+)\.?$/iu;
+
+/**
+ * Ce qu'un don retire du malus pour toucher d'une posture (décision R505 : « Diminue de 5% le malus pour toucher une cible de la posture offensive. ») :
+ * { posture (son nom en minuscules, comme `postureDuMoment(…).noms` : « offensive » est l'Offensif), valeur }, ou null pour une autre phrase.
+ */
+export function malusDePostureDiminue(texte) {
+  const m = MALUS_DIMINUE.exec(String(texte ?? '').replace(/\s+/g, ' ').trim());
+  return m ? { posture: m[2].toLowerCase().replace(/ive$/, 'if'), valeur: Number(m[1]) } : null;
 }

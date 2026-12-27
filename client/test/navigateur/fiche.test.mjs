@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { REPONSES_SEULES } from '../../src/lib/dieux-seuls.mjs';
 import { ouvrirLeSite } from './aide-navigateur.mjs';
@@ -634,4 +635,91 @@ test('R484 : un portrait que la galerie floute est voilé dans la liste des pers
   await portrait(ids[0]).and(page.locator('[data-vide]')).waitFor();
   assert.equal(await voile(ids[0]), false, 'logo de secours');
   assert.deepEqual(erreurs.filter((e) => !/portrait|ERR_FAILED/.test(String(e))), []);
+});
+
+// ------------------------------------------------------------------ R505 : les dons que la fiche lit dans leur texte
+
+/** Les noms qu'affiche la page pour ces identifiants, lus dans la base construite (un nom se change sur le site de dev). */
+function nomsConstruits(ids) {
+  const db = new DatabaseSync(fileURLToPath(new URL('../../dist/donnees/maverick.db', import.meta.url)), { readOnly: true });
+  const noms = Object.fromEntries(Object.entries(ids).map(([cle, [table, id]]) => [cle, db.prepare(`SELECT nom FROM ${table} WHERE id = ?`).get(id).nom]));
+  db.close();
+  return noms;
+}
+const echapperNom = (nom) => nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Une fiche nommée avec sa magie innée, sa classe, sa spécialité, l'expérience du dernier niveau et ce don coché. */
+async function ficheAvecLeDon(t, { magie, classe, specialite, don }) {
+  const o = await ficheVierge(t);
+  const { page } = o;
+  const pastille = async (menu, nom) => {
+    await page.locator(`#${menu} > summary`).click();
+    await page.locator(`#${menu} button[aria-pressed]:visible`).filter({ hasText: new RegExp(`^${echapperNom(nom)}`) }).first().click();
+  };
+  await page.locator(NOM).fill('Porteur d’un don lu');
+  await pastille('choix-magie-innee', magie);
+  await pastille('choix-classe-1', classe);
+  // la spécialité ne s'ouvre qu'à son niveau de classe : l'expérience d'abord
+  await page.locator('a[href="#zone-progression"]').click();
+  await page.locator('#xp').fill('1000000');
+  await page.locator('#xp').blur();
+  await page.locator('a[href="#zone-identite"]').click();
+  await pastille('choix-specialite-1', specialite);
+  await page.locator('a[href="#zone-progression"]').click();
+  await page.locator('#dons').getByRole('radio', { name: new RegExp(`^${echapperNom(don)} \\(`) }).check();
+  return o;
+}
+
+async function rouvrir(page) {
+  await page.reload();
+  await page.waitForFunction((champ) => document.querySelector(champ).value !== '', NOM);
+}
+
+test('R505 : le choix d’« Adaptation » s’affiche, s’enregistre et se retrouve', async (t) => {
+  const noms = nomsConstruits({
+    magie: ['magie', 'magies/magie-du-feu'], classe: ['classe', 'classes/ocultomancien'],
+    specialite: ['specialite', 'classes/ocultomancien#specialite:specialiste'], don: ['capacite', 'capacites/ocultomancien-adaptation'],
+  });
+  const { page, erreurs } = await ficheAvecLeDon(t, noms);
+  await page.locator('a[href="#zone-equipement"]').click();
+  const choix = page.locator('#resistances-a-choisir').getByRole('combobox', { name: new RegExp(`^${echapperNom(noms.don)}`) });
+  const EAU = 'magies/magie-de-leau';
+  assert.ok((await choix.locator('option').evaluateAll((l) => l.map((o) => o.value))).includes(EAU), 'une vulnérabilité de la magie innée est proposée');
+  const table = page.locator('#resistances');
+  const avant = await table.innerText();
+  await choix.selectOption(EAU);
+  const apres = await table.innerText();
+  assert.notEqual(apres, avant, 'le cran choisi se voit dans le tableau');
+  await enregistrer(page);
+  await rouvrir(page);
+  await page.locator('a[href="#zone-equipement"]').click();
+  await page.waitForFunction((valeur) => document.querySelector('#resistances-a-choisir select')?.value === valeur, EAU);
+  assert.equal(await table.innerText(), apres);
+  assert.deepEqual(erreurs, []);
+});
+
+test('R505 : par « Matérialiste », l’arme portée en Symbiose montre ses dégâts, et son infobulle la magie de la Symbiose', async (t) => {
+  const noms = nomsConstruits({
+    magie: ['magie', 'magies/magie-du-feu'], classe: ['classe', 'classes/martiale'],
+    specialite: ['specialite', 'classes/martiale#specialite:heros'], don: ['capacite', 'capacites/martiale-materialiste'],
+    posture: ['posture', 'guide/postures#posture:symbiose'],
+  });
+  const { page, erreurs } = await ficheAvecLeDon(t, noms);
+  await page.locator('a[href="#zone-jeu"]').click();
+  await page.locator('a[href="#etape-armes"]').click();
+  const carte = page.locator('#armes > .objet').first();
+  const liste = carte.locator('select').first();
+  const rang = await liste.evaluate((s) => [...s.options].findIndex((o) => o.value !== ''));
+  await carte.locator('[aria-haspopup="listbox"]').click();
+  await page.locator('[role="listbox"]:visible [role="option"]').nth(rang).click();
+  const degats = carte.locator('.objet__des');
+  const lu = () => degats.evaluate((e) => ({ texte: e.textContent, bulle: e.dataset.infobulle ?? e.title, grisee: e.hasAttribute('data-cassee') }));
+  const sansPosture = await lu();
+  await page.locator('#postures button.posture-carte').filter({ hasText: noms.posture }).click();
+  const enSymbiose = await lu();
+  assert.equal(enSymbiose.grisee, false);
+  assert.equal(enSymbiose.texte, sansPosture.texte, 'l’arme garde ses dégâts');
+  assert.match(enSymbiose.texte, /\d/);
+  assert.ok(enSymbiose.bulle.includes(noms.don) && enSymbiose.bulle.includes(`(${noms.magie})`), enSymbiose.bulle);
+  assert.deepEqual(erreurs, []);
 });

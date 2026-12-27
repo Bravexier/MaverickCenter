@@ -18,7 +18,7 @@ const lecteurDe = (base) => lecteurDeResistances([
   ...base.prepare(`SELECT DISTINCT cible_type AS type, COALESCE(cible_magie_id, cible_etat_id) AS id, cible_brut AS nom FROM magie_resistance
                  WHERE cible_type IN ('magie', 'etat')   -- comme lib/fiche-regles.mjs : pas de cible physique (R174)
                  UNION SELECT DISTINCT 'etat', cible_etat_id, cible_brut FROM ethnie_resistance WHERE cible_etat_id IS NOT NULL`).all(),
-]);
+], base.prepare('SELECT nom FROM race').all().map((r) => r.nom));
 // les exemples et les règles écrites dans les textes (le site de dev les réécrit librement, noms compris) : lus avec les noms de l'import, sur les
 // textes de l'import (test/aide-base-d-import.mjs) ; l'état courant, par des invariants (chaque texte est lu, ou porte une raison)
 const lire = lecteurDe(baseDImport());
@@ -47,6 +47,143 @@ test('immunités écrites : seules les cibles connues (« la maladie » n’est 
   assert.deepEqual(lire('Totalement immunisé à l\'altération d\'état "Couardise"'), { effets: [{ type: 'etat', id: etat('couardise'), immunite: true }], choix: false });
   assert.deepEqual(lire('Immunisé aux poisons et à toutes les fioles "offensive"'), { effets: [{ type: 'etat', id: etat('poison'), immunite: true }], choix: false });
   assert.deepEqual(lire('Totalement immunisé à l’aveuglement.'), { effets: [{ type: 'etat', id: etat('aveuglement'), immunite: true }], choix: false });
+});
+
+/** Ce que donne une phrase qui met le porteur à l'abri des altérations nommées. */
+const immunise = (...slugs) => ({ effets: slugs.map((s) => ({ type: 'etat', id: etat(s), immunite: true })), choix: false });
+
+test('décision R505 (Q59 : « Oui, dans un lot à part (Recommandé) ») : « Immunité à X » se lit comme « Immunisé à X », d’un don comme d’une armure élémentaire ; l’altération liée à la magie innée', () => {
+  for (const [texte, attendu] of [
+    ['Immunité au saignement.', immunise('saignement')], // Minotaure et Orios « Sang contrôlé »
+    ['Immunité à la paralysie.', immunise('paralysie')], // Rokh « Isolant »
+    ['- Immunité totale aux poisons et au saignement', immunise('poison', 'saignement')],
+    ['Permet d’obtenir une immunité à l’altération d’état « Couardise »', immunise('couardise')],
+    ['Donne une immunité au gel, à la brûlure et à la surdité. +2 AP', immunise('gel', 'brulure', 'surdite')],
+    ['Est immunisé à la surcharge magique', immunise('surcharge-magique')],
+    ['Immunité au gel. Doit être choisi lors de l’obtention du don.', immunise('gel')],
+    ['Vous êtes immunisé au poison.', immunise('poison')],
+    ['Immunité permanente au gel.', immunise('gel')],
+    ['Immunisé en permanence à la peur.', immunise('peur')],
+    // une cible que la fiche ne connaît pas, à côté d'une autre : seule la connue compte
+    ['Immunité aux poisons et maladies.', immunise('poison')],
+    ["Immunisé au poison ainsi qu'à la maladie.", immunise('poison')],
+    ['Immunité à la magie du Sang', { effets: [{ type: 'magie', id: 'magies/magie-du-sang', immunite: true }], choix: false }],
+    // Vêtement Glace « Tissu du froid » (R166), sans option : chaque proposition se lit seule, dans une armure comme dans un don
+    ['+1 cran de résistance au Feu et immunité à la brûlure', { effets: [{ type: 'magie', id: 'magies/magie-du-feu', crans: 1 }, { type: 'etat', id: etat('brulure'), immunite: true }], choix: false }],
+    // Tueur « Anticorps ... » : l'altération de la magie innée du personnage, comme « 1 cran de résistance à la magie innée et son altération d'état »
+    ["Permet d'obtenir une immunité à l'altération d'état lié à la magie innée.", { effets: [{ type: 'etat_magie_innee', id: null, immunite: true }], choix: false }],
+  ]) assert.deepEqual(lire(texte), attendu, texte);
+  // une cible inconnue n'est rien (Minotaure « Sabot dur », Olwman « Acuité ») ; au pluriel, aucune décision ne dit lesquelles
+  for (const texte of [
+    'Immunité aux pièges au sol.', 'Peut voir à 360°. Ce qui immunise aux attaques discrètes et sournoises.', 'Immunité à la maladie.',
+    'Immunité aux altérations d’état liées à la magie innée.',
+  ]) assert.deepEqual(lire(texte), rien, texte);
+});
+
+test('décision R505 : une immunité écrite avec d’autres gains dans la même phrase, chacun lu seul ; rien de ce qui suit une circonstance', () => {
+  const ligne = (type, id, effet) => ({ type, id, ...effet });
+  const [GEL, BRULURE, PEUR, FEU] = [etat('gel'), etat('brulure'), etat('peur'), 'magies/magie-du-feu'];
+  for (const [texte, ...effets] of [
+    ['+2 AP et immunité à la peur.', ligne('etat', PEUR, { immunite: true })],
+    ['+5% Calme, immunité à la peur.', ligne('etat', PEUR, { immunite: true })],
+    ['Donne +2 AP, l’immunité à la peur.', ligne('etat', PEUR, { immunite: true })],
+    ['Vision nocturne et immunité à la peur.', ligne('etat', PEUR, { immunite: true })],
+    ['1 cran de résistance au gel et une immunité à la brûlure.', ligne('etat', GEL, { crans: 1 }), ligne('etat', BRULURE, { immunite: true })],
+    ['1 cran de résistance en plus au Feu et immunité à la brûlure.', ligne('magie', FEU, { crans: 1 }), ligne('etat', BRULURE, { immunite: true })],
+    ['Immunité au gel et +2 crans de résistance au Feu.', ligne('etat', GEL, { immunite: true }), ligne('magie', FEU, { crans: 2 })],
+    ["Immunité au gel et à la brûlure, augmente d'un cran la résistance au Feu.", ligne('etat', GEL, { immunite: true }), ligne('etat', BRULURE, { immunite: true }), ligne('magie', FEU, { crans: 1 })],
+    ["1 cran de résistance au gel et ne peut pas subir l'état « Peur ».", ligne('etat', GEL, { crans: 1 }), ligne('etat', PEUR, { immunite: true })],
+    ["Immunité au gel ; ne subit plus l'état « Peur ».", ligne('etat', GEL, { immunite: true }), ligne('etat', PEUR, { immunite: true })],
+  ]) assert.deepEqual(lire(texte), { effets, choix: false }, texte);
+  for (const texte of [
+    'Transformé, immunisé au poison.', 'Transformé : +2 AP, immunité à la peur.', 'En armure lourde, 1 cran de résistance au gel et immunité à la brûlure.', 'Dans le noir, +2 AP et immunité à la peur.', 'Se change en brume et immunité au gel.',
+    'Se pétrifie et devient immunisé aux poisons.', '+2 AP et immunité à 50% au poison.', 'Immunité au gel, partielle.', 'Ne donne pas de résistance au gel et immunité à la peur.',
+    'Ne donne ni cran de résistance au gel ni immunité à la brûlure.',
+  ]) assert.deepEqual(lire(texte), rien, texte);
+});
+
+test('décisions R505, R128 : une immunité d’un moment, d’une situation, d’un autre que le porteur, partielle ou laissée au choix n’est jamais permanente', () => {
+  for (const texte of [
+    'Immunité au saignement pendant 2 tours.', 'Immunité au saignement jusqu’au prochain tour.', 'Immunisé au poison durant la Rage.', 'Immunité à la peur en combat.',
+    'Immunité à la brûlure en cas de pluie.', 'En cas de coma, immunité au poison.', 'Si la santé tombe à 0, immunisé au saignement.', 'Immunité au gel, sauf la nuit.',
+    'Immunité à la confusion lorsque le personnage médite.', 'Immunité à la surdité tant que le bouclier tient.', 'Une fois transformé, immunisé au poison.',
+    'Immunité à la peur en posture Focus.', '(Rage)\nImmunité à la peur.', '(Posture Symbiose)\nTotalement immunisé au poison.', '(Posture Focus) Immunité au poison.',
+    '(Posture Défense) Encaisse sans broncher. Immunité à la peur.', 'Immunité au gel.\nDoit être dans l’eau.', 'Immunité au gel. Doit être dans l’eau.',
+    'Donne une immunité au poison à un allié.', 'Donne une immunité au poison aux alliés.', 'La cible obtient une immunité au feu.', 'Immunité au poison contre un ennemi empoisonné.',
+    'Les golems sont immunisés au poison.', 'Le sort influé donne une immunité au poison.', 'Le sort influé rend immunisé au poison.', 'Permet d’infliger une altération d’état à une cible immunisée.',
+    'Ignore l’immunité au feu.', 'Brise l’immunité à la magie du Feu.', 'Ne brise pas l’immunité de la posture symbiose et du mode hyper',
+    'Immunité au Poison 1.', 'Immunité au saignement des armes maudites.', 'Immunité à 50% au poison.', 'Immunité au saignement ou au poison.', 'Immunité au gel, à la brûlure ou au poison.',
+  ]) assert.deepEqual(lire(texte), rien, texte);
+  assert.deepEqual(lire('Permet d’obtenir une immunité à une altération d’état au choix.'), { effets: [], choix: true }, 'laissée au choix : signalée, comme un cran');
+});
+
+test('décision R505 : « Ne peut pas subir l’état X » (Pugiliste « Infatigable ») est une immunité à cet état ; une phrase négative ne donne ni cran ni immunité', () => {
+  // le texte entier : la première phrase telle qu'écrite, rien de la seconde (lue avant comme un cran de résistance à la Fatigue)
+  assert.deepEqual(lire("Ne peut pas subir l'état « Fatigue ». N'immunise pas de la fatigue due à des combats trop longs.").effets.map(({ type, id }) => ({ type, id })), [{ type: 'etat', id: etat('fatigue') }]);
+  assert.deepEqual(lire("Ne peut pas subir l'état « Fatigue »"), immunise('fatigue'));
+  assert.deepEqual(lire('- Ne peut plus subir les états Fatigue, Peur et Poison.'), immunise('fatigue', 'peur', 'poison'));
+  assert.deepEqual(lire('Ne peut pas subir l’altération d’état "Couardise"'), immunise('couardise'));
+  for (const texte of [
+    "Ne peut pas subir l'état « Fatigue » pendant 3 tours.", "(Rage)\nNe peut pas subir l'état « Peur ».", "Ne peut pas subir l'état « Fatigue » en combat.",
+    // Mage Bleu « Maître du silence » : ni un état, ni une cible connue ; une magie n'est pas un état
+    "Ne peut pas subir les sorts ou effets qui empêchent d'utiliser la magie.", "Ne peut pas subir l'état Feu.", 'Cette créature ne subit aucun dégât de recul avec toute attaque de charge',
+    "N'immunise pas de la fatigue due à des combats trop longs.", "N'immunise pas au poison.", "N'est plus immunisé au poison.", "Ne peut pas être immunisé au saignement.",
+    "Ne donne pas d'immunité à la brûlure.", 'Ne donne aucune immunité au saignement.', "Pas d'immunité au saignement.",
+    'Ne donne pas 1 cran de résistance au gel.', 'Ne donne aucun cran de résistance à la magie du Feu.', 'Aucun cran de résistance au gel.', "N'augmente jamais d'un cran la résistance à la magie innée.",
+  ]) assert.deepEqual(lire(texte), rien, texte);
+  // une négation qui parle d'autre chose ne retire rien à la phrase
+  assert.deepEqual(lire('1 cran de résistance au gel, ne craint plus le froid.'), { effets: [{ type: 'etat', id: etat('gel'), crans: 1 }], choix: false });
+});
+
+test('décision R505 : « Il », « Elle » et le nom d’une race nomment le porteur ; un autre nom, non', () => {
+  for (const texte of ['Il est immunisé au saignement.', 'Elle est immunisée au saignement.', 'Le Minotaure est immunisé au saignement.', 'L’Orios est immunisé au saignement.', 'Il ne peut pas subir l’état « Saignement ».']) {
+    assert.deepEqual(lire(texte), immunise('saignement'), texte);
+  }
+  for (const texte of ['Le familier est immunisé au saignement.', 'Sa monture est immunisée au saignement.', 'La cible du Minotaure est immunisée au saignement.', 'Son allié, il est immunisé au saignement.']) {
+    assert.deepEqual(lire(texte), rien, texte);
+  }
+});
+
+test('décision R505 (R128) : une immunité qu’accompagne une durée ou une limite d’usage n’est pas permanente ; la phrase négative qui la précise est gardée en réserve', () => {
+  for (const texte of [
+    'Immunité au saignement.\nDure 2 tours.', 'Immunité au saignement. Dure 2 tours.', 'Immunité à la fatigue. Peut être utilisé une fois par jour.',
+    'Immunité au gel. Une fois par combat.', 'Immunité au gel. Pendant 3 tours.', '1 cran de résistance au gel. Utilisable 2 fois par jour.',
+    'Immunité au gel. Cet effet dure 2 tours.', 'Immunité au gel. Dure jusqu’à la fin du combat.', 'Immunité au gel. Ne fonctionne qu’une fois par jour.',
+    'Immunité au gel. Durée : 2 tours.', 'Immunité au gel. Utilisable en combat 1 fois.',
+  ]) assert.deepEqual(lire(texte), rien, texte);
+  const reserve = 'N’immunise pas de la fatigue due à des combats trop longs.';
+  assert.deepEqual(lire(`Ne peut pas subir l’état « Fatigue ». ${reserve}`).effets, [{ type: 'etat', id: etat('fatigue'), immunite: true, reserve }]);
+  assert.deepEqual(lire(`Immunité au gel. ${reserve}`), immunise('gel'), 'une réserve sur une autre altération ne s’y rattache pas');
+});
+
+test('décision R505 (R128) : « Il » et « Elle » ne nomment pas le porteur quand une phrase précédente nomme un autre que lui', () => {
+  for (const texte of [
+    'Invoque un familier. Il est immunisé au saignement.', 'Le personnage invoque un golem de pierre. Il est immunisé au saignement.',
+    'La cible est gelée. Elle est immunisée au saignement.', 'Sa monture le suit partout.\nElle ne peut pas subir l’état « Saignement ».',
+    'Vous avez un allié. Il est robuste. Il est immunisé au saignement.',
+  ]) assert.deepEqual(lire(texte), rien, texte);
+  assert.deepEqual(lire('+2 AP. Il est immunisé au saignement.'), immunise('saignement'));
+  assert.deepEqual(lire('Invoque un familier. Immunité au saignement.'), immunise('saignement'), 'sans sujet, l’immunité reste celle du porteur');
+});
+
+test('décision R505 (R128) : une phrase qui commence comme une durée ou une limite d’usage mais dit autre chose n’efface pas ce que le don écrit', () => {
+  const feu = { effets: [{ type: 'magie', id: 'magies/magie-du-feu', crans: 1 }], choix: false };
+  assert.deepEqual(lire('+1 cran de résistance au Feu. Une fois par jour, vous pouvez cracher des flammes.'), feu);
+  assert.deepEqual(lire('+1 cran de résistance au Feu. Utilisable une fois par jour, le souffle brûle tout.'), feu);
+  assert.deepEqual(lire('Immunité au saignement. Une fois par combat, le personnage peut charger.'), immunise('saignement'));
+  assert.deepEqual(lire('Immunité au saignement.\nDure 2 tours de moins pour les autres.'), immunise('saignement'));
+  assert.deepEqual(lire('Immunité au saignement. Peut être utilisé pour frapper deux fois.'), immunise('saignement'));
+});
+
+test('décision R505 : « Réduit de 1 cran une vulnérabilité magique possédée en raison de la magie innée » (Ocultomancien « Adaptation ») : une magie au choix parmi les vulnérabilités de la magie innée', () => {
+  const parmiLesVulnerabilites = (crans) => ({ effets: [], choix: false, magies_au_choix: [{ crans, sauf: [], alteration: false, aleatoire: false, vulnerabilites_magie_innee: true }] });
+  assert.deepEqual(lire('Réduit de 1 cran une vulnérabilité magique possédée en raison de la magie innée.'), parmiLesVulnerabilites(1), 'réduire une vulnérabilité, c’est un cran de plus');
+  assert.deepEqual(lire("Réduit d'un cran une vulnérabilité magique due à la magie innée"), parmiLesVulnerabilites(1));
+  assert.deepEqual(lire('Réduit de 2 crans une vulnérabilité magique possédée en raison de la magie innée.'), parmiLesVulnerabilites(2));
+  // une vulnérabilité qui ne vient pas de la magie innée : laissée au choix, signalée ; un moment, un autre : rien
+  assert.deepEqual(lire('Réduit de 1 cran une vulnérabilité magique.'), { effets: [], choix: true });
+  assert.deepEqual(lire('Réduit de 1 cran une vulnérabilité magique possédée en raison de la magie innée pendant 2 tours.'), rien);
+  assert.deepEqual(lire('Réduit de 1 cran une vulnérabilité magique de la cible possédée en raison de la magie innée.'), rien);
 });
 
 test('décision R137 (révisée par R346 (3)) : une magie au choix (Ocultomancien « Résilience ») ou tirée (phrase « aléatoire », texte fixture), avec son altération d’état : un choix de la fiche, sans exception quand le texte n’en écrit pas, sauf celles qu’il nomme sinon', () => {
@@ -93,7 +230,7 @@ test('décision R163 : « Punis-moi ... » (les altérations auxquelles la magie
 
 test('pas compté : au choix ou aléatoire (signalé), passager, visant un autre, partiel ; ni ce qui ne parle pas de résistance', () => {
   for (const choix of [
-    'Réduit de 1 cran une vulnérabilité magique possédée en raison de la magie innée.',
+    'Donne 1 cran de résistance à une altération d’état au choix.',
   ]) assert.deepEqual(lire(choix), { effets: [], choix: true }, choix);
   // « Au choix parmi les autres » (Drakos orange) : un choix parmi les autres lignes de la colonne, +1 cran (décision R124 : lib/fiche-regles.mjs en tire les options)
   assert.deepEqual(lire('Au choix parmi les autres', { colonne: '+1 cran de résistance' }), { effets: [], choix: true, autres: 1 });
@@ -124,9 +261,15 @@ function textesDesDons(base = db) {
   ];
 }
 
-test('toute la base : un don qui parle de cran de résistance ou d’immunité donne quelque chose, laisse un choix, ou ne vaut qu’un temps ou pour un autre', () => {
-  const plier = (t) => String(t ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-  const noms = db.prepare('SELECT nom FROM magie UNION SELECT nom FROM etat').all().map((r) => plier(r.nom));
+/** Les phrases d'un texte de don : une ligne, ou ce qui précède « . ». */
+const phrasesDe = (texte) => String(texte ?? '').split(/\n|\.\s+/).map((p) => p.trim()).filter(Boolean);
+const plier = (t) => String(t ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/’/g, "'");
+/** Ce qu'un moment, une situation ou un autre que le porteur écrit dans une phrase (texte plié) : elle n'est jamais comptée (R128). */
+const SITUATION = /pendant|durant|le temps|\blors|\bquand\b|\bsi\b|en cas|\btours?\b|combat|cible|allie|adversaire|ennemi|lanceur|piege|\bsauf\b|\d+\s*%/;
+const NEGATION = /\bn(?:e |')|\b(?:pas|jamais|aucune?)\b/;
+
+test('toute la base : un don qui parle de cran de résistance donne quelque chose, laisse un choix, ou ne vaut qu’un temps ou pour un autre ; une immunité écrite seule est lue, jamais celle d’une situation', () => {
+  const noms = db.prepare('SELECT id, nom FROM magie UNION SELECT id, nom FROM etat').all().map((r) => ({ id: r.id, seule: new RegExp(`^-?\\s*(?:totalement )?immun(?:ite|isee?) (?:a|aux?|contre) (?:la |le |les |l')?${plier(r.nom).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?\\.?$`) }));
   for (const d of textesDesDons()) {
     const lecture = lireCourant(d.texte, d.colonne === undefined ? { remarque: d.remarque } : { colonne: d.colonne });
     for (const e of lecture.effets) {
@@ -139,17 +282,31 @@ test('toute la base : un don qui parle de cran de résistance ou d’immunité d
       assert.ok(lecture.effets.some((e) => e.id === null), `${d.id} : la remarque du D14 sur un don qui vise la magie innée`);
     }
     const t = plier(d.texte);
-    const parle = /\bcrans? de (?:resistance|vulnerabilite)|\bimmunise|^- (?:resistance|vulnerabilite) a la magie/m.test(t) || /cran de resistance/.test(plier(d.colonne));
-    // non lu : passager, pour un autre, partiel… ou une immunité qui ne nomme ni magie ni altération (« immunise aux attaques discrètes »)
-    if (parle && !lecture.effets.length && !lecture.choix && !lecture.magies_au_choix && !/pendant|le temps|cible|allie|adversaire|lanceur|piege|\d+\s*%/.test(t)) {
-      assert.ok(/immunise/.test(t) && !noms.some((n) => new RegExp(`(?:^|[^a-z])${n}s?(?![a-z])`).test(t)), `${d.id} : « ${d.texte} » n’est pas lu`);
+    const parle = /\bcrans? de (?:resistance|vulnerabilite)|^- (?:resistance|vulnerabilite) a la magie/m.test(t) || /cran de resistance/.test(plier(d.colonne));
+    // non lu : passager, pour un autre, partiel, dans un mode (« (Rage) » en tête du don) ou nié
+    if (parle && !lecture.effets.length && !lecture.choix && !lecture.magies_au_choix) assert.ok(SITUATION.test(t) || NEGATION.test(t) || /^\(|doit etre/m.test(t), `${d.id} : « ${d.texte} » n’est pas lu`);
+    // décision R505 : une immunité qui ne dit que sa cible est lue ; celle qu'écrit une situation, un autre que le porteur ou une négation ne l'est jamais
+    // (« ne peut pas subir l'état X » : la seule phrase négative qui en donne une)
+    if (d.colonne !== undefined) continue;
+    for (const p of phrasesDe(d.texte)) {
+      const seules = noms.filter((n) => n.seule.test(plier(p))).map((n) => n.id);
+      if (seules.length && !/^\(|doit etre/m.test(t)) assert.ok(lecture.effets.some((e) => e.immunite && seules.includes(e.id)), `${d.id} : « ${p} » n’est pas lue`);
+      if (!lireCourant(p).effets.some((e) => e.immunite)) continue;
+      assert.ok(!SITUATION.test(plier(p)) && !(NEGATION.test(plier(p)) && !/ne peut (?:pas|plus|jamais) subir l/.test(plier(p))), `${d.id} : « ${p} » n’est pas une immunité de tout le temps`);
     }
   }
   // à l'import : des dons lus, des choix, et une magie au choix ou tirée (décision R137) — « Résilience », aucun autre sauf le don de l'Anansi d'Arcane
   // tant que le lot de la décision R339 ne l'a pas remplacé par « en plus à la magie innée » (le test passe avant et après)
   const lectures = textesDesDons(baseDImport()).map((d) => ({ id: d.id, ...lire(d.texte, d.colonne === undefined ? { remarque: d.remarque } : { colonne: d.colonne }) }));
   assert.ok(lectures.some((l) => l.effets.length) && lectures.some((l) => l.choix));
-  assert.deepEqual(lectures.filter((l) => l.magies_au_choix && l.id !== 'races/anansi#don:arcane-en-innee').map((l) => l.id).sort(), ['capacites/ocultomancien-resilience']);
+  assert.deepEqual(lectures.filter((l) => l.magies_au_choix && l.id !== 'races/anansi#don:arcane-en-innee').map((l) => [l.id, Boolean(l.magies_au_choix[0].vulnerabilites_magie_innee)]).sort(),
+    [['capacites/ocultomancien-adaptation', true], ['capacites/ocultomancien-resilience', false]], '« Adaptation », décision R505 : parmi les vulnérabilités de la magie innée');
+  // les immunités, à l'import (décision R505) : celles des dons de classe et du Mort-Vivant, une seule cible chacune
+  assert.deepEqual(lectures.filter((l) => l.effets.some((e) => e.immunite)).map((l) => `${l.id} : ${l.effets.map((e) => e.id?.split(':').at(-1) ?? e.type).join(', ')}`).sort(), [
+    'capacites/anansi-anti-corps : poison', 'capacites/guerrier-brave : couardise', 'capacites/jackalope-oreille-dacier : surdite', 'capacites/kitsune-vue-claire : aveuglement',
+    'capacites/minotaure-sang-controle : saignement', 'capacites/orios-sang-controle : saignement', 'capacites/pugiliste-infatigable : fatigue', 'capacites/rokh-isolant : paralysie',
+    'capacites/tueur-anti-corps : etat_magie_innee', 'races/mort-vivant#don:trompe-mort : poison',
+  ]);
   // la remarque du D14 (décision R163), à l'import : les dons dont la remarque la porte, « Punis-moi ... » et « ... plus fort ! »
   assert.deepEqual(lectures.filter((l) => l.si_magie_innee).map((l) => l.id).sort(),
     baseDImport().prepare("SELECT id FROM capacite WHERE remarque LIKE '%lancer un D14 pour déterminer une résistance magique aléatoire%' ORDER BY id").all().map((r) => r.id));

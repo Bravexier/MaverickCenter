@@ -211,6 +211,13 @@ textarea.ed-saisie--ligne { resize: none; min-height: 0; }
 .ed-bonus .ed-outil { justify-self: start; font-size: var(--fs-sm); }
 .ed-bonus__ajouter { color: var(--muted); border-color: var(--border); }
 .ed-bonus__ajouter:hover { color: var(--accent); border-color: var(--accent); }
+/* un choix de plusieurs dons côte à côte laisserait à chaque bloc trop peu de place : en modification, ils restent l'un sous l'autre dans un cadre étroit */
+@container (max-width: 44.99rem) {
+  body.ed-mode .choix__options { flex-direction: column; }
+  body.ed-mode .choix__options > .don { flex: none; }
+  body.ed-mode .choix__ou { flex-direction: row; }
+  body.ed-mode .choix__ou::before, body.ed-mode .choix__ou::after { border-top: 1px solid var(--cla-line); border-left: 0; }
+}
 /* au doigt : des cibles assez hautes, et un texte assez grand pour qu'un iPhone n'agrandisse pas la page à la saisie */
 @media screen and (max-width: 47.9375rem) {
   .ed-bonus :is(.ed-saisie, .ed-outil) { min-height: 2.75rem; font-size: 1rem; }

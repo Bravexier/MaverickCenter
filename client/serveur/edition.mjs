@@ -4164,7 +4164,7 @@ function modifier(ctx, op, { exiger = true, gel = true, reecriture = false } = {
   // une colonne virtuelle (lib/edition-modele.mjs#COLONNES_VIRTUELLES : les textes de départ d'une classe, 0168) se lit sur la vue et ne s'écrit pas sur la ligne
   const virtuelles = COLONNES_VIRTUELLES[table] ?? [];
   const avant = virtuelles.length ? avecLesVirtuelles(db, table, enPlace) : enPlace;
-  if (!avant) throw new ErreurEdition(404, `${TABLES[table].libelle} introuvable : ${JSON.stringify(op.cle)}`);
+  if (!avant) throw DOMAINES[table]?.disparu?.(op.cle) ?? new ErreurEdition(404, `${TABLES[table].libelle} introuvable : ${JSON.stringify(op.cle)}`);
   // le verrou d'un mot-clé ancré (R309), sur ses champs logiques : ceux du mot-clé, ou ceux de son repère écrits directement
   if ((table === 'mot_cle' || table === 'repere') && gel && !reecriture) {
     const changes = Object.keys(op.valeurs).filter((c) => (op.valeurs[c] ?? null) !== (avant[c] ?? null));
@@ -4652,7 +4652,7 @@ export function enregistrer(db, corps, { instant, id, auteurId = null, gel = tru
     verifierLesValeursDuMoteur(db, w, ErreurEdition);
     const galerie = suite?.(w.lignes);
     faireRevenirLesImagesRemises(db, w.lignes, instant);
-    w.terminer(resumes.map(neutraliserLeMarqueur).join(' ; '), { entete: marqueursDuLot(ctx) });
+    w.terminer(resumes.filter(Boolean).map(neutraliserLeMarqueur).join(' ; '), { entete: marqueursDuLot(ctx) });
     try {
       db.exec('COMMIT');
     } catch (e) {

@@ -1,8 +1,9 @@
 // Décisions R165 et R166 : les crans de résistance des armures élémentaires entrent dans les résistances de la fiche de personnage (réponse du
-// propriétaire : « Le compter dans ce lot »). La lecture de leurs effets (lib/resistance-texte.mjs, option `immunites` des armures élémentaires
-// seulement), `regles.armures_elementaires[].resistances` (lib/fiche-regles.mjs) et leur compte dans resistancesDe, degatsRecus et l'export en tableur
+// propriétaire : « Le compter dans ce lot »). La lecture de leurs effets (lib/resistance-texte.mjs, la même que celle des dons depuis la décision
+// R505), `regles.armures_elementaires[].resistances` (lib/fiche-regles.mjs) et leur compte dans resistancesDe, degatsRecus et l'export en tableur
 // (lib/fiche-moteur.mjs, lib/fiche-tableur-export.mjs). L'Arcane et la Corruption « tels qu'écrits » (« Oui, tel qu'écrit (Recommandé) ») ; la Symbiose
-// n'y touche pas (« Oui, effet d'équipement (Recommandé) ») ; les immunités écrites dans des dons restent non comptées (« Oui, dans un lot à part »).
+// n'y touche pas (« Oui, effet d'équipement (Recommandé) ») ; les immunités écrites dans des dons, remises à « un lot à part », comptent depuis la décision
+// R505 (test/fiche-dons-resistances.test.mjs), sans rien changer aux armures.
 // Identifiants lus dans les règles (le nom d'une armure ou d'une altération peut changer sur le site de dev : son identifiant reste).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -42,6 +43,9 @@ function palier(r, f, type, id) {
   return null;
 }
 const recus = (r, f, type) => M.degatsRecus(r, f, { entrants: 30, type }).recus;
+const lire = lecteurDeResistances([
+  ...regles.magies.map((m) => ({ type: 'magie', id: m.id, nom: m.nom })), ...regles.etats.map((e) => ({ type: 'etat', id: e.id, nom: e.nom })),
+]);
 
 test('R165, R166 : la lecture des 56 armures — 55 ont une seule magie à +1, Vêtement Glace le Feu +1 et l’immunité à la Brûlure ; Arcane → Corruption, Corruption → Arcane', () => {
   assert.equal(regles.armures_elementaires.length, 56);
@@ -56,28 +60,27 @@ test('R165, R166 : la lecture des 56 armures — 55 ont une seule magie à +1, V
     assert.equal(a.resistances.choix, false, a.id);
   }
   // aucune autre ligne ne produit d'effet : les bonus de sorts (rang 2), les effets sur les ennemis, temporaires ou situationnels (rang 3)
-  const lire = lecteurDeResistances([
-    ...regles.magies.map((m) => ({ type: 'magie', id: m.id, nom: m.nom })), ...regles.etats.map((e) => ({ type: 'etat', id: e.id, nom: e.nom })),
-  ]);
   for (const a of regles.armures_elementaires) {
     a.effets.forEach((t, i) => {
-      const lu = lire(t, { immunites: true });
+      const lu = lire(t);
       if (i === 0 || (a.id === TISSU_DU_FROID.id && i === 2)) assert.ok(lu.effets.length, `${a.id} rang ${i + 1}`);
       else assert.deepEqual(lu, { effets: [], choix: false }, `${a.id} rang ${i + 1} : « ${t} »`);
     });
   }
-  // sans l'option (les dons), « et immunité à la brûlure » ne devient pas une immunité : la lecture des dons ne change pas
-  assert.deepEqual(lire(TISSU_DU_FROID.effets[2]).effets.find((e) => e.id === BRULURE), { type: 'etat', id: BRULURE, crans: 1 });
 });
 
-test('R166 : les immunités écrites dans des dons restent non comptées (« Immunité au saignement », « Immunité à la paralysie »)', () => {
+test('R505 (question Q59 : « Oui, dans un lot à part (Recommandé) ») : « Immunité au saignement » d’un don se lit comme « immunité à la brûlure » du Tissu du froid, et les deux comptent ensemble', () => {
   const dons = [...regles.races.flatMap((r) => r.dons), ...regles.classes.flatMap((c) => c.dons.map((d) => ({ ...d, texte: d.effet })))]
-    .filter((d) => /^-?\s*immunité (?:à|au|aux)\b/im.test(d.texte ?? ''));
-  assert.ok(dons.length >= 3, 'les dons « Immunité au … » de la base');
-  for (const d of dons) {
-    const lignes = String(d.texte).split('\n').filter((l) => /^-?\s*immunité (?:à|au|aux)\b/i.test(l));
-    for (const l of lignes) assert.ok(!(d.resistances?.effets ?? []).some((e) => e.immunite && l.toLowerCase().includes(String(M.trouver(regles.etats, e.id)?.nom ?? '§').toLowerCase())), `${d.id} : ${l}`);
-  }
+    .filter((d) => /^-?\s*immunité (?:à|aux?) /im.test(d.texte ?? ''));
+  for (const d of dons) assert.deepEqual(d.resistances?.effets ?? [], lire(d.texte).effets, d.id);
+  assert.ok(dons.filter((d) => d.resistances?.effets.some((e) => e.immunite)).length >= 3, 'les dons « Immunité au … » de l’import');
+  const saignement = regles.etats.find((e) => e.id.endsWith('#etat:saignement'));
+  const sangControle = dons.find((d) => d.id === 'capacites/minotaure-sang-controle');
+  const f = fiche({
+    magie_innee_id: GLACE, armure_elementaire_id: TISSU_DU_FROID.id, mode_classe: 'bi', xp: regles.niveaux.find((l) => l.niveau === sangControle.niveau).xp_min,
+    classes: [{ rang: 1, classe_id: 'classes/minotaure', specialite_id: sangControle.specialite_id }], capacites: [{ capacite_id: sangControle.id }],
+  });
+  assert.deepEqual([BRULURE, saignement.id].map((id) => palier(regles, f, 'etat', id)?.at(-1)), [true, true]);
 });
 
 test('R166 : Garde braise (Léger Feu, AP 5), Feu innée — le Feu passe de 1 à 2 ; 30 dégâts de Feu : 25 ÷ 3 = 8 au lieu de 25 ÷ 2 = 12 ; l’origine nommée', () => {

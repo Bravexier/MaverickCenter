@@ -812,16 +812,33 @@ const DONS_A_BONUS = Object.freeze([
 /**
  * Les bonus chiffrés des dons (don_bonus, migration 0198), sous leur don et après ses champs : « Bonus : Armure magique (AM) de base +5 ». Chacun se dit en entier
  * (lib/don-bonus.mjs#texteDuBonus), pas colonne par colonne, et sans couleur (R29 n'en donne pas à un bonus). Un bonus ajouté ou retiré avec son don est dit
- * par le don ; passé d'un don à un autre, il est retiré de l'un et ajouté à l'autre.
+ * par le don (une entrée du tableau annexe exceptée) ; passé d'un don à un autre, il est retiré de l'un et ajouté à l'autre.
  */
 function comparerBonusDesDons(ref, dev, x) {
-  const [a, b] = [ref, dev].map((base) => indexer(lignesDe(base, 'don_bonus'), [...DONS_A_BONUS.map((d) => d.colonne), 'id']));
+  const donDe = (r) => DONS_A_BONUS.find((d) => r[d.colonne]);
+  // appariés d'abord par don, cible, famille d'armes et condition (un bonus retiré puis remis à l'identique change de numéro, pas de sens), puis par numéro
+  const restent = [ref, dev].map((base) => new Set(lignesDe(base, 'don_bonus')));
+  const paires = [];
+  for (const par of [['cible', 'arme_famille_id', 'condition'], ['id']]) {
+    const cle = (r) => JSON.stringify([...DONS_A_BONUS.map((d) => r[d.colonne] ?? null), ...par.map((c) => r[c] ?? null)]);
+    const nouveaux = new Map([...restent[1]].map((r) => [cle(r), r]));
+    for (const avant of [...restent[0]]) {
+      const apres = nouveaux.get(cle(avant));
+      if (!apres) continue;
+      paires.push([avant, apres]);
+      restent[0].delete(avant);
+      restent[1].delete(apres);
+    }
+  }
+  paires.push(...[...restent[0]].map((r) => [r, null]), ...[...restent[1]].map((r) => [null, r]));
   const enClair = (r) => (r ? texteDuBonus(r, { famille: x.nom('arme_famille', r.arme_famille_id) }) : null);
   const sortie = [];
-  for (const [k, r] of new Map([...a, ...b])) {
-    const { colonne, def } = DONS_A_BONUS.find((d) => r[d.colonne]);
-    if (x.dans('ref', def.table, r[colonne]) !== x.dans('dev', def.table, r[colonne])) continue;
-    const [avant, apres] = [enClair(a.get(k)), enClair(b.get(k))];
+  for (const [ancien, nouveau] of paires) {
+    const r = nouveau ?? ancien;
+    const { colonne, def } = donDe(r);
+    // une entrée du tableau annexe neuve ou partie n'est qu'une « autre table », que la note publiée ne lit pas : son bonus se dit quand même
+    if (def.table !== 'classe_annexe_entree' && x.dans('ref', def.table, r[colonne]) !== x.dans('dev', def.table, r[colonne])) continue;
+    const [avant, apres] = [enClair(ancien), enClair(nouveau)];
     if (avant === apres) continue;
     const don = x.ligne(def.table, r[colonne]) ?? { id: r[colonne] };
     sortie.push(ligneDeNote({

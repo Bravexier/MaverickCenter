@@ -61,7 +61,7 @@ test('R502 : un bonus s’écrit en une ligne', () => {
     [{ cible: 'initiative', valeur: 1, pas: 1, niveaux: 5 }, {}, 'Initiative +1, puis +1 tous les 5 niveaux'],
     [{ cible: 'portee_armes', valeur: 2, arme_famille_id: 'x' }, { famille: 'Bombes' }, 'Portée des armes (Bombes) +2'],
     [{ cible: 'armure_ap', valeur: 2, condition: 'sans_armure' }, {}, 'Armure physique (AP) de base +2, sans armure portée'],
-    [{ cible: 'vitesse_nage', valeur: -2 }, {}, 'Vitesse dans l’eau −2'],
+    [{ cible: 'vitesse_nage', valeur: -2 }, {}, 'Vitesse de nage −2'],
     [{ cible: 'symbiose_am', valeur: 2 }, {}, 'Armure magique de la posture Symbiose × 2'],
     // une progression sans valeur de départ, à chaque niveau, ou qui baisse ; avec une condition
     [{ cible: 'sante', valeur: 0, pas: 2, niveaux: 5 }, {}, 'Santé +2 tous les 5 niveaux'],

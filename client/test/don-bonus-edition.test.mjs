@@ -20,6 +20,9 @@ const operations = (...lignes) => operationsDesBonus([don(lignes)]);
 const refus = (...lignes) => refusDesBonus([don(lignes)])?.message ?? null;
 
 const modifier = (id, valeurs, avant) => ({ op: 'modifier', table: 'don_bonus', cle: { id }, valeurs, avant });
+/** La modification d'un bonus de la base tel que le formulaire l'envoie : ses six colonnes, et ce qu'elles valaient. */
+const six = ({ cible, arme_famille_id, valeur, pas, niveaux, condition }) => ({ cible, arme_famille_id, valeur, pas, niveaux, condition });
+const modifie = (bonus, changees) => modifier(bonus.id, six({ ...bonus, ...changees }), six(bonus));
 const creer = (valeurs) => ({ op: 'creer', entite: 'don_bonus', valeurs: { capacite_id: 'capacites/essai', ...valeurs } });
 const supprimer = (id) => ({ op: 'supprimer', entite: 'don_bonus', cle: { id } });
 
@@ -115,18 +118,18 @@ test('R502 : rien de changé, aucune opération ; un nombre réécrit autrement 
   assert.equal(refus(ligne(bonus[0], { valeur: ' +5 ' }), ligne(bonus[1], { valeur: '', pas: '−1' })), null);
 });
 
-test('R502 : un bonus modifié part avec ses seules colonnes changées, et ce qu’elles valaient', () => {
+test('R502 : un bonus modifié part entier, avec tout ce qu’il valait, dès qu’une de ses colonnes change : la valeur ne veut rien dire sans sa cible', () => {
   const simple = enBase(1, { cible: 'armure_am', valeur: 5 });
-  assert.deepEqual(operations(ligne(simple, { valeur: '−6' })), [modifier(1, { valeur: -6 }, { valeur: 5 })]);
-  assert.deepEqual(operations(ligne(simple, { pas: '+1', niveaux: '5', condition: SANS_ARMURE })), [modifier(1, { pas: 1, niveaux: 5, condition: SANS_ARMURE }, { pas: null, niveaux: null, condition: null })]);
+  assert.deepEqual(operations(ligne(simple, { valeur: '−6' })), [modifie(simple, { valeur: -6 })]);
+  assert.deepEqual(operations(ligne(simple, { pas: '+1', niveaux: '5', condition: SANS_ARMURE })), [modifie(simple, { pas: 1, niveaux: 5, condition: SANS_ARMURE })]);
   // une progression retirée : ses deux nombres partent vides
   const progresse = enBase(2, { cible: 'sante', valeur: 2, pas: 2, niveaux: 5 });
-  assert.deepEqual(operations(ligne(progresse, { pas: '', niveaux: '' })), [modifier(2, { pas: null, niveaux: null }, { pas: 2, niveaux: 5 })]);
+  assert.deepEqual(operations(ligne(progresse, { pas: '', niveaux: '' })), [modifie(progresse, { pas: null, niveaux: null })]);
   // un champ que la nouvelle cible cache ne compte plus, quoi qu'il porte encore
   const armes = enBase(3, { cible: 'degats_armes', valeur: 2, arme_famille_id: 'famille-a', pas: 1, niveaux: 5, condition: SANS_ARMURE });
-  assert.deepEqual(operations(ligne(armes, { cible: 'sante' })), [modifier(3, { cible: 'sante', arme_famille_id: null }, { cible: 'degats_armes', arme_famille_id: 'famille-a' })]);
+  assert.deepEqual(operations(ligne(armes, { cible: 'sante' })), [modifie(armes, { cible: 'sante', arme_famille_id: null })]);
   assert.deepEqual(operations(ligne(armes, { cible: 'symbiose_am', pas: 'abc' })), [
-    modifier(3, { cible: 'symbiose_am', arme_famille_id: null, pas: null, niveaux: null, condition: null }, { cible: 'degats_armes', arme_famille_id: 'famille-a', pas: 1, niveaux: 5, condition: SANS_ARMURE }),
+    modifie(armes, { cible: 'symbiose_am', arme_famille_id: null, pas: null, niveaux: null, condition: null }),
   ]);
 });
 
@@ -199,6 +202,14 @@ test('R502 : un bonus que personne n’a touché n’est ni jugé ni envoyé, m�
   const { champ, choisies } = lu(htmlDUnBonus(inconnu, { colonne: 'capacite_id', familles: FAMILLES }));
   assert.deepEqual(choisies('cible'), ['cible-de-demain'], 'sa cible reste choisie');
   assert.equal(champ('valeur').getAttribute('value'), '0');
+});
+
+test('R502 : le retrait d’un échange de places, qui sera suivi d’un ajout, exige que le bonus soit encore là', () => {
+  const [sante, chakra] = [enBase(1, { cible: 'sante', valeur: 1 }), enBase(2, { cible: 'chakra', valeur: 2 })];
+  const [retrait, , ajout] = operations(ligne(sante, { cible: 'chakra' }), ligne(chakra, { cible: 'sante' }));
+  assert.deepEqual(retrait, { ...supprimer(1), present: true });
+  assert.equal(ajout.op, 'creer');
+  assert.deepEqual(operations(retiree(sante)), [supprimer(1)], 'un retrait demandé n’exige rien');
 });
 
 test('R502 : l’ordre des opérations ne passe jamais par un doublon, que le service refuse à chacune : retraits, modifications, ajouts', () => {

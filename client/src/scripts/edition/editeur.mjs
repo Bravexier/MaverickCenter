@@ -398,7 +398,7 @@ export function demarrer(racine) {
       // une extension qui tient ses propres saisies (descriptions de la chronologie) y reprend la ligne actuelle (`conflit`) et dit ce qu'elle en a fait
       const parUneExtension = e.statut === 409 && e.corps?.ligne ? actives().map((x) => x.conflit?.(ed, e)).find(Boolean) : null;
       const conflit = parUneExtension ? `\n${parUneExtension}`
-        : e.statut === 409 && e.corps?.ligne ? '\nLa valeur actuelle a été remise dans la saisie : vérifiez-la puis enregistrez de nouveau.' : '';
+        : e.statut === 409 && e.corps?.ligne ? '\nCe que vous avez saisi est resté : enregistrer de nouveau remplacera ce qui a été changé ailleurs. Pour voir d’abord la valeur actuelle, copiez votre saisie puis rechargez la page.' : '';
       if (conflit) {
         const k = cleDeLigne(e.corps.table, e.corps.cle);
         lignesChargees.set(k, e.corps.ligne);
