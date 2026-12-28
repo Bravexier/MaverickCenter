@@ -292,7 +292,7 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   **Les effets permanents d'une armure élémentaire** (décision R518, mêmes fonctions) comptent dès qu'elle est portée, plus quand elle est incomplète : « Donne
   +25 Chakra max au porteur. » dans le chakra maximum (que suivent la barrière et la corruption, comme avec un accessoire), « +2 cases de déplacement dans
   l'eau » dans la nage, « Le maximum de sang augmente de 5. » et « Augmente de 2 le maximum d'âmes » dans la 4ᵉ barre, si c'est celle de cette ressource.
-  L'infobulle de chaque valeur nomme l'armure.
+  Chacun se lit sur sa ligne entière : une condition ou une durée écrite à côté, et rien ne compte. L'infobulle de chaque valeur nomme l'armure.
   **Malus de vitesse d'une armure lourde** (décision R503, `malusDeLArmureLourde`) : une armure du poids *Lourd*, de base ou élémentaire, ajoute à la vitesse
   au sol le malus de la constante `armure.malus_vitesse_lourde` (−1) et met la vitesse de nage à 0, quels que soient les bonus de nage. Ce
   qui y fait exception se lit dans les textes, comme le poids portable : « L'armure lourde ne ralentit plus » (Cuirassé « Vindicatif ») et « Les armures
@@ -314,8 +314,8 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   « rajouter le fait que ça soit une arme a une ou deux mains, ou mixte ») : sous l'arme choisie, la pastille de sa compétence, celle de la page Armes (décision
   R48 : Lourde, Légère, Arc ou Arbalète, dans la couleur de leur caractéristique, en dégradé pour deux), la compétence et sa caractéristique en infobulle ; puis
   ses mains, au contour seul : « Une main », « Deux mains » ou « Bâtarde » (décision R504 : `arme.mains` ; la définition de son mot-clé en infobulle, sans
-  lien), rien quand elles ne sont pas écrites. Une arme élémentaire montre les compétences au choix du porteur (R167), et « Deux mains » quand son tableau
-  l'écrit (R401), « Bâtarde » sinon (R167). Données : `regles.armes[].competences`, `regles.armes[].mains`, `regles.competences[].libelle_arme`,
+  lien), rien quand elles ne sont pas écrites. Une arme élémentaire montre les compétences au choix du porteur (R167) et les mains que lui donne la page
+  Armes (`mainsDUneArmeElementaire` : R401, R518, R167). Données : `regles.armes[].competences`, `regles.armes[].mains`, `regles.competences[].libelle_arme`,
   `regles.libelles_des_mains` et `regles.liens.mains` ; rendu : `pastilleDeLArme` et
   `pastilleDesMains` (`scripts/fiche.mjs`).
 - **Arme de monstre** (décision R517, `regles.armes[].de_monstre`) : sous l'arme choisie, après les deux pastilles, le tag « Arme de monstre »

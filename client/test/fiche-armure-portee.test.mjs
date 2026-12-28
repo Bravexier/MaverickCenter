@@ -14,6 +14,7 @@ import { modeleXlsx, partiesDuModele } from '../src/lib/fiche-modele.mjs';
 import { ficheDuClasseur } from '../src/lib/fiche-tableur-import.mjs';
 import { ecrireXlsx } from '../src/lib/tableur-ecriture.mjs';
 import { lireClasseur } from '../src/lib/tableur-lecture.mjs';
+import { reglesAvecArmesElementaires } from './aide-armes-elementaires.mjs';
 import { reglesDImport } from './aide-base-d-import.mjs';
 
 const regles = reglesDImport();
@@ -49,7 +50,7 @@ test('effetsPortesEcrits : « ±N INI », « ±N Vitesse », « N Croix en XXX �
   }
 });
 
-test('effetsPortesEcrits (R518) : chakra maximum, nage, maximum de sang ou d’âmes, segment entier ; rien d’un moment, d’un autre total ni de ce qui revient à chaque tour', () => {
+test('effetsPortesEcrits (R518) : chakra maximum, nage, maximum de sang ou d’âmes, ligne entière ; rien d’un moment, d’une condition, d’un autre total ni de ce qui revient à chaque tour', () => {
   for (const [texte, lu] of [
     ['Donne +25 Chakra max au porteur.', { chakra: 25 }],
     ["Permet de respirer sous l'eau pendant 1h, +2 cases de déplacement dans l'eau", { nage: 2 }],
@@ -57,11 +58,17 @@ test('effetsPortesEcrits (R518) : chakra maximum, nage, maximum de sang ou d’�
     ['Le maximum de sang augmente de 5.', { sang: 5 }],
     ["Augmente de 2 le maximum d'âmes", { ame: 2 }],
     ['Augmente de 2 le maximum d’âmes.\nDonne +25 Chakra max au porteur.', { ame: 2, chakra: 25 }],
+    ['Le maximum de sang augmente de 5.\nLe maximum de sang augmente de 1.', { sang: 6 }],
   ]) assert.deepEqual(effetsPortesEcrits(texte), porteDe(lu), texte);
   for (const t of [
     "Permet de nager avec l'armure lourde, +4 dégâts physiques dans l'eau.", 'Récupère 3 âmes par tour au lieu de 1.', 'Régénère 2d6 santé tous les 2 tours.',
     'Donne 4 initiative au prochain tour si un sort de foudre a été lancé ou tenté', 'Donne +25 Chakra max au porteur quand il pleut', '+4 dégâts avec les sorts d’Arcane',
     'Le maximum de sang augmente de 5 pendant 2 tours', "+2 cases de déplacement dans l'eau par tour", 'Donne +25 Chakra', '+1 cran de résistance au Sang',
+    'Augmente de 2 le maximum d’âmes pendant 2 tours', 'Une fois par combat augmente de 2 le maximum d’âmes', 'Une fois par combat donne +25 Chakra max au porteur',
+    'Sous la moitié de la santé le maximum de sang augmente de 5', 'Sous la pluie +2 cases de déplacement dans l’eau',
+    // la condition ou la durée à part, avant une virgule ou après un point
+    'Pendant 3 tours, donne +25 Chakra max au porteur.', 'Donne +25 Chakra max au porteur. Dure 3 tours.', 'Quand il pleut, +2 cases de déplacement dans l’eau',
+    'Si la santé descend en dessous de 25%, augmente de 2 le maximum d’âmes', 'Le maximum de sang augmente de 5, une fois par combat.',
   ]) assert.equal(effetsPortesEcrits(t), null, t);
 });
 
@@ -77,6 +84,12 @@ test('R518 : le relevé des armures élémentaires qui portent un effet compté,
   assert.deepEqual(Object.fromEntries(lues.map((a) => [a.id, a.porte])), {
     [SAIGNEUR]: porteDe({ sang: 5 }), [CHAKRATIQUE]: porteDe({ chakra: 25 }), [AME]: porteDe({ ame: 2 }), [MERS]: porteDe({ nage: 2 }),
   });
+});
+
+test('R518 : chaque effet écrit d’une armure élémentaire est lu, pas seulement le dernier', () => {
+  const { regles: r } = reglesAvecArmesElementaires('armure-portee', (copie) => copie
+    .prepare('UPDATE armure_elementaire_effet SET texte = ? WHERE armure_elementaire_id = ? AND rang = 1').run('Donne +25 Chakra max au porteur.', SAIGNEUR));
+  assert.deepEqual(r.armures_elementaires.find((a) => a.id === SAIGNEUR).porte, porteDe({ chakra: 25, sang: 5 }));
 });
 
 test('effetsDeLArmurePortee : le nom et les effets ; null sans armure, sans effet écrit ou cassée', () => {
@@ -127,8 +140,10 @@ test('R518, attributsDe : le maximum de sang ou d’âmes, sur la barre de cette
   assert.deepEqual(barre(SANG, AME), [max(SANG), max(SANG)], 'des âmes, pas du sang');
   assert.deepEqual(barre(NECRO, SAIGNEUR), [max(NECRO), max(NECRO)]);
   assert.deepEqual(barre(EAU, AME), [null, null], 'aucune barre n’apparaît');
-  const [nu, porte] = nuEtPorte(SANG, SAIGNEUR).map((a) => a.quatriemeBarre);
-  assert.deepEqual([nu.armure, porte.armure], [undefined, 5], 'la part de l’armure, pour l’infobulle');
+  for (const [magie, armureId, part] of [[SANG, SAIGNEUR, 5], [NECRO, AME, 2]]) {
+    const [nu, porte] = nuEtPorte(magie, armureId).map((a) => a.quatriemeBarre);
+    assert.deepEqual([nu.armure, porte.armure], [undefined, part], 'la part de l’armure, pour l’infobulle');
+  }
 });
 
 test('R413, R518 : une partie à 0 (armure élémentaire incomplète) et l’armure ne donne plus rien ; complète, tout', () => {

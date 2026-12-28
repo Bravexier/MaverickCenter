@@ -2199,8 +2199,11 @@ export function resistancesDe(regles, fiche, { avecLaPosture = true, avecLeModeH
  * Vitesse et vitesse de nage de la race, de l'ethnie et du métier (décision R37), moins le malus d'une armure lourde (décision R503 : malusDeLArmureLourde,
  * `armureLourde`) ; armure de base : AP/AM de la race et de l'ethnie, et ceux qu'écrivent
  * leurs dons (armureDesDonsDeRace, décision R172), AM de chaque classe magique (guide, étape 6) ; initiative :
- * 1D20 + le bonus de l'Agilité (table initiative_agilite) + le bonus d'initiative du métier (« +X INI », décision R33) : `initiativeBonus` ; l’armure portée ajoute son initiative (`initiativeArmure`) et sa vitesse au sol (`vitesseArmure`), R515 ; 4ᵉ barre
+ * 1D20 + le bonus de l'Agilité (table initiative_agilite) + le bonus d'initiative du métier (« +X INI », décision R33) : `initiativeBonus` ; 4ᵉ barre
  * (Sang, Âme) de la magie qui en a une ; Corruption au plus le chakra.
+ * L'armure portée (effetsDeLArmurePortee, `armurePortee`) ajoute son initiative (`initiativeArmure`) et sa vitesse au sol (`vitesseArmure`), R515 ; son chakra
+ * (`detail.chakra.armure`, que suit la moitié de la barrière), sa nage (`vitesseNageArmure`) et le maximum de la 4ᵉ barre de sa ressource
+ * (`quatriemeBarre.armure`), R518.
  */
 export function attributsDe(regles, fiche) {
   const race = trouver(regles.races, fiche.race_id);

@@ -986,9 +986,9 @@ test('bonus chiffrés des dons (décision R502) : écrits dans leurs cases, jama
 });
 
 test('effets permanents d’une armure élémentaire (décision R518) : comptés dans les maximums et la nage écrits, jamais pris pour des gains de niveau ; point fixe', async () => {
-  for (const [magie, armure, lu] of [
-    ['magies/magie-de-larcane', 'leger:arcane', (a) => a.chakra], ['magies/magie-de-leau', 'intermediaire:eau', (a) => a.vitesseNage],
-    ['magies/magie-du-sang', 'vetement:sang', (a) => a.quatriemeBarre.max], ['magies/magie-de-la-necromancie', 'lourd:necromancie', (a) => a.quatriemeBarre.max],
+  for (const [magie, armure, lu, adresse] of [
+    ['magies/magie-de-larcane', 'leger:arcane', (a) => a.chakra, O.chakra], ['magies/magie-de-leau', 'intermediaire:eau', (a) => a.vitesseNage, O.vitesseNage],
+    ['magies/magie-du-sang', 'vetement:sang', (a) => a.quatriemeBarre.max, O.barre4], ['magies/magie-de-la-necromancie', 'lourd:necromancie', (a) => a.quatriemeBarre.max, O.barre4],
   ]) {
     const f = {
       ...ficheVide(`Porte ${armure}`), race_id: 'races/humain', ethnie_id: 'races/humain#ethnie:humain-toundra', magie_innee_id: magie,
@@ -996,11 +996,13 @@ test('effets permanents d’une armure élémentaire (décision R518) : comptés
     };
     const nue = { ...f, armure_elementaire_id: null };
     assert.ok(lu(M.attributsDe(regles, f)) > lu(M.attributsDe(regles, nue)), armure);
-    await verifier(commeLaPage(f), armure);
-    // d'un classeur qui n'écrit pas les gains (R73) : le maximum lu, moins ce que la fiche calcule, armure comprise
-    const a = M.attributsDe(regles, f);
-    const deduits = gainsDesMaximums(regles, f, a.sante, a.chakra);
-    assert.deepEqual([deduits.gains_sante, deduits.gains_chakra], [0, 0], armure);
+    const r = await verifier(commeLaPage(f), armure);
+    // la case du classeur porte l'armure (« 45 / 45 », ou la nage seule)
+    assert.equal(Number(String(r.cellules[adresse]).split('/').at(-1)), lu(M.attributsDe(regles, f)), `${armure} : ${adresse}`);
+    // d'un classeur qui ne vient pas de la page (sans sa note, R73) : le maximum lu, moins ce que la fiche calcule, armure comprise
+    const octets = await ecrireXlsx(MODELE, { cellules: { ...r.cellules, [O.note]: '' }, remplis: r.remplis, alignements: r.alignements, descriptionImage: 'logo', titre: f.nom });
+    const { fiche: ailleurs } = ficheDuClasseur(regles, (await lireClasseur(octets, { nom: 'essai.xlsx' })).feuille('Personnage'), { nomFichier: 'essai.xlsx', date: DATE, logo: LOGO, empreintePortrait: null });
+    assert.deepEqual([ailleurs.armure_elementaire_id, ailleurs.gains_sante, ailleurs.gains_chakra], [f.armure_elementaire_id, 0, 0], armure);
   }
 });
 

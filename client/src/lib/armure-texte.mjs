@@ -44,13 +44,14 @@ export function materiauRenforceEcrit(texte) {
   return null;
 }
 
+// ce que donne une armure portée, et où l'écriture se lit : un segment d'une liste (« -5 INI, 1 Croix en AGI »), ou la ligne entière d'une phrase
 const PORTES = [
-  ['initiative', /^([+\u2212-] ?\d+) ?ini$/],
-  ['vitesse', /^([+\u2212-] ?\d+) ?vitesse$/],
-  ['nage', /^(\+\d+) cases? de deplacement dans l'eau$/],
-  ['chakra', /^donne (\+\d+) chakra max au porteur$/],
-  ['sang', /^le maximum de sang augmente de (\d+)$/],
-  ['ame', /^augmente de (\d+) le maximum d'ames$/],
+  ['initiative', 'segment', /^([+\u2212-] ?\d+) ?ini$/],
+  ['vitesse', 'segment', /^([+\u2212-] ?\d+) ?vitesse$/],
+  ['nage', 'ligne', /^(?:permet de respirer sous l'eau pendant \d+ ?h, )?(\+\d+) cases? de deplacement dans l'eau\.?$/],
+  ['chakra', 'ligne', /^donne (\+\d+) chakra max au porteur\.?$/],
+  ['sang', 'ligne', /^le maximum de sang augmente de (\d+)\.?$/],
+  ['ame', 'ligne', /^augmente de (\d+) le maximum d'ames\.?$/],
 ];
 const CROIX_PORTEE = /^(\d+) croix en ([a-z]+)$/;
 const nombreEcrit = (n) => Number(n.replace(' ', '').replace('\u2212', '-'));
@@ -58,15 +59,20 @@ const nombreEcrit = (n) => Number(n.replace(' ', '').replace('\u2212', '-'));
 /**
  * Ce que l'effet d'une armure portée donne tant qu'elle est portée : l'initiative, la vitesse et les croix (décision R515), la nage, le chakra maximum et le
  * maximum de sang ou d'âmes (R518). « -5 INI, 1 Croix en AGI, +25% Stabilité » → { initiative: -5, croix: [{ lettre: 'AGI', croix: 1 }] }, les autres clés
- * à 0. Le texte est découpé aux virgules et aux points ; seul un segment entier se lit, tout autre est ignoré. null quand rien ne se lit.
+ * à 0. Celles de R515 se lisent sur un segment entier (le texte découpé aux virgules et aux points), celles de R518 sur la ligne entière : une condition ou une
+ * durée écrite à côté (« Pendant 3 tours, … », « … Dure 3 tours. »), et rien ne compte. Tout autre texte est ignoré. null quand rien ne se lit.
  */
 export function effetsPortesEcrits(texte) {
   const portes = { ...Object.fromEntries(PORTES.map(([cle]) => [cle, 0])), croix: [] };
-  for (const segment of normaliser(texte).split(/[,.;\n]+/).map((s) => s.trim())) {
-    for (const [cle, ecriture] of PORTES) {
-      const m = ecriture.exec(segment);
+  const lignes = normaliser(texte).split('\n').map((l) => l.trim());
+  const segments = lignes.flatMap((l) => l.split(/[,.;]+/)).map((s) => s.trim());
+  for (const [cle, ou, ecriture] of PORTES) {
+    for (const morceau of ou === 'ligne' ? lignes : segments) {
+      const m = ecriture.exec(morceau);
       if (m) portes[cle] += nombreEcrit(m[1]);
     }
+  }
+  for (const segment of segments) {
     const croix = CROIX_PORTEE.exec(segment);
     if (croix) portes.croix.push({ lettre: croix[2].toUpperCase(), croix: Number(croix[1]) });
   }

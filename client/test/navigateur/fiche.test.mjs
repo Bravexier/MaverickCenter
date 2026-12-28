@@ -37,7 +37,7 @@ before(async () => {
     db.prepare('UPDATE armure SET effet = ? WHERE id = ?').run('1 Croix en AGI, +2 INI, +1 Vitesse', ARMURE);
     db.prepare('DELETE FROM armure_elementaire_effet WHERE armure_elementaire_id = ? AND rang > 1').run(ARMURE_ELEMENTAIRE);
     db.prepare('UPDATE armure_elementaire_effet SET texte = ? WHERE armure_elementaire_id = ?')
-      .run('Le maximum de sang augmente de 3. Donne +12 Chakra max au porteur, +2 cases de déplacement dans l’eau', ARMURE_ELEMENTAIRE);
+      .run('Le maximum de sang augmente de 3.\nDonne +12 Chakra max au porteur.\n+2 cases de déplacement dans l’eau', ARMURE_ELEMENTAIRE);
   } });
 });
 after(() => site?.fermer());
@@ -548,14 +548,14 @@ const pastillesVues = (l) => l.map((e) => {
   return { texte: e.textContent, couleurs: [...new Set((backgroundImage === 'none' ? backgroundColor : backgroundImage).match(/rgba?\([^)]+\)/g))] };
 });
 
-test('sous l’arme choisie, la pastille de sa compétence est celle de la page Armes, suivie de ses mains, d’un seul tenant ; « Aucune » les enlève ; la fiche rouverte les remontre', async (t) => {
-  // une arme de chaque couple compétence et mains, lu sur la page Armes ; celles d'une même compétence se suivent : seules leurs mains changent
+test('sous l’arme choisie, la pastille de sa compétence est celle de la page Armes, suivie de ses mains et de la mention « Arme de monstre » (R517), d’un seul tenant ; « Aucune » les enlève ; la fiche rouverte les remontre', async (t) => {
+  // une arme de chaque couple compétence et mentions (mains, « Arme de monstre » R517), lu sur la page Armes ; celles d'une même compétence se suivent : seules leurs mentions changent
   const { page: armes } = await site.page(t);
   await armes.goto('/ressources/armes/');
   const modeles = armes.locator('tr.arme:not(.arme--elementaire) .arme-comp');
-  const lignes = await modeles.evaluateAll((l) => l.map((e) => ({ id: e.closest('tr').dataset.arme, mention: e.closest('tr').querySelector('.arme__mains').textContent.trim() })));
+  const lignes = await modeles.evaluateAll((l) => l.map((e) => e.closest('tr')).map((tr) => ({ id: tr.dataset.arme, mentions: ['.arme__mains', '.arme-monstre'].map((c) => tr.querySelector(c)?.textContent.trim()).filter(Boolean) })));
   const sortes = [...new Map((await modeles.evaluateAll(pastillesVues))
-    .map((vue, i) => [`${vue.texte} ${lignes[i].mention}`, { id: lignes[i].id, vue, mains: lignes[i].mention ? [lignes[i].mention] : [] }])).values()]
+    .map((vue, i) => [`${vue.texte} ${lignes[i].mentions.join(' ')}`, { id: lignes[i].id, vue, mentions: lignes[i].mentions }])).values()]
     .sort((a, b) => a.vue.texte.localeCompare(b.vue.texte));
   assert.ok(sortes.some(({ vue }) => vue.couleurs.length === 1) && sortes.some(({ vue }) => vue.couleurs.length === 2), 'des pastilles d’une et de deux couleurs');
   for (const options of [{ largeur: 1280 }, { largeur: 768, hauteur: 1024, hasTouch: true }, TELEPHONE]) {
@@ -565,9 +565,9 @@ test('sous l’arme choisie, la pastille de sa compétence est celle de la page 
     await page.locator('a[href="#etape-armes"]').click();
     const carte = page.locator('#armes > .objet').first();
     const pastille = carte.locator('.choix__pastille');
-    const verifier = async ({ id, vue, mains }) => {
+    const verifier = async ({ id, vue, mentions }) => {
       const [competence, ...suite] = await pastille.evaluateAll(pastillesVues);
-      assert.deepEqual([competence, suite.map((v) => v.texte)], [vue, mains], id);
+      assert.deepEqual([competence, suite.map((v) => v.texte)], [vue, mentions], id);
       assert.ok(await pastille.evaluateAll((l) => l.every((e) => e.getClientRects().length === 1)), `${id} : une pastille est coupée`);
     };
     const porter = async (id) => {
@@ -883,6 +883,7 @@ test('R518 : une armure élémentaire portée donne son chakra, sa nage et son m
   };
   const lues = async () => [await jauge('chakra'), await jauge('barre4'), await tuileDe(page, 'Nage')];
   const avant = await lues();
+  assert.ok(avant.every((x) => !/·\s*$/.test(x.bulle)), avant.map((x) => x.bulle).join(' | '));
   const nom = await porter(page, ARMURE_ELEMENTAIRE);
   const portee = await lues();
   assert.deepEqual(portee.map((x, i) => x.valeur - avant[i].valeur), [12, 3, 2]);

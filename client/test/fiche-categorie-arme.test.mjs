@@ -97,13 +97,15 @@ test('les mains d’une arme élémentaire (R401, R518) : l’étiquette de la f
   let page;
   const { regles: r } = reglesAvecArmesElementaires('mains-arme', (copie) => {
     const posees = poserDesArmesElementaires(copie);
+    // à l'import, l'arbalète de l'aide est encore « une ou deux mains » : à une main, elle distingue l'arme de base (R518) de « s'adapte au porteur » (R167)
+    copie.exec("UPDATE arme SET mains = 'une' WHERE famille_id = 'arbalete'");
     page = new Map(chargerArmes(copie).familles.flatMap((f) => f.armes_elementaires).map((ae) => [ae.id, ae.mains]));
     return posees;
   });
   const mains = duScript('pastilleDesMains', r);
   assert.equal(page.size, r.armes_elementaires.length);
   for (const [id, attendues] of page) assert.deepEqual(tagVu(mains(armeDeLaLigne(r, { arme_elementaire_id: id }))), tagVu(mains({ mains: attendues })), id);
-  assert.equal(new Set(page.values()).size, 2, 'des armes d’essai avec et sans la mention « deux mains »');
+  assert.deepEqual(new Set(page.values()), new Set(['une', 'deux', 'une_ou_deux']), 'des armes d’essai avec et sans la mention « deux mains », et une arbalète à une main');
 });
 
 test('sans arme, d’une compétence inconnue ou sans mains écrites : aucune pastille', () => {
