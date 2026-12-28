@@ -2057,8 +2057,10 @@ function construirePassifs() {
 }
 
 // ------------------------------------------------------------------ attributs et valeurs du moment
-const NOMS_DU_DETAIL = { classes: 'classes', race: 'race', magies: 'magies', ethnie: 'ethnie', accessoires: 'accessoires', dons: 'dons', niveaux: 'niveaux', chakra: '½ chakra' };
+const NOMS_DU_DETAIL = { classes: 'classes', race: 'race', magies: 'magies', ethnie: 'ethnie', accessoires: 'accessoires', armure: 'armure', dons: 'dons', niveaux: 'niveaux', chakra: '½ chakra' };
 const detailDe = (d) => Object.entries(d).filter(([, v]) => v).map(([k, v]) => `${NOMS_DU_DETAIL[k] ?? k} ${signe(v)}`).join(' · ') || '—';
+/** La part de l'armure portée (décisions R515, R518), nommée dans une infobulle ; null sans elle. */
+const deLArmure = (valeur) => (valeur ? `${signe(valeur)} de l’armure (${calcul.attributs.armurePortee})` : null);
 /**
  * Carte d'une valeur du moment : son nom, la couleur de son attribut (data-a) et le détail de son maximum. La 4ᵉ barre prend la classe de la magie qui
  * la donne (`classe`, de calcul.attributs.quatriemeBarre : Sang ou Nécromancie ; demande du propriétaire du 2026-10-23 : « La 4eme barre doit être de
@@ -2073,8 +2075,8 @@ const JAUGES = {
   },
   barre4_actuelle: {
     a: 'barre4', nom: () => calcul.attributs.quatriemeBarre?.ressource ?? '4ᵉ barre', detail: () => {
-      const don = calcul.attributs.quatriemeBarre?.don;
-      return don ? `4ᵉ barre, du don « ${don} »` : '4ᵉ barre, de la magie';
+      const { don, armure } = calcul.attributs.quatriemeBarre ?? {};
+      return [don ? `4ᵉ barre, du don « ${don} »` : '4ᵉ barre, de la magie', deLArmure(armure)].filter(Boolean).join(' · ');
     },
     classe: () => calcul.attributs.quatriemeBarre?.classe ?? null,
   },
@@ -2173,9 +2175,8 @@ function construireAttributs() {
   reconstruire($('attributs-corruption'), 'fixe', () => carteDeJauge('corruption'));
   const a = calcul.attributs;
   const lourde = a.vitesseSol === null ? null : a.armureLourde;   // le malus de l'armure lourde portée (décision R503), dit dans les infobulles des vitesses
-  // ce que les dons donnent au moment présent (décision R509) et l'armure portée (R515, déjà dans les totaux), nommés dans les infobulles
+  // ce que les dons donnent au moment présent (décision R509), nommé dans les infobulles, comme l'armure portée (deLArmure, déjà dans les totaux)
   const donsDuMoment = (cible) => (a.donsDuMoment ?? []).filter((b) => b.cible === cible).map((b) => `${signe(b.valeur)} ${b.nom} (${b.raison})`);
-  const deLArmure = (valeur) => (valeur ? `${signe(valeur)} de l’armure (${trouver(regles.armures ?? [], fiche.armure_id)?.nom ?? 'portée'})` : null);
   const pastilles = [
     // 1D20 + le bonus de l'Agilité + celui du métier (« +X INI », décision R33)
     // la posture du moment y ajoute le sien (décision R100 : Vigilance « +2 initiative »)
@@ -2197,7 +2198,7 @@ function construireAttributs() {
       [`Vitesse sur terre (race et ethnie${a.vitesseMetier ? `, ${signe(a.vitesseMetier)} du métier` : ''}${a.vitesseAccessoires ? `, ${signe(a.vitesseAccessoires)} des accessoires` : ''}${a.vitesseDons ? `, ${signe(a.vitesseDons)} des dons` : ''}${lourde?.sol ? `, ${signe(lourde.sol)} de l’armure lourde` : ''}${lourde?.leve ? `, malus de l’armure lourde levé : ${lourde.leve}` : ''}${a.vitesseModeHyperDetail.map((l) => `, ${signe(l.valeur)} ${l.nom}`).join('')})`, deLArmure(a.vitesseArmure), ...donsDuMoment('vitesse_sol')].filter(Boolean).join(' · ')],
     ['Nage', a.vitesseNage === null ? '—' : Math.max(0, a.vitesseNage + (a.vitesseNageDonsDuMoment ?? 0)),
       lourde?.nageNulle ? 'Vitesse de nage nulle : armure lourde' : [`Vitesse de nage (race et ethnie${a.vitesseNageMetier ? `, ${signe(a.vitesseNageMetier)} du métier` : ''}${a.vitesseNageDons ? `, ${signe(a.vitesseNageDons)} des dons` : ''}${lourde ? `, permise par « ${lourde.nom} »` : ''})`,
-        ...donsDuMoment('vitesse_nage')].join(' · ')],
+        deLArmure(a.vitesseNageArmure), ...donsDuMoment('vitesse_nage')].filter(Boolean).join(' · ')],
   ];
   reconstruire($('attributs-pastilles'), JSON.stringify(pastilles), () => pastilles.map(([nom, valeur, titre]) => el('li', { title: titre }, el('strong', {}, `${nom} `), String(valeur))));
 }
@@ -3247,11 +3248,10 @@ function pastilleDeLArme(arme) {
 
 /**
  * La pastille des mains d'une arme, au contour seul à côté de sa compétence : « Une main », « Deux mains » ou « Bâtarde » (décision R504), la définition de son
- * mot-clé en infobulle, sans lien ; rien quand elles ne sont pas écrites. Une arme élémentaire : « Deux mains » quand son tableau l'écrit (décision R401), sinon
- * au choix du porteur (R167), comme sur la page Armes.
+ * mot-clé en infobulle, sans lien ; rien quand elles ne sont pas écrites. Une arme élémentaire a celles de la page Armes.
  */
 function pastilleDesMains(arme) {
-  const valeur = arme?.elementaire?.deux_mains ? 'deux' : arme?.mains;
+  const valeur = arme?.mains;
   const libelle = regles.libelles_des_mains?.[valeur];
   if (!libelle) return null;
   const lien = regles.liens?.mains?.[valeur];

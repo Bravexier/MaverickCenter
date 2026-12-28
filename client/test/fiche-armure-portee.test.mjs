@@ -1,5 +1,6 @@
 // Ce que l'effet écrit de l'armure portée donne en initiative, en vitesse et en croix (décision R515 : « Vitesse, initiative, croix et compétences suivent
-// dès que l'armure est portée » ; les compétences, en Acquis, depuis R104 : fiche-armure-cassee). Cassée, elle ne donne plus rien (R157, R158). La croix de
+// dès que l'armure est portée » ; les compétences, en Acquis, depuis R104 : fiche-armure-cassee) ; d'une armure élémentaire, le chakra maximum, la nage, le
+// maximum de sang ou d'âmes (décision R518). Cassée (R157, R158) ou incomplète (R413), elle ne donne plus rien. La croix de
 // l'armure n'est jamais écrite dans les cases du joueur. Les valeurs attendues sont lues dans les règles de la page (base dans son état d'import) ; la
 // lecture des textes se vérifie sur des textes fabriqués.
 import assert from 'node:assert/strict';
@@ -21,12 +22,17 @@ const armure = (slug) => regles.armures.find((a) => a.id === ARMURE(slug));
 const montagne = armure('armure-montagne');
 const nomade = armure('vetement-de-nomade');
 const AGILITE = 'agilite';
+const ELEMENTAIRE = (cle) => `ressources/pieces-elementaires#armure-elementaire:${cle}`;
+const [SAIGNEUR, CHAKRATIQUE, AME, MERS] = ['vetement:sang', 'leger:arcane', 'lourd:necromancie', 'intermediaire:eau'].map(ELEMENTAIRE);
+const [SANG, ARCANE, NECRO, EAU] = ['du-sang', 'de-larcane', 'de-la-necromancie', 'de-leau'].map((m) => `magies/magie-${m}`);
 const fiche = (x = {}, croix = {}) => ({
   ...ficheVide('Essai'), race_id: 'races/humain', ethnie_id: 'races/humain#ethnie:humain-central', classes: [],
   caracteristiques: ['force', 'volonte', 'intelligence', 'perception', 'social', AGILITE]
     .map((id) => ({ caracteristique_id: id, base: 3, croix: croix[id] ?? 0 })),
   ...x,
 });
+/** Ce que rend le lecteur quand rien n'est écrit : chaque essai n'en change que ce que le texte dit. */
+const porteDe = (x) => ({ initiative: 0, vitesse: 0, nage: 0, chakra: 0, sang: 0, ame: 0, croix: [], ...x });
 const cassee = { armure_parties: [{ emplacement_id: M.ARMURE_ENTIERE, solidite: 0 }] };
 const croixDe = (f, id = AGILITE) => M.caracteristiquesDe(regles, f).find((c) => c.id === id);
 /** Une compétence d'Agilité sans bonus d'acquis de l'Armure montagne : son score ne change que par la croix. */
@@ -34,24 +40,47 @@ const competenceDAgilite = regles.competences.find((k) => k.caracteristique_id =
 const score = (f) => M.competencesDe(regles, f).find((k) => k.id === competenceDAgilite.id).score;
 
 test('effetsPortesEcrits : « ±N INI », « ±N Vitesse », « N Croix en XXX », segment entier ; tout autre segment est ignoré', () => {
-  assert.deepEqual(effetsPortesEcrits('+1 Vitesse, +2 INI'), { initiative: 2, vitesse: 1, croix: [] });
+  assert.deepEqual(effetsPortesEcrits('+1 Vitesse, +2 INI'), porteDe({ initiative: 2, vitesse: 1 }));
   assert.deepEqual(effetsPortesEcrits('-5 INI, 1 Croix en AGI, +25% Stabilité, 5 crans de solidité. 80 en athlétisme nécessaire (carac + nat uniquement)'),
-    { initiative: -5, vitesse: 0, croix: [{ lettre: 'AGI', croix: 1 }] });
-  assert.deepEqual(effetsPortesEcrits('−2 vitesse. +1 INI'), { initiative: 1, vitesse: -2, croix: [] });
+    porteDe({ initiative: -5, croix: [{ lettre: 'AGI', croix: 1 }] }));
+  assert.deepEqual(effetsPortesEcrits('−2 vitesse. +1 INI'), porteDe({ initiative: 1, vitesse: -2 }));
   for (const t of ['', null, 'Aucun', '+5% Magie ou Concentration', '+2 INI par tour', 'Gagne +1 Vitesse au contact', 'Double résistance taille']) {
     assert.equal(effetsPortesEcrits(t), null, String(t));
   }
 });
 
+test('effetsPortesEcrits (R518) : chakra maximum, nage, maximum de sang ou d’âmes, segment entier ; rien d’un moment, d’un autre total ni de ce qui revient à chaque tour', () => {
+  for (const [texte, lu] of [
+    ['Donne +25 Chakra max au porteur.', { chakra: 25 }],
+    ["Permet de respirer sous l'eau pendant 1h, +2 cases de déplacement dans l'eau", { nage: 2 }],
+    ['Permet de respirer sous l’eau pendant 1h, +1 case de déplacement dans l’eau.', { nage: 1 }],
+    ['Le maximum de sang augmente de 5.', { sang: 5 }],
+    ["Augmente de 2 le maximum d'âmes", { ame: 2 }],
+    ['Augmente de 2 le maximum d’âmes.\nDonne +25 Chakra max au porteur.', { ame: 2, chakra: 25 }],
+  ]) assert.deepEqual(effetsPortesEcrits(texte), porteDe(lu), texte);
+  for (const t of [
+    "Permet de nager avec l'armure lourde, +4 dégâts physiques dans l'eau.", 'Récupère 3 âmes par tour au lieu de 1.', 'Régénère 2d6 santé tous les 2 tours.',
+    'Donne 4 initiative au prochain tour si un sort de foudre a été lancé ou tenté', 'Donne +25 Chakra max au porteur quand il pleut', '+4 dégâts avec les sorts d’Arcane',
+    'Le maximum de sang augmente de 5 pendant 2 tours', "+2 cases de déplacement dans l'eau par tour", 'Donne +25 Chakra', '+1 cran de résistance au Sang',
+  ]) assert.equal(effetsPortesEcrits(t), null, t);
+});
+
 test('les règles de la page : `porte` sur les armures qui l’écrivent, avec l’identifiant de la caractéristique ; absent sinon', () => {
-  assert.deepEqual(montagne.porte, { initiative: -5, vitesse: 0, croix: [{ caracteristique_id: AGILITE, croix: 1 }] });
-  assert.deepEqual(nomade.porte, { initiative: 2, vitesse: 1, croix: [] });
-  assert.deepEqual(armure('vetement-de-voyage').porte, { initiative: 3, vitesse: 0, croix: [] });
+  assert.deepEqual(montagne.porte, porteDe({ initiative: -5, croix: [{ caracteristique_id: AGILITE, croix: 1 }] }));
+  assert.deepEqual(nomade.porte, porteDe({ initiative: 2, vitesse: 1 }));
+  assert.deepEqual(armure('vetement-de-voyage').porte, porteDe({ initiative: 3 }));
   assert.ok(!('porte' in armure('robe-de-mage')));
 });
 
+test('R518 : le relevé des armures élémentaires qui portent un effet compté, sur toute la base : ces quatre-là, rien d’autre', () => {
+  const lues = regles.armures_elementaires.filter((a) => 'porte' in a);
+  assert.deepEqual(Object.fromEntries(lues.map((a) => [a.id, a.porte])), {
+    [SAIGNEUR]: porteDe({ sang: 5 }), [CHAKRATIQUE]: porteDe({ chakra: 25 }), [AME]: porteDe({ ame: 2 }), [MERS]: porteDe({ nage: 2 }),
+  });
+});
+
 test('effetsDeLArmurePortee : le nom et les effets ; null sans armure, sans effet écrit ou cassée', () => {
-  assert.deepEqual(M.effetsDeLArmurePortee(regles, fiche({ armure_id: nomade.id })), { nom: nomade.nom, initiative: 2, vitesse: 1, croix: [] });
+  assert.deepEqual(M.effetsDeLArmurePortee(regles, fiche({ armure_id: nomade.id })), { nom: nomade.nom, ...porteDe({ initiative: 2, vitesse: 1 }) });
   for (const f of [fiche(), fiche({ armure_id: armure('robe-de-mage').id }), fiche({ armure_id: nomade.id, ...cassee })]) {
     assert.equal(M.effetsDeLArmurePortee(regles, f), null);
   }
@@ -68,8 +97,53 @@ test('attributsDe : initiative et vitesse au sol comptent l’armure portée, la
   assert.equal(porte.vitesseNage, nu.vitesseNage);
   const rompu = M.attributsDe(regles, fiche({ armure_id: nomade.id, ...cassee }));
   assert.deepEqual([rompu.initiativeBonus, rompu.vitesseSol, rompu.initiativeArmure, rompu.vitesseArmure], [nu.initiativeBonus, nu.vitesseSol, 0, 0]);
-  const lent = { ...regles, armures: regles.armures.map((a) => (a.id === nomade.id ? { ...a, porte: { initiative: 0, vitesse: -99, croix: [] } } : a)) };
+  const lent = { ...regles, armures: regles.armures.map((a) => (a.id === nomade.id ? { ...a, porte: porteDe({ vitesse: -99 }) } : a)) };
   assert.equal(M.attributsDe(lent, fiche({ armure_id: nomade.id })).vitesseSol, 0);
+});
+
+/** Les attributs d'une fiche de la magie `magie`, sans armure puis avec l'armure élémentaire `armure`. */
+const nuEtPorte = (magie, armureId) => [null, armureId].map((id) => M.attributsDe(regles, fiche({ magie_innee_id: magie, armure_elementaire_id: id })));
+
+test('R518, attributsDe : +25 au chakra maximum, compté comme un accessoire (la barrière et la corruption maximum le suivent), nommé dans le détail ; +2 à la nage, pas au sol', () => {
+  const [nu, porte] = nuEtPorte(ARCANE, CHAKRATIQUE);
+  assert.equal(porte.chakra, nu.chakra + 25);
+  assert.deepEqual([nu.detail.chakra.armure, porte.detail.chakra.armure], [0, 25]);
+  const moitie = (chakra) => Math.floor(chakra / regles.constantes['barriere.diviseur_chakra']);
+  assert.equal(porte.barriere, nu.barriere - moitie(nu.chakra) + moitie(porte.chakra));
+  assert.equal(porte.corruptionMax, porte.chakra);
+  assert.deepEqual([porte.sante, porte.initiativeBonus, porte.vitesseSol, porte.vitesseNage], [nu.sante, nu.initiativeBonus, nu.vitesseSol, nu.vitesseNage]);
+  const jauge = M.valeursDuMoment(regles, fiche({ magie_innee_id: ARCANE, armure_elementaire_id: CHAKRATIQUE })).find((j) => j.champ === 'chakra_actuel');
+  assert.equal(jauge.max, porte.chakra);
+  const [aSec, nageur] = nuEtPorte(EAU, MERS);
+  assert.deepEqual([aSec, nageur].map((a) => [a.vitesseNageArmure, a.armurePortee]), [[0, null], [2, regles.armures_elementaires.find((a) => a.id === MERS).nom]]);
+  assert.deepEqual([nageur.vitesseNage, nageur.vitesseSol, nageur.chakra], [aSec.vitesseNage + 2, aSec.vitesseSol, aSec.chakra]);
+});
+
+test('R518, attributsDe : le maximum de sang ou d’âmes, sur la barre de cette ressource seulement', () => {
+  const barre = (magie, armureId) => nuEtPorte(magie, armureId).map((a) => a.quatriemeBarre?.max ?? null);
+  const max = (magie) => regles.magies.find((m) => m.id === magie).barre4.max;
+  assert.deepEqual(barre(SANG, SAIGNEUR), [max(SANG), max(SANG) + 5]);
+  assert.deepEqual(barre(NECRO, AME), [max(NECRO), max(NECRO) + 2]);
+  assert.deepEqual(barre(SANG, AME), [max(SANG), max(SANG)], 'des âmes, pas du sang');
+  assert.deepEqual(barre(NECRO, SAIGNEUR), [max(NECRO), max(NECRO)]);
+  assert.deepEqual(barre(EAU, AME), [null, null], 'aucune barre n’apparaît');
+  const [nu, porte] = nuEtPorte(SANG, SAIGNEUR).map((a) => a.quatriemeBarre);
+  assert.deepEqual([nu.armure, porte.armure], [undefined, 5], 'la part de l’armure, pour l’infobulle');
+});
+
+test('R413, R518 : une partie à 0 (armure élémentaire incomplète) et l’armure ne donne plus rien ; complète, tout', () => {
+  for (const [magie, armureId] of [[SANG, SAIGNEUR], [ARCANE, CHAKRATIQUE], [NECRO, AME], [EAU, MERS]]) {
+    const porte = fiche({ magie_innee_id: magie, armure_elementaire_id: armureId });
+    const { nom, porte: ecrit } = regles.armures_elementaires.find((a) => a.id === armureId);
+    assert.deepEqual(M.effetsDeLArmurePortee(regles, porte), { nom, ...ecrit });
+    const [partie] = M.partiesDeLArmure(regles, porte).parties;
+    const abimee = { ...porte, armure_parties: [{ emplacement_id: partie.emplacement_id, solidite: 1 }] };
+    assert.deepEqual(M.effetsDeLArmurePortee(regles, abimee), { nom, ...ecrit }, 'abîmée, elle donne toujours');
+    const incomplete = { ...porte, armure_parties: [{ emplacement_id: partie.emplacement_id, solidite: 0 }] };
+    assert.equal(M.effetsDeLArmurePortee(regles, incomplete), null, nom);
+    const valeurs = (f) => { const a = M.attributsDe(regles, f); return [a.chakra, a.barriere, a.vitesseNageArmure, a.quatriemeBarre?.max]; };
+    assert.deepEqual(valeurs(incomplete), valeurs(fiche({ magie_innee_id: magie })), nom);
+  }
 });
 
 test('caracteristiquesDe : `croix` reste celle du joueur, `croixArmure` et `croixComptees` à part, au plus 2 ; rien à l’enregistrement', () => {

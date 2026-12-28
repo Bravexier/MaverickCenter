@@ -29,10 +29,15 @@ const BONUS = [
   .concat({ capacite_id: 'capacites/anansi-coup-dpatte', cible: 'degats_armes', valeur: 3, posture_id: 'guide/postures#posture:neutre' });
 // une armure que tout le monde peut porter, et l'effet d'essai qu'elle écrit (R515)
 const ARMURE = 'ressources/armures#armure:vetement-de-voyage';
+// une armure élémentaire du poids le plus léger, et les effets d'essai de sa première ligne (R518)
+const ARMURE_ELEMENTAIRE = 'ressources/pieces-elementaires#armure-elementaire:vetement:sang';
 before(async () => {
   site = await ouvrirLeSite({ preparer: (db) => {
     poserDesBonus(db, BONUS);
     db.prepare('UPDATE armure SET effet = ? WHERE id = ?').run('1 Croix en AGI, +2 INI, +1 Vitesse', ARMURE);
+    db.prepare('DELETE FROM armure_elementaire_effet WHERE armure_elementaire_id = ? AND rang > 1').run(ARMURE_ELEMENTAIRE);
+    db.prepare('UPDATE armure_elementaire_effet SET texte = ? WHERE armure_elementaire_id = ?')
+      .run('Le maximum de sang augmente de 3. Donne +12 Chakra max au porteur, +2 cases de déplacement dans l’eau', ARMURE_ELEMENTAIRE);
   } });
 });
 after(() => site?.fermer());
@@ -823,26 +828,31 @@ test('R510 : sans armure, un don qui protège un endroit du corps fait paraître
   assert.deepEqual(erreurs, []);
 });
 
+/** Une tuile des attributs : son nombre et son infobulle. */
+async function tuileDe(page, nom) {
+  const li = page.locator('#attributs-pastilles li').filter({ hasText: nom });
+  return { valeur: Number(/(−\s*)?\d+$/.exec((await li.innerText()).trim())[0].replace(/−\s*/, '-')), bulle: await bulle(li) };
+}
+
+/** Choisit l'armure `id` dans la liste de la fiche (« » : aucune) ; rend son nom. */
+async function porter(page, id) {
+  const liste = page.locator('#armures select[aria-label="Armure"]');
+  await page.locator('a[href="#zone-equipement"]').click();
+  const rang = await liste.evaluate((s, voulu) => [...s.options].findIndex((o) => o.value === voulu), id);
+  assert.ok(rang >= 0, 'l’armure est proposée');
+  await page.locator('#armures [aria-haspopup="listbox"]').first().click();
+  await page.locator('[role="listbox"]:visible [role="option"]').nth(rang).click();
+  return (await liste.evaluate((s) => s.selectedOptions[0].textContent)).split(' (')[0].trim();
+}
+
 test('R515 : l’armure portée donne son initiative, sa vitesse et sa croix, nommées ; les cases restent celles du joueur ; retirée, tout s’en va', async (t) => {
   const { page, erreurs } = await ficheDuMoine(t);
-  const tuile = async (nom) => {
-    const li = page.locator('#attributs-pastilles li').filter({ hasText: nom });
-    return { valeur: Number(/(−\s*)?\d+$/.exec((await li.innerText()).trim())[0].replace(/−\s*/, '-')), bulle: await bulle(li) };
-  };
+  const tuile = (nom) => tuileDe(page, nom);
   const agilite = page.locator('#etape-caracteristiques .carac-ligne').filter({ has: page.getByRole('group', { name: 'Agilité : croix' }) });
   const marque = agilite.locator('.carac-ligne__armure');
-  const liste = page.locator('#armures select[aria-label="Armure"]');
-  const porter = async (id) => {
-    await page.locator('a[href="#zone-equipement"]').click();
-    const rang = await liste.evaluate((s, voulu) => [...s.options].findIndex((o) => o.value === voulu), id);
-    assert.ok(rang >= 0, 'l’armure est proposée');
-    await page.locator('#armures [aria-haspopup="listbox"]').first().click();
-    await page.locator('[role="listbox"]:visible [role="option"]').nth(rang).click();
-  };
   const avant = [await tuile('Initiative'), await tuile('Vitesse')];
   assert.equal(await marque.isVisible(), false);
-  await porter(ARMURE);
-  const nom = (await liste.evaluate((s) => s.selectedOptions[0].textContent)).split(' (')[0].trim();
+  const nom = await porter(page, ARMURE);
   const portee = [await tuile('Initiative'), await tuile('Vitesse')];
   assert.deepEqual(portee.map((x) => x.valeur), [avant[0].valeur + 2, avant[1].valeur + 1]);
   assert.ok(portee.every((x) => x.bulle.includes(nom)), portee.map((x) => x.bulle).join(' | '));
@@ -853,10 +863,33 @@ test('R515 : l’armure portée donne son initiative, sa vitesse et sa croix, no
   assert.deepEqual([await cases.nth(0).isChecked(), await cases.nth(1).isChecked()], [false, false]);
   await cases.nth(0).check();
   assert.match(await bulle(marque), /2 croix, compétences inutilisables/);
-  await porter('');
+  await porter(page, '');
   assert.deepEqual([await tuile('Initiative'), await tuile('Vitesse')], avant);
   await page.locator('a[href="#zone-jeu"]').click();
   assert.equal(await marque.isVisible(), false);
+  assert.deepEqual(erreurs, []);
+});
+
+test('R518 : une armure élémentaire portée donne son chakra, sa nage et son maximum de sang, nommés ; une partie à 0, tout s’en va', async (t) => {
+  const { magie } = nomsConstruits({ magie: ['magie', 'magies/magie-du-sang'] });
+  const { page, erreurs } = await ficheVierge(t);
+  await page.locator(NOM).fill('Porteur élémentaire');
+  await choisir(page, 'choix-race');
+  await page.locator('#choix-magie-innee > summary').click();
+  await page.locator('#choix-magie-innee button[aria-pressed]:visible').filter({ hasText: new RegExp(`^${echapperNom(magie)}`) }).first().click();
+  const jauge = async (a) => {
+    const sortie = page.locator(`#attributs-barres .attribut[data-a="${a}"] output`);
+    return { valeur: Number((await sortie.innerText()).split('/')[1]), bulle: await bulle(sortie) };
+  };
+  const lues = async () => [await jauge('chakra'), await jauge('barre4'), await tuileDe(page, 'Nage')];
+  const avant = await lues();
+  const nom = await porter(page, ARMURE_ELEMENTAIRE);
+  const portee = await lues();
+  assert.deepEqual(portee.map((x, i) => x.valeur - avant[i].valeur), [12, 3, 2]);
+  assert.match(portee[0].bulle, /armure \+12/);
+  assert.ok(portee.slice(1).every((x) => x.bulle.includes(nom)), portee.map((x) => x.bulle).join(' | '));
+  await page.locator('#armures .armure__partie:visible input[type="range"]').first().fill('0');
+  assert.deepEqual(await lues(), avant);
   assert.deepEqual(erreurs, []);
 });
 

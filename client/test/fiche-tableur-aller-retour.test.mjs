@@ -985,6 +985,25 @@ test('bonus chiffrés des dons (décision R502) : écrits dans leurs cases, jama
   }
 });
 
+test('effets permanents d’une armure élémentaire (décision R518) : comptés dans les maximums et la nage écrits, jamais pris pour des gains de niveau ; point fixe', async () => {
+  for (const [magie, armure, lu] of [
+    ['magies/magie-de-larcane', 'leger:arcane', (a) => a.chakra], ['magies/magie-de-leau', 'intermediaire:eau', (a) => a.vitesseNage],
+    ['magies/magie-du-sang', 'vetement:sang', (a) => a.quatriemeBarre.max], ['magies/magie-de-la-necromancie', 'lourd:necromancie', (a) => a.quatriemeBarre.max],
+  ]) {
+    const f = {
+      ...ficheVide(`Porte ${armure}`), race_id: 'races/humain', ethnie_id: 'races/humain#ethnie:humain-toundra', magie_innee_id: magie,
+      armure_elementaire_id: `ressources/pieces-elementaires#armure-elementaire:${armure}`,
+    };
+    const nue = { ...f, armure_elementaire_id: null };
+    assert.ok(lu(M.attributsDe(regles, f)) > lu(M.attributsDe(regles, nue)), armure);
+    await verifier(commeLaPage(f), armure);
+    // d'un classeur qui n'écrit pas les gains (R73) : le maximum lu, moins ce que la fiche calcule, armure comprise
+    const a = M.attributsDe(regles, f);
+    const deduits = gainsDesMaximums(regles, f, a.sante, a.chakra);
+    assert.deepEqual([deduits.gains_sante, deduits.gains_chakra], [0, 0], armure);
+  }
+});
+
 test('« Sexe » (R511) et choix d’un don, famille d’armes ou endroit (R507, R510) : écrits dans la note, relus tels quels, point fixe ; une valeur qui n’en est pas une est signalée non reprise', async () => {
   const FIDELITE = 'capacites/moine-fidelite';
   const DON_DE_RACE = 'races/orios#don:terre-en-innee';

@@ -188,7 +188,8 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   vide le matériau mais garde l'amélioration et l'effet en plus (« Dans la fiche de personnage on ne fait que noter ce que PJ a en sa posession ») ;
   revenir au catalogue reprend le fer (R49) ; une autre arme est neuve (R74). Le moteur la décrit comme une arme de la famille de son arme de base
   (`armeDeLaLigne`) : le dé de l'arme de base (le Pugilat selon la Force), la portée du tableau si elle y est écrite, sinon celle de l'arme de base, le
-  bonus écrit dans son tableau (`bonus_degats`), une ou deux mains (comme une arme `une_ou_deux`, deux armes R46 compris), ses compétences au choix
+  bonus écrit dans son tableau (`bonus_degats`), ses mains (`lib/arme-champs.mjs#mainsDUneArmeElementaire` : deux si le tableau l'écrit, celles de son arme
+  de base pour une arbalète, R518, sinon une ou deux), ses compétences au choix
   (`armes_elementaires[].competences`, celles du type de l'arme de base : rien n'est enregistré, comme pour une arme du catalogue à deux compétences), ses
   types de dégâts (les types physiques écrits par le tableau, `armes_elementaires[].types_degats`, puis le type de sa magie, l'identifiant de la magie ; ils
   comptent partout où la fiche lit un type de dégâts d'arme). Aucun type de dégâts ne se choisit. **Ses dégâts de magie comptent comme des dégâts de cette
@@ -281,13 +282,17 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   **Une armure à solidité unifiée à 0 ne donne plus aucun de ses effets** jusqu'à sa réparation (décisions R157, R158 : `armureCassee`) : ni son acquis,
   listé « non compté » (raison `armure_cassee`, « armure cassée (R158) ») ; une armure à six parties ne l'est jamais, une armure élémentaire non plus
   (R165 : ses bonus de sorts comptent, R102, **sauf si elle est incomplète** : une partie à 0, R207 ; alors seuls son AP, son AM et sa solidité comptent, plus de
-  bonus de sorts, de cran de résistance ni d'action, décision R413 : `armureElementaireIncomplete`). Une
+  bonus de sorts, de cran de résistance, d'action ni d'effet permanent, décision R413 : `armureElementaireIncomplete`). Une
   armure élémentaire n'a plus rien de l'armure d'origine (R99) : la raison `element` des acquis n'existe plus. Le malus de la catégorie *Lourd* reste
   (« Non, elle pèse toujours »).
   **L'initiative, la vitesse et les croix écrites dans l'effet d'une armure de base** (décision R515 ; « -5 INI, 1 Croix en AGI », « +1 Vitesse, +2 INI » :
   `lib/armure-texte.mjs#effetsPortesEcrits`, `effetsDeLArmurePortee`) comptent dès qu'elle est portée, plus quand elle est cassée. La vitesse est celle au
   sol, jamais la nage. La croix s'ajoute à celles du joueur, deux au plus (`croixComptees`, que lisent les compétences et l'artisanat) ; les cases restent
   les siennes, seules enregistrées et cochées dans le tableur, dont la note nomme l'armure ; la page montre la croix de l'armure à côté (« +1 croix »).
+  **Les effets permanents d'une armure élémentaire** (décision R518, mêmes fonctions) comptent dès qu'elle est portée, plus quand elle est incomplète : « Donne
+  +25 Chakra max au porteur. » dans le chakra maximum (que suivent la barrière et la corruption, comme avec un accessoire), « +2 cases de déplacement dans
+  l'eau » dans la nage, « Le maximum de sang augmente de 5. » et « Augmente de 2 le maximum d'âmes » dans la 4ᵉ barre, si c'est celle de cette ressource.
+  L'infobulle de chaque valeur nomme l'armure.
   **Malus de vitesse d'une armure lourde** (décision R503, `malusDeLArmureLourde`) : une armure du poids *Lourd*, de base ou élémentaire, ajoute à la vitesse
   au sol le malus de la constante `armure.malus_vitesse_lourde` (−1) et met la vitesse de nage à 0, quels que soient les bonus de nage. Ce
   qui y fait exception se lit dans les textes, comme le poids portable : « L'armure lourde ne ralentit plus » (Cuirassé « Vindicatif ») et « Les armures

@@ -9,7 +9,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import { competencesDArme, MAINS } from '../src/lib/arme-champs.mjs';
-import { htmlDeCompetence, htmlDeCompetencesElementaires, mainsDUneArmeElementaire } from '../src/lib/armes-rendu.mjs';
+import { chargerArmes } from '../src/lib/armes-db.mjs';
+import { htmlDeCompetence, htmlDeCompetencesElementaires } from '../src/lib/armes-rendu.mjs';
 import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { armeDeLaLigne, trouver } from '../src/lib/fiche-moteur.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
@@ -92,16 +93,17 @@ test('les mains : un tag par valeur que la base accepte, au libellé de la page 
   for (const a of regles.armes) assert.deepEqual(tagVu(sans(armeDeLaLigne(regles, { arme_id: a.id }))), enBase.get(a.id) ? tagVu(sans({ mains: enBase.get(a.id) })) : null, a.id);
 });
 
-test('les mains d’une arme élémentaire sont celles de la page Armes : « Deux mains » quand son tableau l’écrit (R401), sinon au choix du porteur (R167)', () => {
-  const { regles: r, posees } = reglesAvecArmesElementaires('mains-arme', poserDesArmesElementaires);
+test('les mains d’une arme élémentaire (R401, R518) : l’étiquette de la fiche est celle de la page Armes', () => {
+  let page;
+  const { regles: r } = reglesAvecArmesElementaires('mains-arme', (copie) => {
+    const posees = poserDesArmesElementaires(copie);
+    page = new Map(chargerArmes(copie).familles.flatMap((f) => f.armes_elementaires).map((ae) => [ae.id, ae.mains]));
+    return posees;
+  });
   const mains = duScript('pastilleDesMains', r);
-  const vues = new Set();
-  for (const { id } of posees) {
-    const attendues = mainsDUneArmeElementaire(trouver(r.armes_elementaires, id));
-    assert.deepEqual(tagVu(mains(armeDeLaLigne(r, { arme_elementaire_id: id }))), tagVu(mains({ mains: attendues })), id);
-    vues.add(attendues);
-  }
-  assert.equal(vues.size, 2, 'des armes d’essai avec et sans la mention « deux mains »');
+  assert.equal(page.size, r.armes_elementaires.length);
+  for (const [id, attendues] of page) assert.deepEqual(tagVu(mains(armeDeLaLigne(r, { arme_elementaire_id: id }))), tagVu(mains({ mains: attendues })), id);
+  assert.equal(new Set(page.values()).size, 2, 'des armes d’essai avec et sans la mention « deux mains »');
 });
 
 test('sans arme, d’une compétence inconnue ou sans mains écrites : aucune pastille', () => {

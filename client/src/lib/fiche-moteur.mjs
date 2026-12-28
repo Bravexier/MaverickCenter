@@ -2218,9 +2218,12 @@ export function attributsDe(regles, fiche) {
   // de même, un don de l'ethnie qui renforce un matériau porté : sa phrase l'emporte sur les AP et AM des colonnes de l'ethnie (décision R510)
   const porteSurLArmure = (d, cle) => Boolean(d.materiau_renforce && d.ethnie_id) && (cle === 'ap' || cle === 'am');
   const deLEthnie = (cle, cible) => (donsDuPeuple.some((d) => aUnBonus(d, cible) || porteSurLArmure(d, cle)) ? 0 : ethnie?.[cle] ?? 0);
+  // l'armure portée (décisions R515, R518) : dans les valeurs de la fiche, comme un accessoire ; sa vitesse est celle au sol
+  const portee = effetsDeLArmurePortee(regles, fiche);
+  const deLArmure = (cle) => portee?.[cle] ?? 0;
   const detail = {
     sante: { classes: somme('sante'), race: race?.sante ?? 0, magies: magies.reduce((s, m) => s + m.sante, 0), ethnie: deLEthnie('sante', 'sante'), accessoires: sommeDesAccessoires(regles, fiche, 'sante'), dons: desDons('sante'), niveaux: entier(fiche.gains_sante) },
-    chakra: { classes: somme('chakra'), race: race?.chakra ?? 0, magies: magies.reduce((s, m) => s + m.chakra, 0), ethnie: deLEthnie('chakra', 'chakra'), accessoires: sommeDesAccessoires(regles, fiche, 'chakra'), dons: desDons('chakra'), niveaux: entier(fiche.gains_chakra) },
+    chakra: { classes: somme('chakra'), race: race?.chakra ?? 0, magies: magies.reduce((s, m) => s + m.chakra, 0), ethnie: deLEthnie('chakra', 'chakra'), accessoires: sommeDesAccessoires(regles, fiche, 'chakra'), armure: deLArmure('chakra'), dons: desDons('chakra'), niveaux: entier(fiche.gains_chakra) },
   };
   const total = (d) => Object.values(d).reduce((s, v) => s + v, 0);
   const chakra = total(detail.chakra);
@@ -2250,10 +2253,6 @@ export function attributsDe(regles, fiche) {
   // posture, une valeur du moment : `vitesseSol` reste celle de la fiche (tableur)
   const vitesseModeHyper = modeHyperDuMoment(regles, fiche)?.vitesse ?? [];
   const armureLourde = malusDeLArmureLourde(regles, fiche);
-  // l'armure portée (décision R515) : dans les valeurs de la fiche, comme un accessoire ; sa vitesse est celle au sol
-  const portee = effetsDeLArmurePortee(regles, fiche);
-  const initiativeArmure = portee?.initiative ?? 0;
-  const vitesseArmure = portee?.vitesse ?? 0;
   return {
     sante: total(detail.sante),
     chakra,
@@ -2261,14 +2260,16 @@ export function attributsDe(regles, fiche) {
     detail,
     dons,
     // jamais sous 0, quels que soient les malus (l'armure lourde, un don : « Poisson frais » du Namazu, −2 à la nage)
-    vitesseSol: race ? Math.max(0, race.vitesse_sol + deLEthnie('vitesse', 'vitesse_sol') + metier.vitesse + acc('vitesse') + desDons('vitesse_sol') + vitesseArmure + (armureLourde?.sol ?? 0)) : null,
-    vitesseNage: race ? (armureLourde?.nageNulle ? 0 : Math.max(0, race.vitesse_nage + deLEthnie('vitesse', 'vitesse_nage') + metier.vitesseNage + desDons('vitesse_nage'))) : null,
+    vitesseSol: race ? Math.max(0, race.vitesse_sol + deLEthnie('vitesse', 'vitesse_sol') + metier.vitesse + acc('vitesse') + desDons('vitesse_sol') + deLArmure('vitesse') + (armureLourde?.sol ?? 0)) : null,
+    vitesseNage: race ? (armureLourde?.nageNulle ? 0 : Math.max(0, race.vitesse_nage + deLEthnie('vitesse', 'vitesse_nage') + metier.vitesseNage + desDons('vitesse_nage') + deLArmure('nage'))) : null,
     armureLourde,
     vitesseMetier: metier.vitesse,
     vitesseNageMetier: metier.vitesseNage,
     vitesseAccessoires: acc('vitesse'),
-    vitesseArmure,
-    initiativeArmure,
+    armurePortee: portee?.nom ?? null,
+    vitesseArmure: deLArmure('vitesse'),
+    vitesseNageArmure: deLArmure('nage'),
+    initiativeArmure: deLArmure('initiative'),
     vitesseDons: desDons('vitesse_sol'),
     vitesseNageDons: desDons('vitesse_nage'),
     donsDuMoment,
@@ -2287,12 +2288,13 @@ export function attributsDe(regles, fiche) {
     initiativeMetier,
     initiativeAccessoires,
     initiativeDons: desDons('initiative'),
-    initiativeBonus: (initiative?.bonus ?? 0) + initiativeMetier + initiativeAccessoires + initiativeArmure + desDons('initiative'),
+    initiativeBonus: (initiative?.bonus ?? 0) + initiativeMetier + initiativeAccessoires + deLArmure('initiative') + desDons('initiative'),
     // la posture du moment (décision R100 : Vigilance « +2 initiative ») ; `initiativeBonus` reste celui de la fiche (tableur)
     initiativePosture: postureDuMoment(regles, fiche)?.initiative ?? 0,
     quatriemeBarre: barre4 && {
-      ressource: barre4.ressource === 'ame' ? 'Âme' : 'Sang', max: barre4.max + acc('barre4_max'),
+      ressource: barre4.ressource === 'ame' ? 'Âme' : 'Sang', max: barre4.max + acc('barre4_max') + deLArmure(barre4.ressource),
       magie_id: magieDeLaBarre4.id, classe: magieDeLaBarre4.classe ?? null, ...(donDeBarre ? { don: donDeBarre.nom } : {}),
+      ...(deLArmure(barre4.ressource) ? { armure: deLArmure(barre4.ressource) } : {}),
     },
     corruptionMax: chakra,
   };
@@ -3061,8 +3063,8 @@ export function effetDeLArmeElementaire(element) {
  * L'arme d'une ligne de la fiche (personnage_arme), dans une seule forme pour les calculs (décision R401, qui remplace R167 côté armes : une ligne porte soit
  * une arme du catalogue, `arme_id`, soit l'une des 42 armes élémentaires, `arme_elementaire_id`, chacune issue d'UNE arme de base du catalogue). Une arme
  * du catalogue : l'entrée de `regles.armes` telle quelle. Une arme élémentaire : décrite comme une arme, avec ce que R401 lui donne — { id, nom, famille_id,
- * type_id (ceux de son arme de base, pour la maîtrise et les bonus « des armes de la famille X »), arme_id (l'arme de base), mains 'une_ou_deux' (« la
- * métamorphose s'adapte au porteur » : une ou deux mains), de (celui de l'arme de base ; null pour un pugilat selon la Force), bonus_degats (« +13 dégâts »),
+ * type_id (ceux de son arme de base, pour la maîtrise et les bonus « des armes de la famille X »), arme_id (l'arme de base), mains (regles.armes_elementaires[]
+ * .mains : R167, R401, R518), de (celui de l'arme de base ; null pour un pugilat selon la Force), bonus_degats (« +13 dégâts »),
  * portee (celle du tableau si elle y est écrite, sinon celle de l'arme de base), types_degats (les types physiques écrits par le tableau,
  * regles.armes_elementaires[].types_degats — 'taille', 'estoc', 'frappe' —, puis le type de sa magie, l'identifiant de la magie, `magie_id`, comme typesDeDegats
  * l'écrit pour une magie : « ses dégâts de magie comptent comme des dégâts de cette magie » ; sans type écrit, celui de sa magie seul), solidite
@@ -3077,7 +3079,7 @@ export function armeDeLaLigne(regles, ligne) {
   if (!element) return null;
   const base = trouver(regles.armes ?? [], element.arme_id);
   return {
-    id: element.id, nom: element.nom, famille_id: base?.famille_id ?? null, type_id: element.type_id, arme_id: element.arme_id, mains: 'une_ou_deux', de: base?.de ?? null,
+    id: element.id, nom: element.nom, famille_id: base?.famille_id ?? null, type_id: element.type_id, arme_id: element.arme_id, mains: element.mains, de: base?.de ?? null,
     bonus_degats: element.bonus_degats, portee: element.portee ?? base?.portee ?? null, types_degats: [...(element.types_degats ?? []), element.magie_id],
     solidite: constante(regles, 'piece_elementaire.solidite_base'), ignore_ap: null, competences: element.competences ?? [],
     effet: effetDeLArmeElementaire(element).join('\n') || null, elementaire: element,
@@ -3118,7 +3120,7 @@ export function sortsFerDAutreElement(regles, fiche) {
  */
 export function attaqueADeuxArmes(regles, fiche) {
   const a = regles.ambidextrie;
-  // une arme élémentaire compte comme une arme de son type (décision R167 : armeDeLaLigne ; une ou deux mains, comme une arme `une_ou_deux`)
+  // une arme élémentaire compte comme une arme de son type (décision R167 : armeDeLaLigne)
   const armes = [1, 2].map((rang) => armeDeLaLigne(regles, (fiche.armes ?? []).find((x) => entier(x.rang) === rang)));
   if (!a || armes.some((x) => !x || estADistance(regles, x))) return null;
   const acquis = donsAcquis(regles, fiche);
@@ -3516,14 +3518,14 @@ export function armureCassee(regles, fiche) {
 }
 
 /**
- * Ce que l'armure de base portée donne en initiative, en vitesse et en croix (décision R515, lu dans son effet : regles.armures[].porte) :
- * { nom, initiative, vitesse, croix: [{ caracteristique_id, croix }] } ; null sans armure de base, sans rien d'écrit, ou cassée (R157, R158 : « bonus
- * comme malus, jusqu'à sa réparation »). Ne passe pas par caracteristiquesDe, qui l'appelle.
+ * Ce que l'armure portée donne tant qu'elle est portée, lu dans son effet (`porte` de regles.armures et de regles.armures_elementaires : décisions R515 et
+ * R518) : { nom, initiative, vitesse, nage, chakra, sang, ame, croix: [{ caracteristique_id, croix }] } ; null sans armure, sans rien d'écrit, cassée (R157,
+ * R158 : « bonus comme malus, jusqu'à sa réparation ») ou incomplète (R413). Ne passe pas par caracteristiquesDe, qui l'appelle.
  */
 export function effetsDeLArmurePortee(regles, fiche) {
-  const a = armureDeLaFiche(regles, fiche);
-  if (!a || a.elementaire || !a.armure.porte || armureCassee(regles, fiche)) return null;
-  return { nom: a.armure.nom, ...a.armure.porte };
+  const armure = armureDeLaFiche(regles, fiche)?.armure;
+  if (!armure?.porte || armureCassee(regles, fiche) || armureElementaireIncomplete(regles, fiche)) return null;
+  return { nom: armure.nom, ...armure.porte };
 }
 
 /**

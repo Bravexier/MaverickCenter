@@ -34,6 +34,15 @@ export const MAINS = [
   { valeur: 'une_ou_deux', libelle: 'une ou deux mains', affiche: 'Bâtarde', cle: 'batarde' },
 ];
 
+/**
+ * Les mains d'une arme élémentaire : deux quand son tableau l'écrit (`deux_mains`, décision R401) ; une arbalète, qui n'est jamais bâtarde (R516), a celles
+ * de son arme de base (R518) ; toute autre s'adapte au porteur (R167), une ou deux.
+ */
+export function mainsDUneArmeElementaire({ deux_mains, famille_id, mains_de_base }) {
+  if (deux_mains) return 'deux';
+  return famille_id === 'arbalete' ? mains_de_base : 'une_ou_deux';
+}
+
 /** Les libellés affichés, comme les choix d'un champ (mode modification, notes de version). */
 export const CHOIX_DES_MAINS = MAINS.map(({ valeur, affiche }) => ({ valeur, libelle: affiche }));
 
