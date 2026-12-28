@@ -22,7 +22,7 @@ import { historiqueSite } from '../src/lib/historique-site.mjs';
 import { texteSansBalises } from '../src/lib/mots-cles-balises.mjs';
 import { lireUnMotCle } from '../src/lib/mots-cles-db.mjs';
 import { genreDeLaPeriode } from '../src/lib/limite-texte.mjs';
-import { porteeDeLArme } from '../src/lib/arme-champs.mjs';
+import { mainsDUneArmeElementaire, porteeDeLArme } from '../src/lib/arme-champs.mjs';
 import { desSelonLaForce } from '../src/lib/maitrise-arme.mjs';
 import { ORDRE_DES_RACES } from '../src/lib/race-kinds.mjs';
 import { copieDEssai } from './aide-contenu-fourni.mjs';
@@ -460,7 +460,7 @@ test('armes élémentaires (décision R401, migration 0165) : chaque arme élém
   t.after(() => base.close());
   const regles = chargerReglesDeFiche(base);
   assert.deepEqual(JSON.parse(JSON.stringify(regles)), regles);
-  const enBase = base.prepare(`SELECT e.id, e.nom, e.arme_id, a.type_id, e.magie_id, m.nom AS magie, e.deux_mains, e.bonus_degats, e.portee_min, e.portee_max, e.effet_brut,
+  const enBase = base.prepare(`SELECT e.id, e.nom, e.arme_id, a.type_id, a.famille_id, a.mains AS mains_de_base, e.magie_id, m.nom AS magie, e.deux_mains, e.bonus_degats, e.portee_min, e.portee_max, e.effet_brut,
     e.capacite_nom, e.capacite_mode, e.capacite_texte FROM arme_elementaire e JOIN magie m ON m.id = e.magie_id JOIN arme a ON a.id = e.arme_id ORDER BY e.ordre`).all();
   assert.equal(enBase.length, 42);
   assert.deepEqual(regles.armes_elementaires.map((a) => a.id), enBase.map((a) => a.id), 'l’ordre de arme_elementaire.ordre');
@@ -470,8 +470,8 @@ test('armes élémentaires (décision R401, migration 0165) : chaque arme élém
   for (const [i, { capacite_limite: _limite, ...a }] of regles.armes_elementaires.entries()) {
     const b = enBase[i];
     // (`capacite_limite`, la limite d'usage lue dans sa capacité, décision R173 : test/limite-texte.test.mjs)
-    const attendue = { id: b.id, nom: texteSansBalises(b.nom), arme_id: b.arme_id, type_id: b.type_id, magie_id: b.magie_id, classe: classeDeMagie(b.magie), deux_mains: b.deux_mains === 1,
-      bonus_degats: b.bonus_degats, types_degats: degats(b.id), competences: competences(b.type_id), effet: texteSansBalises(b.effet_brut),
+    const attendue = { id: b.id, nom: texteSansBalises(b.nom), arme_id: b.arme_id, type_id: b.type_id, magie_id: b.magie_id, classe: classeDeMagie(b.magie),
+      mains: mainsDUneArmeElementaire({ ...b, deux_mains: b.deux_mains === 1 }), bonus_degats: b.bonus_degats, types_degats: degats(b.id), competences: competences(b.type_id), effet: texteSansBalises(b.effet_brut),
       capacite_nom: b.capacite_nom === null ? null : texteSansBalises(b.capacite_nom), capacite_mode: b.capacite_mode,
       capacite_texte: b.capacite_texte === null ? null : texteSansBalises(b.capacite_texte) };
     // la portée n'est là que si le tableau l'écrit (« N » ou « N - M », comme regles.armes[].portee) ; sinon c'est celle de l'arme de base

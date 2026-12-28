@@ -53,6 +53,9 @@ poser('arcFeu', 'arc', FEU, { types: ['estoc'] });
 poser('pugilatSang', 'pugilat', SANG, { bonus_degats: 13 });
 poser('dagueSang', 'dague', SANG, { bonus_degats: 10, types: ['estoc', 'taille'] });
 poser('arbaleteSang', 'arbalete', SANG, { deux_mains: 1 });
+// (R518) une arbalète à une main et une à deux mains, sans mention du tableau ; un arc et une dague, qui s'adaptent au porteur, sont plus haut
+const arbaleteA = (mains) => reglesDImportSeules.armes.find((a) => a.famille_id === 'arbalete' && a.mains === mains);
+for (const mains of ['une', 'deux']) FIXTURES[`arbalete-${mains}`] = poserUneArmeElementaire(ecriture, { arme_id: arbaleteA(mains).id, magie_id: FEU, types: ['estoc'] });
 poser('bombeFeu', 'bombe', FEU, { bonus_degats: 6, types: ['taille'], capacite: null });
 for (const magie of [SANG, FEU, CORRUPTION, ARCANE, NECRO, OMBRE, ESPACE]) poser(`epee_${magie}`, 'epee', magie, { types: ['taille'] });
 ecriture.close();
@@ -105,6 +108,26 @@ test('R401 : choisir une arme élémentaire vide le matériau sans remettre l’
   // plus de type de dégâts à choisir (R401) : un choix posé par une fiche d'avant part
   const ancien = M.armesApresChoix(regles, { armes: [{ ...l, type_degats_choisi: 'estoc' }] }, 1, ARC_DE_SANG.id)[0];
   assert.equal(ancien.type_degats_choisi ?? null, null);
+});
+
+test('R518 : une arbalète élémentaire a les mains de son arme de base, jamais « Bâtarde » : « Attaquons ... » compte sur celle à une main ; les autres armes s’adaptent au porteur', () => {
+  const mains = (cle) => M.armeDeLaLigne(regles, arme(1, elementaire(cle).id)).mains;
+  assert.deepEqual(['une', 'deux'].map((m) => mains(`arbalete-${m}`)), ['une', 'deux']);
+  assert.equal(mains('arbaleteSang'), 'deux', 'la mention du tableau');
+  assert.deepEqual(['arcSang', 'dagueSang'].map(mains), ['une_ou_deux', 'une_ou_deux'], 'R167');
+  // le seul don qui dépend des mains d'une arme : « Les arbalètes à une main font +7 dégâts. »
+  const classe = regles.classes.find((c) => c.id === 'classes/arbaletrier');
+  const don = classe.dons.find((d) => d.degats?.portee?.mains === 'une');
+  const xp = regles.niveaux.find((n) => n.niveau === don.niveau).xp_min;
+  const bonus = (ligne) => {
+    const f = fiche({ magie_innee_id: FEU, xp, classes: [{ rang: 1, classe_id: classe.id, specialite_id: classe.specialites[0].id }], capacites: [{ capacite_id: don.id }], armes: [ligne] });
+    return M.degatsDArme(regles, f, 1).bonus.filter((b) => b.nom.startsWith(don.nom)).map((b) => b.valeur);
+  };
+  for (const m of ['une', 'deux']) {
+    const attendu = m === 'une' ? [don.degats.valeur] : [];
+    assert.deepEqual(bonus(arme(1, elementaire(`arbalete-${m}`).id)), attendu, `élémentaire, ${m}`);
+    assert.deepEqual(bonus({ rang: 1, arme_id: arbaleteA(m).id }), attendu, `son arme de base, ${m}`);
+  }
 });
 
 test('R401 : une arme élémentaire a le dé et la famille de son arme de base, le bonus du tableau, la portée du tableau ou celle de l’arme de base, 4 crans (+ ceux de la ligne), une ou deux mains', () => {

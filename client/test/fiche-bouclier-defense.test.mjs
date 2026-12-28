@@ -383,7 +383,7 @@ test('degatsDArme (R167, qui remplace le volet arme de R99) : une arme élément
   assert.equal(RAISONS.element, undefined, 'plus de raison « remplacé par l’élément » pour les armes (R99, volet arme retiré)');
   // les 42 armes (R401) ne sont pas dans l'état d'import : une arme élémentaire d'essai, sur une arme de base du catalogue, ajoutée aux règles
   const base = regles.armes.find((a) => a.famille_id);
-  const element = { id: 'essai#arme-elementaire:1', nom: 'Arme élémentaire d’essai', arme_id: base.id, type_id: base.type_id, magie_id: regles.magies[0].id, classe: null, deux_mains: false, bonus_degats: 8, types_degats: [], competences: [], effet: null };
+  const element = { id: 'essai#arme-elementaire:1', nom: 'Arme élémentaire d’essai', arme_id: base.id, type_id: base.type_id, magie_id: regles.magies[0].id, classe: null, mains: 'une_ou_deux', bonus_degats: 8, types_degats: [], competences: [], effet: null };
   const reglesAvec = { ...regles, armes_elementaires: [...regles.armes_elementaires, element] };
   const amelioration = regles.ameliorations.find((a) => a.cible === 'arme' && a.bonus_degats > 0);
   assert.ok(element && amelioration);

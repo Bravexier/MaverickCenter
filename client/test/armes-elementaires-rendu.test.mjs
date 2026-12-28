@@ -9,10 +9,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { forgerArmeElementaire } from '../src/lib/arme-forge.mjs';
+import { mainsDUneArmeElementaire } from '../src/lib/arme-champs.mjs';
 import { chargerArmes, contexteDesArmes } from '../src/lib/armes-db.mjs';
 import {
   ancreDArmeElementaire, COLONNES_D_UNE_ARME, htmlDeLigneDArme, htmlDeLigneDArmeElementaire, htmlDesBoutonsElementaires, htmlDesEffetsElementaires, htmlDesTypesDeDegatsElementaires,
-  htmlDuCoutElementaire, MAINS_D_UNE_ARME_ELEMENTAIRE, mainsDUneArmeElementaire, RENDUS_DES_ARMES,
+  htmlDuCoutElementaire, RENDUS_DES_ARMES,
 } from '../src/lib/armes-rendu.mjs';
 import { icone } from '../src/lib/icones.mjs';
 import { classeDeMagie } from '../src/lib/palette-css.mjs';
@@ -113,14 +114,25 @@ test('R401 : forgée, une arme élémentaire = dé de l’arme de base + bonus d
   assert.equal(forge(5).degats, `${ae.de}+${ae.bonus_degats + (l5.bonus_degats ?? 0)}`);
 });
 
-test('R401 : les mains — « deux mains » quand le tableau l’écrit, sinon une ou deux, même écriture et même place qu’une arme du catalogue', () => {
-  assert.equal(MAINS_D_UNE_ARME_ELEMENTAIRE, 'une_ou_deux');
-  assert.equal(mainsDUneArmeElementaire({ deux_mains: false }), 'une_ou_deux');
-  assert.equal(mainsDUneArmeElementaire({ deux_mains: true }), 'deux');
-  for (const { ae } of toutes) {
-    const html = ligneDe(ae);
-    assert.ok(html.includes(`</button></span><span class="arme__mains">${RENDUS_DES_ARMES['arme-mains'](ae.deux_mains ? 'deux' : 'une_ou_deux', ae, contexte)}</span>`), `${ae.id} : ses mains`);
+test('R401, R518 : les mains d’une arme élémentaire — « deux mains » quand le tableau l’écrit ; une arbalète, celles de son arme de base ; sinon une ou deux', () => {
+  const mains = (deux_mains, famille_id, mains_de_base) => mainsDUneArmeElementaire({ deux_mains, famille_id, mains_de_base });
+  for (const deBase of ['une', 'deux', 'une_ou_deux', null]) {
+    assert.equal(mains(false, 'epees', deBase), 'une_ou_deux', 's’adapte au porteur (R167)');
+    assert.equal(mains(false, 'arbalete', deBase), deBase, 'une arbalète ne s’adapte pas ; rien d’inventé quand l’arme de base ne dit rien');
+    for (const famille of ['epees', 'arbalete']) assert.equal(mains(true, famille, deBase), 'deux', 'la mention du tableau');
   }
+});
+
+test('R401 : les mains, même écriture et même place qu’une arme du catalogue', () => {
+  const deBase = new Map(armes.familles.flatMap((f) => f.armes).map((a) => [a.id, a.mains]));
+  const ecrites = new Map(db.prepare('SELECT id, deux_mains FROM arme_elementaire').all().map((a) => [a.id, a.deux_mains === 1]));
+  for (const { f, ae } of toutes) {
+    const attendues = mainsDUneArmeElementaire({ deux_mains: ecrites.get(ae.id), famille_id: f.id, mains_de_base: deBase.get(ae.arme_id) });
+    const html = ligneDe(ae);
+    assert.equal(ae.mains, attendues, ae.id);
+    assert.ok(html.includes(`</button></span><span class="arme__mains">${RENDUS_DES_ARMES['arme-mains'](attendues, ae, contexte)}</span>`), `${ae.id} : ses mains`);
+  }
+  assert.ok(toutes.some(({ f }) => f.id === 'arbalete'), 'une arbalète parmi les armes d’essai');
   const f = armes.familles.find((x) => x.armes.some((a) => a.mains === 'une_ou_deux'));
   const catalogue = htmlDeLigneDArme(f.armes.find((a) => a.mains === 'une_ou_deux'), contexte);
   assert.match(catalogue, /<\/button><\/span><span class="arme__mains"[^>]*><span class="arme-main">[^<]*<\/span><\/span><span class="arme__monstre"/);

@@ -1,4 +1,4 @@
-// Ce que les textes écrivent de l'armure portée, et l'échelle de ses résistances (décisions R506, R510, R515). Chaque écriture se lit sur la phrase entière,
+// Ce que les textes écrivent de l'armure portée, et l'échelle de ses résistances (décisions R506, R510, R515, R518). Chaque écriture se lit sur la phrase entière,
 // normalisée, jamais par le nom d'un don ni d'une armure : une autre écriture ne se lit pas, rien n'est compté par vraisemblance.
 // Sans dépendance : lu au build par lib/fiche-regles.mjs, calculé par lib/fiche-moteur.mjs (test/fiche-echelle-des-armures.test.mjs).
 
@@ -44,27 +44,39 @@ export function materiauRenforceEcrit(texte) {
   return null;
 }
 
-const INITIATIVE_PORTEE = /^([+\u2212-]) ?(\d+) ?ini$/;
-const VITESSE_PORTEE = /^([+\u2212-]) ?(\d+) ?vitesse$/;
+// ce que donne une armure portée, et où l'écriture se lit : un segment d'une liste (« -5 INI, 1 Croix en AGI »), ou la ligne entière d'une phrase
+const PORTES = [
+  ['initiative', 'segment', /^([+\u2212-] ?\d+) ?ini$/],
+  ['vitesse', 'segment', /^([+\u2212-] ?\d+) ?vitesse$/],
+  ['nage', 'ligne', /^(?:permet de respirer sous l'eau pendant \d+ ?h, )?(\+\d+) cases? de deplacement dans l'eau\.?$/],
+  ['chakra', 'ligne', /^donne (\+\d+) chakra max au porteur\.?$/],
+  ['sang', 'ligne', /^le maximum de sang augmente de (\d+)\.?$/],
+  ['ame', 'ligne', /^augmente de (\d+) le maximum d'ames\.?$/],
+];
 const CROIX_PORTEE = /^(\d+) croix en ([a-z]+)$/;
-const signeDe = (s) => (s === '+' ? 1 : -1);
+const nombreEcrit = (n) => Number(n.replace(' ', '').replace('\u2212', '-'));
 
 /**
- * Ce que l'effet d'une armure portée donne en initiative, en vitesse et en croix (décision R515) : « -5 INI, 1 Croix en AGI, +25% Stabilité » →
- * { initiative: -5, vitesse: 0, croix: [{ lettre: 'AGI', croix: 1 }] }. Le texte est découpé aux virgules et aux points ; seul un segment entier
- * « ±N INI », « ±N Vitesse » ou « N Croix en XXX » se lit, tout autre est ignoré. null quand rien ne se lit.
+ * Ce que l'effet d'une armure portée donne tant qu'elle est portée : l'initiative, la vitesse et les croix (décision R515), la nage, le chakra maximum et le
+ * maximum de sang ou d'âmes (R518). « -5 INI, 1 Croix en AGI, +25% Stabilité » → { initiative: -5, croix: [{ lettre: 'AGI', croix: 1 }] }, les autres clés
+ * à 0. Celles de R515 se lisent sur un segment entier (le texte découpé aux virgules et aux points), celles de R518 sur la ligne entière : une condition ou une
+ * durée écrite à côté (« Pendant 3 tours, … », « … Dure 3 tours. »), et rien ne compte. Tout autre texte est ignoré. null quand rien ne se lit.
  */
 export function effetsPortesEcrits(texte) {
-  let initiative = 0;
-  let vitesse = 0;
-  const croix = [];
-  for (const segment of normaliser(texte).split(/[,.;\n]+/).map((s) => s.trim())) {
-    let m;
-    if ((m = INITIATIVE_PORTEE.exec(segment))) initiative += signeDe(m[1]) * Number(m[2]);
-    else if ((m = VITESSE_PORTEE.exec(segment))) vitesse += signeDe(m[1]) * Number(m[2]);
-    else if ((m = CROIX_PORTEE.exec(segment))) croix.push({ lettre: m[2].toUpperCase(), croix: Number(m[1]) });
+  const portes = { ...Object.fromEntries(PORTES.map(([cle]) => [cle, 0])), croix: [] };
+  const lignes = normaliser(texte).split('\n').map((l) => l.trim());
+  const segments = lignes.flatMap((l) => l.split(/[,.;]+/)).map((s) => s.trim());
+  for (const [cle, ou, ecriture] of PORTES) {
+    for (const morceau of ou === 'ligne' ? lignes : segments) {
+      const m = ecriture.exec(morceau);
+      if (m) portes[cle] += nombreEcrit(m[1]);
+    }
   }
-  return initiative || vitesse || croix.length ? { initiative, vitesse, croix } : null;
+  for (const segment of segments) {
+    const croix = CROIX_PORTEE.exec(segment);
+    if (croix) portes.croix.push({ lettre: croix[2].toUpperCase(), croix: Number(croix[1]) });
+  }
+  return portes.croix.length || PORTES.some(([cle]) => portes[cle]) ? portes : null;
 }
 
 /**

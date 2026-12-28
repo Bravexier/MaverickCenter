@@ -4,6 +4,7 @@
 // R45) ; à côté, la fiche de l'arme choisie, les matériaux et les améliorations. Les armes élémentaires (décision R401, migration 0165) sont rangées
 // avec la famille de leur arme de base (familles[].armes_elementaires) ; la colonne de coût élémentaire du tableau d'amélioration est celle de R167.
 // Sans dépendance (sauf lib/corps-armes.mjs, pur) : `chargerArmes` reçoit la base ouverte par lib/donnees.mjs.
+import { mainsDUneArmeElementaire } from './arme-champs.mjs';
 import { MATERIAU_PAR_DEFAUT } from './arme-forge.mjs';
 import { PAGE_DES_ARMES } from './corps-armes.mjs';
 import { liensDesValeursFermees } from './mots-cles-des-valeurs.mjs';
@@ -55,7 +56,8 @@ export function coutsElementairesCumules(ameliorations) {
  *                   categorie : 'contact' ou 'distance' (arme_famille.categorie, décision R127) — le menu latéral de la page Armes la range (mêlée puis distance) ;
  *                   armes_elementaires (décision R401, migration 0165 : 42 armes, 3 par magie, chacune issue d'UNE arme de base) : celles dont l'arme de base est
  *                   listée dans cette famille, dans l'ordre du tableau (arme_elementaire.ordre), chacune { id, nom, arme_id (l'arme de base), arme_nom, magie_id,
- *                   magie (son nom), magie_ordre (le rang de sa magie, celui du menu des magies : le tri du tableau « Armes élémentaires », R485), deux_mains (booléen : la mention « (deux mains) » du tableau), bonus_degats (« +13 dégâts »), effet (la 1re ligne de la case
+ *                   magie (son nom), magie_ordre (le rang de sa magie, celui du menu des magies : le tri du tableau « Armes élémentaires », R485), mains
+ *                   (arme-champs.mjs#mainsDUneArmeElementaire), bonus_degats (« +13 dégâts »), effet (la 1re ligne de la case
  *                   Effet, telle qu'écrite), capacite_nom, capacite_mode, capacite_texte, remarque, de (celui de l'arme de base ; null pour un pugilat « selon la
  *                   Force » : alors de_regle, la règle écrite du type), de_regle, portee_min, portee_max (celles du tableau si elles y sont écrites, sinon celles
  *                   de l'arme de base : arme puis type), portee_ecrite (vrai : la portée vient de l'arme élémentaire), types_degats (ses types physiques,
@@ -79,15 +81,15 @@ export function chargerArmes(db) {
   const competencesDesTypes = lignes(db, `SELECT c.type_id, c.competence_id FROM arme_elementaire_type_competence c JOIN competence k ON k.id = c.competence_id
                                           ORDER BY c.type_id, k.ordre`);
   const degats = lignes(db, 'SELECT arme_elementaire_id, type_degats FROM arme_elementaire_degats ORDER BY arme_elementaire_id, type_degats');
-  const elementaires = lignes(db, `SELECT e.id, e.nom, e.arme_id, a.nom AS arme_nom, a.famille_id, a.type_id, e.magie_id, m.nom AS magie, m.ordre AS magie_ordre, e.deux_mains, e.bonus_degats,
+  const elementaires = lignes(db, `SELECT e.id, e.nom, e.arme_id, a.nom AS arme_nom, a.famille_id, a.type_id, a.mains AS mains_de_base, e.magie_id, m.nom AS magie, m.ordre AS magie_ordre, e.deux_mains, e.bonus_degats,
                                           e.effet_brut AS effet, e.capacite_nom, e.capacite_mode, e.capacite_texte, e.remarque, COALESCE(a.de, t.de) AS de, t.de_regle,
                                           COALESCE(e.portee_min, a.portee_min, t.portee_min) AS portee_min, COALESCE(e.portee_max, a.portee_max, t.portee_max) AS portee_max,
                                           e.portee_min IS NOT NULL AS portee_ecrite, g.ressource_id AS gemme_id, r.nom AS gemme_nom
                                    FROM arme_elementaire e JOIN magie m ON m.id = e.magie_id JOIN arme a ON a.id = e.arme_id JOIN arme_type t ON t.id = a.type_id
                                    LEFT JOIN gemme g ON g.magie_id = e.magie_id LEFT JOIN ressource r ON r.id = g.ressource_id
                                    ORDER BY e.ordre`)
-    .map(({ gemme_id, gemme_nom, deux_mains, portee_ecrite, type_id, ...e }) => ({
-      ...e, deux_mains: deux_mains === 1, portee_ecrite: portee_ecrite === 1,
+    .map(({ gemme_id, gemme_nom, deux_mains, mains_de_base, portee_ecrite, type_id, ...e }) => ({
+      ...e, mains: mainsDUneArmeElementaire({ deux_mains, famille_id: e.famille_id, mains_de_base }), portee_ecrite: portee_ecrite === 1,
       types_degats: degats.filter((d) => d.arme_elementaire_id === e.id).map((d) => d.type_degats),
       competences: competencesDesTypes.filter((c) => c.type_id === type_id).map((c) => c.competence_id),
       gemme: gemme_id ? { id: gemme_id, nom: gemme_nom } : null,

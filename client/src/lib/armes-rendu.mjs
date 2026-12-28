@@ -296,10 +296,6 @@ export function htmlDesTypesDeDegatsElementaires(ae, liens = null) {
   return physique ? `${physique} + ${magie}` : magie;
 }
 
-/** Les mains d'une arme élémentaire (R401) : « deux mains » quand le tableau l'écrit (`deux_mains`), sinon « l'arme s'adapte au porteur » (R167) : une ou deux mains. */
-export const MAINS_D_UNE_ARME_ELEMENTAIRE = 'une_ou_deux';
-export const mainsDUneArmeElementaire = (ae) => (ae?.deux_mains ? 'deux' : MAINS_D_UNE_ARME_ELEMENTAIRE);
-
 /** Ancre HTML d'une arme élémentaire : « arme-elementaire-arc-sang » pour « ressources/pieces-elementaires#arme-elementaire:arc:sang ». */
 export const ancreDArmeElementaire = (id) => {
   const i = String(id).indexOf('#arme-elementaire:');
@@ -355,9 +351,8 @@ export function htmlDeLigneDArmeElementaire(ae, { solidite, liste = false }, ctx
   return `<tr class="arme arme--elementaire ${couleur}${liste ? ' est-depliee' : ''}" id="${ancre}" data-arme="${e(ae.id)}" data-base="${e(ae.arme_id)}" data-elementaire="${e(ae.magie)}"${attribut('cle-magie', liste ? cleDeLaMagie(ae) : null)}${attribut('gemme', ae.gemme?.nom)}>`
     + '<th scope="row" class="arme__nom">'
     + `<span class="arme__libelle"><button type="button" class="arme__choisir" aria-pressed="false" title="${e(`Arme élémentaire : ${ae.magie}`)}">${e(ae.nom)}</button></span>`
-    // « l'arme s'adapte au porteur » (R167) : une ou deux mains, écrites comme une arme du catalogue `mains = 'une_ou_deux'`, à la même place (choix du
-    // leader-technique), sans `data-ed`
-    + `<span class="arme__mains">${RENDUS_DES_ARMES['arme-mains'](mainsDUneArmeElementaire(ae), ae, ctx)}</span>`
+    // ses mains (arme-champs.mjs#mainsDUneArmeElementaire), écrites comme celles d'une arme du catalogue, à la même place, sans `data-ed`
+    + `<span class="arme__mains">${RENDUS_DES_ARMES['arme-mains'](ae.mains, ae, ctx)}</span>`
     + `<span class="arme__note">${remarque}</span>`
     + '</th>'
     + (liste ? armeDeBase + competence : competence + armeDeBase)

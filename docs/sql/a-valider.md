@@ -691,10 +691,10 @@ Le don écrit : « (Posture Symbiose) Permet d'utiliser son arme dans cette post
 | --- | --- | --- |
 | DA18 | **Avec « Matérialiste », le +10 « aux dégâts de X » s'ajoute-t-il aussi à l'arme ?** (a) non ; (b) oui, celui de la magie de la Symbiose ; (c) oui, celui de la magie de la Symbiose et celui de la magie de l'arme. | **Décidé** (R513, 2026-12-27) : (b), « Oui, celui de la Symbiose ». |
 
-## 21. Armures élémentaires : effets permanents que la fiche ne compte pas (2026-12-27)
+## 21. Armures élémentaires : effets permanents (2026-12-27)
 
-R515 compte tout ce qu'écrit l'effet d'une armure ordinaire. Deux armures élémentaires écrivent aussi un effet qui joue tout le temps, sans condition, hors de la question posée.
+R515 compte tout ce qu'écrit l'effet d'une armure ordinaire. Quatre armures élémentaires écrivent aussi un effet qui joue tout le temps, sans condition, et que la fiche peut compter.
 
 | # | Question | Ce que fait la fiche en attendant |
 | --- | --- | --- |
-| DA19 | **Garde chakratique (« Donne +25 Chakra max au porteur. ») et Carapace des mers (« +2 cases de déplacement dans l'eau ») : la fiche les compte-t-elle dès que l'armure est portée et complète ?** (a) oui : +25 au chakra maximum, +2 à la nage ; (b) non, le joueur les ajoute. | (b) : l'effet est affiché avec l'armure, sans être compté. |
+| DA19 | **Garde chakratique (« Donne +25 Chakra max au porteur. »), Carapace des mers (« +2 cases de déplacement dans l'eau »), Tissu du saigneur (« Le maximum de sang augmente de 5. ») et Rempart de l'âme (« Augmente de 2 le maximum d'âmes ») : la fiche les compte-t-elle dès que l'armure est portée ?** (a) oui ; (b) non, le joueur les ajoute. | **Décidé** (R518, 2026-12-28) : (a), « Oui, les deux », deux fois. |

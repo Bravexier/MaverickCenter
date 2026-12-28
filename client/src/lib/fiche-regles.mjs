@@ -13,7 +13,7 @@ import { COULEURS_ALIGNEMENTS } from './caracteristiques-postures.mjs';
 import { effetDePosture, malusDePostureDiminue } from './posture-texte.mjs';
 import { armureNaturelleEcrite, effetsDuModeHyper } from './mode-hyper-texte.mjs';
 import { CLASS_GROUPS, classCategory } from './class-groups.mjs';
-import { COMPETENCES_D_ARME, competencesDArme, durabiliteDeLArme, MAINS, porteeDeLArme } from './arme-champs.mjs';
+import { COMPETENCES_D_ARME, competencesDArme, durabiliteDeLArme, MAINS, mainsDUneArmeElementaire, porteeDeLArme } from './arme-champs.mjs';
 import { degatsDeLEffet } from './armure-champs.mjs';
 import { apTraverseeEcrite, cransDArmureEcrits, materiauRenforceEcrit, effetsPortesEcrits } from './armure-texte.mjs';
 import { DURABILITE_MIN, MATERIAU_PAR_DEFAUT } from './arme-forge.mjs';
@@ -779,6 +779,18 @@ function reglesDeLaBase(db) {
 
   // Équipement : les catalogues de la base, avec ce qu'il faut pour choisir (nom, famille, cible d'une amélioration, AP/AM indiqués).
   const nomDeRessource = (id) => db.prepare('SELECT nom FROM ressource WHERE id = ?').get(id)?.nom ?? id;
+  // `porte` d'une armure, de base ou élémentaire : ce que son effet écrit et que la fiche compte tant qu'elle est portée (décisions R515, R518 :
+  // lib/armure-texte.mjs#effetsPortesEcrits), la caractéristique d'une croix par son identifiant (« AGI » : le début de son nom, sans accent) ; absent sans
+  // rien à compter. Cassée ou incomplète, l'armure ne le donne plus : lib/fiche-moteur.mjs#effetsDeLArmurePortee
+  const caracsDesCroix = lignes(db, 'SELECT id, nom FROM caracteristique').map((k) => ({ id: k.id, nom: k.nom.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase() }));
+  const porteDe = (effet) => {
+    const { croix: ecrites = [], ...portes } = effetsPortesEcrits(effet) ?? {};
+    const croix = ecrites.flatMap((x) => {
+      const k = caracsDesCroix.find((c) => c.nom.startsWith(x.lettre));
+      return k ? [{ caracteristique_id: k.id, croix: x.croix }] : [];
+    });
+    return croix.length || Object.values(portes).some(Boolean) ? { porte: { ...portes, croix } } : {};
+  };
   const equipement = {
     // dé de la famille, et ses paliers selon la Force quand sa note les écrit (Pugilat : « D6 1-2 Force, D8 3-4 Force, D10 5 Force ») ; `maitrisable` :
     // la famille a sa ligne dans les maîtrises (pas ARME DE MONSTRES, décision R45), toutes nomment les armes de l'équipement ; `categorie` (R127) et
@@ -830,23 +842,24 @@ function reglesDeLaBase(db) {
     // Armes élémentaires (décision R401, migration 0165, qui remplace R167 côté armes : 42 armes, 3 par magie, chacune issue d'UNE arme de base du catalogue,
     // `arme_id`, qu'il faut posséder ; la fiche propose « les armes élémentaires de ses magies (innée et acquise, sans le Potentiel Illimité) ») : dans
     // l'ordre du tableau (arme_elementaire.ordre), sa magie et la classe de la palette de celle-ci (`classe`, comme regles.magies[].classe, jamais un hex),
-    // son bonus de dégâts (« +13 dégâts » : dégâts = dé de l'arme de base + bonus_degats + l'effet de la ligne d'amélioration), `deux_mains` (mention du
-    // tableau), sa portée ÉCRITE (`portee`, « N » ou « N - M », comme regles.armes[].portee ; absente : celle de l'arme de base), ses types de dégâts
-    // physiques écrits par le tableau (`types_degats`, arme_elementaire_degats, ordre alphabétique ; vide : seul le type de sa magie s'applique), ses
-    // compétences au choix du porteur (`competences` : arme_elementaire_type_competence selon le type de l'arme de base, « la métamorphose s'adapte au porteur »,
-    // dans l'ordre de la table competence), son effet tel qu'écrit (`effet`, 1re ligne de la case) et sa capacité (nom, mode, texte). Sa solidité :
-    // constantes['piece_elementaire.solidite_base'] (4 crans) + bonus_cran de la ligne d'amélioration fondue des armes (les crans des armures ne s'en mêlent pas).
+    // son bonus de dégâts (« +13 dégâts » : dégâts = dé de l'arme de base + bonus_degats + l'effet de la ligne d'amélioration), ses mains (`mains` :
+    // arme-champs.mjs#mainsDUneArmeElementaire), sa portée ÉCRITE (`portee`, « N » ou « N - M », comme regles.armes[].portee ; absente : celle de l'arme de
+    // base), ses types de dégâts physiques écrits par le tableau (`types_degats`, arme_elementaire_degats, ordre alphabétique ; vide : seul le type de sa
+    // magie s'applique), ses compétences au choix du porteur (`competences` : arme_elementaire_type_competence selon le type de l'arme de base, « la
+    // métamorphose s'adapte au porteur », dans l'ordre de la table competence), son effet tel qu'écrit (`effet`, 1re ligne de la case) et sa capacité (nom,
+    // mode, texte). Sa solidité : constantes['piece_elementaire.solidite_base'] (4 crans) + bonus_cran de la ligne d'amélioration fondue des armes (les
+    // crans des armures ne s'en mêlent pas).
     armes_elementaires: (() => {
       const portee = (min, max) => porteeDeLArme({ portee_min: min, portee_max: max }).replace(/^(\d+)-(\d+)$/, '$1 - $2');
       const degats = parCle(lignes(db, 'SELECT arme_elementaire_id, type_degats FROM arme_elementaire_degats ORDER BY arme_elementaire_id, type_degats'),
         'arme_elementaire_id', (r) => r.type_degats);
       const competences = parCle(lignes(db, `SELECT c.type_id, c.competence_id FROM arme_elementaire_type_competence c JOIN competence k ON k.id = c.competence_id
                                               ORDER BY c.type_id, k.ordre`), 'type_id', (r) => r.competence_id);
-      return lignes(db, `SELECT e.id, e.nom, e.arme_id, a.type_id, e.magie_id, m.nom AS magie, e.deux_mains, e.bonus_degats, e.portee_min, e.portee_max, e.effet_brut,
-                                e.capacite_nom, e.capacite_mode, e.capacite_texte
+      return lignes(db, `SELECT e.id, e.nom, e.arme_id, a.type_id, a.famille_id, a.mains AS mains_de_base, e.magie_id, m.nom AS magie, e.deux_mains,
+                                e.bonus_degats, e.portee_min, e.portee_max, e.effet_brut, e.capacite_nom, e.capacite_mode, e.capacite_texte
                          FROM arme_elementaire e JOIN magie m ON m.id = e.magie_id JOIN arme a ON a.id = e.arme_id ORDER BY e.ordre`)
-        .map(({ magie, portee_min, portee_max, effet_brut, deux_mains, ...e }) => ({
-          id: e.id, nom: e.nom, arme_id: e.arme_id, type_id: e.type_id, magie_id: e.magie_id, classe: classeDeMagie(magie), deux_mains: deux_mains === 1,
+        .map(({ magie, portee_min, portee_max, effet_brut, ...e }) => ({
+          id: e.id, nom: e.nom, arme_id: e.arme_id, type_id: e.type_id, magie_id: e.magie_id, classe: classeDeMagie(magie), mains: mainsDUneArmeElementaire(e),
           bonus_degats: e.bonus_degats, ...(portee_min === null ? {} : { portee: portee(portee_min, portee_max) }), types_degats: degats.get(e.id) ?? [],
           competences: competences.get(e.type_id) ?? [], effet: effet_brut,
           capacite_nom: e.capacite_nom, capacite_mode: e.capacite_mode, capacite_texte: e.capacite_texte,
@@ -865,22 +878,10 @@ function reglesDeLaBase(db) {
       const degats = parCle(lignes(db, 'SELECT armure_id, sens, type_degats, multiplicateur FROM armure_degats ORDER BY armure_id, sens, type_degats'), 'armure_id', enRegle);
       // les bonus d'acquis qu'écrit son effet (« +25% Stabilité », « +5% Magie ou Concentration » : « Les bonus de race/classe/don/équipement vont dans la
       // case Acquis », guide « Fiche de personnage : Compétences » ; décision R104)
-      // `porte` : l'initiative, la vitesse et les croix qu'écrit son effet (« +3 INI », « -5 INI, 1 Croix en AGI » : décision R515), la caractéristique de la
-      // croix par son identifiant ; absent sans rien à compter. Comme l'acquis, ils cessent quand l'armure est cassée (décisions R157, R158 :
-      // lib/fiche-moteur.mjs#effetsDeLArmurePortee). Le malus de la catégorie Lourd, lui, reste : « Non, elle pèse toujours », R158
+      // `porte` (porteDe) : comme l'acquis, il cesse quand l'armure est cassée (décisions R157, R158) ; le malus de la catégorie Lourd, lui, reste : « Non,
+      // elle pèse toujours », R158
       // `effet` : son texte tel qu'écrit, montré (l'infobulle de son option dans la liste Armure : lib/fiche-moteur.mjs#infobulleDArmure ; demande du
       // propriétaire) ; le calcul n'en tire que ce que les lecteurs ci-dessous en lisent ; absent quand l'armure n'en a pas
-      // « AGI » : le début du nom de la caractéristique, sans accent
-      const caracs = lignes(db, 'SELECT id, nom FROM caracteristique').map((k) => ({ id: k.id, nom: k.nom.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase() }));
-      const porteDe = (effet) => {
-        const lu = effetsPortesEcrits(effet);
-        if (!lu) return null;
-        const croix = lu.croix.flatMap((x) => {
-          const k = caracs.find((c) => c.nom.startsWith(x.lettre));
-          return k ? [{ caracteristique_id: k.id, croix: x.croix }] : [];
-        });
-        return lu.initiative || lu.vitesse || croix.length ? { initiative: lu.initiative, vitesse: lu.vitesse, croix } : null;
-      };
       return lignes(db, 'SELECT id, nom, type, ap, am, solidite, solidite_uni, effet, materiau_ligne_id, materiau_colonne_id FROM armure ORDER BY ordre')
         .map(({ effet, materiau_ligne_id: ligne, materiau_colonne_id: colonne, ...a }) => {
           const acquis = horsDuTableau(lireAcquis(effet));
@@ -888,10 +889,9 @@ function reglesDeLaBase(db) {
           // contre lesquels son AP ne compte pas (décision R506)
           const materiaux = [ligne, colonne].filter(Boolean).map(nomDeRessource);
           const traversee = apTraverseeEcrite(effet);
-          const porte = porteDe(effet);
           return {
             ...a, degats: degats.get(a.id) ?? degatsDeLEffet(effet).map(enRegle), ...(materiaux.length ? { materiaux } : {}),
-            ...(traversee.length ? { traversee } : {}), ...(acquis.length ? { acquis } : {}), ...(porte ? { porte } : {}),
+            ...(traversee.length ? { traversee } : {}), ...(acquis.length ? { acquis } : {}), ...porteDe(effet),
             ...(effet?.trim() ? { effet } : {}),
           };
         });
@@ -906,6 +906,7 @@ function reglesDeLaBase(db) {
     // `resistances` (décisions R165, R166 : « Le compter dans ce lot ») : les crans et immunités qu'écrivent ses effets, lus comme ceux des dons
     // (lib/resistance-texte.mjs : « … et immunité à la brûlure ») ; l'Arcane et la
     // Corruption tels qu'écrits (la colonne Arcane donne la Corruption, et l'inverse) ; absent quand ses effets n'en écrivent pas
+    // `porte` (porteDe) : ce qu'écrivent ses effets permanents, compté dès qu'elle est portée (décision R518)
     // `actions` (décision R173 : « les effets "(Action)" et "(Réaction)" de l'armure élémentaire portée » ; réponse du propriétaire à Q79, « Deviennent des
     // actions » : aussi les effets « (actif) » et ceux qui écrivent une limite d'usage, « (1 fois par combat) ») : pour chaque effet qui écrit un type
     // (lib/limite-texte.mjs#typeDActionEcrit) ou une limite (limiteEcrite), lus dans le texte, { rang (armure_elementaire_effet.rang), index (dans
@@ -922,7 +923,7 @@ function reglesDeLaBase(db) {
           const actions = (lignesDEffets.get(a.id) ?? []).flatMap((e, index) => (typeDActionEcrit(e.texte) || limiteEcrite(e.texte)
             ? [{ rang: e.rang, index, type: typeDActionEcrit(e.texte), limite: limiteEcrite(e.texte) }] : []));
           return {
-            ...a, effets, ...(sorts.length ? { sorts } : {}),
+            ...a, effets, ...(sorts.length ? { sorts } : {}), ...porteDe(effets.join('\n')),
             ...resistancesEcrites({ effets: lues.flatMap((l) => l.effets), choix: lues.some((l) => l.choix) }),
             ...(actions.length ? { actions } : {}),
           };
