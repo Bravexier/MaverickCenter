@@ -131,6 +131,39 @@ test('R354 : un sort de la Corruption lancé « avec corruption » paie la corru
   assert.equal(T.gesteDuSort(regles, f, { action: 'lancer', cout: 3, corruption: null, avecCorruption: true }).ecriture.chakra_actuel, avant - 3);
 });
 
+test('R519 : le chakra consommé par un sort passe en corruption avec la Corruption innée ou acquise ; pour le Potentiel Illimité, seulement ses sorts de la Corruption', () => {
+  const [CORRUPTION, FEU, PI] = ['magies/magie-de-la-corruption', 'magies/magie-du-feu', 'magies/potentiel-illimite'];
+  const cas = [
+    // [magie innée, magie acquise, magie du sort, le chakra passe en corruption]
+    [CORRUPTION, null, CORRUPTION, true], [CORRUPTION, FEU, FEU, true], [FEU, CORRUPTION, CORRUPTION, true], [FEU, CORRUPTION, FEU, true],
+    [PI, null, CORRUPTION, true], [PI, null, FEU, false], [FEU, null, FEU, false],
+  ];
+  for (const [magie_innee_id, magie_acquise_id, magie, attendu] of cas) {
+    const nom = `${magie_innee_id} + ${magie_acquise_id}, sort ${magie}`;
+    const f = personnage([], { classe: 'classes/guerrier', magie_innee_id, magie_acquise_id, chakra_actuel: 8, corruption: 1 });
+    const avant = T.chakraActuelDe(regles, f);
+    assert.ok(avant >= 5, nom);
+    const lancer = T.gesteDuSort(regles, f, { action: 'lancer', cout: 5, magie });
+    assert.equal(lancer.ecriture.chakra_actuel, avant - 5, `${nom} : le chakra n’est retiré qu’une fois`);
+    assert.equal(lancer.transfert, attendu ? 5 : 0, nom);
+    assert.equal(lancer.ecriture.corruption, attendu ? 6 : undefined, nom);
+    const echec = T.gesteDuSort(regles, f, { action: 'echec', cout: 5, magie });
+    assert.equal(echec.ecriture.chakra_actuel, avant - 2, nom);
+    assert.equal(echec.ecriture.corruption, attendu ? 3 : undefined, `${nom} : Échec, le chakra consommé seulement`);
+    assert.equal(T.gesteDuSort(regles, f, { action: 'lancer', cout: 0, magie }).ecriture.corruption, undefined, `${nom} : aucun chakra consommé`);
+  }
+  // tout le chakra d'une jauge pleine tient dans la corruption (même maximum, R142)
+  const plein = personnage([], { classe: 'classes/guerrier', magie_innee_id: CORRUPTION });
+  const max = T.chakraActuelDe(regles, plein);
+  const tout = T.gesteDuSort(regles, plein, { action: 'lancer', cout: max, magie: CORRUPTION });
+  assert.deepEqual([tout.permis, tout.ecriture.chakra_actuel, tout.ecriture.corruption], [true, 0, max]);
+  // payé « avec corruption » (R354) : aucun chakra consommé, rien ne se transfère
+  assert.equal(T.gesteDuSort(regles, plein, { action: 'lancer', cout: 1, magie: CORRUPTION, corruption: { valeur: 2 }, avecCorruption: true }).transfert, 0);
+  // la ligne aria-live le dit
+  assert.match(T.phraseDeDepense({ nom: 'Sort', action: 'lancer', retrait: 5, avant: 8, apres: 3, transfert: 5 }), /\+5 corruption/);
+  assert.doesNotMatch(T.phraseDeDepense({ nom: 'Sort', action: 'lancer', retrait: 5, avant: 8, apres: 3 }), /corruption/);
+});
+
 test('le retrait de « Lancer » est le coût que le moteur calcule pour la configuration courante (sortDuMoment), « Échec » en est la moitié', () => {
   const f = personnage([ATTAQUE_1, ATTAQUE_2]);
   const plein = T.chakraActuelDe(regles, f); // sans chakra noté : le maximum du bandeau
@@ -222,6 +255,7 @@ test('le script de la fiche : Lancer et Échec écrivent par gesteDuSort (jamais
   const script = readFileSync(fileURLToPath(new URL('../src/scripts/fiche.mjs', import.meta.url)), 'utf8');
   const tuile = script.slice(script.indexOf('function tuileDeSort('), script.indexOf('function construireTuilesDeSorts('));
   assert.match(tuile, /gesteDuSort\(regles, fiche, \{/);
+  assert.match(tuile, /magie: sort\.magie_id/, 'la magie du sort est donnée au geste (R519)');
   assert.match(tuile, /Object\.assign\(fiche, d\.ecriture\)/);
   assert.doesNotMatch(tuile, /fiche\.(?:chakra_actuel|sante_actuelle|corruption|barre4_actuelle)\s*=/, 'les jauges s’écrivent par le chemin du bandeau');
   assert.match(tuile, /echec\.disabled = /, 'Échec grisé sous la moitié du coût (R352)');

@@ -71,14 +71,28 @@ export function champDeLaJauge(regles, fiche, jauge) {
   return champs.includes('barre4_actuelle') && ressource === jauge ? 'barre4_actuelle' : null;
 }
 
+const CORRUPTION = 'magies/magie-de-la-corruption';
+const POTENTIEL_ILLIMITE = 'magies/potentiel-illimite';
+
 /**
- * Le geste d'une tuile, tout compris (décisions R352, R354) : { permis, chakra (retiré), corruption (ajoutée), annexes: [{ jauge, quantite, champ }], ecriture }.
+ * Le chakra consommé par un sort de la magie `magie` passe-t-il en corruption (décision R519 ; magie de la Corruption, « Explication » : « si un sort coûte 4,
+ * vous obtenez 4 corruption ») ? Tout sort avec la Corruption innée ou acquise ; pour le Potentiel Illimité, seulement un sort de la Corruption.
+ */
+export function chakraPasseEnCorruption(fiche, magie) {
+  if (fiche.magie_innee_id === POTENTIEL_ILLIMITE) return magie === CORRUPTION;
+  return [fiche.magie_innee_id, fiche.magie_acquise_id].includes(CORRUPTION);
+}
+
+/**
+ * Le geste d'une tuile, tout compris (décisions R352, R354, R519) : { permis, chakra (retiré), transfert (chakra retiré passé en
+ * corruption), corruption (ajoutée), annexes: [{ jauge, quantite, champ }], ecriture }.
  * « lancer » retire le coût en chakra, puis chaque coût annexe de sa jauge (âmes, Sang : la 4ᵉ barre ; santé ; chacun par ajusterValeurDuMoment) ; « echec » la
  * moitié du coût en chakra (arrondie à l'inférieur : R175), sans coût annexe. Un sort de la Corruption lancé « avec corruption » (R354, case à cocher ; R102
  * « 2 × le coût » en corruption, « ou » le chakra) paie en corruption (`corruption` : sa valeur) au lieu du chakra, et sa moitié à l'échec.
+ * `magie` : celle du sort ; le chakra retiré, à l'échec aussi, monte d'autant la corruption (chakraPasseEnCorruption, R519).
  * `libre` : le réglage libre de la tuile, pour un coût en chakra ou un « X » annexe sans paramètre.
  */
-export function gesteDuSort(regles, fiche, { action, cout, libre = 0, secondaire = null, corruption = null, avecCorruption = false }) {
+export function gesteDuSort(regles, fiche, { action, cout, magie = null, libre = 0, secondaire = null, corruption = null, avecCorruption = false }) {
   const annexes = coutsAnnexes(secondaire);
   const reglage = reglageLibre(cout, annexes);
   const coutChakra = reglage === 'chakra' ? Math.max(0, Math.trunc(libre) || 0) : cout;
@@ -94,6 +108,9 @@ export function gesteDuSort(regles, fiche, { action, cout, libre = 0, secondaire
   let ecriture = {};
   const poser = (champ, ecart) => { ecriture = { ...ecriture, ...ajusterValeurDuMoment(regles, { ...fiche, ...ecriture }, champ, ecart) }; };
   if (chakra > 0) poser('chakra_actuel', -chakra);
+  // toujours la place : chakra actuel + corruption ne dépassent jamais le maximum, qu'ils partagent (R142)
+  const transfert = chakraPasseEnCorruption(fiche, magie) ? chakra : 0;
+  if (transfert > 0) poser('corruption', transfert);
   if (sommeCorruption > 0) poser('corruption', sommeCorruption);
   const retirees = action === 'echec' ? [] : annexes.map((a) => {
     const champ = champDeLaJauge(regles, fiche, a.jauge);
@@ -102,7 +119,7 @@ export function gesteDuSort(regles, fiche, { action, cout, libre = 0, secondaire
     if (champ && quantite > 0) poser(champ, -quantite);
     return { jauge: a.jauge, quantite, champ };
   });
-  return { permis, chakra, corruption: sommeCorruption, annexes: retirees, ecriture };
+  return { permis, chakra, transfert, corruption: sommeCorruption, annexes: retirees, ecriture };
 }
 
 /** Le chakra actuel affiché par le bandeau (valeursDuMoment : borné de 0 au maximum, moins la corruption). */
@@ -122,13 +139,13 @@ export function sortsChargeables(regles, fiche) {
 
 /**
  * La phrase de la ligne aria-live après un geste (« Lancer » ou « Échec ») : ce qui a été dépensé (chakra, corruption, coûts annexes retirés de leur jauge), le
- * chakra restant et ce qui n'a pas pu être retiré (`secondaire` : un coût annexe sans jauge sur la fiche).
+ * chakra restant, la corruption que ce chakra ajoute (`transfert`, R519) et ce qui n'a pas pu être retiré (`secondaire` : un coût annexe sans jauge sur la fiche).
  */
-export function phraseDeDepense({ nom, action, retrait, avant, apres, secondaire = null, corruption = 0, annexes = [] }) {
+export function phraseDeDepense({ nom, action, retrait, avant, apres, secondaire = null, corruption = 0, transfert = 0, annexes = [] }) {
   const geste = action === 'echec' ? `${nom} : échec` : `${nom} lancé`;
   const reste = secondaire ? ` Coût secondaire non retiré : ${secondaire}.` : '';
   const en_plus = [...(corruption ? [`${corruption} corruption`] : []), ...annexes].join(', ');
   const plus = en_plus ? ` ${en_plus} retiré${en_plus.includes(',') ? 's' : ''}.` : '';
   if (!retrait) return `${geste} : aucun chakra retiré (${apres} restants).${plus}${reste}`;
-  return `${geste} : ${retrait} chakra retiré${retrait > 1 ? 's' : ''} (${avant} → ${apres}).${plus}${reste}`;
+  return `${geste} : ${retrait} chakra retiré${retrait > 1 ? 's' : ''} (${avant} → ${apres}).${transfert ? ` +${transfert} corruption.` : ''}${plus}${reste}`;
 }
