@@ -110,23 +110,23 @@ test('le geste écrit le chakra, puis chaque coût annexe de sa jauge, par le ch
   assert.equal(T.gesteDuSort(regles, g, { action: 'lancer', cout: 0, secondaire: `X ${ressource === 'ames' ? 'âmes' : 'Sang'}`, libre: 3 }).ecriture.barre4_actuelle, barre.valeur - 3);
 });
 
-test('R354 : un sort de la Corruption lancé « avec corruption » paie la corruption (2 × le coût, R102) au lieu du chakra ; sans la case, le chakra', () => {
-  const f = personnage([ATTAQUE_1], { chakra_actuel: 8, corruption: 1 });
-  const max = M.valeursDuMoment(regles, f).find((j) => j.champ === 'corruption').max; // celui du chakra (R142)
-  const somme = Math.min(6, max - 1); // 6 (2 × 3) tant que le maximum du niveau 10 le permet
-  const corruption = { valeur: somme };
+test('R354, R520 : un sort de la Corruption lancé « avec corruption » dépense la corruption de la jauge (2 × le coût, R102) au lieu du chakra ; sans la case, le chakra', () => {
+  const f = personnage([ATTAQUE_1], { chakra_actuel: 5, corruption: 7 });
+  const jauge = (champ) => M.valeursDuMoment(regles, f).find((j) => j.champ === champ).valeur;
   const avant = T.chakraActuelDe(regles, f);
+  assert.deepEqual([avant >= 3, jauge('corruption')], [true, 7]);
+  const corruption = { valeur: 6 };
   const sans = T.gesteDuSort(regles, f, { action: 'lancer', cout: 3, corruption, avecCorruption: false });
-  assert.equal(sans.ecriture.chakra_actuel, avant - 3);
-  assert.equal(sans.corruption, 0);
-  assert.equal(sans.ecriture.corruption, undefined);
+  assert.deepEqual([sans.ecriture.chakra_actuel, sans.corruption, sans.ecriture.corruption], [avant - 3, 0, undefined]);
   const avec = T.gesteDuSort(regles, f, { action: 'lancer', cout: 3, corruption, avecCorruption: true });
-  assert.equal(avec.ecriture.corruption, 1 + somme, 'la corruption monte de la somme');
-  assert.equal(avec.chakra, 0, 'pas de chakra retiré');
-  assert.ok(avec.ecriture.chakra_actuel <= avant, 'la corruption prend la place du chakra (ecrireValeurDuMoment)');
-  assert.equal(T.gesteDuSort(regles, f, { action: 'echec', cout: 3, corruption, avecCorruption: true }).ecriture.corruption, 1 + Math.floor(somme / 2), 'Échec : la moitié, arrondie à l’inférieur');
-  // la corruption est bornée par le maximum (celui du chakra, R142)
-  assert.equal(T.gesteDuSort(regles, f, { action: 'lancer', cout: 3, corruption: { valeur: max + 1 }, avecCorruption: true }).permis, false, 'grisé : plus de place');
+  assert.deepEqual([avec.permis, avec.chakra, avec.corruption, avec.ecriture.corruption], [true, 0, 6, 1], 'la corruption baisse de la somme, pas de chakra retiré');
+  assert.equal(avec.ecriture.chakra_actuel, avant, 'dépenser la corruption ne rend pas de chakra');
+  assert.equal(T.gesteDuSort(regles, f, { action: 'echec', cout: 3, corruption, avecCorruption: true }).ecriture.corruption, 4, 'Échec : la moitié');
+  // grisé quand la jauge ne couvre pas ce que le geste dépense, même avec du chakra
+  const geste = (action, valeur) => T.gesteDuSort(regles, f, { action, cout: 1, corruption: { valeur }, avecCorruption: true }).permis;
+  assert.deepEqual([geste('lancer', 7), geste('lancer', 8), geste('echec', 15), geste('echec', 16)], [true, false, true, false]);
+  // et permis sans aucun chakra, si la corruption suffit
+  assert.equal(T.gesteDuSort(regles, { ...f, chakra_actuel: 0 }, { action: 'lancer', cout: 3, corruption, avecCorruption: true }).permis, true);
   // sans coût en corruption donné par le moteur, la case est sans effet
   assert.equal(T.gesteDuSort(regles, f, { action: 'lancer', cout: 3, corruption: null, avecCorruption: true }).ecriture.chakra_actuel, avant - 3);
 });

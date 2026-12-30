@@ -84,11 +84,12 @@ export function chakraPasseEnCorruption(fiche, magie) {
 }
 
 /**
- * Le geste d'une tuile, tout compris (décisions R352, R354, R519) : { permis, chakra (retiré), transfert (chakra retiré passé en
- * corruption), corruption (ajoutée), annexes: [{ jauge, quantite, champ }], ecriture }.
+ * Le geste d'une tuile, tout compris (décisions R352, R354, R519, R520) : { permis, chakra (retiré), transfert (chakra retiré passé en
+ * corruption), corruption (dépensée), annexes: [{ jauge, quantite, champ }], ecriture }.
  * « lancer » retire le coût en chakra, puis chaque coût annexe de sa jauge (âmes, Sang : la 4ᵉ barre ; santé ; chacun par ajusterValeurDuMoment) ; « echec » la
  * moitié du coût en chakra (arrondie à l'inférieur : R175), sans coût annexe. Un sort de la Corruption lancé « avec corruption » (R354, case à cocher ; R102
- * « 2 × le coût » en corruption, « ou » le chakra) paie en corruption (`corruption` : sa valeur) au lieu du chakra, et sa moitié à l'échec.
+ * « 2 × le coût » en corruption, « ou » le chakra) paie en corruption (`corruption` : sa valeur) au lieu du chakra, et sa moitié à l'échec : la somme se retire
+ * de la jauge de corruption, qui doit la couvrir (R520).
  * `magie` : celle du sort ; le chakra retiré, à l'échec aussi, monte d'autant la corruption (chakraPasseEnCorruption, R519).
  * `libre` : le réglage libre de la tuile, pour un coût en chakra ou un « X » annexe sans paramètre.
  */
@@ -102,16 +103,15 @@ export function gesteDuSort(regles, fiche, { action, cout, magie = null, libre =
   const sommeCorruption = parCorruption ? entier(corruption.valeur) : 0;
   const actuel = valeursDuMoment(regles, fiche);
   const chakraActuel = actuel.find((j) => j.champ === 'chakra_actuel')?.valeur ?? 0;
-  const jaugeCorruption = actuel.find((j) => j.champ === 'corruption');
-  const place = jaugeCorruption ? jaugeCorruption.max - jaugeCorruption.valeur : 0;
-  const permis = parCorruption ? sommeCorruption <= place : chakra <= chakraActuel;
+  const corruptionActuelle = actuel.find((j) => j.champ === 'corruption')?.valeur ?? 0;
+  const permis = parCorruption ? sommeCorruption <= corruptionActuelle : chakra <= chakraActuel;
   let ecriture = {};
   const poser = (champ, ecart) => { ecriture = { ...ecriture, ...ajusterValeurDuMoment(regles, { ...fiche, ...ecriture }, champ, ecart) }; };
   if (chakra > 0) poser('chakra_actuel', -chakra);
   // toujours la place : chakra actuel + corruption ne dépassent jamais le maximum, qu'ils partagent (R142)
   const transfert = chakraPasseEnCorruption(fiche, magie) ? chakra : 0;
   if (transfert > 0) poser('corruption', transfert);
-  if (sommeCorruption > 0) poser('corruption', sommeCorruption);
+  if (sommeCorruption > 0) poser('corruption', -sommeCorruption);
   const retirees = action === 'echec' ? [] : annexes.map((a) => {
     const champ = champDeLaJauge(regles, fiche, a.jauge);
     const sante = actuel.find((j) => j.champ === 'sante_actuelle');
