@@ -1472,13 +1472,13 @@ function tuileDeSort(sort, chargeable) {
     if (sortsVerrouilles(fiche, peutEcrire) || !(fiche.sorts ?? []).some((l) => l?.sort_id === sort.id)) return;
     const avant = chakraActuelDe(regles, fiche);
     const d = gesteDuSort(regles, fiche, {
-      action, cout: courant.cout, libre: libre(), secondaire: courant.secondaire, corruption: courant.corruption, avecCorruption: caseCorruption.checked && !avecCorruption.hidden,
+      action, cout: courant.cout, magie: sort.magie_id, libre: libre(), secondaire: courant.secondaire, corruption: courant.corruption, avecCorruption: caseCorruption.checked && !avecCorruption.hidden,
     });
     if (!d.permis) return;
     Object.assign(fiche, d.ecriture);
     const sansJauge = d.annexes.filter((a) => !a.champ).map((a) => `${a.quantite || 'X'} ${a.jauge}`).join(', ');
     const phrase = phraseDeDepense({
-      nom: sort.nom, action, retrait: d.chakra, avant, apres: chakraActuelDe(regles, fiche), corruption: d.corruption,
+      nom: sort.nom, action, retrait: d.chakra, avant, apres: chakraActuelDe(regles, fiche), corruption: d.corruption, transfert: d.transfert,
       annexes: d.annexes.filter((a) => a.champ && a.quantite > 0).map((a) => `${a.quantite} ${a.jauge === 'sante' ? 'santé' : a.jauge === 'ames' ? 'âmes' : 'Sang'}`),
       secondaire: sansJauge || (action === 'echec' ? courant.secondaire : null),
     });
@@ -1553,7 +1553,7 @@ function tuileDeSort(sort, chargeable) {
     const texteDePastille = parCorruption ? `${m.cout.corruption.valeur} corruption` : reglage === 'chakra' ? String(libre()) : m.cout.texte;
     if (pastille.textContent !== texteDePastille) pastille.textContent = texteDePastille;
     const essai = (action) => gesteDuSort(regles, fiche, {
-      action, cout: courant.cout, libre: libre(), secondaire: courant.secondaire, corruption: courant.corruption, avecCorruption: parCorruption,
+      action, cout: courant.cout, magie: sort.magie_id, libre: libre(), secondaire: courant.secondaire, corruption: courant.corruption, avecCorruption: parCorruption,
     }).permis;
     const manque = !essai('lancer');
     const verrou = sortsVerrouilles(fiche, peutEcrire); // R361 : prétiré en lecture seule, sorts verrouillés

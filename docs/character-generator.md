@@ -576,8 +576,9 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   quand c'est la sienne, santé ; `aria-disabled` quand le chakra actuel ne le couvre pas), **Échec** (la **moitié du coût arrondie à l'inférieur**, R175, **grisé** (`disabled`)
   quand le chakra actuel est inférieur à cette moitié, R352 ; sans coût annexe) et **Charger** (seulement les sorts que le don de préparation autorise : `sortsAPreparer`,
   R115 ; **le NPM 3 avec le don de niveau 20**, lu dans son effet « Permet de charger un sort offensif de niveau 3 » par `preparationEcrite`, même don pour le Mage Rouge et le
-  Mage Vert : R353). Un sort de la Corruption a la case **« avec corruption »** (R354, `m.cout.corruption`, R102) : cochée, Lancer paie la corruption (2 × le coût) au lieu du
-  chakra, et Échec en paie la moitié. La **créature d'une invocation** se choisit dans la tuile (R352 (4), `invocationDeSort`, logique de R130 inchangée). Les jauges s'écrivent par
+  Mage Vert : R353). Un sort de la Corruption a la case **« avec corruption »** (R354, `m.cout.corruption`, R102) : cochée, Lancer retire de la jauge de corruption 2 × le coût au lieu du
+  chakra, et Échec la moitié de cette somme ; grisés quand la jauge ne la couvre pas (R520). Avec la Corruption innée ou acquise, le chakra consommé par Lancer ou Échec, quel que soit le sort, monte d'autant la corruption ;
+  pour le Potentiel Illimité, seulement un sort de la Corruption (R519, `chakraPasseEnCorruption`). La **créature d'une invocation** se choisit dans la tuile (R352 (4), `invocationDeSort`, logique de R130 inchangée). Les jauges s'écrivent par
   `ajusterValeurDuMoment`, comme les boutons ± du bandeau ; une ligne `aria-live` (`#sorts-annonce`) dit ce qui a été dépensé et ce qui n'a pas de jauge. Survol de la tuile ou focus sur Lancer : l'infobulle (description, valeurs calculées de `sortDuMoment` : coût réduit, portée, dégâts,
   posture, accessoires, NM ; mot-clé de la magie avec sa définition du glossaire). Rien n'est modifiable sur la tuile. Un sort **chargé** : sa tuile est bordée de
   rouge, et une ligne en haut de l'onglet (« Sort préparé » ci-dessous) donne son nom, la posture notée, le jet D100 et « Lâcher ». Test :
