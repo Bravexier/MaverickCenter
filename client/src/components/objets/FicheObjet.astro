@@ -30,7 +30,8 @@ const { Content } = await render(entry);
 const sansLore = pasDeLore(entry.body);
 const cle = { page_id: objet.id };
 const nom = titreAffiche(objet.titre);
-const couleurs = objet.magies.length
+// une figure a ses teintes (lib/ecus.mjs#cssDesFigures) ; sinon celles des deux premières magies, ou le bronze
+const couleurs = objet.magies.length && !objet.figure
   ? [classeDeMagie(objet.magies[0].nom), classeDeSecondeMagie((objet.magies[1] ?? objet.magies[0]).nom)]
   : [`obj-fiche--figure-${objet.figure ?? 'neutre'}`];
 const ecu = url(`ecus/${fichierDeLEcuDObjet(objet.id, { relief: true })}`);

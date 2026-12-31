@@ -1,10 +1,11 @@
 // Écus, rendus et menu des objets légendaires (R523) : ce que la fiche et le mode modification écrivent. Objets fabriqués ici, aucun texte du contenu.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fichierDeLEcuDObjet, svgDeLEcuDObjet } from '../src/lib/ecus.mjs';
+import { cssDesFigures, fichierDeLEcuDObjet, svgDeLEcuDObjet } from '../src/lib/ecus.mjs';
 import { SYMBOLES_DES_MAGIES } from '../src/lib/ecus-symboles.mjs';
 import { rendreChamp } from '../src/lib/edition-rendu.mjs';
 import { ancresDesObjets } from '../src/lib/objets-legendaires-ancres.mjs';
+import { FIGURES_D_OBJET_LEGENDAIRE } from '../src/lib/objets-legendaires.mjs';
 import { htmlDesEffets, htmlDeCompetence, introduction, nombresLies, titreAffiche } from '../src/lib/objets-legendaires-rendu.mjs';
 import { NAV } from '../src/lib/nav.mjs';
 import { poserLesAncres } from '../src/lib/menu-sous-entrees.mjs';
@@ -37,6 +38,11 @@ test('écu : sans magie, la figure sur son champ ou l’écu neutre ; une figure
   assert.ok(svgDeLEcuDObjet({ magies: huit, figure: 'gemme' }).includes('translate(50 51)'), 'huit magies autour de la gemme');
   assert.equal(fichierDeLEcuDObjet('lore/un-objet'), 'objet-un-objet.svg');
   assert.equal(fichierDeLEcuDObjet('lore/un-objet', { relief: true }), 'objet-un-objet-relief.svg');
+});
+
+test('fiche : chaque figure a ses deux teintes', () => {
+  const css = cssDesFigures();
+  for (const figure of FIGURES_D_OBJET_LEGENDAIRE) assert.match(css, new RegExp(`\\.obj-fiche--figure-${figure}\\{--couleur:#[0-9a-f]{6};--couleur-2:#[0-9a-f]{6}\\}`), figure);
 });
 
 test('effets : puces, gras du titre, huit puces à titre sur deux colonnes avec l’écu de la magie ou un losange, tout est échappé', () => {

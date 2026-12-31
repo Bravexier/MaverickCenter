@@ -81,8 +81,10 @@ export const cssDesEcus = (adresse) => IDS_DES_ECUS.map((id) => `.icone--magie-$
 const CHAMPS_DES_FIGURES = { epee: '#24405e', champignon: '#aeb7c2', baton: '#3a2f26', batons: '#3a2f26', gemme: '#3a2f26' };
 const CHAMP_NEUTRE = '#4a3f36';
 
-/** Les deux teintes d'une fiche sans magie, pour les figures qui ont les leurs (les autres gardent le bronze) : des émaux, comme ceux des écus. */
-const TEINTES_DES_FIGURES = { epee: ['#9fd3ff', '#e6f4ff'], champignon: ['#a782ff', '#86f09a'] };
+/** Les deux teintes d'une fiche dont l'objet a une figure, avec ou sans magies (celles de la maquette) : des émaux, comme ceux des écus. */
+const TEINTES_DES_FIGURES = {
+  epee: ['#9fd3ff', '#e6f4ff'], champignon: ['#a782ff', '#86f09a'], baton: ['#cf6bff', '#ff5a2a'], batons: ['#5fe08a', '#4fe3ea'], gemme: ['#ffab2e', '#ff6be6'],
+};
 export const cssDesFigures = () => Object.entries(TEINTES_DES_FIGURES).map(([f, [a, b]]) => `.obj-fiche--figure-${f}{--couleur:${a};--couleur-2:${b}}`).join('');
 
 const trait = (d) => `<path d="${d}" fill="none" stroke="#0B0807" stroke-width="3.4"></path><path d="${d}" fill="none" stroke="#B8935A" stroke-width="1.5"></path>`;

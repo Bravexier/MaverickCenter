@@ -1,8 +1,11 @@
 /* Objets légendaires (R523, components/objets/) : la liste et la fiche, d'après la maquette « Liste A ». Couleurs : la palette du site (deux classes de magie
    posées sur la fiche, --couleur et --couleur-2) et les jetons du thème ; les écus portent leurs émaux (lib/ecus.mjs). */
 
-/* un objet sans magie prend les teintes de sa figure (lib/ecus.mjs#cssDesFigures, posées par ObjetsLegendaires.astro), sinon le bronze */
+/* un objet à figure prend les teintes de sa figure (lib/ecus.mjs#cssDesFigures, posées par ObjetsLegendaires.astro) ; sans figure ni magie, le bronze */
 :where(.obj-fiche) { --couleur: var(--bronze-clair); --couleur-2: var(--bronze); } /* :where : une classe de la palette l'emporte */
+
+/* la page est plus large que la colonne ordinaire (924 px) : la fiche a les 790 px de la maquette à côté de sa liste */
+main:has(> .obj) { max-width: 68rem; }
 
 .obj-fil { margin-bottom: 0.5rem; }
 .obj-tete h1, .obj-tete__titre { margin: 0; font: 400 2.25rem/1.2 var(--police-titre); color: var(--texte-vif); }
@@ -78,8 +81,9 @@
 .obj-effets li::before { content: ''; position: absolute; left: 0.25rem; top: 0.6em; width: 0.45rem; height: 0.45rem; background: var(--braise); transform: rotate(45deg); }
 .obj-effets li strong, .obj-paragraphe strong { color: var(--texte-vif); }
 .obj-paragraphe { margin: 0; max-width: 78ch; color: var(--muted); white-space: pre-line; }
+/* deux colonnes là où le titre et la valeur tiennent sans couper un mot (20 rem), sinon une */
+.obj-gemmes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: 0 1.25rem; }
 .obj-texte-bloc > * + * { margin-top: 1rem; }
-.obj-gemmes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: 0 1.25rem; }
 .obj-gemmes li { display: flex; align-items: center; gap: 0.6rem; min-height: 2.4rem; padding: 0.3rem 0; border-bottom: 1px solid var(--border); font-size: 0.95rem; line-height: 1.35; }
 .obj-gemme__ecu { flex: none; width: 1.15rem; height: 1.3rem; margin: 0; }
 .obj-gemme__losange { flex: none; width: 0.55rem; height: 0.55rem; margin: 0 0.3rem; transform: rotate(45deg); background: linear-gradient(135deg, var(--braise-claire), var(--braise)); }
