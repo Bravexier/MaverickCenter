@@ -38,6 +38,9 @@ Trois tables de contenu (`TABLES_DE_REGLES`), vides à la naissance. Les textes 
 **`objet_legendaire`** : une ligne par objet.
 - `page_id` : clé primaire, sa page du Codex (`REFERENCES page(id)`, `GLOB 'lore/?*'`). Le nom, l'adresse et le lore sont ceux de la page (`page.titre`, `page.corps_md`) : rien n'est recopié.
 - `categorie` : `arme` ou `autre`.
+- `figure` : le dessin propre de l'écu, facultatif : `epee`, `champignon`, `baton`, `batons`, `gemme`. Sans lui, l'écu ne montre que ses magies.
+- `arme_origine` : la légende du choix de l'arme d'origine (« Choisir l'arme en argent d'origine »), facultative. Remplie, la fiche propose les armes du site. Le propriétaire le demande dans son document, au sujet de Champicer :
+  « il va être nécessaire de déterminé ce uq'elle était à la base, ça peut changer ses dégâts et son type de dégâts ».
 - `lore_origine`, `lore_rarete`, `lore_statut` : les trois lignes en tête du lore, facultatives.
 - `mode_super_effet`, `mode_super_apparence` : facultatifs. Sans effet, le Mode Super de l'objet est « à écrire ».
 
@@ -58,7 +61,7 @@ Les valeurs restent des textes, telles que le document les écrit (« +10 à une
 
 ## 5. Service
 
-- `lib/edition-modele.mjs#TABLES` : les colonnes de `objet_legendaire` (sauf `categorie`) et de `objet_legendaire_bloc` (sauf `mode_super`) se modifient par l'opération « modifier », sans opération nouvelle. Libellés de
+- `lib/edition-modele.mjs#TABLES` : les colonnes de `objet_legendaire` (sauf `categorie` et `figure`) et de `objet_legendaire_bloc` (sauf `mode_super`) se modifient par l'opération « modifier », sans opération nouvelle. Libellés de
   champ : ceux de la maquette. `titre` d'un bloc est requis, et refusé au bloc de rang 1.
 - `/api/v1/` : une ressource « Objets légendaires », et sous elle ses magies (lecture) et ses blocs (lecture, PATCH).
 - Supprimer la page d'un objet emporte ses lignes (`serveur/edition-suppression-page.mjs`), avec retour par l'annulation.
@@ -69,10 +72,15 @@ Les valeurs restent des textes, telles que le document les écrit (« +10 à une
 **La fiche** : `/lore/<nom>/`, adresse inchangée. Une page du Codex qui a une ligne dans `objet_legendaire` prend le gabarit des objets (`pages/[type]/[slug].astro`, comme `magie`, `race` et `classe`) ; les autres ne
 changent pas. À gauche la liste, à droite la fiche, dans l'ordre de la maquette :
 1. écu, nom, type ;
-2. caractéristiques remplies ;
-3. effets, puis les blocs suivants, chacun sous son titre ;
-4. encart du Mode Super : effet, apparence, forme propre au Mode Super, et « Règles du Mode Super » à déplier ;
-5. lore : Origine, Rareté, Statut, puis le texte de la page, replié s'il est long (« Lire tout le lore »).
+2. caractéristiques remplies, dans l'ordre : Dégâts, Bonus, Solidité, Compétence, Bouclier, Poids, Magie requise, Tape dans l'élément, Prise, Alignement obligatoire ;
+3. l'arme d'origine, si `arme_origine` est remplie : la liste des armes du site par famille (`arme_famille.maitrisable`, hors armes de monstres), puis Dé, Type de dégâts et Portée de l'arme choisie. Le choix ne s'enregistre pas ;
+4. effets, puis les blocs suivants : une **carte** quand le bloc a une caractéristique (Saturio, Barthélemy), avec l'écu des magies que cite sa `magie_requise` ; une **étape** d'une frise verticale quand il n'en a aucune (les
+   phases de Soléone) ;
+5. encart du Mode Super : effet, apparence, forme propre au Mode Super, et « Règles du Mode Super » à déplier ; sans effet, l'encart est en pointillés, écu éteint : « Pas encore d'effet écrit pour cet objet. » ;
+6. lore : Origine, Rareté, Statut, puis le texte de la page, replié s'il est long (« Lire tout le lore »).
+
+Sur la fiche, le nom de l'objet est le `<h1>` ; « Objets légendaires » le surmonte, avec la phrase d'introduction. À `/objets-legendaires/`, c'est l'inverse : la rubrique est le `<h1>`, l'objet montré un `<h2>`.
+L'introduction (« Quinze armes et sept autres objets : leurs effets, leur Mode Super et leur lore. ») compte les objets de la base.
 
 **L'onglet** : `/objets-legendaires/`. La liste et, à droite, la fiche du premier objet : le même composant, modifiable de la même façon. Sans aucun objet : « Aucun objet pour l'instant. »
 
@@ -81,11 +89,16 @@ changent pas. À gauche la liste, à droite la fiche, dans l'ordre de la maquett
   rien n'est gardé dans le navigateur.
 - Un Créateur voit en plus « Lore à écrire » et « Mode Super manquant », avec leur compte, qui filtrent la liste, et un crayon sur les objets sans lore.
 
-**L'écu** : les magies de `objet_legendaire_magie`, partagées comme dans la maquette ; sans magie, l'écu neutre. Les symboles viennent de `lib/ecus.mjs`.
+**L'écu** : un SVG par objet, fabriqué au build comme ceux des magies (`lib/ecus.mjs`, `pages/ecus/`). Une magie : écu plein. Deux : parti. Quatre : écartelé. Les autres nombres : un secteur par magie autour de la `figure`. Sans magie :
+la figure sur son champ, ou l'écu neutre. Les symboles des magies sont ceux du site. Les deux couleurs de la fiche (fond, halo, bord du Mode Super) sont celles de ses deux premières magies, lues dans la palette du site ; sans
+magie, celles de la figure.
 
 **Téléphone** : `/objets-legendaires/` ne montre que la liste, `/lore/<nom>/` que la fiche, avec « Tous les objets » pour revenir. Tout tient à 390 px sans défilement de côté.
 
-**Un effet** : « Titre : suite » garde son titre en gras. Une liste d'au moins huit puces à titre (les gemmes) passe sur deux colonnes, avec l'écu de la magie que cite le titre.
+**Un effet** : « Titre : suite » garde son titre en gras. Une suite d'au moins huit puces à titre (les gemmes) passe sur deux colonnes, titre à gauche et valeur à droite, avec l'écu de la magie que nomme le titre (« Sang/Grenat ») ou, à
+défaut, un losange ; les puces avant et après gardent toute la largeur. Un seul module rend ces textes, pour la page et pour le mode modification.
+
+**Typographie** : apostrophe courbe dans les titres, espace insécable entre un nombre et son mot, première lettre d'une caractéristique en capitale (à l'affichage seulement : le texte enregistré ne change pas).
 
 **Le menu** : « Objets légendaires » après « Factions », avec « Armes » et « Autres » en sous-entrées si le mécanisme des sous-entrées le permet sans cas particulier. L'entrée est la courante sur la fiche d'un objet
 (`entree` de `layouts/Base.astro`).
@@ -116,12 +129,16 @@ changent pas. À gauche la liste, à droite la fiche, dans l'ordre de la maquett
 
 Un lot de changements déposé sur le site de dev, **après l'accord du propriétaire** :
 - les 22 objets, leurs magies et leurs blocs, mots-clés compris ;
-- les huit pages qui manquent, avec leur mot-clé (type « Objet légendaire ») et « À compléter. » pour lore : Absolvence, Anneau du Crépuscule, Astérial, Bouclier Miroir, Concordia, L'Entredeux, Soléone, Tissu Éclatant ;
-- pour les 14 pages existantes : les lignes Type, Origine, Rareté et Statut et la partie « Fonctionnement » quittent le texte, puisque la fiche les porte ;
-- `mode_super.bonus_degats_physiques`, et la partie « Objets » de la page « Mode Super » remplacée par un renvoi vers l'onglet.
+- les huit pages qui manquent, avec leur mot-clé (type « Objet légendaire ») et « À compléter. » pour lore : Absolvence, Anneau du Crépuscule, Astérial, Bouclier Miroir, Concordia, L’Entredeux, Soléone, Tissu Éclatant ;
+- pour les 14 pages existantes : les lignes Type, Origine, Rareté et Statut et la partie « Fonctionnement » quittent le texte, puisque la fiche les porte. Les deux lignes que le document ne reprend ni ne contredit passent sur la
+  fiche telles quelles (Champicer : la forme supérieure ; Excalibur : « Casse-barrière ») ; les serments que le document ne cite pas restent dans le lore. R443 n'est pas touchée : les bâtons légendaires gardent leurs sorts ;
+- `mode_super.bonus_degats_physiques`, et la partie « Objets » de la page « Mode Super » remplacée par un renvoi vers l'onglet (mot-clé « Objets légendaires »).
+
+Les effets du Mode Super viennent de la feuille du propriétaire, plus récente que la liste du site. Quatre anciens effets n'y sont plus et quittent donc le site : l'infection de Champicer, le lancer de sel de Selcalibur, l'initiative
+réduite par Foudre étincelante, le sort un cran au-dessus de la Super Gemme. `mode_super_objet` les garde.
 
 ## 10. Contrôles
 
-- Tests : lecture des tables, écu, découpe d'un effet, « pas de lore », filtres, modification d'une colonne de chaque table et refus, suppression d'une page, rendu de la fiche et de la liste (site construit, table vide et
+- Tests : lecture des tables, écu (une, deux, quatre, sept magies, sans magie, avec figure), découpe d'un effet, carte ou étape, choix de l'arme d'origine, « pas de lore », filtres, modification d'une colonne de chaque table et refus, suppression d'une page, rendu de la fiche et de la liste (site construit, table vide et
   table remplie d'objets d'essai). Aucun texte du contenu n'est figé.
-- Regardé sur une copie de l'extrait remplie par le lot du § 9 : 400, Excalibur, Astérial, Concordia, Soléone, Bouclier Miroir ; 1 440 et 390 px ; lecture et modification ; joueur et Créateur.
+- Regardé sur une copie de l'extrait remplie par le lot du § 9 : 400, Excalibur, Champicer, Astérial, Concordia, Soléone, Super Gemme, Bouclier Miroir ; 1 440 et 390 px ; lecture et modification ; joueur et Créateur.
