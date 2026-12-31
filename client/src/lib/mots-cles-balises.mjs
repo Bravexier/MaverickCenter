@@ -910,7 +910,8 @@ export const htmlDeLaDefinition = (description) => htmlAvecMonnaies(description 
 /**
  * La bulle d'un mot-clé décrit (posée une fois par page, hors de toute zone modifiable) ; '' pour un mot-clé inconnu ou sans définition. Son titre est
  * son nom (htmlDuNomDuMotCle : le libellé seul, R233 (9), suivi de son icône, R235 (3)), puis ses synonymes quand il en a (R233 (8) :
- * la balise `{{AM}}` montre « AM », sa bulle dit ce qu'elle abrège) et sa définition. `id` : l'id du mot-clé ; la bulle a pour id `mot-cle-<clé>`
+ * la balise `{{AM}}` montre « AM », sa bulle dit ce qu'elle abrège), d'un don son niveau, sa classe et son type (R523), et sa
+ * définition. `id` : l'id du mot-clé ; la bulle a pour id `mot-cle-<clé>`
  * (idDeBulle).
  */
 export function htmlDeLaBulle(id, vocabulaire) {
@@ -926,8 +927,10 @@ export function htmlDeLaBulle(id, vocabulaire) {
   const classe = classeDuMotCle(m);
   // ses synonymes sous le titre, sans étiquette (décision R233 (8), (9) ; sauf l'abréviation de sa propre monnaie, exclue partout : R234 (8),
   // R235 (4) — synonymesAffiches)
+  // d'un don de classe, son niveau, sa classe et son type (lib/mots-cles-db.mjs#lignesDesDons)
+  const don = m.element?.don ? `<span class="bulle__don">${echapper(texteSansBalises(m.element.don, v, { profondeur: 1 }))}</span>` : '';
   return `<span class="${classe ? `bulle ${classe}` : 'bulle'}" role="tooltip" id="${idDeBulle(m.cle)}" hidden><strong class="bulle__titre">${htmlDuNomDuMotCle(m)}</strong>`
-    + `${htmlAussiAppele(m, 'bulle__aussi')}<span class="bulle__texte">${htmlAvecMonnaies(definition)}</span></span>`;
+    + `${htmlAussiAppele(m, 'bulle__aussi')}${don}<span class="bulle__texte">${htmlAvecMonnaies(definition)}</span></span>`;
 }
 
 /** Les bulles des mots-clés `ids` (dans l'ordre), mises bout à bout. */

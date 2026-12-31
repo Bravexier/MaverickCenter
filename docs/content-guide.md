@@ -1924,6 +1924,8 @@ désigner une page et un type de sort (Météo). Les mots-clés sans élément (
   mode complet) ; une fois normalisé, il n'est ni le libellé de son propre mot-clé, ni le libellé, la clé ou un synonyme d'un autre mot-clé.
   `db:check` le contrôle et le service le refuse par la même règle (`lib/mots-cles-balises.mjs#fautesDuSynonyme`) ; un mot-clé créé ou renommé ne prend
   pas non plus l'écriture d'un synonyme d'un autre (`synonymesPris`). Ceux d'un mot-clé verrouillé ne se modifient pas (R233 (6)).
+- **L'infobulle d'un don de classe** dit, sous son nom, son niveau, sa classe et son type (R523) : « Don de niveau 1 du Martiale et du Goleois, actif (X tour/combat) ». Les classes qui ont le même don
+  (nom, niveau, type et effet) sont toutes citées ; un don d'une spécialité la nomme (« du Guerrier (Épéiste) »). Rien à écrire : la ligne se lit sur la fiche du don (`lib/mots-cles-db.mjs#lignesDesDons`).
 - **Renommer** un mot-clé, **changer ses catégories**, renommer une catégorie qu'il porte, ou **faire apparaître ou disparaître un homonyme**
   **recalcule sa clé** (R232 (2)) : quand elle change, chaque balise qui la citait est réécrite vers la nouvelle, dans tous les textes de la base, ceux
   d'un mot-clé verrouillé compris (R232 (3), (11) ; le texte écrit, le séparateur et le mode complet restent), et la clé quittée est gardée

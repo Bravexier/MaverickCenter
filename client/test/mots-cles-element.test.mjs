@@ -13,7 +13,7 @@ import {
 import { adresseDeLaPage } from '../src/lib/adresses-db.mjs';
 import { motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { normalize } from '../src/lib/text.mjs';
-import { baseDAncrage, poserMagie, poserMotCle, poserPage, poserSort } from './aide-ancrage.mjs';
+import { baseDAncrage, poserCapacite, poserClasse, poserMagie, poserMotCle, poserPage, poserSort, poserSpecialite } from './aide-ancrage.mjs';
 
 /**
  * Un mot-clé d'essai dont la clé est celle de son libellé (les balises la citent), avec sa définition écrite s'il en a une : sur son repère tant qu'il
@@ -120,6 +120,44 @@ test('la bulle, le mode complet et la sous-ligne du Glossaire montrent le même 
   }
   // sans rien à montrer : la ligne le dit, comme avant
   assert.match(htmlDeLaLigneDuGlossaire(motDe(v, 'notus')), /glossaire-mot__definition--vide"><div class="glossaire-mot__texte">Pas encore de définition\.<\/div>/);
+});
+
+/** Un don d'essai et son mot-clé, ancré sur sa fiche dont le résumé est l'effet du don : rend la clé du mot-clé. */
+function poserDon(db, id, { effet, ...don }) {
+  poserCapacite(db, id, { ...don, effet });
+  db.prepare('UPDATE page SET resume = ? WHERE id = ?').run(effet, id);
+  const libelle = db.prepare('SELECT titre FROM page WHERE id = ?').get(id).titre;
+  ancrer(db, mot(db, libelle), 'page', id);
+  return normalize(libelle);
+}
+const ligneDuDon = (html) => /<span class="bulle__don">(.*?)<\/span>/s.exec(html)?.[1] ?? null;
+
+test('la bulle d’un don dit son niveau, sa classe et son type, entre son nom et son effet (R523)', () => {
+  const { db } = monde();
+  for (const [id, nom] of [['classes/souffleur', 'Souffleur'], ['classes/aeronaute', 'Aéronaute'], ['classes/cyclone', 'Cyclone']]) poserClasse(db, id, nom);
+  const siroccan = poserSpecialite(db, 'classes/souffleur', 'Siroccan');
+  const rafale = { nom: 'Rafale', niveau: 1, type_brut: 'Actif  (2 fois/combat)', effet: 'Repousse la cible.' };
+  const partage = poserDon(db, 'capacites/souffleur-rafale', { ...rafale, classe: 'classes/souffleur' });
+  const jumeau = poserDon(db, 'capacites/aeronaute-rafale', { ...rafale, classe: 'classes/aeronaute' });
+  // le même nom à un autre niveau, ou avec un autre effet, est un autre don
+  const autre = poserDon(db, 'capacites/cyclone-rafale', { ...rafale, classe: 'classes/cyclone', niveau: 10 });
+  const specialite = poserDon(db, 'capacites/souffleur-siroccan', { classe: 'classes/souffleur', nom: 'Siroccan', niveau: 10, nature: 'specialite', specialite_id: siroccan, effet: 'Un vent chaud.' });
+  const auChoix = poserDon(db, 'capacites/souffleur-braise', { classe: 'classes/souffleur', nom: 'Braise', niveau: 20, nature: 'choix', specialite_id: siroccan, type_brut: 'Action (Coût 3 {{boree|souffles}})', effet: 'Attise un feu.' });
+  const sansType = poserDon(db, 'capacites/cyclone-oeil', { classe: 'classes/cyclone', nom: 'Œil', niveau: 5, type: null, type_brut: null, effet: 'Le calme.' });
+  const v = vocabulaireDe(db);
+  assert.equal(ligneDuDon(bulleDe(v, partage)), 'Don de niveau 1 du Souffleur et de l’Aéronaute, actif (2 fois/combat)', 'sa classe d’abord, puis celles qui ont le même don');
+  assert.equal(ligneDuDon(bulleDe(v, jumeau)), 'Don de niveau 1 de l’Aéronaute et du Souffleur, actif (2 fois/combat)');
+  assert.equal(ligneDuDon(bulleDe(v, autre)), 'Don de niveau 10 du Cyclone, actif (2 fois/combat)');
+  assert.equal(ligneDuDon(bulleDe(v, specialite)), 'Spécialité de niveau 10 du Souffleur, passif');
+  assert.equal(ligneDuDon(bulleDe(v, auChoix)), 'Don de niveau 20 du Souffleur (Siroccan), action (Coût 3 souffles)', 'la spécialité dont il dépend, écrite comme son don ; une balise du type se lit');
+  assert.equal(ligneDuDon(bulleDe(v, sansType)), 'Don de niveau 5 du Cyclone');
+  // sous le titre, avant l'effet, qui reste seul dans le texte de la bulle
+  assert.match(bulleDe(v, partage), /<\/strong><span class="bulle__don">[^<]*<\/span><span class="bulle__texte">Repousse la cible\.<\/span><\/span>$/);
+  // une page qui n'est pas celle d'un don, un sort et une définition écrite n'en ont pas
+  for (const cle of ['zephyra', 'boree', 'auster']) assert.equal(ligneDuDon(bulleDe(v, cle)), null, cle);
+  // la même bulle sur le site de dev, dont le vocabulaire vient du service
+  const vivant = vocabulaireDesMotsCles(JSON.parse(JSON.stringify(vocabulaire(db))));
+  assert.equal(bulleDe(vivant, partage), bulleDe(v, partage));
 });
 
 test('une balise dans le texte de l’élément se rend comme dans une définition', () => {
