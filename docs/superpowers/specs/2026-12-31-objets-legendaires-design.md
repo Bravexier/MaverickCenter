@@ -82,7 +82,7 @@ changent pas. À gauche la liste, à droite la fiche, dans l'ordre de la maquett
 6. lore : Origine, Rareté, Statut, puis le texte de la page, replié s'il est long (« Lire tout le lore »).
 
 **Le dessin** : une fiche dont l'objet a une `illustration` porte une figure cachée, à droite de l'en-tête, des caractéristiques et des effets. Le script `scripts/objets-illustration.mjs` lit `GET /api/galerie/` et la montre une fois
-l'image chargée, recadrée au centre (128 × 470 px, 92 × 320 px au téléphone), son fond blanc effacé à l'affichage (filtre SVG, le fichier de l'artiste intact), avec une lueur de la couleur de la fiche. Légende : « Dessin d'Aela »
+l'image chargée, recadrée au centre (6,5 × 23 rem, soit 104 × 368 px ; 3,875 × 14,75 rem au téléphone, les tailles de la maquette), son fond blanc effacé à l'affichage (filtre SVG, contour rogné d'un demi-pixel puis adouci pour ne laisser aucun liseré ; le fichier de l'artiste intact), avec une lueur de la couleur de la fiche. Légende : « Dessin d'Aela »
 (« de » devant une consonne) ; artiste inconnu ou image par IA : le texte du tag de la galerie. Image absente, retirée, floutée, illisible, ou sans service (version portable, où le script est un module vide) : la figure reste
 cachée et le texte a toute la largeur. Rien n'est lu à la fabrication : la galerie est propre à chaque site.
 
@@ -120,7 +120,8 @@ défaut, un losange ; les puces avant et après gardent toute la largeur. Un seu
 - C'est le texte de la page, dans l'éditeur existant (`scripts/edition/guide.mjs`), avec sa barre d'outils et le bouton « Enregistrer » du site.
 - Un Créateur voit « Modifier le lore », ou « Écrire le lore » s'il n'y en a pas : le bouton passe la page en mode modification et place le curseur dans le texte.
 - **Pas de lore** : le texte de la page est vide ou vaut « À compléter. » (`A_COMPLETER`). Un joueur lit « Pas encore de lore pour cet objet. » À l'écriture, ce texte d'attente s'efface et le champ dit
-  « Écrire ici le lore de <nom>. »
+  « Écrire ici le lore de <nom>. » La surcouche des lignes en attente ne pose pas ce texte d'attente à la place du champ vide (`data-obj-attente`,
+  `lib/markdown-edition.mjs#etatDuTexte`) : l'invite et son bouton restent.
 - « Ajouter une partie » : cinq boutons posent un titre à la fin du texte — Présentation, Histoire et création, Apparence, Utilisation et Symbolique, Rareté et Héritage. Ce sont les parties des pages du Codex ; celles que le
   texte a déjà ne sont pas proposées.
 - Origine, Rareté, Statut et toutes les caractéristiques se modifient sur place. Une case vide ne se voit qu'en mode modification (modèle : l'encart « Informations générales » d'une race, R521).
@@ -130,7 +131,7 @@ défaut, un losange ; les puces avant et après gardent toute la largeur. Un seu
 - Choisir un objet ouvre sa page au lieu d'échanger la fiche sur place : même aspect, et chaque objet a son adresse.
 - L'enregistrement passe par le crayon et le bouton « Enregistrer » du site, pour toute la page, au lieu de deux boutons sous le champ.
 - L'infobulle de « Rage » s'intitule « Rage (Martiale) », le libellé du mot-clé (R233 (9)).
-- Le dessin d'Excalibur (lot suivant, migration `0204`) occupe une boîte de 128 × 470 px, un peu plus haute que celle de la maquette, et n'apparaît qu'une fois la galerie lue : le texte à sa gauche se resserre alors.
+- Le dessin d'Excalibur (lot suivant, migration `0204`) n'apparaît qu'une fois la galerie lue : le texte à sa gauche se resserre alors.
 
 ## 9. Contenu, après la mise en ligne
 

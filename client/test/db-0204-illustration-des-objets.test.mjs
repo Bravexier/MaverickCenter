@@ -35,7 +35,7 @@ test('objet_legendaire.illustration : facultative, sinon « illustration: » sui
   poser(db, 'lore/avec-dessin', 'illustration:0123456789abcdef');
   const refusees = [
     '', 'illustration:', '0123456789abcdef', 'portrait:0123456789abcdef', 'illustration:0123456789abcde', 'illustration:0123456789abcdef0',
-    'illustration:Z123456789abcdef',
+    'illustration:Z123456789abcdef', 'illustration:0123456789abcdeZ', 'illustration:0123456789ABCDEF',
   ];
   for (const [i, valeur] of refusees.entries()) assert.throws(() => poser(db, `lore/refus-${i}`, valeur), /CHECK/, valeur);
 });

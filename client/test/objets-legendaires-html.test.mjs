@@ -10,6 +10,7 @@ import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { attributEd } from '../src/lib/edition-modele.mjs';
 import { fichierDeLEcuDObjet } from '../src/lib/ecus.mjs';
 import { chargerObjetsLegendaires } from '../src/lib/objets-legendaires-db.mjs';
+import { LORE_A_ECRIRE } from '../src/lib/objets-legendaires.mjs';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const onglet = join(dist, 'objets-legendaires', 'index.html');
@@ -47,6 +48,7 @@ test('chaque fiche : son nom en titre, la liste avec elle marquée, ses champs m
     if (o.principal) assert.ok(html.includes(enAttribut(attributEd('objet_legendaire_bloc', { page_id: o.id, rang: 1 }, 'texte'))), o.id);
     assert.ok(html.includes(`data-ed-corps="${o.id}"`), o.id);
     assert.equal(html.includes('data-obj-invite'), o.sans_lore, `${o.id} : lore à écrire`);
+    assert.equal(html.includes(`data-obj-attente="${LORE_A_ECRIRE}"`), o.sans_lore, `${o.id} : le texte que la surcouche ne montre pas`);
     // le dessin : une figure seulement si l'objet désigne une image, cachée tant que la galerie ne l'a pas rendue
     const figure = html.match(/<figure class="obj-dessin"[^>]*>/)?.[0];
     assert.equal(Boolean(figure), Boolean(o.illustration), `${o.id} : dessin`);
