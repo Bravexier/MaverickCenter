@@ -144,11 +144,12 @@ test('rejeu de bout en bout : un lot noté avant la 0113 (étiquette par id text
 
 test('rejeu (R309) : un mot-clé renommé vers la clé égale à son ancien id garde ses balises réécrites, 0 problème de contenu', (t) => {
   const dossier = dossierTemporaire('rejeu-ids-cle-reprise', { t });
-  // un mot-clé de la correspondance, sans élément, non verrouillé et que rien ne cite : sa clé d'essai est posée dans les deux bases
+  // un mot-clé de la correspondance, sans élément et non verrouillé : sa clé d'essai est posée dans les deux bases. Le moins cité, car le site de dev peut les
+  // citer tous : les textes qui le citent retrouvent leur clé au renommage
   const candidats = REGISTRE.motsCles.filter(({ ancienId, id }) => cleDe(id) === ancienId && normalize(ancienId) === ancienId
     && db.prepare('SELECT verrou FROM mot_cle WHERE id = ?').get(id)?.verrou === 0 && !estAncre(db, id));
   const mentions = mentionsDesMotsCles(db, candidats.map((c) => c.id));
-  const vise = candidats.find((c) => !(mentions.get(c.id)?.length));
+  const [vise] = candidats.toSorted((a, b) => (mentions.get(a.id)?.length ?? 0) - (mentions.get(b.id)?.length ?? 0));
   assert.ok(vise, 'un mot-clé d’essai');
   const vivante = (n) => {
     const base = ouvrirBaseVivante(preparerBaseVivante({ regles: cheminBase({ sansExemples: false }), dossier: join(dossier, n) }).chemin);
