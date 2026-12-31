@@ -5,6 +5,7 @@
 // race_magie.rang_onglet, prime sur la matrice de la fiche : R8, R11). Les classes accessibles (race_classe) ne sont pas affichées (demande du propriétaire) : seule la classe raciale l'est.
 // Node seulement (la base est ouverte par lib/donnees.mjs au build). Une requête par table, puis assemblage en mémoire.
 import { celluleDeNoteDuDon } from './corps-races.mjs';
+import { comparerSexes } from './race-mensurations.mjs';
 import { HYBRIDES_SANS_CLASSE_RACIALE, TAG_RACE_HYBRIDE } from './race-kinds.mjs';
 import { nomDuProtege } from './mots-cles-proteges.mjs';
 import { etiquettesDesPages } from './pages-db.mjs';
@@ -57,6 +58,27 @@ export function bornesDesRaces(db) {
 }
 
 /**
+ * Tailles et poids (race_mensuration, migration 0202), d'une race ou de toutes : Map race_id -> lignes `{ sexe, taille_min_cm, …, poids_max_kg }`
+ * (colonnes de la table, null si non données), dans l'ordre commun, F, M. Une seule requête.
+ */
+export function mensurationsDesRaces(db, raceId = null) {
+  const lignes = raceId === null
+    ? db.prepare('SELECT * FROM race_mensuration ORDER BY race_id').all()
+    : db.prepare('SELECT * FROM race_mensuration WHERE race_id = ?').all(raceId);
+  return new Map([...regrouper(lignes, 'race_id')].map(([id, ls]) => [id, ls.sort(comparerSexes).map(({ race_id, ...l }) => l)]));
+}
+
+/** Les champs de l'encart « Informations générales » portés par la ligne de race (null si vides), et le texte libre découpé en blocs. */
+export function informationsDeLaRace(r) {
+  const champ = (c) => r[c] ?? null;
+  return {
+    nom_masculin: champ('nom_masculin'), nom_feminin: champ('nom_feminin'), nom_pluriel: champ('nom_pluriel'), note_noms: champ('note_noms'),
+    esperance_de_vie: champ('esperance_de_vie'), culture_reference: champ('culture_reference'), informations: champ('informations'),
+    blocs: blocsDeTexte(r.informations),
+  };
+}
+
+/**
  * @returns {{ races: Map<string, object>, caracteristiques: { id: string, nom: string, baseMin: number, baseMax: number }[],
  *   relations: { peuples: object[], regards: object[], echelle: object[] } }}
  *   races : clé = id de la page (« races/elfe-noir »), dans l'ordre de la fiche (race.ordre) ;
@@ -83,6 +105,7 @@ export function chargerRaces(db) {
   const marqueesHybrides = pagesDeLaRaceHybride(db);
 
   const bornesParRace = bornesDesRaces(db);
+  const mensurations = mensurationsDesRaces(db);
   const races = new Map();
   for (const r of all('SELECT * FROM race ORDER BY ordre')) {
     const o = r; // le contenu de l'onglet est une partie de la ligne de race (0163)
@@ -101,6 +124,9 @@ export function chargerRaces(db) {
       // par nom (comparerRangsDeListe). La fiche et /magies/ gardent ORDRE_DES_RACES (lib/race-kinds.mjs), race.ordre reste l'ordre de l'onglet « Race »
       rangListe: r.rang_liste ?? null,
       presentation: r.presentation,
+      // l'encart « Informations générales » (0202)
+      informationsGenerales: informationsDeLaRace(r),
+      mensurations: mensurations.get(r.id) ?? [],
       onglet: o?.onglet ?? null,
       // valeurs de départ de l'onglet (« DONNÉES »)
       stats: o

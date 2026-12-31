@@ -42,6 +42,7 @@
 //     texte libre ; races_onglet.py --verifier ne les compare plus pour une race dont le site a touché l'une ou l'autre (listes_du_site).
 //
 // Fonctions pures, sans dépendance (aucun accès à la base : les lignes sont passées par l'appelant, voir etatDeRace).
+import { comparerSexes, LIBELLES_DE_SEXE, MESURES } from './race-mensurations.mjs';
 
 /** Requêtes qui donnent l'état d'une race (paramètre : id de la race), une clé par table : ce que `corpsDeRace` attend (voir etatDeRace). */
 const REQUETES_DE_RACE = {
@@ -54,6 +55,7 @@ const REQUETES_DE_RACE = {
   mode_hyper_effet: "SELECT * FROM mode_hyper_effet WHERE version = 'onglet_race' AND race_id = ?",
   race_magie: 'SELECT * FROM race_magie WHERE race_id = ? ORDER BY ordre',
   race_classe: 'SELECT * FROM race_classe WHERE race_id = ? ORDER BY ordre',
+  race_mensuration: 'SELECT * FROM race_mensuration WHERE race_id = ?',
 };
 /** Tables lues en entier (sans paramètre) : noms et ordre des magies, noms des classes. */
 const REQUETES_COMMUNES = {
@@ -66,8 +68,10 @@ const REQUETES_COMMUNES = {
  * `(sql, ...p) => db.prepare(sql).all(...p)`). Le module n'ouvre aucune base : c'est l'appelant qui exécute.
  */
 export function etatDeRace(executer, raceId) {
+  // une base d'avant la migration 0202 (essais des migrations précédentes) n'a pas la table des tailles et des poids
+  const absentes = executer("SELECT 1 FROM sqlite_master WHERE name = 'race_mensuration'").length ? [] : ['race_mensuration'];
   return {
-    ...Object.fromEntries(Object.entries(REQUETES_DE_RACE).map(([cle, sql]) => [cle, executer(sql, raceId)])),
+    ...Object.fromEntries(Object.entries(REQUETES_DE_RACE).map(([cle, sql]) => [cle, absentes.includes(cle) ? [] : executer(sql, raceId)])),
     ...Object.fromEntries(Object.entries(REQUETES_COMMUNES).map(([cle, sql]) => [cle, executer(sql)])),
   };
 }
@@ -76,7 +80,7 @@ export function etatDeRace(executer, raceId) {
 const CLES_DE_L_ETAT = {
   race: ['id'], race_don: ['id'], ethnie: ['id'], race_don_tableau_colonne: ['race_id', 'rang'],
   race_don_tableau_ligne: ['race_id', 'rang'], race_don_tableau_cellule: ['race_id', 'ligne', 'colonne'], mode_hyper_effet: ['id'],
-  race_magie: ['race_id', 'magie_id'], race_classe: ['race_id', 'classe_id'], magie: ['id'], classe: ['id'],
+  race_mensuration: ['race_id', 'sexe'], race_magie: ['race_id', 'magie_id'], race_classe: ['race_id', 'classe_id'], magie: ['id'], classe: ['id'],
 };
 
 /**
@@ -102,7 +106,7 @@ export function raceConcernee(table, ligne, colonnes = null) {
     case 'race':
       return ligne.id;
     case 'race_don': case 'race_don_tableau_colonne': case 'race_don_tableau_ligne': case 'race_don_tableau_cellule':
-    case 'race_magie': case 'race_classe':
+    case 'race_magie': case 'race_classe': case 'race_mensuration':
       return ligne.race_id;
     case 'ethnie':
       return parmi('nom') ? ligne.race_id : null;
@@ -239,6 +243,8 @@ const GENRES = {
   race: {
     description_generale: 'texte', histoire: 'texte', description: 'texte', avantages: 'texte', inconvenients: 'texte', don_base: 'texte',
     dons_tableau_titre: 'ligne',
+    nom_masculin: 'ligne', nom_feminin: 'ligne', nom_pluriel: 'ligne', note_noms: 'ligne', esperance_de_vie: 'ligne', culture_reference: 'ligne',
+    informations: 'texte',
   },
   race_don: { etiquette: 'ligne', nom: 'ligne', texte: 'texte', remarque: 'texte' },
   race_don_tableau_colonne: { libelle: 'case' },
@@ -250,7 +256,7 @@ const GENRES = {
 // Sections de la page (tools/sheets/races.py#render_page)
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 const SEC = {
-  pres: 'Présentation', hist: 'Histoire', desc: 'Description', stats: 'Caractéristiques de départ', adv: 'Avantage(s) et inconvénient(s)',
+  infos: 'Informations générales', pres: 'Présentation', hist: 'Histoire', desc: 'Description', stats: 'Caractéristiques de départ', adv: 'Avantage(s) et inconvénient(s)',
   don: 'Don de base', eth: 'Ethnies et dons raciaux', hyper: 'Capacité Mode Hyper', sous: 'Sous-races et origines', classes: 'Classes accessibles',
   magies: 'Magies accessibles', ecarts: 'Écarts avec la fiche de personnage V15.2.2',
 };
@@ -336,6 +342,30 @@ function lignesDesEthnies(etat) {
   }
   return L;
 }
+
+/**
+ * Contenu de « Informations générales » (0202 ; recherche et liens) : les champs remplis de race, une ligne par public et par mesure de
+ * race_mensuration, puis le texte libre ; vide (aucune section) tant que rien n'est rempli.
+ */
+function lignesDesInformations(etat) {
+  const o = une(etat.race);
+  const champs = [
+    ['Masculin', o.nom_masculin], ['Féminin', o.nom_feminin], ['Pluriel', o.nom_pluriel], ['Note sur les noms', o.note_noms],
+  ];
+  for (const l of [...(etat.race_mensuration ?? [])].sort(comparerSexes)) {
+    for (const m of MESURES) {
+      const valeurs = m.colonnes.map((c, i) => (l[c] == null ? null : `${['minimum', 'moyenne', 'maximum'][i]} ${l[c]} ${m.unite}`)).filter(Boolean);
+      champs.push([l.sexe === 'commun' ? m.nom : `${m.nom} (${LIBELLES_DE_SEXE[l.sexe].toLowerCase()})`, valeurs.join(', ')]);
+    }
+  }
+  champs.push(['Espérance de vie', o.esperance_de_vie], ['Culture de référence', o.culture_reference]);
+  return paragraphes(...champs.filter(([, v]) => v).map(([libelle, v]) => etiquete(libelle, v)), o.informations ? mdTexte(o.informations) : []);
+}
+/** La section « Informations générales », null quand il n'y a rien à dire. */
+const sectionDesInformations = (etat) => {
+  const lignes = lignesDesInformations(etat);
+  return lignes.length ? section(SEC.infos, lignes) : null;
+};
 
 /** Contenu de « Capacité Mode Hyper » : « **Nom** : effet » (un nom vide laisse l'effet seul, que races_onglet.py ne sait pas relire). */
 const lignesDuModeHyper = (h) => (h.nom ? etiquete(h.nom, h.effet) : mdTexte(h.effet));
@@ -496,7 +526,8 @@ export function corpsDeRace(corps, etat, etatAvant = etat) {
   if (!d.sections.some((s) => s.titre === SEC.stats)) return corpsDeRaceCreee(etat);
   const race = une(etat.race);
   d.preambule = race?.presentation ? [...mdTexte(race.presentation), ''] : [];
-  poser(d, SEC.pres, section(SEC.pres, mdTexte(o.description_generale)));
+  poser(d, SEC.infos, sectionDesInformations(etat));
+  poser(d, SEC.pres, section(SEC.pres, mdTexte(o.description_generale)), SEC.infos);
   poser(d, SEC.hist, section(SEC.hist, mdTexte(o.histoire)), SEC.pres);
   poser(d, SEC.desc, o.description == null ? null : section(SEC.desc, mdTexte(o.description)), SEC.hist);
   poser(d, SEC.stats, section(SEC.stats, valeursDeDepart(contenuDe(d, SEC.stats), o)));
@@ -527,7 +558,7 @@ export function corpsDeRaceCreee(etat) {
   const o = une(etat.race);
   const h = une(etat.mode_hyper_effet);
   const L = race?.presentation ? [...mdTexte(race.presentation), ''] : [];
-  L.push(...section(SEC.pres, mdTexte(o.description_generale)), ...section(SEC.hist, mdTexte(o.histoire)));
+  L.push(...(sectionDesInformations(etat) ?? []), ...section(SEC.pres, mdTexte(o.description_generale)), ...section(SEC.hist, mdTexte(o.histoire)));
   if (o.description != null) L.push(...section(SEC.desc, mdTexte(o.description)));
   L.push(...section(SEC.stats, tableau(STATS, [[o.sante_depart, o.chakra_depart, o.barriere_bonus, `${o.vitesse_sol} / ${o.vitesse_nage}`]])));
   L.push(...section(SEC.adv, [...etiquete('Avantage(s)', o.avantages), '', ...etiquete('Inconvénient(s)', o.inconvenients)]));

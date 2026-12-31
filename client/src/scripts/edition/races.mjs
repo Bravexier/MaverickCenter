@@ -3,6 +3,7 @@
 //   - relations : « ajouter ou modifier l'emplacement d'une race (ou d'une ethnie) dans son tableau individuel de relation avec les autres races » :
 //     chaque race ou peuple cité change de niveau par une liste, un peuple absent s'ajoute à un niveau ; les relations entre les peuples de la race,
 //     case par case. Sens R12 : la case (A, B) dit comment A voit B. Une race sans peuple peut recevoir le sien ;
+//   - tailles et poids de l'encart « Informations générales » (ses textes sont des champs `data-ed` ordinaires) ;
 //   - bonus chiffrés que la fiche compte, sous chaque don de la race (décision R502 ; bonus-des-dons.mjs).
 // Les deux sections sont relues dans la base vivante (POST /api/edition/race/) et redessinées ici, avec le même HTML que les gabarits, quand la page
 // a été construite avant une modification.
@@ -15,13 +16,17 @@ import { classeDeMagie } from '../../lib/palette-css.mjs';
 import { htmlDeLaMagie } from '../../lib/valeurs-fermees-rendu.mjs';
 // limites de caractéristiques (R324) : rendu, éditeur et opérations `bornes_de_race` (module pur, propre à ce script)
 import { htmlDesBornes, htmlEditeurDesBornes, operationsDeBornes } from '../../lib/race-bornes.mjs';
+// tailles et poids (0202) : texte, éditeur et opérations `mensurations_de_race` (modules purs, propres à ce script)
+import { htmlDeMesure, htmlEditeurDesMensurations, operationsDeMensurations } from '../../lib/race-informations.mjs';
+import { MESURES } from '../../lib/race-mensurations.mjs';
 import { bonusDesDons } from './bonus-des-dons.mjs';
 
-const TABLES_SUIVIES = new Set(['race_magie', 'relation_peuple', 'peuple', 'race_restriction_carac']);
+const TABLES_SUIVIES = new Set(['race_magie', 'relation_peuple', 'peuple', 'race_restriction_carac', 'race_mensuration']);
 const sectionMagies = () => document.querySelector('[data-ed-magies-innees]');
 const sectionRelations = () => document.querySelector('[data-ed-relations]');
 const sectionBornes = () => document.querySelector('[data-ed-bornes]');
-const raceDeLaPage = () => sectionMagies()?.dataset.edMagiesInnees ?? sectionBornes()?.dataset.edBornes ?? sectionRelations()?.dataset.edRelations ?? null;
+const encart = () => document.querySelector('[data-ed-informations]');
+const raceDeLaPage = () => encart()?.dataset.edInformations ?? sectionMagies()?.dataset.edMagiesInnees ?? sectionBornes()?.dataset.edBornes ?? sectionRelations()?.dataset.edRelations ?? null;
 const cle = (voit, vu) => `${voit}\u0000${vu}`;
 
 let donnees = null; // état vivant de la race (POST /api/edition/race/)
@@ -93,6 +98,41 @@ function saisiesDesBornes() {
   }
   return saisies;
 }
+
+// --- Tailles et poids (encart « Informations générales ») ------------------------------------------------------------------------------------------
+/** En lecture, les deux lignes « Taille » et « Poids » ; en modification, l'éditeur à leur place. */
+function dessinerMensurations(ed, edition) {
+  const section = encart();
+  if (!section || !donnees) return;
+  const mensurations = donnees.mensurations ?? [];
+  for (const mesure of MESURES) {
+    const ligne = section.querySelector(`[data-ri-mesure="${mesure.nom}"]`);
+    const html = htmlDeMesure(mensurations, mesure);
+    ligne.querySelector('dd').innerHTML = html;
+    ligne.hidden = edition || !html;
+  }
+  const editeur = section.querySelector('[data-ri-editeur]');
+  editeur.hidden = !edition;
+  editeur.innerHTML = edition ? htmlEditeurDesMensurations(mensurations) : '';
+  if (!edition) {
+    ed.cadres(section.parentElement);
+    return;
+  }
+  if (editeur.dataset.edBranche) return;
+  editeur.dataset.edBranche = '1';
+  editeur.addEventListener('input', () => ed.enEdition && ed.marquerModifie());
+}
+
+/** Les saisies de l'éditeur, par public. */
+function saisiesDesMensurations() {
+  return new Map([...(encart()?.querySelectorAll('[data-ri-editeur] fieldset') ?? [])]
+    .map((f) => [f.dataset.sexe, Object.fromEntries([...f.querySelectorAll('input[data-colonne]')].map((i) => [i.dataset.colonne, i.value]))]));
+}
+
+/** Une case que le navigateur ne lit pas comme un nombre a une valeur vide : sans ce refus, elle serait effacée sans le dire. */
+const refusDesMensurations = () => (encart()?.querySelector('[data-ri-editeur] input:invalid')
+  ? 'Tailles et poids : un nombre entier positif est attendu (taille en cm, poids en kg).'
+  : null);
 
 // --- Relations -----------------------------------------------------------------------------------------------------------------------------------
 function regardsAvecChangements() {
@@ -238,12 +278,13 @@ function poserLesBonus(ed) {
 
 export const races = {
   nom: 'races',
-  actif: (doc) => Boolean(doc.querySelector('[data-ed-magies-innees], [data-ed-relations], [data-ed-bornes]')),
+  actif: (doc) => Boolean(doc.querySelector('[data-ed-informations], [data-ed-magies-innees], [data-ed-relations], [data-ed-bornes]')),
 
   async surcouche(ed, lignes) {
     if (!lignes.some((l) => TABLES_SUIVIES.has(l.table) || (l.table === 'page' && l.cle.id === raceDeLaPage()))) return;
     await charger(ed);
     if (sectionMagies()) sectionMagies().innerHTML = htmlMagies(ed, donnees.magiesInnees.ids);
+    dessinerMensurations(ed, false);
     dessinerBornes(ed, false);
     dessinerRelations(ed, false);
   },
@@ -260,12 +301,13 @@ export const races = {
     cochees = new Set(donnees.magiesInnees.ids);
     editeurMagies(ed);
     brancherRelations(ed);
+    dessinerMensurations(ed, true);
     dessinerBornes(ed, true);
     dessinerRelations(ed, true);
     poserLesBonus(ed);
   },
 
-  verifier: () => bonusDesDons.refus(),
+  verifier: () => refusDesMensurations() ?? bonusDesDons.refus(),
 
   operations(_ed, operations) {
     const ops = [...operations, ...bonusDesDons.operations()];
@@ -273,6 +315,7 @@ export const races = {
       ops.push({ op: 'magies_innees', race: raceDeLaPage(), magies: [...cochees] });
     }
     if (donnees && sectionBornes()?.querySelector('.ed-borne-sens')) ops.push(...operationsDeBornes(raceDeLaPage(), donnees.bornes ?? [], saisiesDesBornes()));
+    if (donnees && encart()?.querySelector('[data-ri-editeur] input')) ops.push(...operationsDeMensurations(raceDeLaPage(), donnees.mensurations ?? [], saisiesDesMensurations()));
     const cases = [...changements].map(([k, echelle]) => {
       const [voit, vu] = k.split('\u0000');
       return { voit, vu, echelle };
@@ -294,6 +337,7 @@ export const races = {
   async apresEnregistrement(ed) {
     await charger(ed);
     if (sectionMagies()) sectionMagies().innerHTML = htmlMagies(ed, donnees.magiesInnees.ids);
+    dessinerMensurations(ed, false);
     dessinerBornes(ed, false);
     dessinerRelations(ed, false);
   },
@@ -308,6 +352,7 @@ export const races = {
     cochees = null;
     if (donnees) {
       if (sectionMagies()) sectionMagies().innerHTML = htmlMagies(ed, donnees.magiesInnees.ids);
+      dessinerMensurations(ed, false);
       dessinerBornes(ed, false);
       dessinerRelations(ed, false);
     }

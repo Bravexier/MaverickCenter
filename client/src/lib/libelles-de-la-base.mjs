@@ -125,6 +125,7 @@ export const NOMS_DES_TABLES = Object.freeze({
   meteo_effet: 'Effet de météo',
   etat_palier: 'Effet selon la résistance',
   niveau_deblocage: 'Déblocage',
+  race_mensuration: 'Tailles et poids de race',
   race_restriction_carac: 'Restriction de caractéristique',
   recette_ingredient: 'Élément de recette',
   recette_produit: 'Produit de recette',
@@ -388,6 +389,10 @@ export const NOMS_DES_COLONNES = geler({
   race_don: { slug: 'Identifiant court', forme: 'Forme', ethnie_id: 'Ethnie de la fiche' },
   race_don_tableau_cellule: { ligne: 'Ligne', colonne: 'Colonne' },
   race_don_tableau_colonne: { derive: 'Rendue depuis l’ethnie' },
+  race_mensuration: {
+    sexe: 'Public (commun, femelle ou mâle)', taille_min_cm: 'Taille minimale (cm)', taille_moy_cm: 'Taille moyenne (cm)', taille_max_cm: 'Taille maximale (cm)',
+    poids_min_kg: 'Poids minimal (kg)', poids_moy_kg: 'Poids moyen (kg)', poids_max_kg: 'Poids maximal (kg)',
+  },
   race_restriction_carac: { operateur: 'Sens de la borne (<, > ou =)' },
   regles_onglet_entree: { adresse: 'Adresse du lien' },
   relation_peuple: { ligne_peuple_id: 'Peuple qui voit', colonne_peuple_id: 'Peuple vu', echelle_id: 'Niveau de relation' },

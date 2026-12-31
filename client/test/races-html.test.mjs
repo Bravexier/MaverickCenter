@@ -14,7 +14,9 @@ import { donneesDesPages } from '../src/lib/pages-db.mjs';
 import { decoderHtml, htmlDeLIcone } from '../src/lib/mots-cles-balises.mjs';
 import { menuLateral, sousEntreesDeLaListe } from './aide-menu-html.mjs';
 import { RACE_COLORS } from '../src/lib/race-kinds.mjs';
-import { racesParNature } from '../src/lib/races-db.mjs';
+import { chargerRaces, racesParNature } from '../src/lib/races-db.mjs';
+import { htmlDeMesure } from '../src/lib/race-informations.mjs';
+import { MESURES } from '../src/lib/race-mensurations.mjs';
 import { normalize } from '../src/lib/text.mjs';
 
 const dossier = fileURLToPath(new URL('../dist/races/', import.meta.url));
@@ -312,5 +314,35 @@ test('pages de race : les sous-entrées de « Les races » portent l’id, le ra
     // les pures d'abord, d'un bloc, puis les hybrides : un groupe est contigu (le glisser-déposer le borne)
     const suite = lignes.map((e) => e.groupe);
     assert.deepEqual(suite, [...suite].sort((a, b) => (a === b ? 0 : a === 'pures' ? -1 : 1)), `${slug} : groupes contigus`);
+  }
+});
+
+// L’encart « Informations générales » (0202, R521) : au-dessus de la description, chaque champ rempli dit ce que la base porte, un champ vide est caché, et
+// l'encart avec eux quand rien n'est rempli.
+test('informations générales : l’encart rend la base, caché quand elle n’a rien', options, () => {
+  const { races } = chargerRaces(base);
+  for (const race of races.values()) {
+    const html = page(adresseDeLaPageEnBase(base, race.id).split('/').filter(Boolean).at(-1));
+    assert.ok(html, `${race.id} : page absente`);
+    const debut = html.indexOf('<aside class="race-card race-infos"');
+    const encart = html.slice(debut, html.indexOf('</aside>', debut));
+    assert.ok(debut > 0, `${race.id} : pas d’encart`);
+    const description = html.indexOf('race-card--description"');
+    assert.ok(description < 0 || debut < description, `${race.id} : l’encart précède la description`);
+    const infos = race.informationsGenerales;
+    const cache = /^<aside [^>]*\shidden[\s>=]/.test(encart);
+    const rien = race.mensurations.length === 0 && infos.blocs.length === 0
+      && ['nom_masculin', 'nom_feminin', 'nom_pluriel', 'note_noms', 'esperance_de_vie', 'culture_reference'].every((c) => !infos[c]);
+    assert.equal(cache, rien, `${race.id} : encart ${rien ? 'vide' : 'rempli'}`);
+    for (const colonne of ['nom_masculin', 'nom_feminin', 'nom_pluriel', 'note_noms', 'esperance_de_vie', 'culture_reference']) {
+      const champ = [...encart.matchAll(/\sdata-ed="([^"]*)"[^>]*>([^<]*)</g)].find((m) => JSON.parse(decoderHtml(m[1]))[2] === colonne);
+      assert.ok(champ, `${race.id} : champ ${colonne} absent`);
+      assert.equal(decoderHtml(champ[2]), infos[colonne] ?? '', `${race.id} : ${colonne}`);
+    }
+    for (const mesure of MESURES) {
+      assert.ok(encart.includes(htmlDeMesure(race.mensurations, mesure)), `${race.id} : ${mesure.nom}`);
+      const ligne = new RegExp(`<div class="race-infos__ligne" data-ri-mesure="${mesure.nom}"([^>]*)>`).exec(encart);
+      assert.equal(/\bhidden\b/.test(ligne[1]), htmlDeMesure(race.mensurations, mesure) === '', `${race.id} : ligne ${mesure.nom}`);
+    }
   }
 });

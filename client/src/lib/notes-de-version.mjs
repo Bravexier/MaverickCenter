@@ -22,6 +22,7 @@ import { TABLES_CALCULEES_RETIREES, TABLES_DERIVEES, TABLES_DES_NOTES, TABLES_HO
 import { sensDuChangement } from './notes-de-version-sens.mjs';
 import { resumeDuPortrait } from './portrait.mjs';
 import { ORDRE_DES_RACES } from './race-kinds.mjs';
+import { LIBELLES_DE_SEXE, SEXES_DE_MENSURATION } from './race-mensurations.mjs';
 import { DECOUVRIR, estHorsDuPlan, LIENS_ET_RENCONTRE, PAGES_ABSORBEES, PAGES_RETIREES, placeDansLeGuide } from './livres.mjs';
 
 /**
@@ -89,7 +90,7 @@ export const TABLES_LUES = [
   // le lire ici le retire des « autres tables » (« Table repere ajoutée », une ligne par repère déplacé du mot-clé). Les synonymes et le type d'un mot-clé
   // (migration 0137) se disent par deux tables logiques, `mot_cle_synonyme` et `mot_cle_categorie`, que lireTables refait des deux structures ; `synonyme`
   // n'est lue que pour cela
-  'sort', 'type_sort', 'magie', 'magie_specialisation', 'mode_hyper_effet', 'classe', 'categorie_classe', 'specialite', 'capacite', 'race', 'race_onglet' /* retirée en 0163 : lue dans la production d'avant (aLaStructureDe0163) */, 'race_don', 'don_bonus',
+  'sort', 'type_sort', 'magie', 'magie_specialisation', 'mode_hyper_effet', 'classe', 'categorie_classe', 'specialite', 'capacite', 'race', 'race_mensuration', 'race_onglet' /* retirée en 0163 : lue dans la production d'avant (aLaStructureDe0163) */, 'race_don', 'don_bonus',
   'race_don_tableau_colonne', 'race_don_tableau_cellule', 'race_magie', 'race_magie_onglet' /* idem */, 'peuple', 'relation_peuple', 'echelle_relation',
   'metier', 'caracteristique', 'page', 'monstre_groupe', 'monstre_espece', 'monstre', 'monstre_rubrique', 'monstre_espece_bloc', 'monstre_butin',
   'monstre_caracteristique', 'monstre_capacite_commune', 'monstre_capacite', 'monstre_capacite_valeur',
@@ -226,6 +227,16 @@ const DEFINITIONS = [
     // 0163 : l'onglet de la race est fondu dans race ; ses colonnes (valeurs de départ, textes) se disent sous la race (aLaStructureDe0163 relit la production d'avant)
     table: 'race', domaine: 'races', cle: ['id'], colonnes: colonnesDe('race').filter((c) => c.colonne !== 'rang_liste'), genre: 'Race',
     groupe: (r) => r.nom, entite: (r) => r.nom, ordre: (r, x) => [x.ordreRace(r.id), 0],
+  },
+  {
+    table: 'race_mensuration', domaine: 'races', cle: ['race_id', 'sexe'], genre: 'Tailles et poids',
+    colonnes: [
+      { colonne: 'taille_min_cm', libelle: 'Taille minimale (cm)' }, { colonne: 'taille_moy_cm', libelle: 'Taille moyenne (cm)' },
+      { colonne: 'taille_max_cm', libelle: 'Taille maximale (cm)' }, { colonne: 'poids_min_kg', libelle: 'Poids minimal (kg)' },
+      { colonne: 'poids_moy_kg', libelle: 'Poids moyen (kg)' }, { colonne: 'poids_max_kg', libelle: 'Poids maximal (kg)' },
+    ],
+    groupe: (r, x) => x.nom('race', r.race_id), entite: (r) => `Tailles et poids : ${LIBELLES_DE_SEXE[r.sexe].toLowerCase()}`,
+    ordre: (r, x) => [x.ordreRace(r.race_id), 1, SEXES_DE_MENSURATION.indexOf(r.sexe)],
   },
   {
     table: 'race_don', domaine: 'races', cle: ['id'], colonnes: colonnesDe('race_don'), genre: 'Don racial',

@@ -19,6 +19,7 @@
 //   { op: 'relations', cases: [{ voit, vu, echelle }] }                                                     relations entre peuples (races)
 //   { op: 'magies_innees', race, magies: [ids] }                                                             magies innées d'une race
 //   { op: 'bornes_de_race', race, caracteristique, operateur, valeur }                                       borne de caractéristique d'une race (R324)
+//   { op: 'mensurations_de_race', race, sexe, taille_min_cm, …, poids_max_kg }                              tailles et poids d'une race (0202)
 //   { op: 'categories', evenement, categories: [ids], avant?: [ids] }                                        catégories d'un événement de la chronologie
 //   { op: 'fusionner_mots_cles', mot_cle, dans }                                                             un mot-clé rejoint un autre (ses pages le suivent)
 //   { op: 'ordonner', onglet, ids } | { op: 'ordonner', races: 'pures' | 'hybrides', ids }                   l'ordre d'un menu d'onglet des Règles (tous ses
@@ -85,7 +86,8 @@ import {
   refusDuRepere, reprendreLeRepere, TABLES_DES_FILLES_DU_MOT_CLE, typeEnColonne,
 } from './edition-mots-cles.mjs';
 import { outilsDesAdresses, refusDeLAdresse } from './edition-adresses.mjs';
-import { bornesDesRaces, caracteristiquesDeLaBase, pagesDeLaRaceHybride } from '../src/lib/races-db.mjs';
+import { bornesDesRaces, caracteristiquesDeLaBase, informationsDeLaRace, mensurationsDesRaces, pagesDeLaRaceHybride } from '../src/lib/races-db.mjs';
+import { COLONNES_DE_MENSURATION, entierSaisi, LIBELLES_DE_SEXE, refusDeMensuration, SEXES_DE_MENSURATION } from '../src/lib/race-mensurations.mjs';
 import { raisonDesAncresRompues } from '../src/lib/ancres-figees.mjs';
 import { decouperCorps } from '../src/lib/markdown-edition.mjs';
 import { fragmentsAjoutes, messageDeRefus } from '../src/lib/markdown-sur.mjs';
@@ -1095,10 +1097,10 @@ function suivreCorpsDeRace(ctx, raceId, { table = null, avant = null, apres = nu
 }
 
 /**
- * Les tables du tableau en panneaux des dons d'une race, que la voie générique d'un lot (`OPERATIONS_DU_LOT`) écrit sans passer par `DOMAINES` : une ligne ou une
+ * Les tables du tableau en panneaux des dons d'une race, et ses tailles et poids (race_mensuration), que la voie générique d'un lot (`OPERATIONS_DU_LOT`) écrit sans passer par `DOMAINES` : une ligne ou une
  * case insérée, modifiée ou retirée y refait aussi le corps de la page de la race (« Nombre : N », lignes du tableau, tableau des écarts).
  */
-const TABLEAU_DES_DONS_D_UNE_RACE = Object.freeze(['race_don_tableau_colonne', 'race_don_tableau_ligne', 'race_don_tableau_cellule']);
+const TABLEAU_DES_DONS_D_UNE_RACE = Object.freeze(['race_don_tableau_colonne', 'race_don_tableau_ligne', 'race_don_tableau_cellule', 'race_mensuration']);
 
 /** Après une écriture générique d'un lot : le corps de la race dont la ligne `avant` (modifiée, retirée) ou `apres` (insérée, modifiée) est une pièce du tableau des dons. */
 function suivreLeTableauDesDons(ctx, table, avant, apres) {
@@ -1336,6 +1338,40 @@ function bornesDeRace(ctx, op) {
   if (enPlace) w.modifier('race_restriction_carac', cle, { operateur: op.operateur, valeur });
   else w.inserer('race_restriction_carac', { ...cle, operateur: op.operateur, valeur, origine: 'races', source_ref: `${provenance(instant)} › ${race.nom} › bornes` });
   return `Borne de ${carac.nom} de ${race.nom} : ${minimum} à ${maximum}`;
+}
+
+/**
+ * Tailles et poids d'une race (0202) : { op: 'mensurations_de_race', race, sexe: 'commun' | 'F' | 'M', taille_min_cm, taille_moy_cm, taille_max_cm,
+ * poids_min_kg, poids_moy_kg, poids_max_kg }. Une ligne par (race, sexe) : une valeur absente garde celle en place, null ou '' la vide ; la ligne est
+ * posée, changée, ou retirée quand plus rien n'y est. Entiers positifs en cm et en kg, minimum <= moyenne <= maximum : sinon refus, rien ne change.
+ */
+function mensurationsDeRace(ctx, op) {
+  const { db, w } = ctx;
+  const race = lireLigne(db, 'race', { id: op.race });
+  if (!race) throw refus(`Tailles et poids : race inconnue (${op.race})`);
+  if (!SEXES_DE_MENSURATION.includes(op.sexe)) throw refus(`Tailles et poids : public « ${op.sexe} » inconnu (commun, F ou M)`);
+  const inconnues = Object.keys(op).filter((c) => !['op', 'race', 'sexe', ...COLONNES_DE_MENSURATION].includes(c));
+  if (inconnues.length) throw refus(`Tailles et poids : champ « ${inconnues[0]} » inconnu`);
+  const cle = { race_id: race.id, sexe: op.sexe };
+  const enPlace = lireLigne(db, 'race_mensuration', cle);
+  const valeurs = Object.fromEntries(COLONNES_DE_MENSURATION.map((c) => [c, op[c] === undefined ? enPlace?.[c] ?? null : entierSaisi(op[c])]));
+  const quoi = `${race.nom} (${LIBELLES_DE_SEXE[op.sexe].toLowerCase()})`;
+  const raison = refusDeMensuration(valeurs);
+  if (raison) throw refus(`Tailles et poids de ${quoi} : ${raison}.`);
+  const vide = COLONNES_DE_MENSURATION.every((c) => valeurs[c] === null);
+  if (vide) {
+    if (enPlace) w.supprimer('race_mensuration', cle);
+  } else if (!enPlace) w.inserer('race_mensuration', { ...cle, ...valeurs });
+  else if (COLONNES_DE_MENSURATION.some((c) => valeurs[c] !== enPlace[c])) w.modifier('race_mensuration', cle, valeurs);
+  if (lireLigne(db, 'page', { id: race.id })) suivreCorpsDeRace(ctx, race.id);
+  return `Tailles et poids de ${quoi} : ${vide ? 'retirés' : 'enregistrés'}`;
+}
+
+/** Une ligne de race_mensuration écrite par la voie générique d'un lot : le même refus en clair que l'opération (avant les CHECK de la table). */
+function verifierLigneDeMensuration(table, ligne) {
+  if (table !== 'race_mensuration') return;
+  const raison = refusDeMensuration(ligne);
+  if (raison) throw refus(`Tailles et poids de ${ligne.race_id} : ${raison}.`);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -4284,7 +4320,7 @@ function supprimer(ctx, op) {
   return DOMAINES[entite.table].supprimer(ctx, op.cle, op).resume;
 }
 
-const OPERATIONS = { modifier, creer, supprimer, relations, magies_innees: magiesInnees, bornes_de_race: bornesDeRace, ordonner: PLAN.ordonner, ...CHRONOLOGIE.operations, ...MOTS_CLES.operations, ...operationsDuBestiaire({ refus, ErreurEdition, provenance }) };
+const OPERATIONS = { modifier, creer, supprimer, relations, magies_innees: magiesInnees, bornes_de_race: bornesDeRace, mensurations_de_race: mensurationsDeRace, ordonner: PLAN.ordonner, ...CHRONOLOGIE.operations, ...MOTS_CLES.operations, ...operationsDuBestiaire({ refus, ErreurEdition, provenance }) };
 
 /**
  * Une opération d'un lot, par le domaine qui la connaît ; un refus (ErreurEdition, ErreurJournal, contrainte de la base) rend son erreur en français, avec la
@@ -4372,6 +4408,7 @@ const OPERATIONS_DU_LOT = {
     if (ferme) throw new ErreurEdition(409, ferme);
     const gelee = ctx.gel !== false ? raisonDuGel(op.table, avant) ?? raisonDeLaColonneTenue(op.table, Object.keys(op.valeurs)) : null;
     if (gelee) throw new ErreurEdition(409, gelee);
+    verifierLigneDeMensuration(op.table, { ...avant, ...op.valeurs });
     const modifiee = ctx.w.modifier(op.table, op.cle, op.valeurs);
     suivreLeTableauDesDons(ctx, op.table, avant, modifiee ?? lireLigne(ctx.db, op.table, op.cle));
     // le rang d'une arme remis par l'annulation d'un lot (décision R517 : une arme rendue à sa famille) : son tableau du corps revient dans l'ordre
@@ -4399,6 +4436,7 @@ const OPERATIONS_DU_LOT = {
     // une ligne de mot-clé d'avant la migration 0136 (une annulation la remet telle qu'elle était) : les colonnes en place seulement ; son repère, s'il en
     // faut un, est remis par l'annulation (serveur/edition-lots.mjs)
     const enPlace = op.table === 'mot_cle' ? structure(ctx.db, 'mot_cle').colonnes : null;
+    verifierLigneDeMensuration(op.table, op.valeurs);
     const inseree = ctx.w.inserer(op.table, enPlace ? Object.fromEntries(Object.entries(op.valeurs).filter(([c]) => enPlace.includes(c))) : op.valeurs);
     if (TABLEAU_DES_DONS_D_UNE_RACE.includes(op.table)) suivreLeTableauDesDons(ctx, op.table, null, { ...op.valeurs, ...inseree });
     return `${op.table} : une ligne`;
@@ -4820,6 +4858,9 @@ export function donneesDeRace(db, raceId) {
   return {
     race: { id: race.id, nom: race.nom },
     magiesInnees: { source: innees.some((m) => m.dans_la_liste === 1) ? 'onglet' : 'matrice', ids: innees.map((m) => m.magie_id) },
+    // l'encart « Informations générales » (0202), sous la même forme que lib/races-db.mjs#chargerRaces
+    informationsGenerales: informationsDeLaRace(race),
+    mensurations: mensurationsDesRaces(db, race.id).get(race.id) ?? [],
     // bornes propres de la race (R324) et caractéristiques de la base avec leurs bornes générales, comme lib/races-db.mjs
     bornes: bornesDesRaces(db).get(race.id) ?? [],
     caracteristiques: caracteristiquesDeLaBase(db),

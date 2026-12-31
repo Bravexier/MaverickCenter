@@ -52,6 +52,7 @@ import {
 } from '../src/lib/ressources.mjs';
 import { TABLES_DES_NOTES } from '../src/lib/tables-de-la-base.mjs';
 import { normalize } from '../src/lib/text.mjs';
+import { COLONNES_DE_MENSURATION, LIBELLES_DE_SEXE, SEXES_DE_MENSURATION } from '../src/lib/race-mensurations.mjs';
 import { idDeSousLigneDeMonstre } from '../src/lib/lignes-d-avant-0154.mjs';
 import { ErreurEdition, enregistrer, listes, raisonDuGel } from './edition.mjs';
 import { auteurDeLEcriture } from './utilisateurs.mjs';
@@ -114,11 +115,13 @@ const magiesDeLOnglet = (db, raceId) => selectionner(db, 'SELECT magie_id FROM r
 const nomDeRace = (db, raceId) => lireLigne(db, 'race', { id: raceId })?.nom ?? raceId;
 
 const OPERATEURS_DE_BORNE = ['<', '>', '='].map((o) => ({ valeur: o, libelle: o }));
+/** Les champs des tailles et des poids d'un public (cm et kg entiers ; les limites sont jugées par le service). */
+const CHAMPS_DE_MENSURATION = Object.fromEntries(COLONNES_DE_MENSURATION.map((c) => [c, { type: 'entier', libelle: `${c.startsWith('taille') ? 'Taille' : 'Poids'} ${c.includes('_min_') ? 'minimum' : c.includes('_max_') ? 'maximum' : 'moyen'} (${c.endsWith('cm') ? 'cm' : 'kg'})` }]));
 
 /**
  * Pour chaque opération du lot et chaque méthode (ACTION : une action du registre) : la table qu'elle sert (le registre doit la poser sur cette table :
  * test/serveur-api-v1.test.mjs), ses champs (format de TABLES : décrits au catalogue, contrôlés par valeurDuChamp ; DELETE : aucun),
- * traduire({ db, ligne, parent, valeurs }) → { operations, cle? } (POST : la clé de la ligne que l'opération crée) et, pour un POST, exemple({ db })
+ * traduire({ db, ligne, parent, valeurs }) → { operations, cle? } (POST : la clé de la ligne que l'opération crée) et, pour un POST, exemple({ db, parent })
  * → un corps qui passerait, ou null (sans elle : pas de corps d'exemple, les valeurs dépendent de l'élément). Rien n'est déduit : chaque traduction
  * écrit ce que la page du site de dev écrirait (mêmes opérations, mêmes refus du service).
  */
@@ -210,6 +213,45 @@ export const TRADUCTIONS = {
       table: 'race_restriction_carac',
       traduire({ ligne }) {
         return { operations: [{ op: 'bornes_de_race', race: ligne.race_id, caracteristique: ligne.caracteristique_id, operateur: null }] };
+      },
+    },
+  },
+  mensurations_de_race: {
+    // tailles et poids d'une race (0202) : une ligne par (race, public) ; le service refuse une valeur non entière, non positive, ou un minimum au-dessus
+    POST: {
+      table: 'race_mensuration',
+      // les six valeurs sont facultatives : seul le public est exigé
+      partiel: true,
+      champs: {
+        sexe: { type: 'choix', libelle: 'Public (commun, femelle « F » ou mâle « M »)', requis: true, choix: SEXES_DE_MENSURATION.map((v) => ({ valeur: v, libelle: LIBELLES_DE_SEXE[v] })) },
+        ...CHAMPS_DE_MENSURATION,
+      },
+      // l'exemple de la documentation : un public que la race de l'adresse d'exemple n'a pas encore (elle les a tous : pas d'exemple)
+      exemple({ db, parent }) {
+        const pris = new Set(selectionner(db, 'SELECT sexe FROM race_mensuration WHERE race_id = ?', parent).map((l) => l.sexe));
+        const sexe = SEXES_DE_MENSURATION.find((v) => !pris.has(v));
+        return sexe ? { sexe, taille_moy_cm: 175 } : null;
+      },
+      traduire({ db, parent, valeurs }) {
+        const cle = { race_id: parent.ligne.id, sexe: valeurs.sexe };
+        if (lireLigne(db, 'race_mensuration', cle)) throw new ErreurApi(409, 'Ce public a déjà ses tailles et poids pour cette race : modifiez-les (PATCH) ou retirez-les (DELETE).');
+        if (COLONNES_DE_MENSURATION.every((c) => valeurs[c] === undefined || valeurs[c] === null)) throw new ErreurApi(400, 'Donnez au moins une taille ou un poids.');
+        return { operations: [{ op: 'mensurations_de_race', race: cle.race_id, ...valeurs }], cle: { sexe: cle.sexe } };
+      },
+    },
+    PATCH: {
+      table: 'race_mensuration',
+      partiel: true,
+      champs: CHAMPS_DE_MENSURATION,
+      traduire({ ligne, valeurs }) {
+        return { operations: [{ op: 'mensurations_de_race', race: ligne.race_id, sexe: ligne.sexe, ...valeurs }] };
+      },
+    },
+    DELETE: {
+      table: 'race_mensuration',
+      traduire({ ligne }) {
+        const vides = Object.fromEntries(COLONNES_DE_MENSURATION.map((c) => [c, null]));
+        return { operations: [{ op: 'mensurations_de_race', race: ligne.race_id, sexe: ligne.sexe, ...vides }] };
       },
     },
   },
@@ -793,15 +835,15 @@ function ligneSousLaLimite(db, o, limite) {
  * Les champs de création d'une ressource ou d'un enfant : ceux de l'entité ENTITES (ceux que l'adresse donne marqués, ceux que le service exige hors
  * d'un cas avec `exige`, ceux que l'API refuse pour certaines valeurs avec `fige` ; un champ toujours refusé n'y est pas ; `exemple` : la valeur que le
  * registre donne à la documentation, null si la base n'en a aucune) et sa limite (`limite` : { champ, nombre, regle, disponible }) ; ou ceux de l'opération
- * du lot qui crée.
+ * du lot qui crée. `parent` : la clé du parent que l'adresse d'exemple donne à une création d'enfant.
  */
-function creationDecrite(db, o, lesListes) {
+function creationDecrite(db, o, lesListes, parent = null) {
   if (!capacitesServies(o).creer) return null;
   const t = traductionDe(o, 'POST');
   if (t) {
     let exemple = null;
     try {
-      exemple = t.exemple?.({ db }) ?? null;
+      exemple = t.exemple?.({ db, parent }) ?? null;
     } catch {
       exemple = null;
     }
@@ -915,6 +957,7 @@ function ressourceDecrite(db, r, { lesListes, exemples }) {
   const capacites = capacitesServies(r);
   const ecrites = new Set(tablesModifiables(r));
   const patch = traductionDe(r, 'PATCH');
+  const exemple = exemples ? exempleDe(db, vue) : undefined;
   return {
     cle: r.cle,
     module: r.module,
@@ -950,6 +993,7 @@ function ressourceDecrite(db, r, { lesListes, exemples }) {
       const ve = vueDe(db, r, e);
       const ce = capacitesServies(e);
       const patchEnfant = traductionDe(e, 'PATCH');
+      const exempleEnfant = exemples ? exempleDEnfant(db, vue, ve) : undefined;
       return {
         cle: e.cle,
         nom: e.nom,
@@ -963,15 +1007,15 @@ function ressourceDecrite(db, r, { lesListes, exemples }) {
         tri: ve.tri,
         capacites: ce,
         colonnes: colonnesDecrites(db, e.table, ce.modifier, lesListes, { o: e, parOperation: patchEnfant?.champs }),
-        creation: creationDecrite(db, e, lesListes),
+        creation: creationDecrite(db, e, lesListes, exempleEnfant?.parent ?? exemple?.cle ?? null),
         suppression: suppressionDecrite(e),
         ...(patchEnfant ? { modification: { operation: patchEnfant.op } } : {}),
-        ...(exemples ? { exemple: exempleDEnfant(db, vue, ve) } : {}),
+        ...(exemples ? { exemple: exempleEnfant } : {}),
       };
     }),
     derivees: (r.derivees ?? []).map((d) => ({ table: d.table, parent: d.parent, ...(d.condition ? { condition: d.condition } : {}) })),
     lignes: nombreDeLignes(db, vue),
-    ...(exemples ? { exemple: exempleDe(db, vue) } : {}),
+    ...(exemples ? { exemple } : {}),
   };
 }
 

@@ -24,8 +24,42 @@
 .race-presentation { display: grid; gap: 1.2rem 1.6rem; grid-template-columns: minmax(0, 1.6fr) minmax(15rem, 1fr); align-items: start; }
 .race-presentation__texte { display: grid; gap: 1.2rem; min-width: 0; }
 .race-presentation__texte > section { scroll-margin-top: 1rem; }
+.race-presentation--sans-texte { grid-template-columns: minmax(0, 1fr); }
+.race-presentation--sans-texte:not(:has(.race-card:not([hidden]))) { display: none; }
+.race-presentation__cote { display: grid; gap: 1.2rem; min-width: 0; }
 .race-card--description { border-left: 4px solid var(--rac); background: var(--rac-soft); }
 .race-card--description h2 { font-size: var(--fs-xl); text-transform: uppercase; letter-spacing: var(--ls-caps); color: var(--muted); }
+
+/* encart « Informations générales » (0202) : un intitulé, sa valeur ; puis le texte libre, sous un filet */
+.race-infos { border-top: 4px solid var(--rac); min-width: 0; overflow-wrap: anywhere; }
+.race-infos h2 { font-size: var(--fs-xl); text-transform: uppercase; letter-spacing: var(--ls-caps); color: var(--muted); }
+.race-infos__liste { display: grid; gap: 0.45rem; margin: 0; }
+.race-infos__ligne { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr); gap: 0 0.7rem; align-items: baseline; }
+.race-infos__ligne[hidden], .race-infos__editeur[hidden] { display: none; }
+.race-infos__ligne dt { font-weight: 600; color: var(--rac-readable); }
+.race-infos__ligne dd { margin: 0; min-width: 0; }
+.race-infos__ligne p { margin: 0; }
+body:not(.ed-mode) .race-infos__champ--m:not(:empty) + .race-infos__champ--f:not(:empty)::before { content: ' / '; }
+.race-infos__champ--pluriel:not(:empty)::before { content: 'Pluriel : '; color: var(--muted); }
+.race-infos__champ--note { font-size: var(--fs-lg); font-style: italic; color: var(--muted); }
+.race-infos__mesure { display: block; }
+.race-infos__public { color: var(--muted); }
+.race-infos__texte:not(:empty) { margin-top: 0.7rem; }
+.race-infos__liste:has(> :not([hidden])) ~ .race-infos__texte:not(:empty) { border-top: 1px solid var(--border); padding-top: 0.7rem; }
+/* en modification : chaque champ porte son intitulé au-dessus de sa saisie */
+body.ed-mode .race-infos__ligne { grid-template-columns: minmax(0, 1fr); }
+body.ed-mode .race-infos__noms { display: grid; gap: 0.45rem; }
+body.ed-mode .race-infos__ligne p + p { margin-top: 0.45rem; }
+body.ed-mode .race-infos .race-infos__champ::before { content: attr(data-libelle); display: block; font-size: var(--fs-xs); font-style: normal; color: var(--muted); }
+body.ed-mode .race-infos__texte { margin-top: 0.7rem; }
+.race-infos__editeur { margin-top: 0.9rem; }
+.race-infos__editeur h3 { margin: 0; font-size: var(--fs-md); }
+.race-infos__editeur > p { margin: 0.2rem 0 0.5rem; font-size: var(--fs-sm); }
+.race-infos__editeur fieldset { margin: 0 0 0.6rem; min-width: 0; padding: 0.3rem 0.6rem 0.5rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.race-infos__saisies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.2rem 0.4rem; margin-top: 0.3rem; }
+.race-infos__saisies-nom { grid-column: 1 / -1; font-weight: 600; font-size: var(--fs-lg); }
+.race-infos__saisies label { min-width: 0; font-size: var(--fs-xs); color: var(--muted); }
+.race-infos__saisies .ed-saisie { min-width: 0; }
 
 .race-traits { display: grid; gap: 0.9rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
 .race-trait { background: var(--surface); border: 1px solid var(--border); border-top-width: 4px; border-radius: var(--radius-lg); padding: 0.8rem 1rem 0.9rem; }
@@ -66,7 +100,13 @@
 .race-card details { margin-top: 0.7rem; }
 .race-card summary { cursor: pointer; color: var(--muted); }
 
-@media (max-width: 52rem) { .race-presentation { grid-template-columns: minmax(0, 1fr); } }
+/* sur une colonne, l'encart reste en haut de la page, avant le texte ; la description reste après lui */
+@media (max-width: 52rem) {
+  .race-presentation { grid-template-columns: minmax(0, 1fr); }
+  .race-presentation__cote { display: contents; }
+  .race-infos { order: -1; }
+  .race-infos[hidden] { display: none; }
+}
 @media (max-width: 44rem) {
   .race-hero { padding: 1.1rem 1rem 1.2rem; }
   .race-stat { min-width: 6.5rem; }
