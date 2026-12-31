@@ -144,7 +144,9 @@ test('/api/v1/ : l’objet, ses magies et ses blocs ; PATCH d’un bloc et de l�
 
 test('les lignes d’un objet partent avec leur magie ou leur page, et le retrait par un lot s’annule', async () => {
   const lignesDuPlan = (id) => planDeLaPage(db, id).ops.filter((o) => o.op === 'ligne' && o.table.startsWith('objet_legendaire'));
-  assert.deepEqual(lignesDuPlan(magies[0]).map((o) => [o.table, o.cle.page_id]), [['objet_legendaire_magie', PAGE]], 'la magie supprimée retire son écu');
+  const porteurs = toutes('SELECT page_id FROM objet_legendaire_magie WHERE magie_id = ? ORDER BY page_id', magies[0]).map((l) => l.page_id); // l'objet d'essai et ceux de la base
+  assert.ok(porteurs.includes(PAGE));
+  assert.deepEqual(lignesDuPlan(magies[0]).map((o) => [o.table, o.cle.page_id]).sort(), porteurs.map((id) => ['objet_legendaire_magie', id]).sort(), 'la magie supprimée retire son écu de chaque objet');
 
   const supprimer = (table, cle) => ({ table, cle, operation: 'supprimer', avant: un(`SELECT * FROM ${table} WHERE ${Object.keys(cle).map((c) => `${c} = ?`).join(' AND ')}`, ...Object.values(cle)) });
   const avant = etat();
