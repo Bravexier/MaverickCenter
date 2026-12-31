@@ -123,10 +123,17 @@ export const poserRace = (db, id, nom) => poserElement(db, 'race', id, nom);
 /** Une classe et sa page : `titre`, celui de la page (son nom par défaut ; un autre : un titre retouché à la main) ; `categorie` (classe-champs.mjs#CATEGORIE_RACIALE : une classe raciale). */
 export const poserClasse = (db, id, nom, { titre = nom, categorie = 'essai' } = {}) => poserElement(db, 'classe', id, nom, { titre, nom_cle: normalize(nom), categorie_id: categorie });
 
-/** Un don de la classe `classe` et sa fiche « Nom (Classe) », de niveau `niveau` et de rang `rang`, seul sur sa ligne. */
-export function poserCapacite(db, id, { classe, nom, niveau = 1, rang = 1 }) {
+/** Un don de la classe `classe` et sa fiche « Nom (Classe) », de niveau `niveau` et de rang `rang`, seul sur sa ligne ; `colonnes` : les autres (nature, specialite_id, type_brut, effet…). */
+export function poserCapacite(db, id, { classe, nom, niveau = 1, rang = 1, ...colonnes }) {
   const titre = `${nom} (${db.prepare('SELECT nom FROM classe WHERE id = ?').get(classe).nom})`;
-  return poserElement(db, 'capacite', id, nom, { titre, classe_id: classe, niveau, rang, nature: 'classe', nom_cle: normalize(nom), type: 'passif', type_brut: 'Passif', origine: 'classes' });
+  return poserElement(db, 'capacite', id, nom, { titre, classe_id: classe, niveau, rang, nature: 'classe', nom_cle: normalize(nom), type: 'passif', type_brut: 'Passif', origine: 'classes', ...colonnes });
+}
+
+/** Une spécialité de la classe `classe`, au nom écrit en capitales comme dans sa bannière. Rend son id. */
+export function poserSpecialite(db, classe, nom) {
+  const id = `${classe}#specialite:${normalize(nom)}`;
+  inserer(db, 'specialite', { id, classe_id: classe, nom: nom.toUpperCase(), nom_cle: normalize(nom), origine: 'classes' });
+  return id;
 }
 
 /** Un onglet des Règles (son id est un nom réservé : /regles/<onglet>/). */

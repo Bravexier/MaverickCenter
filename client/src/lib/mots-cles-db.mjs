@@ -192,7 +192,7 @@ export function motsClesDeLaBase(db, { elements = true } = {}) {
   if (elements) {
     for (const [id, [premier]] of lireLesElements(db, s, (motCle) => parId.get(motCle)?.libelle)) {
       const m = parId.get(id);
-      if (m && premier) m.element = { table: premier.table, id: premier.id, adresse: premier.adresse, texte: premier.texte };
+      if (m && premier) m.element = { table: premier.table, id: premier.id, adresse: premier.adresse, texte: premier.texte, ...(premier.don ? { don: premier.don } : {}) };
     }
   }
   return [...parId.values()];
@@ -276,7 +276,8 @@ export function pagesDesLiens(db, motsCles = motsClesDeLaBase(db)) {
 
 /**
  * Les éléments auxquels chaque mot-clé renvoie (décision R309, migration 0131) : Map(id du mot-clé → [{ table, id, nom, adresse, texte }]), dans l'ordre
- * page, sort, type de sort, magie, type de dégâts, monnaie. `texte` : le résumé d'une page, les effets d'un sort, sinon null. Un type de sort et un type
+ * page, sort, type de sort, magie, type de dégâts, monnaie. `texte` : le résumé d'une page, les effets d'un sort, sinon null. La fiche d'un don de classe porte
+ * aussi `don` (lignesDesDons). Un type de sort et un type
  * de dégâts n'ont pas de nom à eux : celui de leur mot-clé. Une table ou une colonne absente (base d'avant la migration) ne donne aucun élément. Le
  * repère n'en est pas un : il tient lieu d'élément au mot-clé qui n'en a pas (lireUnMotCle, elementDuMotCle).
  * @param {import('node:sqlite').DatabaseSync} db
@@ -295,6 +296,28 @@ function nomsDesMotsCles(db, s) {
   return new Map(db.prepare(`SELECT id, ${cleDuMotCle(s)} FROM mot_cle`).all().map((m) => [m.id, champs.get(m.id)?.libelle ?? m.cle]));
 }
 
+const COLONNES_DU_DON = { capacite: ['classe_id', 'specialite_id', 'nature', 'niveau', 'nom_cle', 'type_brut', 'effet'], classe: ['nom'], specialite: ['nom'] };
+/** « du Guerrier », « de l’Archer ». */
+const duNomDeClasse = (nom) => (/^[aeiouyhàâäéèêëîïôöûüœ]/i.test(nom) ? `de l’${nom}` : `du ${nom}`);
+
+/**
+ * Ce que la bulle d'un don de classe dit sous son nom (décision R523) : Map(id de sa fiche → « Don de niveau 1 du Martiale et du
+ * Goleois, actif (X tour/combat) »). Sa classe, puis celles qui ont le même don (même nom, même niveau, même type, même effet) ; la spécialité dont il
+ * dépend, écrite comme son don ; son type tel qu'écrit, balises comprises. Vide sur une base d'essai qui n'a pas ces colonnes.
+ */
+function lignesDesDons(db) {
+  if (Object.entries(COLONNES_DU_DON).some(([t, colonnes]) => !tableExiste(db, t) || colonnes.some((c) => !colonnesDe(db, t).includes(c)))) return new Map();
+  const dons = db.prepare(`SELECT c.id, c.nature, c.niveau, c.nom_cle, c.effet, c.type_brut, k.nom AS classe,
+      coalesce((SELECT d.nom FROM capacite d WHERE d.specialite_id = s.id AND d.nature = 'specialite' ORDER BY d.id LIMIT 1), s.nom) AS specialite
+    FROM capacite c JOIN classe k ON k.id = c.classe_id LEFT JOIN specialite s ON s.id = c.specialite_id ORDER BY k.nom, c.id`).all();
+  for (const d of dons) d.type = (d.type_brut ?? '').trim().replace(/\s+/g, ' ').replace(/^./, (x) => x.toLowerCase());
+  const memes = Map.groupBy(dons, (d) => JSON.stringify([d.nature, d.nom_cle, d.niveau, d.type, d.effet]));
+  const porteur = (d) => `${duNomDeClasse(d.classe)}${d.specialite && d.nature !== 'specialite' ? ` (${d.specialite})` : ''}`;
+  const enListe = new Intl.ListFormat('fr');
+  return new Map([...memes.values()].flatMap((groupe) => groupe.map((d) => [d.id, `${d.nature === 'specialite' ? 'Spécialité' : 'Don'} de niveau ${d.niveau} `
+    + `${enListe.format([d, ...groupe.filter((x) => x !== d)].map(porteur))}${d.type ? `, ${d.type}` : ''}`])));
+}
+
 /** elementsDesMotsCles, `nomDe` donnant le nom du mot-clé `id` (undefined : le mot-clé n'existe pas, son type de sort ou de dégâts est ignoré). */
 function lireLesElements(db, s, nomDe) {
   const sortie = new Map();
@@ -309,7 +332,9 @@ function lireLesElements(db, s, nomDe) {
   // l'adresse d'aujourd'hui : le segment renommé de la page (d'un sort : celui de sa magie) lu en base (R316)
   const segments = slugsDAdresse(db);
   const adresseDe = (id) => adresseDeLaPage(id, segments.get(id) ?? null);
-  ajouter('page', `SELECT id, mot_cle_id, titre AS nom, ${texteDe('page', 'resume')} AS resume FROM page WHERE mot_cle_id IS NOT NULL ORDER BY id`, (l) => ({ adresse: adresseDe(l.id), texte: l.resume ?? null }));
+  const dons = lignesDesDons(db);
+  ajouter('page', `SELECT id, mot_cle_id, titre AS nom, ${texteDe('page', 'resume')} AS resume FROM page WHERE mot_cle_id IS NOT NULL ORDER BY id`,
+    (l) => ({ adresse: adresseDe(l.id), texte: l.resume ?? null, ...(dons.has(l.id) ? { don: dons.get(l.id) } : {}) }));
   ajouter('sort', `SELECT id, mot_cle_id, nom, ${texteDe('sort', 'effets')} AS effets FROM sort WHERE mot_cle_id IS NOT NULL ORDER BY id`,
     (l) => ({ adresse: adresseDuSort(l.id, segments.get(String(l.id).split('#sort:')[0]) ?? null), texte: l.effets ?? null }));
   // un type de sort ou de dégâts porte le nom de son mot-clé (celui de son élément depuis la migration 0136)
