@@ -74,6 +74,19 @@ export const RESSOURCES = [
         operations: { POST: 'bornes_de_race', PATCH: 'bornes_de_race', DELETE: 'bornes_de_race' },
       },
       {
+        cle: 'mensurations',
+        nom: 'Tailles et poids de race',
+        noms: 'Tailles et poids',
+        table: 'race_mensuration',
+        parent: { race_id: 'id' },
+        tri: 'sexe',
+        description:
+          'Les tailles (cm) et les poids (kg) minimum, moyens et maximum de la race, une ligne par public (`commun`, `F` femelle, `M` mâle), tous facultatifs ' +
+          '(encart « Informations générales », migration 0202) ; écrits par l’opération `mensurations_de_race` : POST pose la ligne d’un public, PATCH la change ' +
+          '(`null` vide une valeur ; la dernière vidée retire la ligne), DELETE la retire ; entiers positifs, minimum ≤ moyenne ≤ maximum (400 sinon).',
+        operations: { POST: 'mensurations_de_race', PATCH: 'mensurations_de_race', DELETE: 'mensurations_de_race' },
+      },
+      {
         cle: 'acces-aux-magies',
         nom: 'Accès à une magie innée',
         noms: 'Accès aux magies innées',

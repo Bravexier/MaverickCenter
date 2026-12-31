@@ -24,7 +24,7 @@
 --     L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 201;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 202;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -1977,6 +1977,15 @@ CREATE TABLE race (
   dons_rubrique_nom    TEXT    CHECK (dons_rubrique_nom IS NULL OR length(dons_rubrique_nom) > 0),          -- colonne du nom du don (« Nom ») ; NULL si absente
   dons_rubrique_don    TEXT    CHECK (dons_rubrique_don IS NULL OR length(dons_rubrique_don) > 0),          -- colonne du don (« Don »)
   dons_tableau_titre   TEXT    CHECK (dons_tableau_titre IS NULL OR length(dons_tableau_titre) > 0),        -- nom écrit sur le tableau en panneaux (Drakos : « Écaille draconique »)
+  -- ▸ ENCART « Informations générales » de la page de race (migration 0202, demande du propriétaire). Tout est facultatif, NULL = rien à afficher ;
+  -- tailles et poids sont dans race_mensuration. Les noms ne se déduisent pas de `nom` : seul ce qui est écrit s'affiche (Lamia : le féminin seul).
+  nom_masculin      TEXT CHECK (nom_masculin IS NULL OR length(nom_masculin) > 0),             -- nom d'un membre masculin de la race
+  nom_feminin       TEXT CHECK (nom_feminin IS NULL OR length(nom_feminin) > 0),               -- nom d'un membre féminin (« Farfadette »)
+  nom_pluriel       TEXT CHECK (nom_pluriel IS NULL OR length(nom_pluriel) > 0),               -- nom au pluriel
+  note_noms         TEXT CHECK (note_noms IS NULL OR length(note_noms) > 0),                   -- précision sur ces noms (différence seulement à l'écrit…)
+  esperance_de_vie  TEXT CHECK (esperance_de_vie IS NULL OR length(esperance_de_vie) > 0),     -- texte court, un nombre compris : jamais typé
+  culture_reference TEXT CHECK (culture_reference IS NULL OR length(culture_reference) > 0),   -- culture du monde réel prise pour référence
+  informations      TEXT CHECK (informations IS NULL OR length(informations) > 0),             -- texte libre, blocs Markdown comme `description`
   CHECK ((dons_rubrique IS NULL) = (dons_rubrique_don IS NULL)),
   CHECK (dons_rubrique_nom IS NULL OR dons_rubrique IS NOT NULL)
 ) STRICT;
@@ -1996,6 +2005,28 @@ CREATE TABLE race_restriction_carac (
 ) STRICT, WITHOUT ROWID;
 
 CREATE INDEX race_restriction_carac_carac ON race_restriction_carac (caracteristique_id, operateur, valeur);
+
+-- RACE_MENSURATION : tailles et poids d'une race (encart « Informations générales », migration 0202, demande du propriétaire). Une ligne par race et par
+-- public : 'commun' (valeur sans distinction de sexe), 'F' ou 'M' (mêmes codes que personnage.sexe). Seules les valeurs écrites sont posées : pas de
+-- ligne vide, chaque borne est facultative. Une ligne 'commun' et des lignes par sexe peuvent coexister (taille commune, poids par sexe).
+CREATE TABLE race_mensuration (
+  race_id       TEXT    NOT NULL REFERENCES race(id),
+  sexe          TEXT    NOT NULL CHECK (sexe IN ('commun', 'F', 'M')),
+  taille_min_cm INTEGER CHECK (taille_min_cm > 0),   -- tailles en centimètres entiers (1m85 = 185)
+  taille_moy_cm INTEGER CHECK (taille_moy_cm > 0),
+  taille_max_cm INTEGER CHECK (taille_max_cm > 0),
+  poids_min_kg  INTEGER CHECK (poids_min_kg > 0),    -- poids en kilogrammes entiers
+  poids_moy_kg  INTEGER CHECK (poids_moy_kg > 0),
+  poids_max_kg  INTEGER CHECK (poids_max_kg > 0),
+  PRIMARY KEY (race_id, sexe),
+  CHECK (coalesce(taille_min_cm, taille_moy_cm, taille_max_cm, poids_min_kg, poids_moy_kg, poids_max_kg) IS NOT NULL),
+  CHECK (taille_min_cm <= taille_moy_cm),
+  CHECK (taille_moy_cm <= taille_max_cm),
+  CHECK (taille_min_cm <= taille_max_cm),
+  CHECK (poids_min_kg <= poids_moy_kg),
+  CHECK (poids_moy_kg <= poids_max_kg),
+  CHECK (poids_min_kg <= poids_max_kg)
+) STRICT, WITHOUT ROWID;
 
 -- ETHNIE : une ligne par ligne de l'onglet « Bonus Race » (96) : sous-race, origine ou variété d'une race ; plus les ethnies uniques « Fongoïde » et
 -- « Gémidien » (décision R239 (3), migration 0120 : sans don d'ethnie, descriptif NULL, race_brut = le nom de la race)

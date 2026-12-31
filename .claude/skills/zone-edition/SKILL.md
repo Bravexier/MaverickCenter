@@ -39,6 +39,7 @@ user-invocable: false
 - `genre` des 9 extensions de ressource est une colonne interne (`COLONNES_INTERNES`, `serveur/edition-journal.mjs`) : masquée, jamais notée au journal ni servie par l'API. Une nouvelle extension à clé composée s'ajoute à la liste.
 - Un refus de clé étrangère porte `detailCle` (clé nommée), produit par `detailDUneCleEtrangere` (`edition-journal.mjs`) et lu par `messageSqlite` (`edition.mjs`).
 - Composants : une clé vers une des 9 extensions compte comme citation de ressource (`lib/composants-db.mjs`, `EXTENSIONS_DE_RESSOURCE`) ; toute nouvelle extension visée y figure, sinon pas de 409 propre (`serveur-garde-fous-ressources`).
+- `mensurations_de_race` (contrôle `lib/race-mensurations.mjs`, skill `zone-races`) : une écriture de `race_mensuration` par la voie générique d'un lot passe le même contrôle et refait le corps de la race.
 - Lots de changements (R274, R275 ; une voie d'écriture à côté d'`enregistrer`, avec ses mêmes obligations) : skill `zone-edition-lots`.
 - `enregistrer` accepte `suite` : des écritures hors du journal dans la transaction du lot (les tags de la galerie, skill `zone-galerie`) ; sans ligne au journal, aucun en-tête de `modification_lot` ne reste.
 - Les découpages (`metier-champs.mjs`, `sort-analyse.mjs`, `classe-champs.mjs`) refont ceux des importeurs.

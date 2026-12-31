@@ -220,6 +220,15 @@ export const TABLES = {
     libelle: 'Race',
     colonnes: {
       presentation: { type: 'texte', libelle: 'Présentation' },
+      // l'encart « Informations générales » (migration 0202), tout facultatif : une saisie vide donne NULL. Tailles et poids : race_mensuration,
+      // par l'opération `mensurations_de_race`
+      nom_masculin: { type: 'ligne', libelle: 'Nom au masculin' },
+      nom_feminin: { type: 'ligne', libelle: 'Nom au féminin' },
+      nom_pluriel: { type: 'ligne', libelle: 'Nom au pluriel' },
+      note_noms: { type: 'ligne', libelle: 'Note sur les noms' },
+      esperance_de_vie: { type: 'ligne', libelle: 'Espérance de vie' },
+      culture_reference: { type: 'ligne', libelle: 'Culture de référence (monde réel)' },
+      informations: { type: 'texte', libelle: 'Informations (texte libre)' },
       // la place de la race dans le menu latéral des races, la liste /races/ et le tableau des magies innées (migration 0092 ; réponse du propriétaire
       // « /races/ suit, le reste figé ») : réordonnée par glisser-déposer dans son groupe (opération `ordonner`, serveur/edition-plan.mjs) ; pas
       // UNIQUE ; la fiche et /magies/ gardent l'ordre du code (lib/race-kinds.mjs#ORDRE_DES_RACES), race.ordre celui de l'onglet « Race »

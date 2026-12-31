@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 516 décisions, de R1 à R520, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 517 décisions, de R1 à R521, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -522,3 +522,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R518 | Arbalètes et armures élémentaires (2026-12-28). Aucune… |
 | R519 | Fiche : le chakra d'un sort passe en corruption (2026-… |
 | R520 | Fiche : un sort lancé « avec corruption » dépense la c… |
+| R521 | Pages de race : un encart « Informations générales » (… |

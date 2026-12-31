@@ -52,6 +52,7 @@ import {
 } from '../src/lib/ressources.mjs';
 import { TABLES_DES_NOTES } from '../src/lib/tables-de-la-base.mjs';
 import { normalize } from '../src/lib/text.mjs';
+import { COLONNES_DE_MENSURATION, LIBELLES_DE_SEXE, SEXES_DE_MENSURATION } from '../src/lib/race-mensurations.mjs';
 import { idDeSousLigneDeMonstre } from '../src/lib/lignes-d-avant-0154.mjs';
 import { ErreurEdition, enregistrer, listes, raisonDuGel } from './edition.mjs';
 import { auteurDeLEcriture } from './utilisateurs.mjs';
@@ -114,6 +115,8 @@ const magiesDeLOnglet = (db, raceId) => selectionner(db, 'SELECT magie_id FROM r
 const nomDeRace = (db, raceId) => lireLigne(db, 'race', { id: raceId })?.nom ?? raceId;
 
 const OPERATEURS_DE_BORNE = ['<', '>', '='].map((o) => ({ valeur: o, libelle: o }));
+/** Les champs des tailles et des poids d'un public (cm et kg entiers ; les limites sont jugées par le service). */
+const CHAMPS_DE_MENSURATION = Object.fromEntries(COLONNES_DE_MENSURATION.map((c) => [c, { type: 'entier', libelle: `${c.startsWith('taille') ? 'Taille' : 'Poids'} ${c.includes('_min_') ? 'minimum' : c.includes('_max_') ? 'maximum' : 'moyen'} (${c.endsWith('cm') ? 'cm' : 'kg'})` }]));
 
 /**
  * Pour chaque opération du lot et chaque méthode (ACTION : une action du registre) : la table qu'elle sert (le registre doit la poser sur cette table :
@@ -210,6 +213,44 @@ export const TRADUCTIONS = {
       table: 'race_restriction_carac',
       traduire({ ligne }) {
         return { operations: [{ op: 'bornes_de_race', race: ligne.race_id, caracteristique: ligne.caracteristique_id, operateur: null }] };
+      },
+    },
+  },
+  mensurations_de_race: {
+    // tailles et poids d'une race (0202) : une ligne par (race, public) ; le service refuse une valeur non entière, non positive, ou un minimum au-dessus
+    POST: {
+      table: 'race_mensuration',
+      // les six valeurs sont facultatives : seul le public est exigé
+      partiel: true,
+      champs: {
+        sexe: { type: 'choix', libelle: 'Public (commun, femelle « F » ou mâle « M »)', requis: true, choix: SEXES_DE_MENSURATION.map((v) => ({ valeur: v, libelle: LIBELLES_DE_SEXE[v] })) },
+        ...CHAMPS_DE_MENSURATION,
+      },
+      // l'exemple de la documentation : la ligne « commun » d'une race qui ne l'a pas encore
+      exemple({ db }) {
+        const race = selectionner(db, "SELECT id FROM race WHERE id NOT IN (SELECT race_id FROM race_mensuration WHERE sexe = 'commun') ORDER BY ordre LIMIT 1")[0];
+        return race ? { sexe: 'commun', taille_moy_cm: 175 } : null;
+      },
+      traduire({ db, parent, valeurs }) {
+        const cle = { race_id: parent.ligne.id, sexe: valeurs.sexe };
+        if (lireLigne(db, 'race_mensuration', cle)) throw new ErreurApi(409, 'Ce public a déjà ses tailles et poids pour cette race : modifiez-les (PATCH) ou retirez-les (DELETE).');
+        if (COLONNES_DE_MENSURATION.every((c) => valeurs[c] === undefined || valeurs[c] === null)) throw new ErreurApi(400, 'Donnez au moins une taille ou un poids.');
+        return { operations: [{ op: 'mensurations_de_race', race: cle.race_id, ...valeurs }], cle: { sexe: cle.sexe } };
+      },
+    },
+    PATCH: {
+      table: 'race_mensuration',
+      partiel: true,
+      champs: CHAMPS_DE_MENSURATION,
+      traduire({ ligne, valeurs }) {
+        return { operations: [{ op: 'mensurations_de_race', race: ligne.race_id, sexe: ligne.sexe, ...valeurs }] };
+      },
+    },
+    DELETE: {
+      table: 'race_mensuration',
+      traduire({ ligne }) {
+        const vides = Object.fromEntries(COLONNES_DE_MENSURATION.map((c) => [c, null]));
+        return { operations: [{ op: 'mensurations_de_race', race: ligne.race_id, sexe: ligne.sexe, ...vides }] };
       },
     },
   },

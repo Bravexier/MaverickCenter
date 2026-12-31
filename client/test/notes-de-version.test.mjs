@@ -983,3 +983,12 @@ test('bonus d’un don à limites (R506 à R510) : posture et type de dégâts p
     ['ajoute', null, 'Dégâts des armes (de contact) +8, posture Posture A'],
   ]);
 });
+
+test('tailles et poids d’une race (R521) : dits sous la race, avec le public en clair, jamais dans les autres tables', () => {
+  const t = () => ({ race: [{ id: 'races/essai', nom: 'Race d’essai', ordre: 1 }], race_mensuration: [] });
+  const dev = t();
+  dev.race_mensuration.push({ race_id: 'races/essai', sexe: 'F', taille_min_cm: 150 });
+  const lignes = comparerBases({ tables: dev }, { tables: t() });
+  assert.ok(lignes.length > 0);
+  assert.ok(lignes.every((l) => l.domaine === 'races' && l.groupe === 'Race d’essai' && l.entite === 'Tailles et poids : femelle'));
+});

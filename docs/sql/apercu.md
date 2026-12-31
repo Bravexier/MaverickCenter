@@ -1,6 +1,6 @@
 # Aperçu du schéma de la base
 
-> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 234 tables, 0 tables de recherche, 30 vues.
+> **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` : ne pas l'éditer. Version compacte de [`structure.md`](structure.md) (qui détaille chaque colonne) pour relire le schéma d'un coup d'œil : 235 tables, 0 tables de recherche, 30 vues.
 > Ce qui reste à trancher sur le **contenu** (pas sur la forme) est dans [`a-valider.md`](a-valider.md).
 
 **Lecture des colonnes** : **gras** = clé primaire ; `→table` = clé étrangère vers cette table ; `?` = peut être absente (`NULL`, jamais une valeur inventée) ; `+provenance` = `origine` (famille d'import) et `source_ref` (classeur › onglet › plage). Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté.
@@ -158,14 +158,15 @@
 
 ## 7. RACES, ETHNIES, ACCESSIBILITÉS (famille « races »)
 
-**Relations dans cette section** : `ethnie_resistance→ethnie`, `ethnie→race`, `peuple→ethnie`, `peuple→race`, `race_classe→race`, `race_don_tableau_cellule→race`, `race_don_tableau_cellule→race_don_tableau_colonne`, `race_don_tableau_cellule→race_don_tableau_ligne`, `race_don_tableau_colonne→race`, `race_don_tableau_ligne→ethnie`, `race_don_tableau_ligne→race`, `race_don→ethnie`, `race_don→race`, `race_magie→race`, `race_restriction_carac→race`, `relation_peuple→echelle_relation`, `relation_peuple→peuple`
+**Relations dans cette section** : `ethnie_resistance→ethnie`, `ethnie→race`, `peuple→ethnie`, `peuple→race`, `race_classe→race`, `race_don_tableau_cellule→race`, `race_don_tableau_cellule→race_don_tableau_colonne`, `race_don_tableau_cellule→race_don_tableau_ligne`, `race_don_tableau_colonne→race`, `race_don_tableau_ligne→ethnie`, `race_don_tableau_ligne→race`, `race_don→ethnie`, `race_don→race`, `race_magie→race`, `race_mensuration→race`, `race_restriction_carac→race`, `relation_peuple→echelle_relation`, `relation_peuple→peuple`
 
 **Vers d'autres sections** : `ethnie_resistance→etat (§4)`, `ethnie_resistance→magie (§3)`, `ethnie→magie (§3)`, `race_classe→classe (§6)`, `race_magie→magie (§3)`, `race_restriction_carac→caracteristique (§2)`, `race→page (§1)`
 
 | Table | Rôle | Colonnes |
 | --- | --- | --- |
-| `race` | RACE : une ligne par race (29 : les 27 des cinq onglets du classeur, plus Fongoïde et Gémidien, races pures de la mise à jour de Décembre, décision R239, migration 0120 ; le guide dit « 23 disponibles | **id**→page, nom, ordre, presentation?, sante_depart, chakra_depart, barriere_bonus, vitesse_sol, vitesse_nage, ap?, am?, divers?, remarque?, mono_magie, rang_liste?, onglet, description_generale, histoire, description?, avantages, inconvenients, don_base, dons_rubrique?, dons_rubrique_nom?, dons_rubrique_don?, dons_tableau_titre?, +provenance |
+| `race` | RACE : une ligne par race (29 : les 27 des cinq onglets du classeur, plus Fongoïde et Gémidien, races pures de la mise à jour de Décembre, décision R239, migration 0120 ; le guide dit « 23 disponibles | **id**→page, nom, ordre, presentation?, sante_depart, chakra_depart, barriere_bonus, vitesse_sol, vitesse_nage, ap?, am?, divers?, remarque?, mono_magie, rang_liste?, onglet, description_generale, histoire, description?, avantages, inconvenients, don_base, dons_rubrique?, dons_rubrique_nom?, dons_rubrique_don?, dons_tableau_titre?, nom_masculin?, nom_feminin?, nom_pluriel?, note_noms?, esperance_de_vie?, culture_reference?, informations?, +provenance |
 | `race_restriction_carac` | RACE_RESTRICTION_CARAC : restrictions de caractéristique d'une race (onglet « Race », 6 paires de colonnes « < ou > » / « Restrictions <caractéristique> »). | **race_id**→race, **caracteristique_id**→caracteristique, operateur, valeur, +provenance |
+| `race_mensuration` | RACE_MENSURATION : tailles et poids d'une race (encart « Informations générales », migration 0202, demande du propriétaire). | **race_id**→race, **sexe**, taille_min_cm?, taille_moy_cm?, taille_max_cm?, poids_min_kg?, poids_moy_kg?, poids_max_kg? |
 | `ethnie` | ETHNIE : une ligne par ligne de l'onglet « Bonus Race » (96) : sous-race, origine ou variété d'une race ; plus les ethnies uniques « Fongoïde » et « Gémidien » (décision R239 (3), migration 0120 : san | **id**, race_id→race, slug, nom, ordre, libelle?, magie_id→magie?, descriptif?, race_brut, bonus_pv?, bonus_chakra?, bonus_barriere?, bonus_ap?, bonus_am?, bonus_vitesse?, remarque?, +provenance |
 | `ethnie_resistance` | Résistances d'une ethnie (col. | **ethnie_id**→ethnie, **rang**, cible_magie_id→magie?, cible_etat_id→etat?, cible_brut?, valeur, +provenance |
 | `race_classe` | RACE_CLASSE : matrice « Accessibilité de Classe » : 27 races x 39 classes = 1 053 lignes (712 à 1, 341 à 0) ; plus les colonnes 40 (Boxeur) et 41 (Porte-étendard), absentes de la fiche, ouvertes à tou | **race_id**→race, **classe_id**→classe, ordre, accessible, +provenance |
