@@ -212,7 +212,10 @@ test('présentation, description, Mode Hyper et ethnies : section ajoutée, reti
   const remise = corpsDeRace(c, nain, sansDescription);
   assert.equal(remise, corps.get('races/nain'), 'la description revient à sa place, après « Histoire »');
   const p = corpsDeRace(corps.get('races/nain'), modifier(nain, 'race', { id: 'races/nain' }, { presentation: 'Une race *trapue*.' }), nain);
-  assert.ok(p.startsWith('Une race \\*trapue\\*.\n\n## Présentation\n'));
+  // la première section est « Informations générales » quand l'encart est rempli (R521), sinon « Présentation »
+  const [premiere] = titres(corps.get('races/nain'));
+  assert.ok(['Informations générales', 'Présentation'].includes(premiere), premiere);
+  assert.ok(p.startsWith(`Une race \\*trapue\\*.\n\n## ${premiere}\n`));
   const goleois = etats.get('races/goleois');
   const h = corpsDeRace(corps.get('races/goleois'), modifier(goleois, 'mode_hyper_effet', { race_id: 'races/goleois' }, { effet: 'Premier effet.\n\n- puce' }), goleois);
   // le nom de la capacité tel que la base l'écrit aujourd'hui (le site de dev peut le changer)
