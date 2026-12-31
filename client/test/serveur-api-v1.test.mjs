@@ -339,6 +339,38 @@ test('les exemples de création de la description réussissent tels quels (201),
   }
 });
 
+test('tailles et poids d’une race (R521) : l’exemple de création prend un public libre de la race de l’adresse ; créer, modifier, vider, retirer', () => {
+  const creation = () => {
+    const op = operationsDe(ok(appel('GET', '/api/v1/openapi.json'))).find((o) => o.id === 'creer_races__mensurations');
+    return { race: op.parametres.find((x) => x.nom === 'cle').exemple, exemple: op.corps.exemple ? JSON.parse(op.corps.exemple) : null };
+  };
+  const gardees = lignes('SELECT * FROM race_mensuration');
+  const adresse = (race) => `/api/v1/races/${seg(race)}/mensurations/`;
+  const poser = (race, corps) => appel('POST', adresse(race), corps);
+  try {
+    db.exec('DELETE FROM race_mensuration');
+    // un public après l'autre : l'exemple change de public, et n'existe plus quand la race les a tous
+    const { race } = creation();
+    for (const sexe of ['commun', 'F', 'M']) {
+      const { race: prise, exemple } = creation();
+      assert.deepEqual([prise, exemple?.sexe], [race, sexe]);
+      ok(poser(race, exemple), 201);
+    }
+    assert.equal(creation().exemple, null);
+    assert.equal(poser(race, { sexe: 'F', taille_moy_cm: 170 }).statut, 409, 'un public déjà posé');
+    const femelle = `${adresse(race)}F/`;
+    ok(appel('PATCH', femelle, { taille_min_cm: 150, poids_moy_kg: 60 }));
+    assert.deepEqual(ligne("SELECT taille_min_cm, taille_moy_cm, poids_moy_kg FROM race_mensuration WHERE race_id = ? AND sexe = 'F'", race), { taille_min_cm: 150, taille_moy_cm: 175, poids_moy_kg: 60 });
+    assert.equal(appel('PATCH', femelle, { taille_min_cm: 999 }).statut, 400, 'un minimum au-dessus de la moyenne');
+    ok(appel('DELETE', femelle));
+    assert.equal(ligne("SELECT 1 FROM race_mensuration WHERE race_id = ? AND sexe = 'F'", race), null);
+    assert.equal(poser(race, { sexe: 'F' }).statut, 400, 'aucune valeur');
+  } finally {
+    db.exec('DELETE FROM race_mensuration');
+    for (const l of gardees) db.prepare(`INSERT INTO race_mensuration (${Object.keys(l).join(', ')}) VALUES (${Object.keys(l).map(() => '?').join(', ')})`).run(...Object.values(l));
+  }
+});
+
 test('liste : pagination, recherche sans accents, tri (« - » : décroissant, la clé départage), filtres exacts, colonne inconnue refusée', () => {
   const tout = ok(appel('GET', `/api/v1/metiers/?limite=${LIMITE_MAX}`));
   assert.equal(tout.total, ligne('SELECT count(*) AS n FROM metier').n);
