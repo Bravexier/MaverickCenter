@@ -27,6 +27,7 @@ import { chargerJournal } from './aide-journal.mjs';
 import { adresseDeLaPageEnBase, indexDesAdresses, pageDeLAdresse } from '../src/lib/adresses-db.mjs';
 import { cheminBase } from '../src/lib/donnees.mjs';
 import { ENTITES, MOT_CLE_RACE_HYBRIDE, TABLES, TABLES_FIGEES } from '../src/lib/edition-modele.mjs';
+import { lireHistorique } from '../src/lib/historique-site.mjs';
 import { mentionsDe } from '../src/lib/mentions-des-mots-cles.mjs';
 import { estVerrouille, MOTS_CLES_PROTEGES } from '../src/lib/mots-cles.mjs';
 import { motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
@@ -97,7 +98,9 @@ test('R219 (1), (2), état d’import : verrou = 1 exactement pour les mots-clé
     const lus = db.prepare('SELECT id, verrou, monnaie_id FROM mot_cle').all().map((m) => ({ ...m, url: lireUnMotCle(db, m.id).url }));
     const attendu = (m) => (m.url !== null || monnaies.has(m.monnaie_id) || MOTS_CLES_PROTEGES.has(m.id) ? 1 : 0);
     // les mots-clés de race d'une migration postérieure (0120 : Fongoïde et Gémidien) sont libres, R219 (5) : épinglés par test/db-0120-races-fongoide-gemidien.test.mjs
-    for (const m of lus) if (!POSTERIEURS.has(m.id)) assert.equal(m.verrou, attendu(m), m.id);
+    // libres de même, ceux qu'un lot de nature `source` a créés depuis, même s'ils mènent à une page (R219 (5)) : la base d'import garde ces lots
+    const crees = new Set(lireHistorique(db, { natures: null }).filter((e) => e.table === 'mot_cle' && e.operation === 'inserer').map((e) => e.cle.id));
+    for (const m of lus) if (!POSTERIEURS.has(m.id) && !crees.has(m.id)) assert.equal(m.verrou, attendu(m), m.id);
     // le nombre se lit (il n'est pas figé) : des verrouillés et des libres, chaque monnaie et chaque protégé présent
     const verrouilles = lus.filter((m) => m.verrou === 1).length;
     assert.ok(verrouilles > 0 && verrouilles < lus.length, `${verrouilles} sur ${lus.length}`);
