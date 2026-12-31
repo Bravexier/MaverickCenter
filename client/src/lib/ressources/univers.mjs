@@ -20,6 +20,43 @@ export const RESSOURCES = [
     tri: 'nom',
   },
   {
+    cle: 'objets-legendaires',
+    nom: 'Objet légendaire',
+    noms: 'Objets légendaires',
+    description:
+      'Les objets légendaires (migration 0203) : un par page du Codex (`page_id`, dont le titre, l’adresse et le lore ; ressource `pages-du-codex`), arme ou ' +
+      'autre ; les trois lignes du lore et le Mode Super se modifient (saisie vide : null), mots-clés `{{…}}` acceptés ; ni création ni suppression : ' +
+      'un objet arrive par un lot de changements et part avec sa page.',
+    table: 'objet_legendaire',
+    liste: ['page_id', 'categorie', 'lore_rarete', 'lore_statut'],
+    recherche: ['page_id'],
+    tri: 'page_id',
+    enfants: [
+      {
+        cle: 'magies',
+        nom: 'Magie d’objet légendaire',
+        noms: 'Magies d’objets légendaires',
+        table: 'objet_legendaire_magie',
+        parent: { page_id: 'page_id' },
+        tri: 'rang',
+        lectureSeule: true,
+        description: 'Les magies de l’objet, dans l’ordre de ses écus ; en lecture seule (un lot de changements les pose).',
+      },
+      {
+        cle: 'blocs',
+        nom: 'Bloc d’objet légendaire',
+        noms: 'Blocs d’objets légendaires',
+        table: 'objet_legendaire_bloc',
+        parent: { page_id: 'page_id' },
+        tri: 'rang',
+        description:
+          'Ce que fait l’objet, en blocs : le rang 1 est l’objet lui-même (sans titre), les suivants une forme, une phase ou une liste, sous leur titre ' +
+          '(`mode_super` 1 : la forme prise en Mode Super) ; caractéristiques et effets (`texte`) se modifient, mots-clés acceptés ; `titre` requis au-delà ' +
+          'du rang 1, refusé au rang 1 (400) ; ni création ni suppression.',
+      },
+    ],
+  },
+  {
     cle: 'evenements',
     nom: 'Événement de la chronologie',
     noms: 'Événements de la chronologie',

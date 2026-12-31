@@ -116,7 +116,7 @@ vierge (Python et Node). Les 131 tables de base sont **toutes non vides** une fo
 | 6 | Classes (`classes`) | 7 | 1 050 | `classe` (41 depuis la migration 0119, 39 avant), `specialite` (82), `capacite` (**694 depuis la migration 0119, 660 avant : une ligne par page `capacites/*`**), `objet_depart`, `classe_objet_depart` |
 | 7 | Races (`races`) | 10 | 6 684 | `race` (29 depuis la migration 0120, 27 avant ; encart « Informations générales » : colonnes de la 0202 et `race_mensuration`, tailles en cm et poids en kg par public, vide à la migration), `ethnie` (98, 96 avant), `race_classe` (1 189 depuis les migrations 0119 et 0120, 1 053 avant), `race_magie` (435, 405 avant), `peuple` (69), `relation_peuple` (4 761), `echelle_relation` |
 | 8 | Bestiaire (`bestiaire`) | 15 | 1 124 | `invocation`, `creature` (63), `creature_attaque`, `creature_capacite`, `creature_capacite_sort` (liens vers `sort`) |
-| 9 | Équipement, ressources, craft, métiers (`equipement`, `craft`, `docs`) | 49 | 4 460 | `ressource` (553), `recette`, `potion`, `arme` (161), `armure` (242), `bouclier`, `accessoire_*`, `familier`, `metier` (72), `maladie` |
+| 9 | Équipement, ressources, craft, métiers (`equipement`, `craft`, `docs`) | 52 | 4 460 | `ressource` (553), `recette`, `potion`, `arme` (161), `armure` (242), `bouclier`, `accessoire_*`, `familier`, `metier` (72), `maladie` ; objets légendaires (migration 0203, vides à la migration) : `objet_legendaire` (sur une page `lore/…`), `objet_legendaire_magie`, `objet_legendaire_bloc` |
 | 10 | Transversal | 2 | 112 | `ecart_source` (111), `correction` (1) ; `note_cellule` retirée en 0185 (R370) |
 | 11 | Dérivées | 4 | 4 322 | `lien` (39), `lien_candidat`, `page_fts` (991), `entite_fts` (3 292) |
 

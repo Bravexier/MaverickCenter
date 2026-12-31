@@ -11,6 +11,8 @@
 // lib/panneaux-regles-db.mjs) est aussi cherchée dans le titre et les blocs de ses panneaux, en tête de son texte (avant son corps, qui peut dépasser
 // la limite du texte), et ses `motsCles` comptent leurs balises : le site de dev les modifie, son corps (page.corps_md) n'en garde que le texte de
 // l'import, qui reste aussi cherché.
+// La page d'un objet légendaire (migration 0203) est aussi cherchée dans son type, ses blocs d'effets et son Mode Super (lib/objets-legendaires-db.mjs), en
+// tête de son texte comme les panneaux.
 // Décision R309 (docs/chantier-ancrage-mots-cles.md §8) : la vue d'un mot-clé de /recherche/ montre d'abord son élément (la page, le sort… qu'il ancre).
 // Ces éléments sont dans un fichier à part, `search-elements.json` (pages/search-elements.json.ts, `elementsDesMotsCles` ci-dessous), que le navigateur
 // ne charge qu'à la première vue d'un mot-clé : le texte de tous les éléments n'alourdit ni la page ni l'index que charge une simple recherche.
@@ -26,6 +28,7 @@ import { adresseDEvenement, libelleDeDate } from './chronologie.mjs';
 import { chargerVocabulaire, elementsDesMotsCles as lireLesElements, idDuMotCle } from './mots-cles-db.mjs';
 import { motsClesCites, texteSansBalises, vocabulaireDesMotsCles } from './mots-cles-balises.mjs';
 import { chargerPanneaux } from './panneaux-regles-db.mjs';
+import { textesDeRechercheDesObjets } from './objets-legendaires-db.mjs';
 
 export interface ElementDeRecherche {
   title: string;
@@ -72,6 +75,7 @@ async function construire(): Promise<ElementDeRecherche[]> {
   const { entries } = await loadWiki();
   const db = ouvrirBase();
   const panneaux = texteDesPanneaux(db);
+  const objets = textesDeRechercheDesObjets(db);
   const vocabulaire = vocabulaireDesMotsCles(chargerVocabulaire(db));
   vocabulaireIndexe = vocabulaire;
   const index: ElementDeRecherche[] = entries.map((entry) => {
@@ -80,7 +84,7 @@ async function construire(): Promise<ElementDeRecherche[]> {
     const corps = entry.body ?? '';
     // le texte des panneaux de règles de la page d'abord (le corps peut dépasser la limite de plainText)
     // ni les marqueurs de bloc du guide, ni les lignes `::: onglets` / `:::` d'un groupe d'onglets, ni les ancres figées des intertitres (`{#…}`, lib/ancres-figees.mjs) : on cherche le texte affiché
-    const texte = [panneaux.get(entry.id) ?? '', sansAncresFigees(sansMarquesDOnglets(sansMarqueurs(corps)))].filter(Boolean).join('\n\n');
+    const texte = [panneaux.get(entry.id) ?? '', objets.get(entry.id) ?? '', sansAncresFigees(sansMarquesDOnglets(sansMarqueurs(corps)))].filter(Boolean).join('\n\n');
     return {
       title: sans(entry.data.title),
       type: TYPES[typeOf(entry)].singular,

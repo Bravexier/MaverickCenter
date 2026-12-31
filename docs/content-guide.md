@@ -1767,6 +1767,14 @@ Les pages du Codex (116) sont fabriquées par `tools/docs/codex.py` depuis l'exp
 document ; seules les corrections du registre `tools/docs/codex-corrections.json` s'y appliquent. Ne pas modifier ces pages à la main : un nouvel export
 les réécrit (`codex.py`, `--verifier`, `npm run db:sync-pages`). Détail, corrections et questions ouvertes : [`codex.md`](codex.md).
 
+### Objets légendaires (R523, migration `0203`)
+
+La page du Codex d'un objet (`lore/<nom>`) porte son nom, son adresse et son lore. Trois tables portent ce qu'il fait en jeu : `objet_legendaire` (catégorie,
+origine, rareté, statut, Mode Super), `objet_legendaire_magie` (ses magies, dans l'ordre des écus) et `objet_legendaire_bloc` (caractéristiques et effets ; le
+bloc de rang 1 est l'objet lui-même, sans titre ; les suivants ont un titre). Les textes acceptent les mots-clés `{{…}}`. Le contenu entre par un lot de
+changements (page, mot-clé, objet, magies, blocs) ; le site modifie les colonnes (sauf `categorie`, `mode_super` et les magies) et la suppression de la page
+emporte ces lignes. La recherche du site lit leurs effets et le Mode Super (`lib/objets-legendaires-db.mjs`, `lib/recherche-index.ts`).
+
 ## Coquilles et fautes d'orthographe
 
 Les classeurs sources contiennent des coquilles ; elles se corrigent (demande du propriétaire du projet), **jamais dans la page** mais dans le

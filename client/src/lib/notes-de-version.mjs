@@ -8,7 +8,7 @@
 // Les deux bases peuvent avoir des schémas différents (master est plus ancien) : une table ou une colonne absente d'un côté est tolérée.
 // Fonctions pures, sans dépendance navigateur : le service (serveur/notes-de-version.mjs) et le processus de mise à jour
 // (serveur/paquet.mjs) lisent les tables puis appellent comparerBases ; la page affiche avec lib/notes-de-version-rendu.mjs.
-import { CATEGORIES_DE_MONSTRE, EPOQUES_SAISIE, OUI_NON, PORTEES_SAISIE, STATS_VARIABLES, TABLES } from './edition-modele.mjs';
+import { COMPETENCES_D_OBJET_LEGENDAIRE, CATEGORIES_DE_MONSTRE, EPOQUES_SAISIE, OUI_NON, PORTEES_SAISIE, STATS_VARIABLES, TABLES } from './edition-modele.mjs';
 import { CHOIX_DES_MAINS } from './arme-champs.mjs';
 import { CASES_D_AMELIORATION_DE_BOUCLIER } from './armure-champs.mjs';
 import { nomDuTypeDeDegats, texteDuBonus } from './don-bonus.mjs';
@@ -90,7 +90,7 @@ export const TABLES_LUES = [
   // le lire ici le retire des « autres tables » (« Table repere ajoutée », une ligne par repère déplacé du mot-clé). Les synonymes et le type d'un mot-clé
   // (migration 0137) se disent par deux tables logiques, `mot_cle_synonyme` et `mot_cle_categorie`, que lireTables refait des deux structures ; `synonyme`
   // n'est lue que pour cela
-  'sort', 'type_sort', 'magie', 'magie_specialisation', 'mode_hyper_effet', 'classe', 'categorie_classe', 'specialite', 'capacite', 'race', 'race_mensuration', 'race_onglet' /* retirée en 0163 : lue dans la production d'avant (aLaStructureDe0163) */, 'race_don', 'don_bonus',
+  'sort', 'type_sort', 'magie', 'magie_specialisation', 'mode_hyper_effet', 'classe', 'categorie_classe', 'specialite', 'capacite', 'race', 'race_mensuration', 'objet_legendaire', 'objet_legendaire_magie', 'objet_legendaire_bloc', 'race_onglet' /* retirée en 0163 : lue dans la production d'avant (aLaStructureDe0163) */, 'race_don', 'don_bonus',
   'race_don_tableau_colonne', 'race_don_tableau_cellule', 'race_magie', 'race_magie_onglet' /* idem */, 'peuple', 'relation_peuple', 'echelle_relation',
   'metier', 'caracteristique', 'page', 'monstre_groupe', 'monstre_espece', 'monstre', 'monstre_rubrique', 'monstre_espece_bloc', 'monstre_butin',
   'monstre_caracteristique', 'monstre_capacite_commune', 'monstre_capacite', 'monstre_capacite_valeur',
@@ -116,6 +116,7 @@ export const TABLES_POUR_NOMMER = Object.freeze(['classe_annexe_entree', 'type_d
 const GROUPES_DE_COMPOSANT = {
   materiau: 'Matériaux', gemme: 'Gemmes', bois: 'Bois', ingredient_alchimie: 'Ingrédients d’alchimie', produit: 'Produits non monétaires', materiel: 'Matos',
 };
+const titreDeLObjet = (r, x) => x.ligne('page', r.page_id)?.titre ?? r.page_id;
 const colonnesDe = (table) => Object.entries(TABLES[table].colonnes).map(([colonne, c]) => ({ colonne, libelle: c.libelle }));
 /**
  * Les colonnes de la page et du sort qui portent la définition, la couleur et l'icône de leur mot-clé (migration 0136, docs/chantier-retrait-des-colonnes.md
@@ -288,6 +289,23 @@ const DEFINITIONS = [
     table: 'page', domaine: 'codex', cle: ['id'], colonnes: colonnesDeLaPage(), genre: 'Page du Codex',
     filtre: (r) => r.type === 'lore' && r.origine === 'docs' && r.statut !== 'example',
     groupe: () => null, entite: (r) => r.titre, ordre: (r) => [r.titre], resume: (n) => `${n} pages du Codex`,
+  },
+  // les objets légendaires (migration 0203), groupés par objet (le titre de sa page du Codex)
+  {
+    table: 'objet_legendaire', domaine: 'codex', cle: ['page_id'], genre: 'Objet légendaire',
+    colonnes: [{ colonne: 'categorie', libelle: 'Catégorie' }, ...colonnesDe('objet_legendaire')],
+    groupe: (r, x) => titreDeLObjet(r, x), entite: () => 'Objet légendaire', ordre: (r, x) => [titreDeLObjet(r, x), 0],
+  },
+  {
+    table: 'objet_legendaire_magie', domaine: 'codex', cle: ['page_id', 'rang'], genre: 'Magie d’objet légendaire', colonnes: [{ colonne: 'magie_id', libelle: 'Magie' }],
+    groupe: (r, x) => titreDeLObjet(r, x), entite: (r, x) => `Magie : ${x.nom('magie', r.magie_id)}`, ordre: (r, x) => [titreDeLObjet(r, x), 1, r.rang],
+    valeur: (colonne, v, x) => x.nom('magie', v),
+  },
+  {
+    table: 'objet_legendaire_bloc', domaine: 'codex', cle: ['page_id', 'rang'], genre: 'Bloc d’objet légendaire',
+    colonnes: [...colonnesDe('objet_legendaire_bloc'), { colonne: 'mode_super', libelle: 'Forme du Mode Super' }],
+    groupe: (r, x) => titreDeLObjet(r, x), entite: (r) => r.titre ?? 'Effets', ordre: (r, x) => [titreDeLObjet(r, x), 2, r.rang],
+    valeur: (colonne, v) => (colonne === 'competence' && v ? libelleDeChoix(COMPETENCES_D_OBJET_LEGENDAIRE, v) : colonne === 'mode_super' ? libelleDeChoix(OUI_NON, v) : v),
   },
   {
     // un groupe d'espèces (décision R64 : « Ottar ») : avant les espèces

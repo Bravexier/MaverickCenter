@@ -125,6 +125,7 @@ export const NOMS_DES_TABLES = Object.freeze({
   meteo_effet: 'Effet de météo',
   etat_palier: 'Effet selon la résistance',
   niveau_deblocage: 'Déblocage',
+  objet_legendaire_magie: 'Magie d’objet légendaire',
   race_mensuration: 'Tailles et poids de race',
   race_restriction_carac: 'Restriction de caractéristique',
   recette_ingredient: 'Élément de recette',
@@ -389,6 +390,8 @@ export const NOMS_DES_COLONNES = geler({
   race_don: { slug: 'Identifiant court', forme: 'Forme', ethnie_id: 'Ethnie de la fiche' },
   race_don_tableau_cellule: { ligne: 'Ligne', colonne: 'Colonne' },
   race_don_tableau_colonne: { derive: 'Rendue depuis l’ethnie' },
+  objet_legendaire: { page_id: 'Page du Codex', categorie: 'Catégorie (arme ou autre)' },
+  objet_legendaire_bloc: { mode_super: 'Forme du Mode Super' },
   race_mensuration: {
     sexe: 'Public (commun, femelle ou mâle)', taille_min_cm: 'Taille minimale (cm)', taille_moy_cm: 'Taille moyenne (cm)', taille_max_cm: 'Taille maximale (cm)',
     poids_min_kg: 'Poids minimal (kg)', poids_moy_kg: 'Poids moyen (kg)', poids_max_kg: 'Poids maximal (kg)',
