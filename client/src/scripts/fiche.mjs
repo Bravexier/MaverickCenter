@@ -14,7 +14,7 @@
 // Script de page (navigateur) : il n'importe que des modules purs que seule cette page utilise (la version portable refuse un module partagé), et le
 // choix et le recadrage du portrait (src/scripts/portrait.mjs, lib/portrait.mjs), partagés avec le mode modification du bestiaire, absent de la version
 // portable.
-import { controlesDArmeDeBase, controlesParGravite, endroitsDuControle, libelleDuControle, pastilleDesControles } from '../lib/fiche-controles.mjs';
+import { controlesParGravite, endroitsDuControle, libelleDuControle, pastilleDesControles } from '../lib/fiche-controles.mjs';
 import { titreDeLaFiche, adresseDeLaCopie, avisDeNouvelleFiche, messageDeCopie, messageDeNouvelleFiche, niveauDeLaSession, modeDeLaFicheVierge, adresseDeLaFicheVierge, libelleDuChoixCreer, suiteDeLImport, nouvelleFicheDemandee, peutCopier, peutCreerUneFiche, ficheEnLectureSeule, nouveauPretireInterdit, sortsVerrouilles, modeSelonLeNiveau, requeteDEnregistrement } from '../lib/fiche-copie.mjs';
 import {
   comptesRangeables, memeContenuHorsReglages, messageDeRangement, messageDuReglage, optionsDeVisibilite, peutRanger, peutRegler,
@@ -4343,7 +4343,7 @@ function construireCeinture() {
 /** Un détail de contrôle (« classes/guerrier », « force = 5 », « a / b », « a + b ») avec les noms des règles à la place des identifiants. */
 const avecNoms = (texte) => String(texte).split(/( \/ | \+ | : | = |« | »)/).map((x) => noms.get(x) ?? x).join('');
 
-// le bouclier qu'aucune classe prise ne permet (décision R469 (2)) : une règle que la fiche seule sait, comme l'arme de base (controlesDArmeDeBase)
+// le bouclier qu'aucune classe prise ne permet (décision R469 (2)) : une règle que la fiche seule sait
 const controlesDuBouclier = () => (bouclierDe(regles, fiche)?.interdit ? [{ regle: 'bouclier_sans_classe', detail: fiche.bouclier_classe_id }] : []);
 
 /** Le bloc de la page où corriger un contrôle : le premier de ses endroits qui n'est pas masqué (lib/fiche-controles.mjs#endroitsDuControle). */
@@ -4405,7 +4405,7 @@ let controlesAffiches = null; // ce que la ligne montre : elle n'est refaite (et
 function construireControles() {
   const liste = $('controles');
   // les règles que la base contrôle, et celles que la fiche seule sait
-  const controles = controlesDeLaBase === null ? null : [...controlesDeLaBase, ...controlesDArmeDeBase(fiche, regles), ...controlesDuBouclier()];
+  const controles = controlesDeLaBase === null ? null : [...controlesDeLaBase, ...controlesDuBouclier()];
   // les erreurs, puis les avertissements (décision R170 : le plafond de maîtrise, lib/fiche-controles.mjs#graviteDuControle), marqués comme tels
   const g = controlesParGravite(controles);
   poserLesPastillesDeControle(g.lignes);
@@ -5056,7 +5056,7 @@ async function enregistrer() {
       recevoirLaFiche(donnees, { saisieBio: refus || saisie !== texte ? saisie : undefined });
       lireLesImagesAFlouter();
       // les erreurs seules sont « à revoir » ; un avertissement (décision R170) est dit à part
-      const g = controlesParGravite(controlesDeLaBase === null ? null : [...controlesDeLaBase, ...controlesDArmeDeBase(fiche, regles), ...controlesDuBouclier()]);
+      const g = controlesParGravite(controlesDeLaBase === null ? null : [...controlesDeLaBase, ...controlesDuBouclier()]);
       const avertis = g.avertissements ? `${g.avertissements} avertissement${g.avertissements > 1 ? 's' : ''}` : '';
       if (refus) message(`Enregistré, sauf la biographie : ${refus.join(' ; ')}. Votre saisie reste à l’écran.`, 'erreur');
       else message(g.erreurs ? `Enregistré : ${g.erreurs} règle${g.erreurs > 1 ? 's' : ''} à revoir${avertis ? `, ${avertis}` : ''} (au-dessus du bandeau).`

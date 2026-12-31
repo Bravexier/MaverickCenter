@@ -14,7 +14,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { enregistrerFiche } from '../serveur/fiches.mjs';
-import { controlesDArmeDeBase, graviteDuControle, libelleDuControle, LIBELLES_DES_CONTROLES } from '../src/lib/fiche-controles.mjs';
+import { graviteDuControle, libelleDuControle, LIBELLES_DES_CONTROLES, LIBELLES_DES_CONTROLES_DE_LA_FICHE } from '../src/lib/fiche-controles.mjs';
 import { ficheVide, ligneDeRetrait, sansPartiesRetirees } from '../src/lib/fiche-format.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
 import * as M from '../src/lib/fiche-moteur.mjs';
@@ -268,23 +268,10 @@ test('R401 : contrôle arme_elementaire_hors_magie (vue v_personnage_controle, p
   assert.match(index, /'armes', 'armes_elementaires', 'armures'/);
 });
 
-test('R401 : contrôle de la fiche « arme de base non possédée » (controlesDArmeDeBase) : l’arme de base dans l’autre arme ou l’inventaire, sinon un avertissement', () => {
-  const base = regles.armes.find((x) => x.id === ARC_DE_SANG.arme_id);
-  const sans = fiche({ armes: [arme(1, ARC_DE_SANG.id)] });
-  const attendu = [{ regle: 'arme_elementaire_sans_arme_de_base', detail: `1 : ${ARC_DE_SANG.nom} (arme de base : ${base.nom})` }];
-  assert.deepEqual(controlesDArmeDeBase(sans, regles), attendu);
-  // l'arme de base portée dans l'autre arme, ou écrite dans l'inventaire (sans tenir compte de la casse ni des accents) : rien
-  assert.deepEqual(controlesDArmeDeBase(fiche({ armes: [arme(1, ARC_DE_SANG.id), { rang: 2, arme_id: base.id }] }), regles), []);
-  assert.deepEqual(controlesDArmeDeBase(fiche({ armes: [arme(1, ARC_DE_SANG.id)], inventaire: [{ rang: 1, nom: base.nom.toUpperCase(), quantite: 1 }] }), regles), []);
-  assert.deepEqual(controlesDArmeDeBase(fiche({ armes: [arme(1, ARC_DE_SANG.id)], inventaire: [{ rang: 1, nom: 'Autre chose', quantite: 1 }] }), regles), attendu);
-  // une arme du catalogue, une ligne vide, une fiche sans arme : aucun contrôle
-  assert.deepEqual(controlesDArmeDeBase(fiche({ armes: [{ rang: 1, arme_id: base.id }] }), regles), []);
-  assert.deepEqual(controlesDArmeDeBase(fiche(), regles), []);
-  // un avertissement (l'inventaire est du texte libre), libellé
-  assert.equal(graviteDuControle('arme_elementaire_sans_arme_de_base'), 'avertissement');
-  assert.notEqual(libelleDuControle('arme_elementaire_sans_arme_de_base'), 'arme_elementaire_sans_arme_de_base');
-  // la page ajoute ce contrôle à ceux de la base
-  assert.match(script, /controlesDArmeDeBase\(fiche, regles\)/);
+test('décision R522 : la fiche ne contrôle pas la possession de l’arme de base : une arme élémentaire se pose seule, sans avertissement', () => {
+  assert.ok(!('arme_elementaire_sans_arme_de_base' in LIBELLES_DES_CONTROLES_DE_LA_FICHE));
+  assert.ok(!('arme_elementaire_sans_arme_de_base' in LIBELLES_DES_CONTROLES), 'ni dans la vue');
+  assert.doesNotMatch(script, /controlesDArmeDeBase/);
 });
 
 test('R401 : une fiche d’avant (un élément posé sur une arme du catalogue) convertie par la page : l’élément est retiré et noté, l’arme garde matériau et amélioration ; l’amélioration de l’élément seule aussi', () => {

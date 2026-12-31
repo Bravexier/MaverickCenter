@@ -74,33 +74,11 @@ export const LIBELLES_DES_CONTROLES = Object.freeze({
   accessoire_valeur: 'Valeur d’accessoire hors de la fourchette de son effet',
 });
 
-const sansAccents = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
-
 /**
- * Le contrôle de la fiche « arme de base non possédée » (décision R401 (3) : « Il est nécessaire de posséder la bonne arme de base pour avoir sa version
- * élémentaire ») : une arme élémentaire de la fiche (`arme_elementaire_id`) dont l'arme de base (`arme_id` de la ligne de regles.armes_elementaires) n'est ni
- * l'autre arme de la fiche, ni une ligne de l'inventaire (`inventaire[].nom`, texte libre : le nom de l'arme de base, sans tenir compte des accents ni de
- * la casse). Un avertissement (GRAVITES_DES_CONTROLES : un inventaire écrit à la main ne prouve rien). Pure : `regles` = { armes_elementaires, armes }.
- * [{ regle, detail }], un par arme élémentaire concernée.
- */
-export function controlesDArmeDeBase(fiche, regles) {
-  const armes = fiche?.armes ?? [];
-  const noms = new Set((fiche?.inventaire ?? []).map((x) => sansAccents(x?.nom)).filter(Boolean));
-  return armes.flatMap((ligne) => {
-    const element = ligne?.arme_elementaire_id ? (regles?.armes_elementaires ?? []).find((a) => a.id === ligne.arme_elementaire_id) : null;
-    if (!element) return [];
-    const base = (regles?.armes ?? []).find((a) => a.id === element.arme_id);
-    const possedee = armes.some((x) => x !== ligne && x?.arme_id === element.arme_id) || (base && noms.has(sansAccents(base.nom)));
-    return possedee ? [] : [{ regle: 'arme_elementaire_sans_arme_de_base', detail: `${ligne.rang} : ${element.nom} (arme de base : ${base?.nom ?? element.arme_id})` }];
-  });
-}
-
-/**
- * Les règles que la fiche seule contrôle (jamais la base : elles lisent du texte libre) : décision R401 (3), « Il est nécessaire de posséder la bonne arme de
- * base pour avoir sa version élémentaire » (controlesDArmeDeBase) ; le détail : « rang : arme élémentaire (arme de base : …) ».
+ * Les règles que la fiche seule contrôle (jamais la vue) : le bouclier qu'aucune classe prise ne permet (décision R469 (2)). La possession de l'arme de
+ * base d'une arme élémentaire (R401 (3)) n'en est pas une : la fiche laisse saisir, la vérification se fait ailleurs (décision R522).
  */
 export const LIBELLES_DES_CONTROLES_DE_LA_FICHE = Object.freeze({
-  arme_elementaire_sans_arme_de_base: 'Arme élémentaire dont l’arme de base n’est pas possédée (ni dans l’autre arme, ni dans l’inventaire)',
   bouclier_sans_classe: 'Bouclier que la classe ne permet pas',
 });
 
@@ -112,7 +90,7 @@ export const libelleDuControle = (regle) => LIBELLES_DES_CONTROLES[regle] ?? LIB
  * avertissement (décision R170 : « La mention de points de maitrise au delà du plafond ne devrai pas remonter une erreur. Juste un avertissement ,
  * surtout quand ils sont imposées ») ; toute autre règle, connue ou non, est une erreur.
  */
-export const GRAVITES_DES_CONTROLES = Object.freeze({ maitrise_plafond: 'avertissement', arme_elementaire_sans_arme_de_base: 'avertissement' });
+export const GRAVITES_DES_CONTROLES = Object.freeze({ maitrise_plafond: 'avertissement' });
 
 /** Gravité d'une règle : 'avertissement' (GRAVITES_DES_CONTROLES) ou 'erreur'. */
 export const graviteDuControle = (regle) => GRAVITES_DES_CONTROLES[regle] ?? 'erreur';
@@ -206,7 +184,6 @@ export const ENDROITS_DES_CONTROLES = Object.freeze({
   don_obtenu_hors_liste: DONS_OBTENUS,
   armure_partie_hors_armure: ARMURE,
   accessoire_valeur: ['etape-accessoires'],
-  arme_elementaire_sans_arme_de_base: ['etape-armes'],
   bouclier_sans_classe: BOUCLIER,
 });
 
