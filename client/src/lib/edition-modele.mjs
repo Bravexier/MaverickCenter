@@ -164,6 +164,13 @@ export function typeDeTexte(table, colonne) {
   return TABLES[table]?.colonnes[colonne]?.type === 'markdown' ? 'markdown' : 'texte';
 }
 
+/** La compétence d'arme d'un objet légendaire (codes du CHECK de `objet_legendaire_bloc.competence`, migration 0203). */
+export const COMPETENCES_D_OBJET_LEGENDAIRE = Object.freeze([
+  Object.freeze({ valeur: 'arme-lourde', libelle: 'Lourde' }),
+  Object.freeze({ valeur: 'arme-legere', libelle: 'Légère' }),
+  Object.freeze({ valeur: 'les-deux', libelle: 'Lourde / Légère' }),
+]);
+
 export const TABLES = {
   metier: {
     libelle: 'Métier',
@@ -877,6 +884,38 @@ export const TABLES = {
     libelle: 'Texte d’explication des modes',
     colonnes: {
       remarque: { type: 'texte', libelle: 'Remarque' },
+    },
+  },
+  // les objets légendaires (migration 0203) : la fiche d'un objet (page du Codex) et ses blocs ; tout est facultatif (saisie vide : NULL). `categorie`, `figure` et
+  // `mode_super` ne se modifient pas sur le site, les magies non plus (un lot de changements les pose) ; le titre d'un bloc est jugé par son rang
+  // (serveur/edition.mjs#OBJET_LEGENDAIRE_BLOC : requis au-delà du rang 1, refusé au rang 1)
+  objet_legendaire: {
+    libelle: 'Objet légendaire',
+    colonnes: {
+      arme_origine: { type: 'ligne', libelle: 'Choix de l’arme d’origine' },
+      lore_origine: { type: 'ligne', libelle: 'Origine' },
+      lore_rarete: { type: 'ligne', libelle: 'Rareté' },
+      lore_statut: { type: 'ligne', libelle: 'Statut' },
+      mode_super_effet: { type: 'texte', libelle: 'Mode Super (effet)' },
+      mode_super_apparence: { type: 'texte', libelle: 'Mode Super (apparence)' },
+    },
+  },
+  objet_legendaire_bloc: {
+    libelle: 'Bloc d’objet légendaire',
+    colonnes: {
+      titre: { type: 'ligne', libelle: 'Titre' },
+      type_objet: { type: 'ligne', libelle: 'Type' },
+      degats: { type: 'ligne', libelle: 'Dégâts' },
+      bonus: { type: 'ligne', libelle: 'Bonus' },
+      solidite: { type: 'ligne', libelle: 'Solidité' },
+      competence: { type: 'choix', libelle: 'Compétence', choix: COMPETENCES_D_OBJET_LEGENDAIRE },
+      magie_requise: { type: 'ligne', libelle: 'Magie requise' },
+      element: { type: 'ligne', libelle: 'Tape dans l’élément' },
+      alignement: { type: 'ligne', libelle: 'Alignement obligatoire' },
+      prise: { type: 'ligne', libelle: 'Prise' },
+      bouclier: { type: 'ligne', libelle: 'Bouclier' },
+      poids: { type: 'ligne', libelle: 'Poids' },
+      texte: { type: 'texte', libelle: 'Effets' },
     },
   },
   mode_super_objet: {

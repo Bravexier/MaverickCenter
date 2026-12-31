@@ -32,6 +32,7 @@ export const ADRESSES_FIXES = Object.freeze([
   '/magies/',
   '/metiers/',
   '/mj/',
+  '/objets-legendaires/',
   '/pages/',
   '/personnages/',
   '/pretires/',

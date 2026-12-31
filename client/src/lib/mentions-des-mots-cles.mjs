@@ -141,6 +141,8 @@ export function mentionsDesMotsCles(db, ids) {
           const evenement = cleDeLigne.evenement_id ?? cleDeLigne.id;
           libelle = `Chronologie › ${evenements.get(evenement) ?? evenement}`;
         } else if (typeof cleDeLigne.id === 'string') page = pageDeLEntite.get(`${table}\u0000${cleDeLigne.id}`) ?? (pages.has(cleDeLigne.id) ? cleDeLigne.id : null);
+        // une ligne sans `id` dont la clé porte sa page (un objet légendaire et ses blocs) : la mention est celle de cette page
+        else if (typeof cleDeLigne.page_id === 'string' && pages.has(cleDeLigne.page_id)) page = cleDeLigne.page_id;
         ajouter(id, { table, cle: cleDeLigne, colonne, comment: 'balise', page, libelle });
       }
     }

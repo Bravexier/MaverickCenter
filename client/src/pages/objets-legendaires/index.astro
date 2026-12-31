@@ -1,0 +1,17 @@
+---
+// L'onglet « Objets légendaires » du menu « Le monde » (R523) : la liste et la fiche du premier objet, modifiable comme sa page.
+import Base from '../../layouts/Base.astro';
+import ObjetsLegendaires from '../../components/objets/ObjetsLegendaires.astro';
+import { loadWiki } from '../../lib/wiki';
+import { chargerLesObjets } from '../../lib/objets-legendaires-site';
+import { ancresDesObjets } from '../../lib/objets-legendaires-ancres.mjs';
+
+const { entries } = await loadWiki();
+const { objets, comptes } = chargerLesObjets();
+const objet = objets[0] ?? null;
+const entry = objet ? entries.find((e) => e.id === objet.id) ?? null : null;
+---
+
+<Base title="Objets légendaires" edition={entry?.id} couleurPropre ancres={ancresDesObjets(comptes)}>
+  <ObjetsLegendaires objet={entry ? objet : null} entry={entry} entries={entries} onglet />
+</Base>

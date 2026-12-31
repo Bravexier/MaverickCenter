@@ -276,6 +276,9 @@ test('pages du Codex : type lore, famille docs, brouillon, la copie du propriét
   const monde = NAV.find((g) => g.key === 'monde').items;
   assert.equal(monde.find((i) => i.label === 'Mythologie').path, 'lore/les-divinites/');
   assert.equal(monde.find((i) => i.label === 'Factions').path, 'lore/temples-cultes-guildes/');
+  // R523 : les objets légendaires ont leur onglet, après les factions
+  assert.equal(monde.find((i) => i.label === 'Objets légendaires').path, 'objets-legendaires/');
+  assert.equal(monde.findIndex((i) => i.label === 'Objets légendaires'), monde.findIndex((i) => i.label === 'Factions') + 1);
 });
 
 // La sortie de l'import (le texte des pages tel que codex.py l'a écrit), lue dans la base d'import (aide-base-d-import.mjs) : un renvoi est la balise du

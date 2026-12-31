@@ -1121,6 +1121,16 @@ const nonRelisible = (message) =>
 /** Colonnes d'une race qui ne changent pas son corps : sa place dans la liste, sa remarque et sa provenance. */
 const COLONNES_SANS_EFFET_SUR_LE_CORPS = new Set(['rang_liste', 'remarque', 'origine', 'source_ref']);
 
+/** Le titre d'un bloc d'objet légendaire (migration 0203) : le bloc de rang 1 est l'objet lui-même, sans titre ; les suivants en ont un. */
+const OBJET_LEGENDAIRE_BLOC = {
+  colonnes(ctx, ligne, valeurs) {
+    if (!Object.hasOwn(valeurs, 'titre')) return {};
+    if (ligne.rang === 1 && valeurs.titre !== null) throw refus('Bloc d’objet légendaire : le premier bloc est l’objet lui-même, il n’a pas de « Titre ».');
+    if (ligne.rang > 1 && valeurs.titre === null) throw refus('Bloc d’objet légendaire : « Titre » : valeur obligatoire');
+    return {};
+  },
+};
+
 const RACE_DON = tableDeLOnglet('race_don', {
   colonnes(ctx, ligne) {
     const avant = lireLigne(ctx.db, 'race_don', { id: ligne.id });
@@ -2206,6 +2216,7 @@ const REPERE = {
 
 /** Ce que l'édition sait faire, table par table : colonnes recalculées dans la ligne, dérivations ailleurs, création, suppression. */
 const DOMAINES = {
+  objet_legendaire_bloc: OBJET_LEGENDAIRE_BLOC,
   repere: REPERE,
   categorie_classe: CATEGORIE_DE_CLASSE,
   // les valeurs chiffrées du moteur de la fiche (R367, serveur/edition-valeurs-du-moteur.mjs) : l'écriture « brute » tirée du nombre est refaite

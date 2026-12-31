@@ -1,0 +1,37 @@
+---
+// Un bloc qui suit l'objet : une carte (forme, avec ses caractéristiques) ou une étape de la frise (phase). Les cases vides de l'une et de l'autre ne se
+// voient qu'en mode modification.
+import { attributEd } from '../../lib/edition-modele.mjs';
+import { htmlDeValeur, titreAffiche } from '../../lib/objets-legendaires-rendu.mjs';
+import { fichierDeLEcuDeBloc } from '../../lib/ecus.mjs';
+import { url } from '../../lib/wiki';
+import type { Objet } from '../../lib/objets-legendaires-site';
+import Caracteristiques from './Caracteristiques.astro';
+import Effets from './Effets.astro';
+
+interface Props {
+  bloc: Objet['blocs'][number];
+  objet: Objet;
+  niveau: 3 | 4;
+}
+const { bloc, objet, niveau } = Astro.props;
+const Titre = `h${niveau}` as 'h3';
+const cle = { page_id: objet.id, rang: bloc.rang };
+// l'écu d'une forme : celui de sa magie, ou un écu des seules magies qu'elle cite quand il y en a plusieurs
+const ecu = bloc.magies.length === 1 ? url(`ecus/${(bloc.magies[0] as { cle: string }).cle}-relief.svg`) : bloc.magies.length > 1 ? url(`ecus/${fichierDeLEcuDeBloc(objet.id, bloc.rang, { relief: true })}`) : null;
+// la forme du Mode Super vit dans l'encart, hors de toute liste : toujours une carte
+const carte = bloc.forme === 'carte' || Boolean(bloc.mode_super);
+const Balise = carte ? 'div' : 'li';
+---
+
+<Balise class={carte ? 'obj-forme' : 'obj-phase'}>
+  <div class="obj-forme__tete">
+    {carte && ecu && <img class="obj-forme__ecu" src={ecu} alt="" width="40" height="45" />}
+    <div>
+      <Titre class="obj-forme__titre" data-ed-cadre hidden={!bloc.titre}><span data-ed={attributEd('objet_legendaire_bloc', cle, 'titre')} data-ed-rendu="objet-titre">{titreAffiche(bloc.titre ?? '')}</span></Titre>
+      <p class="obj-forme__type" data-ed-cadre hidden={!bloc.type_objet}><span data-ed={attributEd('objet_legendaire_bloc', cle, 'type_objet')} data-ed-rendu="objet-valeur" set:html={htmlDeValeur(bloc.type_objet)} /></p>
+    </div>
+  </div>
+  <Caracteristiques bloc={bloc} pageId={objet.id} />
+  <Effets texte={bloc.texte} pageId={objet.id} rang={bloc.rang} />
+</Balise>

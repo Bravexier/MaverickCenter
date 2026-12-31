@@ -992,3 +992,16 @@ test('tailles et poids d’une race (R521) : dits sous la race, avec le public e
   assert.ok(lignes.length > 0);
   assert.ok(lignes.every((l) => l.domaine === 'races' && l.groupe === 'Race d’essai' && l.entite === 'Tailles et poids : femelle'));
 });
+
+test('objets légendaires (R523) : dits au Codex sous le titre de leur page, magie nommée, compétence en clair, jamais dans les autres tables', () => {
+  const t = () => ({ page: [{ id: 'lore/essai', titre: 'Objet d’essai', type: 'lore', statut: 'draft' }], magie: [{ id: 'magies/essai', nom: 'Magie d’essai', ordre: 1 }], objet_legendaire: [], objet_legendaire_magie: [], objet_legendaire_bloc: [] });
+  const dev = t();
+  dev.objet_legendaire.push({ page_id: 'lore/essai', categorie: 'arme', lore_rarete: 'Rare d’essai' });
+  dev.objet_legendaire_magie.push({ page_id: 'lore/essai', rang: 1, magie_id: 'magies/essai' });
+  dev.objet_legendaire_bloc.push({ page_id: 'lore/essai', rang: 1, titre: null, mode_super: 0, competence: 'les-deux' });
+  const lignes = comparerBases({ tables: dev }, { tables: t() });
+  assert.ok(lignes.length >= 3);
+  assert.ok(lignes.every((l) => l.domaine === 'codex' && l.groupe === 'Objet d’essai'), JSON.stringify(lignes));
+  const dit = JSON.stringify(lignes);
+  assert.match(dit, /Magie d’essai/);
+});

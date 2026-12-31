@@ -722,6 +722,11 @@ n'existe plus) ; un élément renommé y garde son ancien nom, alors que `/perso
 des règles ne range (`donsValables`). En production (et sur le serveur de test), une fiche qui cite un don, une spécialité, un sort, un métier ou une
 arme supprimé par une livraison en est retirée, avec une note datée, quand la base vivante est refaite (R42, R52).
 
+**Objets légendaires (migration `0203`).** « modifier » écrit les colonnes d'`objet_legendaire` (sauf `categorie` et `figure` ; `arme_origine` compris) et d'`objet_legendaire_bloc` (sauf `mode_super`) ; aucune
+création, ni par le site ni par `ENTITES` : un lot de changements insère la page, son mot-clé, l'objet, ses magies et ses blocs. `titre` d'un bloc : requis
+au-delà du rang 1, refusé au rang 1 (400). Supprimer la page d'un objet, ou la magie d'un de ses écus, emporte les lignes (clés `NOT NULL`, suivies par
+`serveur/edition-suppression-page.mjs`).
+
 **Fiches de personnage et suppression d'une page (R424, M2)** (suite de R42 ; `serveur/fiches-retraits-elements.mjs`, `ELEMENTS_RETIRES`). Supprimer une page en forçant un mot-clé
 dont l'adresse y mène (décision R424, `serveur/edition-suppression-page.mjs`) retire des fiches, avant d'écrire, ce que la page emporte, en plus des natures de R42 et R52 : la
 **race** (`personnage.race_id` vidé), l'**ethnie**, la **classe** (la ligne `personnage_classe` part), la **magie** (innée, acquise, symbiose vidées ; résistance choisie retirée), l'**accessoire**

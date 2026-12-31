@@ -1,0 +1,154 @@
+---
+// La fiche d'un objet légendaire, dans l'ordre de la maquette (R523) : écu, nom et type ; caractéristiques ; arme d'origine ; effets puis formes et phases ;
+// encart du Mode Super ; lore. `niveau` : 1 sur la page de l'objet (son nom est le titre de la page), 2 à /objets-legendaires/.
+import { render } from 'astro:content';
+import { attributEd } from '../../lib/edition-modele.mjs';
+import { htmlDeBlocs } from '../../lib/edition-rendu.mjs';
+import { fichierDeLEcuDObjet } from '../../lib/ecus.mjs';
+import { pasDeLore } from '../../lib/objets-legendaires.mjs';
+import { PARTIES_DU_LORE, htmlDeValeur, titreAffiche } from '../../lib/objets-legendaires-rendu.mjs';
+import { creerLeRendu } from '../../lib/markdown-rendu.mjs';
+import { classeDeMagie, classeDeSecondeMagie } from '../../lib/palette-css.mjs';
+import { url, type WikiEntry } from '../../lib/wiki';
+import { autourDesObjets, type Objet } from '../../lib/objets-legendaires-site';
+import SupportDuMarkdown from '../SupportDuMarkdown.astro';
+import Caracteristiques from './Caracteristiques.astro';
+import Effets from './Effets.astro';
+import BlocObjet from './BlocObjet.astro';
+
+interface Props {
+  objet: Objet;
+  entry: WikiEntry;
+  entries: WikiEntry[];
+  niveau: 1 | 2;
+}
+const { objet, entry, entries, niveau } = Astro.props;
+const { armes, bonus, regles, magies } = autourDesObjets();
+const Nom = `h${niveau}` as 'h1';
+const Section = `h${niveau + 1}` as 'h2';
+const { Content } = await render(entry);
+const sansLore = pasDeLore(entry.body);
+const cle = { page_id: objet.id };
+const nom = titreAffiche(objet.titre);
+// une figure a ses teintes (lib/ecus.mjs#cssDesFigures) ; sinon celles des deux premières magies, ou le bronze
+const couleurs = objet.magies.length && !objet.figure
+  ? [classeDeMagie(objet.magies[0].nom), classeDeSecondeMagie((objet.magies[1] ?? objet.magies[0]).nom)]
+  : [`obj-fiche--figure-${objet.figure ?? 'neutre'}`];
+const ecu = url(`ecus/${fichierDeLEcuDObjet(objet.id, { relief: true })}`);
+const principal = objet.principal;
+// les formes et les phases qui se suivent, groupées : les cartes côte à côte, les étapes dans une frise
+const groupes: { forme: string; blocs: Objet['blocs'] }[] = [];
+for (const bloc of objet.suite) {
+  if (groupes.at(-1)?.forme === bloc.forme) groupes.at(-1)!.blocs.push(bloc);
+  else groupes.push({ forme: bloc.forme, blocs: [bloc] });
+}
+const armesDeLaListe = armes.flatMap((f) => f.armes);
+const premiere = armesDeLaListe[0];
+const texteDesRegles = regles ? creerLeRendu({ pages: entries, base: import.meta.env.BASE_URL.replace(/\/?$/, '/') }).guide(regles.markdown) : '';
+const champsDuLore = [['lore_origine', 'Origine'], ['lore_rarete', 'Rareté'], ['lore_statut', 'Statut']] as const;
+---
+
+<article class={`obj-fiche ${couleurs.join(' ')}`} data-obj-fiche>
+  <a class="obj-retour" href={url('objets-legendaires/')} data-obj-lien>Tous les objets</a>
+  <header class="obj-fiche__tete">
+    <img class="obj-fiche__ecu" src={ecu} alt={`Écu de ${nom}${objet.magies.length ? ` : ${objet.magies.map((m: { nom: string }) => m.nom).join(', ')}` : ''}`} width="96" height="108" />
+    <div>
+      <Nom class="obj-fiche__nom"><span data-ed={attributEd('page', { id: objet.id }, 'titre')}>{nom}</span></Nom>
+      {principal && (
+        <p class="obj-type" data-ed-cadre hidden={!principal.type_objet}><span data-ed={attributEd('objet_legendaire_bloc', { ...cle, rang: 1 }, 'type_objet')} data-ed-rendu="objet-valeur" set:html={htmlDeValeur(principal.type_objet)} /></p>
+      )}
+    </div>
+  </header>
+
+  {principal && <Caracteristiques bloc={principal} pageId={objet.id} />}
+
+  <div class="obj-origine" data-ed-cadre data-obj-sans-arme={objet.arme_origine ? undefined : ''} hidden={!objet.arme_origine}>
+    <div class="obj-origine__choix">
+      <label for="obj-arme"><span data-ed={attributEd('objet_legendaire', cle, 'arme_origine')} data-ed-rendu="objet-valeur" set:html={htmlDeValeur(objet.arme_origine)} /></label>
+      <select id="obj-arme" data-obj-arme autocomplete="off">
+        {armes.map((famille) => (
+          <optgroup label={famille.libelle}>
+            {famille.armes.map((a) => (
+              <option value={a.id} data-de={a.degats ?? ''} data-types={a.types.map((t: { libelle: string }) => t.libelle).join(', ')} data-portee={a.portee ?? ''}>{a.nom}</option>
+            ))}
+          </optgroup>
+        ))}
+      </select>
+    </div>
+    <dl class="obj-faits">
+      <div><dt>Dé</dt><dd data-obj-de>{premiere?.degats ?? '—'}</dd></div>
+      <div><dt>Type de dégâts</dt><dd data-obj-types>{premiere?.types.map((t: { libelle: string }) => t.libelle).join(', ') || '—'}</dd></div>
+      <div><dt>Portée</dt><dd data-obj-portee>{premiere?.portee ?? '—'}</dd></div>
+    </dl>
+  </div>
+
+  {principal && <Effets texte={principal.texte} pageId={objet.id} rang={1} />}
+
+  {groupes.map((g) => (g.forme === 'carte' ? (
+    <div class="obj-formes">{g.blocs.map((b) => <BlocObjet bloc={b} objet={objet} niveau={(niveau + 1) as 3} />)}</div>
+  ) : (
+    <ol class="obj-phases">{g.blocs.map((b) => <BlocObjet bloc={b} objet={objet} niveau={(niveau + 1) as 3} />)}</ol>
+  )))}
+
+  <section class="obj-super" aria-label="Mode Super">
+    <div class="obj-super__bord">
+      <div class="obj-super__corps">
+        <img class="obj-super__ecu" src={ecu} alt="" width="64" height="72" />
+        <div class="obj-super__tete">
+          <Section class="obj-super__titre">Mode Super</Section>
+          {bonus !== null && <span class="obj-commun">+{bonus} aux dégâts physiques</span>}
+        </div>
+        <div class="obj-super__suite">
+          <div class="obj-super__effet" data-ed={attributEd('objet_legendaire', cle, 'mode_super_effet')} data-ed-rendu="blocs" set:html={objet.mode_super_effet ? htmlDeBlocs(objet.mode_super_effet) : ''} />
+          <p class="obj-super__manque">Pas encore d’effet écrit pour cet objet.</p>
+          <div class="obj-super__apparence" data-ed-cadre hidden={!objet.mode_super_apparence}>
+            <b>Apparence :</b>
+            <div data-ed={attributEd('objet_legendaire', cle, 'mode_super_apparence')} data-ed-rendu="blocs" set:html={objet.mode_super_apparence ? htmlDeBlocs(objet.mode_super_apparence) : ''} />
+          </div>
+          {objet.formes_super.map((b) => <BlocObjet bloc={b} objet={objet} niveau={(niveau + 2) as 3} />)}
+          {regles && (
+            <details class="obj-regle">
+              <summary>Règles du Mode Super</summary>
+              <div class="obj-regle__texte" set:html={texteDesRegles} />
+            </details>
+          )}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="obj-lore" aria-labelledby="obj-lore-titre">
+    <div class="obj-lore__tete">
+      <Section class="obj-lore__titre" id="obj-lore-titre">Lore</Section>
+      {!sansLore && <button type="button" class="obj-bouton" data-obj-ecrire data-obj-editeur hidden><span class="obj-crayon" aria-hidden="true"></span>Modifier le lore</button>}
+    </div>
+    <dl class="obj-etat" data-ed-cadre hidden={!champsDuLore.some(([c]) => (objet as unknown as Record<string, string | null>)[c])}>
+      {champsDuLore.map(([colonne, libelle]) => {
+        const valeur = (objet as unknown as Record<string, string | null>)[colonne];
+        return (
+          <div data-ed-cadre hidden={!valeur}>
+            <dt>{libelle}</dt>
+            <dd data-ed={attributEd('objet_legendaire', cle, colonne)} data-ed-rendu="objet-valeur" set:html={htmlDeValeur(valeur)} />
+          </div>
+        );
+      })}
+    </dl>
+    {sansLore && (
+      <div class="obj-lore__invite">
+        <p>Pas encore de lore pour cet objet.</p>
+        <button type="button" class="obj-bouton obj-bouton--braise" data-obj-ecrire data-obj-editeur hidden><span class="obj-crayon" aria-hidden="true"></span>Écrire le lore</button>
+      </div>
+    )}
+    {!sansLore && <SupportDuMarkdown textes={[entry.body]} />}
+    {sansLore ? (
+      <div class="prose obj-lore__texte" data-ed-corps={objet.id} data-ed-morceau data-obj-invite={`Écrire ici le lore de ${nom}.`} set:html="" />
+    ) : (
+      <div class="prose obj-lore__texte" data-ed-corps={objet.id} data-ed-morceau data-obj-texte><Content /></div>
+    )}
+    <p class="obj-lore__deplier" data-obj-deplier hidden><button type="button" class="obj-bouton" aria-expanded="false">Lire tout le lore</button></p>
+    <div class="obj-parties" data-obj-parties>
+      <span>Ajouter une partie :</span>
+      {PARTIES_DU_LORE.map((p) => <button type="button" class="obj-puce" data-obj-partie={p}>{p}</button>)}
+    </div>
+  </section>
+</article>
