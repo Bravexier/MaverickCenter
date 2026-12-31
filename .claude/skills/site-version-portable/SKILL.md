@@ -1,7 +1,7 @@
 ---
 name: site-version-portable
 description: "Modules de src/lib sans dépendance navigateur/Astro, code DOM dans src/scripts, jamais deux scripts de page qui importent le même module ; version portable claude.ai (tools/build-artifact.mjs). À charger avant de lire, modifier ou relire un module de lib, un script de page ou build-artifact."
-paths: ["tools/build-artifact.mjs","client/src/scripts/*.mjs","client/src/lib/accessoires-generateur.mjs","client/src/lib/arme-forge.mjs","client/src/lib/armes-filtres.mjs","client/src/lib/armure-forge.mjs","client/src/lib/armures-tri.mjs","client/src/lib/bestiaire-filtres.mjs","client/src/lib/creature-npm.mjs","client/src/lib/debug-atelier.mjs","client/src/lib/debug-atelier-page.mjs","client/src/lib/debug-journaux.mjs","client/src/lib/debug-metriques.mjs","client/src/lib/debug-schema.mjs","client/src/lib/debug-structure.mjs","client/src/lib/degats-texte.mjs","client/src/lib/don-bonus.mjs","client/src/lib/fiche-controles.mjs","client/src/lib/fiche-copie.mjs","client/src/lib/fiche-format.mjs","client/src/lib/fiche-moteur.mjs","client/src/lib/fiche-tableur-cases.mjs","client/src/lib/fiche-tableur-export.mjs","client/src/lib/fiche-tableur-import.mjs","client/src/lib/google-sheets.mjs","client/src/lib/liste-choix.mjs","client/src/lib/maintenance-retour.mjs","client/src/lib/monnaies.mjs","client/src/lib/notes-de-version-rendu.mjs","client/src/lib/personnages-liste.mjs","client/src/lib/pretires-liste.mjs","client/src/lib/portrait.mjs","client/src/lib/recherche-mots-cles.mjs","client/src/lib/search.mjs","client/src/lib/sort-cout.mjs","client/src/lib/sort-maitrise.mjs","client/src/lib/tableur-ecriture.mjs","client/src/lib/tableur-lecture.mjs","client/src/lib/tableur-mesure.mjs","client/src/lib/text.mjs","client/src/lib/xml-mini.mjs","client/src/lib/zip.mjs","client/src/lib/tipeee.mjs","client/src/lib/lots-rendu.mjs"]
+paths: ["tools/build-artifact.mjs","client/src/scripts/*.mjs","client/src/lib/accessoires-generateur.mjs","client/src/lib/arme-forge.mjs","client/src/lib/armes-filtres.mjs","client/src/lib/armure-forge.mjs","client/src/lib/armures-tri.mjs","client/src/lib/bestiaire-filtres.mjs","client/src/lib/creature-npm.mjs","client/src/lib/debug-atelier.mjs","client/src/lib/debug-atelier-page.mjs","client/src/lib/debug-journaux.mjs","client/src/lib/debug-metriques.mjs","client/src/lib/debug-schema.mjs","client/src/lib/debug-structure.mjs","client/src/lib/degats-texte.mjs","client/src/lib/don-bonus.mjs","client/src/lib/fiche-controles.mjs","client/src/lib/fiche-copie.mjs","client/src/lib/fiche-format.mjs","client/src/lib/fiche-moteur.mjs","client/src/lib/fiche-tableur-cases.mjs","client/src/lib/fiche-tableur-export.mjs","client/src/lib/fiche-tableur-import.mjs","client/src/lib/google-sheets.mjs","client/src/lib/liste-choix.mjs","client/src/lib/maintenance-retour.mjs","client/src/lib/monnaies.mjs","client/src/lib/objets-legendaires-filtre.mjs","client/src/lib/objets-legendaires-illustration.mjs","client/src/lib/notes-de-version-rendu.mjs","client/src/lib/personnages-liste.mjs","client/src/lib/pretires-liste.mjs","client/src/lib/portrait.mjs","client/src/lib/recherche-mots-cles.mjs","client/src/lib/search.mjs","client/src/lib/sort-cout.mjs","client/src/lib/sort-maitrise.mjs","client/src/lib/tableur-ecriture.mjs","client/src/lib/tableur-lecture.mjs","client/src/lib/tableur-mesure.mjs","client/src/lib/text.mjs","client/src/lib/xml-mini.mjs","client/src/lib/zip.mjs","client/src/lib/tipeee.mjs","client/src/lib/lots-rendu.mjs"]
 user-invocable: false
 ---
 # Modules, scripts de page et version portable
@@ -33,6 +33,7 @@ user-invocable: false
 - `lib/don-bonus.mjs` est réservé à la chaîne de l'édition et au service : ni la fiche ni un autre script de page ne l'importe (un test le peut).
 - `scripts/acces.mjs` (accès au site de dev, R310) n'importe rien ; `components/Acces.astro` le pose depuis `layouts/Base.astro`, dans `<head>` avant les scripts de page, et il enveloppe `fetch` pour les adresses `/api/` de même origine : sur un refus, il montre un avis (plus de fenêtre). Il recopie les libellés de niveau de `lib/compte.mjs` ; `test/acces-navigateur.test.mjs` vérifie l'accord. Absent de la version portable (skill `zone-service-connexion`).
 - Dans la version portable, `scripts/galeries.mjs` et `scripts/galerie-accueil.mjs` sont remplacés par un module vide (alias d'`astro.config.mjs` vers `edition-absente.mjs`) : ils partageraient leurs modules avec la fiche, et le service manque là-bas ; `lib/galerie-defilement.mjs` n'est importé que par le second.
+- Objets légendaires : `lib/objets-legendaires-filtre.mjs` (sans import) n'est importé côté navigateur que par `scripts/objets-legendaires.mjs`, `lib/objets-legendaires-illustration.mjs` que par `scripts/objets-illustration.mjs`, module vide lui aussi dans le portable.
 - `lib/biographie-arbre.mjs` n'est importé que par `scripts/fiche-biographie.mjs`, lui-même importé seulement par `scripts/fiche.mjs` (skill `zone-fiche-identite`).
 - « Copier le prétiré » (R320) et le + de « Mes personnages » (R322) exigent un compte (donc un niveau) : `#fiche-copier` et `#nouvelle-fiche` restent cachés dans la version portable, qui n'en a pas (`test/copie-du-pretire.test.mjs`, `test/nouvelle-fiche-de-joueur.test.mjs`).
 - `scripts/compte.mjs` (le compte, `/profil/`, `/connexion/` ; skill `zone-menu`) est le seul à importer `lib/compte.mjs`, et lui aussi est absent de la version portable : `tools/build-artifact.mjs` ignore `profil/` et `connexion/`. Test : `test/compte.test.mjs`.
@@ -45,7 +46,7 @@ user-invocable: false
 
 ## Publication claude.ai
 
-Commande : `node tools/build-artifact.mjs --out <dossier>`. Elle impose :
+`node tools/build-artifact.mjs --out <dossier>` impose :
 
 - `HIDE_EXAMPLES=1` (sans les pages de démonstration) ;
 - liens relatifs, avec `index.html` explicite pour un lien de répertoire ;
@@ -58,4 +59,4 @@ Ce que la version portable n'emporte pas (le service `_serveur/`, l'édition, la
 
 ## Tests
 
-- La CI lance `node ../tools/build-artifact.mjs --out "$RUNNER_TEMP/artifact"` (`.github/workflows/ci.yml`).
+- La CI construit la version portable (`.github/workflows/ci.yml`).

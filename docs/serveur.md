@@ -722,7 +722,7 @@ n'existe plus) ; un élément renommé y garde son ancien nom, alors que `/perso
 des règles ne range (`donsValables`). En production (et sur le serveur de test), une fiche qui cite un don, une spécialité, un sort, un métier ou une
 arme supprimé par une livraison en est retirée, avec une note datée, quand la base vivante est refaite (R42, R52).
 
-**Objets légendaires (migration `0203`).** « modifier » écrit les colonnes d'`objet_legendaire` (sauf `categorie` et `figure` ; `arme_origine` compris) et d'`objet_legendaire_bloc` (sauf `mode_super`) ; aucune
+**Objets légendaires (migration `0203`).** « modifier » écrit les colonnes d'`objet_legendaire` (sauf `categorie`, `figure` et `illustration` ; `arme_origine` compris) et d'`objet_legendaire_bloc` (sauf `mode_super`) ; aucune
 création, ni par le site ni par `ENTITES` : un lot de changements insère la page, son mot-clé, l'objet, ses magies et ses blocs. `titre` d'un bloc : requis
 au-delà du rang 1, refusé au rang 1 (400). Supprimer la page d'un objet, ou la magie d'un de ses écus, emporte les lignes (clés `NOT NULL`, suivies par
 `serveur/edition-suppression-page.mjs`).

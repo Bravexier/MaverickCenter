@@ -60,6 +60,14 @@ test('effets : puces, gras du titre, huit puces à titre sur deux colonnes avec 
   assert.equal(nombresLies('2 {{a-1 b|3 tours}}'), '2 {{a-1 b|3 tours}}', 'les balises ne changent pas');
 });
 
+test('effets : une puce ordinaire dont le titre nomme une magie porte son écu à la place du losange', () => {
+  const html = htmlDesEffets('- Feu : x\n- Autre : y\n- Sans titre', [{ id: 'magies/a', nom: 'Feu' }]);
+  const puces = html.match(/<li[^>]*>.*?<\/li>/g);
+  assert.equal(puces.length, 3);
+  assert.ok(puces[0].startsWith('<li class="obj-effets__magie"><span class="icone icone--magie icone--magie-feu couleur-magie-feu obj-effets__ecu" aria-hidden="true"></span><strong>'));
+  assert.ok(puces[1].startsWith('<li><strong>') && puces[2] === '<li>Sans titre</li>');
+});
+
 test('les rendus du mode modification sont ceux de la fiche : effets, valeur en capitale, compétences, titre', () => {
   const ctx = { magies: [{ id: 'magies/a', nom: 'Feu' }] };
   assert.equal(rendreChamp('objet-effets', '- x', {}, ctx), htmlDesEffets('- x', ctx.magies));

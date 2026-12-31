@@ -24,7 +24,7 @@
 --     L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 203;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 204;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -4026,7 +4026,8 @@ CREATE TABLE objet_legendaire (
   lore_rarete          TEXT CHECK (lore_rarete IS NULL OR length(lore_rarete) > 0),     -- ligne « Rareté » en tête du lore
   lore_statut          TEXT CHECK (lore_statut IS NULL OR length(lore_statut) > 0),     -- ligne « Statut » en tête du lore
   mode_super_effet     TEXT CHECK (mode_super_effet IS NULL OR length(mode_super_effet) > 0),   -- effet du Mode Super de l'objet ; NULL : « à écrire »
-  mode_super_apparence TEXT CHECK (mode_super_apparence IS NULL OR length(mode_super_apparence) > 0)   -- apparence de l'objet en Mode Super
+  mode_super_apparence TEXT CHECK (mode_super_apparence IS NULL OR length(mode_super_apparence) > 0),   -- apparence de l'objet en Mode Super
+  illustration         TEXT CHECK (illustration IS NULL OR (illustration GLOB 'illustration:[0-9a-f]*' AND length(illustration) = 29))   -- dessin de l'objet : galerie_image.id d'une illustration, sans clé étrangère (la galerie est propre à chaque site) ; posé par un lot de changements, comme figure : pas de champ sur le site (migration 0204)
 ) STRICT, WITHOUT ROWID;
 
 -- Magies d'un objet légendaire, dans l'ordre de ses écus (migration 0203) ; une magie une seule fois par objet.

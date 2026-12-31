@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 203 : 238 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 204 : 238 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -2949,6 +2949,7 @@ OBJET_LEGENDAIRE : ce que fait en jeu un objet légendaire (rubrique « Objets l
 | `lore_statut` | TEXT | non |  | ligne « Statut » en tête du lore |
 | `mode_super_effet` | TEXT | non |  | effet du Mode Super de l'objet ; NULL : « à écrire » |
 | `mode_super_apparence` | TEXT | non |  | apparence de l'objet en Mode Super |
+| `illustration` | TEXT | non |  | dessin de l'objet : galerie_image.id d'une illustration, sans clé étrangère (la galerie est propre à chaque site) ; posé par un lot de changements, comme figure : pas de champ sur le site (migration 0204) |
 
 ### `objet_legendaire_magie`
 

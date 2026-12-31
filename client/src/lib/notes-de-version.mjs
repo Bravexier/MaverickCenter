@@ -142,6 +142,8 @@ const sansCadrage = (table) => colonnesDe(table).filter((c) => !CADRAGE.includes
  * zoom 1 ») — une image changée ou seulement recadrée fait une ligne de la note ; null sans image.
  */
 const portraitDit = (v, ligne) => (v ? `${resumeDuPortrait(v)}, cadrage ${ligne?.portrait_x ?? 0.5} × ${ligne?.portrait_y ?? 0.5}, zoom ${ligne?.portrait_zoom ?? 1}` : null);
+/** Le dessin d'un objet légendaire (migration 0204) dit par le début de l'empreinte de son image de la galerie ; null sans dessin. */
+const illustrationDite = (v) => (v ? `image ${String(v).replace('illustration:', '').slice(0, 8)} de la galerie` : null);
 const texte = (v) => (v === null || v === undefined ? null : String(v).replace(/\r\n?/g, '\n').trim() || null);
 /**
  * Le texte sans la ref de ses balises à texte écrit (« {{cle|texte}} » devient « {{|texte}} ») : cette ref ne se voit pas, seul le texte écrit s'affiche (R309 ; relecture
@@ -293,7 +295,9 @@ const DEFINITIONS = [
   // les objets légendaires (migration 0203), groupés par objet (le titre de sa page du Codex)
   {
     table: 'objet_legendaire', domaine: 'codex', cle: ['page_id'], genre: 'Objet légendaire',
-    colonnes: [{ colonne: 'categorie', libelle: 'Catégorie' }, { colonne: 'figure', libelle: 'Figure de l’écu' }, ...colonnesDe('objet_legendaire')],
+    colonnes: [{ colonne: 'categorie', libelle: 'Catégorie' }, { colonne: 'figure', libelle: 'Figure de l’écu' }, { colonne: 'illustration', libelle: 'Dessin de l’objet' },
+      ...colonnesDe('objet_legendaire')],
+    valeur: (colonne, v) => (colonne === 'illustration' ? illustrationDite(v) : v),
     groupe: (r, x) => titreDeLObjet(r, x), entite: () => 'Objet légendaire', ordre: (r, x) => [titreDeLObjet(r, x), 0],
   },
   {

@@ -1772,8 +1772,11 @@ les réécrit (`codex.py`, `--verifier`, `npm run db:sync-pages`). Détail, corr
 La page du Codex d'un objet (`lore/<nom>`) porte son nom, son adresse et son lore. Trois tables portent ce qu'il fait en jeu : `objet_legendaire` (catégorie,
 figure de l'écu, choix de l'arme d'origine, origine, rareté, statut, Mode Super), `objet_legendaire_magie` (ses magies, dans l'ordre des écus) et `objet_legendaire_bloc` (caractéristiques et effets ; le
 bloc de rang 1 est l'objet lui-même, sans titre ; les suivants ont un titre). Les textes acceptent les mots-clés `{{…}}`. Le contenu entre par un lot de
-changements (page, mot-clé, objet, magies, blocs) ; le site modifie les colonnes (sauf `categorie`, `figure`, `mode_super` et les magies) et la suppression de la page
+changements (page, mot-clé, objet, magies, blocs) ; le site modifie les colonnes (sauf `categorie`, `figure`, `illustration`, `mode_super` et les magies) et la suppression de la page
 emporte ces lignes. La recherche du site lit leurs effets et le Mode Super (`lib/objets-legendaires-db.mjs`, `lib/recherche-index.ts`).
+
+Le dessin d'un objet (`objet_legendaire.illustration`, migration `0204`, l'identifiant d'une image de la galerie, posé par un lot de changements) se montre à droite de sa fiche, lu dans la galerie par `scripts/objets-illustration.mjs` ;
+sans image à montrer (absente, retirée, floutée) ou sans service, la fiche n'en dit rien.
 
 Les pages (`components/objets/`, `scripts/objets-legendaires.mjs`, `styles/objets/`) : l'onglet `/objets-legendaires/` (menu « Le monde », avec « Armes » et « Autres » en
 ancres) montre la liste et le premier objet ; la page `lore/<nom>` d'un objet prend le même gabarit. La recherche et les filtres sont dans l'adresse (`?q=`, `?filtre=lore|super`).

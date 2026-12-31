@@ -85,10 +85,20 @@ main:has(> .obj) { max-width: 68rem; }
 .obj-gemmes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: 0 1.25rem; }
 .obj-texte-bloc > * + * { margin-top: 1rem; }
 .obj-gemmes li { display: flex; align-items: center; gap: 0.6rem; min-height: 2.4rem; padding: 0.3rem 0; border-bottom: 1px solid var(--border); font-size: 0.95rem; line-height: 1.35; }
-.obj-gemme__ecu { flex: none; width: 1.15rem; height: 1.3rem; margin: 0; }
+.obj-gemmes .obj-gemme__ecu { flex: none; width: 1.15rem; height: 1.3rem; margin: 0; }
 .obj-gemme__losange { flex: none; width: 0.55rem; height: 0.55rem; margin: 0 0.3rem; transform: rotate(45deg); background: linear-gradient(135deg, var(--braise-claire), var(--braise)); }
 .obj-gemme__titre { flex: 1 1 8rem; min-width: 7rem; overflow-wrap: break-word; }
 .obj-gemme__valeur { flex: 0 1 auto; min-width: 0; max-width: 60%; text-align: right; overflow-wrap: anywhere; }
+
+.obj-effets li.obj-effets__magie::before { content: none; }
+.obj-effets .obj-effets__ecu { position: absolute; left: 0; top: 0.1em; width: 1.05rem; height: 1.2rem; margin: 0; }
+
+/* --- le dessin : à droite des premiers textes, sans son fond blanc ; absent ou caché, le texte a toute la largeur --- */
+.obj-dessin { float: right; width: 8rem; margin: 0 0 1.75rem 1.25rem; text-align: center; }
+.obj-dessin img { display: block; width: 8rem; height: 29.375rem; object-fit: cover; filter: url(#obj-fond-blanc) drop-shadow(0 0 12px color-mix(in srgb, var(--couleur) 70%, transparent)); }
+.obj-dessin figcaption { margin-top: 0.5rem; color: var(--muted); font-size: 0.875rem; line-height: 1.3; overflow-wrap: anywhere; }
+.obj-dessin__filtre { position: absolute; }
+.obj-dessin:not([hidden]) ~ :is(.obj-formes, .obj-phases, .obj-super, .obj-lore) { clear: right; }
 
 /* --- formes et phases --- */
 .obj-formes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: 1rem; margin-top: 1.4rem; }
@@ -188,7 +198,7 @@ main:has(> .obj) { max-width: 68rem; }
   .obj--fiche .obj-liste:has(.obj-groupe:target) { display: block; }
   .obj--fiche:has(.obj-groupe:target) .obj-fiche { display: none; }
   .obj-liste { flex: 1 1 auto; width: 100%; }
-  .obj-retour { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; margin-bottom: 0.25rem; }
+  .obj-retour { display: flex; width: fit-content; align-items: center; gap: 0.5rem; min-height: 2.75rem; margin-bottom: 0.25rem; }
   .obj-retour::before { content: ''; border-block: 0.3rem solid transparent; border-right: 0.4rem solid currentColor; }
   .obj-regle summary { min-height: 2.75rem; }
   .obj-fil:has(~ .obj .obj-retour) { margin-bottom: 0.5rem; }
@@ -199,6 +209,9 @@ main:has(> .obj) { max-width: 68rem; }
   .obj-fiche__tete { gap: 0.9rem; }
   .obj-fiche__ecu { width: 4.25rem; height: 4.75rem; }
   .obj-fiche__nom { font-size: 1.65rem; }
+  .obj-dessin, .obj-dessin img { width: 5.75rem; }
+  .obj-dessin { margin-left: 0.75rem; }
+  .obj-dessin img { height: 20rem; }
   .obj-faits > div { min-width: 45%; }
   .obj-super__corps { gap: 0.6rem 0.9rem; padding: 1rem; }
   .obj-super__ecu { grid-row: auto; width: 2.8rem; height: 3.15rem; }

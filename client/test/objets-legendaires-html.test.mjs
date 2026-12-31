@@ -47,6 +47,13 @@ test('chaque fiche : son nom en titre, la liste avec elle marquée, ses champs m
     if (o.principal) assert.ok(html.includes(enAttribut(attributEd('objet_legendaire_bloc', { page_id: o.id, rang: 1 }, 'texte'))), o.id);
     assert.ok(html.includes(`data-ed-corps="${o.id}"`), o.id);
     assert.equal(html.includes('data-obj-invite'), o.sans_lore, `${o.id} : lore à écrire`);
+    // le dessin : une figure seulement si l'objet désigne une image, cachée tant que la galerie ne l'a pas rendue
+    const figure = html.match(/<figure class="obj-dessin"[^>]*>/)?.[0];
+    assert.equal(Boolean(figure), Boolean(o.illustration), `${o.id} : dessin`);
+    if (figure) {
+      assert.ok(figure.includes(`data-obj-dessin="${o.illustration}"`), o.id);
+      assert.match(figure, /\shidden[\s=>]/, `${o.id} : cachée au départ`);
+    }
     if (o.figure) assert.match(html, new RegExp(`class="[^"]*obj-fiche--figure-${o.figure}[ "]`), `${o.id} : les teintes de sa figure, même avec des magies`);
   }
   const autre = db.prepare("SELECT id FROM page WHERE id LIKE 'lore/%' AND id NOT IN (SELECT page_id FROM objet_legendaire) ORDER BY id").all()

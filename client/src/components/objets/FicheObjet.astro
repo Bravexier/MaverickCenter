@@ -50,6 +50,18 @@ const champsDuLore = [['lore_origine', 'Origine'], ['lore_rarete', 'Rareté'], [
 
 <article class={`obj-fiche ${couleurs.join(' ')}`} data-obj-fiche>
   <a class="obj-retour" href={url('objets-legendaires/')} data-obj-lien>Tous les objets</a>
+  {/* le dessin : caché tant que la galerie n'a pas rendu l'image (scripts/objets-illustration.mjs) ; le filtre efface son fond blanc à l'affichage */}
+  {objet.illustration && (
+    <figure class="obj-dessin" data-obj-dessin={objet.illustration} data-nom={nom} data-api={url('api/')} hidden>
+      <svg class="obj-dessin__filtre" width="0" height="0" aria-hidden="true">
+        <filter id="obj-fond-blanc" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+          <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -5.333 -5.333 -5.333 16 -0.5" />
+        </filter>
+      </svg>
+      <img alt="" width="128" height="470" />
+      <figcaption></figcaption>
+    </figure>
+  )}
   <header class="obj-fiche__tete">
     <img class="obj-fiche__ecu" src={ecu} alt={`Écu de ${nom}${objet.magies.length ? ` : ${objet.magies.map((m: { nom: string }) => m.nom).join(', ')}` : ''}`} width="96" height="108" />
     <div>

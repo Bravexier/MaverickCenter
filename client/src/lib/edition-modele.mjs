@@ -886,7 +886,7 @@ export const TABLES = {
       remarque: { type: 'texte', libelle: 'Remarque' },
     },
   },
-  // les objets légendaires (migration 0203) : la fiche d'un objet (page du Codex) et ses blocs ; tout est facultatif (saisie vide : NULL). `categorie`, `figure` et
+  // les objets légendaires (migration 0203) : la fiche d'un objet (page du Codex) et ses blocs ; tout est facultatif (saisie vide : NULL). `categorie`, `figure`, `illustration` et
   // `mode_super` ne se modifient pas sur le site, les magies non plus (un lot de changements les pose) ; le titre d'un bloc est jugé par son rang
   // (serveur/edition.mjs#OBJET_LEGENDAIRE_BLOC : requis au-delà du rang 1, refusé au rang 1)
   objet_legendaire: {
