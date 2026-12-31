@@ -16,6 +16,7 @@ import { RENDUS_DES_ARMES } from './armes-rendu.mjs';
 import { RENDUS_DES_ARMURES } from './armures-rendu.mjs';
 import { RENDUS_DES_COMPOSANTS } from './composants-rendu.mjs';
 import { RENDUS_DE_LA_CEINTURE } from './ceinture-rendu.mjs';
+import { RENDUS_DES_OBJETS } from './objets-legendaires-rendu.mjs';
 import { htmlAvecMonnaies } from './monnaies.mjs';
 import { avecLeursBalises } from './mots-cles-balises.mjs';
 
@@ -260,6 +261,8 @@ export const RENDUS = {
   // Consommables de la page Ceinture (/ressources/objets-a-la-ceinture/) (lib/ceinture-rendu.mjs : les cases d'une potion ; son prix : « composant-prix ») : niveau
   // d'alchimie (ctx.niveauxDAlchimie, liste du service), effet
   ...RENDUS_DE_LA_CEINTURE,
+  // Objets légendaires (lib/objets-legendaires-rendu.mjs : effets, caractéristiques, compétence et titres d'une fiche) : ctx.magies, ctx.caracteristiques
+  ...RENDUS_DES_OBJETS,
 };
 
 /** HTML d'un champ d'après son rendu ; un rendu inconnu retombe sur le texte. */

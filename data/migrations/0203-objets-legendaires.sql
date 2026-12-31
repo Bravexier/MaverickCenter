@@ -4,6 +4,8 @@
 CREATE TABLE objet_legendaire (
   page_id              TEXT NOT NULL PRIMARY KEY REFERENCES page(id) CHECK (page_id GLOB 'lore/?*'),   -- la page du Codex de l'objet
   categorie            TEXT NOT NULL CHECK (categorie IN ('arme', 'autre')),   -- arme ou autre objet
+  figure               TEXT CHECK (figure IS NULL OR figure IN ('epee', 'champignon', 'baton', 'batons', 'gemme')),   -- dessin propre de l'écu ; NULL : ses seules magies
+  arme_origine         TEXT CHECK (arme_origine IS NULL OR length(arme_origine) > 0),   -- légende du choix de l'arme d'origine ; remplie, la fiche propose les armes
   lore_origine         TEXT CHECK (lore_origine IS NULL OR length(lore_origine) > 0),   -- ligne « Origine » en tête du lore
   lore_rarete          TEXT CHECK (lore_rarete IS NULL OR length(lore_rarete) > 0),     -- ligne « Rareté » en tête du lore
   lore_statut          TEXT CHECK (lore_statut IS NULL OR length(lore_statut) > 0),     -- ligne « Statut » en tête du lore

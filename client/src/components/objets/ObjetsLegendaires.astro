@@ -1,0 +1,41 @@
+---
+// La rubrique « Objets légendaires » (R523) : la liste à gauche, la fiche à droite. À /objets-legendaires/ (`ouvert` = le premier objet) la rubrique est le
+// titre de la page ; sur la page d'un objet, son nom l'est. Au téléphone, la première ne montre que la liste, la seconde que la fiche.
+import '../../styles/objets/objets.css';
+import { cssDesFigures } from '../../lib/ecus.mjs';
+import { cssDesSecondsRangs } from '../../lib/palette-css.mjs';
+import { introduction } from '../../lib/objets-legendaires-rendu.mjs';
+import { url, type WikiEntry } from '../../lib/wiki';
+import { chargerLesObjets, type Objet } from '../../lib/objets-legendaires-site';
+import ListeDesObjets from './ListeDesObjets.astro';
+import FicheObjet from './FicheObjet.astro';
+
+interface Props {
+  objet: Objet | null;
+  entry: WikiEntry | null;
+  entries: WikiEntry[];
+  onglet?: boolean;
+}
+const { objet, entry, entries, onglet = false } = Astro.props;
+const { comptes } = chargerLesObjets();
+const phrase = introduction(comptes.armes, comptes.autres);
+---
+
+<style is:inline set:html={cssDesFigures()}></style>
+<style is:inline set:html={cssDesSecondsRangs('caracteristique')}></style>
+<p class="muted obj-fil"><a href={url()}>Accueil</a> › Le monde</p>
+<header class="obj-tete">
+  {onglet ? <h1>Objets légendaires</h1> : <p class="obj-tete__titre"><a href={url('objets-legendaires/')} data-obj-lien>Objets légendaires</a></p>}
+  {phrase && <p class="obj-chapo">{phrase}</p>}
+</header>
+{objet && entry ? (
+  <div class={`obj ${onglet ? 'obj--onglet' : 'obj--fiche'}`}>
+    <ListeDesObjets ouvert={objet.id} />
+    <FicheObjet objet={objet} entry={entry} entries={entries} niveau={onglet ? 2 : 1} />
+  </div>
+) : (
+  <p class="obj-aucun">Aucun objet pour l’instant.</p>
+)}
+<script>
+  import '../../scripts/objets-legendaires.mjs';
+</script>

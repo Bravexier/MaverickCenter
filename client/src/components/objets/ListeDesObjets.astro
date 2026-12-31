@@ -1,0 +1,43 @@
+---
+// La liste des objets : deux groupes, la recherche, et pour un Créateur les filtres « Lore à écrire » et « Mode Super manquant ». Le texte cherché voyage avec
+// chaque ligne (data-cherche) ; le script de la page filtre et garde la recherche dans l'adresse.
+import { fichierDeLEcuDObjet } from '../../lib/ecus.mjs';
+import { titreAffiche } from '../../lib/objets-legendaires-rendu.mjs';
+import { cheminDePage } from '../../lib/metiers.mjs';
+import { url } from '../../lib/wiki';
+import { chargerLesObjets } from '../../lib/objets-legendaires-site';
+
+interface Props {
+  ouvert: string | null;
+}
+const { ouvert } = Astro.props;
+const { armes, autres, comptes } = chargerLesObjets();
+const groupes = [{ ancre: 'armes', titre: 'Armes', liste: armes }, { ancre: 'autres', titre: 'Autres', liste: autres }].filter((g) => g.liste.length);
+---
+
+<nav class="obj-liste" aria-label="Objets légendaires" data-obj-liste>
+  <div class="obj-liste__outils">
+    <label class="obj-chercher"><span>Rechercher un objet</span><input type="search" data-obj-q placeholder="Nom, magie, effet…" autocomplete="off" /></label>
+    <div class="obj-puces" data-obj-createur hidden>
+      <button type="button" class="obj-puce" aria-pressed="false" data-obj-filtre="lore"><span class="obj-crayon" aria-hidden="true"></span>Lore à écrire <b>{comptes.sans_lore}</b></button>
+      <button type="button" class="obj-puce" aria-pressed="false" data-obj-filtre="super">Mode Super manquant <b>{comptes.sans_mode_super}</b></button>
+    </div>
+  </div>
+  <p class="obj-rien" data-obj-rien hidden>Aucun objet ne correspond.</p>
+  {groupes.map((g) => (
+    <section class="obj-groupe" id={g.ancre} data-obj-groupe>
+      <h2 class="obj-groupe__titre">{g.titre} <span data-obj-compte>{g.liste.length}</span></h2>
+      <ul>
+        {g.liste.map((o) => (
+          <li data-obj data-cherche={o.cherche} data-sans-lore={o.sans_lore ? '1' : undefined} data-sans-super={o.sans_mode_super ? '1' : undefined}>
+            <a href={url(cheminDePage(o.id))} data-obj-lien aria-current={o.id === ouvert ? 'page' : undefined}>
+              <img src={url(`ecus/${fichierDeLEcuDObjet(o.id)}`)} alt="" width="26" height="29" loading="lazy" />
+              <span>{titreAffiche(o.titre)}</span>
+              {o.sans_lore && <span class="obj-manque" data-obj-createur hidden><span class="obj-crayon" aria-hidden="true"></span><span class="obj-cache">lore à écrire</span></span>}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</nav>

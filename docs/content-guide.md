@@ -1770,10 +1770,16 @@ les réécrit (`codex.py`, `--verifier`, `npm run db:sync-pages`). Détail, corr
 ### Objets légendaires (R523, migration `0203`)
 
 La page du Codex d'un objet (`lore/<nom>`) porte son nom, son adresse et son lore. Trois tables portent ce qu'il fait en jeu : `objet_legendaire` (catégorie,
-origine, rareté, statut, Mode Super), `objet_legendaire_magie` (ses magies, dans l'ordre des écus) et `objet_legendaire_bloc` (caractéristiques et effets ; le
+figure de l'écu, choix de l'arme d'origine, origine, rareté, statut, Mode Super), `objet_legendaire_magie` (ses magies, dans l'ordre des écus) et `objet_legendaire_bloc` (caractéristiques et effets ; le
 bloc de rang 1 est l'objet lui-même, sans titre ; les suivants ont un titre). Les textes acceptent les mots-clés `{{…}}`. Le contenu entre par un lot de
-changements (page, mot-clé, objet, magies, blocs) ; le site modifie les colonnes (sauf `categorie`, `mode_super` et les magies) et la suppression de la page
+changements (page, mot-clé, objet, magies, blocs) ; le site modifie les colonnes (sauf `categorie`, `figure`, `mode_super` et les magies) et la suppression de la page
 emporte ces lignes. La recherche du site lit leurs effets et le Mode Super (`lib/objets-legendaires-db.mjs`, `lib/recherche-index.ts`).
+
+Les pages (`components/objets/`, `scripts/objets-legendaires.mjs`, `styles/objets/`) : l'onglet `/objets-legendaires/` (menu « Le monde », avec « Armes » et « Autres » en
+ancres) montre la liste et le premier objet ; la page `lore/<nom>` d'un objet prend le même gabarit. La recherche et les filtres sont dans l'adresse (`?q=`, `?filtre=lore|super`).
+L'écu (`lib/ecus.mjs#svgDeLEcuDObjet`) : une magie pleine, deux en parti, quatre écartelées, les autres nombres en secteurs autour de la figure. Les textes d'effet
+ont un seul rendu (`lib/objets-legendaires-rendu.mjs`, repris par le mode modification). Les filtres, le crayon des lignes sans lore et « Écrire le lore » sont réservés au Créateur.
+Au-dessous de 70 rem, l'onglet ne montre que la liste et la page d'un objet que sa fiche.
 
 ## Coquilles et fautes d'orthographe
 

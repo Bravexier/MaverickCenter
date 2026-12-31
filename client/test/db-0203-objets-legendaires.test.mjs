@@ -47,10 +47,13 @@ test('objet_legendaire : page du Codex seulement, catégorie fermée, une ligne 
   assert.throws(() => poser({ page_id: 'lore/' }), /CHECK/);
   assert.throws(() => poser({ categorie: 'armure' }), /CHECK/);
   assert.throws(() => poser({ categorie: null }), /NOT NULL/);
-  for (const colonne of ['lore_origine', 'lore_rarete', 'lore_statut', 'mode_super_effet', 'mode_super_apparence']) {
+  for (const colonne of ['arme_origine', 'lore_origine', 'lore_rarete', 'lore_statut', 'mode_super_effet', 'mode_super_apparence']) {
     assert.throws(() => poser({ [colonne]: '' }), /CHECK/, colonne);
   }
-  poser({});
+  assert.throws(() => poser({ figure: 'lance' }), /CHECK/);
+  assert.throws(() => poser({ figure: '' }), /CHECK/);
+  poser({ figure: 'epee', arme_origine: 'Légende d’essai' });
+  for (const [i, figure] of ['champignon', 'baton', 'batons', 'gemme', null].entries()) poser({ page_id: `lore/figure-${i}`, figure });
   assert.throws(() => poser({}), /UNIQUE/);
 });
 

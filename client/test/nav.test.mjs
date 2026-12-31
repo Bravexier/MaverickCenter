@@ -26,7 +26,7 @@ test('R319 (1) : cinq rubriques, dans l’ordre voulu par le propriétaire, leur
   assert.equal(plan(rubrique('regles'))[0], 'Introduction [Découvrir, L’univers]');
   assert.deepEqual(plan(rubrique('regles')).slice(4), ['Guide du MJ', 'Mise à jour', 'Statistiques (bientôt)'], 'après Introduction et les trois onglets des Règles');
   assert.deepEqual(plan(rubrique('ressources')), ['Armes', 'Armures', 'Boucliers', 'Accessoires', 'Ceinture', 'Livres & Parchemins', 'Artisanat', 'Composants', 'Autres']);
-  assert.deepEqual(plan(rubrique('monde')), ['Chronologie', 'Lieux (bientôt)', 'Mythologie', 'Bestiaire', 'Factions']);
+  assert.deepEqual(plan(rubrique('monde')), ['Chronologie', 'Lieux (bientôt)', 'Mythologie', 'Bestiaire', 'Factions', 'Objets légendaires']);
   assert.deepEqual(plan(rubrique('taverne')), ['Parties (bientôt)', 'Planning (bientôt)', 'Galerie', 'Suggestions (bientôt)', 'Archives', 'Debug', 'Paramètres']);
   assert.deepEqual(chemins(rubrique('regles')).slice(0, 3), [null, 'decouvrir/', 'decouvrir/l-univers/']);
   assert.deepEqual(chemins(rubrique('personnages')), ['regles/creation-de-personnage/', 'races/', 'magies/', 'classes/', 'metiers/', 'ressources/familiers/', 'regles/fiche-de-personnage/', 'regles/progresser/', 'pretires/']);
@@ -34,7 +34,7 @@ test('R319 (1) : cinq rubriques, dans l’ordre voulu par le propriétaire, leur
     'ressources/armes/', 'ressources/armures/', 'ressources/bouclier/', 'ressources/accessoires/', 'ressources/objets-a-la-ceinture/', 'ressources/livre-parchemin/',
     'regles/artisanat/', 'ressources/composants/', 'ressources/',
   ], 'les adresses d’avant (identifiants figés) ; Autres, la liste des pages de ressources, en dernier');
-  assert.deepEqual(chemins(rubrique('monde')), ['chronologie/', null, 'lore/les-divinites/', 'bestiaire/', 'lore/temples-cultes-guildes/']);
+  assert.deepEqual(chemins(rubrique('monde')), ['chronologie/', null, 'lore/les-divinites/', 'bestiaire/', 'lore/temples-cultes-guildes/', 'objets-legendaires/']);
   assert.deepEqual(chemins(rubrique('taverne')), [null, null, 'galeries/', null, 'archives/', 'debug/', 'parametres/']);
   assert.ok(chemins(rubrique('regles')).includes('mj/') && chemins(rubrique('regles')).includes('mise-a-jour/'));
   // Introduction n'est pas une page : pas de lien à elle, ses sous-pages seulement ; navPaths les compte, et les `autres` gardent les pages hors menu

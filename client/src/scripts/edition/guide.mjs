@@ -172,7 +172,9 @@ export const guide = {
     const morceaux = morceauxDeLaPage();
     if (ligne && id.startsWith('guide/')) poserLeResume(ed, id);
     if (!ligne || !morceaux.length) return;
-    if (etat.perime || decouperCorps(ligne.corps_md).filter((m) => m.visible).length !== morceaux.length) {
+    // le lore à écrire d'un objet légendaire : un champ vide (`data-obj-invite`), que la page ait un texte vide ou d'attente
+    const aEcrire = morceaux.length === 1 && morceaux[0].hasAttribute('data-obj-invite') && !morceaux[0].textContent.trim();
+    if (etat.perime || (!aEcrire && decouperCorps(ligne.corps_md).filter((m) => m.visible).length !== morceaux.length)) {
       ed.annoncer('Le texte de cette page ne peut pas être modifié ici tant que le site n’a pas été reconstruit (le titre, si).', 'erreur');
       return;
     }
@@ -194,7 +196,8 @@ export const guide = {
 
   verifier(ed) {
     if (!etat.actif) return null;
-    const vide = etat.morceaux.findIndex((m) => markdownDe(ed, m).trim() === '');
+    // un lore encore à écrire, laissé vide, n'est pas une erreur
+    const vide = etat.morceaux.findIndex((m, i) => markdownDe(ed, m).trim() === '' && !(m.hasAttribute('data-obj-invite') && etat.initial[i].trim() === ''));
     if (vide >= 0) {
       etat.morceaux[vide].focus();
       return 'Un morceau de texte de la page est vide : remettez-y au moins une phrase (les tableaux tirés de la base qui l’entourent restent à leur place).';
@@ -215,7 +218,8 @@ export const guide = {
     const apercu = etat.morceaux.map((m) => htmlSur(enfantsDe(m)));
     let op = operations.find((o) => o.op === 'modifier' && o.table === 'page' && o.cle?.id === id);
     if (!op) operations.push((op = { op: 'modifier', table: 'page', cle: { id }, valeurs: {}, avant: {} }));
-    op.valeurs.corps_md = recomposerCorps(ligne.corps_md, nouveaux);
+    // une page au texte vide n'a pas de morceau à remplacer : le texte écrit est le corps
+    op.valeurs.corps_md = decouperCorps(ligne.corps_md).some((m) => m.visible) ? recomposerCorps(ligne.corps_md, nouveaux) : (nouveaux[0] ?? ligne.corps_md);
     op.avant.corps_md = ligne.corps_md;
     op.apercu = apercu;
     etat.envoye = apercu;

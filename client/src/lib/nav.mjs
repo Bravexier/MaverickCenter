@@ -123,6 +123,8 @@ export const NAV = [
       { label: 'Mythologie', motCle: 185, libelleArbo: true, path: 'lore/les-divinites/' },
       { label: 'Bestiaire', motCle: 42, path: 'bestiaire/', niveau: 'mj' },
       { label: 'Factions', motCle: 349, libelleArbo: true, path: 'lore/temples-cultes-guildes/' },
+      // les objets légendaires (R523) : leurs pages sont celles du Codex (lore/…), la liste est sous l'entrée (`page` : ses ancres, sur ses pages seulement)
+      { label: 'Objets légendaires', path: 'objets-legendaires/', page: 'objets-legendaires' },
     ],
   },
   {

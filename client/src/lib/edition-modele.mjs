@@ -886,12 +886,13 @@ export const TABLES = {
       remarque: { type: 'texte', libelle: 'Remarque' },
     },
   },
-  // les objets légendaires (migration 0203) : la fiche d'un objet (page du Codex) et ses blocs ; tout est facultatif (saisie vide : NULL). `categorie` et
+  // les objets légendaires (migration 0203) : la fiche d'un objet (page du Codex) et ses blocs ; tout est facultatif (saisie vide : NULL). `categorie`, `figure` et
   // `mode_super` ne se modifient pas sur le site, les magies non plus (un lot de changements les pose) ; le titre d'un bloc est jugé par son rang
   // (serveur/edition.mjs#OBJET_LEGENDAIRE_BLOC : requis au-delà du rang 1, refusé au rang 1)
   objet_legendaire: {
     libelle: 'Objet légendaire',
     colonnes: {
+      arme_origine: { type: 'ligne', libelle: 'Choix de l’arme d’origine' },
       lore_origine: { type: 'ligne', libelle: 'Origine' },
       lore_rarete: { type: 'ligne', libelle: 'Rareté' },
       lore_statut: { type: 'ligne', libelle: 'Statut' },

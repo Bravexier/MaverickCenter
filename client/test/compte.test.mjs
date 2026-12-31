@@ -543,7 +543,7 @@ const REGLES_ATTENDU = {
   mj: ['Découvrir', 'L’univers', 'Mécaniques générales', 'Les combats', 'Exploration', 'Guide du MJ', 'Mise à jour', 'Statistiques'],
 };
 REGLES_ATTENDU.createur = REGLES_ATTENDU.mj;
-const MONDE_ATTENDU = { joueur: ['Chronologie', 'Lieux', 'Mythologie', 'Factions'], mj: ['Chronologie', 'Lieux', 'Mythologie', 'Bestiaire', 'Factions'] };
+const MONDE_ATTENDU = { joueur: ['Chronologie', 'Lieux', 'Mythologie', 'Factions', 'Objets légendaires'], mj: ['Chronologie', 'Lieux', 'Mythologie', 'Bestiaire', 'Factions', 'Objets légendaires'] };
 MONDE_ATTENDU.createur = MONDE_ATTENDU.mj;
 
 /** Les rubriques montrées de l'en-tête (clés) et les entrées montrées d'une rubrique (texte, sans « (bientôt) »), telles que le script du compte les a laissées. */

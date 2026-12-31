@@ -1,0 +1,31 @@
+---
+// Les caractéristiques d'un bloc : toutes les cases sont écrites, les vides ne se voient qu'en mode modification (data-ed-cadre, comme les « Informations
+// générales » d'une race, R521).
+import { COLONNES_DES_CARACTERISTIQUES } from '../../lib/objets-legendaires.mjs';
+import { TABLES, attributEd } from '../../lib/edition-modele.mjs';
+import { htmlDeCompetence, htmlDeValeur } from '../../lib/objets-legendaires-rendu.mjs';
+import { autourDesObjets, type Objet } from '../../lib/objets-legendaires-site';
+
+interface Props {
+  bloc: Objet['blocs'][number];
+  pageId: string;
+}
+const { bloc, pageId } = Astro.props;
+const { caracteristiques } = autourDesObjets();
+const cases = COLONNES_DES_CARACTERISTIQUES.map((colonne: string) => {
+  const valeur = (bloc as unknown as Record<string, string | null>)[colonne];
+  return {
+    colonne, valeur, libelle: TABLES.objet_legendaire_bloc.colonnes[colonne as 'degats'].libelle,
+    html: colonne === 'competence' ? htmlDeCompetence(valeur, { caracteristiques }) : htmlDeValeur(valeur),
+  };
+});
+---
+
+<dl class="obj-faits" data-ed-cadre hidden={!cases.some((c) => c.valeur)}>
+  {cases.map((c) => (
+    <div data-ed-cadre hidden={!c.valeur}>
+      <dt>{c.libelle}</dt>
+      <dd data-ed={attributEd('objet_legendaire_bloc', { page_id: pageId, rang: bloc.rang }, c.colonne)} data-ed-rendu={c.colonne === 'competence' ? 'objet-competence' : 'objet-valeur'} set:html={c.html} />
+    </div>
+  ))}
+</dl>

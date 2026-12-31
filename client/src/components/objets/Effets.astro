@@ -1,0 +1,15 @@
+---
+// Les effets d'un bloc (lib/objets-legendaires-rendu.mjs#htmlDesEffets : le même rendu que le mode modification).
+import { attributEd } from '../../lib/edition-modele.mjs';
+import { htmlDesEffets } from '../../lib/objets-legendaires-rendu.mjs';
+import { autourDesObjets } from '../../lib/objets-legendaires-site';
+
+interface Props {
+  texte: string | null;
+  pageId: string;
+  rang: number;
+}
+const { texte, pageId, rang } = Astro.props;
+---
+
+<div class="obj-texte-bloc" data-ed={attributEd('objet_legendaire_bloc', { page_id: pageId, rang }, 'texte')} data-ed-rendu="objet-effets" data-ed-cadre hidden={!texte} set:html={htmlDesEffets(texte, autourDesObjets().magies)} />

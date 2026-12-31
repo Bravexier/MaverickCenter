@@ -2942,6 +2942,8 @@ OBJET_LEGENDAIRE : ce que fait en jeu un objet légendaire (rubrique « Objets l
 | --- | --- | --- | --- | --- |
 | `page_id` | TEXT | oui | PK, → page.id | la page du Codex de l'objet |
 | `categorie` | TEXT | oui |  | arme ou autre objet |
+| `figure` | TEXT | non |  | dessin propre de l'écu ; NULL : ses seules magies |
+| `arme_origine` | TEXT | non |  | légende du choix de l'arme d'origine ; remplie, la fiche propose les armes |
 | `lore_origine` | TEXT | non |  | ligne « Origine » en tête du lore |
 | `lore_rarete` | TEXT | non |  | ligne « Rareté » en tête du lore |
 | `lore_statut` | TEXT | non |  | ligne « Statut » en tête du lore |

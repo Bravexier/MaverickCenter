@@ -46,7 +46,7 @@ const lot = (effets = EFFETS) => ({
   operations: [
     inserer('page', { id: PAGE }, page),
     { table: 'mot_cle', cle: { id: { $numero: 'm' } }, operation: 'inserer', apres: { id: { $numero: 'm' }, libelle: page.titre, url: `/${PAGE}/` }, ancrage: { table: 'page', id: PAGE, type } },
-    inserer('objet_legendaire', { page_id: PAGE }, { page_id: PAGE, categorie: 'arme' }),
+    inserer('objet_legendaire', { page_id: PAGE }, { page_id: PAGE, categorie: 'arme', figure: 'epee' }),
     ...magies.map((magie_id, i) => inserer('objet_legendaire_magie', { page_id: PAGE, rang: i + 1 }, { page_id: PAGE, rang: i + 1, magie_id })),
     bloc(1, { type_objet: 'Épée d’essai', texte: effets }),
     bloc(2, { titre: 'Phase d’essai', degats: '+1' }),
@@ -83,7 +83,8 @@ const ligneObjet = () => un('SELECT * FROM objet_legendaire WHERE page_id = ?', 
 const ligneBloc = (rang) => un('SELECT * FROM objet_legendaire_bloc WHERE page_id = ? AND rang = ?', PAGE, rang);
 
 test('le site modifie l’objet et ses blocs : formes canoniques, mot-clé inconnu refusé, saisie vide NULL, liste de la compétence', () => {
-  modifier('objet_legendaire', { page_id: PAGE }, { lore_origine: '  Origine d’essai ', mode_super_effet: `Un {{${cite.cle}|effet}}\n- deux lignes`, lore_statut: '   ' });
+  modifier('objet_legendaire', { page_id: PAGE }, { lore_origine: '  Origine d’essai ', mode_super_effet: `Un {{${cite.cle}|effet}}\n- deux lignes`, lore_statut: '   ', arme_origine: ' Légende d’essai ' });
+  assert.equal(ligneObjet().arme_origine, 'Légende d’essai');
   assert.equal(ligneObjet().lore_origine, 'Origine d’essai');
   assert.equal(ligneObjet().mode_super_effet, canonique(`Un {{${cite.cle}|effet}}\n- deux lignes`));
   assert.equal(ligneObjet().lore_statut, null);
@@ -97,6 +98,7 @@ test('le site modifie l’objet et ses blocs : formes canoniques, mot-clé incon
     ['objet_legendaire_bloc', { page_id: PAGE, rang: 1 }, { texte: '{{mot-cle-qui-n-existe-pas|x}}' }],
     ['objet_legendaire_bloc', { page_id: PAGE, rang: 1 }, { competence: 'arme-moyenne' }],
     ['objet_legendaire', { page_id: PAGE }, { categorie: 'autre' }],
+    ['objet_legendaire', { page_id: PAGE }, { figure: 'gemme' }],
     ['objet_legendaire_bloc', { page_id: PAGE, rang: 3 }, { mode_super: 0 }],
   ]) {
     assert.throws(() => modifier(table, cle, valeurs), (e) => e.statut === 400, `${table} ${JSON.stringify(valeurs)}`);
