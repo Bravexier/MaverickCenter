@@ -55,5 +55,7 @@ user-invocable: false
 - Écritures verrouillées par image ; le fond d'une boîte ne ferme que si l'appui et le clic y sont ; gouttière de défilement gardée (`galeries.css`).
 - Image en grand : flèches et clavier, jamais de balayage du doigt (skill `ui-defilement`).
 
+- La fiche d'un objet légendaire lit `GET /api/galerie/` : une image floutée ou retirée n'y est pas montrée, même au Créateur (skill `zone-objets-legendaires`).
+
 ## Tests
 Ceux de `paths` ; `deploy-synchro-galerie`, `db-0194-galerie`, `db-0195-illustration-retiree` ; `test/aide-faux-dom.mjs` ne remonte pas les événements.

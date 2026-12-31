@@ -19,19 +19,29 @@ const enTexte = (t) => morceauxAvecLiens(nombresLies(t))
   .map((m) => (m.lien ? `<a href="${e(m.lien)}" rel="noopener noreferrer">${e(m.lien)}</a>` : htmlAvecMonnaies(m.texte)))
   .join('');
 
+/** La clé de la magie que nomme le titre d'une puce, pour son écu, ou null. */
+const cleDeLaPuce = (p) => (p.magie ? cleDeMagieConnue(p.magie.nom) : null);
+
+const ecuDeMagie = (cle, classe) => `<span class="icone icone--magie icone--magie-${cle} couleur-magie-${cle} ${classe}" aria-hidden="true"></span>`;
+
+const puce = (p) => {
+  const cle = cleDeLaPuce(p);
+  return cle ? `<li class="obj-effets__magie">${ecuDeMagie(cle, 'obj-effets__ecu')}${effet(p)}</li>` : `<li>${effet(p)}</li>`;
+};
+
 const effet = ({ titre, suite }) => (titre ? `<strong>${enTexte(titre)}\u00a0:</strong> ${enTexte(suite)}` : enTexte(suite));
 
 /**
- * Le HTML des effets d'un bloc : paragraphes, puces à losange, et, à partir de huit puces à titre d'affilée, deux colonnes (titre à gauche, valeur à droite,
+ * Le HTML des effets d'un bloc : paragraphes, puces à losange (l'écu de la magie que nomme le titre à sa place), et, à partir de huit puces à titre d'affilée, deux colonnes (titre à gauche, valeur à droite,
  * l'écu de la magie que nomme le titre, sinon un losange). `magies` : [{ id, nom }] du site.
  */
 export function htmlDesEffets(texte, magies = []) {
   return structurerLesEffets(texte, magies).map((m) => {
     if (m.type === 'paragraphe') return `<p class="obj-paragraphe">${effet(m)}</p>`;
-    if (m.type === 'puces') return `<ul class="obj-effets">${m.puces.map((p) => `<li>${effet(p)}</li>`).join('')}</ul>`;
+    if (m.type === 'puces') return `<ul class="obj-effets">${m.puces.map(puce).join('')}</ul>`;
     const lignes = m.puces.map((p) => {
-      const cle = p.magie ? cleDeMagieConnue(p.magie.nom) : null;
-      const marque = cle ? `<span class="icone icone--magie-${cle} obj-gemme__ecu" aria-hidden="true"></span>` : '<span class="obj-gemme__losange" aria-hidden="true"></span>';
+      const cle = cleDeLaPuce(p);
+      const marque = cle ? ecuDeMagie(cle, 'obj-gemme__ecu') : '<span class="obj-gemme__losange" aria-hidden="true"></span>';
       return `<li>${marque}<span class="obj-gemme__titre">${enTexte(p.titre)}</span><b class="obj-gemme__valeur">${enTexte(p.suite)}</b></li>`;
     });
     return `<ul class="obj-gemmes">${lignes.join('')}</ul>`;

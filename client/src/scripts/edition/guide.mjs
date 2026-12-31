@@ -146,7 +146,7 @@ export const guide = {
     const enAttente = lignes.find((l) => l.table === 'page' && l.cle?.id === id && 'apercu' in l);
     const morceaux = morceauxDeLaPage();
     // une page créée sur le site de dev, sans aperçu : edition/nouvelles.mjs l'a dessinée en paragraphes bruts, le rendu ci-dessous la refait (son texte se modifie en place)
-    const quoi = etatDuTexte(enAttente, morceaux.length);
+    const quoi = etatDuTexte(enAttente, morceaux.length, morceaux[0]?.dataset.objAttente);
     // un texte en attente montre ses onglets (aperçu assaini : lib/markdown-edition.mjs#htmlSur ; texte rendu ici : lib/markdown-onglets.mjs), et ils s'ouvrent au clic
     brancherLesOnglets();
     if (quoi === 'apercu') {

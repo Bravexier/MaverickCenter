@@ -148,3 +148,16 @@ test('etatDuTexte : l’aperçu s’il va avec les morceaux, sinon le rendu viva
   assert.equal(etatDuTexte({ creee: true, apercu: null, ligne: { corps_md: deux } }, 1), null);
   assert.equal(etatDuTexte({ creee: true, apercu: ['<p>Écrit.</p>'], ligne: { corps_md: 'Écrit.' } }, 1), 'apercu', 'une page créée puis écrite : l’aperçu');
 });
+
+test('etatDuTexte : sur un morceau vide à écrire, ni le texte d’attente ni un texte vide ne se posent, aperçu ou non ; un vrai texte, si', () => {
+  const ligne = (corps_md, apercu = null) => ({ creee: false, apercu, ligne: { corps_md } });
+  for (const enAttente of [ligne('Attente.\n'), ligne('Attente.', ['<p>Attente.</p>']), ligne(''), ligne('', [''])]) {
+    assert.equal(etatDuTexte(enAttente, 1, 'Attente.'), null);
+  }
+  assert.equal(etatDuTexte(ligne('Attente.'), 1), 'vivant', 'un morceau sans texte d’attente déclaré : comme ailleurs');
+  assert.equal(etatDuTexte(ligne('Écrit.'), 1, 'Attente.'), 'vivant');
+  assert.equal(etatDuTexte(ligne('Écrit.', ['<p>Écrit.</p>']), 1, 'Attente.'), 'apercu');
+  // une page supprimée (ligne nulle) n'est pas un texte d'attente
+  assert.equal(etatDuTexte({ creee: false, apercu: null, ligne: null }, 1, 'Attente.'), 'perime');
+  assert.equal(etatDuTexte(undefined, 1, 'Attente.'), null);
+});

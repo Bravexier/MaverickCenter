@@ -43,6 +43,8 @@ Trois tables de contenu (`TABLES_DE_REGLES`), vides à la naissance. Les textes 
   « il va être nécessaire de déterminé ce uq'elle était à la base, ça peut changer ses dégâts et son type de dégâts ».
 - `lore_origine`, `lore_rarete`, `lore_statut` : les trois lignes en tête du lore, facultatives.
 - `mode_super_effet`, `mode_super_apparence` : facultatifs. Sans effet, le Mode Super de l'objet est « à écrire ».
+- `illustration` (migration `0204`) : le dessin de l'objet, facultatif, l'identifiant d'une image de la galerie (`illustration:<16 chiffres hexadécimaux>`) — jamais son titre, que deux images peuvent partager. Posée par un lot de
+  changements, comme `figure` : pas de champ sur le site.
 
 **`objet_legendaire_magie`** (`page_id`, `rang`, `magie_id`) : les magies de l'objet, dans l'ordre de ses écus ; clé `(page_id, rang)`, une magie une seule fois par objet, index sur `magie_id`.
 
@@ -79,6 +81,11 @@ changent pas. À gauche la liste, à droite la fiche, dans l'ordre de la maquett
 5. encart du Mode Super : effet, apparence, forme propre au Mode Super, et « Règles du Mode Super » à déplier ; sans effet, l'encart est en pointillés, écu éteint : « Pas encore d'effet écrit pour cet objet. » ;
 6. lore : Origine, Rareté, Statut, puis le texte de la page, replié s'il est long (« Lire tout le lore »).
 
+**Le dessin** : une fiche dont l'objet a une `illustration` porte une figure cachée, à droite de l'en-tête, des caractéristiques et des effets. Le script `scripts/objets-illustration.mjs` lit `GET /api/galerie/` et la montre une fois
+l'image chargée, recadrée au centre (6,5 × 23 rem, soit 104 × 368 px ; 3,875 × 14,75 rem au téléphone, les tailles de la maquette), son fond blanc effacé à l'affichage (filtre SVG, contour rogné d'un demi-pixel puis adouci pour ne laisser aucun liseré ; le fichier de l'artiste intact), avec une lueur de la couleur de la fiche. Légende : « Dessin d'Aela »
+(« de » devant une consonne) ; artiste inconnu ou image par IA : le texte du tag de la galerie. Image absente, retirée, floutée, illisible, ou sans service (version portable, où le script est un module vide) : la figure reste
+cachée et le texte a toute la largeur. Rien n'est lu à la fabrication : la galerie est propre à chaque site.
+
 Sur la fiche, le nom de l'objet est le `<h1>` ; « Objets légendaires » le surmonte, avec la phrase d'introduction. À `/objets-legendaires/`, c'est l'inverse : la rubrique est le `<h1>`, l'objet montré un `<h2>`.
 L'introduction (« Quinze armes et sept autres objets : leurs effets, leur Mode Super et leur lore. ») compte les objets de la base.
 
@@ -90,12 +97,12 @@ L'introduction (« Quinze armes et sept autres objets : leurs effets, leur Mode 
 - Un Créateur voit en plus « Lore à écrire » et « Mode Super manquant », avec leur compte, qui filtrent la liste, et un crayon sur les objets sans lore.
 
 **L'écu** : un SVG par objet, fabriqué au build comme ceux des magies (`lib/ecus.mjs`, `pages/ecus/`). Une magie : écu plein. Deux : parti. Quatre : écartelé. Les autres nombres : un secteur par magie autour de la `figure`. Sans magie :
-la figure sur son champ, ou l'écu neutre. Les symboles des magies sont ceux du site. Les deux couleurs de la fiche (fond, halo, bord du Mode Super) sont celles de ses deux premières magies, lues dans la palette du site ; sans
-magie, celles de la figure.
+la figure sur son champ, ou l'écu neutre. Les symboles des magies sont ceux du site. Les deux couleurs de la fiche (fond, halo, bord du Mode Super) sont celles de sa figure ; sans figure, celles de ses deux premières magies,
+lues dans la palette du site ; sans magie ni figure, le bronze.
 
 **Téléphone** : `/objets-legendaires/` ne montre que la liste, `/lore/<nom>/` que la fiche, avec « Tous les objets » pour revenir. Tout tient à 390 px sans défilement de côté.
 
-**Un effet** : « Titre : suite » garde son titre en gras. Une suite d'au moins huit puces à titre (les gemmes) passe sur deux colonnes, titre à gauche et valeur à droite, avec l'écu de la magie que nomme le titre (« Sang/Grenat ») ou, à
+**Un effet** : « Titre : suite » garde son titre en gras ; une puce dont le titre nomme une magie porte l'écu de cette magie à la place du losange. Une suite d'au moins huit puces à titre (les gemmes) passe sur deux colonnes, titre à gauche et valeur à droite, avec l'écu de la magie que nomme le titre (« Sang/Grenat ») ou, à
 défaut, un losange ; les puces avant et après gardent toute la largeur. Un seul module rend ces textes, pour la page et pour le mode modification.
 
 **Typographie** : apostrophe courbe dans les titres, espace insécable entre un nombre et son mot, première lettre d'une caractéristique en capitale (à l'affichage seulement : le texte enregistré ne change pas).
@@ -113,7 +120,8 @@ défaut, un losange ; les puces avant et après gardent toute la largeur. Un seu
 - C'est le texte de la page, dans l'éditeur existant (`scripts/edition/guide.mjs`), avec sa barre d'outils et le bouton « Enregistrer » du site.
 - Un Créateur voit « Modifier le lore », ou « Écrire le lore » s'il n'y en a pas : le bouton passe la page en mode modification et place le curseur dans le texte.
 - **Pas de lore** : le texte de la page est vide ou vaut « À compléter. » (`A_COMPLETER`). Un joueur lit « Pas encore de lore pour cet objet. » À l'écriture, ce texte d'attente s'efface et le champ dit
-  « Écrire ici le lore de <nom>. »
+  « Écrire ici le lore de <nom>. » La surcouche des lignes en attente ne pose pas ce texte d'attente à la place du champ vide (`data-obj-attente`,
+  `lib/markdown-edition.mjs#etatDuTexte`) : l'invite et son bouton restent.
 - « Ajouter une partie » : cinq boutons posent un titre à la fin du texte — Présentation, Histoire et création, Apparence, Utilisation et Symbolique, Rareté et Héritage. Ce sont les parties des pages du Codex ; celles que le
   texte a déjà ne sont pas proposées.
 - Origine, Rareté, Statut et toutes les caractéristiques se modifient sur place. Une case vide ne se voit qu'en mode modification (modèle : l'encart « Informations générales » d'une race, R521).
@@ -123,7 +131,7 @@ défaut, un losange ; les puces avant et après gardent toute la largeur. Un seu
 - Choisir un objet ouvre sa page au lieu d'échanger la fiche sur place : même aspect, et chaque objet a son adresse.
 - L'enregistrement passe par le crayon et le bouton « Enregistrer » du site, pour toute la page, au lieu de deux boutons sous le champ.
 - L'infobulle de « Rage » s'intitule « Rage (Martiale) », le libellé du mot-clé (R233 (9)).
-- Le dessin d'Excalibur vient dans le lot suivant.
+- Le dessin d'Excalibur (lot suivant, migration `0204`) n'apparaît qu'une fois la galerie lue : le texte à sa gauche se resserre alors.
 
 ## 9. Contenu, après la mise en ligne
 

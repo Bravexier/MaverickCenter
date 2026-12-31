@@ -5,7 +5,7 @@ import { render } from 'astro:content';
 import { attributEd } from '../../lib/edition-modele.mjs';
 import { htmlDeBlocs } from '../../lib/edition-rendu.mjs';
 import { fichierDeLEcuDObjet } from '../../lib/ecus.mjs';
-import { pasDeLore } from '../../lib/objets-legendaires.mjs';
+import { LORE_A_ECRIRE, pasDeLore } from '../../lib/objets-legendaires.mjs';
 import { PARTIES_DU_LORE, htmlDeValeur, titreAffiche } from '../../lib/objets-legendaires-rendu.mjs';
 import { creerLeRendu } from '../../lib/markdown-rendu.mjs';
 import { classeDeMagie, classeDeSecondeMagie } from '../../lib/palette-css.mjs';
@@ -50,6 +50,22 @@ const champsDuLore = [['lore_origine', 'Origine'], ['lore_rarete', 'Rareté'], [
 
 <article class={`obj-fiche ${couleurs.join(' ')}`} data-obj-fiche>
   <a class="obj-retour" href={url('objets-legendaires/')} data-obj-lien>Tous les objets</a>
+  {/* le dessin : caché tant que la galerie n'a pas rendu l'image (scripts/objets-illustration.mjs) ; le filtre efface son fond blanc à l'affichage */}
+  {objet.illustration && (
+    <figure class="obj-dessin" data-obj-dessin={objet.illustration} data-nom={nom} data-api={url('api/')} hidden>
+      <svg class="obj-dessin__filtre" width="0" height="0" aria-hidden="true">
+        <filter id="obj-fond-blanc" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+          {/* le blanc devient transparent ; le contour est rogné puis adouci, sinon un liseré blanc pointillé reste */}
+          <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -5.333 -5.333 -5.333 16 -0.5" result="net" />
+          <feMorphology operator="erode" radius="0.5" />
+          <feGaussianBlur stdDeviation="0.4" result="doux" />
+          <feComposite in="net" in2="doux" operator="in" />
+        </filter>
+      </svg>
+      <img alt="" width="104" height="368" />
+      <figcaption></figcaption>
+    </figure>
+  )}
   <header class="obj-fiche__tete">
     <img class="obj-fiche__ecu" src={ecu} alt={`Écu de ${nom}${objet.magies.length ? ` : ${objet.magies.map((m: { nom: string }) => m.nom).join(', ')}` : ''}`} width="96" height="108" />
     <div>
@@ -141,7 +157,7 @@ const champsDuLore = [['lore_origine', 'Origine'], ['lore_rarete', 'Rareté'], [
     )}
     {!sansLore && <SupportDuMarkdown textes={[entry.body]} />}
     {sansLore ? (
-      <div class="prose obj-lore__texte" data-ed-corps={objet.id} data-ed-morceau data-obj-invite={`Écrire ici le lore de ${nom}.`} set:html="" />
+      <div class="prose obj-lore__texte" data-ed-corps={objet.id} data-ed-morceau data-obj-invite={`Écrire ici le lore de ${nom}.`} data-obj-attente={LORE_A_ECRIRE} set:html="" />
     ) : (
       <div class="prose obj-lore__texte" data-ed-corps={objet.id} data-ed-morceau data-obj-texte><Content /></div>
     )}

@@ -25,7 +25,7 @@ export const RESSOURCES = [
     noms: 'Objets légendaires',
     description:
       'Les objets légendaires (migration 0203) : un par page du Codex (`page_id`, dont le titre, l’adresse et le lore ; ressource `pages-du-codex`), arme ou ' +
-      'autre ; la figure de l’écu (`figure`, facultative) se lit seulement ; le choix de l’arme d’origine (`arme_origine`), les trois lignes du lore et le Mode Super se modifient (saisie vide : null), mots-clés `{{…}}` acceptés ; ni création ni suppression : ' +
+      'autre ; la figure de l’écu (`figure`) et le dessin de l’objet (`illustration`, l’identifiant d’une image de la galerie), facultatifs, se lisent seulement ; le choix de l’arme d’origine (`arme_origine`), les trois lignes du lore et le Mode Super se modifient (saisie vide : null), mots-clés `{{…}}` acceptés ; ni création ni suppression : ' +
       'un objet arrive par un lot de changements et part avec sa page.',
     table: 'objet_legendaire',
     liste: ['page_id', 'categorie', 'lore_rarete', 'lore_statut'],

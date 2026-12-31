@@ -15,7 +15,7 @@ import { mentionsDe } from '../src/lib/mentions-des-mots-cles.mjs';
 import { formeCanonique, vocabulaireDesMotsCles } from '../src/lib/mots-cles-balises.mjs';
 import { motsClesDeLaBase } from '../src/lib/mots-cles-db.mjs';
 import { adresseDeLaPageEnBase } from '../src/lib/adresses-db.mjs';
-import { textesDeRechercheDesObjets } from '../src/lib/objets-legendaires-db.mjs';
+import { chargerObjetsLegendaires, textesDeRechercheDesObjets } from '../src/lib/objets-legendaires-db.mjs';
 import { dossierTemporaire } from './aide-dossier-temporaire.mjs';
 
 const racine = dossierTemporaire('edition-objets-legendaires');
@@ -103,6 +103,25 @@ test('le site modifie l’objet et ses blocs : formes canoniques, mot-clé incon
   ]) {
     assert.throws(() => modifier(table, cle, valeurs), (e) => e.statut === 400, `${table} ${JSON.stringify(valeurs)}`);
   }
+});
+
+test('le dessin de l’objet (migration 0204) : un lot le pose et le retire comme la figure ; le site ne le modifie pas', async () => {
+  const illustration = 'illustration:0123456789abcdef';
+  const poser = (apres) => essayer({
+    format: 'maverick-lot/1', titre: `Dessin d’essai ${apres}`, nature: 'code',
+    operations: [{ table: 'objet_legendaire', cle: { page_id: PAGE }, operation: 'modifier', avant: { illustration: null }, apres: { illustration: apres } }],
+  });
+  const refuse = await poser('portrait:0123456789abcdef');
+  assert.notEqual(refuse.essai.verdict, 'applicable', 'un identifiant qui n’est pas une illustration est refusé');
+
+  const { depose, essai } = await poser(illustration);
+  assert.equal(essai.verdict, 'applicable', JSON.stringify(essai));
+  assert.equal((await appliquer(db, depose.id, {})).etat, 'applique');
+  assert.equal(ligneObjet().illustration, illustration);
+  assert.equal(chargerObjetsLegendaires(db).objets.find((o) => o.id === PAGE).illustration, illustration);
+  assert.throws(() => modifier('objet_legendaire', { page_id: PAGE }, { illustration: null }), (e) => e.statut === 400);
+  assert.equal((await annuler(db, depose.id, {})).etat, 'annule');
+  assert.equal(ligneObjet().illustration, null);
 });
 
 test('le titre d’un bloc : requis au-delà du rang 1, refusé au rang 1', () => {

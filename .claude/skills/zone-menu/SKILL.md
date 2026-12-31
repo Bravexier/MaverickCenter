@@ -32,6 +32,8 @@ user-invocable: false
 - Une entrée sans adresse est « bientôt » (grisée, sans lien) : la page n'existe pas, on n'invente rien.
 - Une page renommée : `PAGES_RENOMMEES` (404, `nouvelleAdresse`) ; une page éclatée : `adresseEclatee`, `adresseDeRenvoi`, `RENVOIS_DES_PAGES_ECLATEES` reçus par `data-eclatees` (skill `zone-equipement`). Adresses du wiki : skill `site-wiki-liens`.
 
+- « Objets légendaires » (`Le monde`, après Factions, R523) : ancres « Armes » et « Autres » (`lib/objets-legendaires-ancres.mjs`, `page: 'objets-legendaires'`) ; la page d'un objet, sous `lore/`, passe `entree` et `ancres` à `Base.astro` (skill `zone-objets-legendaires`).
+
 ## Résolution d'une entrée
 
 Un seul endroit : `lib/menu-db.mjs#menuDuSite(entrées)`, appelé par `Base.astro` (une fois par rubrique) et `MenuDuProfil.astro`. Contrat d'une entrée : `motCle` (id entier), `libelleArbo`, `onglet` (id de `regles_onglet`), `path` (repli), `enfants`.
