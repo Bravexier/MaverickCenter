@@ -1323,8 +1323,6 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
       continue;
     }
     const effet = texteBrut(cellule(cases.effet));
-    const lue = auto ? null : lireEffetDArme(effet);
-    const composition = auto ? texte(cases.composition) : lue.composition;
     const degatsEcrits = texte(cases.degats);
     // une arme élémentaire s'écrit par son nom dans la case de l'arme (décision R167 ; aucun nom n'est celui d'une arme du catalogue)
     const nommees = retrouver(regles.armes, nom).length ? [] : retrouver(regles.armes_elementaires ?? [], nom, { autres: () => [] });
@@ -1333,6 +1331,8 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
     const legendaires = !nommee && !retrouver(regles.armes, nom).length ? retrouver(regles.armes_legendaires ?? [], nom, { autres: () => [] }) : [];
     const legendaire = legendaires.length ? unSeul(legendaires, quoi, nom, { nom: (a) => libelleDArmeLegendaire(a) }) : null;
     if (legendaires.length && !legendaire) continue;
+    const lue = auto ? null : lireEffetDArme(effet, { legendaire: Boolean(legendaire) });
+    const composition = auto ? texte(cases.composition) : lue.composition;
     // ce qui va avec l'arme, lu avant elle : ses dégâts départagent deux armes du même nom
     const ligne = { rang, arme_id: null, materiau_id: null, amelioration_id: null, arme_elementaire_id: null, effet_en_plus: null };
     if (composition && !nommee) ligne.materiau_id = unSeul(retrouver(regles.materiaux_armes, composition), `${quoi}, composition`, composition)?.id ?? null;
@@ -1356,9 +1356,20 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
       if (composition && (!origine || (materiauImpose && cle(composition) !== cle(nomDe(regles.materiaux_armes, materiauImpose))))) {
         perdu(`${quoi} (${legendaire.nom}), composition : « ${composition} » : ${origine ? 'cette arme a sa composition imposée' : 'sans arme d’origine, pas de composition'}`);
       }
-      const prise = lue?.prise ? [1, 2].find((n) => cle(lue.prise) === cle(n === 2 ? 'deux mains' : 'une main')) ?? null : null;
-      const nombre = prise ?? (lue?.nombre && /^\d+$/.test(lue.nombre.trim()) ? Number(lue.nombre.trim()) : null);
-      if ((lue?.prise && prise === null) || (lue?.nombre && prise === null && nombre === null)) perdu(`${quoi} (${legendaire.nom}) : « ${lue.prise ?? lue.nombre} » illisible`);
+      // la prise ou le nombre, selon ce que ses dégâts demandent ; ce qui ne s'y lit pas est dit
+      let nombre = null;
+      for (const [cleLue, attendu, lire] of [
+        ['prise', Boolean(legendaire.degats?.selon_la_prise), (t) => [1, 2].find((n) => cle(t) === cle(n === 2 ? 'deux mains' : 'une main')) ?? null],
+        ['nombre', legendaire.degats?.par_unite !== undefined, (t) => (/^\d+$/.test(t.trim()) && Number(t.trim()) <= (legendaire.degats?.maximum ?? Number.MAX_SAFE_INTEGER) ? Number(t.trim()) : null)],
+      ]) {
+        const ecrit = lue?.[cleLue];
+        if (!ecrit) continue;
+        const valeur = attendu ? lire(ecrit) : null;
+        if (valeur === null) perdu(`${quoi} (${legendaire.nom}), ${cleLue} : « ${ecrit} » non repris`);
+        else nombre = valeur;
+      }
+      if (lue?.element) perdu(`${quoi} (${legendaire.nom}), élément : « ${lue.element} » : une arme légendaire n’en porte pas d’autre`);
+      if (lue?.typeDegats) perdu(`${quoi} (${legendaire.nom}), type de dégâts : « ${lue.typeDegats} » : le type de dégâts ne se choisit pas`);
       f.armes = [...autres, { ...ligne, materiau_id: materiau, objet_legendaire_id: legendaire.objet_id, objet_legendaire_rang: legendaire.rang, arme_origine_id: origine, nombre }]
         .sort((x, y) => x.rang - y.rang);
       arme = armeDeLaLigne(regles, f.armes.find((x) => x.rang === rang));
@@ -1418,7 +1429,7 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
       else {
         const crans = durabiliteAEcrire(regles, finale, entierDe(actuelle, solidite, `${quoi}, solidité`));
         if (crans !== null) finale.durabilite = crans;
-        if (maxEcrit !== null && maxEcrit !== max) remarques.push(`${quoi} (${arme.nom}) : solidité maximale écrite ${maxEcrit}, le site calcule ${max} (décision ${arme.elementaire ? 'R167' : 'R51'})`);
+        if (maxEcrit !== null && maxEcrit !== max) remarques.push(`${quoi} (${arme.nom}) : solidité maximale écrite ${maxEcrit}, le site calcule ${max} (décision ${arme.legendaire ? 'R524' : arme.elementaire ? 'R167' : 'R51'})`);
       }
     }
   }
@@ -1706,7 +1717,7 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
   for (const { rang, effet, arme, catalogue, entier } of effetsEnPlus) {
     const ligne = f.armes.find((x) => x.rang === rang);
     if (!ligne) continue;
-    const lue = lireEffetDArme(effet, { affichees: partiesDeLArme(regles, f, rang).affichees.join('\n'), catalogue, entier });
+    const lue = lireEffetDArme(effet, { affichees: partiesDeLArme(regles, f, rang).affichees.join('\n'), catalogue, entier, legendaire: Boolean(arme?.legendaire) });
     ligne.effet_en_plus = lue.effetEnPlus;
     // (dans un classeur de la page aussi quand la case ne porte plus ce que le site y écrit : l'effet du catalogue a pu changer depuis l'export)
     if (lue.libres.length && (!deLaPage || !lue.affichageRetrouve)) {

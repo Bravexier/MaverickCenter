@@ -11,7 +11,7 @@ import * as L from '../src/lib/armes-legendaires.mjs';
 import { ficheVide } from '../src/lib/fiche-format.mjs';
 import { modeleXlsx, partiesDuModele } from '../src/lib/fiche-modele.mjs';
 import * as M from '../src/lib/fiche-moteur.mjs';
-import { cellulesDeLaFiche } from '../src/lib/fiche-tableur-export.mjs';
+import { cellulesDeLaFiche, lireEffetDArme } from '../src/lib/fiche-tableur-export.mjs';
 import { ficheDuClasseur } from '../src/lib/fiche-tableur-import.mjs';
 import { ecrireXlsx, zonesDuClasseur } from '../src/lib/tableur-ecriture.mjs';
 import { lireClasseur } from '../src/lib/tableur-lecture.mjs';
@@ -170,4 +170,13 @@ test('classeur : sans arme d’origine, l’arme est posée et l’import le dit
   const e = await allerRetour(perdue);
   assert.ok(e.avertissements.some((x) => x.includes('n’existe plus')));
   assert.ok(e.nonRepris.some((x) => x.includes('Objet (arme légendaire disparue)')), e.nonRepris.join('\n'));
+});
+
+test('classeur : « Nombre : », « Prise : » et « Arme d’origine : » écrits à la main sur une autre arme restent son effet en plus ; un nombre hors de propos est dit', async () => {
+  const texte = 'Nombre : 3 charges\nPrise : ferme\nArme d’origine : celle de mon père';
+  const r = await allerRetour({ ...ficheVide('x'), armes: [{ rang: 1, arme_id: EPEE.id, effet_en_plus: texte }] });
+  assert.equal(r.fiche.armes[0].effet_en_plus, texte);
+  for (const ligne of texte.split('\n')) assert.equal(lireEffetDArme(ligne, { affichees: '' }).effetEnPlus, ligne);
+  const hors = await allerRetour(regler(choisir(A.prise), 'nombre', 7));
+  assert.equal(hors.fiche.armes[0].nombre ?? null, null);
 });

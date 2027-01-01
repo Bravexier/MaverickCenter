@@ -3372,6 +3372,8 @@ function champsDeLArmeDeLaFiche(rang) {
       }
       poser(x.saisie, c.valeur);
       attribut(x.label, 'data-a-choisir', Boolean(c.phrase));
+      // la liste dessinée par le site cache le `select` : son bouton reprend `aria-description`, pas `aria-describedby`
+      attribut(x.saisie, 'aria-description', c.phrase);
       if (x.aide.textContent !== (c.phrase ?? '')) x.aide.textContent = c.phrase ?? '';
       x.aide.hidden = !c.phrase;
     });

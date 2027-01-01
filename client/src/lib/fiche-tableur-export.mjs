@@ -725,8 +725,9 @@ export function partiesDeLArme(regles, fiche, rang) {
   const relues = [];
   if (arme?.origine) relues.push(`${LIGNES_D_ARME.armeOrigine}${SEPARATEUR_DE_CLE}${arme.origine.nom}`);
   if (arme?.legendaire && !vide(ligne.nombre)) {
-    if (arme.legendaire.degats?.selon_la_prise) relues.push(`${LIGNES_D_ARME.prise}${SEPARATEUR_DE_CLE}${Number(ligne.nombre) === 2 ? 'deux mains' : 'une main'}`);
-    else relues.push(`${LIGNES_D_ARME.nombre}${SEPARATEUR_DE_CLE}${ligne.nombre}`);
+    const prise = arme.legendaire.degats?.selon_la_prise ? { 1: 'une main', 2: 'deux mains' }[Number(ligne.nombre)] ?? null : undefined;
+    if (prise) relues.push(`${LIGNES_D_ARME.prise}${SEPARATEUR_DE_CLE}${prise}`);
+    else if (prise === undefined) relues.push(`${LIGNES_D_ARME.nombre}${SEPARATEUR_DE_CLE}${ligne.nombre}`);
   }
   const materiau = arme?.legendaire ? materiauDeLaLigne(regles, ligne)?.nom : !arme?.elementaire && ligne.materiau_id && nomDe(regles.materiaux_armes, ligne.materiau_id);
   if (materiau) relues.push(`${LIGNES_D_ARME.composition}${SEPARATEUR_DE_CLE}${materiau}`);
@@ -775,11 +776,12 @@ export function lignesDArme(regles, fiche, rang) {
  * reconnue que ligne à ligne (règles changées depuis l'export : une ligne de l'ancien effet du catalogue serait alors prise pour de l'effet en plus).
  * `entier` : le texte n'est que la part relue (recollée à sa suite dans la note), sans part affichée.
  */
-export function lireEffetDArme(texte, { affichees = null, catalogue = null, entier: seul = false } = {}) {
+export function lireEffetDArme(texte, { affichees = null, catalogue = null, entier: seul = false, legendaire = false } = {}) {
   const lu = { composition: null, typeDegats: null, amelioration: null, element: null, ameliorationElement: null, armeOrigine: null, prise: null, nombre: null, effetEnPlus: null, libres: [], ecartees: [], affichageRetrouve: true };
   const champs = new Map([[cle(LIGNES_D_ARME.composition), 'composition'], [cle(LIGNES_D_ARME.typeDegats), 'typeDegats'], [cle(LIGNES_D_ARME.amelioration), 'amelioration'],
-    [cle(LIGNES_D_ARME.element), 'element'], [cle(LIGNES_D_ARME.ameliorationElement), 'ameliorationElement'],
-    [cle(LIGNES_D_ARME.armeOrigine), 'armeOrigine'], [cle(LIGNES_D_ARME.prise), 'prise'], [cle(LIGNES_D_ARME.nombre), 'nombre']]);
+    [cle(LIGNES_D_ARME.element), 'element'], [cle(LIGNES_D_ARME.ameliorationElement), 'ameliorationElement']]);
+  // ces trois clés ne sont relues que pour une arme légendaire : sur une autre, « Nombre : 3 » est du texte du joueur
+  if (legendaire) for (const c of ['armeOrigine', 'prise', 'nombre']) champs.set(cle(LIGNES_D_ARME[c]), c);
   const { lignes, affichage, retrouvee, coupee } = seul
     ? { lignes: String(texte ?? '').replace(/\r\n?/g, '\n').split('\n'), affichage: null, retrouvee: true, coupee: false }
     : partAffichee(String(texte ?? '').replace(/\r\n?/g, '\n'), affichees, catalogue);

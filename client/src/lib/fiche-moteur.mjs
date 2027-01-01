@@ -3295,7 +3295,7 @@ export function armesApresReglage(regles, fiche, rang, champ, valeur) {
     const ligne = { ...x, [champ]: valeur };
     if (champ === 'nombre') {
       const n = String(valeur ?? '').trim() === '' ? null : Math.round(Number(valeur));
-      ligne.nombre = Number.isFinite(n) && n >= 0 ? n : null;
+      ligne.nombre = Number.isSafeInteger(n) && n >= 0 ? n : null;
     }
     if (champ === 'arme_origine_id') {
       ligne.arme_origine_id = valeur || null;
