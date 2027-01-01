@@ -1073,5 +1073,14 @@ test('R524 : une arme légendaire à arme d’origine se choisit dans la liste, 
   await page.reload();
   await page.waitForFunction((champ) => document.querySelector(champ).value !== '', NOM);
   assert.deepEqual(await vu(), compose);
+  // le volet des effets reste ouvert quand la fiche recalcule ; une autre arme retire les champs et le volet
+  await page.locator('a[href="#zone-jeu"]').click();
+  await page.locator('a[href="#etape-armes"]').click();
+  const volet = carte.locator('.objet__effets');
+  await volet.locator('summary').click();
+  await carte.locator('select[aria-label$="amélioration"]').evaluate((s) => { s.value = [...s.options].find((o) => o.value)?.value ?? ''; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  assert.equal(await volet.evaluate((d) => d.open), true);
+  await porter('');
+  assert.deepEqual([await carte.locator('.objet__reglages').isVisible(), await volet.isVisible()], [false, false]);
   assert.deepEqual(erreurs, []);
 });
