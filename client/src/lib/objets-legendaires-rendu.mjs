@@ -57,12 +57,31 @@ export function htmlDeCompetence(valeur, ctx = {}) {
   return ids ? `<span class="obj-comps">${ids.map((id) => htmlDeCompetencesElementaires([id], ctx)).join('')}</span>` : '';
 }
 
-/** Les rendus nommés (attribut `data-ed-rendu`) que lib/edition-rendu.mjs ajoute aux siens. `ctx.magies` : la liste du service. */
+/**
+ * Le tag de la famille d'une arme légendaire (R524) : le nom de la famille puis son dé, lien vers le tableau de la famille sur la page Armes.
+ * `famille` : { id, libelle, de, infobulle } (lib/objets-legendaires-db.mjs#famillesDuTag) ; `base` : la racine du site, « / » final compris.
+ */
+export function htmlDuTagDeFamille(famille, base = '/') {
+  if (!famille) return '';
+  const de = famille.de ? `<span class="obj-tag__de" title="${e(famille.infobulle)}">${e(famille.de)}</span>` : '';
+  return `<a class="obj-tag" href="${e(base)}ressources/armes/#famille-${e(famille.id)}"><span class="obj-tag__nom">${e(famille.libelle)}</span>${de}</a>`;
+}
+
+/** Le tag d'une arme à arme d'origine : pas de famille propre, pas de lien. */
+export const TAG_SELON_L_ORIGINE = '<span class="obj-tag"><span class="obj-tag__nom">Selon l’arme d’origine</span></span>';
+
+/** Le tag refait par le mode modification : `ctx.famillesDuTag`, la liste du service ({ id, libelle, de, infobulle }), `ctx.base`. */
+function tagDeLaFamille(valeur, ctx) {
+  return htmlDuTagDeFamille((ctx.famillesDuTag ?? []).find((f) => f.id === valeur), ctx.base);
+}
+
+/** Les rendus nommés (attribut `data-ed-rendu`) que lib/edition-rendu.mjs ajoute aux siens. `ctx.magies`, `ctx.famillesDuTag` : les listes du service. */
 export const RENDUS_DES_OBJETS = {
   'objet-effets': (valeur, _ligne, ctx = {}) => htmlDesEffets(valeur, ctx.magies ?? []),
   'objet-valeur': (valeur) => htmlDeValeur(valeur),
   'objet-competence': (valeur, _ligne, ctx) => htmlDeCompetence(valeur, ctx),
   'objet-titre': (valeur) => e(titreAffiche(valeur)),
+  'objet-famille': (valeur, _ligne, ctx = {}) => tagDeLaFamille(valeur, ctx),
 };
 
 const EN_LETTRES = ['', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf', 'vingt'];

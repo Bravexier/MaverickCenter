@@ -129,6 +129,7 @@ import {
   ameliorationsParCible, ancienneEcritureDesArmures, domainesDesArmures, ecrituresDesValeursCalculees, niveauxDeLaCible, TABLES_DES_VALEURS_CALCULEES, valeursCalculeesParLeLot,
 } from './edition-armures.mjs';
 import { corpsDesArmuresApres, ErreurCorpsArmures, pageDeLaLigne as pageDesArmuresDeLaLigne, TABLES_DES_PAGES_DES_ARMURES } from '../src/lib/corps-armures.mjs';
+import { famillesDuTag } from '../src/lib/objets-legendaires-db.mjs';
 import { contexteDuCorpsDesComposants, domainesDesComposants, ecrituresDeLIngredient, ingredientAvecSesEcritures, magiesSansBois, magiesSansGemme } from './edition-composants.mjs';
 import { corpsDuComposantApres, ErreurCorpsComposants, pagesDuComposant, TABLES_DES_COMPOSANTS } from '../src/lib/corps-composants.mjs';
 import { contexteDuCorpsDesPotions, domainesDesConsommables, niveauxDAlchimie, ressourcesParGenre } from './edition-consommables.mjs';
@@ -1124,6 +1125,9 @@ const COLONNES_SANS_EFFET_SUR_LE_CORPS = new Set(['rang_liste', 'remarque', 'ori
 /** Le titre d'un bloc d'objet légendaire (migration 0203) : le bloc de rang 1 est l'objet lui-même, sans titre ; les suivants en ont un. */
 const OBJET_LEGENDAIRE_BLOC = {
   colonnes(ctx, ligne, valeurs) {
+    if (valeurs.famille_id != null && !ctx.db.prepare('SELECT 1 FROM arme_famille WHERE id = ?').get(valeurs.famille_id)) {
+      throw refus(`Bloc d’objet légendaire : « Famille d’armes » : famille d’armes inconnue (${valeurs.famille_id})`);
+    }
     if (!Object.hasOwn(valeurs, 'titre')) return {};
     if (ligne.rang === 1 && valeurs.titre !== null) throw refus('Bloc d’objet légendaire : le premier bloc est l’objet lui-même, il n’a pas de « Titre ».');
     if (ligne.rang > 1 && valeurs.titre === null) throw refus('Bloc d’objet légendaire : « Titre » : valeur obligatoire');
@@ -4796,6 +4800,8 @@ export function listes(db) {
     // les familles de la page des armes (formulaire « Nouvelle arme » : pas les armes de monstres, décision R45), celles créées sur le site comprises
     // (R159), avec leur catégorie (la barre mêlée ou distance de leur onglet : R127)
     famillesDArmes: db.prepare('SELECT id AS valeur, nom AS libelle, categorie FROM arme_famille WHERE maitrisable = 1 ORDER BY ordre').all(),
+    // le tag des armes légendaires refait par le mode modification (R524) : nom en casse de phrase, dé et infobulle de chaque famille
+    famillesDuTag: [...famillesDuTag(db).values()],
     // les bonus des dons (R509, R510) : la posture qui les limite et le type de dégâts reçus qu'ils visent
     postures: db.prepare('SELECT id AS valeur, nom AS libelle FROM posture ORDER BY ordre').all(),
     typesDeDegats: typesDeDegatsNommes(db),

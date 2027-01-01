@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { adresseDeLaPageEnBase } from '../../src/lib/adresses-db.mjs';
+import { ouvrirBase } from '../../src/lib/donnees.mjs';
+import { armesDOrigine } from '../../src/lib/objets-legendaires-db.mjs';
 import { LORE_A_ECRIRE, pasDeLore } from '../../src/lib/objets-legendaires.mjs';
 import { ouvrirLeSite } from './aide-navigateur.mjs';
 
@@ -62,4 +64,20 @@ test('lore à écrire : l’invite reste, le texte écrit est enregistré seul, 
   await joueur.texte.getByText('Paragraphe d’essai.').waitFor();
   assert.equal(await joueur.invite.isVisible(), false, 'plus d’invite');
   assert.deepEqual([...maitre.erreurs, ...joueur.erreurs], []);
+});
+
+test('arme d’origine : le tag de la case « Famille » suit l’arme choisie', async (t) => {
+  const db = ouvrirBase();
+  const origine = db.prepare('SELECT page_id AS id FROM objet_legendaire WHERE arme_origine IS NOT NULL ORDER BY page_id').get();
+  const familles = armesDOrigine(db);
+  if (!origine || familles.length < 2) return t.skip('aucun objet à arme d’origine dans le site construit');
+  const { page, erreurs } = await site.page(t, { niveau: 'createur' });
+  await page.goto(adresseDeLaPageEnBase(db, origine.id));
+  const tag = page.locator('[data-obj-famille] .obj-tag:visible');
+  for (const famille of [familles.at(-1), familles[0]]) {
+    await page.locator('[data-obj-arme]').selectOption(famille.armes[0].id);
+    assert.equal(await tag.count(), 1, famille.id);
+    assert.ok((await tag.getAttribute('href')).endsWith(`#famille-${famille.id}`), famille.id);
+  }
+  assert.deepEqual(erreurs, []);
 });

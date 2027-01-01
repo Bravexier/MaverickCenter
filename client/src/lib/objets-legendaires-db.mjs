@@ -8,6 +8,7 @@ import { texteSansBalises, vocabulaireDesMotsCles } from './mots-cles-balises.mj
 import { chargerVocabulaire } from './mots-cles-db.mjs';
 import { caracteristiquesRemplies, formeDuBloc, magiesCitees, pasDeLore, structurerLesEffets } from './objets-legendaires.mjs';
 import { normaliserPourChercher } from './objets-legendaires-filtre.mjs';
+import { infobulleDuDeDeFamille } from './armes-de-famille.mjs';
 
 /** La page des règles du Mode Super, et l'ancre de la partie qu'on n'en reprend pas. */
 export const PAGE_DU_MODE_SUPER = 'guide/liste-des-effets-mode-super';
@@ -31,6 +32,20 @@ export function textesDeRechercheDesObjets(db) {
   return new Map([...morceaux].map(([page, textes]) => [page, textes.join('\n\n')]));
 }
 
+const capitale = (mot) => mot.charAt(0).toUpperCase() + mot.slice(1);
+
+/**
+ * Les familles d'armes telles que le tag d'une arme légendaire les montre (Map id → { id, libelle, de, infobulle }) : le nom de lecture en casse de phrase,
+ * le dé écrit (ou null) et son infobulle, comme sur la page Armes.
+ * @param {import('node:sqlite').DatabaseSync} db
+ */
+export function famillesDuTag(db) {
+  const lignes = db.prepare('SELECT id, nom, nom_lecture, de_brut, note_brut FROM arme_famille ORDER BY ordre').all();
+  return new Map(lignes.map((f) => [f.id, {
+    id: f.id, libelle: capitale((f.nom_lecture ?? f.nom).toLocaleLowerCase('fr')), de: f.de_brut || null, infobulle: infobulleDuDeDeFamille(f.note_brut),
+  }]));
+}
+
 /**
  * Tous les objets, leurs fiches prêtes à rendre : { objets, armes, autres (chacune dans l'ordre alphabétique du site), comptes: { total, armes, autres,
  * sans_lore, sans_mode_super } }.
@@ -43,6 +58,7 @@ export function chargerObjetsLegendaires(db) {
   const parPage = (rangees) => Map.groupBy(rangees, (l) => l.page_id);
   const magiesDe = parPage(lignes('SELECT page_id, rang, magie_id FROM objet_legendaire_magie ORDER BY page_id, rang'));
   const blocsDe = parPage(lignes('SELECT * FROM objet_legendaire_bloc ORDER BY page_id, rang'));
+  const familles = famillesDuTag(db);
   const vocabulaire = vocabulaireDesMotsCles(chargerVocabulaire(db));
   const enClair = (t) => texteSansBalises(t ?? '', vocabulaire).replace(/\*/g, '');
 
@@ -52,6 +68,7 @@ export function chargerObjetsLegendaires(db) {
     const blocs = (blocsDe.get(id) ?? []).map((b) => ({
       ...b, forme: formeDuBloc(b), caracteristiques: caracteristiquesRemplies(b),
       magies: magiesCitees(b.magie_requise, magies), effets: structurerLesEffets(b.texte, magies),
+      famille: familles.get(b.famille_id) ?? null,
     }));
     const principal = blocs.find((b) => b.rang === 1) ?? null;
     const sansLore = pasDeLore(objet.lore);
@@ -80,19 +97,19 @@ export function chargerObjetsLegendaires(db) {
   };
 }
 
-const capitale = (mot) => mot.charAt(0).toUpperCase() + mot.slice(1);
 
 /**
  * Les armes qu'on peut choisir comme arme d'origine, par famille à maîtrise (les armes de monstres exclues ; une famille sans arme est omise) :
- * [{ id, nom, libelle, armes: [{ id, nom, de, bonus_degats, degats, types: [{ id, libelle }], portee_min, portee_max, portee }] }].
+ * [{ id, nom, libelle, de, infobulle, armes: [{ id, nom, de, bonus_degats, degats, types: [{ id, libelle }], portee_min, portee_max, portee }] }].
  * `degats` : le dé avec son bonus (« D10+2 »), ou null ; `portee` : « 1 » ou « 1 à 7 », ou null.
  */
 export function armesDOrigine(db) {
   const types = Map.groupBy(db.prepare('SELECT arme_id, type_degats FROM arme_degats ORDER BY arme_id, type_degats').all(), (l) => l.arme_id);
   const deLaFamille = db.prepare(`SELECT v.id, v.nom, v.de, v.bonus_degats, v.portee_min_effective AS portee_min, v.portee_max_effective AS portee_max
     FROM v_arme v JOIN arme a ON a.id = v.id WHERE a.famille_id = ? AND a.de_monstre = 0 ORDER BY a.ordre`);
+  const tags = famillesDuTag(db);
   return db.prepare('SELECT id, nom_lecture AS nom FROM arme_famille WHERE maitrisable = 1 ORDER BY ordre').all().map((famille) => ({
-    id: famille.id, nom: famille.nom, libelle: capitale(famille.nom.toLocaleLowerCase('fr')),
+    ...tags.get(famille.id), nom: famille.nom,
     armes: deLaFamille.all(famille.id).map((a) => ({
       ...a,
       degats: a.de ? `${a.de}${a.bonus_degats ? `${a.bonus_degats > 0 ? '+' : ''}${a.bonus_degats}` : ''}` : null,

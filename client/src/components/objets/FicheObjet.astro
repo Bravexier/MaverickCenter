@@ -6,7 +6,7 @@ import { attributEd } from '../../lib/edition-modele.mjs';
 import { htmlDeBlocs } from '../../lib/edition-rendu.mjs';
 import { fichierDeLEcuDObjet } from '../../lib/ecus.mjs';
 import { LORE_A_ECRIRE, pasDeLore } from '../../lib/objets-legendaires.mjs';
-import { PARTIES_DU_LORE, htmlDeValeur, titreAffiche } from '../../lib/objets-legendaires-rendu.mjs';
+import { PARTIES_DU_LORE, htmlDeValeur, htmlDuTagDeFamille, titreAffiche } from '../../lib/objets-legendaires-rendu.mjs';
 import { creerLeRendu } from '../../lib/markdown-rendu.mjs';
 import { classeDeMagie, classeDeSecondeMagie } from '../../lib/palette-css.mjs';
 import { url, type WikiEntry } from '../../lib/wiki';
@@ -15,6 +15,7 @@ import SupportDuMarkdown from '../SupportDuMarkdown.astro';
 import Caracteristiques from './Caracteristiques.astro';
 import Effets from './Effets.astro';
 import BlocObjet from './BlocObjet.astro';
+import TagDeFamille from './TagDeFamille.astro';
 
 interface Props {
   objet: Objet;
@@ -73,6 +74,7 @@ const champsDuLore = [['lore_origine', 'Origine'], ['lore_rarete', 'Rareté'], [
       {principal && (
         <p class="obj-type" data-ed-cadre hidden={!principal.type_objet}><span data-ed={attributEd('objet_legendaire_bloc', { ...cle, rang: 1 }, 'type_objet')} data-ed-rendu="objet-valeur" set:html={htmlDeValeur(principal.type_objet)} /></p>
       )}
+      {principal && objet.categorie === 'arme' && <TagDeFamille bloc={principal} objet={objet} />}
     </div>
   </header>
 
@@ -85,14 +87,14 @@ const champsDuLore = [['lore_origine', 'Origine'], ['lore_rarete', 'Rareté'], [
         {armes.map((famille) => (
           <optgroup label={famille.libelle}>
             {famille.armes.map((a) => (
-              <option value={a.id} data-de={a.degats ?? ''} data-types={a.types.map((t: { libelle: string }) => t.libelle).join(', ')} data-portee={a.portee ?? ''}>{a.nom}</option>
+              <option value={a.id} data-famille={famille.id} data-types={a.types.map((t: { libelle: string }) => t.libelle).join(', ')} data-portee={a.portee ?? ''}>{a.nom}</option>
             ))}
           </optgroup>
         ))}
       </select>
     </div>
     <dl class="obj-faits">
-      <div><dt>Dé</dt><dd data-obj-de>{premiere?.degats ?? '—'}</dd></div>
+      <div><dt>Famille</dt><dd data-obj-famille>{armes.map((f, i) => <span data-famille={f.id} hidden={i > 0} set:html={htmlDuTagDeFamille(f, url())} />)}</dd></div>
       <div><dt>Type de dégâts</dt><dd data-obj-types>{premiere?.types.map((t: { libelle: string }) => t.libelle).join(', ') || '—'}</dd></div>
       <div><dt>Portée</dt><dd data-obj-portee>{premiere?.portee ?? '—'}</dd></div>
     </dl>

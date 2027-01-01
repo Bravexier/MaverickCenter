@@ -8,6 +8,7 @@ import { url } from '../../lib/wiki';
 import type { Objet } from '../../lib/objets-legendaires-site';
 import Caracteristiques from './Caracteristiques.astro';
 import Effets from './Effets.astro';
+import TagDeFamille from './TagDeFamille.astro';
 
 interface Props {
   bloc: Objet['blocs'][number];
@@ -30,6 +31,7 @@ const Balise = carte ? 'div' : 'li';
     <div>
       <Titre class="obj-forme__titre" data-ed-cadre hidden={!bloc.titre}><span data-ed={attributEd('objet_legendaire_bloc', cle, 'titre')} data-ed-rendu="objet-titre">{titreAffiche(bloc.titre ?? '')}</span></Titre>
       <p class="obj-forme__type" data-ed-cadre hidden={!bloc.type_objet}><span data-ed={attributEd('objet_legendaire_bloc', cle, 'type_objet')} data-ed-rendu="objet-valeur" set:html={htmlDeValeur(bloc.type_objet)} /></p>
+      {carte && objet.categorie === 'arme' && <TagDeFamille bloc={bloc} objet={objet} />}
     </div>
   </div>
   <Caracteristiques bloc={bloc} pageId={objet.id} />

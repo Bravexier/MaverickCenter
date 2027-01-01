@@ -6,7 +6,7 @@ import { SYMBOLES_DES_MAGIES } from '../src/lib/ecus-symboles.mjs';
 import { rendreChamp } from '../src/lib/edition-rendu.mjs';
 import { ancresDesObjets } from '../src/lib/objets-legendaires-ancres.mjs';
 import { FIGURES_D_OBJET_LEGENDAIRE } from '../src/lib/objets-legendaires.mjs';
-import { htmlDesEffets, htmlDeCompetence, introduction, nombresLies, titreAffiche } from '../src/lib/objets-legendaires-rendu.mjs';
+import { TAG_SELON_L_ORIGINE, htmlDesEffets, htmlDeCompetence, htmlDuTagDeFamille, introduction, nombresLies, titreAffiche } from '../src/lib/objets-legendaires-rendu.mjs';
 import { NAV } from '../src/lib/nav.mjs';
 import { poserLesAncres } from '../src/lib/menu-sous-entrees.mjs';
 
@@ -95,4 +95,18 @@ test('menu : l’entrée « Objets légendaires » suit « Factions » et porte 
   const [posee] = poserLesAncres([{ ...entree, enfants: [] }], entree.page, ancresDesObjets({ armes: 1, autres: 2 }).entrees);
   assert.deepEqual(posee.enfants.map((e) => e.ancre), ['#armes', '#autres']);
   assert.deepEqual(ancresDesObjets({ armes: 0, autres: 0 }).entrees, []);
+});
+
+test('tag de la famille (R524) : le nom puis le dé et son infobulle, lien vers le tableau ; le mode modification refait le même tag', () => {
+  const famille = { id: 'essai-famille', libelle: 'Famille <d’essai>', de: 'D99', infobulle: 'Infobulle d’essai' };
+  const tag = htmlDuTagDeFamille(famille, '/racine/');
+  assert.match(tag, /^<a class="obj-tag" href="\/racine\/ressources\/armes\/#famille-essai-famille">/);
+  assert.match(tag, /Famille &lt;d’essai&gt;<\/span><span class="obj-tag__de" title="Infobulle d’essai">D99</);
+  assert.ok(!htmlDuTagDeFamille({ ...famille, de: null }).includes('obj-tag__de'));
+  assert.equal(htmlDuTagDeFamille(null), '');
+  assert.ok(!TAG_SELON_L_ORIGINE.includes('<a '));
+
+  const ctx = { base: '/racine/', famillesDuTag: [famille] };
+  assert.equal(rendreChamp('objet-famille', famille.id, {}, ctx), tag);
+  assert.equal(rendreChamp('objet-famille', null, {}, ctx), '');
 });

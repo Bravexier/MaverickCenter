@@ -54,6 +54,13 @@ main:has(> .obj) { max-width: 68rem; }
 .obj-fiche__ecu { flex: none; width: 6rem; height: 6.75rem; filter: drop-shadow(0 0 16px color-mix(in srgb, var(--couleur) 42%, transparent)); }
 .obj-fiche__nom { margin: 0; font: 400 2rem/1.2 var(--police-titre); color: var(--texte-vif); overflow-wrap: anywhere; }
 .obj-type { margin: 0.25rem 0 0; color: var(--muted); max-width: 66ch; }
+.obj-tag { display: inline-flex; align-items: stretch; margin: 0.6rem 0 0; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); border-radius: var(--radius-pill); overflow: hidden; color: var(--texte-vif); font-size: 0.875rem; font-weight: 400; line-height: 1.35; text-decoration: none; }
+a.obj-tag:hover { border-color: var(--accent); }
+a.obj-tag:hover .obj-tag__nom { text-decoration: underline; }
+a.obj-tag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.obj-tag__nom { padding: 0.15rem 0.6rem 0.15rem 0.75rem; }
+.obj-tag__de { padding: 0.15rem 0.7rem 0.15rem 0.6rem; font-weight: 700; background: var(--accent); color: var(--surface); }
+.obj-faits .obj-tag { margin-top: 0; }
 
 .obj-faits { display: flex; flex-wrap: wrap; gap: 1rem 0; margin: 1.4rem 0 0; }
 .obj-faits[hidden], .obj-faits > div[hidden] { display: none; }
