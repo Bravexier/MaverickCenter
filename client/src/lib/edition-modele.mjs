@@ -164,13 +164,13 @@ export function typeDeTexte(table, colonne) {
   return TABLES[table]?.colonnes[colonne]?.type === 'markdown' ? 'markdown' : 'texte';
 }
 
-/** La compétence d'arme d'un objet légendaire (codes du CHECK de `objet_legendaire_bloc.competence`, migration 0203). */
 /** Les catégories d'un objet légendaire (codes du CHECK de `objet_legendaire.categorie`). */
 export const CATEGORIES_D_OBJET_LEGENDAIRE = Object.freeze([
   Object.freeze({ valeur: 'arme', libelle: 'Arme' }),
   Object.freeze({ valeur: 'autre', libelle: 'Autre objet' }),
 ]);
 
+/** La compétence d'arme d'un objet légendaire (codes du CHECK de `objet_legendaire_bloc.competence`, migration 0203). */
 export const COMPETENCES_D_OBJET_LEGENDAIRE = Object.freeze([
   Object.freeze({ valeur: 'arme-lourde', libelle: 'Lourde' }),
   Object.freeze({ valeur: 'arme-legere', libelle: 'Légère' }),
@@ -1174,14 +1174,15 @@ export const COLONNES_VIRTUELLES = Object.freeze({
   ingredient_alchimie: Object.freeze(['type_brut', 'affinite_brut']),
 });
 
+/** Les magies (écus) d'un objet légendaire : zéro, une ou plusieurs (liste `magiesDesEcus` de GET /api/edition/listes/). */
+const CHAMP_DES_MAGIES_D_UN_OBJET = Object.freeze({ type: 'categories', libelle: 'Magies (écus)', liste: 'magiesDesEcus' });
+
 /**
  * Les clés qu'une opération « modifier » accepte dans ses `valeurs` en plus des colonnes de TABLES : elles ne s'écrivent pas dans la ligne, le domaine du
  * service les lit (serveur/edition.mjs#modifier). `capacite.magie` : la magie que vise un don dont le type passe à « Variable » (décision R181 ; réponse
  * du propriétaire « Demander ou retirer », R192 : « Passer à « Variable » demande la magie (innée ou acquise) ; quitter « Variable » retire le lien à la
  * magie. ») ; serveur/edition.mjs#suivreLaMagieDuDon. L'API /api/v1/ les accepte au PATCH de la ressource de la table.
  */
-/** Les magies (écus) d'un objet légendaire : zéro, une ou plusieurs (liste `magiesDesEcus` de GET /api/edition/listes/). */
-const CHAMP_DES_MAGIES_D_UN_OBJET = Object.freeze({ type: 'categories', libelle: 'Magies (écus)', liste: 'magiesDesEcus' });
 export const CHAMPS_HORS_COLONNES = Object.freeze({
   capacite: Object.freeze({ magie: CHAMP_DE_LA_MAGIE_D_UN_DON_VARIABLE }),
   // les magies (écus) d'un objet légendaire : les lignes d'objet_legendaire_magie, dans l'ordre donné ; liste vide : aucune
