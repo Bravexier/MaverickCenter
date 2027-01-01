@@ -91,7 +91,7 @@ test('R401 : la liste propose les armes élémentaires de la magie innée puis d
   assert.match(bloc, /const armesProposees = armesElementairesProposees\(regles, fiche\);/);
   assert.match(bloc, /el\('option', \{ value: a\.id, class: teinteDe\(a\)\.join\(' '\) \|\| null/);
   assert.match(bloc, /trouver\(regles\.armes, a\.arme_id\)\?\.famille_id/, 'la famille de l’arme de base');
-  assert.match(bloc, /composition\.disabled = !x \|\| Boolean\(element\);/);
+  assert.match(bloc, /composition\.disabled = !x \|\| compositionDeLArme\(regles, x\)\.grisee;/);
   assert.doesNotMatch(bloc, /champ\('Élément'|Amélioration de l’élément'/);
   assert.match(bloc, /listeDeChoix\(choixDArme, \{ cle: `arme-\$\{rang\}` \}\)/);
   assert.match(css, /\.fiche \.liste-choix__bouton\[data-couleur\] \{ background-color: var\(--c\); color: var\(--texte-sur-c\);/);
@@ -295,8 +295,8 @@ test('R401 : une fiche d’avant (un élément posé sur une arme du catalogue) 
   });
   const apres = sansPartiesRetirees(avant, { instant, noms });
   // R401 : plus d'arme élémentaire « du type de l'arme » : l'élément part, l'arme garde son matériau, son amélioration et sa solidité
-  assert.deepEqual(apres.armes[0], { rang: 1, arme_id: epeeLongue.id, materiau_id: regles.materiau_arme_defaut, amelioration_id: niveau(3).id, arme_elementaire_id: null, type_degats_choisi: null, durabilite: 2 });
-  assert.deepEqual(apres.armes[1], { rang: 2, arme_id: arcCourt.id, materiau_id: regles.materiau_arme_defaut, amelioration_id: niveau(1).id, arme_elementaire_id: null, type_degats_choisi: null });
+  assert.deepEqual(apres.armes[0], { rang: 1, arme_id: epeeLongue.id, materiau_id: regles.materiau_arme_defaut, amelioration_id: niveau(3).id, arme_elementaire_id: null, durabilite: 2 });
+  assert.deepEqual(apres.armes[1], { rang: 2, arme_id: arcCourt.id, materiau_id: regles.materiau_arme_defaut, amelioration_id: niveau(1).id, arme_elementaire_id: null });
   const lignes = apres.notes.split('\n');
   for (const [arme_, rang] of [[epeeLongue, 1], [arcCourt, 2]]) {
     assert.ok(lignes.some((l) => l.includes(`l’élément « ${epeeDeFeu.nom} » de l’arme « ${arme_.nom} »`) && l.includes('n’est plus posé') && l.includes('R401')), `arme ${rang} : ${apres.notes}`);

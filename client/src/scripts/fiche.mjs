@@ -38,7 +38,7 @@ import { badgeDuTag } from './tag-image.mjs';
 import { apresLaBoite, apresLImport, corpsAvecLeTag, optionsDeLaBoite } from '../lib/fiche-tag.mjs';
 import {
   actionsDeLEmplacement, effetsDesAccessoires, EMPLACEMENTS_ACCESSOIRES, exemplairesParEmplacement, inventaireDe,
-  mettreALaCeinture, objetChoisiDansLaListe, quantiteDuSac, rangerLEmplacement, remplirLEmplacement, suggestionsDeCeinture, utiliserLObjet, ajusterValeurDuMoment, alignementDe, cransDAlignement, armesApresChoix, armesApresReglage, armesValables, artisanatDe, attaqueADeuxArmes, attributsDe, bonusDuMetier, choixEnAttente, cleDeChoix, modeHyperDe, niveauDeSpecialite, borner, budgetCaracteristiques, budgetCompetences, caracteristiquesCompletes, caracteristiquesDe,
+  mettreALaCeinture, objetChoisiDansLaListe, quantiteDuSac, rangerLEmplacement, remplirLEmplacement, suggestionsDeCeinture, utiliserLObjet, ajusterValeurDuMoment, alignementDe, cransDAlignement, armesApresChoix, idDArmeDeLaLigne, armesApresReglage, armesValables, artisanatDe, attaqueADeuxArmes, attributsDe, bonusDuMetier, choixEnAttente, cleDeChoix, modeHyperDe, niveauDeSpecialite, borner, budgetCaracteristiques, budgetCompetences, caracteristiquesCompletes, caracteristiquesDe,
   choisirObjetDeMetier, choixDeMetierValables, classesDe, classesSelonLaMagieInnee, competencesDe, donsAChoisir, donsValables,
   durabiliteAEcrire, durabiliteDArme, emplacementsDeSorts, ethnieCompatible, ethnieImposee, ethniesDeLaRace, famillesMaitrisables, inventaireSelonLeMetier, inventaireSelonLesClasses, lignesDeSorts, magieAcquiseValable,
   magiesInneesPermises, maitriseDArme, maitriseDesSorts, gainsDeNiveau, detailDesDesBonus, niveauGlobal, bornesDuNm, nmDuSort, npmDesSorts, objetChoisi, objetsDesClasses, objetsDuMetier, prendreObjetDeClasse, progressionXp,
@@ -62,6 +62,7 @@ import {
 } from '../lib/fiche-moteur.mjs';
 import { creatureAuNpm, FPVSIA, vautAuNpm } from '../lib/creature-npm.mjs';
 import { listeDeChoix } from './liste-choix.mjs';
+import { GROUPE_SELON_LORIGINE, armeLegendaireDisparue, champsDeLArmeLegendaire, compositionDeLArme, elementDArmeLegendaire, groupesDArmesDOrigine, infobulleDArmeLegendaire, legendairesParGroupe, libelleDArmeLegendaire, lignesDesDes, nomDeLObjetLegendaire } from '../lib/fiche-armes-legendaires.mjs';
 import { creerBiographie } from './fiche-biographie.mjs';
 import { normaliserBiographie, referencesDesImages, sansImage } from '../lib/biographie.mjs';
 import { choisirAuRang, estReponseSeule, idsDesDieux, lignesDeDieux } from '../lib/dieux-seuls.mjs';
@@ -2604,7 +2605,9 @@ function suivreLeChoixAuClavier(choix, champ, avant, apres) {
   if (!tuile) return;
   tuile.closest('[id]')?.dispatchEvent(new CustomEvent('onglets:ouvrir', { bubbles: true }));
   const champs = [...tuile.querySelectorAll(CHAMPS_DE_TUILE)];
-  (champs[champ] ?? champs[0])?.focus();
+  const cible = champs[champ] ?? champs[0];
+  // une liste dessinée par le site cache son `select` : le focus va au bouton qui le montre
+  (cible?.closest('.liste-choix')?.querySelector('.liste-choix__bouton') ?? cible)?.focus();
 }
 
 /**
@@ -2618,7 +2621,8 @@ function suivreLeChoixAuClavier(choix, champ, avant, apres) {
  * choix ; un choix terminé : suivreLeChoixAuClavier ; une liste ou un groupe de dons parcouru aux flèches : regleDuParcours. Une seule bulle, posée dans l'onglet « Progression » hors de la liste des choix (son `transform` fausserait la position fixe).
  */
 const tuileDeChoix = (cle) => (cle ? [...racine.querySelectorAll('[data-choix-cle]')].find((t) => t.dataset.choixCle === cle && !t.closest('#bulle-choix')) ?? null : null);
-const CHAMPS_DE_TUILE = 'button, input, select';
+// le bouton d'une liste dessinée par le site n'en est pas un : sa liste (`select`) l'est, et la bulle la montre telle quelle
+const CHAMPS_DE_TUILE = 'button:not(.liste-choix__bouton), input, select';
 /** Le focus est dans la bulle des choix parce qu'Entrée l'y a mis (pas la souris) : les règles du clavier jouent. */
 let bulleAuClavier = false;
 /** Ce qui se parcourt dans la bulle et dont la valeur attend sa validation (regleDuParcours) : une liste, un champ nombre, ou « radio:<nom> ». */
@@ -2824,6 +2828,13 @@ function remplirBulleDeChoix(cle, libelle, choix) {
   for (const n of [copie, ...copie.querySelectorAll('[data-a-revoir]')]) n.removeAttribute('data-a-revoir');   // la pastille reste sur la tuile de la page
   copie.hidden = false;
   copie.setAttribute('data-copie', '');
+  // une liste dessinée par le site ne s'ouvre pas dans la bulle : son `select` d'origine, visible
+  for (const l of copie.querySelectorAll('.liste-choix')) {
+    const s = l.querySelector('select');
+    s.hidden = false;
+    s.removeAttribute('tabindex');
+    l.replaceWith(s);
+  }
   for (const n of [copie, ...copie.querySelectorAll('[id]')]) n.removeAttribute('id');
   for (const n of copie.querySelectorAll('input[name]')) n.name = `bulle-${n.name}`;
   for (const n of [copie, ...copie.querySelectorAll('[data-champ]')]) n.removeAttribute('data-champ');   // la tuile de la page reste le seul champ de la fiche
@@ -3277,13 +3288,13 @@ function poserLesDegats(des, d, dur = null) {
   des.title = [
     ...lignesSansDegats(valeur, dur, d.inutilisable),
     ...[ligneDeLArmeEnSymbiose(d, Boolean(dur?.cassee))].filter(Boolean),
-    `${d.notation} : ${d.nombre} dé${d.nombre > 1 ? 's' : ''} (maîtrise) de ${d.de ?? '—'}`,
+    ...lignesDesDes(d),
     ...(d.deDuDon ? [`${d.deDuDon.nom} : ${d.deDuDon.de} au lieu du ${d.deDuDon.avant}`] : []),
     ...d.bonus.map((b) => `${signe(b.valeur)} ${b.nom}`),
     ...d.moment.map((b) => (b.des ? `${b.nom} : +${b.des} dé${b.des > 1 ? 's' : ''}` : `${b.nom} : ${b.valeur}`)),
     ...(d.diviseur > 1 ? [`Posture ${calcul.posture.posture.nom} : dégâts infligés ÷ ${d.diviseur}, avant l’armure`] : []),
     ...d.porteeDetail.map((p) => `Portée ${signe(p.valeur)} ${p.nom}`),
-    ...(d.nonComptes.length ? ['Non comptés :', ...d.nonComptes.map((n) => `+${n.valeur} ${n.nom} (${n.raison === 'mains' ? 'arme à une main non écrite' : RAISONS[n.raison]})`)] : []),
+    ...(d.nonComptes.length ? ['Non comptés :', ...d.nonComptes.map((n) => (n.valeur === null ? `${n.nom} : ${n.texte}` : `+${n.valeur} ${n.nom} (${n.raison === 'mains' ? 'arme à une main non écrite' : RAISONS[n.raison]})`))] : []),
   ].join('\n');
   des.toggleAttribute('data-posture', Boolean(d.moment.length || d.diviseur > 1 || d.enSymbiose));
 }
@@ -3307,6 +3318,71 @@ function pastilleDeMonstre(arme) {
   return arme?.de_monstre ? el('li', {}, el('span', { class: 'choix__pastille choix__pastille--contour' }, 'Arme de monstre')) : null;
 }
 
+/** La pastille d'une arme légendaire : un lien vers la page de son objet, ouverte à part (la fiche garde sa saisie). */
+function pastilleLegendaire(arme) {
+  const l = arme?.legendaire;
+  if (!l) return null;
+  const href = l.adresse ? `${(racine.dataset.fiche ?? '/fiche/').replace(/fiche\/$/, '')}${l.adresse.replace(/^\//, '')}` : null;
+  const classe = 'choix__pastille choix__pastille--contour';
+  return el('li', {}, href
+    ? el('a', { class: classe, href, target: '_blank', rel: 'noopener', title: `Arme légendaire : voir ${l.forme_de ?? l.nom} (nouvel onglet)` }, 'Arme légendaire')
+    : el('span', { class: classe }, 'Arme légendaire'));
+}
+
+/**
+ * Les champs d'une arme légendaire sous la liste de l'arme `rang` (champsDeLArmeLegendaire), ou la phrase d'une arme qui n'est plus proposée : chacun porte la clé de
+ * son choix à faire (`data-choix-cle`) et, tant qu'il manque, la phrase qui dit quoi choisir. Refaits seulement quand la liste des champs change.
+ */
+function champsDeLArmeDeLaFiche(rang) {
+  const element = el('div', { class: 'objet__reglages' });
+  let lus = [];
+  const regler = (champ, valeur) => {
+    fiche.armes = armesApresReglage(regles, fiche, rang, champ, valeur || null);
+    changer();
+  };
+  const groupes = () => groupesDArmesDOrigine(regles, groupesDArmesParMaitrise(regles, fiche, calcul.maitrises.familles));
+  const optionsDOrigine = () => groupes().map((g) => el('optgroup', { label: g.nom }, g.armes.map((a) => el('option', { value: a.id, title: infobulleDArme(a) }, a.nom))));
+  const construire = (c) => {
+    const id = `arme-${rang}-${c.nature}-aide`;
+    const attributs = { 'aria-label': c.nom, 'aria-describedby': id, onchange: (ev) => regler(c.champ, ev.target.value) };
+    const saisie = c.options === null ? el('input', { ...attributs, type: 'number', min: '0', step: '1', inputmode: 'numeric' })
+      : el('select', attributs, option('', 'À choisir'), c.options === 'armes' ? optionsDOrigine() : c.options.map(([v, t]) => option(v, t)));
+    const aide = el('p', { class: 'objet__aide', id });
+    const label = el('label', { class: 'fiche-champ', dataset: { choixCle: c.cle } }, el('span', {}, c.etiquette),
+      c.options === 'armes' ? listeDeChoix(saisie, { cle: `arme-origine-${rang}` }) : saisie);
+    return { label, saisie, aide, bloc: el('div', {}, label, aide), ordre: c.options === 'armes' ? JSON.stringify(groupes().map((g) => g.famille)) : null };
+  };
+  const maj = (ligneDArme) => {
+    const disparue = armeLegendaireDisparue(regles, ligneDArme);
+    const champs = champsDeLArmeLegendaire(regles, ligneDArme, rang);
+    const cle = JSON.stringify([disparue?.phrase ?? null, champs.map((c) => [c.nature, c.etiquette, c.options])]);
+    if (element.dataset.cle !== cle) {
+      element.dataset.cle = cle;
+      lus = champs.map(construire);
+      element.replaceChildren(...(disparue ? [el('p', { class: 'objet__aide' }, disparue.phrase)] : []), ...lus.map((x) => x.bloc));
+    }
+    element.hidden = !disparue && !champs.length;
+    champs.forEach((c, i) => {
+      const x = lus[i];
+      // l'ordre des armes d'origine suit la maîtrise, comme celui de la liste des armes
+      if (x.ordre !== null) {
+        const ordre = JSON.stringify(groupes().map((g) => g.famille));
+        if (x.ordre !== ordre) {
+          x.ordre = ordre;
+          x.saisie.replaceChildren(option('', 'À choisir'), ...optionsDOrigine());
+        }
+      }
+      poser(x.saisie, c.valeur);
+      attribut(x.label, 'data-a-choisir', Boolean(c.phrase));
+      // la liste dessinée par le site cache le `select` : son bouton reprend `aria-description`, pas `aria-describedby`
+      attribut(x.saisie, 'aria-description', c.phrase);
+      if (x.aide.textContent !== (c.phrase ?? '')) x.aide.textContent = c.phrase ?? '';
+      x.aide.hidden = !c.phrase;
+    });
+  };
+  return { element, maj };
+}
+
 /** Le nom d'une arme du catalogue dans la liste des armes : une arme de monstre le dit (R517). */
 const nomDArmeDeLaListe = (arme) => (arme.de_monstre ? `${arme.nom} (arme de monstre)` : arme.nom);
 
@@ -3319,7 +3395,9 @@ function construireEquipement() {
     const id = ligneDe('armes', (x) => x.rang === rang)?.arme_elementaire_id;
     return id && !armesProposees.some((a) => a.id === id) ? trouver(regles.armes_elementaires, id) : null;
   };
-  reconstruire($('armes'), JSON.stringify([armesProposees.map((a) => a.id), [1, 2].map((r) => horsDeRang(r)?.id ?? null)]), () => [1, 2].map((rang) => {
+  // une arme légendaire qui n'est plus proposée : nommée dans la liste, gardée tant qu'une autre arme n'est pas choisie
+  const disparueDeRang = (rang) => armeLegendaireDisparue(regles, ligneDe('armes', (x) => x.rang === rang));
+  reconstruire($('armes'), JSON.stringify([armesProposees.map((a) => a.id), [1, 2].map((r) => horsDeRang(r)?.id ?? null), [1, 2].map((r) => disparueDeRang(r)?.valeur ?? null)]), () => [1, 2].map((rang) => {
     const l = () => ligneDe('armes', (x) => x.rang === rang);
     // une arme du catalogue choisie sans matériau prend le fer (armesApresChoix, décision R49) ; une arme élémentaire n'a pas de matériau (R167) ; une
     // autre arme est neuve, une autre composition ou amélioration ramène la solidité du moment sous son nouveau maximum (armesApresReglage, décision R74)
@@ -3342,14 +3420,26 @@ function construireEquipement() {
       if (!parFamille.has(f.id)) parFamille.set(f.id, el('optgroup', { label: f.nom }));
       parFamille.get(f.id).append(optionDElement(a));
     }
+    // les armes légendaires (décision R524), à la fin du groupe de leur famille, après les élémentaires ; celles à arme d'origine en dernier groupe
+    const optionLegendaire = (a) => el('option', { value: a.id, title: infobulleDArmeLegendaire(a) }, libelleDArmeLegendaire(a));
+    const legendaires = legendairesParGroupe(regles);
+    for (const [familleId, armes] of legendaires.parFamille) {
+      const f = trouver(regles.familles_armes, familleId);
+      if (!parFamille.has(familleId)) parFamille.set(familleId, el('optgroup', { label: f?.nom ?? 'Autres' }));
+      parFamille.get(familleId).append(...armes.map(optionLegendaire));
+    }
+    const selonLOrigine = legendaires.selonLOrigine.length ? el('optgroup', { label: GROUPE_SELON_LORIGINE }, legendaires.selonLOrigine.map(optionLegendaire)) : null;
     const hors = horsDeRang(rang);
     const horsGroupe = hors ? el('optgroup', { label: 'Hors des magies du personnage' }, optionDElement(hors)) : null;
+    const disparue = disparueDeRang(rang);
+    const disparueGroupe = disparue ? el('optgroup', { label: 'Plus proposée' }, el('option', { value: disparue.valeur }, disparue.libelle)) : null;
+    const groupesDeFin = [horsGroupe, disparueGroupe, selonLOrigine];
     const ordreDesGroupes = () => {
       const base = groupesDuCatalogue();
       return [...base, ...[...parFamille.keys()].filter((k) => !base.includes(k))];
     };
-    const choixDArme = selecteur(() => l()?.arme_id ?? l()?.arme_elementaire_id,
-      [...ordreDesGroupes().map((k) => parFamille.get(k)), horsGroupe].filter(Boolean), poserChamp('arme_id'), { vide: 'Aucune', etiquette: `Arme ${rang}` });
+    const choixDArme = selecteur(() => idDArmeDeLaLigne(l()),
+      [...ordreDesGroupes().map((k) => parFamille.get(k)), ...groupesDeFin].filter(Boolean), poserChamp('arme_id'), { vide: 'Aucune', etiquette: `Arme ${rang}` });
     // l'ordre suit la fiche en direct (un choix de maîtrise, une classe, un don, un accessoire) : les groupes, construits une fois, sont seulement déplacés
     // quand l'ordre change (`dataset.cle`), et l'arme choisie le reste
     choixDArme.dataset.cle = JSON.stringify(ordreDesGroupes());
@@ -3359,7 +3449,7 @@ function construireEquipement() {
       if (choixDArme.dataset.cle === cle) return;
       choixDArme.dataset.cle = cle;
       const valeur = choixDArme.value;
-      choixDArme.append(...[...ordre.map((k) => parFamille.get(k)), horsGroupe].filter(Boolean));
+      choixDArme.append(...[...ordre.map((k) => parFamille.get(k)), ...groupesDeFin].filter(Boolean));
       choixDArme.value = valeur;
     });
     const effet = el('input', { 'aria-label': `Arme ${rang} : effet en plus`, oninput: (ev) => { const x = l(); if (x) { x.effet_en_plus = ev.target.value || null; changer(); } } });
@@ -3369,11 +3459,16 @@ function construireEquipement() {
       details.push(select);
       return label;
     };
-    const composition = selecteur(() => l()?.materiau_id, regles.materiaux_armes.map((m) => option(m.id, m.nom)), poserChamp('materiau_id'), { etiquette: `Arme ${rang} : composition` });
+    const composition = selecteur(() => compositionDeLArme(regles, l()).valeur, regles.materiaux_armes.map((m) => option(m.id, m.nom)), poserChamp('materiau_id'), { etiquette: `Arme ${rang} : composition` });
     // « le tag de la catégorie de l'arme », puis « le fait que ça soit une arme a une ou deux mains, ou mixte » (libellés : R504 ; demandes du propriétaire, 2026-12-26) : les
     // pastilles de sa compétence et de ses mains (pastilleDeLArme, pastilleDesMains), sur leur propre ligne sous l'arme choisie (à côté du rang, une carte
     // étroite les coupait et faisait passer les dés à la ligne) ; rien sans arme
     const etiquettes = el('ul', { class: 'bandeau__pastilles', 'aria-label': `Arme ${rang} : compétence et mains` });
+    // une arme légendaire (R524) : sous la liste, ce qu'elle demande (arme d'origine, prise, nombre) ; son élément, ses effets et son Mode Super dans un volet replié
+    const reglages = champsDeLArmeDeLaFiche(rang);
+    const effetsResume = el('summary', {});
+    const effetsTexte = el('div', {});
+    const effets = el('details', { class: 'objet__details objet__effets' }, effetsResume, effetsTexte);
     // l'effet d'une arme élémentaire (décision R401) : sa capacité « Nom (mode) : texte », puis l'effet du tableau tel qu'écrit
     // (effetDeLArmeElementaire, comme la page des armes) ; puis le rappel des sorts « Fer » d'un autre élément (sortsFerDAutreElement)
     const effetDeLArme = el('p', { class: 'objet__effet' });
@@ -3413,11 +3508,24 @@ function construireEquipement() {
       // (infobulle, pas attribut : un `title` déplacé par components/Infobulles.astro ne se retire qu'en le vidant)
       infobulle(choixDArme, element ? `${element.nom} (arme élémentaire, ${trouver(regles.magies, element.magie_id)?.nom ?? element.magie_id})` : '');
       attribut(choixDArme, 'aria-invalid', element && !armesProposees.some((a) => a.id === element.id) ? 'true' : null);
-      composition.disabled = !x || Boolean(element);
-      const cleDesEtiquettes = arme?.id ?? '';
+      composition.disabled = !x || compositionDeLArme(regles, x).grisee;
+      reglages.maj(x);
+      const legendaire = arme?.legendaire ?? null;
+      const cleDesEtiquettes = arme ? `${arme.id}|${arme.origine?.id ?? ''}` : '';
       if (etiquettes.dataset.cle !== cleDesEtiquettes) {
         etiquettes.dataset.cle = cleDesEtiquettes;
-        etiquettes.replaceChildren(...[pastilleDeLArme(arme), pastilleDesMains(arme), pastilleDeMonstre(arme)].filter(Boolean));
+        etiquettes.replaceChildren(...[pastilleDeLArme(arme), pastilleDesMains(arme), pastilleDeMonstre(arme), pastilleLegendaire(arme)].filter(Boolean));
+      }
+      const elementFrappe = elementDArmeLegendaire(legendaire);
+      effets.hidden = !(elementFrappe || legendaire?.effets.length || legendaire?.mode_super_effet.length);
+      const cleDesEffets = legendaire && !effets.hidden ? legendaire.id : '';
+      if (effets.dataset.cle !== cleDesEffets) {
+        effets.dataset.cle = cleDesEffets;
+        effetsResume.textContent = legendaire?.mode_super_effet.length ? 'Effets et Mode Super' : 'Effets';
+        effetsTexte.replaceChildren(...(legendaire ? [
+          ...[elementFrappe, ...legendaire.effets].filter(Boolean).map((t) => el('p', {}, t)),
+          ...(legendaire.mode_super_effet.length ? [el('p', {}, el('strong', {}, 'Mode Super')), ...legendaire.mode_super_effet.map((t) => el('p', {}, t))] : []),
+        ] : []));
       }
       etiquettes.hidden = !etiquettes.childElementCount;
       const lignesDEffet = element ? effetDeLArmeElementaire(element) : [];
@@ -3470,11 +3578,14 @@ function construireEquipement() {
         etoile.title = `${texte} (main ${main.main}${pourquoi.length ? ` ; moitié : ${pourquoi.join(', ')}` : ''})${deux.aPreciser.length ? `\nÀ appliquer à la main : ${deux.aPreciser.join(', ')}` : ''}`;
         etoile.setAttribute('aria-label', texte);
       }
-      const choisis = [!element && trouver(regles.materiaux_armes, x?.materiau_id)?.nom, x?.amelioration_id && 'amélioration', x?.effet_en_plus && 'effet en plus'].filter(Boolean);
-      const cleDuResume = JSON.stringify(choisis.length ? choisis : element ? 'amélioration, effet en plus…' : 'composition, amélioration…');
+      const materiau = !element && trouver(regles.materiaux_armes, compositionDeLArme(regles, x).valeur)?.nom;
+      const choisis = [materiau, x?.amelioration_id && 'amélioration', x?.effet_en_plus && 'effet en plus'].filter(Boolean);
+      // sans composition possible (arme élémentaire, arme légendaire sans arme d'origine) : le volet ne l'annonce pas
+      const sansComposition = Boolean(element) || Boolean(legendaire && !arme.origine);
+      const cleDuResume = JSON.stringify(choisis.length ? choisis : sansComposition ? 'amélioration, effet en plus…' : 'composition, amélioration…');
       if (resume.dataset.cle !== cleDuResume) {
         resume.dataset.cle = cleDuResume;
-        if (!choisis.length) resume.textContent = element ? 'amélioration, effet en plus…' : 'composition, amélioration…';
+        if (!choisis.length) resume.textContent = sansComposition ? 'amélioration, effet en plus…' : 'composition, amélioration…';
         else resume.textContent = choisis.join(' · ');
       }
     });
@@ -3482,8 +3593,8 @@ function construireEquipement() {
     // repliés (décision R167 : plus de champ « Élément » ni « Amélioration de l'élément », un seul niveau d'amélioration)
     return el('div', { class: 'objet' }, el('div', { class: 'objet__tete' }, el('h4', {}, `Arme ${rang}`), el('span', { class: 'objet__degats' }, des, etoile)), patte,
       el('label', { class: 'fiche-champ' }, el('span', { class: 'visuellement-cache' }, 'Arme'), listeDeChoix(choixDArme, { cle: `arme-${rang}` })),
-      etiquettes, effetDeLArme, rappels,
-      soliditeLigne,
+      reglages.element, etiquettes, effetDeLArme, rappels,
+      soliditeLigne, effets,
       el('details', { class: 'objet__details' }, el('summary', {}, resume), el('div', { class: 'fiche-champs' },
       champ('Composition', composition),
       champ('Amélioration', selecteur(() => l()?.amelioration_id, ameliorations('arme'), poserChamp('amelioration_id'), { etiquette: `Arme ${rang} : amélioration` })),
@@ -5602,6 +5713,8 @@ function indexerNoms() {
   for (const cle of ['races', 'ethnies', 'magies', 'dieux', 'metiers', 'classes', 'sorts', 'caracteristiques', 'competences', 'armes', 'armes_elementaires', 'armures', 'boucliers', 'materiaux_bouclier', 'accessoires']) {
     for (const x of regles[cle]) noms.set(x.id, x.nom ?? x.libelle ?? x.id);
   }
+  // le détail d'arme_legendaire_sans_forme nomme l'objet
+  for (const l of regles.armes_legendaires ?? []) noms.set(l.objet_id, nomDeLObjetLegendaire(regles, l.objet_id));
   for (const c of regles.classes) {
     for (const s of c.specialites) noms.set(s.id, `${c.nom} · ${s.nom}`);
     for (const g of c.choix) for (const o of g.options) noms.set(o.id, `${o.nom} (${c.nom})`);

@@ -1032,3 +1032,77 @@ test('R511 : le bouclier du Protecteur a sa ligne de dégâts, avec l’infobull
   assert.equal(await ligne.isVisible(), false, 'bouclier cassé');
   assert.deepEqual(erreurs, []);
 });
+
+test('R524 : une arme légendaire à arme d’origine se choisit dans la liste, puis son arme d’origine depuis la liste des choix ; rien n’est cassé avant ; enregistrée puis rouverte, elle est la même', async (t) => {
+  const { page, erreurs } = await ficheVierge(t);
+  await page.locator(NOM).fill('Porteur d’une arme légendaire');
+  await page.locator('a[href="#zone-jeu"]').click();
+  await page.locator('a[href="#etape-armes"]').click();
+  const carte = page.locator('#armes > .objet').first();
+  const liste = carte.locator('select').first();
+  const porter = async (id) => {
+    const rang = await liste.evaluate((s, valeur) => [...s.options].findIndex((o) => o.value === valeur), id);
+    await carte.locator('[aria-haspopup="listbox"]').first().click();
+    await page.locator('[role="listbox"]:visible [role="option"]').nth(rang).click();
+  };
+  const id = await liste.evaluate((s) => s.querySelector('optgroup:last-of-type option')?.value);
+  assert.match(id, /#\d+$/, 'le dernier groupe de la liste : les armes légendaires à arme d’origine');
+  await porter(id);
+  const des = carte.locator('.objet__tete .objet__des');
+  assert.equal(await des.isVisible(), false, 'sans arme d’origine, pas de dégâts');
+  const origine = carte.locator('.objet__reglages select').first();
+  const nom = await origine.getAttribute('aria-label');
+  assert.match(nom, /^Arme 1 : /);
+  // depuis la liste des choix : la bulle montre la liste des armes d'origine
+  await page.locator('a[href="#zone-progression"]').click();
+  await page.locator('#choix-attente [data-nature="arme_origine"] button').hover();
+  const dansLaBulle = page.locator('#bulle-choix select');
+  await dansLaBulle.waitFor();
+  const choisie = await dansLaBulle.evaluate((s) => [...s.options].find((o) => o.value)?.value);
+  await dansLaBulle.selectOption(choisie);
+  await page.locator('#choix-attente [data-nature="arme_origine"]').waitFor({ state: 'detached' });
+  await page.locator('a[href="#zone-jeu"]').click();
+  await page.locator('a[href="#etape-armes"]').click();
+  assert.equal(await origine.inputValue(), choisie);
+  assert.equal(await des.isVisible(), true);
+  const vu = async () => [await liste.inputValue(), await origine.inputValue(), await des.textContent(), await carte.locator('.choix__pastille').allTextContents()];
+  const compose = await vu();
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, 'la page déborde de l’écran');
+  await enregistrer(page);
+  await page.reload();
+  await page.waitForFunction((champ) => document.querySelector(champ).value !== '', NOM);
+  assert.deepEqual(await vu(), compose);
+  // au clavier : l'arme d'origine, dernier choix à faire, prise dans la bulle, laisse le focus sur un élément visible de la tuile de l'arme
+  await page.locator('a[href="#zone-jeu"]').click();
+  await page.locator('a[href="#etape-armes"]').click();
+  await porter('');
+  await porter(id);
+  await page.locator('a[href="#zone-progression"]').click();
+  const aFaire = page.locator('#choix-attente > li');
+  assert.deepEqual(await aFaire.evaluateAll((l) => l.map((x) => x.dataset.nature)), ['arme_origine'], 'le dernier choix à faire');
+  await aFaire.locator('button').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.matches('#bulle-choix select'));
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await aFaire.waitFor({ state: 'detached' });
+  assert.equal(await carte.evaluate((c) => c.contains(document.activeElement) && document.activeElement.getClientRects().length > 0), true,
+    await page.evaluate(() => `focus sur ${document.activeElement?.tagName}`));
+  // le volet des effets reste ouvert quand la fiche recalcule ; une autre arme retire les champs et le volet
+  await page.locator('a[href="#zone-jeu"]').click();
+  await page.locator('a[href="#etape-armes"]').click();
+  const volet = carte.locator('.objet__effets');
+  // l'élément dans lequel l'arme frappe s'y lit, tel qu'écrit sur la page de l'objet
+  const frappe = await page.evaluate(async () => (await (await fetch(document.querySelector('#fiche').dataset.regles)).json()).armes_legendaires.find((l) => l.element));
+  assert.ok(frappe, 'une arme légendaire de la base écrit son élément');
+  await porter(frappe.id);
+  assert.ok((await volet.textContent()).includes(frappe.element));
+  await porter(id);
+  await volet.locator('summary').click();
+  await carte.locator('select[aria-label$="amélioration"]').evaluate((s) => { s.value = [...s.options].find((o) => o.value)?.value ?? ''; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  assert.equal(await volet.evaluate((d) => d.open), true);
+  await porter('');
+  assert.deepEqual([await carte.locator('.objet__reglages').isVisible(), await volet.isVisible()], [false, false]);
+  assert.deepEqual(erreurs, []);
+});

@@ -1,0 +1,20 @@
+---
+// Le tag « famille | dé » d'une arme légendaire (R524), sous le type de l'objet ou d'une forme. Modifiable en place par la famille du bloc ; vide, il ne se
+// voit qu'en mode modification. Sans famille et à arme d'origine : « Selon l'arme d'origine », sans lien ni saisie.
+import { attributEd } from '../../lib/edition-modele.mjs';
+import { TAG_SELON_L_ORIGINE, htmlDuTagDeFamille } from '../../lib/objets-legendaires-rendu.mjs';
+import { url } from '../../lib/wiki';
+import type { Objet } from '../../lib/objets-legendaires-site';
+
+interface Props {
+  bloc: Objet['blocs'][number];
+  objet: Objet;
+}
+const { bloc, objet } = Astro.props;
+---
+
+{!bloc.famille && objet.arme_origine ? (
+  <div class="obj-famille" set:html={TAG_SELON_L_ORIGINE} />
+) : (
+  <div class="obj-famille" data-ed-cadre hidden={!bloc.famille}><span data-ed={attributEd('objet_legendaire_bloc', { page_id: objet.id, rang: bloc.rang }, 'famille_id')} data-ed-rendu="objet-famille" set:html={htmlDuTagDeFamille(bloc.famille, url())} /></div>
+)}

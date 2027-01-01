@@ -12,6 +12,7 @@ Avant de toucher un sujet, son skill :
 - skill `zone-fiche-acquis` : acquis (R104), entraînement, métier, fiche d'avant (`lib/fiche-format.mjs`) ;
 - skill `zone-fiche-sorts` : sorts, NM, coûts, sort préparé, invocations ;
 - skill `zone-fiche-equipement` : armes (R401), maîtrises, sac, ceinture, accessoires ;
+- skill `zone-fiche-armes-legendaires` : armes légendaires (R524) ;
 - skill `zone-fiche-armure` : armure, bouclier, défense et dégâts reçus ;
 - skill `zone-fiche-situation` : postures, Mode Hyper, résistances ;
 - skill `zone-fiche-dons` : bonus des dons (`don_bonus`), choix d'un don, patte, barres débloquées ;

@@ -89,6 +89,13 @@ export const ELEMENTS_RETIRES = Object.freeze([
     decrire: (l) => ({ nature: 'arme_elementaire', cas: 'supprime', id: l.id, nom: l.nom ?? null, rang: l.rang }),
     refs: [{ table: 'personnage_arme', colonne: 'arme_elementaire_id', personnage: 'personnage_id', pk: ['personnage_id', 'rang'], action: 'supprimer', extra: ['t.rang AS rang'] }],
   }),
+  // une arme légendaire (décision R524) : la page de son objet supprimée, la ligne part. Son nom : celui de sa forme (le titre du bloc), sinon de la page
+  Object.freeze({
+    vise: 'objet_legendaire', parent: 'objet_legendaire', cle: 'page_id',
+    nom: 'SELECT coalesce((SELECT titre FROM {b}.objet_legendaire_bloc WHERE page_id = {id} AND rang = t.objet_legendaire_rang), titre) FROM {b}.page WHERE id = {id}',
+    decrire: (l) => ({ nature: 'arme_legendaire', cas: 'supprime', id: l.id, nom: l.nom ?? null, rang: l.rang }),
+    refs: [{ table: 'personnage_arme', colonne: 'objet_legendaire_id', personnage: 'personnage_id', pk: ['personnage_id', 'rang'], action: 'supprimer', extra: ['t.rang AS rang'] }],
+  }),
 ]);
 
 /** Les éléments retirés par la suppression d'une page : le nom de leur table des règles. */

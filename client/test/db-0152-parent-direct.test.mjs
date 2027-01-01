@@ -238,7 +238,9 @@ test('structure : la base d\'avant, après les trois migrations, a la structure 
   // la vue du schéma est celle de la 0153 (le corps d'une vue se compare mot à mot : db-schema, aide-migration-rejouee), sauf la lecture des magies innées que la
   // 0162 a confiée à v_race_magie_innee (le texte d'avant est remis pour la comparaison)
   // la 0197 a réécrit les contrôles du bouclier (R481) : leur forme d'avant est remise pour la comparaison
-  const vueDAujourdhui = vueDuControleDAvant0197(schema.prepare("SELECT sql FROM sqlite_master WHERE name = 'v_personnage_controle'").get().sql);
+  const vueDAujourdhui = vueDuControleDAvant0197(schema.prepare("SELECT sql FROM sqlite_master WHERE name = 'v_personnage_controle'").get().sql)
+    // la 0206 a ajouté le contrôle d'une arme légendaire sans forme (R524) : retiré pour la comparaison
+    .replace(/  -- Arme légendaire dont le bloc[\s\S]*?  UNION ALL\n/, '');
   // la 0178 a monté le plafond de NPM dans magie.npm_plafond (B11) : le texte d'avant (table magie_npm_plafond) est remis pour la comparaison
   const vueDuSchema = vueDAujourdhui
     .replace('magie.npm_plafond : le Potentiel', 'magie_npm_plafond : le Potentiel')

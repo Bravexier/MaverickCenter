@@ -905,7 +905,11 @@ export const TABLES = {
     colonnes: {
       titre: { type: 'ligne', libelle: 'Titre' },
       type_objet: { type: 'ligne', libelle: 'Type' },
-      degats: { type: 'ligne', libelle: 'Dégâts' },
+      degats: {
+        type: 'ligne', libelle: 'Dégâts', aideEnPlace: true,
+        aide: 'La fiche de personnage compte « +15 », « +4 physiques », « +2 dés et +40 fixes », « +10 à une main, +15 à deux mains » et « +2 par gemme-étoile présente » ; une autre écriture s’affiche sans être comptée.',
+      },
+      famille_id: { type: 'choix', libelle: 'Famille d’armes', liste: 'famillesDArmes' },
       bonus: { type: 'ligne', libelle: 'Bonus' },
       solidite: { type: 'ligne', libelle: 'Solidité' },
       competence: { type: 'choix', libelle: 'Compétence', choix: COMPETENCES_D_OBJET_LEGENDAIRE },

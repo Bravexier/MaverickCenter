@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { comparerLesSchemas } from '../serveur/structure-sur-place.mjs';
 import { trouverRacine } from '../src/lib/donnees.mjs';
 import { ecrireUneTrace } from './aide-historique.mjs';
-import { appliquerLa0197, remettreLeBouclierDAvant0197 } from './aide-migration-rejouee.mjs';
+import { appliquerLa0197, appliquerLa0206, remettreLeBouclierDAvant0197 } from './aide-migration-rejouee.mjs';
 
 const RACINE = trouverRacine();
 const SCHEMA = readFileSync(join(RACINE, 'data', 'schema.sql'), 'utf8');
@@ -83,6 +83,7 @@ function migrer() {
   // ce que la 0186 retire ensuite de ce que la 0178 pose (la vue des lectures, la copie libelle) : la structure redevient celle de data/schema.sql
   db.exec('DROP VIEW v_mode_hyper_lectures; ALTER TABLE mode_hyper_effet DROP COLUMN libelle;');
   appliquerLa0197(db);
+  appliquerLa0206(db);
   return { db, avant };
 }
 

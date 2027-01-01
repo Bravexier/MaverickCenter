@@ -307,9 +307,13 @@ const DEFINITIONS = [
   },
   {
     table: 'objet_legendaire_bloc', domaine: 'codex', cle: ['page_id', 'rang'], genre: 'Bloc d’objet légendaire',
-    colonnes: [...colonnesDe('objet_legendaire_bloc'), { colonne: 'mode_super', libelle: 'Forme du Mode Super' }],
+    colonnes: [...colonnesDe('objet_legendaire_bloc'), { colonne: 'mode_super', libelle: 'Forme du Mode Super' }, { colonne: 'arme_id', libelle: 'Arme de base' }],
     groupe: (r, x) => titreDeLObjet(r, x), entite: (r) => r.titre ?? 'Effets', ordre: (r, x) => [titreDeLObjet(r, x), 2, r.rang],
-    valeur: (colonne, v) => (colonne === 'competence' && v ? libelleDeChoix(COMPETENCES_D_OBJET_LEGENDAIRE, v) : colonne === 'mode_super' ? libelleDeChoix(OUI_NON, v) : v),
+    valeur: (colonne, v, x) => {
+      if (colonne === 'famille_id') return x.nom('arme_famille', v);
+      if (colonne === 'arme_id') return x.nom('arme', v);
+      return colonne === 'competence' && v ? libelleDeChoix(COMPETENCES_D_OBJET_LEGENDAIRE, v) : colonne === 'mode_super' ? libelleDeChoix(OUI_NON, v) : v;
+    },
   },
   {
     // un groupe d'espèces (décision R64 : « Ottar ») : avant les espèces
@@ -609,7 +613,7 @@ const ELEMENTS_ANCRES = Object.freeze([{ table: 'page', nom: 'titre' }, { table:
 function contexte(ref, dev) {
   const index = (base) => ({
     ...Object.fromEntries(['magie', 'classe', 'specialite', 'race', 'categorie_classe', 'peuple', 'caracteristique', 'monstre_espece', 'monstre',
-      'arme_famille', 'arme_type', 'ressource', 'evenement', 'categorie_chronologie', 'mot_cle', 'categorie_mot_cle', 'page', 'monstre_capacite_commune', 'bouclier_classe',
+      'arme_famille', 'arme', 'arme_type', 'ressource', 'evenement', 'categorie_chronologie', 'mot_cle', 'categorie_mot_cle', 'page', 'monstre_capacite_commune', 'bouclier_classe',
       'bouclier_poids', 'panneau_regles', 'niveau_alchimie', 'sort', 'type_sort', 'capacite', 'race_don', 'posture', ...TABLES_POUR_NOMMER]
       .map((t) => [t, parId(lignesDe(base, t))])),
     // la tranche de score du butin, par rang (migration 0150 : le score « min-max » ne se stocke plus sur chaque case)

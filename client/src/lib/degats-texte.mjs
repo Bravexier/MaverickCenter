@@ -213,6 +213,8 @@ export const RAISONS = Object.freeze({
   deux_armes: 'avec deux armes',
   bouclier: 'avec un bouclier',
   portee: 'armes visées non écrites',
+  // les dégâts écrits d'une arme légendaire que la fiche ne sait pas lire (R524) : le texte est rendu tel quel
+  non_lu: 'écriture non lue : à compter à la main',
   arme_en_symbiose: 'arme en Symbiose : elle inflige les dégâts de la magie de la Symbiose',
 });
 

@@ -151,7 +151,7 @@ export function demarrer(racine) {
     const pastilles = [...cible.querySelectorAll('.bulle-zone')]
       .filter((z) => z.querySelector('.chip--etat'))
       .map((z) => ({ forme: z.querySelector('.chip--etat').textContent, avant: texteAvant(z), html: z.outerHTML }));
-    cible.innerHTML = rendreChamp(el.dataset.edRendu, ligne[info.colonne], ligne, { ...ed.listes, pastilles });
+    cible.innerHTML = rendreChamp(el.dataset.edRendu, ligne[info.colonne], ligne, { ...ed.listes, pastilles, base: ed.base });
   }
 
   /** Un cadre [data-ed-cadre] est caché en lecture quand tous ses champs sont vides (ceux que désigne la valeur de l'attribut, si elle en a une). */
@@ -269,6 +269,8 @@ export function demarrer(racine) {
       if (suivi) modifie = true;
       controle.classList.toggle('ed-modifiee', controle.value !== String(valeur ?? ''));
     });
+    // l'aide d'un champ modifié en place (`aideEnPlace` : sinon l'aide ne se lit que dans un formulaire)
+    if (champ.aideEnPlace) controle.title = champ.aide;
     // la saisie n'ouvre ni ne ferme la ligne, l'onglet ou le panneau qui la contient
     for (const type of ['click', 'keydown', 'keyup', 'pointerdown']) controle.addEventListener(type, (e) => e.stopPropagation());
     controle.addEventListener('keydown', (e) => {

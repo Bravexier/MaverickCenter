@@ -35,6 +35,7 @@ const TABLES_RETIREES_PAR_LA_0139 = [
 
 const MIGRATION_0197 = '0197-bouclier-a-plusieurs-materiaux.sql';
 const MIGRATION_0200 = '0200-sexe-et-choix-des-dons.sql';
+const MIGRATION_0206 = '0206-armes-legendaires-sur-la-fiche.sql';
 
 /**
  * La forme d'avant la 0197 (R481) sur une base neuve : `personnage.bouclier_materiau_id` présente, `personnage_bouclier_materiau` absente. Les migrations
@@ -61,6 +62,14 @@ export function remettreLesFichesDAvant0200(db) {
 /** Joue la migration 0200 sur une base remise à la forme d'avant puis migrée. */
 export function appliquerLa0200(db) {
   db.exec(readFileSync(join(racine, 'data', 'migrations', MIGRATION_0200), 'utf8'));
+}
+
+/**
+ * Joue la migration 0206 (R524) après une migration d'avant qui recrée v_personnage_controle : elle lui redonne le contrôle des armes légendaires. Sa copie
+ * de `personnage_arme` ne lit que des colonnes présentes avant comme après elle : aucune forme d'avant à remettre.
+ */
+export function appliquerLa0206(db) {
+  db.exec(readFileSync(join(racine, 'data', 'migrations', MIGRATION_0206), 'utf8'));
 }
 
 /** Le texte d'une vue v_personnage_controle courante, ses contrôles du bouclier remis dans leur forme d'avant la 0197 (lue dans la 0190). */

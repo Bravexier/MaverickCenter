@@ -135,7 +135,7 @@ export const CHAMP_VERSION = 'version';
 export const COLONNES_RETIREES = Object.freeze({
   personnage: Object.freeze(['statut', 'entrainement', 'bouclier_materiau_id']), personnage_accessoire: Object.freeze(['nom', 'texte']), personnage_competence: Object.freeze(['acquis']),
   personnage_sort: Object.freeze(['nm_cadeau', 'nm_livre']), personnage_acquis_choix: Object.freeze(['arme_famille_id']),
-  personnage_arme: Object.freeze(['amelioration_elementaire_id']),
+  personnage_arme: Object.freeze(['amelioration_elementaire_id', 'type_degats_choisi']),
 });
 
 /**
@@ -542,7 +542,7 @@ export const armeDAvant0081 = (l) => Boolean(l) && typeof l === 'object' && !Arr
  * l'élément) dans la forme d'aujourd'hui, avec ce qu'elle perd. Depuis la décision R401 (migration 0165), les anciennes armes élémentaires n'existent plus
  * (il n'y a que les 42 du tableau, chacune issue d'UNE arme de base) : l'élément posé sur une arme du catalogue n'est jamais converti en arme élémentaire.
  *   - une arme du catalogue qui porte un élément : l'élément et son amélioration sont retirés et notés (cas « autre_type », nom gardé des notes d'avant) ;
- *     l'arme garde matériau, amélioration et durabilité ; aucun type de dégâts choisi (type_degats_choisi NULL) ;
+ *     l'arme garde matériau, amélioration et durabilité ;
  *   - une ligne qui n'a pas d'arme du catalogue et d'élément à la fois ne perd que l'amélioration de l'élément, notée si elle en avait une.
  * Rend { ligne (sans `amelioration_elementaire_id`), retrait (un descripteur de nature « arme_elementaire » : ligneDeRetrait ; null quand rien ne se
  * perd) }. `noms` : arme(id) → { nom, famille } ; armeElementaire(id) → { nom } ; niveau(id) → le niveau d'une amélioration (l'ancienne de l'élément,
@@ -570,7 +570,7 @@ export function armeDAvant(ligne, noms = {}) {
     return { ligne: reste, retrait: avait ? { nature: 'arme_elementaire', cas: 'amelioration_seule', ...situe, niveau_element: niveauElement } : null };
   }
   return {
-    ligne: { ...reste, arme_elementaire_id: null, type_degats_choisi: null },
+    ligne: { ...reste, arme_elementaire_id: null },
     retrait: { nature: 'arme_elementaire', cas: 'autre_type', ...situe, element: element?.nom ?? elementId, niveau_element: niveauElement },
   };
 }
@@ -775,7 +775,8 @@ export const PREFIXE_DE_RETRAIT = 'Retrait (règles modifiées) : ';
  * Natures d'un élément retiré, dans l'ordre des lignes d'une fiche : métier, spécialité, spécialisation magique (R236 : le choix d'une spécialisation
  * de magie que les règles n'ont plus), don, don obtenu (R181 : l'entrée du tableau du Mage Bleu
  * qu'obtenait un don « Variable », l'entrée ou le don supprimés), sort, arme (décision R52 : une arme supprimée, comme R42),
- * arme élémentaire (R401 : une ancienne arme élémentaire retirée ; un élément posé sur une arme d'avant la migration 0081, qui part ; l'amélioration de l'élément), objet (R60), pièce d'armure (R95 : une fiche ne porte plus qu'une armure complète), accessoire (R97 : plus d'emplacement Ceinture ni Autre, ni de nom, ni d'effet hors table), acquis saisi (R104), maîtrises d'armes d'avant la
+ * arme élémentaire (R401 : une ancienne arme élémentaire retirée ; un élément posé sur une arme d'avant la migration 0081, qui part ; l'amélioration de l'élément), arme
+ * légendaire (R524 : son objet supprimé), arme d'origine d'une arme légendaire (R524 : l'arme du catalogue supprimée, la légendaire reste), objet (R60), pièce d'armure (R95 : une fiche ne porte plus qu'une armure complète), accessoire (R97 : plus d'emplacement Ceinture ni Autre, ni de nom, ni d'effet hors table), acquis saisi (R104), maîtrises d'armes d'avant la
  * refonte (R153 : la dernière ligne, une par fiche). L'armure de la décision R165 (NATURES_DE_L_ARMURE), après les pièces d'armure de R95.
  */
 /**
@@ -787,7 +788,7 @@ export const NATURES_DE_L_ARMURE = Object.freeze(['armure_transformee', 'armure_
 /** Les natures de retrait que ne porte aucune autre décision : un élément supprimé des règles avec sa page (R424, M2). */
 export const NATURES_SUPPRIMEES_AVEC_UNE_PAGE = Object.freeze(['race', 'ethnie', 'classe', 'magie', 'armure', 'materiau', 'amelioration']);
 export const ORDRE_DES_NATURES = Object.freeze([
-  'race', 'ethnie', 'classe', 'magie', 'metier', 'specialite', 'specialisation_magie', 'capacite', 'don_obtenu', 'sort', 'arme', 'arme_elementaire', 'armure', 'materiau', 'amelioration', 'objet', 'piece_armure', ...NATURES_DE_L_ARMURE, 'accessoire', 'acquis',
+  'race', 'ethnie', 'classe', 'magie', 'metier', 'specialite', 'specialisation_magie', 'capacite', 'don_obtenu', 'sort', 'arme', 'arme_elementaire', 'arme_legendaire', 'arme_origine', 'armure', 'materiau', 'amelioration', 'objet', 'piece_armure', ...NATURES_DE_L_ARMURE, 'accessoire', 'acquis',
   'maitrise_imposee', 'maitrises_armes',
 ]);
 
@@ -907,6 +908,12 @@ export function descriptionDuRetrait(d) {
     tete = `l’arme « ${nom} »`;
     if (d.famille) parties.push(d.famille);
     if (d.rang !== null && d.rang !== undefined) parties.push(`arme ${d.rang}`);
+  } else if (d.nature === 'arme_legendaire') {
+    tete = `l’arme « ${nom} »`;
+    if (d.rang !== null && d.rang !== undefined) parties.push(`arme ${d.rang}`);
+  } else if (d.nature === 'arme_origine') {
+    tete = `l’arme d’origine « ${nom} » de l’arme « ${d.legendaire ?? '?'} »`;
+    if (d.rang !== null && d.rang !== undefined) parties.push(`arme ${d.rang}`);
   } else if (d.nature === 'arme_elementaire') {
     const arme = `l’arme « ${d.nom ?? d.id} »`;
     tete = d.cas === 'retiree' || d.cas === 'supprime' ? arme
@@ -989,6 +996,9 @@ export const ligneDeRetrait = (d, instant) => (d.nature === 'maitrises_armes'
     // décisions R42, R424 (M2) : l'élément a disparu des règles avec sa page (suppression forcée d'un mot-clé) ; la fiche le perd, la note dit comme pour un don
     // qu'il n'existe plus et invite à s'adapter
     ? 'n’existe plus dans les règles. Choisissez autre chose ou adaptez la fiche à la nouvelle règle.'
+    : d.nature === 'arme_origine'
+    // décision R524 : l'arme légendaire reste sur la fiche, son arme d'origine et la composition de celle-ci sont vidées
+    ? 'n’existe plus dans les règles ; l’arme légendaire reste sur la fiche : choisissez une autre arme d’origine.'
     : d.nature === 'objet'
     // décision R60 : l'objet reste dans la fiche sous son nom (« objet supprimé de la base, veuillez la mettre à jour »)
     ? 'a été supprimé de la base ; il reste dans la fiche sous son nom : veuillez la mettre à jour.'

@@ -57,6 +57,8 @@ arme?.addEventListener('change', () => {
   for (const [attribut, valeur] of [['obj-de', o.dataset.de], ['obj-types', o.dataset.types], ['obj-portee', o.dataset.portee]]) {
     document.querySelector(`[data-${attribut}]`).textContent = valeur || '—';
   }
+  // un tag par famille, rendu au build : seul celui de l'arme choisie se voit
+  for (const tag of document.querySelectorAll('[data-obj-famille] [data-famille]')) tag.hidden = tag.dataset.famille !== o.dataset.famille;
 });
 
 // --- lore replié s'il est long -----------------------------------------------------------------------------------------------------------------------

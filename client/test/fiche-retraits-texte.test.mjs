@@ -192,7 +192,7 @@ test('ordreDesRetraits : métier, spécialité, don, don obtenu (R181), sort, pu
   assert.deepEqual([...ORDRE_DES_NATURES], [
     // R424 (M2) : la race, l'ethnie, la classe et la magie d'abord (ce que la fiche choisit en premier), l'armure, le matériau et l'amélioration après l'arme
     'race', 'ethnie', 'classe', 'magie',
-    'metier', 'specialite', 'specialisation_magie', 'capacite', 'don_obtenu', 'sort', 'arme', 'arme_elementaire', 'armure', 'materiau', 'amelioration', 'objet', 'piece_armure',
+    'metier', 'specialite', 'specialisation_magie', 'capacite', 'don_obtenu', 'sort', 'arme', 'arme_elementaire', 'arme_legendaire', 'arme_origine', 'armure', 'materiau', 'amelioration', 'objet', 'piece_armure',
     'armure_transformee', 'armure_familier', 'armure_magie_absente', 'armure_trop_lourde', 'accessoire', 'acquis', 'maitrise_imposee', 'maitrises_armes',
   ]);
   const elements = [

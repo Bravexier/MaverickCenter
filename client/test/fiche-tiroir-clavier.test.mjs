@@ -30,6 +30,22 @@ test('un choix fait depuis sa bulle quitte le tiroir : le focus va au choix suiv
   assert.equal(choixSuivant('a', ['a'], []), null, 'plus de choix : le tiroir disparaît (repli sur la tuile de la page)');
 });
 
+test('le dernier choix fait depuis sa bulle : le focus va au bouton de la liste de la tuile, jamais à son « select » caché (R524, arme d’origine)', () => {
+  const recu = [];
+  const bouton = { focus: () => recu.push('bouton') };
+  const select = { focus: () => recu.push('select caché'), closest: (s) => (s === '.liste-choix' ? { querySelector: (x) => (x === '.liste-choix__bouton' ? bouton : null) } : null) };
+  const tuile = { closest: () => null, querySelectorAll: () => [select] };
+  const { suivreLeChoixAuClavier } = fonctions(['choixSuivant', 'suivreLeChoixAuClavier'], {
+    bulleDeChoix: () => ({ dataset: { cle: 'arme' } }), tuileDeChoix: () => tuile, CHAMPS_DE_TUILE: 'select', $: () => ({ children: [] }),
+  });
+  suivreLeChoixAuClavier('arme', 0, ['arme'], []);
+  assert.deepEqual(recu, ['bouton']);
+  const radio = { focus: () => recu.push('radio'), closest: () => null };
+  tuile.querySelectorAll = () => [radio];
+  suivreLeChoixAuClavier('arme', 0, ['arme'], []);
+  assert.deepEqual(recu, ['bouton', 'radio'], 'un champ ordinaire le reçoit lui-même');
+});
+
 test('l’identité d’un choix du tiroir : sa nature et sa clé ; une maîtrise, sa source (ses points, l’un après l’autre) ; numérotée quand elle revient', () => {
   const { identitesDesChoix } = fonctions(['identitesDesChoix']);
   const ids = (attente) => [...identitesDesChoix(attente)];

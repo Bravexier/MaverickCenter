@@ -44,6 +44,8 @@ import { motsClesDesPages } from './pages-db.mjs';
 import { texteSansBalises, vocabulaireDesMotsCles } from './mots-cles-balises.mjs';
 import { valeurDuPoids } from './fiche-format.mjs';
 import { CHAMPS_DU_CORPS } from './corps-metiers.mjs';
+import { armeLegendaireDuBloc } from './armes-legendaires.mjs';
+import { adresseDeLaPageEnBase } from './adresses-db.mjs';
 
 const vocabulaires = new WeakMap(); // base -> vocabulaire des mots-clés
 const vocabulaireDe = (db) => {
@@ -867,6 +869,9 @@ function reglesDeLaBase(db) {
           ...(limiteEcrite(e.capacite_texte) ? { capacite_limite: limiteEcrite(e.capacite_texte) } : {}),
         }));
     })(),
+    // Armes légendaires (décision R524) : une entrée par bloc choisissable des objets d'arme, lue de ses textes (lib/armes-legendaires.mjs), rangées par
+    // famille puis par nom ; celles à arme d'origine (sans famille) en dernier. `id` : « <page>#<rang du bloc> ». Son arme de base : l'entrée de `armes`.
+    armes_legendaires: [],   // remplie plus bas : elle lit `armes`, `materiaux_armes` et `familles_armes` ci-dessus
     // les parties de l'armure portée (décision R95) : chacune a sa solidité du moment ; « armure-complete », celle d'une armure à solidité unifiée
     emplacements_armure: lignes(db, "SELECT id, nom FROM armure_emplacement WHERE id <> 'bouclier' ORDER BY ordre"),
     // `solidite` et `solidite_uni` : le maximum de chaque partie et l'armure à solidité unifiée (« Solidité uni ») (décision R95 : lib/fiche-moteur.mjs#partiesDeLArmure)
@@ -1021,6 +1026,7 @@ function reglesDeLaBase(db) {
   // de règle (la magie acquise « Aucune », un objet de départ au choix, une ethnie sans race choisie)
   const race_par_nature = Object.fromEntries(['pure', 'hybride'].map((nature) => [nature, { classe: classeDeRace(nature) }]));
   const neutre = { classe: CLASSE_NEUTRE };
+  equipement.armes_legendaires = armesLegendaires(db, equipement, magies);
 
   return {
     constantes, am_classe_magique: amMagique, niveaux, caracteristiques, caracteristique_par_defaut, competences, initiative, races, ethnies, magies, dieux, metiers, classes, sorts, postures,
@@ -1030,6 +1036,19 @@ function reglesDeLaBase(db) {
     // les libellés des mains d'une arme (R504), portés ici : le script de la page n'importe pas arme-champs.mjs
     libelles_des_mains: Object.fromEntries(MAINS.map((m) => [m.valeur, m.affiche])),
   };
+}
+
+/** regles.armes_legendaires (décision R524) : chaque bloc choisissable des objets d'arme, par famille (celles à arme d'origine en dernier) puis par nom. */
+function armesLegendaires(db, { armes, materiaux_armes: materiaux, familles_armes: familles }, magies) {
+  const blocs = lignes(db, `SELECT o.page_id AS objet_id, p.titre AS objet_nom, o.arme_origine, o.mode_super_effet, b.rang, b.titre, b.mode_super, b.type_objet,
+                                   b.degats, b.solidite, b.competence, b.magie_requise, b.element, b.alignement, b.prise, b.texte, b.famille_id, b.arme_id
+                            FROM objet_legendaire o JOIN page p ON p.id = o.page_id JOIN objet_legendaire_bloc b ON b.page_id = o.page_id
+                            WHERE o.categorie = 'arme' ORDER BY o.page_id, b.rang`);
+  const ordre = (a) => (a.famille_id === null ? familles.length : familles.findIndex((f) => f.id === a.famille_id));
+  return blocs.map(({ objet_id, objet_nom, arme_origine, mode_super_effet, ...bloc }) => armeLegendaireDuBloc({
+    objet: { id: objet_id, nom: objet_nom, arme_origine, mode_super_effet, adresse: adresseDeLaPageEnBase(db, objet_id) },
+    bloc, base: armes.find((x) => x.id === bloc.arme_id) ?? null, magies, materiaux,
+  })).filter(Boolean).sort((a, b) => ordre(a) - ordre(b) || a.nom.localeCompare(b.nom, 'fr'));
 }
 
 // ------------------------------------------------------------------------------------------------------------------ aide du champ « Entraînement »

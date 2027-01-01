@@ -35,7 +35,7 @@ function colonnesDeTypeDeDegats(base) {
 test('les colonnes de type de dégâts : les huit du lot, et chacune de leurs valeurs a sa ligne dans type_degats', () => {
   const colonnes = colonnesDeTypeDeDegats(db);
   assert.deepEqual([...colonnes.keys()].sort(), [
-    'arme_degats.type_degats', 'arme_elementaire_degats.type_degats', 'armure_degats.type_degats', 'magie_resistance.cible_physique', 'personnage_arme.type_degats_choisi',
+    'arme_degats.type_degats', 'arme_elementaire_degats.type_degats', 'armure_degats.type_degats', 'magie_resistance.cible_physique',
   ], 'une colonne de type de dégâts ajoutée au schéma : ses valeurs ont leur ligne dans type_degats');
   // 0170 (R366) : les trois colonnes du bestiaire n'ont plus de CHECK de vocabulaire, la clé étrangère vers type_degats le dit
   for (const cle of ['creature_attaque_type.type', 'creature_capacite_resistance.cible_degat', 'invocation_resistance.cible_degat']) {

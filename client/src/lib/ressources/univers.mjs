@@ -51,7 +51,7 @@ export const RESSOURCES = [
         tri: 'rang',
         description:
           'Ce que fait l’objet, en blocs : le rang 1 est l’objet lui-même (sans titre), les suivants une forme, une phase ou une liste, sous leur titre ' +
-          '(`mode_super` 1 : la forme prise en Mode Super) ; caractéristiques et effets (`texte`) se modifient, mots-clés acceptés ; `titre` requis au-delà ' +
+          '(`mode_super` 1 : la forme prise en Mode Super) ; caractéristiques, famille d’armes (`famille_id`) et effets (`texte`) se modifient, mots-clés acceptés ; l’arme de base (`arme_id`) se lit seulement ; `titre` requis au-delà ' +
           'du rang 1, refusé au rang 1 (400) ; ni création ni suppression.',
       },
     ],

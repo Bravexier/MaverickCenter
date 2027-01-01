@@ -9,7 +9,8 @@ Montrer les 22 objets du Google Doc « Armes légendaires » dans un seul onglet
 
 **Ce qui compte :** en ouvrant un objet, on lit d'abord ce qu'il fait en jeu. Un effet qui cite un don, une magie ou une règle le nomme par son mot-clé.
 
-**Hors sujet :** ajouter, retirer ou réordonner un objet, une forme ou une phase depuis la page (cela passe par un lot de changements) ; relier un objet à la fiche de personnage ;
+**Hors sujet :** ajouter, retirer ou réordonner un objet, une forme ou une phase depuis la page (cela passe par un lot de changements) ; relier un objet à la fiche de personnage (traité depuis par
+`2027-01-01-armes-legendaires-sur-la-fiche-design.md`, R524) ;
 le dessin d'un objet (lot suivant, par la galerie).
 
 ## 2. Ce que le propriétaire a décidé
@@ -44,6 +45,7 @@ Trois tables de contenu (`TABLES_DE_REGLES`), vides à la naissance. Les textes 
 - `lore_origine`, `lore_rarete`, `lore_statut` : les trois lignes en tête du lore, facultatives.
 - `mode_super_effet`, `mode_super_apparence` : facultatifs. Sans effet, le Mode Super de l'objet est « à écrire ».
 - `illustration` (migration `0204`) : le dessin de l'objet, facultatif, l'identifiant d'une image de la galerie (`illustration:<16 chiffres hexadécimaux>`) — jamais son titre, que deux images peuvent partager. Posée par un lot de
+- `objet_legendaire_bloc.famille_id` et `arme_id` (migration `0205`, R524) : la famille d'arme du bloc (dé et maîtrise, modifiable par le tag de la fiche) et l'arme de base du catalogue (posée par un lot, sans champ sur le site) ; conception : `2027-01-01-armes-legendaires-sur-la-fiche-design.md`.
   changements, comme `figure` : pas de champ sur le site.
 
 **`objet_legendaire_magie`** (`page_id`, `rang`, `magie_id`) : les magies de l'objet, dans l'ordre de ses écus ; clé `(page_id, rang)`, une magie une seule fois par objet, index sur `magie_id`.

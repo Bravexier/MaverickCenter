@@ -1222,7 +1222,7 @@ function enBaseDAvant0081(chemin) {
 }
 
 test('migrations 0081 et 0165 (R167, R401) : une base vivante d’avant est reprise ; un élément posé sur une arme du catalogue est retiré (l’arme garde matériau, amélioration, durabilité), une amélioration d’élément seule aussi ; chaque perte notée, datée', () => {
-  assert.deepEqual(COLONNES_RETIREES.personnage_arme, ['amelioration_elementaire_id']);
+  assert.deepEqual(COLONNES_RETIREES.personnage_arme, ['amelioration_elementaire_id', 'type_degats_choisi']);
   const dossier = nouveau('db');
   const { chemin } = preparerBaseVivante({ regles: regles(), dossier });
   remplir(chemin);
@@ -1256,11 +1256,11 @@ test('migrations 0081 et 0165 (R167, R401) : une base vivante d’avant est repr
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
     const armes = db.prepare('SELECT * FROM personnage_arme ORDER BY personnage_id, rang').all().map((l) => ({ ...l }));
     assert.deepEqual(armes, [
-      // l'élément part ; l'arme garde matériau, amélioration, effet en plus et durabilité ; aucun type de dégâts choisi
-      { personnage_id: 'p1', rang: 1, arme_id: ARC, materiau_id: TITANE, amelioration_id: amelioration(3), arme_elementaire_id: null, effet_en_plus: 'Gravé', durabilite: 9, type_degats_choisi: null },
-      { personnage_id: 'p1', rang: 2, arme_id: EPEE, materiau_id: null, amelioration_id: amelioration(2), arme_elementaire_id: null, effet_en_plus: null, durabilite: 1, type_degats_choisi: null },
-      { personnage_id: 'p2', rang: 1, arme_id: EPEE, materiau_id: TITANE, amelioration_id: null, arme_elementaire_id: null, effet_en_plus: null, durabilite: null, type_degats_choisi: null },
-      { personnage_id: 'p2', rang: 2, arme_id: ARC, materiau_id: null, amelioration_id: amelioration(1), arme_elementaire_id: null, effet_en_plus: null, durabilite: 2, type_degats_choisi: null },
+      // l'élément part ; l'arme garde matériau, amélioration, effet en plus et durabilité ; les colonnes d'une arme légendaire sont vides
+      { personnage_id: 'p1', rang: 1, arme_id: ARC, materiau_id: TITANE, amelioration_id: amelioration(3), arme_elementaire_id: null, effet_en_plus: 'Gravé', durabilite: 9, objet_legendaire_id: null, objet_legendaire_rang: null, arme_origine_id: null, nombre: null },
+      { personnage_id: 'p1', rang: 2, arme_id: EPEE, materiau_id: null, amelioration_id: amelioration(2), arme_elementaire_id: null, effet_en_plus: null, durabilite: 1, objet_legendaire_id: null, objet_legendaire_rang: null, arme_origine_id: null, nombre: null },
+      { personnage_id: 'p2', rang: 1, arme_id: EPEE, materiau_id: TITANE, amelioration_id: null, arme_elementaire_id: null, effet_en_plus: null, durabilite: null, objet_legendaire_id: null, objet_legendaire_rang: null, arme_origine_id: null, nombre: null },
+      { personnage_id: 'p2', rang: 2, arme_id: ARC, materiau_id: null, amelioration_id: amelioration(1), arme_elementaire_id: null, effet_en_plus: null, durabilite: 2, objet_legendaire_id: null, objet_legendaire_rang: null, arme_origine_id: null, nombre: null },
     ]);
     const [arc, epee] = [nom('arme', ARC), nom('arme', EPEE)];
     const p1 = lireFiche(db, 'p1');

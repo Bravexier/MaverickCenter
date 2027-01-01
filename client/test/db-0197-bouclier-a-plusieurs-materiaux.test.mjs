@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { comparerLesSchemas } from '../serveur/structure-sur-place.mjs';
 import { trouverRacine } from '../src/lib/donnees.mjs';
-import { appliquerLa0197, remettreLeBouclierDAvant0197 } from './aide-migration-rejouee.mjs';
+import { appliquerLa0197, appliquerLa0206, remettreLeBouclierDAvant0197 } from './aide-migration-rejouee.mjs';
 
 const SCHEMA = readFileSync(join(trouverRacine(), 'data', 'schema.sql'), 'utf8');
 const INSTANT = '2026-01-01T00:00:00Z';
@@ -68,11 +68,12 @@ test('0197 : la matière de chaque fiche devient la ligne de rang 1 avec la clas
     { personnage_id: 'pavois', rang: 1, materiau_id: 'm-1', quantite: FORMES.pavoi },
     { personnage_id: 'tout', rang: 1, materiau_id: 'm-3', quantite: FORMES.targe },
   ]);
-  assert.deepEqual(comparerLesSchemas(db, baseNeuve()), [], 'la structure obtenue est celle de data/schema.sql (vues et index compris)');
   assert.deepEqual(controles(db, 'pavois'), []);
   assert.deepEqual(controles(db, 'tout'), []);
   assert.deepEqual(controles(db, 'forme'), [{ regle: 'bouclier_matiere_manquante', detail: 'ecu' }]);
   assert.deepEqual(controles(db, 'matiere'), [{ regle: 'bouclier_manquant', detail: 'm-2' }]);
+  appliquerLa0206(db); // postérieure, elle recrée la même vue : rejouée avant de comparer au schéma courant
+  assert.deepEqual(comparerLesSchemas(db, baseNeuve()), [], 'la structure obtenue est celle de data/schema.sql (vues et index compris)');
 });
 
 test('0197 (R481) : un amalgame juste ne signale rien ; forme ou matériau manquant, couple inconnu, quantités et trop de matériaux sont signalés', () => {

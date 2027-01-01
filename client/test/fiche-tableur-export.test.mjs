@@ -1201,7 +1201,7 @@ test('lignes d’armure, effet d’une arme, choix du métier : relus tels qu’
   const { relues, affichees } = partiesDeLArme(regles, riche, 1);
   const effet = [...relues, ...affichees].join('\n');
   const attendu = { composition: 'Acier', typeDegats: null, amelioration: texteDAmelioration(M.trouver(regles.ameliorations, riche.armes[0].amelioration_id)),
-    element: null, ameliorationElement: null,
+    element: null, ameliorationElement: null, armeOrigine: null, prise: null, nombre: null,
     effetEnPlus: 'Lame chantante\nsur deux lignes', libres: [], ecartees: [], affichageRetrouve: true };
   const A = affichees.join('\n');
   assert.deepEqual(lireEffetDArme(effet, { affichees: A }), attendu);
@@ -1222,7 +1222,7 @@ test('lignes d’armure, effet d’une arme, choix du métier : relus tels qu’
   // l'ancien ordre (l'effet en plus en dernier)
   assert.deepEqual(lireEffetDArme([...relues.slice(0, 2), ...affichees, 'Effet en plus : Lame chantante', 'sur deux lignes'].join('\n'), { affichees: A }), attendu);
   assert.deepEqual(lireEffetDArme('Composition : Fer\nUn effet écrit à la main', { affichees: '' }),
-    { composition: 'Fer', typeDegats: null, amelioration: null, element: null, ameliorationElement: null, effetEnPlus: 'Un effet écrit à la main', libres: ['Un effet écrit à la main'], ecartees: [], affichageRetrouve: true });
+    { composition: 'Fer', typeDegats: null, amelioration: null, element: null, ameliorationElement: null, armeOrigine: null, prise: null, nombre: null, effetEnPlus: 'Un effet écrit à la main', libres: ['Un effet écrit à la main'], ecartees: [], affichageRetrouve: true });
   // une ligne « Non compté : » ou « Deux armes : » que la fiche relue n'écrit plus (classeur exporté avant un changement des règles : « Vieille Branche »
   // était un bonus non compté avant la décision R107) : jamais de l'effet en plus, après le bloc retrouvé, dans l'ancien ordre, ou dans une case coupée
   // dedans ; écartée, telle qu'écrite (`ecartees`, que l'import dit) ; une ligne du site que la fiche relue écrit pour cette arme ne l'est pas
@@ -1267,11 +1267,13 @@ test('export déterministe et sans effet sur la fiche', () => {
 test('le module n’importe que des modules réservés à la page /fiche/ (pas de module partagé, pas d’import dynamique)', () => {
   const source = readFileSync(new URL('../src/lib/fiche-tableur-export.mjs', import.meta.url), 'utf8');
   const imports = [...source.matchAll(/^import [^;]*? from '([^']+)';/gm)].map((m) => m[1]);
-  const permis = ['./fiche-moteur.mjs', './sort-maitrise.mjs', './sort-cout.mjs', './fiche-format.mjs', './fiche-tableur-cases.mjs', './degats-texte.mjs', './tableur-mesure.mjs', './dieux-seuls.mjs'];
+  const permis = ['./fiche-moteur.mjs', './sort-maitrise.mjs', './sort-cout.mjs', './fiche-format.mjs', './fiche-tableur-cases.mjs', './degats-texte.mjs', './tableur-mesure.mjs', './dieux-seuls.mjs', './fiche-armes-legendaires.mjs'];
   assert.deepEqual(imports.filter((x) => !permis.includes(x)), []);
   assert.doesNotMatch(source, /\bimport\(/);
   // lib/degats-texte.mjs : seul src/scripts/fiche.mjs l'importe parmi les scripts de page, et il n'importe rien
   assert.doesNotMatch(readFileSync(new URL('../src/lib/degats-texte.mjs', import.meta.url), 'utf8'), /^import /m);
+  // lib/fiche-armes-legendaires.mjs (R524) : à la page /fiche/ seule, il n'importe que le moteur
+  assert.deepEqual([...readFileSync(new URL('../src/lib/fiche-armes-legendaires.mjs', import.meta.url), 'utf8').matchAll(/^import [^;]*? from '([^']+)';/gm)].map((m) => m[1]), ['./fiche-moteur.mjs']);
   // lib/dieux-seuls.mjs (les dieux choisis, décision R478) : il n'importe rien
   assert.doesNotMatch(readFileSync(new URL('../src/lib/dieux-seuls.mjs', import.meta.url), 'utf8'), /^import /m);
   // lib/sort-cout.mjs (les deux coûts d'un sort en une case, décision R105) : de même
