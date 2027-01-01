@@ -91,7 +91,7 @@ test('R401 : la liste propose les armes élémentaires de la magie innée puis d
   assert.match(bloc, /const armesProposees = armesElementairesProposees\(regles, fiche\);/);
   assert.match(bloc, /el\('option', \{ value: a\.id, class: teinteDe\(a\)\.join\(' '\) \|\| null/);
   assert.match(bloc, /trouver\(regles\.armes, a\.arme_id\)\?\.famille_id/, 'la famille de l’arme de base');
-  assert.match(bloc, /composition\.disabled = !x \|\| Boolean\(element\);/);
+  assert.match(bloc, /composition\.disabled = !x \|\| compositionDeLArme\(regles, x\)\.grisee;/);
   assert.doesNotMatch(bloc, /champ\('Élément'|Amélioration de l’élément'/);
   assert.match(bloc, /listeDeChoix\(choixDArme, \{ cle: `arme-\$\{rang\}` \}\)/);
   assert.match(css, /\.fiche \.liste-choix__bouton\[data-couleur\] \{ background-color: var\(--c\); color: var\(--texte-sur-c\);/);

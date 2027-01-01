@@ -76,11 +76,11 @@ test('la page (src/scripts/liste-choix.mjs et fiche.mjs, lus comme des textes) :
   assert.doesNotMatch(fiche, /listeDeChoix\(\$\('dieux'\)\)/, 'Dieu choisi reste un menu natif (aucune description en base)');
   // chaque liste a une clé stable (jamais son aria-label : celui d'un livre nomme son sort), d'où le focus revient après un choix qui la refait
   for (const appel of ["listeDeChoix(liste, { cle: `sort-${l.index + 1}` }), remarque", 'listeDeChoix(sort, { cle: `livre-${livre.rang}` })',
-    'listeDeChoix(choixDArme, { cle: `arme-${rang}` })', "listeDeChoix(armure, { cle: 'armure' })", "listeDeChoix($('metiers'), { cle: 'metier' })"]) {
+    'listeDeChoix(choixDArme, { cle: `arme-${rang}` })', 'listeDeChoix(saisie, { cle: `arme-origine-${rang}` })', "listeDeChoix(armure, { cle: 'armure' })", "listeDeChoix($('metiers'), { cle: 'metier' })"]) {
     assert.ok(fiche.includes(appel), appel);
   }
   // (le sort préparé n'a plus de liste : « Charger » est un bouton de la tuile du sort, demande du propriétaire)
-  assert.equal(fiche.match(/listeDeChoix\(/g).length, 5, 'cinq listes, chacune avec sa clé');
+  assert.equal(fiche.match(/listeDeChoix\(/g).length, 6, 'six listes, chacune avec sa clé');
   assert.doesNotMatch(liste, /getAttribute\('aria-label'\) \|\| select\.id/, 'la clé ne vient pas du libellé');
   // fermée, une lettre part de l'option choisie, exclue (comme un menu natif)
   assert.match(liste, /chercher\(k, select\.selectedIndex\)/);

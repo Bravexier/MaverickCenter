@@ -82,6 +82,9 @@ test('une forme qui n’existe plus est nommée et ne se perd pas ; composition 
   assert.equal(P.armeLegendaireDisparue(regles, perdue).valeur, `${A.forme.objet_id}#9`);
   assert.equal(P.armeLegendaireDisparue(regles, ligneDe(A.forme)), null);
   assert.deepEqual(P.compositionDeLArme(regles, ligneDe(A.origine)), { valeur: null, grisee: true });
+  // une arme élémentaire n'a pas de composition (R167) ; une arme du catalogue, la sienne
+  assert.equal(P.compositionDeLArme({ ...regles, armes_elementaires: [{ id: 'essai/el', arme_id: EPEE.id }] }, { rang: 1, arme_elementaire_id: 'essai/el' }).grisee, true);
+  assert.deepEqual(P.compositionDeLArme(regles, { rang: 1, arme_id: EPEE.id, materiau_id: ARGENT.id }), { valeur: ARGENT.id, grisee: false });
   assert.deepEqual(P.compositionDeLArme(regles, ligneDe(A.origine, { arme_origine_id: EPEE.id })), { valeur: ARGENT.id, grisee: true });
   assert.equal(P.compositionDeLArme(regles, ligneDe(A.libre, { arme_origine_id: EPEE.id, materiau_id: ARGENT.id })).grisee, false);
 });
