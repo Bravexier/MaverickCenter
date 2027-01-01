@@ -78,7 +78,7 @@ test('arme d’origine : le tag de la case « Famille » et le dé suivent l’a
     await page.locator('[data-obj-arme]').selectOption(famille.armes[0].id);
     assert.equal(await tag.count(), 1, famille.id);
     assert.ok((await tag.getAttribute('href')).endsWith(`#famille-${famille.id}`), famille.id);
-    assert.equal((await page.locator('[data-obj-de]').textContent()).trim(), famille.armes[0].degats ?? '—', 'le dé avec le bonus de l’arme');
+    assert.equal((await page.locator('[data-obj-de]').textContent()).trim(), famille.armes[0].de ?? '—', 'le dé seul, sans le bonus de l’arme');
   }
   assert.deepEqual(erreurs, []);
 });

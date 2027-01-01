@@ -1,6 +1,6 @@
 ---
 name: zone-fiche-armes-legendaires
-description: "Fiche /fiche/, armes légendaires (R524) : lecture des textes d'un objet (lib/armes-legendaires.mjs), choix dans la liste des armes, arme d'origine, prise, nombre, dés, dégâts, solidité, composition. À charger avant de lire, modifier ou relire ces calculs, ces champs ou leurs tests."
+description: "Fiche /fiche/, armes légendaires (R524, R525) : lecture des textes d'un objet (lib/armes-legendaires.mjs), choix dans la liste des armes, arme d'origine, prise, nombre, dés, dégâts, solidité, amélioration. À charger avant de lire, modifier ou relire ces calculs, ces champs ou leurs tests."
 paths: ["client/src/lib/armes-legendaires.mjs", "client/src/lib/fiche-armes-legendaires.mjs", "client/test/fiche-armes-legendaires*.test.mjs", "client/test/db-0206-*.test.mjs"]
 user-invocable: false
 ---
@@ -8,20 +8,24 @@ user-invocable: false
 
 Armes et maîtrises communes : skill `zone-fiche-equipement`. La page de l'objet et son tag : skill `zone-objets-legendaires`. Table `personnage_arme` : skill `zone-fiches-base`. Classeur : skill `zone-fiche-tableur`. Détail : `docs/character-generator.md`, « Armes légendaires ».
 
-## Choix du propriétaire (R524)
-Chaque arme légendaire porte le tag de sa famille et de son dé, et se choisit parmi les armes de la fiche. Le reste de la règle (bonus écrit, valeurs reprises de l'arme de base, élément « au choix », aucun avertissement de magie ni d'alignement, Symbiose) est un choix de l'équipe, pas ses mots : questions LE1 et suivantes de `docs/sql/a-valider.md`, §22.
+## Choix du propriétaire
+- Chaque arme légendaire porte le tag de sa famille et de son dé, et se choisit parmi les armes de la fiche (R524).
+- Une arme unique (toutes sauf Champicer et Foudre étincelante) n'a que ce que sa page écrit : rien n'est pris à une arme ordinaire (ni mains, portée, types physiques, compétence, bonus ni effet) ; ce qui n'est pas écrit reste absent (R525).
+- Champicer et Foudre étincelante modifient l'arme d'origine : elles en gardent le type d'arme, les types de dégâts et le dé, et aucun autre bonus (ni son « +N », matériau, amélioration, AP ignorés, effet ni solidité) (R525).
+- Le reste est un choix de l'équipe, pas ses mots (R524, R525 ; élément « au choix », aucun avertissement de magie ni d'alignement, Symbiose, reprise de la compétence, des mains et de la portée de l'arme d'origine quand la page ne les écrit pas) : questions LE1 et suivantes de `docs/sql/a-valider.md`, §22.
 
 ## Lecture au build
 - `lib/fiche-regles.mjs` tire `regles.armes_legendaires` (une entrée par bloc choisissable, `id` « <page>#<rang> ») par `lib/armes-legendaires.mjs`, que la page ne charge jamais.
-- Les textes de l'objet sont la seule source : rien n'est recopié en base. Une écriture non reconnue n'est jamais devinée (`non_lu`, citée parmi les non comptés).
+- Les textes de l'objet sont la seule source : rien n'est recopié en base, aucune arme du catalogue n'est lue. Une écriture non reconnue n'est jamais devinée (`non_lu`, citée parmi les non comptés).
 - L'aide du champ « Dégâts » (`lib/edition-modele.mjs`) énonce les écritures comptées : elle change avec `lireLesDegats`.
-- L'arme de base (`arme_id`) ne donne que ce que le bloc n'écrit pas (mains, portée, types physiques, compétence), et seulement si elle est de sa famille ; ni bonus ni effet.
+- Mains : la case « Prise » (`lireLaPrise`, aussi « Une ou deux mains », « Bâtarde »), sinon le type écrit (`lireLesMainsDuType` : « bâtarde » ou « une ou deux mains » → `une_ou_deux`, « à deux mains », « à une main »).
 
 ## Moteur
 - `armeDeLaLigne` rend `legendaire` et `origine`. Un lecteur de lignes d'armes compte les trois sortes : tester `arme_id` ou `arme_elementaire_id` seuls saute les légendaires (`idDArmeDeLaLigne`).
-- Le matériau se lit par `materiauDeLaLigne` seulement : le matériau imposé (argent de Champicer) vient des règles et n'est jamais enregistré dans la fiche.
-- Dés : ceux de la maîtrise (au moins le minimum écrit), puis ceux de l'arme, ajoutés après le plafond de R149. Avec une arme d'origine, son bonus et le bonus légendaire sur deux lignes ; tant qu'elle manque, pas de dégâts.
-- Solidité : la valeur écrite et les crans de l'amélioration, sans le matériau ; sinon celle de l'arme d'origine ; sinon aucune.
+- Aucune arme légendaire n'a de composition (`materiauDeLaLigne` rend null ; champ grisé ; à l'import du classeur, une composition est non reprise).
+- `armesApresChoix` : une légendaire qui remplace une arme ordinaire ou élémentaire vide composition et amélioration (« effet en plus » reste). L'amélioration reste réglable sur la légendaire et passe d'une légendaire à l'autre (question LE7, ouverte).
+- Dés : ceux de la maîtrise (au moins le minimum écrit), puis ceux de l'arme, ajoutés après le plafond de R149. Bonus : le sien seul ; tant que l'arme d'origine demandée manque, pas de dégâts.
+- Solidité : la valeur écrite et les crans de l'amélioration ; sinon aucune, arme d'origine comprise.
 
 ## Page
 - Libellés, champs et détail des dés : `lib/fiche-armes-legendaires.mjs` (pur), dessinés par `scripts/fiche.mjs`. Chaque champ porte `data-choix-cle` (choix à faire : skill `zone-fiche-tiroir`).

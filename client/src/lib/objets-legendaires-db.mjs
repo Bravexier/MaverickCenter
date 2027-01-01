@@ -100,19 +100,18 @@ export function chargerObjetsLegendaires(db) {
 
 /**
  * Les armes qu'on peut choisir comme arme d'origine, par famille à maîtrise (les armes de monstres exclues ; une famille sans arme est omise) :
- * [{ id, nom, libelle, de, infobulle, armes: [{ id, nom, de, bonus_degats, degats, types: [{ id, libelle }], portee_min, portee_max, portee }] }].
- * `degats` : le dé avec son bonus (« D10+2 »), ou null ; `portee` : « 1 » ou « 1 à 7 », ou null.
+ * [{ id, nom, libelle, de, infobulle, armes: [{ id, nom, de, types: [{ id, libelle }], portee_min, portee_max, portee }] }].
+ * Sans le bonus de l'arme, que l'arme légendaire ne garde pas (R525) ; `portee` : « 1 » ou « 1 à 7 », ou null.
  */
 export function armesDOrigine(db) {
   const types = Map.groupBy(db.prepare('SELECT arme_id, type_degats FROM arme_degats ORDER BY arme_id, type_degats').all(), (l) => l.arme_id);
-  const deLaFamille = db.prepare(`SELECT v.id, v.nom, v.de, v.bonus_degats, v.portee_min_effective AS portee_min, v.portee_max_effective AS portee_max
+  const deLaFamille = db.prepare(`SELECT v.id, v.nom, v.de, v.portee_min_effective AS portee_min, v.portee_max_effective AS portee_max
     FROM v_arme v JOIN arme a ON a.id = v.id WHERE a.famille_id = ? AND a.de_monstre = 0 ORDER BY a.ordre`);
   const tags = famillesDuTag(db);
   return db.prepare('SELECT id, nom_lecture AS nom FROM arme_famille WHERE maitrisable = 1 ORDER BY ordre').all().map((famille) => ({
     ...tags.get(famille.id), nom: famille.nom,
     armes: deLaFamille.all(famille.id).map((a) => ({
       ...a,
-      degats: a.de ? `${a.de}${a.bonus_degats ? `${a.bonus_degats > 0 ? '+' : ''}${a.bonus_degats}` : ''}` : null,
       types: (types.get(a.id) ?? []).map((t) => ({ id: t.type_degats, libelle: capitale(t.type_degats) })),
       portee: a.portee_min === null ? null : a.portee_min === a.portee_max ? `${a.portee_min}` : `${a.portee_min} à ${a.portee_max}`,
     })),

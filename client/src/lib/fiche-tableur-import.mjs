@@ -1350,12 +1350,7 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
         origine = legendaire.origine ? unSeul(retrouver(regles.armes.filter((a) => !a.de_monstre), lue.armeOrigine), `${quoi} (${legendaire.nom}), arme d’origine`, lue.armeOrigine)?.id ?? null : null;
         if (!legendaire.origine) perdu(`${quoi} (${legendaire.nom}), arme d’origine : « ${lue.armeOrigine} » sans objet : cette arme n’en demande pas`);
       }
-      const materiauImpose = legendaire.origine?.materiau_id ?? null;
-      let materiau = null;
-      if (origine && !materiauImpose) materiau = ligne.materiau_id ?? regles.materiau_arme_defaut ?? null;
-      if (composition && (!origine || (materiauImpose && cle(composition) !== cle(nomDe(regles.materiaux_armes, materiauImpose))))) {
-        perdu(`${quoi} (${legendaire.nom}), composition : « ${composition} » : ${origine ? 'cette arme a sa composition imposée' : 'sans arme d’origine, pas de composition'}`);
-      }
+      if (composition) perdu(`${quoi} (${legendaire.nom}), composition : « ${composition} » : une arme légendaire n’a pas de composition`);
       // la prise ou le nombre, selon ce que ses dégâts demandent ; ce qui ne s'y lit pas est dit
       let nombre = null;
       for (const [cleLue, attendu, lire] of [
@@ -1370,7 +1365,7 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
       }
       if (lue?.element) perdu(`${quoi} (${legendaire.nom}), élément : « ${lue.element} » : une arme légendaire n’en porte pas d’autre`);
       if (lue?.typeDegats) perdu(`${quoi} (${legendaire.nom}), type de dégâts : « ${lue.typeDegats} » : le type de dégâts ne se choisit pas`);
-      f.armes = [...autres, { ...ligne, materiau_id: materiau, objet_legendaire_id: legendaire.objet_id, objet_legendaire_rang: legendaire.rang, arme_origine_id: origine, nombre }]
+      f.armes = [...autres, { ...ligne, materiau_id: null, objet_legendaire_id: legendaire.objet_id, objet_legendaire_rang: legendaire.rang, arme_origine_id: origine, nombre }]
         .sort((x, y) => x.rang - y.rang);
       arme = armeDeLaLigne(regles, f.armes.find((x) => x.rang === rang));
       if (legendaire.origine && !origine) remarques.push(`${quoi} (${legendaire.nom}) : choisissez son arme d’origine sur la fiche`);

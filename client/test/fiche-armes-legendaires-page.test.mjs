@@ -1,4 +1,4 @@
-// Armes légendaires sur la page de la fiche (décision R524) : libellés et groupes de la liste, champs demandés, forme disparue, composition, détail des dés,
+// Armes légendaires sur la page de la fiche (décisions R524 et R525) : libellés et groupes de la liste, champs demandés, forme disparue, composition, détail des dés,
 // champs dessinés par le script de la page (faux DOM) et aller-retour du classeur. Les objets et leurs textes sont posés par le test, sur les armes du
 // catalogue de l'état d'import ; aucun texte ni valeur du site n'est épinglé. La carte entière, dans un vrai navigateur : test/navigateur/fiche.test.mjs.
 //   node --test test/fiche-armes-legendaires-page.test.mjs
@@ -25,22 +25,22 @@ const EPEE = premiere('epees');
 const HACHE = premiere('hache');
 const ARGENT = socle.materiaux_armes.find((m) => m.id !== socle.materiau_arme_defaut && m.bonus_degats);
 
-const arme = (nom, champs = {}, objet = {}, base = null, rang = 1) => L.armeLegendaireDuBloc({
+const arme = (nom, champs = {}, objet = {}, rang = 1) => L.armeLegendaireDuBloc({
   objet: { id: `lore/essai-${nom}`, nom, arme_origine: null, mode_super_effet: null, adresse: `/lore/essai-${nom}/`, ...objet },
   bloc: { rang, titre: null, mode_super: 0, type_objet: 'Type d’essai', famille_id: 'epees', degats: '+5', solidite: null, competence: null, prise: null, element: null,
     magie_requise: null, alignement: null, texte: null, ...champs },
-  base, magies: socle.magies, materiaux: socle.materiaux_armes,
+  magies: socle.magies,
 });
 const A = {
-  fixe: arme('Fixe', { degats: '+18', solidite: '4', magie_requise: 'Feu', alignement: 'Neutre', texte: '- Effet d’essai' }, { mode_super_effet: 'Super d’essai' }, EPEE),
-  forme: arme('Objet', { titre: 'Forme', degats: '+7' }, {}, EPEE, 2),
-  super: arme('Super', { titre: 'Super', mode_super: 1, degats: '+7' }, {}, EPEE, 3),
-  prise: arme('Prise', { degats: '+10 à une main, +15 à deux mains' }, {}, EPEE),
+  fixe: arme('Fixe', { degats: '+18', solidite: '4', magie_requise: 'Feu', alignement: 'Neutre', texte: '- Effet d’essai' }, { mode_super_effet: 'Super d’essai' }),
+  forme: arme('Objet', { titre: 'Forme', degats: '+7' }, {}, 2),
+  super: arme('Super', { titre: 'Super', mode_super: 1, degats: '+7' }, {}, 3),
+  prise: arme('Prise', { degats: '+10 à une main, +15 à deux mains' }),
   gemmes: arme('Gemmes', { degats: '+2 par gemme-étoile présente', texte: '- Rubis-étoile : a\n- Saphir-étoile : b' }),
   origine: arme('Origine', { degats: '+10', famille_id: null }, { arme_origine: `Choisir l’arme en ${ARGENT.nom} d’origine` }),
   libre: arme('Libre origine', { degats: '+7', famille_id: null }, { arme_origine: 'Choisir l’arme d’origine' }),
-  lune: arme('Lune', { degats: 'selon la lune' }, {}, EPEE),
-  element: arme('Élément', { element: 'feu ou neutre', texte: '- Effet d’essai' }, {}, EPEE),
+  lune: arme('Lune', { degats: 'selon la lune' }),
+  element: arme('Élément', { element: 'feu ou neutre', texte: '- Effet d’essai' }),
 };
 // une arme de monstre d'essai : l'état d'import n'en a aucune
 const MONSTRE = { ...EPEE, id: 'essai/arme-de-monstre', nom: 'Griffe d’essai', de_monstre: true };
@@ -81,7 +81,7 @@ test('les champs demandés : arme d’origine, prise, nombre ; rien d’office, 
   assert.deepEqual(P.champsDeLArmeLegendaire(regles, ligneDe(A.fixe), 1), []);
 });
 
-test('une forme qui n’existe plus est nommée et ne se perd pas ; composition grisée sans arme d’origine ou sur un matériau imposé', () => {
+test('une forme qui n’existe plus est nommée et ne se perd pas ; composition toujours grisée et vide sur une légendaire', () => {
   const perdue = ligneDe(A.forme, { objet_legendaire_rang: 9 });
   assert.match(P.armeLegendaireDisparue(regles, perdue).libelle, /^Objet \(/);
   assert.equal(P.armeLegendaireDisparue(regles, perdue).valeur, `${A.forme.objet_id}#9`);
@@ -90,8 +90,8 @@ test('une forme qui n’existe plus est nommée et ne se perd pas ; composition 
   // une arme élémentaire n'a pas de composition (R167) ; une arme du catalogue, la sienne
   assert.equal(P.compositionDeLArme({ ...regles, armes_elementaires: [{ id: 'essai/el', arme_id: EPEE.id }] }, { rang: 1, arme_elementaire_id: 'essai/el' }).grisee, true);
   assert.deepEqual(P.compositionDeLArme(regles, { rang: 1, arme_id: EPEE.id, materiau_id: ARGENT.id }), { valeur: ARGENT.id, grisee: false });
-  assert.deepEqual(P.compositionDeLArme(regles, ligneDe(A.origine, { arme_origine_id: EPEE.id })), { valeur: ARGENT.id, grisee: true });
-  assert.equal(P.compositionDeLArme(regles, ligneDe(A.libre, { arme_origine_id: EPEE.id, materiau_id: ARGENT.id })).grisee, false);
+  // R525 : même avec une arme d'origine, ni matériau imposé ni matériau enregistré
+  for (const e of [A.origine, A.libre]) assert.deepEqual(P.compositionDeLArme(regles, ligneDe(e, { arme_origine_id: EPEE.id, materiau_id: ARGENT.id })), { valeur: null, grisee: true });
 });
 
 test('les dés en plus sont nommés dans l’infobulle, la maîtrise à part ; une arme de monstre ne devient pas arme d’origine', () => {
@@ -104,8 +104,8 @@ test('les dés en plus sont nommés dans l’infobulle, la maîtrise à part ; u
 
 test('R524 : une arme que les règles ne proposent plus garde sa solidité du moment et tout ce que le joueur a saisi, et la phrase le dit sans la dire disparue', () => {
   // tag de famille ou « Dégâts » vidés : le bloc existe toujours, mais ne donne plus d'entrée
-  assert.equal(arme('Fixe', { famille_id: null }, {}, EPEE), null);
-  assert.equal(arme('Fixe', { degats: null }, {}, EPEE), null);
+  assert.equal(arme('Fixe', { famille_id: null }), null);
+  assert.equal(arme('Fixe', { degats: null }), null);
   for (const [entree, champs] of [[A.fixe, {}], [A.forme, {}], [A.origine, { arme_origine_id: EPEE.id, materiau_id: ARGENT.id }], [A.gemmes, { nombre: 2 }]]) {
     const sans = { ...regles, armes_legendaires: regles.armes_legendaires.filter((l) => l !== entree) };
     for (const durabilite of [0, 1]) {
@@ -120,9 +120,6 @@ test('R524 : une arme que les règles ne proposent plus garde sa solidité du mo
   }
   // nommée seulement quand les règles connaissent l'objet par une autre forme
   assert.match(P.armeLegendaireDisparue({ ...regles, armes_legendaires: [A.super] }, ligneDe({ ...A.forme, objet_id: A.super.objet_id })).phrase, /Super/);
-  // l'arme d'origine, dont viendrait la solidité, ne se résout pas : gardée aussi
-  const orpheline = { ...ficheVide('x'), armes: [ligneDe(A.libre, { arme_origine_id: 'essai/arme-retiree', durabilite: 1 })] };
-  assert.equal(M.armesValables(regles, orpheline)[0].durabilite, 1);
 });
 
 test('R524 : la pastille de l’arme choisie dit « Arme légendaire » et mène à la page de son objet', () => {
@@ -176,8 +173,10 @@ test('la page dessine les champs : un nom pour chacun, la clé de son choix, « 
 const MODELE = await modeleXlsx();
 const LOGO = partiesDuModele().get('xl/media/image1.png');
 const ZONES = await zonesDuClasseur(MODELE);
-async function allerRetour(fiche) {
-  const { cellules, remplis, alignements, avertissements } = cellulesDeLaFiche(regles, fiche, { date: '01/01/2027', zones: ZONES });
+async function allerRetour(fiche, retoucher = (c) => c) {
+  const ecrit = cellulesDeLaFiche(regles, fiche, { date: '01/01/2027', zones: ZONES });
+  const { remplis, alignements, avertissements } = ecrit;
+  const cellules = retoucher(ecrit.cellules);
   const octets = await ecrireXlsx(MODELE, { cellules, remplis, alignements, descriptionImage: 'logo', titre: 'essai' });
   const classeur = await lireClasseur(octets, { nom: 'essai.xlsx' });
   const r = ficheDuClasseur(regles, classeur.feuille('Personnage'), { nomFichier: 'essai.xlsx', date: '01/01/2027', logo: LOGO, empreintePortrait: null });
@@ -188,7 +187,7 @@ const utile = (a) => Object.fromEntries(Object.entries(a).filter(([k, v]) => v !
 test('classeur : les armes légendaires reviennent avec leur arme d’origine, leur prise ou leur nombre', async () => {
   const cas = [
     regler(choisir(A.origine), 'arme_origine_id', EPEE.id),
-    regler(regler(choisir(A.libre), 'arme_origine_id', HACHE.id), 'materiau_id', ARGENT.id),
+    regler(choisir(A.libre), 'arme_origine_id', HACHE.id),
     regler(choisir(A.prise), 'nombre', 2),
     regler(choisir(A.gemmes), 'nombre', 0),
     choisir(A.lune),
@@ -214,6 +213,15 @@ test('classeur : « Nombre : », « Prise : » et « Arme d’origine : » écri
   const r = await allerRetour({ ...ficheVide('x'), armes: [{ rang: 1, arme_id: EPEE.id, effet_en_plus: texte }] });
   assert.equal(r.fiche.armes[0].effet_en_plus, texte);
   for (const ligne of texte.split('\n')) assert.equal(lireEffetDArme(ligne, { affichees: '' }).effetEnPlus, ligne);
+  // R525 : une composition écrite sur une arme légendaire n'est pas reprise, et l'import le dit
+  const retoucher = (cellules) => {
+    const [cle, valeur] = [...Object.entries(cellules)].find(([, v]) => typeof v === 'string' && v.includes('Nombre : 1')) ?? [];
+    assert.ok(cle, 'la case de l’effet n’est pas trouvée');
+    return { ...cellules, [cle]: valeur.replace('Nombre : 1', `Composition : ${ARGENT.nom}\nNombre : 1`) };
+  };
+  const composee = await allerRetour(regler(choisir(A.gemmes), 'nombre', 1), retoucher);
+  assert.equal(composee.fiche.armes[0].materiau_id ?? null, null);
+  assert.ok(composee.nonRepris.some((x) => x.includes('pas de composition')), composee.nonRepris.join('\n'));
   const hors = await allerRetour(regler(choisir(A.prise), 'nombre', 7));
   assert.equal(hors.fiche.armes[0].nombre ?? null, null);
 });

@@ -210,10 +210,13 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   la liste, ce qu'elles demandent, rien n'étant choisi d'office (`lib/fiche-armes-legendaires.mjs`, choix à faire) : « Arme d'origine » (catalogue sans
   armes de monstre), « Prise » (« À une main (+10) »), ou le nombre sous le texte écrit (liste jusqu'au maximum, sinon champ). Puis la pastille
   « Arme légendaire » (lien vers la page de l'objet, nouvel onglet) et le volet replié « Effets » (« Effets et Mode Super »), l'élément dans lequel l'arme frappe en tête. Dégâts : les dés de la maîtrise de la
-  famille, au moins le minimum écrit, plus les dés de l'arme (nommés en infobulle) et le bonus écrit ; avec une arme d'origine, le sien s'ajoute sur une ligne
-  à part ; sans elle, pas de pastille. Un bonus écrit qui ne se lit pas est cité parmi les non comptés. Solidité : la valeur écrite et les crans de
-  l'amélioration, sinon celle de l'arme d'origine ; sans l'une ni l'autre, pas de curseur. Composition : grisée sans arme d'origine, ou sur un matériau
-  imposé. Une arme que les règles ne proposent plus (forme retirée, tag de famille ou « Dégâts » vidés) reste dans l’emplacement,
+  famille, au moins le minimum écrit, plus les dés de l'arme (nommés en infobulle) et le bonus écrit, le seul bonus (R525). Une arme unique n'a que ce que sa
+  page écrit : les mains se lisent dans « Prise », sinon dans le type (« bâtarde », « une ou deux mains », « à deux mains ») ; ni portée, ni type de dégâts
+  physiques, ni compétence pris à une arme ordinaire. Champicer et Foudre étincelante gardent de l'arme d'origine le type d'arme, les types de dégâts et le
+  dé (et, faute d'écriture sur leur page, compétence, mains, portée), ni son bonus, ni sa composition, ni son amélioration, ni ses AP ignorés, ni son effet ;
+  sans elle, pas de pastille. Un bonus écrit qui ne se lit pas est cité parmi les non comptés. Solidité : la valeur écrite et les crans de l'amélioration ;
+  sans valeur écrite, pas de curseur. Composition : toujours grisée et vide. Choisir une légendaire à la place d'une arme ordinaire ou élémentaire vide
+  l'amélioration ; elle reste réglable sur la légendaire. Une arme que les règles ne proposent plus (forme retirée, tag de famille ou « Dégâts » vidés) reste dans l’emplacement,
   solidité du moment comprise, jusqu’à un autre choix ; son objet n’est nommé que si une autre de ses formes est encore proposée.
 - **Mise à jour de Décembre, suites** (décisions R253, R255, R257, R259, R260, R267, R269, R270 ; tests `fiche-maj-decembre-suites`, `boxeur-bouclier`, `fiche-acquis`, `fiche-listes-infobulles`).
   **Gemmoïde** (Gémidien) : « +3 dégâts (+2/5 niveau global) » se lit comme R110, 3 + 2 × ⌊niveau global ÷ 5⌋ (+3 au niveau 4, +5 au 5, +11 au 20), sur les dégâts des

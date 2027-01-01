@@ -3580,8 +3580,8 @@ function construireEquipement() {
       }
       const materiau = !element && trouver(regles.materiaux_armes, compositionDeLArme(regles, x).valeur)?.nom;
       const choisis = [materiau, x?.amelioration_id && 'amélioration', x?.effet_en_plus && 'effet en plus'].filter(Boolean);
-      // sans composition possible (arme élémentaire, arme légendaire sans arme d'origine) : le volet ne l'annonce pas
-      const sansComposition = Boolean(element) || Boolean(legendaire && !arme.origine);
+      // sans composition possible (arme élémentaire ou légendaire) : le volet ne l'annonce pas
+      const sansComposition = Boolean(element) || Boolean(legendaire);
       const cleDuResume = JSON.stringify(choisis.length ? choisis : sansComposition ? 'amélioration, effet en plus…' : 'composition, amélioration…');
       if (resume.dataset.cle !== cleDuResume) {
         resume.dataset.cle = cleDuResume;

@@ -132,6 +132,8 @@ export const TABLES_DE_CONTENU_RETIREES = Object.freeze(['mot_cle_categorie', 'm
  * avant d'être ôtée, par le code qui lit la colonne (skill `base-sqlite-retraits`).
  */
 export const COLONNES_DE_CONTENU_RETIREES = Object.freeze({
+  // 0207 (R525) : une arme légendaire n'a plus d'arme de base
+  objet_legendaire_bloc: Object.freeze(['arme_id']),
   // 0184 (A6) : le genre, l'identifiant Google et le titre du fichier cité sont ceux de `classeur` (source.classeur_id) ; les onglets sont dans `source_onglet`
   source: Object.freeze(['genre', 'google_id', 'fichier', 'onglets']),
   // 0178 (B5, B4) : `mode_hyper_effet` ne garde que les versions que le site de dev tient (onglet_magie, onglet_race : ni portée, ni deuxième magie) et son `commentaire`

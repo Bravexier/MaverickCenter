@@ -161,7 +161,7 @@ nouvelles règles, `arme_id` NULL) n'est pas recopiée (`LIGNES_ECARTEES.personn
 (`ligneDeRetrait`), listée dans `base.retraits`. Une arme élémentaire n'est jamais une arme supprimée du catalogue (R52 : `arme_id` NULL) ; une arme élémentaire disparue des règles reste une
 clé rompue qui bloque.
 Arme légendaire (R524) : son objet supprimé (avec sa page, ou absent des nouvelles règles), la ligne part avec une note (`ELEMENTS_RETIRES`) ; son arme
-d'origine supprimée du catalogue, la ligne reste, `arme_origine_id` et `materiau_id` sont vidés et c'est noté (`RETRAITS`, `vise: 'arme_origine'`). Une
+d'origine supprimée du catalogue, la ligne reste, `arme_origine_id` (et un `materiau_id` enregistré avant R525) est vidé et c'est noté (`RETRAITS`, `vise: 'arme_origine'`). Une
 forme retirée seule de son objet est signalée (`arme_legendaire_sans_forme`), jamais refusée.
 Des règles qui ont encore la table alors que le service la sait retirée
 (service et règles qui ne vont pas ensemble), ou une table retirée sans conversion, bloquent la reconstruction avec ce message. Une table retirée de la
@@ -423,7 +423,7 @@ importée qui porte les deux (`sansPartiesRetirees`, `armureTransformee`). Une a
 catalogue, `armes[].amelioration_elementaire_id`) prend la forme d'aujourd'hui (décision R401 : l'élément part ; `armesDAvant`, la même règle que la base vivante), ce qu'elle perd
 noté, daté. Une arme est une arme du catalogue (`armes[].arme_id`), une arme élémentaire (`armes[].arme_elementaire_id`) **ou** une arme légendaire
 (`objet_legendaire_id` et `objet_legendaire_rang`, avec `arme_origine_id` et `nombre` : R524, migration 0206), l'une des trois ; un matériau sur une arme
-élémentaire, ou légendaire sans arme d'origine, est refusé, comme le reste des CHECK (`400`, message en français : `CHECKS_DE_LA_FICHE` de
+élémentaire, ou légendaire sans arme d'origine, est refusé (la fiche n'en écrit sur aucune arme légendaire, R525), comme le reste des CHECK (`400`, message en français : `CHECKS_DE_LA_FICHE` de
 `serveur/fiches.mjs`). `type_degats_choisi` a quitté la table (0206) : vide, d'une page ou d'un export d'avant, il est ignoré ; rempli, refusé
 (`DEPART_DES_COLONNES_AJOUTEES`). Rien de calculé n'y est
 stocké. Les maîtrises d'armes sont des choix : `maitrise_choix`, une ligne par point à choisir d'une source (`source` : l'id du don, ou

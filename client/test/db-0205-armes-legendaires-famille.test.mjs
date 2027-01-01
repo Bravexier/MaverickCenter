@@ -17,19 +17,28 @@ function base() {
   return db;
 }
 
-test('0205 sur une base d’avant : un bloc déjà là reçoit deux colonnes vides, même structure que data/schema.sql', () => {
-  const avant = base();
-  for (const index of ['objet_legendaire_bloc_famille', 'objet_legendaire_bloc_arme']) avant.exec(`DROP INDEX ${index}`);
-  for (const colonne of ['famille_id', 'arme_id']) avant.exec(`ALTER TABLE objet_legendaire_bloc DROP COLUMN ${colonne}`);
-  avant.exec("INSERT INTO objet_legendaire_bloc (page_id, rang) VALUES ('lore/objet-d-essai', 1)");
-  avant.exec(MIGRATION);
-  assert.deepEqual(comparerLesSchemas(avant, base()), []);
-  assert.deepEqual({ ...avant.prepare('SELECT famille_id, arme_id FROM objet_legendaire_bloc').get() }, { famille_id: null, arme_id: null });
+// arme_id est retirée par la 0207 (R525) : data/schema.sql ne la porte plus, la 0205 se juge suivie de la 0207
+const MIGRATION_0207 = lire('migrations', '0207-armes-legendaires-sans-arme-de-base.sql');
+
+function baseDAvant() {
+  const db = base();
+  db.exec('DROP INDEX objet_legendaire_bloc_famille');
+  db.exec('ALTER TABLE objet_legendaire_bloc DROP COLUMN famille_id');
+  db.exec("INSERT INTO objet_legendaire_bloc (page_id, rang) VALUES ('lore/objet-d-essai', 1)");
+  return db;
+}
+
+test('0205 sur une base d’avant : un bloc déjà là reçoit deux colonnes vides ; avec la 0207, la structure de data/schema.sql', () => {
+  const db = baseDAvant();
+  db.exec(MIGRATION);
+  assert.deepEqual({ ...db.prepare('SELECT famille_id, arme_id FROM objet_legendaire_bloc').get() }, { famille_id: null, arme_id: null });
+  db.exec(MIGRATION_0207);
+  assert.deepEqual(comparerLesSchemas(db, base()), []);
 });
 
 test('famille_id et arme_id : facultatives, sinon une famille et une arme de la base', () => {
-  const db = base();
-  db.exec("INSERT INTO objet_legendaire_bloc (page_id, rang) VALUES ('lore/objet-d-essai', 1)");
+  const db = baseDAvant();
+  db.exec(MIGRATION);
   db.exec('PRAGMA foreign_keys = ON');
   for (const colonne of ['famille_id', 'arme_id']) assert.throws(() => db.exec(`UPDATE objet_legendaire_bloc SET ${colonne} = 'inconnu'`), /FOREIGN KEY|constraint/i, colonne);
 });
