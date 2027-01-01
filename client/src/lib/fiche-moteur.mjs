@@ -3326,11 +3326,23 @@ export function durabiliteMaxDArme(regles, ligne) {
 }
 
 /**
+ * Vrai pour une arme légendaire dont la solidité ne se calcule pas pour l'instant (décision R524) : les règles ne la proposent plus (forme retirée, tag de
+ * famille ou « Dégâts » vidés sur la page de l'objet), ou son arme d'origine, dont la solidité viendrait, ne se résout pas.
+ */
+function armeLegendaireIrresolue(regles, ligne) {
+  if (!ligne?.objet_legendaire_id) return false;
+  const arme = armeDeLaLigne(regles, ligne);
+  return !arme || (arme.solidite === null && Boolean(arme.legendaire.origine) && !arme.origine);
+}
+
+/**
  * Ce qui s'enregistre comme solidité du moment d'une arme (personnage_arme.durabilite, décision R74) : null quand elle est à son maximum (ou au-delà),
  * sans valeur, illisible, ou pour une arme sans solidité ; sinon le nombre de crans, arrondi, au moins 0 (0 : l'arme est cassée). Une arme à son
- * maximum suit ainsi sa composition, son amélioration et les règles.
+ * maximum suit ainsi sa composition, son amélioration et les règles. Une arme légendaire qui ne se résout pas (armeLegendaireIrresolue) : la valeur
+ * enregistrée, telle quelle, pour qu'une arme abîmée ou cassée ne redevienne pas neuve.
  */
 export function durabiliteAEcrire(regles, ligne, valeur) {
+  if (armeLegendaireIrresolue(regles, ligne)) return valeur ?? null;
   const max = durabiliteMaxDArme(regles, ligne);
   if (max === null || valeur === null || valeur === undefined || String(valeur).trim() === '') return null;
   const n = Number(valeur);

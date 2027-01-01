@@ -97,6 +97,38 @@ test('les dés en plus sont nommés dans l’infobulle, la maîtrise à part ; u
   assert.equal(choisir(A.libre, avant).armes[0].arme_origine_id, null);
 });
 
+test('R524 : une arme que les règles ne proposent plus garde sa solidité du moment et tout ce que le joueur a saisi, et la phrase le dit sans la dire disparue', () => {
+  // tag de famille ou « Dégâts » vidés : le bloc existe toujours, mais ne donne plus d'entrée
+  assert.equal(arme('Fixe', { famille_id: null }, {}, EPEE), null);
+  assert.equal(arme('Fixe', { degats: null }, {}, EPEE), null);
+  for (const [entree, champs] of [[A.fixe, {}], [A.forme, {}], [A.origine, { arme_origine_id: EPEE.id, materiau_id: ARGENT.id }], [A.gemmes, { nombre: 2 }]]) {
+    const sans = { ...regles, armes_legendaires: regles.armes_legendaires.filter((l) => l !== entree) };
+    for (const durabilite of [0, 1]) {
+      const ligne = ligneDe(entree, { ...champs, effet_en_plus: 'gravée', amelioration_id: socle.ameliorations[0].id, durabilite });
+      const fiche = { ...ficheVide('x'), armes: [ligne] };
+      assert.deepEqual(M.armesValables(sans, fiche), [ligne], entree.nom);
+      assert.deepEqual(M.armesApresReglage(sans, fiche, 1, 'effet_en_plus', 'polie'), [{ ...ligne, effet_en_plus: 'polie' }], entree.nom);
+    }
+    const dite = P.armeLegendaireDisparue(sans, ligneDe(entree, champs));
+    assert.match(dite.phrase, /n’est plus proposée comme arme/);
+    assert.doesNotMatch(`${dite.libelle} ${dite.phrase}`, /n’existe plus|disparue/);
+  }
+  // nommée seulement quand les règles connaissent l'objet par une autre forme
+  assert.match(P.armeLegendaireDisparue({ ...regles, armes_legendaires: [A.super] }, ligneDe({ ...A.forme, objet_id: A.super.objet_id })).phrase, /Super/);
+  // l'arme d'origine, dont viendrait la solidité, ne se résout pas : gardée aussi
+  const orpheline = { ...ficheVide('x'), armes: [ligneDe(A.libre, { arme_origine_id: 'essai/arme-retiree', durabilite: 1 })] };
+  assert.equal(M.armesValables(regles, orpheline)[0].durabilite, 1);
+});
+
+test('R524 : la pastille de l’arme choisie dit « Arme légendaire » et mène à la page de son objet', () => {
+  const source = script.match(/\nfunction pastilleLegendaire\([^)]*\) \{\n[\s\S]*?\n\}\n/)?.[0];
+  assert.ok(source, 'pastilleLegendaire introuvable dans src/scripts/fiche.mjs');
+  const contexte = { el: (balise, attributs, ...enfants) => ({ balise, attributs, enfants }), racine: { dataset: {} } };
+  vm.runInNewContext(`${source}\nglobalThis.f = pastilleLegendaire;`, contexte);
+  const [lien] = contexte.f({ legendaire: { ...A.fixe, adresse: '/lore/essai/' } }).enfants;
+  assert.deepEqual([lien.balise, lien.attributs.href, lien.enfants.join('')], ['a', '/lore/essai/', 'Arme légendaire']);
+});
+
 /** Les champs d'une arme tels que le script de la page les dessine (champsDeLArmeDeLaFiche), avec ses propres outils sur un faux document. */
 function dessiner(ligne) {
   const fonction = (nom) => script.match(new RegExp(`\\nfunction ${nom}\\([^)]*\\) \\{\\n[\\s\\S]*?\\n\\}\\n`))?.[0];
@@ -133,7 +165,7 @@ test('la page dessine les champs : un nom pour chacun, la clé de son choix, « 
   maj(ligneDe(A.fixe));
   assert.equal(element.hidden, true);
   maj(ligneDe(A.forme, { objet_legendaire_rang: 9 }));
-  assert.match(element.textContent, /n’existe plus/);
+  assert.match(element.textContent, /n’est plus proposée/);
 });
 
 const MODELE = await modeleXlsx();
@@ -168,8 +200,8 @@ test('classeur : sans arme d’origine, l’arme est posée et l’import le dit
   assert.ok(r.remarques.some((x) => x.includes('arme d’origine')), r.remarques.join('\n'));
   const perdue = { ...ficheVide('x'), armes: [ligneDe(A.forme, { objet_legendaire_rang: 9, effet_en_plus: 'gravée' })] };
   const e = await allerRetour(perdue);
-  assert.ok(e.avertissements.some((x) => x.includes('n’existe plus')));
-  assert.ok(e.nonRepris.some((x) => x.includes('Objet (arme légendaire disparue)')), e.nonRepris.join('\n'));
+  assert.ok(e.avertissements.some((x) => x.includes('n’est plus proposée')));
+  assert.ok(e.nonRepris.some((x) => x.includes('Objet (arme légendaire non proposée)')), e.nonRepris.join('\n'));
 });
 
 test('classeur : « Nombre : », « Prise : » et « Arme d’origine : » écrits à la main sur une autre arme restent son effet en plus ; un nombre hors de propos est dit', async () => {

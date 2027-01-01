@@ -2605,7 +2605,9 @@ function suivreLeChoixAuClavier(choix, champ, avant, apres) {
   if (!tuile) return;
   tuile.closest('[id]')?.dispatchEvent(new CustomEvent('onglets:ouvrir', { bubbles: true }));
   const champs = [...tuile.querySelectorAll(CHAMPS_DE_TUILE)];
-  (champs[champ] ?? champs[0])?.focus();
+  const cible = champs[champ] ?? champs[0];
+  // une liste dessinée par le site cache son `select` : le focus va au bouton qui le montre
+  (cible?.closest('.liste-choix')?.querySelector('.liste-choix__bouton') ?? cible)?.focus();
 }
 
 /**
@@ -3323,12 +3325,12 @@ function pastilleLegendaire(arme) {
   const href = l.adresse ? `${(racine.dataset.fiche ?? '/fiche/').replace(/fiche\/$/, '')}${l.adresse.replace(/^\//, '')}` : null;
   const classe = 'choix__pastille choix__pastille--contour';
   return el('li', {}, href
-    ? el('a', { class: classe, href, target: '_blank', rel: 'noopener', title: `Arme légendaire : voir ${l.forme_de ?? l.nom} (nouvel onglet)` }, 'Légendaire')
-    : el('span', { class: classe }, 'Légendaire'));
+    ? el('a', { class: classe, href, target: '_blank', rel: 'noopener', title: `Arme légendaire : voir ${l.forme_de ?? l.nom} (nouvel onglet)` }, 'Arme légendaire')
+    : el('span', { class: classe }, 'Arme légendaire'));
 }
 
 /**
- * Les champs d'une arme légendaire sous la liste de l'arme `rang` (champsDeLArmeLegendaire), ou la phrase d'une arme qui n'existe plus : chacun porte la clé de
+ * Les champs d'une arme légendaire sous la liste de l'arme `rang` (champsDeLArmeLegendaire), ou la phrase d'une arme qui n'est plus proposée : chacun porte la clé de
  * son choix à faire (`data-choix-cle`) et, tant qu'il manque, la phrase qui dit quoi choisir. Refaits seulement quand la liste des champs change.
  */
 function champsDeLArmeDeLaFiche(rang) {
@@ -3393,7 +3395,7 @@ function construireEquipement() {
     const id = ligneDe('armes', (x) => x.rang === rang)?.arme_elementaire_id;
     return id && !armesProposees.some((a) => a.id === id) ? trouver(regles.armes_elementaires, id) : null;
   };
-  // une forme d'arme légendaire qui n'existe plus : nommée dans la liste, gardée tant qu'une autre arme n'est pas choisie
+  // une arme légendaire qui n'est plus proposée : nommée dans la liste, gardée tant qu'une autre arme n'est pas choisie
   const disparueDeRang = (rang) => armeLegendaireDisparue(regles, ligneDe('armes', (x) => x.rang === rang));
   reconstruire($('armes'), JSON.stringify([armesProposees.map((a) => a.id), [1, 2].map((r) => horsDeRang(r)?.id ?? null), [1, 2].map((r) => disparueDeRang(r)?.valeur ?? null)]), () => [1, 2].map((rang) => {
     const l = () => ligneDe('armes', (x) => x.rang === rang);
@@ -3430,7 +3432,7 @@ function construireEquipement() {
     const hors = horsDeRang(rang);
     const horsGroupe = hors ? el('optgroup', { label: 'Hors des magies du personnage' }, optionDElement(hors)) : null;
     const disparue = disparueDeRang(rang);
-    const disparueGroupe = disparue ? el('optgroup', { label: 'N’existe plus' }, el('option', { value: disparue.valeur }, disparue.libelle)) : null;
+    const disparueGroupe = disparue ? el('optgroup', { label: 'Plus proposée' }, el('option', { value: disparue.valeur }, disparue.libelle)) : null;
     const groupesDeFin = [horsGroupe, disparueGroupe, selonLOrigine];
     const ordreDesGroupes = () => {
       const base = groupesDuCatalogue();

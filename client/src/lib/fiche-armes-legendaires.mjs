@@ -1,5 +1,5 @@
 // Ce que la page de la fiche dit d'une arme légendaire (décision R524) : son libellé et son infobulle dans la liste des armes, les champs qu'elle demande
-// (arme d'origine, prise, nombre), la forme qui n'existe plus, sa composition et le détail de ses dés. Pur, sans DOM (src/scripts/fiche.mjs les dessine) ; les
+// (arme d'origine, prise, nombre), l'arme qui n'est plus proposée, sa composition et le détail de ses dés. Pur, sans DOM (src/scripts/fiche.mjs les dessine) ; les
 // règles et les dégâts sont ceux de lib/fiche-moteur.mjs.
 import { armeDeLaLigne, cleDeChoix, idDArmeDeLaLigne, materiauDeLaLigne } from './fiche-moteur.mjs';
 
@@ -46,16 +46,18 @@ export function nomDeLObjetLegendaire(regles, objetId) {
 }
 
 /**
- * Une ligne dont la forme choisie n'existe plus (arme_legendaire_sans_forme) : { valeur (celle de la liste), libelle, phrase }, sinon null. L'emplacement la
- * garde telle quelle tant qu'aucune autre arme n'est choisie.
+ * Une ligne dont l'arme légendaire n'est plus proposée : { valeur (celle de la liste), libelle, phrase }, sinon null. Sa forme a été retirée
+ * (arme_legendaire_sans_forme), ou son objet existe toujours sans être proposé comme arme (tag de famille ou « Dégâts » vidés : la base ne le signale pas) :
+ * la phrase vaut pour les deux. L'objet n'est nommé que si les règles le connaissent par une autre forme. L'emplacement la garde telle quelle tant qu'aucune
+ * autre arme n'est choisie.
  */
 export function armeLegendaireDisparue(regles, ligne) {
   if (!ligne?.objet_legendaire_id || armeDeLaLigne(regles, ligne)) return null;
   const nom = nomDeLObjetLegendaire(regles, ligne.objet_legendaire_id);
   return {
     valeur: idDArmeDeLaLigne(ligne),
-    libelle: `${nom ?? 'Arme'} (arme légendaire disparue)`,
-    phrase: `${nom ? `La forme choisie de ${nom}` : 'L’arme légendaire choisie'} n’existe plus. Choisissez une autre arme.`,
+    libelle: `${nom ?? 'Arme'} (arme légendaire non proposée)`,
+    phrase: `${nom ? `La forme choisie de ${nom}` : 'L’arme légendaire choisie'} n’est plus proposée comme arme. Choisissez une autre arme.`,
   };
 }
 

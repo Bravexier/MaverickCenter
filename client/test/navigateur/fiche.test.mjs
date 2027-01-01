@@ -1073,6 +1073,22 @@ test('R524 : une arme légendaire à arme d’origine se choisit dans la liste, 
   await page.reload();
   await page.waitForFunction((champ) => document.querySelector(champ).value !== '', NOM);
   assert.deepEqual(await vu(), compose);
+  // au clavier : l'arme d'origine, dernier choix à faire, prise dans la bulle, laisse le focus sur un élément visible de la tuile de l'arme
+  await page.locator('a[href="#zone-jeu"]').click();
+  await page.locator('a[href="#etape-armes"]').click();
+  await porter('');
+  await porter(id);
+  await page.locator('a[href="#zone-progression"]').click();
+  const aFaire = page.locator('#choix-attente > li');
+  assert.deepEqual(await aFaire.evaluateAll((l) => l.map((x) => x.dataset.nature)), ['arme_origine'], 'le dernier choix à faire');
+  await aFaire.locator('button').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.matches('#bulle-choix select'));
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await aFaire.waitFor({ state: 'detached' });
+  assert.equal(await carte.evaluate((c) => c.contains(document.activeElement) && document.activeElement.getClientRects().length > 0), true,
+    await page.evaluate(() => `focus sur ${document.activeElement?.tagName}`));
   // le volet des effets reste ouvert quand la fiche recalcule ; une autre arme retire les champs et le volet
   await page.locator('a[href="#zone-jeu"]').click();
   await page.locator('a[href="#etape-armes"]').click();

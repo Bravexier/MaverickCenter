@@ -209,11 +209,12 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   (Champicer, Foudre étincelante) dans un dernier groupe « Selon l'arme d'origine » ; en infobulle, type, magie requise, alignement, effets et Mode Super. Sous
   la liste, ce qu'elles demandent, rien n'étant choisi d'office (`lib/fiche-armes-legendaires.mjs`, choix à faire) : « Arme d'origine » (catalogue sans
   armes de monstre), « Prise » (« À une main (+10) »), ou le nombre sous le texte écrit (liste jusqu'au maximum, sinon champ). Puis la pastille
-  « Légendaire » (lien vers la page de l'objet, nouvel onglet) et le volet replié « Effets » (« Effets et Mode Super »). Dégâts : les dés de la maîtrise de la
+  « Arme légendaire » (lien vers la page de l'objet, nouvel onglet) et le volet replié « Effets » (« Effets et Mode Super »). Dégâts : les dés de la maîtrise de la
   famille, au moins le minimum écrit, plus les dés de l'arme (nommés en infobulle) et le bonus écrit ; avec une arme d'origine, le sien s'ajoute sur une ligne
   à part ; sans elle, pas de pastille. Un bonus écrit qui ne se lit pas est cité parmi les non comptés. Solidité : la valeur écrite et les crans de
   l'amélioration, sinon celle de l'arme d'origine ; sans l'une ni l'autre, pas de curseur. Composition : grisée sans arme d'origine, ou sur un matériau
-  imposé. Une forme qui n'existe plus reste dans l'emplacement, nommée, jusqu'à un autre choix.
+  imposé. Une arme que les règles ne proposent plus (forme retirée, tag de famille ou « Dégâts » vidés) reste dans l’emplacement,
+  solidité du moment comprise, jusqu’à un autre choix ; son objet n’est nommé que si une autre de ses formes est encore proposée.
 - **Mise à jour de Décembre, suites** (décisions R253, R255, R257, R259, R260, R267, R269, R270 ; tests `fiche-maj-decembre-suites`, `boxeur-bouclier`, `fiche-acquis`, `fiche-listes-infobulles`).
   **Gemmoïde** (Gémidien) : « +3 dégâts (+2/5 niveau global) » se lit comme R110, 3 + 2 × ⌊niveau global ÷ 5⌋ (+3 au niveau 4, +5 au 5, +11 au 20), sur les dégâts des
   sorts de la magie innée seulement (`lib/sort-bonus-texte.mjs`, `vises: { innee }`), jamais sur une arme. **Chef résiliant, agile, fort et malin** (Porte-étendard,
@@ -1349,7 +1350,7 @@ le service est juge, la page ne fait que le dire (le niveau lu dans `window.mave
   deux ; maximum de solidité d'une arme élémentaire (Q12) : [`sql/a-valider.md`](sql/a-valider.md). Les bonus d'acquis des dons que la fiche ne comptait
   pas (Q22 à Q31) sont tranchés par les décisions R119 à R128 (« l'arme choisie », le Drakos orange, le plafond du Mort-vivant, rien à compter à la main).
 
-**Arme légendaire** (R524) : son nom dans la case de l'arme ; dans celle de l'effet, « Arme d'origine : … », « Prise : … » ou « Nombre : … » (relues), puis ses effets. L'import la retrouve à son nom ; sans arme d'origine lisible, il la pose et le dit. Une forme qui n'existe plus est écrite « (arme légendaire disparue) » et signalée à l'export.
+**Arme légendaire** (R524) : son nom dans la case de l'arme ; dans celle de l'effet, « Arme d'origine : … », « Prise : … » ou « Nombre : … » (relues), puis ses effets. L'import la retrouve à son nom ; sans arme d'origine lisible, il la pose et le dit. Une arme que les règles ne proposent plus est écrite « (arme légendaire non proposée) » et signalée à l'export.
 
 ## La page `/personnages/`
 

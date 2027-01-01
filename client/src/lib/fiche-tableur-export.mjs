@@ -1175,7 +1175,7 @@ export function cellulesDeLaFiche(regles, fiche, { date = 'JJ/MM/AAAA', zones = 
     // une arme du catalogue ou une arme élémentaire (décision R401 : son nom dans la case de l'arme ; sa portée, celle du tableau si elle y est écrite, sinon celle de son arme de base)
     const arme = armeDeLaLigne(regles, ligne);
     if (!ligne || (vide(ligne.arme_id) && !arme && !ligne.objet_legendaire_id)) return;
-    // une forme d'arme légendaire qui n'existe plus : dite, jamais sautée
+    // une arme légendaire qui n'est plus proposée : dite, jamais sautée
     const disparue = armeLegendaireDisparue(regles, ligne);
     if (disparue) legendairesDisparues.push(`Arme ${rang} : ${disparue.libelle}`);
     ecrire(cases.nom, arme?.nom ?? disparue?.libelle ?? ligne.arme_id, RELUE);
@@ -1438,7 +1438,7 @@ export function cellulesDeLaFiche(regles, fiche, { date = 'JJ/MM/AAAA', zones = 
   // une note trop longue pour sa case : alignée en haut, ses premières lignes (celles du joueur, puis ce que le modèle n'a pas de case pour écrire) restent à l'écran
   if (zones?.get(O.note) && !tientDans(cellules[O.note], zones.get(O.note))) alignements[O.note] = { vertical: 'top' };
   avertissements.push(...horsDeLaGrille);
-  avertissements.push(...legendairesDisparues.map((x) => `${x} : elle n’existe plus sur le site, le classeur n’en garde que le nom.`));
+  avertissements.push(...legendairesDisparues.map((x) => `${x} : elle n’est plus proposée comme arme sur le site, le classeur n’en garde que le nom.`));
   // une autre case plus longue que ce qu'une case de tableur garde (sans `zones`, rien n'est coupé ici) : lib/tableur-ecriture.mjs en coupera la fin
   for (const [adresse, valeur] of Object.entries(cellules)) {
     if (adresse !== O.note && typeof valeur === 'string' && valeur.length > LONGUEUR_MAX_D_UNE_CASE) {
