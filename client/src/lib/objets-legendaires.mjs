@@ -28,7 +28,7 @@ export const pasDeLore = (corps) => ['', LORE_A_ECRIRE].includes(String(corps ??
 const enMots = (t) => String(t ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /** Un texte sans ses marques : un mot-clé donne son texte écrit (sinon sa clé), le gras et l'italique disparaissent. */
-const nu = (texte) => String(texte ?? '').replace(/\{\{[^{}|]*\|([^{}]*)\}\}/g, '$1').replace(/\{\{([^{}]*)\}\}/g, '$1').replace(/\*/g, '');
+export const nu = (texte) => String(texte ?? '').replace(/\{\{[^{}|]*\|([^{}]*)\}\}/g, '$1').replace(/\{\{([^{}]*)\}\}/g, '$1').replace(/\*/g, '');
 
 /** La valeur avec sa première lettre affichée en capitale (le texte enregistré ne change pas) ; la clé d'un mot-clé n'est jamais touchée. */
 export const avecCapitale = (texte) =>
