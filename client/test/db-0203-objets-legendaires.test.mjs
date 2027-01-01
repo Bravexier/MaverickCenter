@@ -38,6 +38,7 @@ test('0203 sur une base d’avant : les trois tables naissent vides, même struc
   avant.exec(MIGRATION);
   avant.exec(lire('migrations', '0204-illustration-des-objets-legendaires.sql')); // les colonnes ajoutées ensuite
   avant.exec(lire('migrations', '0205-armes-legendaires-famille.sql'));
+  avant.exec(lire('migrations', '0207-armes-legendaires-sans-arme-de-base.sql')); // la colonne arme_id, retirée depuis (R525)
   assert.deepEqual(comparerLesSchemas(avant, base()), []);
   for (const table of TABLES) assert.equal(avant.prepare(`SELECT count(*) AS n FROM ${table}`).get().n, 0, table);
 });
