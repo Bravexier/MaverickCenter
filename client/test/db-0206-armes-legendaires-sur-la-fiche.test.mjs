@@ -157,3 +157,18 @@ test('reconstruction : arme d’origine absente des nouvelles règles, puis obje
   assert.match(notes(db).split('\n').at(-1), /l’arme « Lame d’essai » \(arme 1\) n’existe plus/);
   db.close();
 });
+
+test('reconstruction d’une base vivante d’avant les objets légendaires (sans leurs tables) : elle passe, sans rien noter', () => {
+  const ou = join(dossier, 'avant-0203');
+  const regles1 = reglesAvecUnObjet('avant-0203.db');
+  const { chemin } = preparerBaseVivante({ regles: regles1, dossier: ou });
+  const ancienne = new DatabaseSync(chemin, { enableForeignKeyConstraints: false });
+  ancienne.exec('DROP VIEW v_personnage_controle; DROP TABLE objet_legendaire_bloc;');
+  ancienne.close();
+  const nouvelles = fichierTemporaire('apres-0203.db', 'fiches-legendaires');
+  copyFileSync(regles1, nouvelles);
+  const regle = new DatabaseSync(nouvelles, { enableForeignKeyConstraints: false });
+  regle.prepare("UPDATE race SET nom = nom || ' (essai)' WHERE id = 'races/humain'").run();
+  regle.close();
+  assert.equal(preparerBaseVivante({ regles: nouvelles, dossier: ou }).refaite, true);
+});

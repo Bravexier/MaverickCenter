@@ -472,7 +472,10 @@ export function retirerLesManquants(db, acc = nouveauxRetraitsDeFiches()) {
     aRetirer.push({ ...a, vise: 'arme', cle: [a.personnage, a.rang], descripteur: { nature: 'arme', id: a.id, nom: a.nom ?? null, famille: a.famille ?? null, rang: a.rang } });
   }
   // une arme d'origine absente des nouvelles règles (décision R524) : l'arme légendaire reste ; son arme d'origine et sa composition sont vidées
-  for (const a of db.prepare(`SELECT ${champsDeFiche}, pa.rang, pa.arme_origine_id AS id, x.nom AS nom, coalesce(${nomDeLArmeLegendaire('main')}, ${nomDeLArmeLegendaire('ancienne')}) AS legendaire
+  // une base vivante d'avant les objets légendaires (migration 0203) n'en a pas les tables : le nom ne se lit alors que dans les nouvelles règles
+  const avecBlocs = db.prepare("SELECT 1 FROM ancienne.sqlite_master WHERE type = 'table' AND name = 'objet_legendaire_bloc'").get();
+  const legendaire = avecBlocs ? `coalesce(${nomDeLArmeLegendaire('main')}, ${nomDeLArmeLegendaire('ancienne')})` : nomDeLArmeLegendaire('main');
+  for (const a of db.prepare(`SELECT ${champsDeFiche}, pa.rang, pa.arme_origine_id AS id, x.nom AS nom, ${legendaire} AS legendaire
     FROM main.personnage_arme pa JOIN main.personnage p ON p.id = pa.personnage_id
     LEFT JOIN ancienne.arme x ON x.id = pa.arme_origine_id
     WHERE pa.arme_origine_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM main.arme y WHERE y.id = pa.arme_origine_id)
