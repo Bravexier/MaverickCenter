@@ -142,7 +142,7 @@ function dessiner(ligne) {
   const fiche = { ...ficheVide('x'), armes: [ligne] };
   const contexte = {
     document: fauxDocument(), Node: Element, regles, fiche, calcul: { maitrises: { familles: [] } }, changer: () => {},
-    listeDeChoix: (s) => s, infobulleDArme: () => null, groupesDArmesParMaitrise: M.groupesDArmesParMaitrise, armesApresReglage: M.armesApresReglage,
+    listeDeChoix: (s) => s, groupesDArmesParMaitrise: M.groupesDArmesParMaitrise, armesApresReglage: M.armesApresReglage,
     armeLegendaireDisparue: P.armeLegendaireDisparue, champsDeLArmeLegendaire: P.champsDeLArmeLegendaire, groupesDArmesDOrigine: P.groupesDArmesDOrigine,
   };
   vm.runInNewContext(`${sources.join('\n')}\nglobalThis.bloc = champsDeLArmeDeLaFiche(1);`, contexte);
@@ -168,6 +168,12 @@ test('la page dessine les champs : un nom pour chacun, la clé de son choix, « 
   assert.equal(element.hidden, true);
   maj(ligneDe(A.forme, { objet_legendaire_rang: 9 }));
   assert.match(element.textContent, /n’est plus proposée/);
+});
+
+test('R525 : la liste des armes d’origine n’annonce aucun effet : l’arme légendaire ne les garde pas', () => {
+  const options = [...dessiner(ligneDe(A.origine)).element.querySelectorAll('option')];
+  assert.ok(options.length > 1, 'la liste propose des armes');
+  assert.ok(options.every((o) => !o.hasAttribute('title')));
 });
 
 const MODELE = await modeleXlsx();

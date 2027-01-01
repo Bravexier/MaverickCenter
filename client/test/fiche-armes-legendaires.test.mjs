@@ -184,6 +184,18 @@ test('R525 : une arme ordinaire avec matériau et amélioration, remplacée par 
   assert.equal(choisir(ESSAIS.fixe, choisir(HACHE, ficheVide('Essai'))).armes[0].amelioration_id, null);
 });
 
+test('R525 : l’effet et les AP ignorés de l’arme d’origine ne sont pas gardés, la liste des effets de l’équipement comprise', () => {
+  const EFFET = 'Effet d’essai de l’épée.';
+  const r = { ...regles, armes: regles.armes.map((a) => (a.id === EPEE.id ? { ...a, effet: EFFET, ignore_ap: 5 } : a)) };
+  const textes = (armes) => M.passifsDeLaFiche(r, { ...ficheVide('Essai'), armes }).equipement.map((p) => p.texte);
+  const ordinaire = M.armesApresChoix(r, ficheVide('Essai'), 1, EPEE.id);
+  assert.ok(textes(ordinaire).includes(EFFET), 'portée seule, l’arme ordinaire montre son effet');
+  const legendaire = M.armesApresChoix(r, { ...ficheVide('Essai'), armes: ordinaire }, 1, ESSAIS.origine.id);
+  assert.equal(legendaire[0].arme_origine_id, EPEE.id);
+  assert.equal(M.armeDeLaLigne(r, legendaire[0]).ignore_ap, null);
+  assert.ok(!textes(legendaire).includes(EFFET), 'sous l’arme légendaire, il n’est plus là');
+});
+
 test('sans solidité écrite ni arme d’origine : pas de curseur, l’amélioration n’en crée pas', () => {
   const f = regler(choisir(ESSAIS.seuil), 'amelioration_id', AMELIORATION.id);
   assert.equal(solidite(f), null);

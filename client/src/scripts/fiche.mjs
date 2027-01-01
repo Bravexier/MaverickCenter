@@ -3341,7 +3341,8 @@ function champsDeLArmeDeLaFiche(rang) {
     changer();
   };
   const groupes = () => groupesDArmesDOrigine(regles, groupesDArmesParMaitrise(regles, fiche, calcul.maitrises.familles));
-  const optionsDOrigine = () => groupes().map((g) => el('optgroup', { label: g.nom }, g.armes.map((a) => el('option', { value: a.id, title: infobulleDArme(a) }, a.nom))));
+  // sans infobulle : elle dirait l'effet de l'arme d'origine, que l'arme légendaire ne garde pas (R525)
+  const optionsDOrigine = () => groupes().map((g) => el('optgroup', { label: g.nom }, g.armes.map((a) => option(a.id, a.nom))));
   const construire = (c) => {
     const id = `arme-${rang}-${c.nature}-aide`;
     const attributs = { 'aria-label': c.nom, 'aria-describedby': id, onchange: (ev) => regler(c.champ, ev.target.value) };

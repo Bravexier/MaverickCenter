@@ -6354,17 +6354,12 @@ export function passifsDeLaFiche(regles, fiche) {
       amelioration(ligne.amelioration_id, 'arme', `Arme ${rang} : ${arme.nom}`);
       continue;
     }
-    // une arme légendaire (R524) : ses effets, son Mode Super à part, l'effet de son arme d'origine et du matériau de celle-ci, l'amélioration
+    // une arme légendaire (R524) : ses effets, son Mode Super à part, l'amélioration ; jamais l'effet ni le matériau de son arme d'origine (R525)
     const legendaire = armeDeLaLigne(regles, ligne)?.legendaire;
     if (legendaire) {
-      const { origine } = armeDeLaLigne(regles, ligne);
-      const source = `Arme ${rang} : ${legendaire.nom}`;
       if (legendaire.effets.length) equipement.push(passif({ origine: 'arme', nom: legendaire.nom, source: `Arme ${rang}`, texte: legendaire.effets.join('\n') }));
       if (legendaire.mode_super_effet.length) equipement.push(passif({ origine: 'arme', nom: `${legendaire.nom} (Mode Super)`, source: `Arme ${rang}`, texte: legendaire.mode_super_effet.join('\n') }));
-      if (origine?.effet) equipement.push(passif({ origine: 'arme', nom: origine.nom, source, texte: origine.effet }));
-      const materiau = materiauDeLaLigne(regles, ligne);
-      if (materiau?.effet_secondaire) equipement.push(passif({ origine: 'materiau', nom: materiau.nom, source, texte: materiau.effet_secondaire }));
-      amelioration(ligne.amelioration_id, 'arme', source);
+      amelioration(ligne.amelioration_id, 'arme', `Arme ${rang} : ${legendaire.nom}`);
       continue;
     }
     const element = trouver(regles.armes_elementaires ?? [], ligne?.arme_elementaire_id);
