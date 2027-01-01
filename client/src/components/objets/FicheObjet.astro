@@ -87,7 +87,7 @@ const champsDuLore = [['lore_origine', 'Origine'], ['lore_rarete', 'Rareté'], [
         {armes.map((famille) => (
           <optgroup label={famille.libelle}>
             {famille.armes.map((a) => (
-              <option value={a.id} data-famille={famille.id} data-de={a.degats ?? ''} data-types={a.types.map((t: { libelle: string }) => t.libelle).join(', ')} data-portee={a.portee ?? ''}>{a.nom}</option>
+              <option value={a.id} data-famille={famille.id} data-de={a.de ?? ''} data-types={a.types.map((t: { libelle: string }) => t.libelle).join(', ')} data-portee={a.portee ?? ''}>{a.nom}</option>
             ))}
           </optgroup>
         ))}
@@ -95,7 +95,7 @@ const champsDuLore = [['lore_origine', 'Origine'], ['lore_rarete', 'Rareté'], [
     </div>
     <dl class="obj-faits">
       <div><dt>Famille</dt><dd data-obj-famille>{armes.map((f, i) => <span data-famille={f.id} hidden={i > 0} set:html={htmlDuTagDeFamille(f, url())} />)}</dd></div>
-      <div><dt>Dé</dt><dd data-obj-de>{premiere?.degats ?? '—'}</dd></div>
+      <div><dt>Dé</dt><dd data-obj-de>{premiere?.de ?? '—'}</dd></div>
       <div><dt>Type de dégâts</dt><dd data-obj-types>{premiere?.types.map((t: { libelle: string }) => t.libelle).join(', ') || '—'}</dd></div>
       <div><dt>Portée</dt><dd data-obj-portee>{premiere?.portee ?? '—'}</dd></div>
     </dl>

@@ -997,7 +997,7 @@ export const ligneDeRetrait = (d, instant) => (d.nature === 'maitrises_armes'
     // qu'il n'existe plus et invite à s'adapter
     ? 'n’existe plus dans les règles. Choisissez autre chose ou adaptez la fiche à la nouvelle règle.'
     : d.nature === 'arme_origine'
-    // décision R524 : l'arme légendaire reste sur la fiche, son arme d'origine et la composition de celle-ci sont vidées
+    // décision R524 : l'arme légendaire reste sur la fiche, son arme d'origine est vidée
     ? 'n’existe plus dans les règles ; l’arme légendaire reste sur la fiche : choisissez une autre arme d’origine.'
     : d.nature === 'objet'
     // décision R60 : l'objet reste dans la fiche sous son nom (« objet supprimé de la base, veuillez la mettre à jour »)

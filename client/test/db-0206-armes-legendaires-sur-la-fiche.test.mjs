@@ -95,8 +95,7 @@ function reglesAvecUnObjet(nom) {
 const ARME = (() => {
   const db = new DatabaseSync(cheminDImport(), { readOnly: true });
   try {
-    return db.prepare(`SELECT a.id, a.nom FROM arme a WHERE NOT EXISTS (SELECT 1 FROM arme_elementaire e WHERE e.arme_id = a.id)
-      AND NOT EXISTS (SELECT 1 FROM objet_legendaire_bloc b WHERE b.arme_id = a.id) ORDER BY a.id LIMIT 1`).get();
+    return db.prepare(`SELECT a.id, a.nom FROM arme a WHERE NOT EXISTS (SELECT 1 FROM arme_elementaire e WHERE e.arme_id = a.id) ORDER BY a.id LIMIT 1`).get();
   } finally {
     db.close();
   }

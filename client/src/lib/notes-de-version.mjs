@@ -307,11 +307,10 @@ const DEFINITIONS = [
   },
   {
     table: 'objet_legendaire_bloc', domaine: 'codex', cle: ['page_id', 'rang'], genre: 'Bloc d’objet légendaire',
-    colonnes: [...colonnesDe('objet_legendaire_bloc'), { colonne: 'mode_super', libelle: 'Forme du Mode Super' }, { colonne: 'arme_id', libelle: 'Arme de base' }],
+    colonnes: [...colonnesDe('objet_legendaire_bloc'), { colonne: 'mode_super', libelle: 'Forme du Mode Super' }],
     groupe: (r, x) => titreDeLObjet(r, x), entite: (r) => r.titre ?? 'Effets', ordre: (r, x) => [titreDeLObjet(r, x), 2, r.rang],
     valeur: (colonne, v, x) => {
       if (colonne === 'famille_id') return x.nom('arme_famille', v);
-      if (colonne === 'arme_id') return x.nom('arme', v);
       return colonne === 'competence' && v ? libelleDeChoix(COMPETENCES_D_OBJET_LEGENDAIRE, v) : colonne === 'mode_super' ? libelleDeChoix(OUI_NON, v) : v;
     },
   },

@@ -132,7 +132,7 @@ test('le titre d’un bloc : requis au-delà du rang 1, refusé au rang 1', () =
   assert.equal(ligneBloc(2).titre, 'Autre titre');
 });
 
-test('la famille d’arme d’un bloc (migration 0205) : posée et vidée sur le site, lue avec son dé ; l’arme de base ne se modifie pas sur le site et ne se supprime pas', async () => {
+test('la famille d’arme d’un bloc (migration 0205) : posée et vidée sur le site, lue avec son dé', () => {
   const famille = famillesDuTag(db).get(un('SELECT id FROM arme_famille WHERE maitrisable = 1 AND de_brut IS NOT NULL ORDER BY ordre').id);
   const blocLu = () => chargerObjetsLegendaires(db).objets.find((o) => o.id === PAGE).blocs.find((b) => b.rang === 1);
   assert.equal(blocLu().famille, null);
@@ -146,22 +146,9 @@ test('la famille d’arme d’un bloc (migration 0205) : posée et vidée sur le
   assert.deepEqual([origine.libelle, origine.de, origine.infobulle], [famille.libelle, famille.de, famille.infobulle]);
 
   assert.throws(() => modifier('objet_legendaire_bloc', { page_id: PAGE, rang: 1 }, { famille_id: 'famille-qui-n-existe-pas' }), (e) => e.statut === 400 && /Famille d’armes/.test(e.message));
-  assert.throws(() => modifier('objet_legendaire_bloc', { page_id: PAGE, rang: 1 }, { arme_id: null }), (e) => e.statut === 400);
   modifier('objet_legendaire_bloc', { page_id: PAGE, rang: 1 }, { famille_id: '' });
   assert.equal(ligneBloc(1).famille_id, null);
 
-  const arme = un('SELECT id FROM arme WHERE famille_id = ? AND de_monstre = 0 AND id NOT IN (SELECT arme_id FROM arme_elementaire) ORDER BY ordre', famille.id)
-    ?? un('SELECT id FROM arme WHERE de_monstre = 0 AND id NOT IN (SELECT arme_id FROM arme_elementaire) ORDER BY ordre');
-  const { depose, essai } = await essayer({
-    format: 'maverick-lot/1', titre: 'Arme de base d’essai', nature: 'code',
-    operations: [{ table: 'objet_legendaire_bloc', cle: { page_id: PAGE, rang: 1 }, operation: 'modifier', avant: { arme_id: null }, apres: { arme_id: arme.id } }],
-  });
-  assert.equal(essai.verdict, 'applicable', JSON.stringify(essai));
-  assert.equal((await appliquer(db, depose.id, {})).etat, 'applique');
-  assert.equal(ligneBloc(1).arme_id, arme.id);
-  assert.throws(() => enregistrer(db, { page: 'ressources/armes', operations: [{ op: 'supprimer', entite: 'arme', cle: { id: arme.id } }] }), (e) => e.statut === 409 && /objets légendaires/.test(e.message));
-  assert.equal((await annuler(db, depose.id, {})).etat, 'annule');
-  assert.equal(ligneBloc(1).arme_id, null);
 });
 
 test('la recherche trouve l’objet par ses effets et son Mode Super ; les mentions d’un mot-clé mènent à sa page', () => {

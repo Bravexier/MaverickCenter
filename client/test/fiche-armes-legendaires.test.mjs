@@ -1,4 +1,4 @@
-// Armes légendaires sur la fiche de personnage (décision R524) : la lecture des textes d'un bloc (lib/armes-legendaires.mjs) et ce que le moteur en fait
+// Armes légendaires sur la fiche de personnage (décisions R524 et R525) : la lecture des textes d'un bloc (lib/armes-legendaires.mjs) et ce que le moteur en fait
 // (lib/fiche-moteur.mjs). Les objets et leurs textes sont posés par le test, sur les armes du catalogue de l'état d'import ; aucun texte ni valeur du site
 // n'est épinglé. La lecture est aussi rejouée sur les blocs de la base courante : jamais d'erreur, chaque valeur du bon genre.
 import assert from 'node:assert/strict';
@@ -22,15 +22,15 @@ const bloc = (champs = {}) => ({
   rang: 1, titre: null, mode_super: 0, type_objet: 'Essai', famille_id: 'epees', degats: '+5', solidite: null, competence: null, prise: null, element: null,
   magie_requise: null, alignement: null, texte: null, ...champs,
 });
-const arme = (nom, champs = {}, objet = {}, base = null) => L.armeLegendaireDuBloc({
+const arme = (nom, champs = {}, objet = {}) => L.armeLegendaireDuBloc({
   objet: { id: `lore/essai-${nom}`, nom, arme_origine: null, mode_super_effet: null, adresse: null, ...objet },
-  bloc: bloc(champs), base, magies: socle.magies, materiaux: socle.materiaux_armes,
+  bloc: bloc(champs), magies: socle.magies,
 });
 const ESSAIS = {
-  fixe: arme('Fixe', { degats: '+18', solidite: '4' }, {}, EPEE),
-  des: arme('Dés', { degats: '+2 dés et +40 fixes' }, {}, EPEE),
-  seuil: arme('Seuil', { degats: '+20', texte: 'Monte la maîtrise des Épées à 2d si jamais le porteur n’en a pas.' }, {}, EPEE),
-  prise: arme('Prise', { degats: '+10 à une main, +15 à deux mains' }, {}, EPEE),
+  fixe: arme('Fixe', { degats: '+18', solidite: '4' }),
+  des: arme('Dés', { degats: '+2 dés et +40 fixes' }),
+  seuil: arme('Seuil', { degats: '+20', texte: 'Monte la maîtrise des Épées à 2d si jamais le porteur n’en a pas.' }),
+  prise: arme('Prise', { degats: '+10 à une main, +15 à deux mains' }),
   gemmes: arme('Gemmes', { degats: '+2 par gemme-étoile présente', texte: '- Rubis-étoile : a\n- Saphir-étoile : b' }),
   libre: arme('Libre', { degats: 'selon la lune' }),
   origine: arme('Origine', { degats: '+10', famille_id: null, solidite: null }, { arme_origine: `Choisir l’arme en ${ARGENT.nom} d’origine` }),
@@ -54,22 +54,26 @@ test('lecture des dégâts écrits : fixe, dés et fixe, selon la prise, par uni
   assert.equal(L.lireLesDegats(null), null);
 });
 
-test('lecture : solidité, prise, élément au choix ou toujours, dés garantis, matériau imposé', () => {
+test('lecture : solidité, prise, mains du type, élément au choix ou toujours, dés garantis', () => {
   assert.deepEqual([L.lireLaSolidite('4'), L.lireLaSolidite('4 crans')], [4, null]);
-  assert.deepEqual([L.lireLaPrise('Deux mains'), L.lireLaPrise('2 mains uniquement'), L.lireLaPrise('Une main'), L.lireLaPrise('Une ou deux mains')], ['deux', 'deux', 'une', null]);
+  assert.deepEqual([L.lireLaPrise('Deux mains'), L.lireLaPrise('2 mains uniquement'), L.lireLaPrise('Une main'), L.lireLaPrise('Une ou deux mains')], ['deux', 'deux', 'une', 'une_ou_deux']);
+  assert.equal(L.lireLaPrise('Bâtarde'), 'une_ou_deux');
+  assert.deepEqual(['Épée bâtarde', 'Épée bâtarde (une ou deux mains)', 'Épée à deux mains', 'Marteau à une main', 'Hache'].map(L.lireLesMainsDuType), ['une_ou_deux', 'une_ou_deux', 'deux', 'une', null]);
   const magies = [{ id: 'f', nom: 'Feu' }, { id: 'e', nom: 'Eau' }];
   assert.deepEqual(L.lireLElement('Eau et Feu en même temps', magies).au_choix, []);
   assert.deepEqual(L.lireLElement('Feu ou neutre', magies), { toujours: [], au_choix: ['f'] });
   assert.equal(L.lireLesDesAuMoins('Monte la maîtrise des Haches à 3 dés'), 3);
-  assert.equal(L.materiauImpose('Choisir l’arme en argent d’origine', [{ id: 'ar', nom: 'Argent' }]), 'ar');
-  assert.equal(L.materiauImpose('Choisir l’arme en argenterie', [{ id: 'ar', nom: 'Argent' }]), null);
 });
 
-test('lecture : sans famille ni dégâts, pas d’arme ; une arme de base d’une autre famille n’est pas lue ; les unités comptent les effets « -étoile »', () => {
+test('lecture : sans famille ni dégâts, pas d’arme ; les unités comptent les effets « -étoile » ; rien n’est pris à une arme ordinaire (R525)', () => {
   assert.equal(arme('Rien', { degats: null }), null);
   assert.equal(arme('Sans famille', { famille_id: null }), null);
-  const autre = arme('Autre', {}, {}, HACHE);
-  assert.deepEqual([autre.arme_id, autre.mains, autre.portee, autre.types_degats], [null, null, null, []]);
+  const nue = arme('Nue', { type_objet: 'Hache' });
+  assert.deepEqual([nue.mains, nue.types_degats, nue.competences, nue.solidite], [null, [], [], null]);
+  assert.equal(arme('Typée', { type_objet: 'Épée bâtarde' }).mains, 'une_ou_deux');
+  assert.equal(arme('Prise écrite', { type_objet: 'Épée bâtarde', prise: 'Deux mains' }).mains, 'deux');
+  const lue = M.armeDeLaLigne(regles, choisir(ESSAIS.fixe).armes[0]);
+  assert.deepEqual([lue.portee, lue.type_id, lue.arme_id, lue.ignore_ap, lue.types_degats, lue.competences], [null, null, null, null, [], []]);
   assert.equal(ESSAIS.gemmes.degats.maximum, 2);
 });
 
@@ -144,29 +148,52 @@ test('5 dés de maîtrise : les dés de l’arme s’ajoutent après le plafond,
   assert.deepEqual([seuil.nombre, seuil.desDetail], [des, []]);
 });
 
-test('arme d’origine : choisie à part, sa famille et son bonus, le matériau imposé, la solidité de l’arme forgée', () => {
+test('arme d’origine (R525) : sa nature, jamais son bonus ni son matériau ; solidité écrite seule', () => {
   let f = choisir(ESSAIS.origine);
   assert.equal(degats(f), null, 'pas de pastille sans arme d’origine');
-  assert.equal(solidite(f), null);
   assert.ok(M.choixEnAttente(regles, f).some((c) => c.nature === 'arme_origine' && c.libelle === 'Origine : arme d’origine'));
   f = regler(f, 'arme_origine_id', EPEE.id);
-  assert.equal(M.materiauDeLaLigne(regles, f.armes[0]).id, ARGENT.id);
-  assert.equal(f.armes[0].materiau_id, null, 'le matériau imposé n’est pas enregistré');
-  assert.equal(degats(f).total, EPEE.bonus_degats + ARGENT.bonus_degats + 10);
-  assert.deepEqual(degats(f).bonus.slice(0, 2), [{ nom: EPEE.nom, valeur: EPEE.bonus_degats }, { nom: 'Origine', valeur: 10 }]);
-  assert.equal(solidite(f), EPEE.solidite + (ARGENT.cran_solidite ?? 0));
-  assert.equal(regler(f, 'materiau_id', FER.id).armes[0].materiau_id, null, 'matériau imposé : le réglage est ignoré');
-  // l'arme du catalogue portée devient l'arme d'origine, avec son matériau ; sans matériau imposé, la solidité écrite l'emporte
-  let g = choisir(HACHE);
-  g = choisir(ESSAIS.libreOrigine, regler(g, 'materiau_id', ARGENT.id));
-  assert.deepEqual([g.armes[0].arme_origine_id, g.armes[0].materiau_id], [HACHE.id, ARGENT.id]);
-  assert.equal(solidite(g), 4, 'sans le matériau');
+  const a = M.armeDeLaLigne(regles, f.armes[0]);
+  assert.deepEqual([a.famille_id, a.type_id, a.de, a.portee, a.ignore_ap], [EPEE.famille_id, EPEE.type_id, EPEE.de, EPEE.portee, null]);
+  assert.deepEqual(a.types_degats, EPEE.types_degats);
+  assert.equal(M.materiauDeLaLigne(regles, f.armes[0]), null);
+  assert.deepEqual(degats(f).bonus, [{ nom: 'Origine', valeur: 10 }]);
+  assert.equal(solidite(f), null, 'sans solidité écrite, celle de l’arme d’origine n’est pas gardée');
+  assert.equal(regler(f, 'materiau_id', FER.id).armes[0].materiau_id, null);
+  const g = choisir(ESSAIS.libreOrigine, choisir(HACHE));
+  assert.equal(g.armes[0].arme_origine_id, HACHE.id);
+  assert.deepEqual(degats(g).bonus, [{ nom: 'Libre origine', valeur: 7 }]);
+  assert.equal(solidite(g), 4);
   assert.equal(solidite(regler(g, 'amelioration_id', AMELIORATION.id)), 4 + AMELIORATION.bonus_cran);
   const vide = regler(g, 'arme_origine_id', '');
   assert.deepEqual([vide.armes[0].arme_origine_id, vide.armes[0].materiau_id], [null, null]);
-  assert.equal('durabilite' in regler({ ...g, armes: [{ ...g.armes[0], durabilite: 1 }] }, 'arme_origine_id', EPEE.id).armes[0], false);
   // sans arme d'origine dans l'entrée, le réglage n'a pas d'effet
   assert.equal(regler(choisir(ESSAIS.fixe), 'arme_origine_id', EPEE.id).armes[0].arme_origine_id, null);
+});
+
+test('R525 : une arme ordinaire avec matériau et amélioration, remplacée par une arme à arme d’origine, ne laisse que le bonus de la légendaire', () => {
+  let f = regler(regler(choisir(EPEE), 'materiau_id', ARGENT.id), 'amelioration_id', AMELIORATION.id);
+  for (const e of [ESSAIS.origine, ESSAIS.libreOrigine]) {
+    f = choisir(e, f);
+    assert.deepEqual([f.armes[0].arme_origine_id, f.armes[0].materiau_id, f.armes[0].amelioration_id], [EPEE.id, null, null]);
+    assert.deepEqual(degats(f).bonus, [{ nom: e.nom, valeur: e.degats.fixe }]);
+  }
+  // d'une légendaire à une autre, l'amélioration réglée sur elle reste
+  const g = choisir(ESSAIS.fixe, regler(f, 'amelioration_id', AMELIORATION.id));
+  assert.equal(g.armes[0].amelioration_id, AMELIORATION.id);
+  assert.equal(choisir(ESSAIS.fixe, choisir(HACHE, ficheVide('Essai'))).armes[0].amelioration_id, null);
+});
+
+test('R525 : l’effet et les AP ignorés de l’arme d’origine ne sont pas gardés, la liste des effets de l’équipement comprise', () => {
+  const EFFET = 'Effet d’essai de l’épée.';
+  const r = { ...regles, armes: regles.armes.map((a) => (a.id === EPEE.id ? { ...a, effet: EFFET, ignore_ap: 5 } : a)) };
+  const textes = (armes) => M.passifsDeLaFiche(r, { ...ficheVide('Essai'), armes }).equipement.map((p) => p.texte);
+  const ordinaire = M.armesApresChoix(r, ficheVide('Essai'), 1, EPEE.id);
+  assert.ok(textes(ordinaire).includes(EFFET), 'portée seule, l’arme ordinaire montre son effet');
+  const legendaire = M.armesApresChoix(r, { ...ficheVide('Essai'), armes: ordinaire }, 1, ESSAIS.origine.id);
+  assert.equal(legendaire[0].arme_origine_id, EPEE.id);
+  assert.equal(M.armeDeLaLigne(r, legendaire[0]).ignore_ap, null);
+  assert.ok(!textes(legendaire).includes(EFFET), 'sous l’arme légendaire, il n’est plus là');
 });
 
 test('sans solidité écrite ni arme d’origine : pas de curseur, l’amélioration n’en crée pas', () => {
@@ -176,7 +203,7 @@ test('sans solidité écrite ni arme d’origine : pas de curseur, l’améliora
 });
 
 test('deux armes : une arme dont le texte parle d’ambidextrie est nommée ; effets de l’équipement, Mode Super à part', () => {
-  const e = arme('Double', { texte: 'Réduit le malus d’ambidextrie de moitié.\nUn effet.' }, { mode_super_effet: 'Plus fort.' }, EPEE);
+  const e = arme('Double', { texte: 'Réduit le malus d’ambidextrie de moitié.\nUn effet.' }, { mode_super_effet: 'Plus fort.' });
   const r = { ...regles, armes_legendaires: [...regles.armes_legendaires, e] };
   let f = { ...ficheVide('Essai') };
   f = { ...f, armes: M.armesApresChoix(r, f, 1, e.id) };
@@ -184,4 +211,19 @@ test('deux armes : une arme dont le texte parle d’ambidextrie est nommée ; ef
   assert.ok(M.attaqueADeuxArmes(r, f).aPreciser.includes('Double'));
   const noms = M.passifsDeLaFiche(r, f).equipement.map((p) => p.nom);
   assert.ok(noms.includes('Double') && noms.includes('Double (Mode Super)'), noms.join(', '));
+});
+
+test('cas de la conception §6 : Champicer D10+10, Foudre sur une hache en fer D10+15, Astérial avec 4 gemmes-étoiles D10+8', () => {
+  const champicer = arme('Champicer', { degats: '+10', famille_id: null }, { arme_origine: 'Choisir l’arme d’origine' });
+  const foudre = arme('Foudre', { degats: '+15', famille_id: null, solidite: '4' }, { arme_origine: 'Choisir l’arme d’origine' });
+  const asterial = arme('Astérial', { degats: '+2 par gemme-étoile présente', texte: '- A-étoile : a\n- B-étoile : b\n- C-étoile : c\n- D-étoile : d' });
+  const r = { ...regles, armes_legendaires: [champicer, foudre, asterial] };
+  const texte = (e, champ, valeur) => {
+    const f = { ...ficheVide('Essai') };
+    const avecArme = { ...f, armes: M.armesApresChoix(r, f, 1, e.id) };
+    return M.degatsDArme(r, { ...avecArme, armes: M.armesApresReglage(r, avecArme, 1, champ, valeur) }, 1).texte;
+  };
+  assert.equal(texte(champicer, 'arme_origine_id', EPEE.id), `1${EPEE.de ?? DE}+10`);
+  assert.equal(texte(foudre, 'arme_origine_id', HACHE.id), `1${HACHE.de ?? socle.familles_armes.find((x) => x.id === 'hache').de}+15`);
+  assert.equal(texte(asterial, 'nombre', 4), `1${DE}+8`);
 });

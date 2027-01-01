@@ -3341,7 +3341,8 @@ function champsDeLArmeDeLaFiche(rang) {
     changer();
   };
   const groupes = () => groupesDArmesDOrigine(regles, groupesDArmesParMaitrise(regles, fiche, calcul.maitrises.familles));
-  const optionsDOrigine = () => groupes().map((g) => el('optgroup', { label: g.nom }, g.armes.map((a) => el('option', { value: a.id, title: infobulleDArme(a) }, a.nom))));
+  // sans infobulle : elle dirait l'effet de l'arme d'origine, que l'arme légendaire ne garde pas (R525)
+  const optionsDOrigine = () => groupes().map((g) => el('optgroup', { label: g.nom }, g.armes.map((a) => option(a.id, a.nom))));
   const construire = (c) => {
     const id = `arme-${rang}-${c.nature}-aide`;
     const attributs = { 'aria-label': c.nom, 'aria-describedby': id, onchange: (ev) => regler(c.champ, ev.target.value) };
@@ -3580,8 +3581,8 @@ function construireEquipement() {
       }
       const materiau = !element && trouver(regles.materiaux_armes, compositionDeLArme(regles, x).valeur)?.nom;
       const choisis = [materiau, x?.amelioration_id && 'amélioration', x?.effet_en_plus && 'effet en plus'].filter(Boolean);
-      // sans composition possible (arme élémentaire, arme légendaire sans arme d'origine) : le volet ne l'annonce pas
-      const sansComposition = Boolean(element) || Boolean(legendaire && !arme.origine);
+      // sans composition possible (arme élémentaire ou légendaire) : le volet ne l'annonce pas
+      const sansComposition = Boolean(element) || Boolean(legendaire);
       const cleDuResume = JSON.stringify(choisis.length ? choisis : sansComposition ? 'amélioration, effet en plus…' : 'composition, amélioration…');
       if (resume.dataset.cle !== cleDuResume) {
         resume.dataset.cle = cleDuResume;

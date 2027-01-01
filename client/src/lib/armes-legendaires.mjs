@@ -1,5 +1,5 @@
 // La lecture d'une arme légendaire pour la fiche de personnage (décision R524 ; docs/superpowers/specs/2027-01-01-armes-legendaires-sur-la-fiche-design.md §4) :
-// ce que son bloc écrit en texte (dégâts, solidité, prise, élément, effets), et ce qu'il n'écrit pas, pris sur son arme de base. Pur : ni Node, ni DOM, ni
+// ce que son bloc écrit en texte (dégâts, solidité, prise, type, élément, effets). Une arme unique n'a que cela (R525). Pur : ni Node, ni DOM, ni
 // Astro. Appelé une fois, à la fabrication des règles de la fiche (lib/fiche-regles.mjs) ; rien n'est recopié en base : une modification de la page de
 // l'objet change la fiche. Une écriture qui n'est pas reconnue n'est jamais devinée : elle est rendue telle quelle (`non_lu`), et la fiche la dit.
 import { COMPETENCES_PAR_CHOIX, magiesCitees, nu, structurerLesEffets } from './objets-legendaires.mjs';
@@ -44,10 +44,20 @@ export function maximumDUnites(unite, texte) {
 /** Les crans de solidité écrits : un entier, sinon null. */
 export const lireLaSolidite = (texte) => (/^\d+$/.test(plat(texte)) ? Number(plat(texte)) : null);
 
-/** Les mains qu'écrit la prise (codes d'arme.mains) : « Deux mains », « 2 mains uniquement » → 'deux' ; « Une main » → 'une' ; sinon null. */
+/** Les mains qu'écrit la prise (codes d'arme.mains) : « Deux mains », « 2 mains uniquement » → 'deux' ; « Une main » → 'une' ; « Une ou deux mains », « Bâtarde » → 'une_ou_deux' ; sinon null. */
 export function lireLaPrise(texte) {
-  const m = /^(une|deux|1|2) mains?(?: uniquement| seulement)?$/.exec(plat(texte));
+  const t = plat(texte);
+  if (/^(?:une ou deux mains|bâtarde)$/.test(t)) return 'une_ou_deux';
+  const m = /^(une|deux|1|2) mains?(?: uniquement| seulement)?$/.exec(t);
   return m ? { une: 'une', 1: 'une', deux: 'deux', 2: 'deux' }[m[1]] : null;
+}
+
+/** Les mains qu'écrit le type, faute de prise (R525) : « Épée bâtarde », « une ou deux mains » → 'une_ou_deux' ; « à deux mains » → 'deux' ; « à une main » → 'une' ; sinon null. */
+export function lireLesMainsDuType(type) {
+  const t = plat(type);
+  if (/(?<![\p{L}])bâtarde(?![\p{L}])|une ou deux mains/u.test(t)) return 'une_ou_deux';
+  if (/à (?:deux|2) mains/.test(t)) return 'deux';
+  return /à (?:une|1) main(?![\p{L}])/u.test(t) ? 'une' : null;
 }
 
 /** Les magies de « Tape dans l'élément » : { toujours: [ids], au_choix: [ids] } ; au choix du porteur dès que le texte dit « ou ». */
@@ -62,12 +72,6 @@ export function lireLesDesAuMoins(texte) {
   return m ? Number(m[1]) : null;
 }
 
-/** Le matériau imposé à l'arme d'origine : celui que nomme la légende de son choix après « en » (« Choisir l'arme en argent d'origine »), son id ; sinon null. */
-export function materiauImpose(legende, materiaux) {
-  const t = sansAccent(legende);
-  return materiaux.find((m) => new RegExp(`(?:^|[^a-z])en ${sansAccent(m.nom).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z])`).test(t))?.id ?? null;
-}
-
 /** Vrai si un effet de l'arme joue sur l'ambidextrie (« réduit le malus de cette dernière de moitié ») : la fiche la nomme à côté du malus, sans le calculer. */
 export const parleDAmbidextrie = (texte) => sansAccent(texte).includes('ambidextr');
 
@@ -76,30 +80,28 @@ const enLignes = (texte) => structurerLesEffets(texte).flatMap((m) => m.puces ??
 
 /**
  * L'arme légendaire d'un bloc, pour regles.armes_legendaires ; null si le bloc ne se choisit pas comme arme (ni famille et dégâts, ni arme d'origine).
- * `objet` : { id, nom, arme_origine, mode_super_effet, adresse } ; `bloc` : la ligne d'objet_legendaire_bloc ; `base` : l'entrée de regles.armes de son
- * arme de base, lue seulement si elle est de la famille du bloc ; `magies` : [{ id, nom }] ; `materiaux` : [{ id, nom }].
+ * `objet` : { id, nom, arme_origine, mode_super_effet, adresse } ; `bloc` : la ligne d'objet_legendaire_bloc ; `magies` : [{ id, nom }]. Rien n'est pris à
+ * une arme du catalogue (R525).
  */
-export function armeLegendaireDuBloc({ objet, bloc, base = null, magies = [], materiaux = [] }) {
+export function armeLegendaireDuBloc({ objet, bloc, magies = [] }) {
   const aUneOrigine = bloc.rang === 1 && Boolean(objet.arme_origine);
   const degats = lireLesDegats(bloc.degats);
   if (!aUneOrigine && !(bloc.famille_id && degats)) return null;
-  const socle = !aUneOrigine && base?.famille_id === bloc.famille_id ? base : null;
   const element = lireLElement(bloc.element, magies);
   const maximum = degats?.unite ? maximumDUnites(degats.unite, bloc.texte) : null;
   return {
     id: `${objet.id}#${bloc.rang}`, objet_id: objet.id, rang: bloc.rang, nom: bloc.titre ?? objet.nom,
     ...(bloc.rang > 1 ? { forme_de: objet.nom } : {}), ...(bloc.mode_super ? { mode_super: true } : {}),
     adresse: objet.adresse ?? null, type: nu(bloc.type_objet).trim() || null,
-    famille_id: aUneOrigine ? null : bloc.famille_id, type_id: socle?.type_id ?? null, arme_id: socle?.id ?? null,
-    mains: lireLaPrise(bloc.prise) ?? socle?.mains ?? null, portee: socle?.portee ?? null,
-    types_degats: [...(socle?.types_degats ?? []), ...element.toujours], ...(element.au_choix.length ? { elements_au_choix: element.au_choix } : {}),
-    competences: COMPETENCES_PAR_CHOIX[bloc.competence] ?? socle?.competences ?? [],
+    famille_id: aUneOrigine ? null : bloc.famille_id, mains: lireLaPrise(bloc.prise) ?? lireLesMainsDuType(bloc.type_objet),
+    types_degats: element.toujours, ...(element.au_choix.length ? { elements_au_choix: element.au_choix } : {}),
+    competences: COMPETENCES_PAR_CHOIX[bloc.competence] ?? [],
     solidite: lireLaSolidite(bloc.solidite),
     // les dégâts lus, et leur texte tel qu'écrit (« +2 par gemme-étoile présente » : le libellé du nombre à choisir)
     degats: degats ? { ...degats, texte: nu(bloc.degats).trim(), ...(maximum ? { maximum } : {}) } : null,
     ...(lireLesDesAuMoins(bloc.texte) ? { des_au_moins: lireLesDesAuMoins(bloc.texte) } : {}),
     ...(parleDAmbidextrie(bloc.texte) ? { ambidextrie: true } : {}),
-    ...(aUneOrigine ? { origine: { legende: objet.arme_origine, materiau_id: materiauImpose(objet.arme_origine, materiaux) } } : {}),
+    ...(aUneOrigine ? { origine: { legende: objet.arme_origine } } : {}),
     // les textes tels que la fiche les montre : la magie et l'alignement demandés ne se contrôlent pas (R524, LE6)
     magie_requise: nu(bloc.magie_requise).trim() || null, alignement: nu(bloc.alignement).trim() || null, element: nu(bloc.element).trim() || null,
     effets: enLignes(bloc.texte), mode_super_effet: enLignes(objet.mode_super_effet),

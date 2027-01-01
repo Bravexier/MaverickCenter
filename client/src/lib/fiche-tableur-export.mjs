@@ -42,7 +42,7 @@ import {
   EMPLACEMENTS_ACCESSOIRES, accessoiresDesSorts, acquisChoixGardes, alignementDe, artisanatDe, bouclierDe, ecritureDesMateriauxDuBouclier, attaqueADeuxArmes, attributsDe, effetsDeLArmurePortee, bonusDuMetier, budgetCaracteristiques,
   caracteristiquesCompletes, caracteristiquesDe, choixEnAttente, classesDe, competencesDe, degatsDArme, donDeBase, donsAcquis, donsDeRace, durabiliteDArme,
   armureParPartie, emplacementsDeSorts, livresDe, maitriseDesSorts, maitrisesParFamille, modeHyperDe, nmDuSort, npmDesSorts, partiesDeLArmure, progressionXp, resistancesDe, sortPrepare,
-  sourcesDeMaitrise, trouver, valeursDuMoment, armeDeLaLigne, actionsDeLaFiche, donsVariables, choixDesDons, materiauDeLaLigne,
+  sourcesDeMaitrise, trouver, valeursDuMoment, armeDeLaLigne, actionsDeLaFiche, donsVariables, choixDesDons,
 } from './fiche-moteur.mjs';
 import { armeLegendaireDisparue } from './fiche-armes-legendaires.mjs';
 import {
@@ -729,7 +729,7 @@ export function partiesDeLArme(regles, fiche, rang) {
     if (prise) relues.push(`${LIGNES_D_ARME.prise}${SEPARATEUR_DE_CLE}${prise}`);
     else if (prise === undefined) relues.push(`${LIGNES_D_ARME.nombre}${SEPARATEUR_DE_CLE}${ligne.nombre}`);
   }
-  const materiau = arme?.legendaire ? materiauDeLaLigne(regles, ligne)?.nom : !arme?.elementaire && ligne.materiau_id && nomDe(regles.materiaux_armes, ligne.materiau_id);
+  const materiau = !arme?.legendaire && !arme?.elementaire && ligne.materiau_id && nomDe(regles.materiaux_armes, ligne.materiau_id);
   if (materiau) relues.push(`${LIGNES_D_ARME.composition}${SEPARATEUR_DE_CLE}${materiau}`);
   const amelioration = trouver(regles.ameliorations ?? [], ligne.amelioration_id);
   if (amelioration) relues.push(`${LIGNES_D_ARME.amelioration}${SEPARATEUR_DE_CLE}${texteDAmelioration(amelioration)}`);

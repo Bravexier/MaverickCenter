@@ -1,7 +1,7 @@
 // Ce que la page de la fiche dit d'une arme légendaire (décision R524) : son libellé et son infobulle dans la liste des armes, les champs qu'elle demande
 // (arme d'origine, prise, nombre), l'arme qui n'est plus proposée, sa composition et le détail de ses dés. Pur, sans DOM (src/scripts/fiche.mjs les dessine) ; les
 // règles et les dégâts sont ceux de lib/fiche-moteur.mjs.
-import { armeDeLaLigne, cleDeChoix, idDArmeDeLaLigne, materiauDeLaLigne } from './fiche-moteur.mjs';
+import { armeDeLaLigne, cleDeChoix, idDArmeDeLaLigne } from './fiche-moteur.mjs';
 
 /** Le dernier groupe de la liste des armes : les armes légendaires qui se posent sur une arme d'origine. */
 export const GROUPE_SELON_LORIGINE = 'Selon l’arme d’origine';
@@ -65,18 +65,16 @@ export function armeLegendaireDisparue(regles, ligne) {
   };
 }
 
-/** La composition de l'arme d'une ligne : { valeur (id du matériau ou null), grisee } (grisée sans arme d'origine, ou sur un matériau imposé). */
+/** La composition de l'arme d'une ligne : { valeur (id du matériau ou null), grisee } (toujours grisée et vide sur une arme légendaire, R525). */
 export function compositionDeLArme(regles, ligne) {
   if (!ligne) return { valeur: null, grisee: true };
   const arme = armeDeLaLigne(regles, ligne);
-  if (ligne.objet_legendaire_id) {
-    return { valeur: materiauDeLaLigne(regles, ligne)?.id ?? null, grisee: !arme?.origine || Boolean(arme.legendaire.origine.materiau_id) };
-  }
+  if (ligne.objet_legendaire_id) return { valeur: null, grisee: true };
   return { valeur: ligne.materiau_id ?? null, grisee: Boolean(arme?.elementaire) };
 }
 
 const PHRASES = Object.freeze({
-  origine: 'Choisissez l’arme d’origine : le dé et les dégâts viennent d’elle.',
+  origine: 'Choisissez l’arme d’origine : le type d’arme, les types de dégâts et le dé viennent d’elle.',
   prise: 'Choisissez la prise : ses dégâts en dépendent.',
   nombre: 'Indiquez le nombre : ses dégâts en dépendent.',
 });
