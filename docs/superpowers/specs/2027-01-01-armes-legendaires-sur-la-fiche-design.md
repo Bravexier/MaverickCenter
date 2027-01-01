@@ -162,9 +162,9 @@ Un module pur, `lib/armes-legendaires.mjs`, lit un bloc et rend l'arme : une seu
 
 Consignées en §22 (LE1 à LE13), avec ce qui est appliqué en attendant. À poser au propriétaire :
 - LE1 : le « +N » est-il le bonus de l'arme, ou s'ajoute-t-il à celui de l'arme ordinaire (et, pour Champicer et Foudre étincelante, à celui de l'arme d'origine) ? Appliqué : remplace pour une arme à nom propre, s'ajoute à l'arme d'origine.
-- LE12 : Mode Super de la Hache et de la Lance du Bourreau déchiré, à échanger ? Rien d'appliqué.
+- LE12 : Mode Super de la Hache et de la Lance du Bourreau déchiré, à échanger ? Réglée le 2027-01-01 : échangés par une saisie sur le site de dev.
 
-## 8. Valeurs à déposer sur le site de dev après la mise en ligne (par la session principale)
+## 8. Valeurs déposées sur le site de dev après la mise en ligne (2027-01-01, un lot de 16 lignes)
 
 | Bloc | famille_id | arme_id (`ressources/armes#arme:` …) |
 | --- | --- | --- |
