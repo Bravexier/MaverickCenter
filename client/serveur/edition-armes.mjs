@@ -215,6 +215,11 @@ export function domainesDesArmes({ refus, ErreurEdition, synchroniser, provenanc
       if (elementaires.length) {
         throw new ErreurEdition(409, `L’arme « ${arme.nom} » est l’arme de base de ${elementaires.map((e) => `« ${e.nom} »`).join(', ')} (décision R401) : elle ne se supprime pas.`);
       }
+      // l'arme de base d'un bloc d'arme légendaire (objet_legendaire_bloc.arme_id, R524) : comme pour une arme élémentaire, elle ne se supprime pas
+      const legendaires = db.prepare(`SELECT DISTINCT p.titre AS nom FROM objet_legendaire_bloc b JOIN page p ON p.id = b.page_id WHERE b.arme_id = ? ORDER BY p.titre`).all(arme.id);
+      if (legendaires.length) {
+        throw new ErreurEdition(409, `L’arme « ${arme.nom} » est l’arme de base de ${legendaires.map((o) => `« ${o.nom} »`).join(', ')} (objets légendaires) : elle ne se supprime pas.`);
+      }
       retirerDesFiches(db, { armes: [arme.id] }, ctx.retraits);
       for (const t of ['arme_degats', 'arme_prerequis']) synchroniser(ctx, t, { arme_id: arme.id }, []);
       // ses écarts entre sources partent avec elle : sinon des traces orphelines que db:check refuse

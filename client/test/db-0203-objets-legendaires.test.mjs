@@ -36,7 +36,8 @@ test('0203 sur une base d’avant : les trois tables naissent vides, même struc
   const avant = base();
   for (const table of [...TABLES].reverse()) avant.exec(`DROP TABLE ${table}`);
   avant.exec(MIGRATION);
-  avant.exec(lire('migrations', '0204-illustration-des-objets-legendaires.sql')); // la colonne ajoutée ensuite
+  avant.exec(lire('migrations', '0204-illustration-des-objets-legendaires.sql')); // les colonnes ajoutées ensuite
+  avant.exec(lire('migrations', '0205-armes-legendaires-famille.sql'));
   assert.deepEqual(comparerLesSchemas(avant, base()), []);
   for (const table of TABLES) assert.equal(avant.prepare(`SELECT count(*) AS n FROM ${table}`).get().n, 0, table);
 });

@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 204 : 238 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 205 : 238 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -2983,6 +2983,8 @@ Ce que fait un objet légendaire, en blocs (migration 0203). Le rang 1 est l'obj
 | `bouclier` | TEXT | non |  | bouclier |
 | `poids` | TEXT | non |  | poids |
 | `texte` | TEXT | non |  | effets : une puce « - » par ligne, ou des paragraphes |
+| `famille_id` | TEXT | non | → arme_famille.id | famille d'arme (dé et maîtrise), modifiable par le tag de la fiche ; NULL : pas une arme, ou arme d'origine à choisir (migration 0205) |
+| `arme_id` | TEXT | non | → arme.id | arme de base du catalogue (mains, portée, types de dégâts, compétence quand le bloc ne les écrit pas) ; posée par un lot, sans champ sur le site ; NULL : aucune |
 
 ## 10. TRANSVERSAL : écarts entre sources
 

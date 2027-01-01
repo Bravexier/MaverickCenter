@@ -24,7 +24,7 @@
 --     L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 204;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 205;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -4059,10 +4059,14 @@ CREATE TABLE objet_legendaire_bloc (
   bouclier      TEXT CHECK (bouclier IS NULL OR length(bouclier) > 0),             -- bouclier
   poids         TEXT CHECK (poids IS NULL OR length(poids) > 0),                   -- poids
   texte         TEXT CHECK (texte IS NULL OR length(texte) > 0),                   -- effets : une puce « - » par ligne, ou des paragraphes
+  famille_id    TEXT REFERENCES arme_famille(id),   -- famille d'arme (dé et maîtrise), modifiable par le tag de la fiche ; NULL : pas une arme, ou arme d'origine à choisir (migration 0205)
+  arme_id       TEXT REFERENCES arme(id),           -- arme de base du catalogue (mains, portée, types de dégâts, compétence quand le bloc ne les écrit pas) ; posée par un lot, sans champ sur le site ; NULL : aucune
   PRIMARY KEY (page_id, rang),
   CHECK ((rang = 1) = (titre IS NULL)),
   CHECK (mode_super = 0 OR rang > 1)
 ) STRICT, WITHOUT ROWID;
+CREATE INDEX objet_legendaire_bloc_famille ON objet_legendaire_bloc (famille_id);   -- clé étrangère
+CREATE INDEX objet_legendaire_bloc_arme ON objet_legendaire_bloc (arme_id);         -- clé étrangère
 
 -- ====================================================================================================================
 -- 10. TRANSVERSAL : écarts entre sources
