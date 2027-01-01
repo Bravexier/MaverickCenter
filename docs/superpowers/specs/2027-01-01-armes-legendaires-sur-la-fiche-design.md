@@ -124,8 +124,9 @@ Un module pur, `lib/armes-legendaires.mjs`, lit un bloc et rend l'arme : une seu
 
 - **Où** : sous le type, dans l'en-tête de l'objet et de chaque forme (carte), pour les armes seulement (`categorie = 'arme'`). Ni les sept autres objets, ni les phases.
 - **Quoi** : un tag « Épées | D10 », la famille puis le dé dans une pastille pleine, lien vers le tableau de la famille sur la page Armes (`/ressources/armes/#famille-<id>`). Nom de la famille en casse de phrase (« Lance/arme d'hast »), dé de `arme_famille.de_brut` avec son infobulle (Pugilat selon la Force).
-- **Arme d'origine** (Champicer, Foudre étincelante) : le tag dit « Selon l'arme d'origine », sans lien. Dans l'encart du choix, la case « Dé » devient « Famille », avec le même tag (« Épées | D10 »), qui suit l'arme choisie.
+- **Arme d'origine** (Champicer, Foudre étincelante) : le tag dit « Selon l'arme d'origine », sans lien. Dans l'encart du choix, une case « Famille » s'ajoute, avec le même tag (« Épées | D10 »), qui suit l'arme choisie ; la case « Dé » reste : elle dit aussi le bonus de l'arme (« D10+10 »).
 - **Mode modification** : la famille se choisit par le tag (liste des familles d'armes, vide possible) ; vide, il ne se voit qu'en modification, comme les autres cases. Un seul rendu pour la page construite et pour le mode modification.
+- **Suppression** : une arme du catalogue qui sert d'arme de base à une arme légendaire ne se supprime pas (409), comme celle d'une arme élémentaire.
 
 ## 6. La fiche de personnage
 
@@ -135,15 +136,15 @@ Un module pur, `lib/armes-legendaires.mjs`, lit un bloc et rend l'arme : une seu
 
 **Une fois choisie** :
 - à côté de la compétence et des mains, la pastille « Arme légendaire », lien vers la page de l'objet ;
-- sous elle, selon l'arme : « Arme d'origine » (les armes du catalogue, par famille), « Prise » (« À une main (+10) », « À deux mains (+15) ») ou le nombre (« Gemme-étoile présente »). Rien n'est choisi d'office : tant qu'il manque, la fiche le dit sur place et dans ses choix en attente, et le bonus qui en dépend n'est pas compté ;
+- sous elle, selon l'arme : « Arme d'origine » (les armes du catalogue, par famille), « Prise » (« À une main (+10) », « À deux mains (+15) ») ou le nombre, sous le texte écrit (« +2 par gemme-étoile présente »). Rien n'est choisi d'office : tant qu'il manque, la fiche le dit sur place et dans ses choix en attente, et le bonus qui en dépend n'est pas compté ;
 - ses effets et son Mode Super, dans un volet replié ;
 - « Composition » : grisée sans arme d'origine ; grisée sur le matériau imposé (Champicer : Argent) ; libre sinon, le fer au départ (R49).
 
 **Le choix** (`armesApresChoix`) : quand l'emplacement porte une arme du catalogue et qu'on choisit une arme à arme d'origine, cette arme devient l'arme d'origine, avec sa composition (sauf matériau imposé). L'amélioration et l'effet en plus restent, comme pour une arme élémentaire (R167) ; une autre arme est neuve (R74), y compris d'une légendaire à une autre. Choisir une arme ordinaire ou élémentaire vide les colonnes de la légendaire.
 
 **Le moteur** :
-- `armeDeLaLigne` rend une arme légendaire dans la forme commune, avec `legendaire` (son entrée des règles) et `origine` (l'arme d'origine, ou null). Avec une arme d'origine, famille, type, dé, mains, portée, types de dégâts, compétence et AP ignorés sont les siens, et la solidité aussi si l'objet n'en écrit pas.
-- Une seule fonction dit le matériau d'une ligne : arme du catalogue, celui de la ligne ; élémentaire ou légendaire sans origine, aucun ; avec une origine, le matériau imposé, sinon celui de la ligne. Tous les lecteurs du matériau passent par elle (dégâts, solidité, résumé, export).
+- `armeDeLaLigne` rend une arme légendaire dans la forme commune, avec `legendaire` (son entrée des règles) et `origine` (l'arme d'origine, ou null). Avec une arme d'origine, famille, type, dé, portée, types de dégâts physiques et AP ignorés sont les siens ; mains, compétence et solidité aussi, si l'objet n'en écrit pas.
+- Une seule fonction dit le matériau d'une ligne : arme du catalogue, celui de la ligne ; élémentaire ou légendaire sans origine, aucun ; avec une origine, le matériau imposé (jamais enregistré dans la fiche), sinon celui de la ligne. Tous les lecteurs du matériau passent par elle (dégâts, solidité, résumé, export).
 - `degatsDArme` : dés = maîtrise de la famille, au moins le minimum écrit (Lame-Seuil), plus les dés de l'arme (Excalibur), chacun nommé dans le détail ; bonus de l'arme d'origine et bonus légendaire sur deux lignes ; bonus par unité « Astérial : 4 × +2 ». Sans arme d'origine choisie, pas de pastille de dégâts.
 - Un don « aux dégâts de X » dont la magie est au choix du porteur est rendu parmi les bonus non comptés, raison « au choix ».
 - Solidité : la valeur écrite, plus les crans de l'amélioration ; sans valeur écrite ni arme d'origine, aucun curseur.

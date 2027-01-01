@@ -54,7 +54,7 @@ for (const b of liste?.querySelectorAll('[data-obj-filtre]') ?? []) {
 const arme = document.querySelector('[data-obj-arme]');
 arme?.addEventListener('change', () => {
   const o = arme.selectedOptions[0];
-  for (const [attribut, valeur] of [['obj-types', o.dataset.types], ['obj-portee', o.dataset.portee]]) {
+  for (const [attribut, valeur] of [['obj-de', o.dataset.de], ['obj-types', o.dataset.types], ['obj-portee', o.dataset.portee]]) {
     document.querySelector(`[data-${attribut}]`).textContent = valeur || '—';
   }
   // un tag par famille, rendu au build : seul celui de l'arme choisie se voit

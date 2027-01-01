@@ -66,7 +66,7 @@ test('lore à écrire : l’invite reste, le texte écrit est enregistré seul, 
   assert.deepEqual([...maitre.erreurs, ...joueur.erreurs], []);
 });
 
-test('arme d’origine : le tag de la case « Famille » suit l’arme choisie', async (t) => {
+test('arme d’origine : le tag de la case « Famille » et le dé suivent l’arme choisie', async (t) => {
   const db = ouvrirBase();
   const origine = db.prepare('SELECT page_id AS id FROM objet_legendaire WHERE arme_origine IS NOT NULL ORDER BY page_id').get();
   const familles = armesDOrigine(db);
@@ -78,6 +78,7 @@ test('arme d’origine : le tag de la case « Famille » suit l’arme choisie',
     await page.locator('[data-obj-arme]').selectOption(famille.armes[0].id);
     assert.equal(await tag.count(), 1, famille.id);
     assert.ok((await tag.getAttribute('href')).endsWith(`#famille-${famille.id}`), famille.id);
+    assert.equal((await page.locator('[data-obj-de]').textContent()).trim(), famille.armes[0].degats ?? '—', 'le dé avec le bonus de l’arme');
   }
   assert.deepEqual(erreurs, []);
 });
