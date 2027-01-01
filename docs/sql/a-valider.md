@@ -705,7 +705,7 @@ R524 : les armes légendaires ont leur famille et leur dé, et se choisissent su
 
 | # | Question | Ce que fait la fiche en attendant |
 | --- | --- | --- |
-| LE1 | **Le « +N » d'une arme légendaire** (Absolvence +18, Hallebarde ordinaire +7) : (a) c'est le bonus de l'arme (D10+18) ; (b) il s'ajoute à celui de l'arme ordinaire (D10+25). Et pour **Champicer et Foudre étincelante**, sur un Espadon (+10) : (a) il s'ajoute (Champicer : D10+20) ; (b) il le remplace (D10+10). | (a) pour les deux |
+| LE1 | **Le « +N » d'une arme légendaire** (Absolvence +18, Hallebarde ordinaire +7) : (a) c'est le bonus de l'arme (D10+18) ; (b) il s'ajoute à celui de l'arme ordinaire (D10+25). Et pour **Champicer et Foudre étincelante**, sur un Espadon (+10) : (a) il s'ajoute (Champicer, toujours en argent, +4 : D10+24) ; (b) il remplace celui de l'Espadon (D10+14). | (a) pour les deux |
 | LE2 | **Solidité d'Excalibur, de Lame-Seuil et de Concordia en Mode Super**, non écrite : (a) aucune, l'arme ne s'use pas sur la fiche ; (b) 2 crans, comme toute arme. | (a) |
 | LE3 | **Excalibur : compétence et mains**, non écrites : (a) celles de l'Épée Longue (arme lourde, une ou deux mains) ; (b) autres. | (a) |
 | LE4 | **Excalibur, « +2 dés »**, avec la maîtrise des Épées au plus haut (5 dés, R149) : (a) 7D10 ; (b) 5D10 au plus. | (a) : le plafond est celui de la maîtrise |

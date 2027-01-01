@@ -59,59 +59,103 @@ Du propriétaire : le tag (famille et dé) et le choix des armes légendaires su
 
 Ce qui ne change pas : R443 (les bâtons légendaires ne rejoignent pas les bâtons magiques de la fiche : L'Entredeux n'est proposé que comme arme) ; R401 et R167 ; la page « Armes » n'affiche toujours aucune arme légendaire (R523 : un onglet à part) ; la posture Symbiose suit la règle commune (arme inutilisable, sauf don) : l'exception de R401 (5) ne vise que les armes élémentaires (LE5).
 
-## 3. Données (migration 0205, structure seule)
+## 3. Données (migrations 0205 et 0206, structure seule)
 
-- `objet_legendaire_bloc.famille_id TEXT REFERENCES arme_famille(id)` : la famille d'arme (son dé, sa maîtrise). Modifiable sur le site, par le tag. NULL : pas une arme, ou arme d'origine à choisir.
-- `objet_legendaire_bloc.arme_id TEXT REFERENCES arme(id)` : l'arme du catalogue dont elle prend ce que sa fiche n'écrit pas. NULL : aucune (Astérial). Posée par un lot, comme `figure` et `illustration` : pas de champ sur le site.
-- `objet_legendaire.materiau_id TEXT REFERENCES materiau_arme(ressource_id)` : le matériau imposé à l'arme d'origine (Champicer : argent). Posé par un lot.
-- `personnage_arme` reconstruite (précédent : 0167 pour `personnage_maitrise_choix`) :
-  - `objet_legendaire_id TEXT`, `objet_legendaire_rang INTEGER`, clé étrangère `(objet_legendaire_id, objet_legendaire_rang)` → `objet_legendaire_bloc(page_id, rang)`, les deux remplies ou aucune ;
-  - `nombre INTEGER CHECK (nombre >= 0)` : le nombre que demandent ses dégâts écrits (Astérial : gemmes-étoiles ; Selcalibur : mains, 1 ou 2) ; NULL hors d'une arme légendaire ;
-  - une ligne porte soit une arme du catalogue, soit une arme élémentaire, soit une arme légendaire ; cette dernière peut porter en plus `arme_id`, son arme d'origine ;
-  - `type_degats_choisi`, inerte depuis R401, part avec la reconstruction (le commentaire du schéma l'annonce) si cela ne casse ni l'import ni une page ouverte d'avant ; sinon elle reste.
+**0205, additive, `objet_legendaire_bloc`** :
+- `famille_id TEXT REFERENCES arme_famille(id)` : la famille d'arme. Elle seule donne le dé et la maîtrise. Modifiable sur le site, par le tag. NULL : pas une arme, ou arme d'origine à choisir.
+- `arme_id TEXT REFERENCES arme(id)` : l'arme de base, celle du catalogue qui porte ce nom. Elle ne donne que les mains, la portée, les types de dégâts physiques et la compétence, quand le bloc ne les écrit pas ; jamais sa famille, son bonus ni son effet. Posée par un lot, sans champ sur le site, comme `figure` et comme l'arme de base d'une arme élémentaire. NULL : aucune (Astérial). **Une arme de base d'une autre famille que `famille_id` n'est pas lue** : si le propriétaire change le tag, la fiche ne montre plus des mains ou une portée devenues fausses.
+
+Les deux colonnes ne disent pas la même chose : Astérial a une famille sans arme de base. Une seule fonction les lit (§4).
+
+**0206, `personnage_arme` reconstruite** (le CHECK « arme du catalogue ou arme élémentaire » l'impose ; précédent : 0167) :
+
+```sql
+  arme_id               TEXT REFERENCES arme(id),                        -- arme du catalogue : sens inchangé
+  arme_elementaire_id   TEXT REFERENCES arme_elementaire(id),
+  objet_legendaire_id   TEXT REFERENCES objet_legendaire(page_id),       -- arme légendaire
+  objet_legendaire_rang INTEGER CHECK (objet_legendaire_rang >= 1),      -- son bloc : 1, ou la forme (Saturio)
+  arme_origine_id       TEXT REFERENCES arme(id),                        -- arme d'origine de Champicer, de Foudre étincelante
+  nombre                INTEGER CHECK (nombre >= 0),                     -- le nombre que demandent ses dégâts écrits (gemmes-étoiles portées, mains)
+  CHECK ((arme_id IS NOT NULL) + (arme_elementaire_id IS NOT NULL) + (objet_legendaire_id IS NOT NULL) = 1),
+  CHECK ((objet_legendaire_id IS NULL) = (objet_legendaire_rang IS NULL)),
+  CHECK (arme_origine_id IS NULL OR objet_legendaire_id IS NOT NULL),
+  CHECK (nombre IS NULL OR objet_legendaire_id IS NOT NULL),
+  CHECK (materiau_id IS NULL OR arme_id IS NOT NULL OR arme_origine_id IS NOT NULL)
+```
+
+- `arme_id` garde son sens : tous ses lecteurs d'aujourd'hui restent justes sans changement. L'arme d'origine a sa colonne à elle.
+- `objet_legendaire_rang` n'a pas de clé étrangère (précédent : `classe_rang`, 0167) : les retraits des fiches et leur filet de sécurité ne lisent qu'une colonne (`serveur/fiches-retraits-elements.mjs`), et une forme retirée seule ne doit pas bloquer une reconstruction. Une forme disparue est signalée (`v_personnage_controle`, contrôle `arme_legendaire_sans_forme`), jamais refusée. Le commentaire du schéma sur `objet_legendaire_bloc.rang` dit que le rang d'un bloc ne change plus : des fiches le citent.
+- `type_degats_choisi`, inerte depuis R401 et toujours NULL, part avec la reconstruction, comme le schéma l'annonce : `COLONNES_RETIREES.personnage_arme` la tait dans un export d'avant, `DEPART_DES_COLONNES_AJOUTEES.personnage_arme` la garde pour une page restée ouverte, et le moteur cesse de l'écrire.
+- Les quatre colonnes neuves entrent dans `DEPART_DES_COLONNES_AJOUTEES.personnage_arme` (page neuve, base pas encore refaite).
+- `v_personnage_controle` se retire et se recrée à l'identique, avec le contrôle de plus.
 - Les fiches existantes sont recopiées à l'identique.
 
-Les textes restent la seule source des valeurs : `degats`, `solidite`, `prise`, `competence`, `element` et `texte` sont lus, jamais recopiés dans une colonne de plus. Une modification du propriétaire sur la page de l'objet change donc la fiche de personnage.
+Les textes restent la seule source des valeurs : `degats`, `solidite`, `prise`, `competence`, `element`, `texte` et la légende `arme_origine` sont lus, jamais recopiés dans une colonne de plus. Une modification du propriétaire sur la page de l'objet change donc la fiche de personnage.
 
 ### Approches écartées
 
 | | Comment une fiche garde une arme légendaire | Pour | Contre |
 | --- | --- | --- | --- |
-| **A (retenue)** | `personnage_arme` pointe le bloc de l'objet ; l'arme d'origine, elle seule, reste dans `arme_id` | Un fait à un seul endroit ; une modification de l'objet sur le site suit sur les fiches | Une table à reconstruire |
-| B | `arme_id` toujours rempli (l'arme de base) et des colonnes ajoutées | Aucune reconstruction | L'arme de base recopiée dans chaque fiche ; rien pour Astérial, qui n'a pas d'arme de base |
+| **A (retenue)** | `personnage_arme` pointe l'objet et la forme ; l'arme d'origine a sa colonne | Un fait à un seul endroit ; une modification de l'objet suit sur les fiches ; aucun lecteur de `arme_id` à revoir | Une table à reconstruire |
+| B | `arme_id` toujours rempli (l'arme de base) et des colonnes ajoutées | Aucune reconstruction | L'arme de base recopiée dans chaque fiche ; rien pour Astérial, qui n'en a pas |
 | C | Les 15 armes ajoutées au catalogue `arme` | Aucun changement de la fiche | Chaque arme écrite deux fois ; elles apparaîtraient sur la page « Armes », contre « un onglet a part » (R523) |
+| D | Clé étrangère composée vers le bloc, ou identifiant figé sur chaque bloc | La base garantit la forme | Les retraits à une colonne ne la portent pas ; un identifiant de plus à donner à chaque bloc nouveau, pour la seule Concordia |
 
-## 4. Lecture des dégâts écrits
+## 4. Lecture des textes d'une arme légendaire
 
-Un module pur (`lib/degats-legendaires.mjs`) lit `degats` :
+Un module pur, `lib/armes-legendaires.mjs`, lit un bloc et rend l'arme : une seule fonction, appelée une fois à la fabrication des règles de la fiche. Grammaire stricte, sur la valeur entière ; casse, apostrophes et espaces ignorés.
 
-| Écriture | Lecture |
+| `degats` | Lecture |
 | --- | --- |
 | « +15 », « +4 physiques » | bonus fixe |
 | « +2 dés et +40 fixes » | 2 dés de plus, bonus fixe 40 |
-| « +10 à une main, +15 à deux mains » | selon la prise |
-| « +2 par gemme-étoile présente » | par unité, avec son texte ; nombre saisi, de 0 au nombre d'effets dont le titre finit par « -étoile » |
-| autre | non lu : aucun bonus compté, le texte est listé parmi les bonus non comptés |
+| « +10 à une main, +15 à deux mains » | selon la prise (1 ou 2 mains, dans `nombre`) |
+| « +2 par gemme-étoile présente » | par unité : `nombre`, de 0 au nombre d'effets dont le titre finit par le même mot (« -étoile ») ; sans tel effet, pas de maximum |
+| autre | non lu : aucun bonus compté, le texte entier parmi les bonus non comptés |
 
-`solidite` : un entier, sinon rien. `prise` : « Deux mains », « 2 mains uniquement » → deux mains. Maîtrise minimale : « maîtrise des … à 2d » dans `texte`. Éléments : `magiesCitees(element)` ; au choix si le texte contient « ou ».
+- `solidite` : un entier, sinon aucune. `prise` : « Deux mains », « 2 mains uniquement » → deux mains. `competence` : ses codes, sinon celles de l'arme de base.
+- `element` : `magiesCitees` ; « au choix » dès que le texte contient « ou ».
+- Maîtrise minimale : « maîtrise des … à 2d » dans `texte`.
+- Composition imposée : un matériau d'arme nommé après « en » dans la légende `arme_origine` (« Choisir l'arme **en argent** d'origine »).
+- Un test rejoue la lecture sur tous les blocs d'armes de l'extrait, sans figer un texte : elle ne lève jamais d'erreur et chaque valeur lue est du bon genre.
+- Sur le site, l'aide du champ « Dégâts » d'un objet dit quelles écritures la fiche de personnage compte.
 
 ## 5. La fiche de l'objet
 
-- Sous le type, dans l'en-tête de la fiche et de chaque forme : un tag « Épées D10 » (famille, puis dé dans une pastille), lien vers le tableau de la famille sur la page Armes (`/ressources/armes/#famille-<id>`). Nom de la famille en minuscules avec capitale (« Lance/arme d'hast »), dé de `arme_famille.de_brut` avec son infobulle (Pugilat selon la Force).
-- Arme d'origine (Champicer, Foudre étincelante) : le tag dit « Selon l'arme d'origine », sans lien. Dans l'encart du choix, la case « Dé » devient « Famille », avec le même tag (« Épées D10 »), qui suit l'arme choisie.
-- Mode modification : le tag se modifie (liste des familles) ; vide, il ne se voit qu'en modification, comme les autres cases.
+- **Où** : sous le type, dans l'en-tête de l'objet et de chaque forme (carte), pour les armes seulement (`categorie = 'arme'`). Ni les sept autres objets, ni les phases.
+- **Quoi** : un tag « Épées | D10 », la famille puis le dé dans une pastille pleine, lien vers le tableau de la famille sur la page Armes (`/ressources/armes/#famille-<id>`). Nom de la famille en casse de phrase (« Lance/arme d'hast »), dé de `arme_famille.de_brut` avec son infobulle (Pugilat selon la Force).
+- **Arme d'origine** (Champicer, Foudre étincelante) : le tag dit « Selon l'arme d'origine », sans lien. Dans l'encart du choix, la case « Dé » devient « Famille », avec le même tag (« Épées | D10 »), qui suit l'arme choisie.
+- **Mode modification** : la famille se choisit par le tag (liste des familles d'armes, vide possible) ; vide, il ne se voit qu'en modification, comme les autres cases. Un seul rendu pour la page construite et pour le mode modification.
 
 ## 6. La fiche de personnage
 
-- `regles.armes_legendaires` : une entrée par bloc choisissable (bloc avec une famille et des dégâts ; ou bloc 1 d'un objet à arme d'origine). `id` = `<page_id>#<rang>`.
-- Liste des armes : à la fin du groupe de leur famille, après les armes élémentaires, « Absolvence (arme légendaire) », « Saturio (arme légendaire, Concordia) », « Concordia (arme légendaire, Mode Super) » ; les deux armes à arme d'origine dans un dernier groupe « Selon l'arme d'origine ». Infobulle : type, magie requise, alignement, effets, Mode Super, en texte simple.
-- Une fois choisie : la pastille « Arme légendaire » (lien vers la page de l'objet) avec la compétence et les mains ; ses effets dans un volet replié ; et, selon l'arme, « Arme d'origine » (liste du catalogue), « Prise » (« À une main (+10) », « À deux mains (+15) ») ou le nombre de gemmes-étoiles.
-- Choisir une arme à arme d'origine quand l'emplacement porte une arme du catalogue : cette arme devient l'arme d'origine. Sinon elle reste à choisir, et la fiche le dit dans ses choix en attente.
-- `armeDeLaLigne` rend une arme légendaire dans la même forme que les autres (`legendaire` : son entrée des règles). Une seule fonction dit le matériau d'une ligne (catalogue : celui de la ligne ; élémentaire et légendaire : aucun ; arme d'origine : celui imposé, sinon celui de la ligne).
-- Deux armes (R46) : une arme légendaire dont le texte parle d'ambidextrie (Barthélemy) est nommée dans « À appliquer à la main ».
-- Liste des effets de l'équipement (passifs) : ses effets et son Mode Super.
-- Export et import du classeur : son nom, ses dégâts, ses effets ; l'import la reconnaît à son nom.
-- Suppression de la page d'un objet : la ligne de la fiche est retirée et notée, comme une arme élémentaire (R42). Suppression d'une arme du catalogue qui sert d'arme d'origine : l'arme légendaire reste, son arme d'origine redevient « à choisir ».
+**Règles** : `regles.armes_legendaires`, une entrée par bloc choisissable : un bloc d'une arme qui a une famille et des dégâts, ou le bloc 1 d'un objet à arme d'origine. `id` = `<page_id>#<rang>` ; l'entrée porte tout ce que §4 a lu, plus le nom, l'objet d'une forme, la forme du Mode Super, le type, l'adresse de la page, la magie requise, l'alignement, les effets et le Mode Super en texte simple (mots-clés rendus en clair).
+
+**La liste** : à la fin du groupe de leur famille, après les armes élémentaires, « Absolvence (arme légendaire) », « Saturio (arme légendaire, Concordia) », « Concordia (arme légendaire, Mode Super) ». Champicer et Foudre étincelante : un dernier groupe « Selon l'arme d'origine ». Infobulle : type, magie requise, alignement, effets, Mode Super. Toutes, pour tout personnage (R524).
+
+**Une fois choisie** :
+- à côté de la compétence et des mains, la pastille « Arme légendaire », lien vers la page de l'objet ;
+- sous elle, selon l'arme : « Arme d'origine » (les armes du catalogue, par famille), « Prise » (« À une main (+10) », « À deux mains (+15) ») ou le nombre (« Gemme-étoile présente »). Rien n'est choisi d'office : tant qu'il manque, la fiche le dit sur place et dans ses choix en attente, et le bonus qui en dépend n'est pas compté ;
+- ses effets et son Mode Super, dans un volet replié ;
+- « Composition » : grisée sans arme d'origine ; grisée sur le matériau imposé (Champicer : Argent) ; libre sinon, le fer au départ (R49).
+
+**Le choix** (`armesApresChoix`) : quand l'emplacement porte une arme du catalogue et qu'on choisit une arme à arme d'origine, cette arme devient l'arme d'origine, avec sa composition (sauf matériau imposé). L'amélioration et l'effet en plus restent, comme pour une arme élémentaire (R167) ; une autre arme est neuve (R74), y compris d'une légendaire à une autre. Choisir une arme ordinaire ou élémentaire vide les colonnes de la légendaire.
+
+**Le moteur** :
+- `armeDeLaLigne` rend une arme légendaire dans la forme commune, avec `legendaire` (son entrée des règles) et `origine` (l'arme d'origine, ou null). Avec une arme d'origine, famille, type, dé, mains, portée, types de dégâts, compétence et AP ignorés sont les siens, et la solidité aussi si l'objet n'en écrit pas.
+- Une seule fonction dit le matériau d'une ligne : arme du catalogue, celui de la ligne ; élémentaire ou légendaire sans origine, aucun ; avec une origine, le matériau imposé, sinon celui de la ligne. Tous les lecteurs du matériau passent par elle (dégâts, solidité, résumé, export).
+- `degatsDArme` : dés = maîtrise de la famille, au moins le minimum écrit (Lame-Seuil), plus les dés de l'arme (Excalibur), chacun nommé dans le détail ; bonus de l'arme d'origine et bonus légendaire sur deux lignes ; bonus par unité « Astérial : 4 × +2 ». Sans arme d'origine choisie, pas de pastille de dégâts.
+- Un don « aux dégâts de X » dont la magie est au choix du porteur est rendu parmi les bonus non comptés, raison « au choix ».
+- Solidité : la valeur écrite, plus les crans de l'amélioration ; sans valeur écrite ni arme d'origine, aucun curseur.
+- Posture Symbiose : règle commune. Avec « Matérialiste » (R513), le bonus de la magie de la Symbiose compte sur elle, celui d'une autre magie non.
+- Deux armes (R46) : une arme légendaire dont le texte cite l'ambidextrie (Barthélemy) est nommée dans « À appliquer à la main ».
+- Liste des effets de l'équipement : ses effets, et son Mode Super s'il est écrit.
+
+**Retraits** (R42) : la page d'un objet supprimée retire la ligne de la fiche et la note, comme une arme élémentaire (`ELEMENTS_RETIRES`, parent `objet_legendaire`, clé `page_id`). Une arme du catalogue supprimée qui sert d'arme d'origine : l'arme légendaire reste, `arme_origine_id` et `materiau_id` se vident, et c'est noté.
+
+**Classeur** : le nom de l'arme, ses dégâts et ses effets s'exportent ; « Arme d'origine : … » et le nombre s'écrivent dans la case de l'effet, avec les lignes que l'import relit. L'import reconnaît l'arme à son nom.
+
+**Cas à épingler par des tests** (personnage sans maîtrise, sans don) : Absolvence D10+18 ; Excalibur 3D10+40, et 7D10+40 avec 5 dés de maîtrise ; Lame-Seuil 2D10+20 ; Champicer sur un Espadon D10+24 (Espadon +10, argent +4, Champicer +10) ; Foudre étincelante sur une Hache en fer D10+15 ; Selcalibur D10+10 à une main, D10+15 à deux mains, D10 et un choix en attente sans prise ; Astérial avec 4 gemmes-étoiles D10+8. Les tests posent leurs propres textes : aucun n'épingle une valeur du site.
 
 ## 7. Questions à consigner (docs/sql/a-valider.md)
 
@@ -139,5 +183,3 @@ Consignées en §22 (LE1 à LE12), avec ce qui est appliqué en attendant. À po
 | lore/selcalibur 1 | epees | epees:epee-batarde |
 | lore/soir-matin 1 | masse-marteau | masse-marteau:etoile-du-matin |
 | lore/champicer 1, lore/foudre-etincelante 1 | — (arme d'origine) | — |
-
-`objet_legendaire.materiau_id` de lore/champicer = `ressources/armures#materiau:argent`.
