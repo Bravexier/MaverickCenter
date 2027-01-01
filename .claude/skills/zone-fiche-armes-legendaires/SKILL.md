@@ -26,7 +26,7 @@ Chaque arme légendaire porte le tag de sa famille et de son dé, et se choisit 
 ## Page
 - Libellés, champs et détail des dés : `lib/fiche-armes-legendaires.mjs` (pur), dessinés par `scripts/fiche.mjs`. Chaque champ porte `data-choix-cle` (choix à faire : skill `zone-fiche-tiroir`).
 - Rien n'est choisi d'office (arme d'origine, prise, nombre). Une arme de monstre n'est jamais arme d'origine, ni proposée ni héritée de l'emplacement.
-- Une forme qui n'existe plus reste dans l'emplacement, nommée, jusqu'à un autre choix (`armeLegendaireDisparue`).
+- Une arme que les règles ne proposent plus (forme retirée, tag de famille ou « Dégâts » vidés) reste dans l'emplacement, nommée, jusqu'à un autre choix (`armeLegendaireDisparue`), avec sa solidité du moment (`durabiliteAEcrire` rend la valeur enregistrée tant qu'elle ne se résout pas) ; ne jamais la dire disparue.
 
 ## Tests
 `test/fiche-armes-legendaires.test.mjs` (lecture, moteur), `fiche-armes-legendaires-page`, `db-0206-armes-legendaires-sur-la-fiche`.
