@@ -704,7 +704,7 @@ test('colonnes ajoutées par les migrations 0045, 0055, 0060, 0061, 0066, 0067, 
       // « Sexe » (décision R511, migration 0200)
       sexe: null,
     },
-    personnage_arme: { durabilite: null, type_degats_choisi: null },
+    personnage_arme: { durabilite: null, type_degats_choisi: null, objet_legendaire_id: null, objet_legendaire_rang: null, arme_origine_id: null, nombre: null },
     personnage_sort: { prepare: 0, prepare_jet: null, prepare_posture_id: null, prepare_hyper: 0, prepare_cent: 0, prepare_critique: null },
     personnage_resistance_choix: { magie_id: null },
   });
@@ -715,6 +715,8 @@ test('colonnes ajoutées par les migrations 0045, 0055, 0060, 0061, 0066, 0067, 
     for (const [colonne, depart] of Object.entries(departs)) {
       const propre = table === 'personnage_sort' ? CHAMPS_DU_SORT_PREPARE[colonne] : colonne;
       if (colonne === 'prepare') continue;
+      // une colonne retirée exprès (type_degats_choisi, migration 0206) : encore admise d'une page d'avant, plus dans la table
+      if (COLONNES_RETIREES[table]?.includes(colonne)) { assert.ok(!colonnes.has(propre), `${deLaTable}.${propre} retirée`); continue; }
       assert.ok(colonnes.has(propre), `${deLaTable}.${propre}`);
       assert.equal(colonnes.get(propre), depart === null ? null : String(depart), `${table}.${colonne} : défaut du schéma`);
       if (table === 'personnage') assert.equal(ficheVide()[colonne] ?? null, depart, `${colonne} : fiche vide`);
@@ -1049,19 +1051,18 @@ test('armes élémentaires (décisions R167, R401) : une arme du catalogue avec 
   const TITANE = 'ressources/armures#materiau:titane';
   const niveau = (n) => `ressources/armes#amelioration:arme:${n}`;
   const armes = [
-    { rang: 1, arme_id: null, materiau_id: null, amelioration_id: niveau(2), arme_elementaire_id: ARC_DE_FEU, effet_en_plus: null, durabilite: 3, type_degats_choisi: null },
-    { rang: 2, arme_id: KATANA, materiau_id: TITANE, amelioration_id: niveau(5), arme_elementaire_id: null, effet_en_plus: 'Gravé', durabilite: null, type_degats_choisi: null },
+    { rang: 1, arme_id: null, materiau_id: null, amelioration_id: niveau(2), arme_elementaire_id: ARC_DE_FEU, effet_en_plus: null, durabilite: 3, objet_legendaire_id: null, objet_legendaire_rang: null, arme_origine_id: null, nombre: null },
+    { rang: 2, arme_id: KATANA, materiau_id: TITANE, amelioration_id: niveau(5), arme_elementaire_id: null, effet_en_plus: 'Gravé', durabilite: null, objet_legendaire_id: null, objet_legendaire_rang: null, arme_origine_id: null, nombre: null },
   ];
   const r = appel('POST', '/api/personnages', { ...ficheConforme('Arc de feu'), armes });
   assert.equal(r.statut, 201, JSON.stringify(r.corps));
   assert.deepEqual(r.corps.personnage.armes, armes, 'relues telles quelles');
   assert.ok(!r.corps.controles.some((c) => c.regle === 'arme_elementaire_hors_magie'), 'une arme élémentaire de sa magie (Feu)');
   // le type de dégâts ne se choisit plus (R401) : une valeur laissée par une page d'avant est relue telle quelle, la base ne la signale plus
-  const bombe = appel('PUT', `/api/personnages/${r.corps.personnage.id}`, { ...lire(r.corps.personnage.id).personnage,
-    armes: [{ ...armes[0], type_degats_choisi: 'frappe' }, { ...armes[1], rang: 2, arme_id: null, materiau_id: null, effet_en_plus: null, arme_elementaire_id: ARC_DE_FEU, type_degats_choisi: 'taille' }] });
-  assert.equal(bombe.statut, 200, JSON.stringify(bombe.corps));
-  assert.deepEqual(bombe.corps.personnage.armes.map((a) => a.type_degats_choisi), ['frappe', 'taille']);
-  assert.deepEqual(bombe.corps.controles.filter((c) => c.regle === 'arme_type_degats_choisi'), []);
+  // une page restée ouverte avant la migration 0206 envoie encore `type_degats_choisi`, toujours vide : accepté, rien n'en est gardé
+  const dAvant0206 = appel('PUT', `/api/personnages/${r.corps.personnage.id}`, { ...lire(r.corps.personnage.id).personnage, armes: armes.map((x) => ({ ...x, type_degats_choisi: null })) });
+  assert.equal(dAvant0206.statut, 200, JSON.stringify(dAvant0206.corps));
+  assert.ok(dAvant0206.corps.personnage.armes.every((x) => !('type_degats_choisi' in x)));
   // une arme élémentaire d'une autre magie : signalée, jamais refusée
   const id = r.corps.personnage.id;
   const sang = appel('PUT', `/api/personnages/${id}`, { ...lire(id).personnage, armes: [{ ...armes[0], arme_elementaire_id: ARC_DE_SANG }] });
@@ -1071,9 +1072,11 @@ test('armes élémentaires (décisions R167, R401) : une arme du catalogue avec 
   // d'avant la migration 0081 : convertie, plus bas)
   const avant = lire(id);
   for (const [ligne, message] of [
-    [{ rang: 1, amelioration_id: niveau(1) }, 'armes[0] : une arme est une arme du catalogue (arme_id) ou une arme élémentaire (arme_elementaire_id), l’une des deux (décision R167)'],
-    [{ rang: 1, arme_elementaire_id: ARC_DE_FEU, materiau_id: TITANE }, 'armes[0] : une arme élémentaire n’a pas de matériau (décision R167)'],
-    [{ rang: 1, arme_id: KATANA, type_degats_choisi: 'estoc' }, 'armes[0] : le type de dégâts d’une arme ne se choisit plus (décision R401)'],
+    [{ rang: 1, amelioration_id: niveau(1) }, 'armes[0] : une arme est une arme du catalogue (arme_id), une arme élémentaire (arme_elementaire_id) ou une arme légendaire (objet_legendaire_id), l’une des trois (décisions R167, R524)'],
+    [{ rang: 1, arme_elementaire_id: ARC_DE_FEU, materiau_id: TITANE }, 'armes[0] : une arme élémentaire, ou légendaire sans arme d’origine, n’a pas de matériau (décisions R167, R524)'],
+    [{ rang: 1, arme_id: KATANA, objet_legendaire_rang: 1 }, 'armes[0] : une arme légendaire se désigne par son objet et le rang de son bloc, ensemble (décision R524)'],
+    [{ rang: 1, arme_id: KATANA, arme_origine_id: ARC }, 'armes[0] : seule une arme légendaire a une arme d’origine (décision R524)'],
+    [{ rang: 1, arme_id: KATANA, nombre: 2 }, 'armes[0] : seule une arme légendaire demande un nombre (décision R524)'],
   ]) {
     const k = appel('PUT', `/api/personnages/${id}`, { ...avant.personnage, armes: [ligne] });
     assert.equal(k.statut, 400, JSON.stringify(ligne));
@@ -1089,8 +1092,8 @@ test('armes élémentaires (décisions R167, R401) : une arme du catalogue avec 
   assert.equal(dAvant.statut, 201, JSON.stringify(dAvant.corps));
   const p = dAvant.corps.personnage;
   assert.deepEqual(p.armes, [
-    { rang: 1, arme_id: ARC, materiau_id: TITANE, amelioration_id: niveau(3), arme_elementaire_id: null, effet_en_plus: null, durabilite: 9, type_degats_choisi: null },
-    { rang: 2, arme_id: KATANA, materiau_id: null, amelioration_id: null, arme_elementaire_id: null, effet_en_plus: null, durabilite: null, type_degats_choisi: null },
+    { rang: 1, arme_id: ARC, materiau_id: TITANE, amelioration_id: niveau(3), arme_elementaire_id: null, effet_en_plus: null, durabilite: 9, objet_legendaire_id: null, objet_legendaire_rang: null, arme_origine_id: null, nombre: null },
+    { rang: 2, arme_id: KATANA, materiau_id: null, amelioration_id: null, arme_elementaire_id: null, effet_en_plus: null, durabilite: null, objet_legendaire_id: null, objet_legendaire_rang: null, arme_origine_id: null, nombre: null },
   ], 'R401 : plus d’arme élémentaire « du type de l’arme » : l’élément part, l’arc garde son matériau, son amélioration et sa solidité ; le katana tel quel');
   const [notes, ligne, ...reste] = p.notes.split('\n');
   assert.deepEqual([notes, reste], ['Mes notes', []], 'une seule ligne : rien n’est perdu du katana');
@@ -1099,7 +1102,7 @@ test('armes élémentaires (décisions R167, R401) : une arme du catalogue avec 
   // un élément sur une autre arme du catalogue (l'arc de Feu sur un katana) : l'élément part, noté ; l'arme reste
   const k = appel('PUT', `/api/personnages/${p.id}`, { ...lire(p.id).personnage, armes: [{ rang: 2, arme_id: KATANA, materiau_id: TITANE, arme_elementaire_id: ARC_DE_FEU }] });
   assert.equal(k.statut, 200, JSON.stringify(k.corps));
-  assert.deepEqual(k.corps.personnage.armes, [{ rang: 2, arme_id: KATANA, materiau_id: TITANE, amelioration_id: null, arme_elementaire_id: null, effet_en_plus: null, durabilite: null, type_degats_choisi: null }]);
+  assert.deepEqual(k.corps.personnage.armes, [{ rang: 2, arme_id: KATANA, materiau_id: TITANE, amelioration_id: null, arme_elementaire_id: null, effet_en_plus: null, durabilite: null, objet_legendaire_id: null, objet_legendaire_rang: null, arme_origine_id: null, nombre: null }]);
   assert.match(k.corps.personnage.notes.split('\n').at(-1), /l’élément « Arc d’essai de Feu » de l’arme « Katana » \(ÉPÉES, arme 2\) n’est plus posé/);
 });
 

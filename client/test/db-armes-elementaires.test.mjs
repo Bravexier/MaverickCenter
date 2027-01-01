@@ -226,7 +226,8 @@ const amelioration = (cible, niveau) => un('SELECT id FROM amelioration_equipeme
 test('R401 : personnage_arme porte soit une arme du catalogue (avec matériau), soit une arme élémentaire (sans matériau), et un seul niveau', () => {
   personnage('modele', { magie_innee_id: 'magies/magie-du-feu' });
   assert.deepEqual(fiches.prepare('PRAGMA table_info(personnage_arme)').all().map((c) => c.name),
-    ['personnage_id', 'rang', 'arme_id', 'materiau_id', 'amelioration_id', 'arme_elementaire_id', 'effet_en_plus', 'durabilite', 'type_degats_choisi']);
+    ['personnage_id', 'rang', 'arme_id', 'materiau_id', 'amelioration_id', 'arme_elementaire_id', 'effet_en_plus', 'durabilite',
+      'objet_legendaire_id', 'objet_legendaire_rang', 'arme_origine_id', 'nombre']);
   inserer('personnage_arme', { personnage_id: 'modele', rang: 1, arme_id: ARC, materiau_id: MATERIAU, amelioration_id: amelioration('arme', 5) });
   inserer('personnage_arme', { personnage_id: 'modele', rang: 2, arme_elementaire_id: ARME_DE_FEU, amelioration_id: amelioration('arme', 10), durabilite: 6 });
   assert.deepEqual(controleDesArmes('modele'), []);
@@ -260,14 +261,8 @@ test('R401 : une arme élémentaire d’une magie que le personnage n’a ni en 
   assert.deepEqual(controleDesArmes('pi'), []);
 });
 
-test('R401 : le type de dégâts ne se choisit plus : la colonne personnage_arme.type_degats_choisi reste inerte, la règle arme_type_degats_choisi n’existe plus', () => {
+test('R401 : le type de dégâts ne se choisit plus : la colonne personnage_arme.type_degats_choisi a quitté la table (migration 0206), la règle n’existe plus', () => {
   const regles = tout("SELECT DISTINCT regle FROM v_personnage_controle").map((r) => r.regle);
   assert.ok(!regles.includes('arme_type_degats_choisi'));
-  // la vue ne lit plus la colonne : une valeur posée ne signale rien (la base ne la remplit plus ; la fiche ne la propose plus)
-  personnage('choix', { magie_innee_id: 'magies/magie-du-feu' });
-  inserer('personnage_arme', { personnage_id: 'choix', rang: 1, arme_elementaire_id: ARME_DE_FEU, type_degats_choisi: 'estoc' });
-  assert.deepEqual(controleDesArmes('choix'), []);
-  assert.throws(() => fiches.prepare("UPDATE personnage_arme SET type_degats_choisi = 'feu' WHERE personnage_id = 'choix' AND rang = 1").run(), /CHECK/);
-  // une arme du catalogue n'a pas de type choisi : refusé
-  assert.throws(() => inserer('personnage_arme', { personnage_id: 'choix', rang: 2, arme_id: ARC, type_degats_choisi: 'estoc' }), /CHECK/);
+  assert.ok(!fiches.prepare('PRAGMA table_info(personnage_arme)').all().some((c) => c.name === 'type_degats_choisi'));
 });

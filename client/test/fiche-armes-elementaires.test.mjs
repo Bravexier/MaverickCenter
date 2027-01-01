@@ -295,8 +295,8 @@ test('R401 : une fiche d’avant (un élément posé sur une arme du catalogue) 
   });
   const apres = sansPartiesRetirees(avant, { instant, noms });
   // R401 : plus d'arme élémentaire « du type de l'arme » : l'élément part, l'arme garde son matériau, son amélioration et sa solidité
-  assert.deepEqual(apres.armes[0], { rang: 1, arme_id: epeeLongue.id, materiau_id: regles.materiau_arme_defaut, amelioration_id: niveau(3).id, arme_elementaire_id: null, type_degats_choisi: null, durabilite: 2 });
-  assert.deepEqual(apres.armes[1], { rang: 2, arme_id: arcCourt.id, materiau_id: regles.materiau_arme_defaut, amelioration_id: niveau(1).id, arme_elementaire_id: null, type_degats_choisi: null });
+  assert.deepEqual(apres.armes[0], { rang: 1, arme_id: epeeLongue.id, materiau_id: regles.materiau_arme_defaut, amelioration_id: niveau(3).id, arme_elementaire_id: null, durabilite: 2 });
+  assert.deepEqual(apres.armes[1], { rang: 2, arme_id: arcCourt.id, materiau_id: regles.materiau_arme_defaut, amelioration_id: niveau(1).id, arme_elementaire_id: null });
   const lignes = apres.notes.split('\n');
   for (const [arme_, rang] of [[epeeLongue, 1], [arcCourt, 2]]) {
     assert.ok(lignes.some((l) => l.includes(`l’élément « ${epeeDeFeu.nom} » de l’arme « ${arme_.nom} »`) && l.includes('n’est plus posé') && l.includes('R401')), `arme ${rang} : ${apres.notes}`);

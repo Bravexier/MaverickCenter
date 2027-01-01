@@ -369,8 +369,7 @@ test('armeDAvant (R401) : un élément posé sur une arme du catalogue est retir
     effet_en_plus: 'Gravé', durabilite: 3 };
   assert.ok(armeDAvant0081(ligne));
   const c = armeDAvant(ligne, R167.noms);
-  assert.deepEqual(c.ligne, { rang: 1, arme_id: ARC, materiau_id: TITANE, amelioration_id: ameliorationDArme(3), arme_elementaire_id: null, effet_en_plus: 'Gravé', durabilite: 3,
-    type_degats_choisi: null });
+  assert.deepEqual(c.ligne, { rang: 1, arme_id: ARC, materiau_id: TITANE, amelioration_id: ameliorationDArme(3), arme_elementaire_id: null, effet_en_plus: 'Gravé', durabilite: 3 });
   assert.deepEqual(c.retrait, { nature: 'arme_elementaire', cas: 'autre_type', id: ARC, nom: R167.nom('arme', ARC), famille: 'ARC', rang: 1,
     element: R167.noms.armeElementaire(ARC_DE_SANG).nom, niveau_element: 5 });
   const texte = ligneDeRetrait(c.retrait, '2026-10-23T09:00:00Z');
@@ -402,7 +401,7 @@ test('sansPartiesRetirees (R401) : les armes d’avant d’une fiche reçue (JSO
   };
   const lue = sansPartiesRetirees(fiche, { instant: '2026-10-23T09:00:00Z', noms: R167.noms });
   assert.deepEqual(lue.armes, [
-    { rang: 1, arme_id: ARC, materiau_id: TITANE, amelioration_id: null, arme_elementaire_id: null, effet_en_plus: null, durabilite: null, type_degats_choisi: null },
+    { rang: 1, arme_id: ARC, materiau_id: TITANE, amelioration_id: null, arme_elementaire_id: null, effet_en_plus: null, durabilite: null },
     { rang: 2, arme_id: EPEE, materiau_id: null, amelioration_id: ameliorationDArme(1), arme_elementaire_id: null, effet_en_plus: null, durabilite: 2 },
   ]);
   const lignes = lue.notes.split('\n');
@@ -416,5 +415,5 @@ test('sansPartiesRetirees (R401) : les armes d’avant d’une fiche reçue (JSO
   const aJour = { nom: 'Aujourd’hui', armes: lue.armes };
   assert.equal(sansPartiesRetirees(aJour, { instant: '2026-10-23T09:00:00Z', noms: R167.noms }), aJour);
   // la colonne retirée
-  assert.deepEqual(COLONNES_RETIREES.personnage_arme, ['amelioration_elementaire_id']);
+  assert.deepEqual(COLONNES_RETIREES.personnage_arme, ['amelioration_elementaire_id', 'type_degats_choisi']);
 });
