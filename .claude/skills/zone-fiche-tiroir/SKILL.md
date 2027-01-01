@@ -13,13 +13,14 @@ Le code est dans `src/scripts/fiche.mjs`, `styles/fiche/fiche.css` et `component
 
 ## Les choix à faire (R349)
 Le tiroir fixé en bas de l'écran n'existe plus (plus de poignée, « Déplier », « Aller aux choix », `zoneAEcran`, rangement au défilement, `focusApresRangement`).
-- Choix à faire (`choixEnAttente` : ethnie, spécialité, dons, métier, +1 d'une magie au choix, maîtrise d'arme, acquis, accessoire, résistance, don obtenu : R181, nature `don_obtenu`, `cleDeChoix.donObtenu`, seulement les entrées libres de la magie visée ; spécialisation magique : R236, nature `specialisation_magie`, `cleDeChoix.specialisationMagie`, un choix par magie du bi-magie sans choix valable, dès le seuil des spécialisations ; sa tuile de la page est `#choix-specialisations-magie`) surlignés (`data-a-choisir`).
+- Choix à faire (`choixEnAttente` : ethnie, spécialité, dons, métier, +1 d'une magie au choix, maîtrise d'arme, acquis, accessoire, résistance, arme légendaire : R524 (`arme_origine`, `arme_prise`, `arme_nombre`, par emplacement), don obtenu : R181, nature `don_obtenu`, `cleDeChoix.donObtenu`, seulement les entrées libres de la magie visée ; spécialisation magique : R236, nature `specialisation_magie`, `cleDeChoix.specialisationMagie`, un choix par magie du bi-magie sans choix valable, dès le seuil des spécialisations ; sa tuile de la page est `#choix-specialisations-magie`) surlignés (`data-a-choisir`).
 - La liste `#choix-attente` (`construireChoixEnAttente`) est en tête du cadre « Choix » de l'onglet Progression ; elle disparaît faute de choix.
 - La pastille « N choix » de l'onglet Progression (`#choix-compte`, `pastilleDesChoix`) vient du même calcul `choixEnAttente`. Tests : `fiche-onglets.test.mjs`.
 
 ## La bulle d'un choix
 - Le bouton du `li` porte la bulle et reçoit le focus (`button.tiroir__choix[data-bulle]`, `aria-haspopup="dialog"`, `aria-controls`, `aria-expanded` tenu par `Infobulles.astro` : ARIA ne les prévoit pas sur un `listitem`). Sans habillage de bouton, la pastille reste le `li`, dont le contour suit le focus visible par `:has`.
 - Bulle à champs (`data-bulle-champs`, `role="dialog"` nommé par le choix) ; `bulleDeChoix`, `remplirBulleDeChoix` ne réécrivent ni le champ qui a le focus ni ce qui attend sa validation. L'ethnie reste un bouton qui ouvre le menu de l'identité, sans bulle.
+- La bulle montre le `select` d'une liste dessinée par le site, pas son bouton : `CHAMPS_DE_TUILE` écarte `.liste-choix__bouton`.
 - Un choix gardé d'un calcul à l'autre garde son élément (`identitesDesChoix` : nature et clé, la source pour une maîtrise, dont les points sont un même choix en plusieurs parts) ; sa bulle se met à jour en place (`morpher`), le champ qui a le focus le garde.
 - Au toucher et à la souris, le bouton se comporte comme le `li` d'avant : pas de bascule au second appui, pas d'ouverture au clic (« La souris, le toucher et les autres infobulles du site ne changent pas »).
 
