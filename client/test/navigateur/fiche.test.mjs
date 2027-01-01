@@ -1032,3 +1032,46 @@ test('R511 : le bouclier du Protecteur a sa ligne de dégâts, avec l’infobull
   assert.equal(await ligne.isVisible(), false, 'bouclier cassé');
   assert.deepEqual(erreurs, []);
 });
+
+test('R524 : une arme légendaire à arme d’origine se choisit dans la liste, puis son arme d’origine depuis la liste des choix ; rien n’est cassé avant ; enregistrée puis rouverte, elle est la même', async (t) => {
+  const { page, erreurs } = await ficheVierge(t);
+  await page.locator(NOM).fill('Porteur d’une arme légendaire');
+  await page.locator('a[href="#zone-jeu"]').click();
+  await page.locator('a[href="#etape-armes"]').click();
+  const carte = page.locator('#armes > .objet').first();
+  const liste = carte.locator('select').first();
+  const porter = async (id) => {
+    const rang = await liste.evaluate((s, valeur) => [...s.options].findIndex((o) => o.value === valeur), id);
+    await carte.locator('[aria-haspopup="listbox"]').first().click();
+    await page.locator('[role="listbox"]:visible [role="option"]').nth(rang).click();
+  };
+  const id = await liste.evaluate((s) => s.querySelector('optgroup:last-of-type option')?.value);
+  assert.match(id, /#\d+$/, 'le dernier groupe de la liste : les armes légendaires à arme d’origine');
+  await porter(id);
+  const des = carte.locator('.objet__tete .objet__des');
+  assert.equal(await des.isVisible(), false, 'sans arme d’origine, pas de dégâts');
+  const origine = carte.locator('.objet__reglages select').first();
+  const nom = await origine.getAttribute('aria-label');
+  assert.match(nom, /^Arme 1 : /);
+  // depuis la liste des choix : la bulle montre la liste des armes d'origine
+  await page.locator('a[href="#zone-progression"]').click();
+  await page.locator('#choix-attente [data-nature="arme_origine"] button').hover();
+  const dansLaBulle = page.locator('#bulle-choix select');
+  await dansLaBulle.waitFor();
+  const choisie = await dansLaBulle.evaluate((s) => [...s.options].find((o) => o.value)?.value);
+  await dansLaBulle.selectOption(choisie);
+  await page.locator('#choix-attente [data-nature="arme_origine"]').waitFor({ state: 'detached' });
+  await page.locator('a[href="#zone-jeu"]').click();
+  await page.locator('a[href="#etape-armes"]').click();
+  assert.equal(await origine.inputValue(), choisie);
+  assert.equal(await des.isVisible(), true);
+  const vu = async () => [await liste.inputValue(), await origine.inputValue(), await des.textContent(), await carte.locator('.choix__pastille').allTextContents()];
+  const compose = await vu();
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, 'la page déborde de l’écran');
+  await enregistrer(page);
+  await page.reload();
+  await page.waitForFunction((champ) => document.querySelector(champ).value !== '', NOM);
+  assert.deepEqual(await vu(), compose);
+  assert.deepEqual(erreurs, []);
+});

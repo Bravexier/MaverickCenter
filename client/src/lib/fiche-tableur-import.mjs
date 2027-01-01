@@ -65,6 +65,7 @@ import {
   armureParPartie, aUnLivre, bouclierDe, jetDuSortPrepare, partiesDeLArmure, sortsDesLivres, refusMagieAcquise, soliditeDuBouclierAEcrire, sortPrepare, trouver, armeDeLaLigne,
   modeHyperDe, actionsDeLaFiche, choixDesDons as choixDemandesParLesDons, donChoixApresChoix,
 } from './fiche-moteur.mjs';
+import { libelleDArmeLegendaire } from './fiche-armes-legendaires.mjs';
 import { lignesDeDieux, melangeDeDieux } from './dieux-seuls.mjs';
 import { estLeLogoDOrigine } from './portrait.mjs';
 import { coutEnUneCase } from './sort-cout.mjs';
@@ -1328,6 +1329,10 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
     // une arme élémentaire s'écrit par son nom dans la case de l'arme (décision R167 ; aucun nom n'est celui d'une arme du catalogue)
     const nommees = retrouver(regles.armes, nom).length ? [] : retrouver(regles.armes_elementaires ?? [], nom, { autres: () => [] });
     const nommee = nommees.length === 1 ? nommees[0] : null;
+    // une arme légendaire se retrouve à son nom (aucun n'est celui d'une arme du catalogue) ; son arme d'origine et son nombre sont dans la case de l'effet
+    const legendaires = !nommee && !retrouver(regles.armes, nom).length ? retrouver(regles.armes_legendaires ?? [], nom, { autres: () => [] }) : [];
+    const legendaire = legendaires.length ? unSeul(legendaires, quoi, nom, { nom: (a) => libelleDArmeLegendaire(a) }) : null;
+    if (legendaires.length && !legendaire) continue;
     // ce qui va avec l'arme, lu avant elle : ses dégâts départagent deux armes du même nom
     const ligne = { rang, arme_id: null, materiau_id: null, amelioration_id: null, arme_elementaire_id: null, effet_en_plus: null };
     if (composition && !nommee) ligne.materiau_id = unSeul(retrouver(regles.materiaux_armes, composition), `${quoi}, composition`, composition)?.id ?? null;
@@ -1339,7 +1344,26 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
     const ameliorationElementEcrite = auto || !lue.ameliorationElement || ['aucune', 'aucun'].includes(cle(lue.ameliorationElement)) ? null : lue.ameliorationElement;
     const autres = f.armes.filter((x) => x.rang !== rang);
     let arme;
-    if (nommee) {
+    if (legendaire) {
+      let origine = null;
+      if (lue?.armeOrigine) {
+        origine = legendaire.origine ? unSeul(retrouver(regles.armes.filter((a) => !a.de_monstre), lue.armeOrigine), `${quoi} (${legendaire.nom}), arme d’origine`, lue.armeOrigine)?.id ?? null : null;
+        if (!legendaire.origine) perdu(`${quoi} (${legendaire.nom}), arme d’origine : « ${lue.armeOrigine} » sans objet : cette arme n’en demande pas`);
+      }
+      const materiauImpose = legendaire.origine?.materiau_id ?? null;
+      let materiau = null;
+      if (origine && !materiauImpose) materiau = ligne.materiau_id ?? regles.materiau_arme_defaut ?? null;
+      if (composition && (!origine || (materiauImpose && cle(composition) !== cle(nomDe(regles.materiaux_armes, materiauImpose))))) {
+        perdu(`${quoi} (${legendaire.nom}), composition : « ${composition} » : ${origine ? 'cette arme a sa composition imposée' : 'sans arme d’origine, pas de composition'}`);
+      }
+      const prise = lue?.prise ? [1, 2].find((n) => cle(lue.prise) === cle(n === 2 ? 'deux mains' : 'une main')) ?? null : null;
+      const nombre = prise ?? (lue?.nombre && /^\d+$/.test(lue.nombre.trim()) ? Number(lue.nombre.trim()) : null);
+      if ((lue?.prise && prise === null) || (lue?.nombre && prise === null && nombre === null)) perdu(`${quoi} (${legendaire.nom}) : « ${lue.prise ?? lue.nombre} » illisible`);
+      f.armes = [...autres, { ...ligne, materiau_id: materiau, objet_legendaire_id: legendaire.objet_id, objet_legendaire_rang: legendaire.rang, arme_origine_id: origine, nombre }]
+        .sort((x, y) => x.rang - y.rang);
+      arme = armeDeLaLigne(regles, f.armes.find((x) => x.rang === rang));
+      if (legendaire.origine && !origine) remarques.push(`${quoi} (${legendaire.nom}) : choisissez son arme d’origine sur la fiche`);
+    } else if (nommee) {
       // l'arme élémentaire (décision R167) : ni matériau, ni autre élément, un seul niveau d'amélioration
       if (composition) perdu(`${quoi} (${nommee.nom}), composition : « ${composition} » : une arme élémentaire n’a pas de matériau (décision R167)`);
       if (elementEcrit) perdu(`${quoi} (${nommee.nom}), élément : « ${elementEcrit} » : une arme élémentaire n’en porte pas d’autre (décision R167)`);

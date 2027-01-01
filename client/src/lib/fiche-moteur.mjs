@@ -3256,7 +3256,8 @@ export function armesApresChoix(regles, fiche, rang, armeId) {
   if (legendaire) {
     // la même arme choisie de nouveau garde son arme d'origine et son nombre
     if (!avant || autre) {
-      const origine = legendaire.origine ? avant?.arme_id || avant?.arme_origine_id || null : null;
+      // une arme de monstre n'est pas dans la liste des armes d'origine : elle ne le devient pas
+      const origine = legendaire.origine ? [avant?.arme_id, avant?.arme_origine_id].find((id) => id && !trouver(regles.armes, id)?.de_monstre) ?? null : null;
       const materiau = origine && !legendaire.origine.materiau_id ? avant.materiau_id || regles.materiau_arme_defaut : null;
       Object.assign(ligne, {
         arme_id: null, arme_elementaire_id: null, materiau_id: materiau, objet_legendaire_id: legendaire.objet_id,

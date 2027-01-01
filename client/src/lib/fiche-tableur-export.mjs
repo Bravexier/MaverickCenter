@@ -42,8 +42,9 @@ import {
   EMPLACEMENTS_ACCESSOIRES, accessoiresDesSorts, acquisChoixGardes, alignementDe, artisanatDe, bouclierDe, ecritureDesMateriauxDuBouclier, attaqueADeuxArmes, attributsDe, effetsDeLArmurePortee, bonusDuMetier, budgetCaracteristiques,
   caracteristiquesCompletes, caracteristiquesDe, choixEnAttente, classesDe, competencesDe, degatsDArme, donDeBase, donsAcquis, donsDeRace, durabiliteDArme,
   armureParPartie, emplacementsDeSorts, livresDe, maitriseDesSorts, maitrisesParFamille, modeHyperDe, nmDuSort, npmDesSorts, partiesDeLArmure, progressionXp, resistancesDe, sortPrepare,
-  sourcesDeMaitrise, trouver, valeursDuMoment, armeDeLaLigne, actionsDeLaFiche, donsVariables, choixDesDons,
+  sourcesDeMaitrise, trouver, valeursDuMoment, armeDeLaLigne, actionsDeLaFiche, donsVariables, choixDesDons, materiauDeLaLigne,
 } from './fiche-moteur.mjs';
+import { armeLegendaireDisparue } from './fiche-armes-legendaires.mjs';
 import {
   CASES_CARACTERISTIQUES, CASES_COMPETENCES, CASES_POSTURES, CASES_RESISTANCES, DONS, EMPLACEMENTS_DU_MODELE, LONGUEUR_MAX_D_UNE_CASE, MAITRISES,
   ANCIEN_NOM_DU_SITE, MARQUEUR_DES_NOTES, ORDINATEUR, REMPLISSAGE_DE_ATTEINT, casesDesDes, casesDuDon, cle,
@@ -185,6 +186,10 @@ export const LIGNES_D_ARME = Object.freeze({
   amelioration: 'Amélioration',
   element: 'Élément',
   ameliorationElement: 'Amélioration de l’élément',
+  // arme légendaire (décision R524) : ce que ses dégâts demandent
+  armeOrigine: 'Arme d’origine',
+  prise: 'Prise',
+  nombre: 'Nombre',
   // ne s'écrit plus (décision R401 : le type de dégâts ne se choisit plus) ; l'import relit la ligne d'un classeur d'avant (« Type de dégâts : Taille ») et la dit dans `nonRepris`
   typeDegats: 'Type de dégâts',
   deuxArmes: 'Deux armes',
@@ -716,9 +721,14 @@ export function lireAccessoire(regles, lignes) {
 export function partiesDeLArme(regles, fiche, rang) {
   const ligne = (fiche.armes ?? []).find((x) => entier(x.rang) === rang);
   const arme = armeDeLaLigne(regles, ligne);
-  if (!ligne || (vide(ligne.arme_id) && !arme)) return { relues: [], affichees: [] };
+  if (!ligne || (vide(ligne.arme_id) && !arme && !ligne.objet_legendaire_id)) return { relues: [], affichees: [] };
   const relues = [];
-  const materiau = !arme?.elementaire && ligne.materiau_id && nomDe(regles.materiaux_armes, ligne.materiau_id);
+  if (arme?.origine) relues.push(`${LIGNES_D_ARME.armeOrigine}${SEPARATEUR_DE_CLE}${arme.origine.nom}`);
+  if (arme?.legendaire && !vide(ligne.nombre)) {
+    if (arme.legendaire.degats?.selon_la_prise) relues.push(`${LIGNES_D_ARME.prise}${SEPARATEUR_DE_CLE}${Number(ligne.nombre) === 2 ? 'deux mains' : 'une main'}`);
+    else relues.push(`${LIGNES_D_ARME.nombre}${SEPARATEUR_DE_CLE}${ligne.nombre}`);
+  }
+  const materiau = arme?.legendaire ? materiauDeLaLigne(regles, ligne)?.nom : !arme?.elementaire && ligne.materiau_id && nomDe(regles.materiaux_armes, ligne.materiau_id);
   if (materiau) relues.push(`${LIGNES_D_ARME.composition}${SEPARATEUR_DE_CLE}${materiau}`);
   const amelioration = trouver(regles.ameliorations ?? [], ligne.amelioration_id);
   if (amelioration) relues.push(`${LIGNES_D_ARME.amelioration}${SEPARATEUR_DE_CLE}${texteDAmelioration(amelioration)}`);
@@ -730,6 +740,11 @@ export function partiesDeLArme(regles, fiche, rang) {
   for (const n of degatsDArme(regles, fiche, rang)?.nonComptes ?? []) {
     // les raisons, comme l'infobulle des dégâts de la page (« mains » : libellée par la page, pas par lib/degats-texte.mjs)
     const raison = n.raison === 'mains' ? 'arme à une main non écrite' : RAISONS[n.raison] ?? n.raison;
+    // un bonus écrit qui ne se lit pas (arme légendaire) : le texte tel qu'écrit
+    if (n.valeur === null) {
+      affichees.push(`${LIGNES_D_ARME.nonCompte}${SEPARATEUR_DE_CLE}${n.nom} : ${n.texte}`);
+      continue;
+    }
     affichees.push(`${LIGNES_D_ARME.nonCompte}${SEPARATEUR_DE_CLE}${n.nom} ${signe(n.valeur)} (${raison})`);
   }
   return { relues, affichees };
@@ -761,9 +776,10 @@ export function lignesDArme(regles, fiche, rang) {
  * `entier` : le texte n'est que la part relue (recollée à sa suite dans la note), sans part affichée.
  */
 export function lireEffetDArme(texte, { affichees = null, catalogue = null, entier: seul = false } = {}) {
-  const lu = { composition: null, typeDegats: null, amelioration: null, element: null, ameliorationElement: null, effetEnPlus: null, libres: [], ecartees: [], affichageRetrouve: true };
+  const lu = { composition: null, typeDegats: null, amelioration: null, element: null, ameliorationElement: null, armeOrigine: null, prise: null, nombre: null, effetEnPlus: null, libres: [], ecartees: [], affichageRetrouve: true };
   const champs = new Map([[cle(LIGNES_D_ARME.composition), 'composition'], [cle(LIGNES_D_ARME.typeDegats), 'typeDegats'], [cle(LIGNES_D_ARME.amelioration), 'amelioration'],
-    [cle(LIGNES_D_ARME.element), 'element'], [cle(LIGNES_D_ARME.ameliorationElement), 'ameliorationElement']]);
+    [cle(LIGNES_D_ARME.element), 'element'], [cle(LIGNES_D_ARME.ameliorationElement), 'ameliorationElement'],
+    [cle(LIGNES_D_ARME.armeOrigine), 'armeOrigine'], [cle(LIGNES_D_ARME.prise), 'prise'], [cle(LIGNES_D_ARME.nombre), 'nombre']]);
   const { lignes, affichage, retrouvee, coupee } = seul
     ? { lignes: String(texte ?? '').replace(/\r\n?/g, '\n').split('\n'), affichage: null, retrouvee: true, coupee: false }
     : partAffichee(String(texte ?? '').replace(/\r\n?/g, '\n'), affichees, catalogue);
@@ -1150,13 +1166,17 @@ export function cellulesDeLaFiche(regles, fiche, { date = 'JJ/MM/AAAA', zones = 
   const horsDeLaGrille = maitrises.filter((l) => !MAITRISES.some((m) => m.famille === l.famille) && l.comptes > 0).map((l) => avertissementDeFamilleHorsDeLaGrille(l.nom, l.des));
 
   // armes
+  const legendairesDisparues = [];
   O.armes.forEach((cases, i) => {
     const rang = i + 1;
     const ligne = f.armes.find((x) => entier(x.rang) === rang);
     // une arme du catalogue ou une arme élémentaire (décision R401 : son nom dans la case de l'arme ; sa portée, celle du tableau si elle y est écrite, sinon celle de son arme de base)
     const arme = armeDeLaLigne(regles, ligne);
-    if (!ligne || (vide(ligne.arme_id) && !arme)) return;
-    ecrire(cases.nom, arme?.nom ?? ligne.arme_id, RELUE);
+    if (!ligne || (vide(ligne.arme_id) && !arme && !ligne.objet_legendaire_id)) return;
+    // une forme d'arme légendaire qui n'existe plus : dite, jamais sautée
+    const disparue = armeLegendaireDisparue(regles, ligne);
+    if (disparue) legendairesDisparues.push(`Arme ${rang} : ${disparue.libelle}`);
+    ecrire(cases.nom, arme?.nom ?? disparue?.libelle ?? ligne.arme_id, RELUE);
     const degats = degatsDArme(regles, f, rang);
     if (degats) ecrire(cases.degats, degats.texte);
     ecrireEnDeuxParts(cases.effet, partiesDeLArme(regles, f, rang));
@@ -1416,6 +1436,7 @@ export function cellulesDeLaFiche(regles, fiche, { date = 'JJ/MM/AAAA', zones = 
   // une note trop longue pour sa case : alignée en haut, ses premières lignes (celles du joueur, puis ce que le modèle n'a pas de case pour écrire) restent à l'écran
   if (zones?.get(O.note) && !tientDans(cellules[O.note], zones.get(O.note))) alignements[O.note] = { vertical: 'top' };
   avertissements.push(...horsDeLaGrille);
+  avertissements.push(...legendairesDisparues.map((x) => `${x} : elle n’existe plus sur le site, le classeur n’en garde que le nom.`));
   // une autre case plus longue que ce qu'une case de tableur garde (sans `zones`, rien n'est coupé ici) : lib/tableur-ecriture.mjs en coupera la fin
   for (const [adresse, valeur] of Object.entries(cellules)) {
     if (adresse !== O.note && typeof valeur === 'string' && valeur.length > LONGUEUR_MAX_D_UNE_CASE) {
