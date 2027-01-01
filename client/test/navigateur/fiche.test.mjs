@@ -1093,6 +1093,12 @@ test('R524 : une arme légendaire à arme d’origine se choisit dans la liste, 
   await page.locator('a[href="#zone-jeu"]').click();
   await page.locator('a[href="#etape-armes"]').click();
   const volet = carte.locator('.objet__effets');
+  // l'élément dans lequel l'arme frappe s'y lit, tel qu'écrit sur la page de l'objet
+  const frappe = await page.evaluate(async () => (await (await fetch(document.querySelector('#fiche').dataset.regles)).json()).armes_legendaires.find((l) => l.element));
+  assert.ok(frappe, 'une arme légendaire de la base écrit son élément');
+  await porter(frappe.id);
+  assert.ok((await volet.textContent()).includes(frappe.element));
+  await porter(id);
   await volet.locator('summary').click();
   await carte.locator('select[aria-label$="amélioration"]').evaluate((s) => { s.value = [...s.options].find((o) => o.value)?.value ?? ''; s.dispatchEvent(new Event('change', { bubbles: true })); });
   assert.equal(await volet.evaluate((d) => d.open), true);

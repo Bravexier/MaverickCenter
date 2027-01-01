@@ -40,6 +40,7 @@ const A = {
   origine: arme('Origine', { degats: '+10', famille_id: null }, { arme_origine: `Choisir l’arme en ${ARGENT.nom} d’origine` }),
   libre: arme('Libre origine', { degats: '+7', famille_id: null }, { arme_origine: 'Choisir l’arme d’origine' }),
   lune: arme('Lune', { degats: 'selon la lune' }, {}, EPEE),
+  element: arme('Élément', { element: 'feu ou neutre', texte: '- Effet d’essai' }, {}, EPEE),
 };
 // une arme de monstre d'essai : l'état d'import n'en a aucune
 const MONSTRE = { ...EPEE, id: 'essai/arme-de-monstre', nom: 'Griffe d’essai', de_monstre: true };
@@ -54,6 +55,10 @@ test('liste des armes : libellés, infobulle, groupes par famille, celles à arm
   assert.equal(P.libelleDArmeLegendaire(A.super), 'Super (arme légendaire, Mode Super)');
   const bulle = P.infobulleDArmeLegendaire(A.fixe).split('\n');
   assert.deepEqual(bulle, ['Type d’essai', 'Magie requise : Feu', 'Alignement : Neutre', 'Effet d’essai', 'Mode Super :', 'Super d’essai']);
+  // l'élément dans lequel l'arme frappe, tel qu'écrit sur la page de l'objet ; rien quand il ne l'est pas
+  assert.equal(P.elementDArmeLegendaire(A.element), 'Tape dans l’élément : feu ou neutre');
+  assert.equal(P.elementDArmeLegendaire(A.fixe), null);
+  assert.deepEqual(P.infobulleDArmeLegendaire(A.element).split('\n'), ['Type d’essai', 'Tape dans l’élément : feu ou neutre', 'Effet d’essai']);
   const g = P.legendairesParGroupe(regles);
   assert.deepEqual(g.selonLOrigine, [A.origine, A.libre]);
   assert.ok(g.parFamille.get('epees').includes(A.fixe));

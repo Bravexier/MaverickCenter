@@ -9,12 +9,16 @@ export const GROUPE_SELON_LORIGINE = 'Selon l’arme d’origine';
 /** « Absolvence (arme légendaire) », « Saturio (arme légendaire, Concordia) », « Concordia (arme légendaire, Mode Super) ». */
 export const libelleDArmeLegendaire = (l) => `${l.nom} (arme légendaire${l.mode_super ? ', Mode Super' : l.forme_de ? `, ${l.forme_de}` : ''})`;
 
-/** L'infobulle d'une option : type, magie requise, alignement, effets, Mode Super ; une information par ligne. */
+/** « Tape dans l'élément : feu ou neutre », tel qu'écrit sur la page de l'objet (les mots de son champ), ou null. */
+export const elementDArmeLegendaire = (l) => (l?.element ? `Tape dans l’élément : ${l.element}` : null);
+
+/** L'infobulle d'une option : type, magie requise, alignement, élément, effets, Mode Super ; une information par ligne. */
 export function infobulleDArmeLegendaire(l) {
   return [
     l.type,
     l.magie_requise ? `Magie requise : ${l.magie_requise}` : null,
     l.alignement ? `Alignement : ${l.alignement}` : null,
+    elementDArmeLegendaire(l),
     ...(l.effets ?? []),
     ...(l.mode_super_effet?.length ? ['Mode Super :', ...l.mode_super_effet] : []),
   ].filter(Boolean).join('\n');

@@ -206,10 +206,10 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   élément que cette arme », la phrase de la page « Pièces élémentaires » en infobulle ; `sortsFerDAutreElement`) ; rien n'est compté.
 - **Armes légendaires** (décision R524) : la liste de chaque arme les propose toutes, à tout personnage, sans avertissement, « Nom (arme légendaire) »
   (« (arme légendaire, Concordia) » pour une forme, « (arme légendaire, Mode Super) »), à la fin du groupe de leur famille ; celles à arme d'origine
-  (Champicer, Foudre étincelante) dans un dernier groupe « Selon l'arme d'origine » ; en infobulle, type, magie requise, alignement, effets et Mode Super. Sous
+  (Champicer, Foudre étincelante) dans un dernier groupe « Selon l'arme d'origine » ; en infobulle, type, magie requise, alignement, élément, effets et Mode Super. Sous
   la liste, ce qu'elles demandent, rien n'étant choisi d'office (`lib/fiche-armes-legendaires.mjs`, choix à faire) : « Arme d'origine » (catalogue sans
   armes de monstre), « Prise » (« À une main (+10) »), ou le nombre sous le texte écrit (liste jusqu'au maximum, sinon champ). Puis la pastille
-  « Arme légendaire » (lien vers la page de l'objet, nouvel onglet) et le volet replié « Effets » (« Effets et Mode Super »). Dégâts : les dés de la maîtrise de la
+  « Arme légendaire » (lien vers la page de l'objet, nouvel onglet) et le volet replié « Effets » (« Effets et Mode Super »), l'élément dans lequel l'arme frappe en tête. Dégâts : les dés de la maîtrise de la
   famille, au moins le minimum écrit, plus les dés de l'arme (nommés en infobulle) et le bonus écrit ; avec une arme d'origine, le sien s'ajoute sur une ligne
   à part ; sans elle, pas de pastille. Un bonus écrit qui ne se lit pas est cité parmi les non comptés. Solidité : la valeur écrite et les crans de
   l'amélioration, sinon celle de l'arme d'origine ; sans l'une ni l'autre, pas de curseur. Composition : grisée sans arme d'origine, ou sur un matériau

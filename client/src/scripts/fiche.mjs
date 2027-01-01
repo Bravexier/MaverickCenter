@@ -62,7 +62,7 @@ import {
 } from '../lib/fiche-moteur.mjs';
 import { creatureAuNpm, FPVSIA, vautAuNpm } from '../lib/creature-npm.mjs';
 import { listeDeChoix } from './liste-choix.mjs';
-import { GROUPE_SELON_LORIGINE, armeLegendaireDisparue, champsDeLArmeLegendaire, compositionDeLArme, groupesDArmesDOrigine, infobulleDArmeLegendaire, legendairesParGroupe, libelleDArmeLegendaire, lignesDesDes, nomDeLObjetLegendaire } from '../lib/fiche-armes-legendaires.mjs';
+import { GROUPE_SELON_LORIGINE, armeLegendaireDisparue, champsDeLArmeLegendaire, compositionDeLArme, elementDArmeLegendaire, groupesDArmesDOrigine, infobulleDArmeLegendaire, legendairesParGroupe, libelleDArmeLegendaire, lignesDesDes, nomDeLObjetLegendaire } from '../lib/fiche-armes-legendaires.mjs';
 import { creerBiographie } from './fiche-biographie.mjs';
 import { normaliserBiographie, referencesDesImages, sansImage } from '../lib/biographie.mjs';
 import { choisirAuRang, estReponseSeule, idsDesDieux, lignesDeDieux } from '../lib/dieux-seuls.mjs';
@@ -3464,7 +3464,7 @@ function construireEquipement() {
     // pastilles de sa compétence et de ses mains (pastilleDeLArme, pastilleDesMains), sur leur propre ligne sous l'arme choisie (à côté du rang, une carte
     // étroite les coupait et faisait passer les dés à la ligne) ; rien sans arme
     const etiquettes = el('ul', { class: 'bandeau__pastilles', 'aria-label': `Arme ${rang} : compétence et mains` });
-    // une arme légendaire (R524) : sous la liste, ce qu'elle demande (arme d'origine, prise, nombre) ; ses effets et son Mode Super dans un volet replié
+    // une arme légendaire (R524) : sous la liste, ce qu'elle demande (arme d'origine, prise, nombre) ; son élément, ses effets et son Mode Super dans un volet replié
     const reglages = champsDeLArmeDeLaFiche(rang);
     const effetsResume = el('summary', {});
     const effetsTexte = el('div', {});
@@ -3516,13 +3516,14 @@ function construireEquipement() {
         etiquettes.dataset.cle = cleDesEtiquettes;
         etiquettes.replaceChildren(...[pastilleDeLArme(arme), pastilleDesMains(arme), pastilleDeMonstre(arme), pastilleLegendaire(arme)].filter(Boolean));
       }
-      effets.hidden = !(legendaire?.effets.length || legendaire?.mode_super_effet.length);
+      const elementFrappe = elementDArmeLegendaire(legendaire);
+      effets.hidden = !(elementFrappe || legendaire?.effets.length || legendaire?.mode_super_effet.length);
       const cleDesEffets = legendaire && !effets.hidden ? legendaire.id : '';
       if (effets.dataset.cle !== cleDesEffets) {
         effets.dataset.cle = cleDesEffets;
         effetsResume.textContent = legendaire?.mode_super_effet.length ? 'Effets et Mode Super' : 'Effets';
         effetsTexte.replaceChildren(...(legendaire ? [
-          ...legendaire.effets.map((t) => el('p', {}, t)),
+          ...[elementFrappe, ...legendaire.effets].filter(Boolean).map((t) => el('p', {}, t)),
           ...(legendaire.mode_super_effet.length ? [el('p', {}, el('strong', {}, 'Mode Super')), ...legendaire.mode_super_effet.map((t) => el('p', {}, t))] : []),
         ] : []));
       }

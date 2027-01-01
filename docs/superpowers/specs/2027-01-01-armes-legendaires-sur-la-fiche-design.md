@@ -132,12 +132,12 @@ Un module pur, `lib/armes-legendaires.mjs`, lit un bloc et rend l'arme : une seu
 
 **Règles** : `regles.armes_legendaires`, une entrée par bloc choisissable : un bloc d'une arme qui a une famille et des dégâts, ou le bloc 1 d'un objet à arme d'origine. `id` = `<page_id>#<rang>` ; l'entrée porte tout ce que §4 a lu, plus le nom, l'objet d'une forme, la forme du Mode Super, le type, l'adresse de la page, la magie requise, l'alignement, les effets et le Mode Super en texte simple (mots-clés rendus en clair).
 
-**La liste** : à la fin du groupe de leur famille, après les armes élémentaires, « Absolvence (arme légendaire) », « Saturio (arme légendaire, Concordia) », « Concordia (arme légendaire, Mode Super) ». Champicer et Foudre étincelante : un dernier groupe « Selon l'arme d'origine ». Infobulle : type, magie requise, alignement, effets, Mode Super. Toutes, pour tout personnage (R524).
+**La liste** : à la fin du groupe de leur famille, après les armes élémentaires, « Absolvence (arme légendaire) », « Saturio (arme légendaire, Concordia) », « Concordia (arme légendaire, Mode Super) ». Champicer et Foudre étincelante : un dernier groupe « Selon l'arme d'origine ». Infobulle : type, magie requise, alignement, élément, effets, Mode Super. Toutes, pour tout personnage (R524).
 
 **Une fois choisie** :
 - à côté de la compétence et des mains, la pastille « Arme légendaire », lien vers la page de l'objet ;
 - sous elle, selon l'arme : « Arme d'origine » (les armes du catalogue, par famille), « Prise » (« À une main (+10) », « À deux mains (+15) ») ou le nombre, sous le texte écrit (« +2 par gemme-étoile présente »). Rien n'est choisi d'office : tant qu'il manque, la fiche le dit sur place et dans ses choix en attente, et le bonus qui en dépend n'est pas compté ;
-- ses effets et son Mode Super, dans un volet replié ;
+- l'élément dans lequel elle frappe (« Tape dans l'élément : … », les mots de sa page), ses effets et son Mode Super, dans un volet replié ;
 - « Composition » : grisée sans arme d'origine ; grisée sur le matériau imposé (Champicer : Argent) ; libre sinon, le fer au départ (R49).
 
 **Le choix** (`armesApresChoix`) : quand l'emplacement porte une arme du catalogue et qu'on choisit une arme à arme d'origine, cette arme devient l'arme d'origine, avec sa composition (sauf matériau imposé) ; de Champicer à Foudre étincelante, et l'inverse, l'arme d'origine déjà choisie reste. Une arme de monstre ne peut pas être arme d'origine, comme sur la page de l'objet : la liste ne la propose pas, et celle que l'emplacement portait ne le devient pas. L'amélioration et l'effet en plus restent, comme pour une arme élémentaire (R167) ; la solidité d'une autre arme repart de son maximum (R74), y compris d'une légendaire à une autre. Choisir une arme ordinaire ou élémentaire vide les colonnes de la légendaire.
@@ -160,7 +160,7 @@ Un module pur, `lib/armes-legendaires.mjs`, lit un bloc et rend l'arme : une seu
 
 ## 7. Questions à consigner (docs/sql/a-valider.md)
 
-Consignées en §22 (LE1 à LE12), avec ce qui est appliqué en attendant. À poser au propriétaire :
+Consignées en §22 (LE1 à LE13), avec ce qui est appliqué en attendant. À poser au propriétaire :
 - LE1 : le « +N » est-il le bonus de l'arme, ou s'ajoute-t-il à celui de l'arme ordinaire (et, pour Champicer et Foudre étincelante, à celui de l'arme d'origine) ? Appliqué : remplace pour une arme à nom propre, s'ajoute à l'arme d'origine.
 - LE12 : Mode Super de la Hache et de la Lance du Bourreau déchiré, à échanger ? Rien d'appliqué.
 
