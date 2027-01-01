@@ -76,7 +76,6 @@ test('0206 : un refus par CHECK ; une forme disparue est signalée, jamais refus
 
 // ------------------------------------------------------------------------------------------------------------------------------------ retraits (R42)
 const regles = reglesDImport();
-// une arme du catalogue que rien d'autre ne cite : elle peut disparaître d'une copie des règles
 const OBJET = 'lore/objet-d-essai';
 const dossier = dossierTemporaire('fiches-legendaires');
 
@@ -92,6 +91,7 @@ function reglesAvecUnObjet(nom) {
   db.close();
   return chemin;
 }
+// une arme du catalogue que rien d'autre ne cite : elle peut disparaître d'une copie des règles
 const ARME = (() => {
   const db = new DatabaseSync(cheminDImport(), { readOnly: true });
   try {

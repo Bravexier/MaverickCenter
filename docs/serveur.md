@@ -160,6 +160,9 @@ nouvelles règles, `arme_id` NULL) n'est pas recopiée (`LIGNES_ECARTEES.personn
 (`armeElementaireRetiree`, « est retirée : les armes élémentaires sont remplacées par 42 armes… »). Une ligne datée par arme, nature `arme_elementaire`
 (`ligneDeRetrait`), listée dans `base.retraits`. Une arme élémentaire n'est jamais une arme supprimée du catalogue (R52 : `arme_id` NULL) ; une arme élémentaire disparue des règles reste une
 clé rompue qui bloque.
+Arme légendaire (R524) : son objet supprimé (avec sa page, ou absent des nouvelles règles), la ligne part avec une note (`ELEMENTS_RETIRES`) ; son arme
+d'origine supprimée du catalogue, la ligne reste, `arme_origine_id` et `materiau_id` sont vidés et c'est noté (`RETRAITS`, `vise: 'arme_origine'`). Une
+forme retirée seule de son objet est signalée (`arme_legendaire_sans_forme`), jamais refusée.
 Des règles qui ont encore la table alors que le service la sait retirée
 (service et règles qui ne vont pas ensemble), ou une table retirée sans conversion, bloquent la reconstruction avec ce message. Une table retirée de la
 section 13 va donc dans `TABLES_RETIREES`, avec sa conversion. La base remplacée est d'abord archivée (`db/archives/`) : l'archive garde donc la base
@@ -418,10 +421,10 @@ dons, race, magie innée : un changement de classe qui le baisse retire l'armure
 l'écriture, dans la même transaction ; puis `noterLesRetraits`). La page `/fiche/` convertit de même une fiche
 importée qui porte les deux (`sansPartiesRetirees`, `armureTransformee`). Une arme d'avant la migration 0081 (un élément posé sur une arme du
 catalogue, `armes[].amelioration_elementaire_id`) prend la forme d'aujourd'hui (décision R401 : l'élément part ; `armesDAvant`, la même règle que la base vivante), ce qu'elle perd
-noté, daté. Une arme est une arme du catalogue **ou** une arme élémentaire (`armes[].arme_id` ou `armes[].arme_elementaire_id`) : aucune des deux,
-ou un matériau sur une arme élémentaire, est refusé (`400`, message en français : `CHECKS_DE_LA_FICHE` de `serveur/fiches.mjs`) ; de même un type de
-dégâts choisi (`armes[].type_degats_choisi`) sur une arme du catalogue : le type de dégâts ne se choisit plus (R401), la colonne est inerte. Sur une
-arme élémentaire, une valeur laissée par une page d'avant est relue telle quelle, sans signalement. Une arme d'avant convertie n'a pas de type choisi (NULL) ; sur une base d'avant 0081, `type_degats_choisi` vide est ignoré
+noté, daté. Une arme est une arme du catalogue (`armes[].arme_id`), une arme élémentaire (`armes[].arme_elementaire_id`) **ou** une arme légendaire
+(`objet_legendaire_id` et `objet_legendaire_rang`, avec `arme_origine_id` et `nombre` : R524, migration 0206), l'une des trois ; un matériau sur une arme
+élémentaire, ou légendaire sans arme d'origine, est refusé, comme le reste des CHECK (`400`, message en français : `CHECKS_DE_LA_FICHE` de
+`serveur/fiches.mjs`). `type_degats_choisi` a quitté la table (0206) : vide, d'une page ou d'un export d'avant, il est ignoré ; rempli, refusé
 (`DEPART_DES_COLONNES_AJOUTEES`). Rien de calculé n'y est
 stocké. Les maîtrises d'armes sont des choix : `maitrise_choix`, une ligne par point à choisir d'une source (`source` : l'id du don, ou
 `<classe>#maitrise-arme:<rang>` pour une ligne de maîtrise de classe ; `rang` : le numéro du point ; `arme_famille_id`), les points et les dés de chaque
