@@ -5,6 +5,7 @@
 //   - l'adresse d'une entité créée tombe sur la page 404 du site : on y dessine sa page à partir de la base vivante, avec ses champs modifiables
 //     (les mêmes attributs `data-ed` que les gabarits), pour la compléter ; une classe créée y reçoit aussi ses spécialités et ses dons (D11 :
 //     src/scripts/edition/classes.mjs) ;
+//     un objet légendaire créé de même (adresse de sa page du Codex) : sa fiche (edition/objets.mjs#pageDObjet), que l'extension `objets` complète ;
 //   - l'adresse d'une page renommée dont le fichier n'est pas encore refabriqué (R316) renvoie à l'adresse où le site construit la sert encore ;
 //   - l'adresse d'un don créé (sa fiche n'existe pas encore) mène à son ancre sur la page de sa classe ;
 //   - une page des Règles créée (lot de l'édition des menus : « + Ajouter une page », « Créer la page » d'une entrée « bientôt » ; edition/menus.mjs) :
@@ -30,6 +31,7 @@ import { nomDuProtege } from '../../lib/mots-cles-proteges.mjs';
 import { menuDeLaPageCreee } from '../../lib/ordre-des-menus.mjs';
 import { htmlDeLaPageDeNotion, peutEtreUnePageDeNotion } from '../../lib/page-de-notion-rendu.mjs';
 import { TAG_RACE_HYBRIDE } from '../../lib/race-kinds.mjs';
+import { pageDObjet } from './objets.mjs';
 
 // la page 404 d'une adresse que la base a déjà renommée (R316) renvoie vers l'adresse où le site construit sert encore la page (lib/metiers.mjs#adresseEncoreServie)
 export { adresseEncoreServie };
@@ -213,11 +215,12 @@ async function dessinerPage(ed, lignes) {
     return true;
   }
   const page = lignes.find((l) => l.table === 'page' && l.cle.id === id && l.ligne);
-  if (!page || !PAGES[type]) return false;
-  const rendu = PAGES[type](lignes, id, ed.listes.motsCles);
+  const objet = type === 'lore' ? pageDObjet(lignes, id, ed) : null;
+  if (!page || (!PAGES[type] && !objet)) return false;
+  const rendu = objet ?? PAGES[type](lignes, id, ed.listes.motsCles);
   if (!rendu) return false;
   poserLaPage(ed, rendu);
-  document.querySelector('main .muted a')?.setAttribute('href', `${ed.base}${type}/`);
+  if (!objet) document.querySelector('main .muted a')?.setAttribute('href', `${ed.base}${type}/`);
   ed.page = id;
   for (const l of lignes) if (l.ligne) ed.appliquerLigne(l.table, l.cle, l.ligne);
   return true;

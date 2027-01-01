@@ -20,7 +20,7 @@ import { NIVEAUX_DE_DON, TYPES_DE_DON_SAISIE } from './dons-edition.mjs';
 import { CIBLES_DES_BONUS, CONDITIONS_DES_BONUS, GENRES_D_ARMES, MESURES_DES_BONUS, ZONES_DES_BONUS } from './don-bonus.mjs';
 import { POTENTIEL_ILLIMITE } from './potentiel-illimite.mjs';
 import { dimensionsDuPortrait, empreinte, estUnPortrait, limiteDePortrait, PORTRAIT_MAX, resumeDuPortrait } from './portrait.mjs';
-import { CHOIX_DES_MAINS, ECRITURES_DE_COMPETENCE } from './arme-champs.mjs';
+import { CHOIX_DES_MAINS, ECRITURES_COMPTEES, ECRITURES_DE_COMPETENCE } from './arme-champs.mjs';
 import { TYPES_D_ARMURE } from './armure-champs.mjs';
 import { EPOQUES, PORTEES } from './chronologie.mjs';
 
@@ -165,6 +165,12 @@ export function typeDeTexte(table, colonne) {
 }
 
 /** La compétence d'arme d'un objet légendaire (codes du CHECK de `objet_legendaire_bloc.competence`, migration 0203). */
+/** Les catégories d'un objet légendaire (codes du CHECK de `objet_legendaire.categorie`). */
+export const CATEGORIES_D_OBJET_LEGENDAIRE = Object.freeze([
+  Object.freeze({ valeur: 'arme', libelle: 'Arme' }),
+  Object.freeze({ valeur: 'autre', libelle: 'Autre objet' }),
+]);
+
 export const COMPETENCES_D_OBJET_LEGENDAIRE = Object.freeze([
   Object.freeze({ valeur: 'arme-lourde', libelle: 'Lourde' }),
   Object.freeze({ valeur: 'arme-legere', libelle: 'Légère' }),
@@ -470,7 +476,10 @@ export const TABLES = {
       competence_brut: { type: 'choix', libelle: 'Compétence', requis: true, choix: ECRITURES_DE_COMPETENCE.map((c) => ({ valeur: c, libelle: c })) },
       type_id: { type: 'choix', libelle: 'Type d’arme', requis: true, liste: 'typesDArmes' },
       cout_brut: { type: 'ligne', libelle: 'Coût (« 10 Ro »)' },
-      effet: { type: 'texte', libelle: 'Effet (dégâts, portée, solidité, origine… : les colonnes en sont tirées)' },
+      effet: {
+        type: 'texte', libelle: 'Effet (dégâts, portée, solidité, origine… : les colonnes en sont tirées)', aideEnPlace: true,
+        aide: `Écritures comptées, séparées par des virgules : ${ECRITURES_COMPTEES.map((e) => `« ${e} »`).join(', ')} ; une autre écriture reste du texte.`,
+      },
       description: { type: 'texte', libelle: 'Description' },
       depart_possible: { type: 'choix', libelle: 'Arme de départ', requis: true, choix: OUI_NON },
       // la remarque (décision R91 : « pouvoir modifier la présence ou non de la remarque et en modifier le contenu ») : l'étoile ★ à côté du nom, son
@@ -886,12 +895,13 @@ export const TABLES = {
       remarque: { type: 'texte', libelle: 'Remarque' },
     },
   },
-  // les objets légendaires (migration 0203) : la fiche d'un objet (page du Codex) et ses blocs ; tout est facultatif (saisie vide : NULL). `categorie`, `figure`, `illustration` et
-  // `mode_super` ne se modifient pas sur le site, les magies non plus (un lot de changements les pose) ; le titre d'un bloc est jugé par son rang
-  // (serveur/edition.mjs#OBJET_LEGENDAIRE_BLOC : requis au-delà du rang 1, refusé au rang 1)
+  // les objets légendaires (migration 0203) : la fiche d'un objet (page du Codex) et ses blocs ; tout est facultatif (saisie vide : NULL), sauf la catégorie.
+  // `figure`, `illustration` et `mode_super` ne se modifient pas sur le site (un lot de changements les pose) ; les magies, par CHAMPS_HORS_COLONNES ; le titre
+  // d'un bloc est jugé par son rang (serveur/edition-objets-legendaires.mjs : requis au-delà du rang 1, refusé au rang 1)
   objet_legendaire: {
     libelle: 'Objet légendaire',
     colonnes: {
+      categorie: { type: 'choix', libelle: 'Catégorie', requis: true, choix: CATEGORIES_D_OBJET_LEGENDAIRE },
       arme_origine: { type: 'ligne', libelle: 'Choix de l’arme d’origine' },
       lore_origine: { type: 'ligne', libelle: 'Origine' },
       lore_rarete: { type: 'ligne', libelle: 'Rareté' },
@@ -1170,8 +1180,12 @@ export const COLONNES_VIRTUELLES = Object.freeze({
  * du propriétaire « Demander ou retirer », R192 : « Passer à « Variable » demande la magie (innée ou acquise) ; quitter « Variable » retire le lien à la
  * magie. ») ; serveur/edition.mjs#suivreLaMagieDuDon. L'API /api/v1/ les accepte au PATCH de la ressource de la table.
  */
+/** Les magies (écus) d'un objet légendaire : zéro, une ou plusieurs (liste `magiesDesEcus` de GET /api/edition/listes/). */
+const CHAMP_DES_MAGIES_D_UN_OBJET = Object.freeze({ type: 'categories', libelle: 'Magies (écus)', liste: 'magiesDesEcus' });
 export const CHAMPS_HORS_COLONNES = Object.freeze({
   capacite: Object.freeze({ magie: CHAMP_DE_LA_MAGIE_D_UN_DON_VARIABLE }),
+  // les magies (écus) d'un objet légendaire : les lignes d'objet_legendaire_magie, dans l'ordre donné ; liste vide : aucune
+  objet_legendaire: Object.freeze({ magies: CHAMP_DES_MAGIES_D_UN_OBJET }),
 });
 /** Nature d'une race (demande du propriétaire : une race hybride peut être créée avant sa classe raciale ; lib/race-kinds.mjs). */
 const NATURES_DE_RACE = [
@@ -1271,6 +1285,34 @@ export const ENTITES = {
       monstre_id: { type: 'ligne', libelle: 'Monstre', requis: true },
       capacite_commune_id: { type: 'ligne', libelle: 'Capacité (identifiant, ou « @i » : créée plus haut dans le lot)', requis: true },
       ...champsDe('monstre_capacite', ['prefixe', 'sorts']),
+    },
+  },
+  // un objet légendaire (demande du propriétaire, 2027-01-01) : sa page du Codex (lore « À compléter. »), son mot-clé, l'objet, ses magies et le bloc de rang 1 ;
+  // tout est facultatif sauf le nom et la catégorie (« arme » d'office). Supprimé avec sa page (R424 : les fiches qui l'ont le perdent, note datée)
+  objet_legendaire: {
+    table: 'objet_legendaire',
+    libelle: 'objet légendaire',
+    nouveau: 'Nouvel objet légendaire',
+    suppression: true,
+    champs: {
+      nom: { type: 'ligne', libelle: 'Nom', requis: true },
+      categorie: {
+        type: 'choix', libelle: 'Catégorie', requis: true, defaut: 'arme', choix: CATEGORIES_D_OBJET_LEGENDAIRE,
+        aide: 'Pour qu’une arme soit proposée sur la fiche de personnage, il lui faut une famille d’armes et des dégâts.',
+      },
+      magies: CHAMP_DES_MAGIES_D_UN_OBJET,
+      ...champsDe('objet_legendaire_bloc', ['type_objet', 'famille_id', 'degats', 'prise', 'competence', 'solidite', 'element', 'magie_requise', 'alignement', 'texte']),
+    },
+  },
+  // une forme, une phase ou une liste d'un objet : bloc de rang suivant, sous son titre ; supprimé au-delà du rang 1 (le rang 1 est l'objet lui-même)
+  objet_legendaire_bloc: {
+    table: 'objet_legendaire_bloc',
+    libelle: 'forme',
+    nouveau: 'Nouvelle forme',
+    suppression: true,
+    champs: {
+      page_id: { type: 'ligne', libelle: 'Objet légendaire (page)', requis: true },
+      titre: { type: 'ligne', libelle: 'Titre', requis: true },
     },
   },
   // une arme dans une famille de la page des armes (demande du propriétaire : « Fais donc la possibilité de créer / supprimer des armes ») ; supprimée,

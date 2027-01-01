@@ -295,7 +295,7 @@ const DEFINITIONS = [
   // les objets légendaires (migration 0203), groupés par objet (le titre de sa page du Codex)
   {
     table: 'objet_legendaire', domaine: 'codex', cle: ['page_id'], genre: 'Objet légendaire',
-    colonnes: [{ colonne: 'categorie', libelle: 'Catégorie' }, { colonne: 'figure', libelle: 'Figure de l’écu' }, { colonne: 'illustration', libelle: 'Dessin de l’objet' },
+    colonnes: [{ colonne: 'figure', libelle: 'Figure de l’écu' }, { colonne: 'illustration', libelle: 'Dessin de l’objet' },
       ...colonnesDe('objet_legendaire')],
     valeur: (colonne, v) => (colonne === 'illustration' ? illustrationDite(v) : v),
     groupe: (r, x) => titreDeLObjet(r, x), entite: () => 'Objet légendaire', ordre: (r, x) => [titreDeLObjet(r, x), 0],

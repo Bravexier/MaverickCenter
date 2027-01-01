@@ -212,7 +212,7 @@ function boutonSupprimer(tr) {
 /** Champs du formulaire « Nouvelle arme » ; un champ « choix » prend sa liste du service (ed.listes) ; une arme n'est d'office ni arme de départ ni arme de monstre. */
 const champsDeCreation = (ed) =>
   Object.entries(ENTITES.arme.champs).map(([c, champ]) => ({
-    nom: c, libelle: champ.libelle, type: champ.type, requis: champ.requis, valeur: c === 'depart_possible' || c === 'de_monstre' ? '0' : '',
+    nom: c, libelle: champ.libelle, type: champ.type, requis: champ.requis, aide: champ.aide, valeur: c === 'depart_possible' || c === 'de_monstre' ? '0' : '',
     ...(champ.type === 'choix' ? { choix: champ.choix ?? ed.listes?.[champ.liste] ?? [] } : {}),
   }));
 

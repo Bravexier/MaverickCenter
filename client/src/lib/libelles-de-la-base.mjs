@@ -390,7 +390,7 @@ export const NOMS_DES_COLONNES = geler({
   race_don: { slug: 'Identifiant court', forme: 'Forme', ethnie_id: 'Ethnie de la fiche' },
   race_don_tableau_cellule: { ligne: 'Ligne', colonne: 'Colonne' },
   race_don_tableau_colonne: { derive: 'Rendue depuis l’ethnie' },
-  objet_legendaire: { page_id: 'Page du Codex', categorie: 'Catégorie (arme ou autre)', figure: 'Figure de l’écu', illustration: 'Dessin de l’objet' },
+  objet_legendaire: { page_id: 'Page du Codex', figure: 'Figure de l’écu', illustration: 'Dessin de l’objet' },
   objet_legendaire_bloc: { mode_super: 'Forme du Mode Super' },
   race_mensuration: {
     sexe: 'Public (commun, femelle ou mâle)', taille_min_cm: 'Taille minimale (cm)', taille_moy_cm: 'Taille moyenne (cm)', taille_max_cm: 'Taille maximale (cm)',

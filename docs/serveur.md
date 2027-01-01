@@ -725,10 +725,15 @@ n'existe plus) ; un élément renommé y garde son ancien nom, alors que `/perso
 des règles ne range (`donsValables`). En production (et sur le serveur de test), une fiche qui cite un don, une spécialité, un sort, un métier ou une
 arme supprimé par une livraison en est retirée, avec une note datée, quand la base vivante est refaite (R42, R52).
 
-**Objets légendaires (migration `0203`).** « modifier » écrit les colonnes d'`objet_legendaire` (sauf `categorie`, `figure` et `illustration` ; `arme_origine` compris) et d'`objet_legendaire_bloc` (sauf `mode_super`) ; aucune
-création, ni par le site ni par `ENTITES` : un lot de changements insère la page, son mot-clé, l'objet, ses magies et ses blocs. `titre` d'un bloc : requis
-au-delà du rang 1, refusé au rang 1 (400). Supprimer la page d'un objet, ou la magie d'un de ses écus, emporte les lignes (clés `NOT NULL`, suivies par
-`serveur/edition-suppression-page.mjs`).
+**Objets légendaires (migration `0203`, `serveur/edition-objets-legendaires.mjs`).** « modifier » écrit les colonnes d'`objet_legendaire` (`categorie` comprise ; sauf
+`figure` et `illustration`), ses magies (`magies`, hors colonnes : liste d'identifiants, dans l'ordre des écus ; vide : aucune) et les colonnes
+d'`objet_legendaire_bloc` (sauf `mode_super`). « creer » `objet_legendaire` (`nom` requis, `categorie` « arme » d'office, `magies` et les champs du bloc facultatifs)
+écrit la page `lore/<nom normalisé>` (brouillon, « À compléter. », mot-clé « codex »), son mot-clé de la catégorie « Objet légendaire » (non verrouillé), l'objet,
+ses magies et le bloc de rang 1 (409 si la page existe). « creer » `objet_legendaire_bloc` (`page_id`, `titre`) ajoute une forme au rang suivant ; le rang d'une
+forme supprimée qu'une fiche cite encore n'est pas redonné ; « supprimer » une forme : rang 2 et plus (409 au rang 1), la fiche qui l'avait garde sa ligne.
+« supprimer » `objet_legendaire` (`page_id`) supprime la page et ce qui en dépend (R424 : les fiches perdent l'arme, note datée ; 409 si son mot-clé est
+verrouillé). Un lot de changements écrit toujours ces tables ligne à ligne (insertion et suppression génériques). `titre` d'un bloc : requis au-delà du rang 1,
+refusé au rang 1 (400). Supprimer la magie d'un écu emporte la ligne (clés `NOT NULL`, suivies par `serveur/edition-suppression-page.mjs`).
 
 **Fiches de personnage et suppression d'une page (R424, M2)** (suite de R42 ; `serveur/fiches-retraits-elements.mjs`, `ELEMENTS_RETIRES`). Supprimer une page en forçant un mot-clé
 dont l'adresse y mène (décision R424, `serveur/edition-suppression-page.mjs`) retire des fiches, avant d'écrire, ce que la page emporte, en plus des natures de R42 et R52 : la
