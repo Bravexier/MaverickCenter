@@ -22,6 +22,10 @@ import {
   partiesEnTexte, POIDS_DES_ARMURES, POIDS_PORTABLE_MAX, TYPE_FAMILIER, valeurDuPoids,
 } from '../src/lib/fiche-format.mjs';
 
+/** Le nom de l'arme légendaire d'une ligne `pa` (décision R524), lu dans la base `b` : le titre de la forme, sinon celui de la page de l'objet. */
+const nomDeLArmeLegendaire = (b) => `coalesce((SELECT titre FROM ${b}.objet_legendaire_bloc WHERE page_id = pa.objet_legendaire_id AND rang = pa.objet_legendaire_rang),
+  (SELECT titre FROM ${b}.page WHERE id = pa.objet_legendaire_id))`;
+
 /**
  * Les clés étrangères des fiches (section 13) vers les règles qu'un retrait concerne, et ce qu'on fait de la ligne qui cite : `vider` (la colonne passe à
  * NULL : le métier ; la spécialité, dont la ligne de classe reste) ou `supprimer` (la ligne part : un don choisi, un sort). `cle` : de quoi désigner la
@@ -52,6 +56,12 @@ export const RETRAITS = Object.freeze([
   // une arme supprimée (décision R52, comme R42) : son emplacement (arme 1 ou 2) part, avec sa composition et son amélioration ; une arme élémentaire
   // (arme_id NULL, décision R167, migration 0081) n'est jamais visée : elle ne se supprime pas sur le site de dev (sa source est la page « Pièces élémentaires »)
   Object.freeze({ table: 'personnage_arme', colonnes: Object.freeze(['arme_id']), vise: 'arme', action: 'supprimer', cle: Object.freeze(['personnage_id', 'rang']) }),
+  // la même arme, choisie comme arme d'origine d'une arme légendaire (décision R524, migration 0206) : l'arme légendaire reste, son arme d'origine et la
+  // composition de celle-ci sont vidées (une autre `vise` : la suppression de la ligne ci-dessus ne doit pas la toucher)
+  Object.freeze({
+    table: 'personnage_arme', colonnes: Object.freeze(['arme_origine_id']), vise: 'arme_origine', action: 'vider', colonne: 'arme_origine_id',
+    aussi: Object.freeze(['materiau_id']), cle: Object.freeze(['personnage_id', 'rang']),
+  }),
 ]);
 
 /**
@@ -201,7 +211,9 @@ function appliquer(db, aRetirer, acc) {
     // chaque table qui cite l'élément (un sort : sa ligne de la liste et son livre, R169) ; une table qu'une base d'avant n'a pas encore est passée
     for (const r of RETRAITS.filter((x) => x.vise === l.vise && aLaTable(db, x.table))) {
       const ou = r.cle.map((c) => `"${c}" = ?`).join(' AND ');
-      const sql = r.action === 'vider' ? `UPDATE main."${r.table}" SET "${r.colonne}" = NULL WHERE ${ou}` : `DELETE FROM main."${r.table}" WHERE ${ou}`;
+      const sql = r.action === 'vider'
+        ? `UPDATE main."${r.table}" SET ${[r.colonne, ...(r.aussi ?? [])].map((c) => `"${c}" = NULL`).join(', ')} WHERE ${ou}`
+        : `DELETE FROM main."${r.table}" WHERE ${ou}`;
       db.prepare(sql).run(...l.cle);
     }
     // un sort retiré emporte sa préparation (personnage_sort_prepare, migration 0183 : clé étrangère composée vers personnage_sort, en cascade ; ici les clés
@@ -285,6 +297,11 @@ export function retirerDesFiches(db, { metiers = [], specialites = [], specialis
     if (!a) continue;
     for (const f of db.prepare(`SELECT ${champsDeFiche}, pa.rang FROM main.personnage_arme pa JOIN main.personnage p ON p.id = pa.personnage_id WHERE pa.arme_id = ?`).all(a.id)) {
       aRetirer.push({ ...f, vise: 'arme', cle: [f.personnage, f.rang], descripteur: { nature: 'arme', id: a.id, nom: a.nom, famille: a.famille ?? null, rang: f.rang } });
+    }
+    // les fiches dont elle est l'arme d'origine (décision R524) : la ligne reste, l'arme d'origine et sa composition sont vidées
+    for (const f of db.prepare(`SELECT ${champsDeFiche}, pa.rang, ${nomDeLArmeLegendaire('main')} AS legendaire
+      FROM main.personnage_arme pa JOIN main.personnage p ON p.id = pa.personnage_id WHERE pa.arme_origine_id = ?`).all(a.id)) {
+      aRetirer.push({ ...f, vise: 'arme_origine', cle: [f.personnage, f.rang], descripteur: { nature: 'arme_origine', id: a.id, nom: a.nom, legendaire: f.legendaire, rang: f.rang } });
     }
   }
   return appliquer(db, aRetirer, acc);
@@ -453,6 +470,14 @@ export function retirerLesManquants(db, acc = nouveauxRetraitsDeFiches()) {
     WHERE pa.arme_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM main.arme y WHERE y.id = pa.arme_id)
     ORDER BY p.id, pa.rang`).all()) {
     aRetirer.push({ ...a, vise: 'arme', cle: [a.personnage, a.rang], descripteur: { nature: 'arme', id: a.id, nom: a.nom ?? null, famille: a.famille ?? null, rang: a.rang } });
+  }
+  // une arme d'origine absente des nouvelles règles (décision R524) : l'arme légendaire reste ; son arme d'origine et sa composition sont vidées
+  for (const a of db.prepare(`SELECT ${champsDeFiche}, pa.rang, pa.arme_origine_id AS id, x.nom AS nom, coalesce(${nomDeLArmeLegendaire('main')}, ${nomDeLArmeLegendaire('ancienne')}) AS legendaire
+    FROM main.personnage_arme pa JOIN main.personnage p ON p.id = pa.personnage_id
+    LEFT JOIN ancienne.arme x ON x.id = pa.arme_origine_id
+    WHERE pa.arme_origine_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM main.arme y WHERE y.id = pa.arme_origine_id)
+    ORDER BY p.id, pa.rang`).all()) {
+    aRetirer.push({ ...a, vise: 'arme_origine', cle: [a.personnage, a.rang], descripteur: { nature: 'arme_origine', id: a.id, nom: a.nom ?? null, legendaire: a.legendaire ?? null, rang: a.rang } });
   }
   // un point de maîtrise de ligne de classe qui était imposé et ne l'est plus (décision R238 (4), MAJ-C10 : l'Archimage, « 1 maîtrise de Bâton » devenue
   // « arme de contact au choix ») : aucune ligne de fiche ne change (le point imposé se calculait, le choix est en attente), seule la note le dit

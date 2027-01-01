@@ -24,7 +24,7 @@
 --     L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 205;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 206;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -4044,7 +4044,7 @@ CREATE INDEX objet_legendaire_magie_magie ON objet_legendaire_magie (magie_id); 
 -- phase, une liste. Les caractéristiques sont des textes, tels que le document les écrit (aucun nombre calculé) ; vide vaut NULL.
 CREATE TABLE objet_legendaire_bloc (
   page_id       TEXT    NOT NULL REFERENCES objet_legendaire(page_id),   -- l'objet
-  rang          INTEGER NOT NULL CHECK (rang >= 1),                      -- ordre des blocs ; 1 : l'objet lui-même
+  rang          INTEGER NOT NULL CHECK (rang >= 1),                      -- ordre des blocs ; 1 : l'objet lui-même. Le rang d'un bloc ne change plus : des fiches le citent (personnage_arme, R524)
   titre         TEXT CHECK (titre IS NULL OR length(titre) > 0),         -- titre du bloc ; NULL au seul rang 1
   mode_super    INTEGER NOT NULL DEFAULT 0 CHECK (mode_super IN (0, 1)),   -- 1 : la forme prise en Mode Super (encart du Mode Super), jamais au rang 1
   type_objet    TEXT CHECK (type_objet IS NULL OR length(type_objet) > 0),         -- type, sous le nom
@@ -5104,7 +5104,8 @@ CREATE VIEW v_personnage_maitrise_choix (personnage_id, source, rang, arme_famil
 
 -- « ARMES » (AA9:AY18) : deux emplacements. Un seul modèle d'arme (décision R167, migration 0081, qui reconstruit la table) : une ligne porte SOIT une
 -- arme du catalogue (arme_id, avec sa composition), SOIT une arme élémentaire (arme_elementaire_id, sans matériau : une pièce élémentaire transforme
--- l'arme, qui perd tout ce qu'elle avait), et UN seul niveau d'amélioration (amelioration_id, cible 'arme' : le tableau fondu de R167), qui ne sert dans la
+-- l'arme, qui perd tout ce qu'elle avait), SOIT une arme légendaire (objet_legendaire_id et le rang de son bloc, décision R524, migration 0206 ; avec une
+-- arme d'origine du catalogue, arme_origine_id, pour Champicer et Foudre étincelante), et UN seul niveau d'amélioration (amelioration_id, cible 'arme' : le tableau fondu de R167), qui ne sert dans la
 -- fiche qu'aux dégâts et à la solidité (R401, migration 0165 : l'arme élémentaire est l'une des 42 du tableau, issue d'une arme de base). Avant 0081, l'élément (arme_elementaire_id) se posait sur une arme du catalogue, avec sa propre amélioration
 -- (amelioration_elementaire_id, cible 'arme_elementaire') : la base vivante convertit ses fiches à sa reconstruction (serveur/base-vivante.mjs : la ligne
 -- refusée, LIGNES_ECARTEES, et la colonne retirée, COLONNES_CONVERTIES, réécrites par serveur/base-vivante.mjs#convertirLesArmesDAvant).
@@ -5113,23 +5114,30 @@ CREATE VIEW v_personnage_maitrise_choix (personnage_id, source, rang, arme_famil
 CREATE TABLE personnage_arme (
   personnage_id                TEXT    NOT NULL REFERENCES personnage(id) ON DELETE CASCADE,
   rang                         INTEGER NOT NULL CHECK (rang IN (1, 2)),   -- arme 1 (AA10) ou 2 (AN10)
-  arme_id                      TEXT    REFERENCES arme(id),                      -- arme du catalogue (« Nom » AA10) ; NULL pour une arme élémentaire
-  materiau_id                  TEXT    REFERENCES materiau_arme(ressource_id),   -- « Composition » (AE10) : d'une arme du catalogue seulement
-  amelioration_id              TEXT    REFERENCES amelioration_equipement(id),   -- « Amélioration » (AI13) : le niveau, cible 'arme', pour l'une ou l'autre arme
-  arme_elementaire_id          TEXT    REFERENCES arme_elementaire(id),          -- l'arme élémentaire (« Élément » AI17 de la fiche auto) ; NULL pour une arme du catalogue
+  arme_id                      TEXT    REFERENCES arme(id),                      -- arme du catalogue (« Nom » AA10) ; NULL pour une arme élémentaire ou légendaire
+  materiau_id                  TEXT    REFERENCES materiau_arme(ressource_id),   -- « Composition » (AE10) : d'une arme du catalogue, ou de l'arme d'origine d'une arme légendaire
+  amelioration_id              TEXT    REFERENCES amelioration_equipement(id),   -- « Amélioration » (AI13) : le niveau, cible 'arme', pour toutes les armes
+  arme_elementaire_id          TEXT    REFERENCES arme_elementaire(id),          -- l'arme élémentaire (« Élément » AI17 de la fiche auto) ; NULL pour les autres
   effet_en_plus                TEXT,                                             -- « Effet en plus » (AA12), texte libre
   -- Durabilité du moment (« Solidité » AK17, AX17 du modèle ordinateur ; décision R74, migration 0045) : de 0 (l'arme est cassée) au maximum de
   -- l'arme (calculé par la page, pas ici) : arme du catalogue, celui de l'arme forgée (arme + matériau + amélioration, au moins 1 : R51) ; arme
   -- élémentaire, piece_elementaire.solidite_base de regle_constante + crans de la ligne d'amélioration (R167) ; NULL = à son maximum
   durabilite                   INTEGER CHECK (durabilite >= 0),
-  -- Inerte depuis la décision R401 (migration 0165) : le porteur ne choisit plus le type physique d'une arme élémentaire (les bombes perdent le choix ; le
-  -- type vient du tableau, arme_elementaire_degats). Colonne gardée sans lecteur ni contrôle ; toujours NULL, retirée à la prochaine reconstruction de la table
-  type_degats_choisi           TEXT    CHECK (type_degats_choisi IN ('taille', 'estoc', 'frappe')),
+  -- Arme légendaire (décision R524) : son objet et le rang de son bloc (1 : l'objet lui-même ; au-delà, une forme). Le rang n'a pas de clé étrangère :
+  -- une forme disparue est signalée (v_personnage_controle, 'arme_legendaire_sans_forme'), jamais refusée
+  objet_legendaire_id          TEXT    REFERENCES objet_legendaire(page_id),
+  objet_legendaire_rang        INTEGER CHECK (objet_legendaire_rang >= 1),
+  arme_origine_id              TEXT    REFERENCES arme(id),                      -- arme d'origine, du catalogue, de Champicer et de Foudre étincelante
+  nombre                       INTEGER CHECK (nombre >= 0),                      -- le nombre que demandent ses dégâts écrits (gemmes-étoiles portées, mains)
   PRIMARY KEY (personnage_id, rang),
-  CHECK ((arme_id IS NULL) <> (arme_elementaire_id IS NULL)),                    -- exactement l'une des deux
-  CHECK (materiau_id IS NULL OR arme_id IS NOT NULL),                            -- pas de matériau sur une arme élémentaire
-  CHECK (type_degats_choisi IS NULL OR arme_elementaire_id IS NOT NULL)          -- pas de type choisi sur une arme du catalogue
+  CHECK ((arme_id IS NOT NULL) + (arme_elementaire_id IS NOT NULL) + (objet_legendaire_id IS NOT NULL) = 1),   -- exactement l'une des trois
+  CHECK ((objet_legendaire_id IS NULL) = (objet_legendaire_rang IS NULL)),
+  CHECK (arme_origine_id IS NULL OR objet_legendaire_id IS NOT NULL),
+  CHECK (nombre IS NULL OR objet_legendaire_id IS NOT NULL),
+  CHECK (materiau_id IS NULL OR arme_id IS NOT NULL OR arme_origine_id IS NOT NULL)   -- un matériau : à une arme du catalogue ou d'origine
 ) STRICT, WITHOUT ROWID;
+CREATE INDEX personnage_arme_objet_legendaire ON personnage_arme (objet_legendaire_id);   -- « les fiches qui ont cet objet » (retrait, R42)
+CREATE INDEX personnage_arme_arme_origine ON personnage_arme (arme_origine_id);         -- idem pour l'arme d'origine
 
 -- « ARMURE / DÉFENSE » (AA19:AX23) : la solidité du moment des parties de l'armure portée, de base (personnage.armure_id) ou élémentaire
 -- (personnage.armure_elementaire_id, décision R165) ; décision R95, migration 0055 : « L'armure peut casser à certains endroits seulement. (sauf si
@@ -5870,6 +5878,12 @@ CREATE VIEW v_personnage_controle AS
   JOIN arme_elementaire ael ON ael.id = pa.arme_elementaire_id
   JOIN personnage p ON p.id = pa.personnage_id
   WHERE ael.magie_id <> COALESCE(p.magie_innee_id, '') AND ael.magie_id <> COALESCE(p.magie_acquise_id, '')
+  UNION ALL
+  -- Arme légendaire dont le bloc de ce rang n'existe plus (une forme retirée de son objet, décision R524) : signalée, jamais refusée. Détail : « rang : objet#bloc »
+  SELECT pa.personnage_id, 'arme_legendaire_sans_forme', pa.rang || ' : ' || pa.objet_legendaire_id || '#' || pa.objet_legendaire_rang
+  FROM personnage_arme pa
+  WHERE pa.objet_legendaire_id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM objet_legendaire_bloc b WHERE b.page_id = pa.objet_legendaire_id AND b.rang = pa.objet_legendaire_rang)
   UNION ALL
   SELECT p.id, 'amelioration_cible', 'armure : ' || ae.id
   FROM personnage p JOIN amelioration_equipement ae ON ae.id = p.armure_amelioration_id

@@ -1,7 +1,7 @@
 # Structure de la base de données
 
 > **Document généré** depuis [`data/schema.sql`](../../data/schema.sql) par `npm run db:doc` (dans `client/`) : ne pas l'éditer à la main, la CI vérifie qu'il est à jour (`npm run db:doc -- --check`).
-> Schéma version 205 : 238 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
+> Schéma version 206 : 238 tables, 0 tables de recherche plein texte (FTS5) et 30 vues. Les conventions de nommage et de typage sont en tête du schéma ; le raisonnement est dans [`conception.md`](conception.md) (les commentaires du schéma l'appellent `design.md`).
 
 « Obligatoire » = `NOT NULL` ou clé primaire. Une colonne `*_brut` garde le texte de la source quand la colonne typée voisine n'a pas pu être déduite sans ambiguïté. Une table **dérivée** serait recalculée au build : elle n'est jamais éditée (aucune aujourd'hui, R326).
 
@@ -2968,7 +2968,7 @@ Ce que fait un objet légendaire, en blocs (migration 0203). Le rang 1 est l'obj
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `page_id` | TEXT | oui | PK 1, → objet_legendaire.page_id | l'objet |
-| `rang` | INTEGER | oui | PK 2 | ordre des blocs ; 1 : l'objet lui-même |
+| `rang` | INTEGER | oui | PK 2 | ordre des blocs ; 1 : l'objet lui-même. Le rang d'un bloc ne change plus : des fiches le citent (personnage_arme, R524) |
 | `titre` | TEXT | non |  | titre du bloc ; NULL au seul rang 1 |
 | `mode_super` | INTEGER | oui |  | 1 : la forme prise en Mode Super (encart du Mode Super), jamais au rang 1 |
 | `type_objet` | TEXT | non |  | type, sous le nom |
@@ -3678,19 +3678,22 @@ Les choix de maîtrise d'une fiche avec leur source écrite comme le texte des r
 
 ### `personnage_arme`
 
-« ARMES » (AA9:AY18) : deux emplacements. Un seul modèle d'arme (décision R167, migration 0081, qui reconstruit la table) : une ligne porte SOIT une arme du catalogue (arme_id, avec sa composition), SOIT une arme élémentaire (arme_elementaire_id, sans matériau : une pièce élémentaire transforme l'arme, qui perd tout ce qu'elle avait), et UN seul niveau d'amélioration (amelioration_id, cible 'arme' : le tableau fondu de R167), qui ne sert dans la fiche qu'aux dégâts et à la solidité (R401, migration 0165 : l'arme élémentaire est l'une des 42 du tableau, issue d'une arme de base). Avant 0081, l'élément (arme_elementaire_id) se posait sur une arme du catalogue, avec sa propre amélioration (amelioration_elementaire_id, cible 'arme_elementaire') : la base vivante convertit ses fiches à sa reconstruction (serveur/base-vivante.mjs : la ligne refusée, LIGNES_ECARTEES, et la colonne retirée, COLONNES_CONVERTIES, réécrites par serveur/base-vivante.mjs#convertirLesArmesDAvant). Les cases de la fiche auto V15.2.2 (client/src/lib/fiche-tableur-cases.mjs) : arme 1 Nom AA10, Composition AE10, Amélioration AI13, Élément AI17 ; arme 2 AN10, AR10, AV13, AV17.
+« ARMES » (AA9:AY18) : deux emplacements. Un seul modèle d'arme (décision R167, migration 0081, qui reconstruit la table) : une ligne porte SOIT une arme du catalogue (arme_id, avec sa composition), SOIT une arme élémentaire (arme_elementaire_id, sans matériau : une pièce élémentaire transforme l'arme, qui perd tout ce qu'elle avait), SOIT une arme légendaire (objet_legendaire_id et le rang de son bloc, décision R524, migration 0206 ; avec une arme d'origine du catalogue, arme_origine_id, pour Champicer et Foudre étincelante), et UN seul niveau d'amélioration (amelioration_id, cible 'arme' : le tableau fondu de R167), qui ne sert dans la fiche qu'aux dégâts et à la solidité (R401, migration 0165 : l'arme élémentaire est l'une des 42 du tableau, issue d'une arme de base). Avant 0081, l'élément (arme_elementaire_id) se posait sur une arme du catalogue, avec sa propre amélioration (amelioration_elementaire_id, cible 'arme_elementaire') : la base vivante convertit ses fiches à sa reconstruction (serveur/base-vivante.mjs : la ligne refusée, LIGNES_ECARTEES, et la colonne retirée, COLONNES_CONVERTIES, réécrites par serveur/base-vivante.mjs#convertirLesArmesDAvant). Les cases de la fiche auto V15.2.2 (client/src/lib/fiche-tableur-cases.mjs) : arme 1 Nom AA10, Composition AE10, Amélioration AI13, Élément AI17 ; arme 2 AN10, AR10, AV13, AV17.
 
 | Colonne | Type | Obligatoire | Clé | Description |
 | --- | --- | --- | --- | --- |
 | `personnage_id` | TEXT | oui | PK 1, → personnage.id |  |
 | `rang` | INTEGER | oui | PK 2 | arme 1 (AA10) ou 2 (AN10) |
-| `arme_id` | TEXT | non | → arme.id | arme du catalogue (« Nom » AA10) ; NULL pour une arme élémentaire |
-| `materiau_id` | TEXT | non | → materiau_arme.ressource_id | « Composition » (AE10) : d'une arme du catalogue seulement |
-| `amelioration_id` | TEXT | non | → amelioration_equipement.id | « Amélioration » (AI13) : le niveau, cible 'arme', pour l'une ou l'autre arme |
-| `arme_elementaire_id` | TEXT | non | → arme_elementaire.id | l'arme élémentaire (« Élément » AI17 de la fiche auto) ; NULL pour une arme du catalogue |
+| `arme_id` | TEXT | non | → arme.id | arme du catalogue (« Nom » AA10) ; NULL pour une arme élémentaire ou légendaire |
+| `materiau_id` | TEXT | non | → materiau_arme.ressource_id | « Composition » (AE10) : d'une arme du catalogue, ou de l'arme d'origine d'une arme légendaire |
+| `amelioration_id` | TEXT | non | → amelioration_equipement.id | « Amélioration » (AI13) : le niveau, cible 'arme', pour toutes les armes |
+| `arme_elementaire_id` | TEXT | non | → arme_elementaire.id | l'arme élémentaire (« Élément » AI17 de la fiche auto) ; NULL pour les autres |
 | `effet_en_plus` | TEXT | non |  | « Effet en plus » (AA12), texte libre |
 | `durabilite` | INTEGER | non |  |  |
-| `type_degats_choisi` | TEXT | non |  |  |
+| `objet_legendaire_id` | TEXT | non | → objet_legendaire.page_id |  |
+| `objet_legendaire_rang` | INTEGER | non |  |  |
+| `arme_origine_id` | TEXT | non | → arme.id | arme d'origine, du catalogue, de Champicer et de Foudre étincelante |
+| `nombre` | INTEGER | non |  | le nombre que demandent ses dégâts écrits (gemmes-étoiles portées, mains) |
 
 ### `personnage_armure_partie`
 

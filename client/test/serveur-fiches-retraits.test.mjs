@@ -51,8 +51,10 @@ test('RETRAITS : exactement les clés étrangères des fiches vers metier, speci
   }
   // un sort est cité par la liste des sorts et par les livres (décision R169) : deux clés vers `sort` ; un don obtenu (décision R181) cite son don
   // « Variable » (capacite) et son entrée (classe_annexe_entree) ; le choix de spécialisation magique (décision R236) cite le couple (spécialisation, magie)
-  assert.equal(cles.length, 9);
-  assert.deepEqual(RETRAITS.map((r) => ({ table: r.table, vise: r.vise, colonnes: [...r.colonnes] })), cles);
+  // l'arme d'origine d'une arme légendaire (R524) est une autre clé vers `arme`, au retrait distinct (`arme_origine` : la ligne reste)
+  assert.equal(cles.length, 10);
+  const trier = (l) => [...l].sort((a, b) => `${a.table}.${a.colonnes}`.localeCompare(`${b.table}.${b.colonnes}`));
+  assert.deepEqual(trier(RETRAITS.map((r) => ({ table: r.table, vise: r.vise === 'arme_origine' ? 'arme' : r.vise, colonnes: [...r.colonnes] }))), trier(cles));
   for (const r of RETRAITS) {
     assert.ok(['vider', 'supprimer'].includes(r.action), r.table);
     if (r.action === 'vider') assert.ok(r.colonnes.includes(r.colonne), `${r.table} : la colonne vidée cite la règle`);

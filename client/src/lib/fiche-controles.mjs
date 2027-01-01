@@ -64,6 +64,8 @@ export const LIBELLES_DES_CONTROLES = Object.freeze({
   // décision R167 : une arme élémentaire d'une magie que le personnage n'a ni en innée ni en acquise (le Potentiel Illimité n'en ouvre aucune) ; le
   // détail nomme l'arme et son rang
   arme_elementaire_hors_magie: 'Arme élémentaire d’une magie que le personnage n’a pas (ni innée ni acquise)',
+  // décision R524 : la forme choisie d'une arme légendaire n'est plus sur la page de son objet ; le détail nomme le rang de l'arme, l'objet et le bloc
+  arme_legendaire_sans_forme: 'Arme légendaire dont la forme choisie n’existe plus sur son objet',
   // dons « Variable » du Mage Bleu (décision R181) : l'entrée du tableau du bas de la classe qu'obtient chacun ; le détail nomme le don (« source = entrée »
   // pour un choix)
   don_obtenu_sans_magie_acquise: 'Don « Variable » qui vise la magie acquise, sans magie acquise : il ne peut pas être choisi',
@@ -178,6 +180,7 @@ export const ENDROITS_DES_CONTROLES = Object.freeze({
   armure_familier: ARMURE,
   armure_magie_absente: ARMURE,
   arme_elementaire_hors_magie: ['etape-armes'],
+  arme_legendaire_sans_forme: ['etape-armes'],
   don_obtenu_sans_magie_acquise: ['dons-obtenus-bloc', 'choix-magie-acquise'],
   don_obtenu_a_choisir: DONS_OBTENUS,
   don_obtenu_source_perdue: DONS_OBTENUS,

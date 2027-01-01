@@ -55,7 +55,8 @@ export const DEPART_DES_COLONNES_AJOUTEES = Object.freeze({
     biographie: null,
     sexe: null,
   }),
-  personnage_arme: Object.freeze({ durabilite: null, type_degats_choisi: null }),
+  // (type_degats_choisi : colonne retirée par la migration 0206, qu'une page ouverte avant la mise à jour envoie encore, toujours vide)
+  personnage_arme: Object.freeze({ durabilite: null, type_degats_choisi: null, objet_legendaire_id: null, objet_legendaire_rang: null, arme_origine_id: null, nombre: null }),
   // (le sort préparé : table personnage_sort_prepare depuis la migration 0183, mais les champs du JSON restent ceux-ci : une base d'avant les a en colonnes)
   personnage_sort: Object.freeze({ prepare: 0, prepare_jet: null, prepare_posture_id: null, prepare_hyper: 0, prepare_cent: 0, prepare_critique: null }),
   personnage_resistance_choix: Object.freeze({ magie_id: null }),
@@ -759,13 +760,15 @@ const UNIQUES_DE_LA_FICHE = Object.freeze({
 
 /**
  * Les CHECK d'une table de la fiche qui disent une règle de forme, par leur texte (tel que SQLite le rend) : ce qu'ils refusent. personnage_arme
- * (décision R167, migration 0081) : une arme du catalogue ou une arme élémentaire, l'une des deux ; pas de matériau sur une arme élémentaire ; un type de
- * dégâts choisi : colonne inerte depuis la décision R401 (les bombes perdent le choix), toujours NULL.
+ * (décisions R167 et R524, migrations 0081 et 0206) : une arme du catalogue, une arme élémentaire ou une arme légendaire, l'une des trois ; le rang du bloc
+ * avec l'objet ; l'arme d'origine et le nombre à une arme légendaire seulement ; un matériau à une arme du catalogue ou à une arme d'origine.
  */
 const CHECKS_DE_LA_FICHE = Object.freeze({
-  '(arme_id IS NULL) <> (arme_elementaire_id IS NULL)': 'une arme est une arme du catalogue (arme_id) ou une arme élémentaire (arme_elementaire_id), l’une des deux (décision R167)',
-  'materiau_id IS NULL OR arme_id IS NOT NULL': 'une arme élémentaire n’a pas de matériau (décision R167)',
-  'type_degats_choisi IS NULL OR arme_elementaire_id IS NOT NULL': 'le type de dégâts d’une arme ne se choisit plus (décision R401)',
+  '(arme_id IS NOT NULL) + (arme_elementaire_id IS NOT NULL) + (objet_legendaire_id IS NOT NULL) = 1': 'une arme est une arme du catalogue (arme_id), une arme élémentaire (arme_elementaire_id) ou une arme légendaire (objet_legendaire_id), l’une des trois (décisions R167, R524)',
+  '(objet_legendaire_id IS NULL) = (objet_legendaire_rang IS NULL)': 'une arme légendaire se désigne par son objet et le rang de son bloc, ensemble (décision R524)',
+  'arme_origine_id IS NULL OR objet_legendaire_id IS NOT NULL': 'seule une arme légendaire a une arme d’origine (décision R524)',
+  'nombre IS NULL OR objet_legendaire_id IS NOT NULL': 'seule une arme légendaire demande un nombre (décision R524)',
+  'materiau_id IS NULL OR arme_id IS NOT NULL OR arme_origine_id IS NOT NULL': 'une arme élémentaire, ou légendaire sans arme d’origine, n’a pas de matériau (décisions R167, R524)',
   // les matériaux du bouclier (migration 0197, R481) : le rang et la quantité de chaque ligne
   "sexe IN ('F', 'M')": 'le sexe d’un personnage est F, M ou vide (décision R511)',
   "zone IN ('tete', 'torse', 'bras')": 'l’endroit choisi pour un don est Tête, Torse ou Bras (décision R510)',
