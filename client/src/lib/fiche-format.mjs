@@ -623,6 +623,7 @@ export function armesDAvant(lignes, noms = {}) {
  * service, qui fait cette conversion après l'écriture, sur la fiche enregistrée : serveur/fiches-retraits.mjs#retirerLesArmuresHorsRegle).
  * Des armes d'avant la migration 0081 (un élément posé sur une arme du catalogue, `amelioration_elementaire_id`) prennent la forme de la décision R401
  * (armesDAvant : l'arme sans l'élément), ce qu'elles perdent noté (`noms` : ceux d'armeDAvant).
+ * Une arme légendaire avec une amélioration (décision R527 : elle n'en a pas) la perd, sans note.
  * Une fiche sans rien à convertir est rendue telle quelle (le même objet) ; jamais modifiée en place.
  * @param {object} fiche
  * @param {{ instant?: string, noms?: { armure?: (id: string) => string | null, emplacement?: (id: string) => string | null,
@@ -652,10 +653,13 @@ export function sansPartiesRetirees(fiche, { instant = null, noms = {}, notes = 
   const transformee = armureDouble && deuxArmures(fiche);
   // décisions R167, R401 : un élément posé sur une arme du catalogue, l'amélioration de l'élément
   const armesElementaires = Array.isArray(fiche.armes) && fiche.armes.some(armeDAvant0081);
+  // décision R527 : une arme légendaire n'a pas d'amélioration (une fiche a pu en enregistrer une avant elle)
+  const legendaireAmelioree = (x) => Boolean(x?.objet_legendaire_id) && !vide(x.amelioration_id);
+  const legendairesAmeliorees = Array.isArray(fiche.armes) && fiche.armes.some(legendaireAmelioree);
   // décision R478 : le dieu choisi seul (`dieu_choisi_id`) devient la liste `dieux`
   const unDieu = 'dieu_choisi_id' in fiche;
   if (!Object.keys(PARTIES_RETIREES).some((cle) => cle in fiche) && !accessoires && !entrainement && !acquis && !cadeaux && !livres && !armesChoisies
-    && !transformee && !armesElementaires && !unDieu && !('bouclier_materiau_id' in fiche)) return fiche;
+    && !transformee && !armesElementaires && !legendairesAmeliorees && !unDieu && !('bouclier_materiau_id' in fiche)) return fiche;
   const { progression, armures, maitrises_armes, ...reste } = fiche;
   const retraits = [];
   if (unDieu) {
@@ -725,6 +729,7 @@ export function sansPartiesRetirees(fiche, { instant = null, noms = {}, notes = 
     reste.armes = conversion.lignes;
     retraits.push(...conversion.retraits);
   }
+  if (legendairesAmeliorees) reste.armes = reste.armes.map((x) => (legendaireAmelioree(x) ? { ...x, amelioration_id: null } : x));
   if (retraits.length && instant) reste.notes = ajouterAuxNotes('notes' in reste ? reste.notes : notes, retraits.map((d) => ligneDeRetrait(d, instant)));
   return reste;
 }

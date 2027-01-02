@@ -3236,9 +3236,8 @@ export function attaqueADeuxArmes(regles, fiche) {
  * d'amélioration pour les deux sortes d'arme), comme le matériau d'une arme du catalogue à l'autre ; pas la solidité du moment (décision R74) : une autre
  * arme est neuve, la clé `durabilite` disparaît (à son maximum).
  * Une arme légendaire (`armeId` « <objet>#<bloc> », décisions R524 et R525) pose `objet_legendaire_id` et `objet_legendaire_rang`, sans nombre choisi ni
- * matériau. À arme d'origine : l'arme du catalogue que l'emplacement portait (ou l'arme d'origine déjà choisie) le devient. Elle vide l'amélioration quand
- * elle remplace une arme ordinaire ou élémentaire ; d'une légendaire à une autre, l'amélioration reste. Une arme ordinaire ou élémentaire vide les colonnes
- * de la légendaire.
+ * matériau ni amélioration (R527 : pas d'amélioration sur une arme légendaire). À arme d'origine : l'arme du catalogue que l'emplacement portait (ou l'arme
+ * d'origine déjà choisie) le devient. Une arme ordinaire ou élémentaire vide les colonnes de la légendaire, et l'amélioration enregistrée sur celle-ci.
  */
 export function armesApresChoix(regles, fiche, rang, armeId) {
   const armes = (fiche.armes ?? []).filter((x) => entier(x.rang) !== rang);
@@ -3255,8 +3254,6 @@ export function armesApresChoix(regles, fiche, rang, armeId) {
     if (!avant || autre) {
       // une arme de monstre n'est pas dans la liste des armes d'origine : elle ne le devient pas
       const origine = legendaire.origine ? [avant?.arme_id, avant?.arme_origine_id].find((id) => id && !trouver(regles.armes, id)?.de_monstre) ?? null : null;
-      // l'amélioration d'une arme ordinaire ou élémentaire n'est pas un bonus de la légendaire (R525)
-      if (avant && !avant.objet_legendaire_id) ligne.amelioration_id = null;
       Object.assign(ligne, {
         arme_id: null, arme_elementaire_id: null, materiau_id: null, objet_legendaire_id: legendaire.objet_id,
         objet_legendaire_rang: legendaire.rang, arme_origine_id: origine, nombre: null,
@@ -3270,6 +3267,8 @@ export function armesApresChoix(regles, fiche, rang, armeId) {
     }
     for (const c of ['objet_legendaire_id', 'objet_legendaire_rang', 'arme_origine_id', 'nombre']) if (c in ligne) ligne[c] = null;
   }
+  // R527 : ni sur la légendaire choisie, ni celle qu'une ligne d'avant portait, qui ne passe pas à l'arme qui la remplace
+  if (legendaire || (avant?.objet_legendaire_id && autre)) ligne.amelioration_id = null;
   if (autre) delete ligne.durabilite;
   if (!legendaire && !elementaire && !ligne.materiau_id && regles.materiau_arme_defaut) ligne.materiau_id = regles.materiau_arme_defaut;
   return [...armes, ligne].sort((a, b) => entier(a.rang) - entier(b.rang));
@@ -3280,13 +3279,15 @@ export function armesApresChoix(regles, fiche, rang, armeId) {
  * à ce rang, rien ne change ; une arme élémentaire garde son matériau vide (décision R167). Composition ou amélioration changées, la solidité du moment
  * est ramenée au nouveau maximum (durabiliteAEcrire : une arme à son maximum le reste, une arme abîmée garde ses crans s'ils tiennent sous le nouveau
  * maximum).
- * Arme légendaire (décisions R524 et R525) : `arme_origine_id` et `nombre` (entier ≥ 0, ou vide), pour elle seule ; `materiau_id` : ignoré.
+ * Arme légendaire (décisions R524 et R525) : `arme_origine_id` et `nombre` (entier ≥ 0, ou vide), pour elle seule ; `materiau_id` et `amelioration_id` (R527) :
+ * ignorés.
  */
 export function armesApresReglage(regles, fiche, rang, champ, valeur) {
   return (fiche.armes ?? []).map((x) => {
     if (entier(x.rang) !== rang) return x;
     const entree = entreeLegendaire(regles, x);
     if (champ === 'materiau_id' && !x.arme_id && (x.arme_elementaire_id || x.objet_legendaire_id)) return x;
+    if (champ === 'amelioration_id' && x.objet_legendaire_id) return x;
     if (champ === 'arme_origine_id' && !entree?.origine) return x;
     if (champ === 'nombre' && !x.objet_legendaire_id) return x;
     const ligne = { ...x, [champ]: valeur };
@@ -3303,6 +3304,9 @@ export function armesApresReglage(regles, fiche, rang, champ, valeur) {
   });
 }
 
+/** La ligne d'amélioration d'une arme de la fiche ; null sans amélioration, et pour une arme légendaire, qui n'en a pas (décision R527). */
+export const ameliorationDeLArme = (regles, ligne) => (ligne?.objet_legendaire_id ? null : trouver(regles.ameliorations ?? [], ligne?.amelioration_id) ?? null);
+
 /**
  * Solidité maximale d'une arme de la fiche, en crans (décision R74 : « Un slider qui va de 0 au max de l'arme »). Une arme du catalogue : l'arme forgée de
  * la page « Armes » (décision R51 : les crans de l'arme nue, `regles.armes[].solidite`, de sa composition et de son amélioration « il faut les cumuler
@@ -3310,14 +3314,14 @@ export function armesApresReglage(regles, fiche, rang, champ, valeur) {
  * 4 crans + les crans de la ligne d'amélioration choisie », 5 au +5, 6 au +10, sans cumul des lignes ; ni matériau ni fer) :
  * constantes['piece_elementaire.solidite_base'] + `bonus_cran` de la ligne — le calcul de lib/arme-forge.mjs#forgerArmeElementaire. Ce module ne peut pas
  * importer lib/arme-forge.mjs (src/scripts/armes.mjs l'importe) : test/fiche-durabilite.test.mjs compare les deux sur toutes les combinaisons de la base.
- * null sans arme, ou pour une arme sans solidité (arme de monstre, décision R45). Arme légendaire (décisions R524 et R525) : la valeur écrite par l'objet et
- * les crans de l'amélioration, sans matériau ; sans valeur écrite, null, arme d'origine comprise (l'amélioration n'en crée pas).
+ * null sans arme, ou pour une arme sans solidité (arme de monstre, décision R45). Arme légendaire (décisions R524, R525, R527) : la seule valeur écrite par
+ * l'objet, sans matériau ni amélioration ; sans valeur écrite, null, arme d'origine comprise.
  */
 export function durabiliteMaxDArme(regles, ligne) {
   const arme = armeDeLaLigne(regles, ligne);
   if (!arme || arme.solidite === null || arme.solidite === undefined) return null;
   const materiau = materiauDeLaLigne(regles, ligne);
-  const amelioration = trouver(regles.ameliorations, ligne.amelioration_id);
+  const amelioration = ameliorationDeLArme(regles, ligne);
   return Math.max(constante(regles, 'arme.durabilite_min'), entier(arme.solidite) + entier(materiau?.cran_solidite) + entier(amelioration?.bonus_cran));
 }
 
@@ -3352,7 +3356,7 @@ export function durabiliteDArme(regles, fiche, rang) {
   if (max === null) return null;
   const arme = armeDeLaLigne(regles, ligne);
   const materiau = materiauDeLaLigne(regles, ligne);
-  const amelioration = trouver(regles.ameliorations, ligne.amelioration_id);
+  const amelioration = ameliorationDeLArme(regles, ligne);
   const detail = [{ nom: arme.nom, valeur: entier(arme.solidite) }];
   if (entier(materiau?.cran_solidite)) detail.push({ nom: `Composition : ${materiau.nom}`, valeur: entier(materiau.cran_solidite) });
   if (entier(amelioration?.bonus_cran)) detail.push({ nom: `Amélioration niveau ${amelioration.niveau}`, valeur: entier(amelioration.bonus_cran) });
@@ -4593,7 +4597,7 @@ export function degatsDArme(regles, fiche, rang, { enSymbiose = null } = {}) {
   } else ajouter(arme.nom, arme.bonus_degats);
   // une arme élémentaire n'a pas de matériau (décision R167) ; son niveau d'amélioration est une ligne du même tableau (cible 'arme')
   const materiau = materiauDeLaLigne(regles, ligne);
-  const amelioration = trouver(regles.ameliorations, ligne.amelioration_id);
+  const amelioration = ameliorationDeLArme(regles, ligne);
   ajouter(materiau && `Composition : ${materiau.nom}`, materiau?.bonus_degats);
   ajouter(amelioration && `Amélioration niveau ${amelioration.niveau}`, amelioration?.bonus_degats);
   // décision R107 : les crans perdus de cette arme (maximum de l'arme forgée, R51, moins sa solidité du moment) ; une arme cassée n'en compte aucun (R74)
@@ -6354,12 +6358,11 @@ export function passifsDeLaFiche(regles, fiche) {
       amelioration(ligne.amelioration_id, 'arme', `Arme ${rang} : ${arme.nom}`);
       continue;
     }
-    // une arme légendaire (R524) : ses effets, son Mode Super à part, l'amélioration ; jamais l'effet ni le matériau de son arme d'origine (R525)
+    // une arme légendaire (R524) : ses effets, son Mode Super à part, sans amélioration (R527) ; jamais l'effet ni le matériau de son arme d'origine (R525)
     const legendaire = armeDeLaLigne(regles, ligne)?.legendaire;
     if (legendaire) {
       if (legendaire.effets.length) equipement.push(passif({ origine: 'arme', nom: legendaire.nom, source: `Arme ${rang}`, texte: legendaire.effets.join('\n') }));
       if (legendaire.mode_super_effet.length) equipement.push(passif({ origine: 'arme', nom: `${legendaire.nom} (Mode Super)`, source: `Arme ${rang}`, texte: legendaire.mode_super_effet.join('\n') }));
-      amelioration(ligne.amelioration_id, 'arme', `Arme ${rang} : ${legendaire.nom}`);
       continue;
     }
     const element = trouver(regles.armes_elementaires ?? [], ligne?.arme_elementaire_id);

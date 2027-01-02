@@ -52,7 +52,7 @@ Du propriétaire : le tag (famille et dé) et le choix des armes légendaires su
 - Un bonus écrit dans les effets, et non dans « dégâts », n'est pas compté : il se lit sous l'arme (LE9). Le « +10 » de Soir-matin écrit aux deux endroits ne compte qu'une fois.
 
 **D. Le reste** (R525) : une arme unique n'a que ce que sa page écrit. Rien n'est pris à une arme ordinaire (mains, portée, types de dégâts physiques, compétence, bonus, effets) ; ce qui n'est pas écrit n'est pas montré. Les mains se lisent dans la case « Prise », sinon dans le type écrit (§4). Conséquence : les dons qui ajoutent des dégâts de taille, d'estoc ou de frappe (Terreur du CAC, Énorme trique, Lame canine, Pointu) ne comptent plus sur les armes uniques, dont ni le document ni les pages ne disent les types physiques. Solidité : celle que la page écrit, sinon aucune, Champicer comprise (LE2).
-- Aucune arme légendaire n'a de composition (champ grisé) ; l'argent de Champicer est une condition de la fusion et n'ajoute rien. L'amélioration (réglée sur l'arme légendaire elle-même) et l'effet en plus restent possibles (LE7) ; l'amélioration ajoute ses dégâts et ses crans de solidité comme à toute arme, aucun cran sans solidité écrite.
+- Aucune arme légendaire n'a de composition (champ grisé) ; l'argent de Champicer est une condition de la fusion et n'ajoute rien. L'amélioration (réglée sur l'arme légendaire elle-même) et l'effet en plus restent possibles (LE7) ; l'amélioration ajoute ses dégâts et ses crans de solidité comme à toute arme, aucun cran sans solidité écrite. Pour l'amélioration : remplacé par R527.
 - « Tape dans l'élément X » : l'arme frappe dans X, et, pour Champicer et Foudre étincelante, aussi dans les types physiques de l'arme d'origine. Un don qui augmente « les dégâts de X » (R167) compte si l'arme frappe toujours dans X (« Ombre », « Eau et Terre en même temps », « foudre et lumière »). Si le porteur choisit (« ou » : « arcane ou neutre », « sang, ou non », « les deux ou aucun »), aucun type de magie n'est ajouté d'office et le don est listé parmi les bonus non comptés, raison « au choix ». Extension de R167 aux armes légendaires : choix de l'équipe.
 - Martiale « Matérialiste » en Symbiose (R513) : le +10 de la magie de la Symbiose s'ajoute aussi à une arme légendaire, et elle ne garde pas celui d'une autre magie tant que dure la posture.
 - Les autres effets (caractéristiques, jauges, sorts, bonus contre un camp, Mode Super) se lisent sous l'arme ; la fiche ne les calcule pas.
@@ -159,7 +159,7 @@ Un module pur, `lib/armes-legendaires.mjs`, lit un bloc et rend l'arme : une seu
 
 Consignées en §22 (LE1 à LE14), avec ce qui est appliqué.
 - LE1, LE3, LE8, LE11 : décidées (R525). LE2 et LE14 : lectures de l'équipe (R525 (5) et (6)).
-- LE7 (améliorer une arme légendaire) : à poser au propriétaire (2027-01-01) ; permis en attendant.
+- LE7 (améliorer une arme légendaire) : à poser au propriétaire (2027-01-01) ; permis en attendant. Remplacé par R527.
 - LE12 : Mode Super de la Hache et de la Lance du Bourreau déchiré, à échanger ? Réglée le 2027-01-01 : échangés par une saisie sur le site de dev.
 
 ## 8. Valeurs déposées sur le site de dev après la mise en ligne (2027-01-01, un lot de 16 lignes)
