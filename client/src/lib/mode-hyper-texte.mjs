@@ -13,6 +13,9 @@
  * - `des_sorts` : « les dégâts et soins magiques sont augmentés de 1d » (Felfe, 2d avant R237 (12) : les sorts, `soins` : leurs soins aussi) ;
  * - `vitesse` : « +2 à la Vitesse » (Humain), « +3 Vitesse » (Jackalope) ;
  * - `armure_naturelle` : « Les AP et AM naturels s'ajoutent à toute réduction de dégâts » (Marcass : son AP et son AM naturelles ajoutées à la réduction de tout coup, décision R178 : fiche-moteur.mjs#degatsRecus).
+ * - `test_au_moins` : « Chaque test de Perception se fait à 95% et impossible d'imposer de malus dessus » (Fenrir ; Orios en Force, Elfe forestier en
+ *   Agilité ; décision R528) : `caracteristique` (son nom écrit), `valeur` (95), `sansMalus` (la seconde partie de la phrase est là) ;
+ * - `sans_croix` : « Ne peut pas subir de croix, les soigne si il en possède » (Fongeoïde, R528), `guerit` (« les soigne » est écrit).
  */
 const LECTURES = [
   [/\barmure magique \(AM\) de base augmente de (\d+)/i, (m) => ({ cible: 'am_base', valeur: Number(m[1]) })],
@@ -21,6 +24,10 @@ const LECTURES = [
   [/(?<![\p{L}\d])(\d+)\s*d de dégâts physiques en plus\b/iu, (m) => ({ cible: 'des_armes', valeur: Number(m[1]) })],
   [/\bles dégâts et soins magiques sont augmentés de (\d+)\s*d(?![\p{L}\d])/iu, (m) => ({ cible: 'des_sorts', valeur: Number(m[1]), soins: true })],
   [/\+(\d+)\s+(?:à la\s+|en\s+)?vitesse(?!\p{L})/iu, (m) => ({ cible: 'vitesse', valeur: Number(m[1]) })],
+  [/\bchaque test (?:de\s+|d['’]\s*)(\p{L}+) se fait à (\d+)\s*%/iu, (m, t) => ({
+    cible: 'test_au_moins', caracteristique: m[1], valeur: Number(m[2]), sansMalus: /\bimpossible d['’]\s*imposer (?:de |un )?malus\b/i.test(t),
+  })],
+  [/\bne peut pas subir de croix\b/i, (m, t) => ({ cible: 'sans_croix', guerit: /\bles soigne\b/i.test(t) })],
   [/\bLes AP et AM naturels s['’]ajoutent à toute réduction de dégâts\b/i, () => ({ cible: 'armure_naturelle' })],
 ];
 
@@ -30,14 +37,14 @@ const LECTURES = [
  */
 const BONUS_AU_CHOIX = /\bchoisir un bonus parmi\b/i;
 
-/** Ce que change l'effet de Mode Hyper écrit `texte` (une magie, une race) : [{ cible, valeur?, soins? }], vide pour un effet seulement affiché. */
+/** Ce que change l'effet de Mode Hyper écrit `texte` (une magie, une race) : [{ cible, valeur?, soins?, … }], vide pour un effet seulement affiché. */
 export function effetsDuModeHyper(texte) {
   const t = String(texte ?? '').replace(/\s+/g, ' ').trim();
   const lus = [];
   if (BONUS_AU_CHOIX.test(t)) return lus;
   for (const [re, lire] of LECTURES) {
     const m = re.exec(t);
-    if (m) lus.push(lire(m));
+    if (m) lus.push(lire(m, t));
   }
   return lus;
 }

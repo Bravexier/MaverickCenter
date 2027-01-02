@@ -39,7 +39,7 @@ Puis, en réponse à une première proposition :
 - « Science du critique » (Mage Bleu, « Cette créature a +2 à la réussite critique et à l'échec critique. ») : lu tel quel, l'échec critique va de 94 à 100. La page de la fiche ne change pas (R182 (1), R505).
 - L'échec critique bouge aussi en jeu, par des effets que la fiche ne connaît pas : « Tout ou rien » (Guerrier, +5), « Hache fétiche » (+2) et « Lance fétiche » (−2) des Marcass, les sorts « Défaite annoncée » (+5) et « Amplification sombre » (+5, cumulable deux fois), un objet légendaire (−1). Comme pour la réussite critique, le joueur l'écrit dans la commande (`échec-critique`). Sans cela le robot annoncerait un échec simple là où la règle dit critique.
 - La ligne de contexte dit l'échec critique seulement quand il ne va pas de 96 à 100.
-- En Mode Hyper, l'effet de la race change parfois le jet : « Chaque test de Perception se fait à 95% et impossible d'imposer de malus dessus » (Fenrir ; même phrase pour la Force de l'Orios et l'Agilité de l'Elfe forestier), « Ne peut pas subir de croix » (Fongeoïde). La fiche ne le calcule pas (R172 : « les autres effets restent affichés »), le robot non plus : la ligne de contexte, ou le refus à deux croix, le nomme « non compté », pour que le salon ne prenne pas le verdict pour définitif. Le calculer attend une réponse du propriétaire (RD1 et RD2, `docs/sql/a-valider.md`, §23) ; d'ici là, l'option `bonus` ramène le score à 95.
+- En Mode Hyper, l'effet de la race change parfois le jet : « Chaque test de Perception se fait à 95% et impossible d'imposer de malus dessus » (Fenrir ; même phrase pour la Force de l'Orios et l'Agilité de l'Elfe forestier), « Ne peut pas subir de croix » (Fongeoïde). La fiche ne le calcule pas (R172 : « les autres effets restent affichés »), le robot non plus : la ligne de contexte, ou le refus à deux croix, le nomme « non compté », pour que le salon ne prenne pas le verdict pour définitif. Le calculer attend une réponse du propriétaire (RD1 et RD2, `docs/sql/a-valider.md`, §23) ; d'ici là, l'option `bonus` ramène le score à 95. **Remplacé par la décision R528 (2027-01-02)** : la fiche et le robot calculent ces effets, la mention « non compté » disparaît.
 - L'autre robot n'est nommé nulle part : on prend la notation commune à tous (`NdX`, `+`, `−`), sans les options propres à chacun (garder les meilleurs dés, relances, dés explosifs) ; question RD3, même registre.
 
 ## 3. Ce que voit le joueur
@@ -72,7 +72,7 @@ Total : 23
 
 Avec un avantage : « Dés : 12, 87 (avantage) », « Total : 12 ». Plusieurs groupes : « Dés : 2D6 : 4, 2 · 1D8 : 7 ».
 
-Une ligne de contexte, puis les trois lignes demandées, rien d'autre. Avec un bonus ou un malus : « Magie 90 % (110 % − 20) ». Avec un échec critique élargi ou réduit : « critique de 1 à 7 · échec critique de 94 à 100 ». Avec un effet de race non compté : « effet « Truffe ultime » non compté ». Sans posture : « sans posture ». Texte simple, pas d'« embed » : il s'affiche partout, même chez qui a coupé les aperçus.
+Une ligne de contexte, puis les trois lignes demandées, rien d'autre. Avec un bonus ou un malus : « Magie 90 % (110 % − 20) ». Avec un échec critique élargi ou réduit : « critique de 1 à 7 · échec critique de 94 à 100 ». Avec un effet de race non compté : « effet « Truffe ultime » non compté » (remplacé par R528 : « effet « Truffe ultime » : 95 % au moins »). Sans posture : « sans posture ». Texte simple, pas d'« embed » : il s'affiche partout, même chez qui a coupé les aperçus.
 
 ## 4. Les règles du jet
 
@@ -88,7 +88,7 @@ Tout vient des sources et des décisions ; rien n'est inventé. Les valeurs se l
 - **Score du jet** = `scoreDuMoment` (posture comprise, `competencesDe`) + le bonus ou malus du MJ écrit dans la commande.
 - **Plage de critique** = `critiqueDe(regles, posture, k, scoreDuJet, sources)` : les paliers 96 et 103 se lisent sur le score du jet ; plafond 1 à 15, plancher 1 à 1 (R180, R203). Le critique en plus écrit dans la commande est une source de plus, **sous le même plafond**.
 - **Avantage / désavantage** (`guide/reussir-une-action`) : deux D100, on garde « le plus avantageux », c'est-à-dire le plus bas (le plus haut pour un désavantage).
-- **Deux croix** : « la caractéristique n'est plus utilisable, ni aucune de ses compétences » : pas de jet, une réponse privée le dit, et nomme l'effet de race non compté s'il y en a un.
+- **Deux croix** : « la caractéristique n'est plus utilisable, ni aucune de ses compétences » : pas de jet, une réponse privée le dit, et nomme l'effet de race non compté s'il y en a un (remplacé par R528 : le refus ne le nomme plus).
 - « Sci du Crit » reste une mention, jamais comptée (R182 (3)) : elle s'ajoute à la ligne de contexte.
 - Le hasard : `crypto.randomInt(1, faces + 1)`, injecté dans les fonctions pour les tests.
 

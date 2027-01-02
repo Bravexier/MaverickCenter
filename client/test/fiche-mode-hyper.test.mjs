@@ -55,7 +55,7 @@ test('R172 : les constantes du Mode Hyper viennent de la base (R5 « 15/7 », 10
   });
 });
 
-test('R172 : effets de magie et de race lus dans leur texte (onglets, R13) — les sept comptés, les autres affichés seulement', () => {
+test('R172 : effets de magie et de race lus dans leur texte (onglets, R13) — les onze comptés, les autres affichés seulement', () => {
   const lus = {};
   for (const r of db.prepare("SELECT magie_id, race_id, variante, effet FROM mode_hyper_effet WHERE version IN ('onglet_magie', 'onglet_race')").all()) {
     const e = effetsDuModeHyper(r.effet);
@@ -72,6 +72,11 @@ test('R172 : effets de magie et de race lus dans leur texte (onglets, R13) — l
     // pas un bonus acquis) : aucune entrée
     'races/jackalope': [{ cible: 'vitesse', valeur: 3 }],
     'races/marcass': [{ cible: 'armure_naturelle' }],
+    // décision R528 : « Chaque test de … se fait à 95% et impossible d'imposer de malus dessus » et « Ne peut pas subir de croix »
+    'races/fenrir': [{ cible: 'test_au_moins', caracteristique: 'Perception', valeur: 95, sansMalus: true }],
+    'races/orios': [{ cible: 'test_au_moins', caracteristique: 'Force', valeur: 95, sansMalus: true }],
+    'races/elfe-forestier': [{ cible: 'test_au_moins', caracteristique: 'Agilité', valeur: 95, sansMalus: true }],
+    'races/fongoide': [{ cible: 'sans_croix', guerit: true }],
   });
   // jamais par le nom : un autre texte écrit de même est lu de même ; « Augmente les dégâts de tous les alliés de 5 » (Goleois) ne l'est pas
   assert.deepEqual(effetsDuModeHyper('Une race inventée : +4 à la Vitesse.'), [{ cible: 'vitesse', valeur: 4 }]);
@@ -654,4 +659,134 @@ test('R186 : chaque point de chakra dépensé de force sous 0 coûte 3 santé (a
   const script = readFileSync(new URL('../src/scripts/fiche.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(script, /payé \d+ santé pour 1 chakra/);
   assert.match(script, /payé \$\{SANTE_PAR_CHAKRA_MANQUANT\} santé pour 1 chakra[^`]*R186/);
+});
+
+// ------------------------------------------------------------------ décision R528 : « 95 % » et « pas de croix »
+const OFFENSIF = POSTURE('offensif');
+const caracDe = (race) => {
+  const e = regles.mode_hyper.races[race].chiffres.find((x) => x.cible === 'test_au_moins');
+  return { ...e, k: regles.caracteristiques.find((c) => c.nom === e.caracteristique) };
+};
+const deLaRace = (race, x = {}) => enHyper({ race_id: race, magie_innee_id: null, ...x, caracteristiques: regles.caracteristiques.map((k) => ({ caracteristique_id: k.id, base: 3, croix: x.croix?.[k.id] ?? 0 })) });
+const scoresDe = (f) => M.competencesDe(regles, f);
+const parId = (f, id) => scoresDe(f).find((c) => c.id === id);
+
+test('R528 : le Fenrir, l’Orios et l’Elfe forestier en Mode Hyper jouent au moins à 95 % les tests de leur caractéristique, le score de la fiche restant', () => {
+  for (const race of ['races/fenrir', 'races/orios', 'races/elfe-forestier']) {
+    const { k, valeur } = caracDe(race);
+    const f = deLaRace(race);
+    const hors = scoresDe({ ...f, mode_hyper: 0 });
+    for (const c of scoresDe(f)) {
+      const sans = hors.find((x) => x.id === c.id);
+      if (c.caracteristique_id !== k.id) { assert.equal(c.scoreDuMoment, sans.scoreDuMoment); assert.equal(c.modeHyper, null); continue; }
+      assert.equal(c.score, sans.score, 'le score de la fiche');
+      assert.equal(c.scoreDuMoment, Math.max(valeur, sans.scoreDuMoment));
+      assert.equal(c.modeHyper.seuil, valeur);
+      assert.equal(c.critique.plage, M.critiqueDe(regles, null, { id: c.id }, c.scoreDuMoment).plage, 'R180 : le critique du score du moment');
+      assert.ok(M.lignesDuModeHyper(c, 'x')[0].endsWith(` : ${valeur} % au moins, sans croix ni malus de posture${sans.scoreDuMoment < valeur ? ` (${sans.scoreDuMoment} % sans ce minimum)` : ''}`), M.lignesDuModeHyper(c, 'x')[0]);
+    }
+    const une = deLaRace(race, { croix: { [k.id]: 1 } });
+    const touche = scoresDe(une).find((c) => c.caracteristique_id === k.id);
+    assert.equal(touche.scoreDuMoment, valeur, 'une croix');
+    assert.deepEqual([touche.modeHyper.croix, M.lignesDuModeHyper(touche, 'x').at(-1)], [1, 'Non compté : 1 croix']);
+    assert.equal(parId(deLaRace(race, { croix: { [k.id]: 2 } }), touche.id).scoreDuMoment, null, 'deux croix (R19)');
+  }
+});
+
+test('R528 : le malus net d’une posture est écarté, son bonus compté avant le minimum', () => {
+  const { k } = caracDe('races/fenrir');
+  // des règles d’essai : la posture Offensif retire ou ajoute aux compétences de la caractéristique (le texte du jour ne vise pas forcément celle-là)
+  const ids = regles.competences.filter((c) => c.caracteristique_id === k.id).map((c) => c.id);
+  const avecPosture = (valeur) => ({
+    ...regles,
+    postures: regles.postures.map((p) => (p.id === OFFENSIF ? { ...p, effets: [`${valeur} pour toucher`], inconvenients: valeur < 0 ? [1] : [], chiffres: [{ cible: 'competences', valeur, competences: ids }] } : p)),
+  });
+  const f = deLaRace('races/fenrir', { posture_id: OFFENSIF, competences: [{ competence_id: ids[0], naturel: 100 }] });
+  const lire = (r, x) => M.competencesDe(r, x).find((c) => c.id === ids[0]);
+  const regles10 = avecPosture(-10);
+  const hors = lire(regles10, { ...f, mode_hyper: 0 });
+  const dedans = lire(regles10, f);
+  assert.equal(hors.posture, -10, 'la règle d’essai pose son malus');
+  assert.equal(dedans.scoreDuMoment, hors.score);
+  assert.deepEqual([dedans.posture, dedans.modeHyper.posture], [0, -10]);
+  const bonus = lire(avecPosture(5), f);
+  assert.deepEqual([bonus.posture, bonus.scoreDuMoment], [5, bonus.score + 5]);
+  // l'infobulle part du score sans la croix écartée, pas de celui de la fiche
+  const blesse = lire(avecPosture(5), { ...f, caracteristiques: f.caracteristiques.map((c) => ({ ...c, croix: c.caracteristique_id === k.id ? 1 : 0 })) });
+  assert.ok(M.lignesDuModeHyper(blesse, 'posture Offensif').includes(`${bonus.score} % +5 (posture Offensif)`), M.lignesDuModeHyper(blesse, 'posture Offensif').join(' / '));
+});
+
+test('R528 : un score déjà au-dessus de 95 % reste tel quel, une croix non comptée (question ouverte, un seul endroit)', () => {
+  assert.equal(M.scoreAuPlancher(110, 95), 110);
+  assert.equal(M.scoreAuPlancher(60, 95), 95);
+  const { k } = caracDe('races/fenrir');
+  const competence = regles.competences.find((c) => c.caracteristique_id === k.id).id;
+  const x = { competences: [{ competence_id: competence, naturel: 80 }] };
+  const sans = parId({ ...deLaRace('races/fenrir', x), mode_hyper: 0 }, competence);
+  assert.ok(sans.score > 95);
+  const croix = parId(deLaRace('races/fenrir', { ...x, croix: { [k.id]: 1 } }), competence);
+  assert.equal(croix.scoreDuMoment, sans.score);
+  assert.doesNotMatch(M.lignesDuModeHyper(croix, 'x')[0], /sans ce minimum/, 'le minimum ne relève rien');
+});
+
+test('R528, R505 : l’infobulle d’un effet qui n’écarte que les croix garde la posture et le don qui en diminue le malus', () => {
+  const c = {
+    score: null, jetDetail: [{ nom: 'Flair', valeur: 5 }], posture: -5, postureDons: [{ nom: 'Téméraire', valeur: 5 }],
+    modeHyper: { nom: 'Mode Hyper (Unité)', seuil: null, sansMalus: false, avant: 60, croix: 2, posture: 0 },
+  };
+  assert.deepEqual(M.lignesDuModeHyper(c, 'posture Offensif'), [
+    'Mode Hyper (Unité) : aucune croix ne compte', '+5 Flair (bonus au jet, hors acquis)', '65 % -10 (posture Offensif)', '+5 Téméraire (malus de la posture diminué)', 'Non compté : 2 croix',
+  ]);
+});
+
+test('R528 : « Ne peut pas subir de croix » — au Mode Hyper, aucune croix ne compte (compétences, artisanat) ; le score de la fiche les garde', () => {
+  const k = regles.caracteristiques[0];
+  const competence = regles.competences.find((c) => c.caracteristique_id === k.id).id;
+  const saines = deLaRace('races/fongoide');
+  for (const n of [1, 2]) {
+    const f = deLaRace('races/fongoide', { croix: { [k.id]: n } });
+    const c = parId(f, competence);
+    assert.equal(c.scoreDuMoment, parId(saines, competence).scoreDuMoment);
+    assert.equal(c.score, parId({ ...f, mode_hyper: 0 }, competence).score);
+    assert.equal(parId({ ...f, mode_hyper: 0 }, competence).scoreDuMoment, c.score);
+    assert.equal(c.modeHyper.croix, n);
+    assert.ok(M.caracteristiquesDe(regles, f)[0].croixNulles);
+    assert.ok(!M.caracteristiquesDe(regles, { ...f, race_id: 'races/fenrir' })[0].croixNulles, 'les autres races ne changent pas');
+  }
+  const metier = regles.metiers.find((m) => m.artisanat?.caracteristiques.length === 2);
+  const f = deLaRace('races/fongoide', { metier_id: metier.id, croix: Object.fromEntries(metier.artisanat.caracteristiques.map((id) => [id, 2])) });
+  const a = M.artisanatDe(regles, f);
+  assert.deepEqual([a.inutilisable, a.score], [true, null], 'la fiche (tableur)');
+  assert.deepEqual([a.duMoment.inutilisable, a.duMoment.score], [false, M.artisanatDe(regles, { ...deLaRace('races/fongoide'), metier_id: metier.id }).score]);
+  assert.equal(M.artisanatDe(regles, { ...deLaRace('races/fongoide'), metier_id: metier.id }).duMoment, null);
+});
+
+test('R528 : cocher ou décocher le Mode Hyper soigne les croix d’un Fongeoïde ; sans croix, rien de plus ; les autres races gardent les leurs', () => {
+  const k = regles.caracteristiques[0].id;
+  const blesse = { ...deLaRace('races/fongoide', { croix: { [k]: 2 } }), mode_hyper: 0 };
+  const coche = M.modeHyperApres(regles, blesse, 'mode_hyper', true);
+  assert.ok(coche.caracteristiques.every((c) => c.croix === 0));
+  assert.deepEqual(coche.caracteristiques.map((c) => c.base), blesse.caracteristiques.map((c) => c.base));
+  assert.ok(M.modeHyperApres(regles, { ...blesse, mode_hyper: 1 }, 'mode_hyper', false).caracteristiques.every((c) => c.croix === 0));
+  for (const autre of [{ ...deLaRace('races/fongoide'), mode_hyper: 0 }, { ...blesse, race_id: 'races/fenrir' }]) {
+    assert.ok(!('caracteristiques' in M.modeHyperApres(regles, autre, 'mode_hyper', true)));
+    assert.ok(!('caracteristiques' in M.modeHyperApres(regles, { ...autre, mode_hyper: 1 }, 'mode_hyper', false)));
+  }
+});
+
+test('R528 : les textes se lisent encore un peu réécrits ; une caractéristique inconnue ne casse rien ; « choisir un bonus parmi » reste non compté', () => {
+  assert.deepEqual(effetsDuModeHyper('Chaque test d’Agilité se fait à 90 %.'), [{ cible: 'test_au_moins', caracteristique: 'Agilité', valeur: 90, sansMalus: false }]);
+  assert.deepEqual(effetsDuModeHyper('choisir un bonus parmi : chaque test de Force se fait à 95%'), []);
+  const effet = 'Chaque test de Cuisine se fait à 95%.';
+  const r = { ...regles, mode_hyper: { ...regles.mode_hyper, races: { 'races/fenrir': { nom: 'x', effet, chiffres: effetsDuModeHyper(effet) } } } };
+  assert.ok(M.competencesDe(r, deLaRace('races/fenrir')).every((c) => c.modeHyper === null));
+});
+
+test('R528 : l’export du tableur ne change pas avec le Mode Hyper (scores et artisanat), pour les quatre races', () => {
+  const metier = regles.metiers.find((m) => m.artisanat?.caracteristiques.length === 2);
+  for (const race of ['races/fenrir', 'races/orios', 'races/elfe-forestier', 'races/fongoide']) {
+    const f = { ...deLaRace(race, { croix: { [regles.caracteristiques[0].id]: 1 } }), metier_id: metier.id };
+    const lus = (x) => [M.competencesDe(regles, x).map((c) => c.score), M.artisanatDe(regles, x).score];
+    assert.deepEqual(lus(f), lus({ ...f, mode_hyper: 0 }), race);
+  }
 });
