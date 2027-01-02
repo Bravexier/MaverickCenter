@@ -1,7 +1,7 @@
 # Ce qu'il reste à valider sur la base de données
 
 Deux listes : les **choix de forme** du schéma (ce que tu peux relire dans [`apercu.md`](apercu.md)) et les **questions de contenu** que les sources ne tranchent pas.
-Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R527, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
+Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R528, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
 
 ## 1. Choix de forme du schéma
 
@@ -724,10 +724,13 @@ En attente du propriétaire, sans question à lui poser : la seconde forme des a
 
 ## 23. Robot Discord : ce que le jet ne compte pas (2027-01-02)
 
-R526 : le robot lance les dés avec la fiche, sans calculer ce que la fiche ne calcule pas (R172). Les sources ne disent pas s'il faut aller plus loin.
+R526 : le robot lance les dés avec la fiche. R528 : la fiche et le robot calculent le « 95 % » et le « pas de croix » en Mode Hyper (RD1 et RD2, décidés). Restent ouverts : la suite de RD1 (c ou d), et RD3 à RD6.
 
-| # | Question | Ce que fait le robot en attendant |
+| # | Question | Ce que font la fiche et le robot en attendant |
 | --- | --- | --- |
-| RD1 | **Mode Hyper du Fenrir, de l'Orios et de l'Elfe forestier** : « Chaque test de Perception se fait à 95% et impossible d'imposer de malus dessus » (de même pour la Force et l'Agilité). Un Fenrir à 60 % en Observation, avec une croix (−20) et un malus du MJ (−10) : (a) la fiche et le robot le mettent à 95 % ; (b) il reste à 30 %, et le MJ applique l'effet. Si c'est (a), un score déjà plus haut, 110 % par exemple : (c) descend à 95 % ; (d) reste à 110 %, avec sa réussite critique en plus. | (b) : il juge sur le score ordinaire et écrit l'effet « non compté » au-dessus du jet ; l'option `bonus` ramène le score à 95 % ; à poser au propriétaire (2027-01-02) |
-| RD2 | **Mode Hyper du Fongeoïde** : « Ne peut pas subir de croix, les soigne si il en possède ». Avec deux croix en Force : (a) la fiche et le robot ne comptent plus ses croix, et il lance ; (b) pas de jet tant qu'elles sont cochées sur la fiche. | (b) ; le refus écrit l'effet « non compté » ; à poser au propriétaire (2027-01-02) |
+| RD1 | **Mode Hyper du Fenrir, de l'Orios et de l'Elfe forestier** : « Chaque test de Perception se fait à 95% et impossible d'imposer de malus dessus » (de même pour la Force et l'Agilité). Un Fenrir à 60 % en Observation, avec une croix (−20) et un malus du MJ (−10) : (a) la fiche et le robot le mettent à 95 % ; (b) il reste à 30 %, et le MJ applique l'effet. Si c'est (a), un score déjà plus haut, 110 % par exemple : (c) descend à 95 % ; (d) reste à 110 %, avec sa réussite critique en plus. **Décidé (R528) : la fiche et le robot calculent l'effet** (« A », 2027-01-02, à la question courte que R528 cite). Le détail de l'exemple, ni croix ni malus du MJ, suit la lecture L2 de R528, pas les mots du propriétaire. **La suite (c) ou (d) reste ouverte.** | (d) : un score déjà au-dessus de 95 % reste tel quel, réussite critique comprise (l'effet n'enlève rien) ; (c) ou (d) posé au propriétaire (2027-01-02) |
+| RD2 | **Mode Hyper du Fongeoïde** : « Ne peut pas subir de croix, les soigne si il en possède ». Avec deux croix en Force : (a) la fiche et le robot ne comptent plus ses croix, et il lance ; (b) pas de jet tant qu'elles sont cochées sur la fiche. **Décidé (R528) : la fiche et le robot calculent l'effet** (« A », 2027-01-02, même question). Que deux croix laissent lancer suit la lecture L7 de R528, pas ses mots. | Rien à attendre : tant que le Mode Hyper est actif, aucune croix ne compte (R528, L7). |
 | RD3 | **L'autre robot du serveur, qui a déjà `/roll`** : aucune source ne le nomme. Sa façon d'écrire les dés au-delà de « 2D20+6 » (garder le meilleur dé, relancer…) : (a) la reprendre, une fois son nom connu ; (b) s'en tenir à l'écriture commune. | (b) : des dés et des nombres, reliés par `+` et `-` ; à poser au propriétaire (2027-01-02) |
+| RD4 | **Deux croix chez le Fenrir, l'Orios ou l'Elfe forestier en Mode Hyper** (non urgent) : deux croix en Perception, en Force ou en Agilité. (a) Pas de jet, comme aujourd'hui ; (b) le test se fait à 95 % quand même. | (a) : la caractéristique reste inutilisable (R19) ; lecture de R528 (L3) |
+| RD5 | **Artisanat du Peintre, « [PERCEPTION x2] »** (R34 ; non urgent) : sa compétence d'artisanat compte deux fois la Perception, et rien d'autre. Pour un Fenrir Peintre en Mode Hyper : (a) l'artisanat n'est pas un « test de Perception », il garde son score ; (b) il se fait à 95 %. | (a) : le 95 % ne touche aucun artisanat ; lecture de R528 (L6) |
+| RD6 | **« impossible d'imposer de malus dessus » : jusqu'où ?** (non urgent) Sur un test à 95 %, le désavantage (deux D100, le plus haut gardé), l'échec critique élargi par la commande, et ce qu'un accessoire maudit retire à la compétence (R54) : (a) comptent toujours ; (b) sont écartés comme un malus. | (a) : ils comptent ; seuls la croix, le malus de posture et le malus du MJ sont écartés (R528, L2) |

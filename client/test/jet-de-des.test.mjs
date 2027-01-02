@@ -7,6 +7,7 @@ import { ouvrirBase } from '../src/lib/donnees.mjs';
 import { ficheVide } from '../src/lib/fiche-format.mjs';
 import { competencesDe } from '../src/lib/fiche-moteur.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
+import { effetsDuModeHyper } from '../src/lib/mode-hyper-texte.mjs';
 import {
   BORNES, ECHEC_CRITIQUE_DEPUIS, avecLaPosture, echapper, estUneFormule, jugerLeD100, lancerD100, lancerFormule, lignesDeLaFormule, lignesDuJet, lireFormule,
   preparerLaFiche, preparerLeJet, proposerCompetences, refusDuJet, trouverCompetence,
@@ -162,35 +163,59 @@ test('R526 : l’échec critique écrit dans la commande s’élargit ou se réd
   assert.ok(contexte(reduit).includes(' · échec critique à 100 · '), contexte(reduit));
 });
 
-test('R526, R172 : un effet de Mode Hyper de la race que la fiche ne calcule pas est nommé « non compté » quand il touche le jet, et ne change ni score ni verdict', () => {
+test('R528 : « se fait à 95% » sans malus — le jet est au minimum, nomme l’effet, écarte le malus du MJ et compte son bonus avant le minimum', () => {
   const race = regles.races[0];
   const [carac, autre] = regles.caracteristiques;
   const de = (k) => regles.competences.find((c) => c.caracteristique_id === k.id).id;
-  const avec = (effet) => ({ ...regles, mode_hyper: { ...regles.mode_hyper, races: { [race.id]: { nom: 'Don *ultime*', effet, chiffres: [] } } } });
-  const fiche = preparerLaFiche(regles, { ...ficheVide('Essai'), race_id: race.id, xp: 10 ** 9, mode_hyper: 1 });
-  const jet = (effet, f = fiche, k = carac) => preparerLeJet(avec(effet), f, de(k));
+  const effet = `Chaque test de ${carac.nom} se fait à 95% et impossible d'imposer de malus dessus.`;
+  const avec = { ...regles, mode_hyper: { ...regles.mode_hyper, races: { [race.id]: { nom: 'Don *ultime*', effet, chiffres: effetsDuModeHyper(effet) } } } };
+  const fiche = preparerLaFiche(avec, { ...ficheVide('Essai'), race_id: race.id, xp: 10 ** 9, mode_hyper: 1 });
+  const jet = (o, f = fiche, k = carac) => preparerLeJet(avec, f, de(k), o);
   const contexte = (j) => lignesDuJet('Aria', j, { des: [50], garde: 50 })[0];
-  const sans = jet('Peut voler.');
-  for (const lien of ['de ', 'd\'', 'd’']) {
-    const effet = `Chaque test ${lien}${carac.nom} se fait à 95% et impossible d'imposer de malus dessus.`;
-    assert.ok(contexte(jet(effet)).endsWith(' · effet « Don \\*ultime\\* » non compté'), contexte(jet(effet)));
-    assert.deepEqual([jet(effet).score, jet(effet).plage, jet(effet).echecDepuis], [sans.score, sans.plage, sans.echecDepuis]);
-    assert.ok(!contexte(jet(effet, fiche, autre)).includes('non compté'), 'une autre caractéristique');
-    assert.ok(!contexte(jet(effet, { ...fiche, mode_hyper: 0 })).includes('non compté'), 'hors Mode Hyper');
-  }
-  assert.ok(!contexte(sans).includes('non compté'));
-  const croix = 'Ne peut pas subir de croix, les soigne si il en possède.';
-  const blessee = { ...fiche, caracteristiques: fiche.caracteristiques.map((c) => ({ ...c, croix: c.caracteristique_id === carac.id ? 1 : 0 })) };
-  assert.ok(contexte(jet(croix, blessee)).includes('non compté'));
-  assert.ok(!contexte(jet(croix, blessee, autre)).includes('non compté'), 'pas de croix sur celle-ci');
-  // deux croix : toujours pas de jet (la fiche ne lève pas ses croix), mais le refus nomme l'effet
-  const brisee = { ...fiche, caracteristiques: fiche.caracteristiques.map((c) => ({ ...c, croix: c.caracteristique_id === carac.id ? 2 : 0 })) };
-  for (const effet of [croix, `Chaque test de ${carac.nom} se fait à 95%.`]) {
-    assert.equal(jet(effet, brisee).inutilisable, true);
-    assert.ok(refusDuJet(jet(effet, brisee)).includes('effet « Don \\*ultime\\* » non compté'), refusDuJet(jet(effet, brisee)));
-  }
-  assert.equal(jet('Peut voler.', brisee).inutilisable, true);
-  assert.ok(!refusDuJet(jet('Peut voler.', brisee)).includes('non compté'));
+  assert.equal(jet().score, 95);
+  assert.ok(contexte(jet()).includes('Aria · ') && contexte(jet()).includes(' 95 % · '), contexte(jet()));
+  assert.ok(contexte(jet()).endsWith(' · effet « Don \\*ultime\\* » : 95 % au moins'), contexte(jet()));
+  assert.equal(jet({ bonus: -10 }).score, 95);
+  assert.ok(contexte(jet({ bonus: -10 })).endsWith(' : 95 % au moins, sans compter le malus du MJ (−10)'), contexte(jet({ bonus: -10 })));
+  assert.ok(contexte(jet({ bonus: -10 })).includes(' 95 % · '));
+  assert.equal(jet({ bonus: 10 }).score, 95, 'le bonus ne s’ajoute pas par-dessus le minimum');
+  assert.ok(jet({}, { ...fiche, mode_hyper: 0 }).score < 95);
+  assert.equal(jet({}, fiche, autre).modeHyper, null);
+  assert.equal(jet({}, { ...fiche, mode_hyper: 0 }).modeHyper, null);
+  // un score déjà au-dessus : il reste, le malus est écarté, le bonus du MJ s’ajoute
+  const haute = { ...fiche, competences: [{ competence_id: de(carac), naturel: 100 }] };
+  const ordinaire = jet({}, { ...haute, mode_hyper: 0 }).score;
+  assert.ok(ordinaire > 95);
+  assert.equal(jet({ bonus: -10 }, haute).score, ordinaire);
+  assert.equal(jet({ bonus: 10 }, haute).score, ordinaire + 10);
+  assert.ok(contexte(jet({ bonus: 10 }, haute)).includes(`${ordinaire + 10} % (${ordinaire} % + 10)`), contexte(jet({ bonus: 10 }, haute)));
+  // une croix : écartée, et nommée comme le malus du MJ
+  const avecCroix = (n) => ({ ...fiche, caracteristiques: fiche.caracteristiques.map((c) => ({ ...c, croix: c.caracteristique_id === carac.id ? n : 0 })) });
+  assert.equal(jet({}, avecCroix(1)).score, 95);
+  assert.ok(contexte(jet({}, avecCroix(1))).endsWith(' : 95 % au moins, sans compter la croix'), contexte(jet({}, avecCroix(1))));
+  assert.ok(contexte(jet({ bonus: -10 }, avecCroix(1))).endsWith(', sans compter la croix et le malus du MJ (−10)'), contexte(jet({ bonus: -10 }, avecCroix(1))));
+  // deux croix : toujours pas de jet
+  const brisee = avecCroix(2);
+  assert.equal(jet({}, brisee).inutilisable, true);
+  assert.ok(refusDuJet(jet({}, brisee)).endsWith('ne sont utilisables.'), refusDuJet(jet({}, brisee)));
+});
+
+test('R528 : « Ne peut pas subir de croix » — à deux croix le jet part au Mode Hyper, la fiche reçue n’est pas écrite', () => {
+  const race = regles.races[0];
+  const carac = regles.caracteristiques[0];
+  const competence = regles.competences.find((c) => c.caracteristique_id === carac.id).id;
+  const effet = 'Ne peut pas subir de croix, les soigne si il en possède.';
+  const avec = { ...regles, mode_hyper: { ...regles.mode_hyper, races: { [race.id]: { nom: 'Unité', effet, chiffres: effetsDuModeHyper(effet) } } } };
+  const fiche = preparerLaFiche(avec, { ...ficheVide('Essai'), race_id: race.id, xp: 10 ** 9 });
+  fiche.caracteristiques = fiche.caracteristiques.map((c) => ({ ...c, croix: c.caracteristique_id === carac.id ? 2 : 0 }));
+  const avant = structuredClone(fiche);
+  assert.equal(preparerLeJet(avec, fiche, competence).inutilisable, true);
+  const cent = avecLaPosture(avec, fiche, 'cent').fiche;
+  const jet = preparerLeJet(avec, cent, competence);
+  assert.equal(jet.inutilisable, undefined);
+  assert.ok(lignesDuJet('Aria', jet, { des: [50], garde: 50 })[0].endsWith(' · effet « Unité » : croix non comptées'));
+  assert.equal(lignesDuJet('Aria', jet, { des: [50], garde: 50 }).length, 4);
+  assert.deepEqual(fiche, avant);
 });
 
 test('R526 : la posture écrite remplace celle de la fiche et coupe le Mode Hyper 100 % ; le 100 % doit être débloqué', () => {

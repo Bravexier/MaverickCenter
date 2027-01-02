@@ -50,7 +50,7 @@ import {
   propositionsDuCatalogue, soliditeDuBouclierAEcrire, valeurDEffetDAccessoire,
   appliquerDegatsRecus, CASES_DE_LA_BARRIERE, coupDeDegats, elementsDeDegats, medusainDOffice, TYPES_DE_COUP,
   acquisApresChoix, acquisApresRepartition, acquisChoixValables, acquisDesDons, magieAuChoix, magieTireeParLeMj, resistanceApresChoix, resistanceChoixValables, choixDesDons, donChoixApresChoix, donChoixValables, entrainementDe, entrainementsAEnregistrer, batonDuSac, contexteDesSorts, coupDePatte, degatsDArmeDuMoment, degatsDuBouclier, magiesDesBatons, nomDuBaton, postureDuMoment, sortDuMoment,
-  creaturesDuSort, sacrificeDuSort, lignesDeLaPosture, lignesDuCritique, critiqueAffichee,
+  creaturesDuSort, sacrificeDuSort, lignesDeLaPosture, lignesDuModeHyper, lignesDuCritique, critiqueAffichee,
   carteDeMaitrise, compteurDeMaitrise, infobulleDeClasse, infobulleDeSpecialite, infobulleDuDonAChoisir,
   infobulleDArme, infobulleDArmeElementaire, infobulleDArmure, infobulleDArmureElementaire, infobulleDeMetier, infobulleDeSort, TYPES_DE_DON, groupesDArmesParMaitrise, ligneDeMaitrise, maitriseApresChoix, maitriseChoixValables, maitrisesParFamille, presentationDuCompteurDeMaitrise, sourcesDeMaitrise,
   armeDeLaLigne, armesElementairesProposees, effetDeLArmeElementaire, sortsFerDAutreElement, typeDeDegatsAffiche,
@@ -759,13 +759,20 @@ function enteteDeCaracteristique(k) {
     for (const [nom, part] of [['--bas', piste.bas], ['--haut', piste.haut]]) if (zone.style.getPropertyValue(nom) !== `${part}%`) zone.style.setProperty(nom, `${part}%`);
     poser(croix1, c.croix >= 1);
     poser(croix2, c.croix >= 2);
+    // le Mode Hyper qui écarte les croix (décision R528) : les cases grisées tant qu'il dure, la raison en infobulle
+    for (const [caseJoueur, titre] of [[croix1, '1ʳᵉ croix : −20 % aux compétences'], [croix2, '2ᵉ croix : compétences inutilisables']]) {
+      caseJoueur.disabled = Boolean(c.croixNulles);
+      infobulle(caseJoueur, c.croixNulles ? `${c.croixNulles} : aucune croix ne compte tant que le Mode Hyper dure` : titre);
+    }
     const n = c.croixArmure ?? 0;
     deLArmure.hidden = !n;
     const marque = n ? `+${n} croix` : '';
     if (deLArmure.textContent !== marque) deLArmure.textContent = marque;
     const effet = (croix) => (croix >= 2 ? 'compétences inutilisables' : '−20 % aux compétences');
-    infobulle(deLArmure, n ? [`${trouver(regles.armures ?? [], fiche.armure_id)?.nom ?? 'Armure'} : ${n} croix, ${effet(n)}, tant qu’elle est portée`,
-      ...((c.croixComptees ?? n) > n ? [`Avec les vôtres : ${c.croixComptees} croix, ${effet(c.croixComptees)}`] : [])].join('\n') : '');
+    const armure = trouver(regles.armures ?? [], fiche.armure_id)?.nom ?? 'Armure';
+    infobulle(deLArmure, !n ? '' : c.croixNulles ? `${armure} : ${n} croix, non comptée${n > 1 ? 's' : ''} tant que le Mode Hyper dure (${c.croixNulles})`
+      : [`${armure} : ${n} croix, ${effet(n)}, tant qu’elle est portée`,
+        ...((c.croixComptees ?? n) > n ? [`Avec les vôtres : ${c.croixComptees} croix, ${effet(c.croixComptees)}`] : [])].join('\n'));
     const v = valeurDeCaracteristique(c, regles.constantes['accessoire.caracteristique_max']);
     if (valeur.textContent !== v.texte) valeur.textContent = v.texte;
     valeur.toggleAttribute('data-hors', c.base !== null && (c.base < c.min || c.base > c.max));
@@ -826,18 +833,22 @@ function construireCaracteristiques() {
             c.accessoireBrut ? `${signe(c.accessoire)} d’accessoire${c.accessoireBrut > c.accessoire ? ` (${c.accessoireBrut}, rogné au plafond)` : ''}` : null,
           ].filter(Boolean).join('\n'));
           // le score du moment : la posture prise y ajoute son bonus (décision R100 : « Neutre donne +5 % à toutes les compétences Social et Volonté »)
-          score.textContent = c.score === null ? 'N/A' : `${c.scoreDuMoment} %`;   // « N/A » plutôt qu'« inutilisable » (demande du propriétaire)
-          score.toggleAttribute('data-posture', c.score !== null && c.posture !== 0);
-          score.dataset.sens = c.posture > 0 ? 'plus' : c.posture < 0 ? 'moins' : '';
+          score.textContent = c.scoreDuMoment === null ? 'N/A' : `${c.scoreDuMoment} %`;   // « N/A » plutôt qu'« inutilisable » (demande du propriétaire)
+          // ce que le moment (posture, Mode Hyper : R528) change au score de la fiche ; un score que seul le moment rend possible monte
+          const change = c.scoreDuMoment === null ? 0 : c.score === null ? 1 : c.scoreDuMoment - c.score;
+          score.toggleAttribute('data-posture', change !== 0);
+          score.dataset.sens = change > 0 ? 'plus' : change < 0 ? 'moins' : '';
           // le bonus au jet d'un don (décision R122 : « +5% à tout jet impliquant la Perception ») est dans le score, hors acquis : son détail, comme la posture
           const detail = [
-            ...(c.jet ? [`${c.score - c.jet} % ${signe(c.jet)} au jet = ${c.score} %`, ...c.jetDetail.map((d) => `${signe(d.valeur)} ${d.nom} (bonus au jet, hors acquis)`)] : []),
-            // la posture du moment, et le don qui en diminue le malus (décision R505 : « Téméraire »)
-            ...lignesDeLaPosture(c, nomDeLaPosture()),
+            ...(c.modeHyper ? lignesDuModeHyper(c, nomDeLaPosture()) : [
+              ...(c.jet ? [`${c.score - c.jet} % ${signe(c.jet)} au jet = ${c.score} %`, ...c.jetDetail.map((d) => `${signe(d.valeur)} ${d.nom} (bonus au jet, hors acquis)`)] : []),
+              // la posture du moment, et le don qui en diminue le malus (décision R505 : « Téméraire »)
+              ...lignesDeLaPosture(c, nomDeLaPosture()),
+            ]),
             // la réussite critique (décision R180) : dès que son bonus n'est pas nul, le total, ses origines et le plafond (lignesDuCritique)
             ...lignesDuCritique(c.critique),
           ];
-          infobulle(score, c.score === null ? 'Deux croix : compétence inutilisable' : detail.join('\n'));
+          infobulle(score, c.scoreDuMoment === null ? 'Deux croix : compétence inutilisable' : detail.join('\n'));
           const plage = critiqueAffichee(c.critique);
           const texteCritique = plage === null ? '' : `crit. ${plage} %`;
           if (critique.textContent !== texteCritique) critique.textContent = texteCritique;
@@ -906,12 +917,14 @@ function construireMetier() {
       artisanat.hidden = !a;
       if (!a) return;
       const par = regles.constantes['metier.artisanat_par_point_caracteristique'];
+      const v = a.duMoment ?? a;   // sans les croix que le Mode Hyper écarte (R528)
       // une croix retire 20, comme −2 à la caractéristique ; deux croix rendent la compétence inutilisable (décision R39)
-      const formule = a.caracteristiques.map((c) => `${c.nom} ${c.valeur} × ${par}${c.malus ? ` − ${-c.malus} (croix)` : ''}`).join(' + ');
+      const formule = v.caracteristiques.map((c) => `${c.nom} ${c.valeur} × ${par}${c.malus ? ` − ${-c.malus} (croix)` : ''}`).join(' + ');
       // les bonus d'artisanat des dons (décision R123 : « +10% à tous les tests d'artisanat », Elfe noir Sang purifié)
       const bonus = a.bonus.map((b) => ` + ${b.valeur} (${b.nom})`).join('');
-      const resultat = a.inutilisable ? el('strong', {}, 'inutilisable (deux croix)') : a.score === null ? '' : el('strong', {}, `${a.score} %`);
-      artisanat.replaceChildren(el('strong', {}, 'Artisanat '), a.texte, a.score === null && !a.inutilisable ? '' : ` : ${a.inutilisable ? '' : `${formule}${bonus} = `}`, resultat);
+      const resultat = v.inutilisable ? el('strong', {}, 'inutilisable (deux croix)') : v.score === null ? '' : el('strong', {}, `${v.score} %`);
+      artisanat.replaceChildren(el('strong', {}, 'Artisanat '), a.texte, v.score === null && !v.inutilisable ? '' : ` : ${v.inutilisable ? '' : `${formule}${bonus} = `}`, resultat,
+        a.duMoment ? ` (${a.duMoment.nom} : croix non comptées)` : '');
     });
     const objets = objetsDuMetier(regles, metier.id).map((r) => (r.options.length === 1
       ? el('li', {}, el('strong', {}, 'Objet de départ '), r.options[0].texte)
@@ -2322,7 +2335,9 @@ function construirePostures() {
       nomHyper.setAttribute('aria-pressed', String(h.actif));
       carteHyper.toggleAttribute('data-actif', h.actif);
       nomHyper.disabled = !h.activable;
-      infobulle(nomHyper, `${effetsHyper}\n\n${h.actif ? 'Mode Hyper actif : un clic le décoche (et le Mode Hyper 100 %)'
+      // « les soigne si il en possède » (R528) : le clic le dit avant d'effacer les croix
+      const soigne = h.activable && modeHyperApres(regles, fiche, 'mode_hyper', !h.actif).caracteristiques;
+      infobulle(nomHyper, `${effetsHyper}\n\n${soigne ? 'Ce clic soigne les croix du personnage : elles ne reviennent pas.\n' : ''}${h.actif ? 'Mode Hyper actif : un clic le décoche (et le Mode Hyper 100 %)'
         : h.activable ? 'Activer le Mode Hyper (une utilisation de la semaine)' : 'Plus d’utilisation cette semaine : remonter le compteur à la main'}`);
       semaine.hidden = !h.semaine;
       if (h.semaine) {

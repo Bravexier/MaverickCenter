@@ -196,9 +196,11 @@ function caracteristiqueDeMagie(regles, fiche) {
  * Les six caractéristiques : base saisie, croix, +1 de la magie innée (guide, étape 2), accessoire (effetsDesAccessoires : `accessoire` compté, il monte la
  * base, rogné à 4 et à la borne de la race, le +1 de la magie s'ajoute par-dessus : décision R469 (3) ; `accessoireBrut` avant), valeur, bornes de la race (v_race_carac_borne ; sans race, celles de regle_constante).
  * `croix` : les cases du joueur, seules enregistrées ; `croixArmure` : celles de l'armure portée (décision R515) ; `croixComptees` : leur somme, au plus 2,
- * que lisent les calculs.
+ * que lisent les valeurs de la fiche. `croixNulles`, présent seulement quand le Mode Hyper actif écarte les croix du
+ * moment (décision R528) : le nom de cet effet.
  */
 export function caracteristiquesDe(regles, fiche) {
+  const nulles = testsDuModeHyper(regles, fiche).sansCroix?.nom ?? null;
   const race = trouver(regles.races, fiche.race_id);
   const bonus = caracteristiqueDeMagie(regles, fiche);
   const parId = new Map((fiche.caracteristiques ?? []).map((c) => [c.caracteristique_id, c]));
@@ -216,7 +218,7 @@ export function caracteristiquesDe(regles, fiche) {
     const accessoire = accessoireBrut > 0 ? Math.max(0, Math.min(accessoireBrut, plafond - (base ?? 0))) : accessoireBrut;
     const croix = saisie ? entier(saisie.croix) : 0;
     const croixArmure = croixPortees.filter((x) => x.caracteristique_id === k.id).reduce((s, x) => s + x.croix, 0);
-    return { id: k.id, nom: k.nom, lettre: k.lettre, base, croix, croixArmure, croixComptees: Math.min(2, croix + croixArmure), bonus: plus, accessoire, accessoireBrut, valeur: Math.max(0, avant + accessoire), min, max };
+    return { id: k.id, nom: k.nom, lettre: k.lettre, base, croix, croixArmure, croixComptees: Math.min(2, croix + croixArmure), bonus: plus, accessoire, accessoireBrut, valeur: Math.max(0, avant + accessoire), min, max, ...(nulles ? { croixNulles: nulles } : {}) };
   });
 }
 
@@ -287,6 +289,9 @@ export function choixDeMetierValables(regles, fiche) {
  * R38) et score (guide, « Réussir une action » : 10 × la caractéristique + naturel + acquis ; une croix −20 %, deux croix : inutilisable, décision R19),
  * plus le bonus au jet des dons (décision R122 : « +5% à tout jet impliquant la Perception », hors acquis et hors plafond : `jet`, son détail `jetDetail`),
  * et le bonus de réussite critique de la compétence au moment présent (décision R180 : `critique`, critiqueDe ; null à deux croix).
+ * `score` est celui de la fiche (tableur), sans le Mode Hyper ; `scoreDuMoment` compte la posture et les effets de test du Mode Hyper (décision R528,
+ * testsDuModeHyper), que `modeHyper` détaille (null quand ils ne touchent pas la compétence) : { effet, nom, seuil (le minimum, null pour des croix seulement
+ * écartées), sansMalus, avant (le score du moment sans le minimum), croix (les croix écartées), posture (le malus de posture écarté, 0 sinon) }.
  */
 export function competencesDe(regles, fiche) {
   const niveau = niveauGlobal(regles, fiche.xp);
@@ -298,6 +303,7 @@ export function competencesDe(regles, fiche) {
   const entrainement = entrainementDe(regles, fiche).parCompetence;
   const { parCompetence: dons, plafonds, jets, jetsParCompetence } = acquisDesDons(regles, fiche);
   const sourcesCritique = sourcesDuCritique(regles, fiche);
+  const { auMoins, sansCroix } = testsDuModeHyper(regles, fiche);
   return regles.competences.map((k) => {
     const saisie = parId.get(k.id);
     const carac = caracs.get(k.caracteristique_id);
@@ -335,12 +341,28 @@ export function competencesDe(regles, fiche) {
     // la posture du moment (décision R100) : un bonus au jet, pas un Acquis — `score` reste celui de la fiche (tableur), `scoreDuMoment` le compte
     const bonusPosture = bonusDePostureSurCompetence(posture, k);
     const postureDons = donsSurLeMalusDePosture(posture, k);
-    const scoreDuMoment = score === null ? null : score + bonusPosture;
+    // le Mode Hyper (décision R528) : les croix écartées, puis, pour un test « à 95% » sans malus possible, ni le −20 % d'une croix ni le malus net de la posture,
+    // avant le minimum (scoreAuPlancher) ; à deux croix qui comptent, toujours pas de test (R19)
+    const plancher = auMoins.get(k.caracteristique_id) ?? null;
+    const sansMalus = Boolean(plancher?.sansMalus);
+    const croix = carac.croixNulles ? 0 : carac.croixComptees;
+    const malusDuMoment = croix === 1 && !sansMalus ? constante(regles, 'competence.croix_1_malus') : 0;
+    const avant = croix >= 2 ? null : carac.valeur * constante(regles, 'competence.base_par_point_caracteristique') + naturel + acquis + jet + malusDuMoment
+      + (sansMalus ? Math.max(0, bonusPosture) : bonusPosture);
+    const scoreDuMoment = avant === null || !plancher ? avant : scoreAuPlancher(avant, plancher.valeur);
+    const croixEcartees = carac.croixNulles ? carac.croixComptees : sansMalus && croix === 1 ? 1 : 0;
+    const source = plancher ?? (croixEcartees ? sansCroix : null);
+    const modeHyper = source && avant !== null ? {
+      effet: source.effet, nom: source.nom, seuil: plancher?.valeur ?? null, sansMalus, avant, croix: croixEcartees,
+      posture: sansMalus ? Math.min(0, bonusPosture) : 0,
+    } : null;
+    // un malus de posture écarté n'est plus montré comme compté, ni ce qu'un don en retirait (R505)
+    const posturePrise = !(sansMalus && bonusPosture <= 0);
     return {
       id: k.id, nom: k.nom, caracteristique_id: k.caracteristique_id, naturel, maxNaturel, plafondAcquis, plafondBonus,
       acquis, acquisBrut: entrainementBrut + donsBrut + metierBrut + accessoireBrut,
       entrainement: entrainementCompte, entrainementBrut, dons: donsComptes, donsBrut, donsDetail, metier, metierBrut, accessoire, accessoireBrut,
-      jet, jetDetail, score, posture: bonusPosture, postureDons, scoreDuMoment,
+      jet, jetDetail, score, posture: posturePrise ? bonusPosture : 0, postureDons: posturePrise ? postureDons : [], scoreDuMoment, modeHyper,
       critique: critiqueDe(regles, posture, k, scoreDuMoment, sourcesCritique),
     };
   });
@@ -349,12 +371,13 @@ export function competencesDe(regles, fiche) {
 /**
  * Ce que la posture du moment change au score d'une compétence (un élément de competencesDe), pour l'infobulle du score de la page (décision R100) : ce que sa
  * ligne écrit, « 60 % -10 (posture Offensif) » (`nom` : celui de la posture), puis ce que chaque don retire de son malus, « +5 Téméraire (Mage Bleu) (malus de la
- * posture diminué) » (décision R505), dit même quand il n'en reste rien. [] sans effet de la posture.
+ * posture diminué) » (décision R505), dit même quand il n'en reste rien. [] sans effet de la posture. `depart` : le score auquel la posture s'ajoute, celui de
+ * la fiche ; lignesDuModeHyper donne le sien, sans les croix écartées.
  */
-export function lignesDeLaPosture(c, nom) {
+export function lignesDeLaPosture(c, nom, depart = c.score) {
   const ecrit = c.posture - c.postureDons.reduce((s, d) => s + d.valeur, 0);
   return [
-    ...(ecrit ? [`${c.score} % ${signeDe(ecrit)} (${nom})`] : []),
+    ...(ecrit ? [`${depart} % ${signeDe(ecrit)} (${nom})`] : []),
     ...c.postureDons.map((d) => `${signeDe(d.valeur)} ${d.nom} (malus de la posture diminué)`),
   ];
 }
@@ -439,6 +462,25 @@ export function critiqueDe(regles, posture, k, scoreDuMoment, sources = { dons: 
 }
 
 const signeDe = (n) => (n > 0 ? `+${n}` : String(n));
+
+/**
+ * Les lignes de l'infobulle du score d'une compétence que le Mode Hyper touche (competencesDe : `c.modeHyper` ; décision R528) : l'effet et ce qu'il fait (le
+ * score sans le minimum, quand le minimum le relève), ce qui compte avant le minimum (les bonus au jet, la posture et le don qui en diminue le malus), puis
+ * chaque malus écarté, dit « non compté ». Seuls la croix et le malus de posture sont écartés : un accessoire maudit (R54) est déjà dans l'acquis, et y reste.
+ * `posture` : le nom de la posture du moment.
+ */
+export function lignesDuModeHyper(c, posture) {
+  const m = c.modeHyper;
+  return [
+    m.seuil === null ? `${m.nom} : aucune croix ne compte`
+      : `${m.nom} : ${m.seuil} % au moins${m.sansMalus ? ', sans croix ni malus de posture' : ''}${m.avant < m.seuil ? ` (${m.avant} % sans ce minimum)` : ''}`,
+    ...c.jetDetail.map((d) => `${signeDe(d.valeur)} ${d.nom} (bonus au jet, hors acquis)`),
+    ...lignesDeLaPosture(c, posture, m.avant - c.posture),
+    ...(m.croix ? [`Non compté : ${m.croix} croix`] : []),
+    ...(m.posture ? [`Non compté : ${signeDe(m.posture)} % (${posture})`] : []),
+  ];
+}
+
 /**
  * Les lignes de l'infobulle du score sur la réussite critique (décision R180 (4) : « elle affiche le bonus de critique dès qu'il n'est pas nul, quelle
  * que soit sa provenance ») : le total et la plage (« Réussite critique : +10 % (1 à 15) »), une ligne par origine (« +5 % (posture Offensif) »), le
@@ -743,13 +785,23 @@ export function artisanatDe(regles, fiche) {
   const caracs = caracteristiquesDe(regles, fiche);
   const par = constante(regles, 'metier.artisanat_par_point_caracteristique');
   const malusCroix = constante(regles, 'competence.croix_1_malus');
-  const parts = metier.artisanat.caracteristiques.map((id) => caracs.find((c) => c.id === id)).filter(Boolean)
-    .map((c) => ({ id: c.id, nom: c.nom, valeur: c.valeur, croix: c.croixComptees, malus: c.croixComptees >= 1 ? malusCroix : 0, points: c.valeur * par + (c.croixComptees >= 1 ? malusCroix : 0) }));
-  const inutilisable = parts.some((c) => c.croix >= 2);
   const bonus = acquisDesDons(regles, fiche).artisanat;
+  const desCaracs = metier.artisanat.caracteristiques.map((id) => caracs.find((c) => c.id === id)).filter(Boolean);
+  const calculer = (croixDe) => {
+    const parts = desCaracs.map((c) => ({ c, croix: croixDe(c) }))
+      .map(({ c, croix }) => ({ id: c.id, nom: c.nom, valeur: c.valeur, croix, malus: croix >= 1 ? malusCroix : 0, points: c.valeur * par + (croix >= 1 ? malusCroix : 0) }));
+    const inutilisable = parts.some((c) => c.croix >= 2);
+    return {
+      caracteristiques: parts, inutilisable,
+      score: parts.length === 2 && !inutilisable ? parts[0].points + parts[1].points + bonus.reduce((t, b) => t + b.valeur, 0) : null,
+    };
+  };
+  // `duMoment` : le même calcul sans les croix que le Mode Hyper actif écarte (décision R528), null quand il n'y change rien ; les champs de la fiche
+  // (tableur) restent sans le Mode Hyper
+  const ecartees = desCaracs.find((c) => c.croixNulles && c.croixComptees > 0);
   return {
-    texte: metier.artisanat.texte, caracteristiques: parts, inutilisable, bonus,
-    score: parts.length === 2 && !inutilisable ? parts[0].points + parts[1].points + bonus.reduce((t, b) => t + b.valeur, 0) : null,
+    texte: metier.artisanat.texte, bonus, ...calculer((c) => c.croixComptees),
+    duMoment: ecartees ? { ...calculer((c) => (c.croixNulles ? 0 : c.croixComptees)), nom: ecartees.croixNulles } : null,
   };
 }
 
@@ -4887,9 +4939,31 @@ export function modeHyperDuMoment(regles, fiche, h = modeHyperDe(regles, fiche))
 function effetsLusDuModeHyper(regles, fiche, h) {
   const race = trouver(regles.races ?? [], fiche.race_id);
   return [
-    ...h.magies.flatMap((m) => m.chiffres.map((x) => ({ ...x, nom: `Mode Hyper (${m.magie.nom})` }))),
-    ...(h.race?.chiffres ?? []).map((x) => ({ ...x, nom: `Mode Hyper (${[h.race.nom, race?.nom].filter(Boolean).join(', ')})` })),
+    ...h.magies.flatMap((m) => m.chiffres.map((x) => ({ ...x, effet: m.magie.nom, nom: `Mode Hyper (${m.magie.nom})` }))),
+    ...(h.race?.chiffres ?? []).map((x) => ({ ...x, effet: h.race.nom ?? race?.nom, nom: `Mode Hyper (${[h.race.nom, race?.nom].filter(Boolean).join(', ')})` })),
   ];
+}
+
+/**
+ * Le score d'un test « à N % » du Mode Hyper (décision R528), à partir du score sans les malus écartés. SEUL endroit qui décide « au moins N » : un score déjà
+ * au-dessus reste tel quel (question ouverte, posée au propriétaire : « exactement N » rendrait `seuil`).
+ */
+export const scoreAuPlancher = (avant, seuil) => Math.max(avant, seuil);
+
+/**
+ * Ce que le Mode Hyper actif change aux tests (décision R528 ; effets lus dans leur texte) : { auMoins: Map(caracteristique_id → effet « test_au_moins »,
+ * le plus haut), sansCroix: l'effet « sans_croix » ou null }, chacun avec son `effet` (son nom) et `nom` (« Mode Hyper (…) »). Vide hors Mode Hyper. Une
+ * caractéristique écrite qui n'existe pas n'est pas comptée.
+ */
+function testsDuModeHyper(regles, fiche) {
+  const h = modeHyperDe(regles, fiche);
+  const lus = h?.actif ? effetsLusDuModeHyper(regles, fiche, h) : [];
+  const auMoins = new Map();
+  for (const x of lus.filter((l) => l.cible === 'test_au_moins').sort((a, b) => a.valeur - b.valeur)) {
+    const k = regles.caracteristiques.find((c) => c.nom.localeCompare(x.caracteristique, 'fr', { sensitivity: 'base' }) === 0);
+    if (k) auMoins.set(k.id, x);
+  }
+  return { auMoins, sansCroix: lus.find((l) => l.cible === 'sans_croix') ?? null };
 }
 
 /** Les effets lus (effetsLusDuModeHyper) d'une cible : [{ nom, valeur, soins? }]. */
@@ -4937,19 +5011,24 @@ export function modeHyperDuSortPrepare(regles, fiche, prepare = sortPrepare(regl
 
 /**
  * Ce qu'écrit un clic sur la case du Mode Hyper (`cle` 'mode_hyper') ou du Mode Hyper 100 % ('mode_hyper_100'), `coche` son nouvel état (décision R172) :
- * { mode_hyper?, mode_hyper_100?, mode_hyper_semaine? }, {} quand le clic ne change rien. Cocher le Mode Hyper demande qu'il soit débloqué et qu'il reste
+ * { mode_hyper?, mode_hyper_100?, mode_hyper_semaine?, caracteristiques? }, {} quand le clic ne change rien. Cocher le Mode Hyper demande qu'il soit débloqué et qu'il reste
  * une utilisation dans la semaine (« consommé à l'activation » : le compteur baisse d'un ; à 0, la case est grisée, comme une action épuisée) ; le
  * décocher décoche aussi le Mode Hyper 100 % (la base ne le fait pas d'elle-même : contrainte personnage_mode_hyper_100_avec_mode_hyper), sans rendre
  * l'utilisation. Le Mode Hyper 100 % ne se coche qu'avec le Mode Hyper actif et débloqué.
+ * « les soigne si il en possède » (décision R528) : cocher ou décocher le Mode Hyper d'un personnage qui a cet effet écrit aussi `caracteristiques`, les croix
+ * du joueur vidées (elles ne reviennent pas ; celles de l'armure ne sont pas enregistrées), seulement quand la fiche en porte.
  */
 export function modeHyperApres(regles, fiche, cle, coche) {
   const h = modeHyperDe(regles, fiche);
   if (!h) return {};
   if (cle === 'mode_hyper') {
-    if (!coche) return h.actif || entier(fiche.mode_hyper) || entier(fiche.mode_hyper_100) ? { mode_hyper: 0, mode_hyper_100: 0 } : {};
+    const guerit = effetsLusDuModeHyper(regles, fiche, h).some((x) => x.cible === 'sans_croix' && x.guerit)
+      && (fiche.caracteristiques ?? []).some((c) => entier(c.croix) > 0);
+    const soins = guerit ? { caracteristiques: fiche.caracteristiques.map((c) => ({ ...c, croix: 0 })) } : {};
+    if (!coche) return h.actif || entier(fiche.mode_hyper) || entier(fiche.mode_hyper_100) ? { mode_hyper: 0, mode_hyper_100: 0, ...(h.actif ? soins : {}) } : {};
     if (h.actif || !h.activable) return {};
     const reste = h.semaine ? h.semaine.restantes - 1 : null;
-    return { mode_hyper: 1, mode_hyper_100: 0, ...(h.semaine ? { mode_hyper_semaine: reste >= h.semaine.max ? null : reste } : {}) };
+    return { mode_hyper: 1, mode_hyper_100: 0, ...(h.semaine ? { mode_hyper_semaine: reste >= h.semaine.max ? null : reste } : {}), ...soins };
   }
   if (cle === 'mode_hyper_100') {
     if (!coche) return entier(fiche.mode_hyper_100) ? { mode_hyper_100: 0 } : {};

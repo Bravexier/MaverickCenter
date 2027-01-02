@@ -363,7 +363,11 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   `regles.json`, jamais par le nom ; l'Espace/Temps : l'onglet de la magie) : Glace, AM de base +25 (+10 avec deux magies) ; Terre, AP de base +25
   (+10) ; Humain, +1 dé à toutes les attaques (armes et sorts, du type du premier dé, rien sur un sort sans dé) et +2 en Vitesse ; Nain, +2 dés aux
   armes ; Felfe, +2 dés aux dégâts et aux soins des sorts ; Jackalope, +3 en Vitesse ; Marcass, son AP et son AM naturelles ajoutées à la réduction de
-  tout coup (décision R178 ; voir « Défense et dégâts reçus ») ; les autres effets restent affichés. La vitesse du moment (`attributsDe`, `vitesseModeHyper`) et
+  tout coup (décision R178 ; voir « Défense et dégâts reçus ») ; Fenrir, Orios et Elfe forestier (décision R528) : tout test de Perception, de Force ou d'Agilité
+  à 95 % au moins, sans croix ni malus de posture (un score déjà plus haut reste tel quel, question ouverte ; à deux croix, pas de test ; l'artisanat n'est pas
+  touché) ; Fongeoïde (R528) : aucune croix ne compte, ni pour les compétences ni pour l'artisanat, cocher ou décocher le Mode Hyper vide les croix du joueur et
+  les cases sont grisées tant qu'il dure. L'infobulle du score dit le minimum et chaque malus « non compté » ; les scores de la fiche (tableur) ne comptent pas le
+  Mode Hyper ; les autres effets restent affichés. La vitesse du moment (`attributsDe`, `vitesseModeHyper`) et
   les dégâts du moment changent, pas les valeurs de la fiche (tableur). **Le Mode Hyper 100 % actif** : les avantages chiffrés de toutes les postures se
   cumulent (`postureDuMoment`, `cent` ; R100), sans leurs inconvénients (ni −10 de l'Offensif, ni ÷ 2 du Défensif, armes utilisables, l'autre magie
   active : R111, R112 levés) ; la posture cochée est ignorée tant qu'il dure (ses cases toutes pleines, leurs inconvénients barrés) ; sur un même dé, le
