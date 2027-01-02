@@ -188,7 +188,7 @@ export function candidatsDeValeur(colonne, def, v, { options = [], autres = [] }
 export const ORDRE_DES_SUPPRESSIONS = Object.freeze([
   'monstre_capacite', 'monstre_capacite_commune', 'monstre', 'monstre_espece',
   'evenement_extrait', 'evenement', 'categorie_chronologie',
-  'panneau_regles_bloc', 'capacite', 'specialite', 'metier', 'arme',
+  'panneau_regles_bloc', 'capacite', 'specialite', 'metier', 'arme', 'objet_legendaire_bloc', 'objet_legendaire',
   'gemme', 'materiau', 'bois', 'ingredient', 'monnaie', 'composant',
   'mot_cle', 'page_des_regles',
 ]);

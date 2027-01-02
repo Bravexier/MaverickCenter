@@ -346,7 +346,7 @@ son niveau et ses contrôles se recalculent (R42).
 | Adresse | Élément | Table | Écritures | Sous-ressources |
 | --- | --- | --- | --- | --- |
 | `dieux/` | Dieux | `dieu` | modifier | — |
-| `objets-legendaires/` | Objets légendaires | `objet_legendaire` | modifier | `magies`, `blocs` (modifier) |
+| `objets-legendaires/` | Objets légendaires | `objet_legendaire` | créer, modifier, supprimer | `magies`, `blocs` (créer, modifier, supprimer) |
 | `evenements/` | Événements de la chronologie | `evenement` | créer, modifier, supprimer | `descriptions` (créer, modifier, supprimer), `categories` (créer, supprimer) |
 | `categories-de-chronologie/` | Catégories de la chronologie | `categorie_chronologie` | créer, modifier, supprimer | — |
 | `niveaux-de-relation/` | Niveaux de relation | `echelle_relation` | modifier | — |

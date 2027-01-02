@@ -49,7 +49,12 @@ const texteDesRegles = regles ? creerLeRendu({ pages: entries, base: import.meta
 const champsDuLore = [['lore_origine', 'Origine'], ['lore_rarete', 'Rareté'], ['lore_statut', 'Statut']] as const;
 ---
 
-<article class={`obj-fiche ${couleurs.join(' ')}`} data-obj-fiche>
+<article
+  class={`obj-fiche ${couleurs.join(' ')}`}
+  data-obj-fiche
+  data-obj-categorie={objet.categorie}
+  data-obj-magies={JSON.stringify(objet.magies.map((m: { rang: number; id: string }) => [m.rang, m.id]))}
+>
   <a class="obj-retour" href={url('objets-legendaires/')} data-obj-lien>Tous les objets</a>
   {/* le dessin : caché tant que la galerie n'a pas rendu l'image (scripts/objets-illustration.mjs) ; le filtre efface son fond blanc à l'affichage */}
   {objet.illustration && (

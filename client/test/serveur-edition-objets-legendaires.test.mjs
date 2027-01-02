@@ -1,5 +1,5 @@
 // Les objets légendaires (R523, migration 0203), côté service : un lot crée d'un bloc la page du Codex, son mot-clé, l'objet, ses magies et ses blocs ;
-// le site modifie une colonne de chaque table (mots-clés, titres des blocs) ; /api/v1/ les sert ; la recherche, les mentions d'un mot-clé et la suppression de
+// le site modifie une colonne de chaque table (mots-clés, titres des blocs ; création et suppression : serveur-edition-objets-legendaires-creation.test.mjs) ; /api/v1/ les sert ; la recherche, les mentions d'un mot-clé et la suppression de
 // la page ou d'une magie les suivent. Objets inventés, aucun contenu réel.
 //   node --test test/serveur-edition-objets-legendaires.test.mjs
 import assert from 'node:assert/strict';
@@ -97,7 +97,7 @@ test('le site modifie l’objet et ses blocs : formes canoniques, mot-clé incon
     ['objet_legendaire', { page_id: PAGE }, { mode_super_apparence: '{{mot-cle-qui-n-existe-pas|x}}' }],
     ['objet_legendaire_bloc', { page_id: PAGE, rang: 1 }, { texte: '{{mot-cle-qui-n-existe-pas|x}}' }],
     ['objet_legendaire_bloc', { page_id: PAGE, rang: 1 }, { competence: 'arme-moyenne' }],
-    ['objet_legendaire', { page_id: PAGE }, { categorie: 'autre' }],
+    ['objet_legendaire', { page_id: PAGE }, { categorie: 'relique' }],
     ['objet_legendaire', { page_id: PAGE }, { figure: 'gemme' }],
     ['objet_legendaire_bloc', { page_id: PAGE, rang: 3 }, { mode_super: 0 }],
   ]) {
@@ -177,7 +177,7 @@ test('/api/v1/ : l’objet, ses magies et ses blocs ; PATCH d’un bloc et de l�
   assert.equal(ligneObjet().lore_rarete, 'Rare d’essai');
   assert.equal(appel('PATCH', `${base}blocs/1/`, { titre: 'Non' }).statut, 400);
   assert.equal(appel('POST', `${base}magies/`, { magie_id: magies[0] }).statut, 405);
-  assert.equal(appel('DELETE', `${base}blocs/2/`).statut, 405);
+  assert.equal(appel('DELETE', `${base}blocs/1/`).statut, 409); // le bloc de rang 1 est l’objet lui-même ; les autres se suppriment
 });
 
 test('les lignes d’un objet partent avec leur magie ou leur page, et le retrait par un lot s’annule', async () => {

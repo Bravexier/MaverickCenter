@@ -16,11 +16,13 @@ import { menus } from './menus.mjs';
 import { metiers } from './metiers.mjs';
 import { motsCles } from './mots-cles.mjs';
 import { nouvelles } from './nouvelles.mjs';
+import { objets } from './objets.mjs';
 import { panneaux } from './panneaux.mjs';
 import { races } from './races.mjs';
 import { saisies } from './saisies.mjs';
 
 // `nouvelles` d'abord : sur la page d'une entité créée, elle dessine la page que les autres extensions complètent (`classes` : ses spécialités et ses dons).
+// `objets` (les objets légendaires) après `nouvelles`, qui dessine sur la 404 la page d'un objet créé.
 // `panneaux` (les panneaux de règles) après `armes` et `armures`, qui ouvrent les tableaux de leurs onglets et laissent les panneaux à `panneaux`.
 // `annonces` : l'encart « Notre prochaine rencontre IRL » sur l'accueil (table annonce, migration 0068) ; après `guide`, au cas où une page
 // aurait les deux (chacun sa barre d'outils : texte-en-place.mjs n'en montre qu'une, celle des zones où est le curseur).
@@ -28,4 +30,4 @@ import { saisies } from './saisies.mjs';
 // liste « Onglet » et « Supprimer » viennent dessous ; après `nouvelles` aussi, qui dessine sur la 404 la page des Règles créée et son menu.
 // `saisies` (la barre d'outils des saisies de texte, sur toute page) en dernier : la barre d'un éditeur en place, posée avant
 // elle, se montre d'abord, tant que le curseur n'est entré dans aucune saisie (texte-en-place.mjs#choisirLaBarre).
-export const EXTENSIONS = [nouvelles, classes, metiers, magies, races, guide, menus, bestiaire, armes, armures, panneaux, composants, chronologie, motsCles, annonces, saisies];
+export const EXTENSIONS = [nouvelles, classes, metiers, magies, races, guide, menus, bestiaire, armes, armures, panneaux, composants, chronologie, objets, motsCles, annonces, saisies];

@@ -137,6 +137,14 @@ const RE = {
   prerequis: /^(\d+) (?:de |d['’])(.+?) (minimum|obligatoire|nécessaire)(?: pour une main)?$/i,
 };
 
+/** Un exemple de chaque écriture comptée de l'effet (les formes de `RE`), pour l'aide du champ « Effet » (test : chacune est lue). */
+export const ECRITURES_COMPTEES = Object.freeze([
+  'Dégâts taille', '+6 dégâts', 'tape dans le D8', 'portée 1-7', 'ignore 2 AP', 'recharge longue', '+1 cran de solidité', '3 de Force minimum',
+]);
+
+/** Vrai si la clause est d'une forme comptée (lireClause) : sinon elle reste du texte. */
+export const estUneClauseComptee = (clause, caracteristiques = CARACTERISTIQUES) => lireClause(clause, caracteristiques) !== null;
+
 /** Ce qu'une clause donne, d'après sa forme ({ genre, valeur }), ou null : une clause qui n'a pas une des formes reconnues reste du texte. */
 function lireClause(brute, caracteristiques) {
   const c = clauseNette(brute);

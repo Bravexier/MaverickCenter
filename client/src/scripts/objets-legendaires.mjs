@@ -5,9 +5,10 @@ import { FILTRES_DES_OBJETS, objetGarde } from '../lib/objets-legendaires-filtre
 
 const liste = document.querySelector('[data-obj-liste]');
 const champ = liste?.querySelector('[data-obj-q]');
-const lignes = liste ? [...liste.querySelectorAll('[data-obj]')].map((li) => ({
+// relues à chaque passage : le mode modification ajoute ou retire des objets dans la liste (scripts/edition/objets.mjs)
+const lignes = () => (liste ? [...liste.querySelectorAll('[data-obj]')].map((li) => ({
   li, objet: { cherche: li.dataset.cherche, sans_lore: 'sansLore' in li.dataset, sans_mode_super: 'sansSuper' in li.dataset },
-})) : [];
+})) : []);
 const parametres = new URLSearchParams(location.search);
 const etat = { q: parametres.get('q') ?? '', filtre: FILTRES_DES_OBJETS.includes(parametres.get('filtre')) ? parametres.get('filtre') : '' };
 let createur = false;
@@ -25,13 +26,14 @@ function adresseAvec(href) {
 function appliquer() {
   if (!liste) return;
   const filtre = createur ? etat.filtre : '';
-  for (const { li, objet } of lignes) li.hidden = !objetGarde(objet, { q: etat.q, filtre });
+  const presentes = lignes();
+  for (const { li, objet } of presentes) li.hidden = !objetGarde(objet, { q: etat.q, filtre });
   for (const groupe of liste.querySelectorAll('[data-obj-groupe]')) {
     const montres = groupe.querySelectorAll('[data-obj]:not([hidden])').length;
     groupe.hidden = !montres;
     groupe.querySelector('[data-obj-compte]').textContent = montres;
   }
-  liste.querySelector('[data-obj-rien]').hidden = lignes.some(({ li }) => !li.hidden);
+  liste.querySelector('[data-obj-rien]').hidden = presentes.some(({ li }) => !li.hidden);
   for (const b of liste.querySelectorAll('[data-obj-filtre]')) b.setAttribute('aria-pressed', String(b.dataset.objFiltre === filtre));
   for (const a of document.querySelectorAll('a[data-obj-lien]')) a.setAttribute('href', adresseAvec(a.getAttribute('href')));
 }

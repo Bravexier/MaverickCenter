@@ -273,6 +273,7 @@ export { plusHautNumero };
 // ---------------------------------------------------------------------------------------------------------------------------------------------
 
 const entiteDeLaTable = (table) => Object.entries(ENTITES).find(([, e]) => e.table === table) ?? null;
+const TABLES_ECRITES_PAR_LOT_SANS_ENTITE = new Set(['objet_legendaire', 'objet_legendaire_bloc']);
 const sous = (valeurs, colonnes) => Object.fromEntries(colonnes.map((c) => [c, valeurs[c]]));
 
 /**
@@ -301,7 +302,8 @@ const sous = (valeurs, colonnes) => Object.fromEntries(colonnes.map((c) => [c, v
  */
 export function traduire(o, contexte = {}) {
   if (contexte.logique && Object.hasOwn(TABLES_LOGIQUES_DES_LOTS, o.table)) return traduireUneLigneLogique(o);
-  const entite = entiteDeLaTable(o.table);
+  // les tables d'un objet légendaire : un lot les écrit ligne à ligne (contenu déposé, retraits, annulations), comme avant qu'elles aient une entité
+  const entite = TABLES_ECRITES_PAR_LOT_SANS_ENTITE.has(o.table) ? null : entiteDeLaTable(o.table);
   if (o.operation === 'modifier') {
     if (o.table === 'mot_cle' && o.ancrage?.aligner === true) {
       return { ops: [{ op: 'aligner_mot_cle', id: o.cle.id }, { op: 'verifier_ligne', table: 'mot_cle', cle: o.cle, attendu: o.apres }] };

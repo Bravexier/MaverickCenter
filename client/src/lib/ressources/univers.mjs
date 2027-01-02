@@ -25,9 +25,10 @@ export const RESSOURCES = [
     noms: 'Objets légendaires',
     description:
       'Les objets légendaires (migration 0203) : un par page du Codex (`page_id`, dont le titre, l’adresse et le lore ; ressource `pages-du-codex`), arme ou ' +
-      'autre ; la figure de l’écu (`figure`) et le dessin de l’objet (`illustration`, l’identifiant d’une image de la galerie), facultatifs, se lisent seulement ; le choix de l’arme d’origine (`arme_origine`), les trois lignes du lore et le Mode Super se modifient (saisie vide : null), mots-clés `{{…}}` acceptés ; ni création ni suppression : ' +
-      'un objet arrive par un lot de changements et part avec sa page.',
+      'autre ; la figure de l’écu (`figure`) et le dessin de l’objet (`illustration`, l’identifiant d’une image de la galerie), facultatifs, se lisent seulement ; la catégorie, les magies (`magies`, liste d’identifiants), le choix de l’arme d’origine (`arme_origine`), les trois lignes du lore et le Mode Super se modifient (saisie vide : null), mots-clés `{{…}}` acceptés ; ' +
+      'la création écrit la page du Codex, son mot-clé, l’objet, ses magies et son bloc de rang 1 ; la suppression emporte la page (les fiches qui l’ont le perdent, avec une note datée).',
     table: 'objet_legendaire',
+    ecriture: { creer: 'objet_legendaire', supprimer: 'objet_legendaire' },
     liste: ['page_id', 'categorie', 'lore_rarete', 'lore_statut'],
     recherche: ['page_id'],
     tri: 'page_id',
@@ -48,11 +49,12 @@ export const RESSOURCES = [
         noms: 'Blocs d’objets légendaires',
         table: 'objet_legendaire_bloc',
         parent: { page_id: 'page_id' },
+        ecriture: { creer: 'objet_legendaire_bloc', supprimer: 'objet_legendaire_bloc', parentCreation: { page_id: 'page_id' } },
         tri: 'rang',
         description:
           'Ce que fait l’objet, en blocs : le rang 1 est l’objet lui-même (sans titre), les suivants une forme, une phase ou une liste, sous leur titre ' +
           '(`mode_super` 1 : la forme prise en Mode Super) ; caractéristiques, famille d’armes (`famille_id`) et effets (`texte`) se modifient, mots-clés acceptés ; `titre` requis au-delà ' +
-          'du rang 1, refusé au rang 1 (400) ; ni création ni suppression.',
+          'du rang 1, refusé au rang 1 (400) ; une forme se crée au rang suivant et se supprime au-delà du rang 1 (409 au rang 1).',
       },
     ],
   },

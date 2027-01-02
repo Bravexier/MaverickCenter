@@ -1772,7 +1772,7 @@ les réécrit (`codex.py`, `--verifier`, `npm run db:sync-pages`). Détail, corr
 La page du Codex d'un objet (`lore/<nom>`) porte son nom, son adresse et son lore. Trois tables portent ce qu'il fait en jeu : `objet_legendaire` (catégorie,
 figure de l'écu, choix de l'arme d'origine, origine, rareté, statut, Mode Super), `objet_legendaire_magie` (ses magies, dans l'ordre des écus) et `objet_legendaire_bloc` (caractéristiques et effets ; le
 bloc de rang 1 est l'objet lui-même, sans titre ; les suivants ont un titre). Les textes acceptent les mots-clés `{{…}}`. Le contenu entre par un lot de
-changements (page, mot-clé, objet, magies, blocs) ; le site modifie les colonnes (sauf `categorie`, `figure`, `illustration`, `mode_super` et les magies) et la suppression de la page
+changements (page, mot-clé, objet, magies, blocs) ou par le mode modification du site de dev ; le site modifie les colonnes (sauf `figure`, `illustration` et `mode_super`) et les magies, et la suppression de la page
 emporte ces lignes. La recherche du site lit leurs effets et le Mode Super (`lib/objets-legendaires-db.mjs`, `lib/recherche-index.ts`).
 
 Le dessin d'un objet (`objet_legendaire.illustration`, migration `0204`, l'identifiant d'une image de la galerie, posé par un lot de changements) se montre à droite de sa fiche, lu dans la galerie par `scripts/objets-illustration.mjs` ;
@@ -1783,6 +1783,11 @@ ancres) montre la liste et le premier objet ; la page `lore/<nom>` d'un objet pr
 L'écu (`lib/ecus.mjs#svgDeLEcuDObjet`) : une magie pleine, deux en parti, quatre écartelées, les autres nombres en secteurs autour de la figure. Les textes d'effet
 ont un seul rendu (`lib/objets-legendaires-rendu.mjs`, repris par le mode modification). Les filtres, le crayon des lignes sans lore et « Écrire le lore » sont réservés au Créateur.
 Au-dessous de 70 rem, l'onglet ne montre que la liste et la page d'un objet que sa fiche.
+
+Mode modification (Créateur, site de dev ; `scripts/edition/objets.mjs`, `lib/objets-legendaires-edition.mjs`) : sur `/objets-legendaires/`, « + Ajouter un objet
+légendaire » (seul le nom est obligatoire ; une arme n'est proposée sur la fiche qu'avec une famille d'armes et des dégâts) ; sur la page d'un objet, « Catégorie et
+magies », « + Ajouter une forme », « Supprimer cette forme » (rang 2 et plus) et « Supprimer cet objet légendaire » (à l'enregistrement, comme une arme). La page d'un
+objet pas encore construite est dessinée sur la 404 depuis la base vivante, avec tous ses champs.
 
 ## Coquilles et fautes d'orthographe
 

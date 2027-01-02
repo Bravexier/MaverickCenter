@@ -29,10 +29,10 @@ const groupes = [{ ancre: 'armes', titre: 'Armes', liste: armes }, { ancre: 'aut
       <h2 class="obj-groupe__titre">{g.titre} <span data-obj-compte>{g.liste.length}</span></h2>
       <ul>
         {g.liste.map((o) => (
-          <li data-obj data-cherche={o.cherche} data-sans-lore={o.sans_lore ? '1' : undefined} data-sans-super={o.sans_mode_super ? '1' : undefined}>
+          <li data-obj data-obj-id={o.id} data-cherche={o.cherche} data-sans-lore={o.sans_lore ? '1' : undefined} data-sans-super={o.sans_mode_super ? '1' : undefined}>
             <a href={url(cheminDePage(o.id))} data-obj-lien aria-current={o.id === ouvert ? 'page' : undefined}>
               <img src={url(`ecus/${fichierDeLEcuDObjet(o.id)}`)} alt="" width="26" height="29" loading="lazy" />
-              <span>{titreAffiche(o.titre)}</span>
+              <span data-obj-nom>{titreAffiche(o.titre)}</span>
               {o.sans_lore && <span class="obj-manque" data-obj-createur hidden><span class="obj-crayon" aria-hidden="true"></span><span class="obj-cache">lore à écrire</span></span>}
             </a>
           </li>

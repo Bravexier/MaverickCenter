@@ -155,6 +155,7 @@ import {
 import { descriptionDuRetrait, ordreDesRetraits } from '../src/lib/fiche-format.mjs';
 import { fichesNonCouvertes, retirerLesElementsDesFiches } from './fiches-retraits-elements.mjs';
 import { outilsDeLaSuppressionDePage, planDeLaPage, resumeDuPlan } from './edition-suppression-page.mjs';
+import { domainesDesObjetsLegendaires } from './edition-objets-legendaires.mjs';
 
 /** Nombre maximal d'opérations dans un lot (une page en envoie quelques dizaines). */
 const OPERATIONS_MAX = 2000;
@@ -1121,19 +1122,6 @@ const nonRelisible = (message) =>
 
 /** Colonnes d'une race qui ne changent pas son corps : sa place dans la liste, sa remarque et sa provenance. */
 const COLONNES_SANS_EFFET_SUR_LE_CORPS = new Set(['rang_liste', 'remarque', 'origine', 'source_ref']);
-
-/** Le titre d'un bloc d'objet légendaire (migration 0203) : le bloc de rang 1 est l'objet lui-même, sans titre ; les suivants en ont un. */
-const OBJET_LEGENDAIRE_BLOC = {
-  colonnes(ctx, ligne, valeurs) {
-    if (valeurs.famille_id != null && !ctx.db.prepare('SELECT 1 FROM arme_famille WHERE id = ?').get(valeurs.famille_id)) {
-      throw refus(`Bloc d’objet légendaire : « Famille d’armes » : famille d’armes inconnue (${valeurs.famille_id})`);
-    }
-    if (!Object.hasOwn(valeurs, 'titre')) return {};
-    if (ligne.rang === 1 && valeurs.titre !== null) throw refus('Bloc d’objet légendaire : le premier bloc est l’objet lui-même, il n’a pas de « Titre ».');
-    if (ligne.rang > 1 && valeurs.titre === null) throw refus('Bloc d’objet légendaire : « Titre » : valeur obligatoire');
-    return {};
-  },
-};
 
 const RACE_DON = tableDeLOnglet('race_don', {
   colonnes(ctx, ligne) {
@@ -2220,7 +2208,8 @@ const REPERE = {
 
 /** Ce que l'édition sait faire, table par table : colonnes recalculées dans la ligne, dérivations ailleurs, création, suppression. */
 const DOMAINES = {
-  objet_legendaire_bloc: OBJET_LEGENDAIRE_BLOC,
+  // les objets légendaires et leurs blocs : création, suppression, magies (serveur/edition-objets-legendaires.mjs)
+  ...domainesDesObjetsLegendaires({ refus, ErreurEdition, creerPage, ANCRAGE, SUPPRESSION_DE_PAGE, A_COMPLETER, rangLibre }),
   repere: REPERE,
   categorie_classe: CATEGORIE_DE_CLASSE,
   // les valeurs chiffrées du moteur de la fiche (R367, serveur/edition-valeurs-du-moteur.mjs) : l'écriture « brute » tirée du nombre est refaite
@@ -4302,6 +4291,7 @@ function creer(ctx, op) {
     valeurs[c] = texteAvecMotsClesCanoniques(ctx, champ, valeurs[c], null, `${titre} « ${champ.libelle} »`);
   }
   for (const [c, champ] of Object.entries(entite.champs)) {
+    if (champ.defaut !== undefined && valeurs[c] === undefined) valeurs[c] = champ.defaut;
     if (champ.requis && (valeurs[c] === undefined || valeurs[c] === null)) throw refus(`${titre} : « ${champ.libelle} » obligatoire`);
   }
   let r;
@@ -4802,6 +4792,8 @@ export function listes(db) {
     famillesDArmes: db.prepare('SELECT id AS valeur, nom AS libelle, categorie FROM arme_famille WHERE maitrisable = 1 ORDER BY ordre').all(),
     // le tag des armes légendaires refait par le mode modification (R524) : nom en casse de phrase, dé et infobulle de chaque famille
     famillesDuTag: [...famillesDuTag(db).values()],
+    // les magies d'un objet légendaire (écus), à cocher : `id` pour le formulaire, `valeur` pour le catalogue de l'API
+    magiesDesEcus: db.prepare('SELECT id, nom FROM magie ORDER BY ordre').all().map((m) => ({ id: m.id, valeur: m.id, libelle: m.nom })),
     // les bonus des dons (R509, R510) : la posture qui les limite et le type de dégâts reçus qu'ils visent
     postures: db.prepare('SELECT id AS valeur, nom AS libelle FROM posture ORDER BY ordre').all(),
     typesDeDegats: typesDeDegatsNommes(db),
