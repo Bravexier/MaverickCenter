@@ -39,6 +39,7 @@
 import { RAISONS } from './degats-texte.mjs';
 import { ARMURE_ENTIERE, PARTIES_DE_FICHE, gainsDeLaProgression } from './fiche-format.mjs';
 import {
+  ameliorationDeLArme,
   EMPLACEMENTS_ACCESSOIRES, accessoiresDesSorts, acquisChoixGardes, alignementDe, artisanatDe, bouclierDe, ecritureDesMateriauxDuBouclier, attaqueADeuxArmes, attributsDe, effetsDeLArmurePortee, bonusDuMetier, budgetCaracteristiques,
   caracteristiquesCompletes, caracteristiquesDe, choixEnAttente, classesDe, competencesDe, degatsDArme, donDeBase, donsAcquis, donsDeRace, durabiliteDArme,
   armureParPartie, emplacementsDeSorts, livresDe, maitriseDesSorts, maitrisesParFamille, modeHyperDe, nmDuSort, npmDesSorts, partiesDeLArmure, progressionXp, resistancesDe, sortPrepare,
@@ -731,7 +732,7 @@ export function partiesDeLArme(regles, fiche, rang) {
   }
   const materiau = !arme?.legendaire && !arme?.elementaire && ligne.materiau_id && nomDe(regles.materiaux_armes, ligne.materiau_id);
   if (materiau) relues.push(`${LIGNES_D_ARME.composition}${SEPARATEUR_DE_CLE}${materiau}`);
-  const amelioration = trouver(regles.ameliorations ?? [], ligne.amelioration_id);
+  const amelioration = ameliorationDeLArme(regles, ligne);
   if (amelioration) relues.push(`${LIGNES_D_ARME.amelioration}${SEPARATEUR_DE_CLE}${texteDAmelioration(amelioration)}`);
   if (!vide(ligne.effet_en_plus)) relues.push(`${LIGNES_D_ARME.effetEnPlus}${SEPARATEUR_DE_CLE}${ligne.effet_en_plus}`);
   const affichees = [];

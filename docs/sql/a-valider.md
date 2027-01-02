@@ -1,7 +1,7 @@
 # Ce qu'il reste à valider sur la base de données
 
 Deux listes : les **choix de forme** du schéma (ce que tu peux relire dans [`apercu.md`](apercu.md)) et les **questions de contenu** que les sources ne tranchent pas.
-Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R526, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
+Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R527, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
 
 ## 1. Choix de forme du schéma
 
@@ -711,7 +711,7 @@ R524 : les armes légendaires ont leur famille et leur dé, et se choisissent su
 | LE4 | **Excalibur, « +2 dés »**, avec la maîtrise des Épées au plus haut (5 dés, R149) : (a) 7D10 ; (b) 5D10 au plus. | (a) : le plafond est celui de la maîtrise |
 | LE5 | **Posture Symbiose** : une arme légendaire qui frappe dans la magie de la Symbiose reste-t-elle utilisable ? (a) non, règle commune ; (b) oui, comme une arme élémentaire (R401 (5)). | (a) |
 | LE6 | **Magie et alignement demandés** (« Magie requise : Sang », « Chaotique ») : la fiche prévient-elle quand le personnage ne les a pas ? (a) non ; (b) oui, comme pour une arme élémentaire hors magie (R522 garde ce contrôle). | (a) |
-| LE7 | **Améliorer une arme légendaire** : (a) permis, dégâts et crans de solidité comme toute arme ; (b) non. | (a) ; sans solidité écrite, aucun cran ajouté ; l'amélioration se règle sur l'arme légendaire elle-même ; à poser au propriétaire (2027-01-01) |
+| LE7 | **Améliorer une arme légendaire** : (a) permis, dégâts et crans de solidité comme toute arme ; (b) non. | **Décidé** (R527, 2027-01-02) : (b), aucune amélioration de forge ; une arme légendaire ne s'améliore que par une seconde forme, pas encore finalisée |
 | LE8 | **Effets de l'arme ordinaire** (Bardiche : ignore 5 AP à l'estoc, dégâts de taille doublés contre les montures) : l'arme légendaire les garde-t-elle ? (a) non ; (b) oui. | **Décidé** (R525, 2027-01-01) : (a), rien n'est pris à une arme ordinaire |
 | LE9 | **Bonus écrits dans les effets** (L'Entredeux « +4 pour les dégâts lumière et ombre », Soir-matin « +10 aux dégâts avec ces magies », Foudre étincelante « 1d8 dégâts supplémentaires », 400 « +3 dégâts ») : (a) lus sous l'arme, non calculés ; (b) comptés. | (a) |
 | LE10 | **Autres effets** (Excalibur +1 à toutes les caractéristiques, Selcalibur +2 AM, 400 +2 Sang…) : (a) lus sous l'arme ; (b) comptés par la fiche. | (a) |
@@ -719,6 +719,8 @@ R524 : les armes légendaires ont leur famille et leur dé, et se choisissent su
 | LE12 | **Hache et Lance du Bourreau déchiré** (posée au propriétaire le 2026-12-31) : dans le document, la Hache a « +10 contre les créatures bonnes » mais son Mode Super double le bonus contre les « chaotiques », et la Lance l'inverse. Échanger les deux phrases de Mode Super ? (a) oui ; (b) non, c'est voulu. | **Décidé** : (a), par une saisie sur le site de dev (2027-01-01, 17 h 29 UTC) : le Mode Super de la Hache double le bonus contre les « bonnes », celui de la Lance contre les « chaotiques ». Ne pas les échanger de nouveau |
 | LE13 | **Soir-matin** : son champ « Tape dans l'élément » est vide, mais ses effets lui donnent Glace et Lumière après l'aube, Feu et Ombre après le crépuscule. Un don qui augmente les dégâts d'une de ces magies : (a) la fiche ne le compte pas et n'en dit rien ; (b) elle le cite « au choix », comme pour une arme écrite « feu ou neutre ». | (a) |
 | LE14 | **Arme légendaire choisie à la place d'une arme ordinaire ou élémentaire** : la composition et l'amélioration de celle-ci restent-elles ? (a) non, ce seraient ses bonus ; (b) oui. | (a), lecture de l'équipe (R525 (6)) ; le texte « effet en plus » reste |
+
+En attente du propriétaire, sans question à lui poser : la seconde forme des armes légendaires (R527) ; il la finalise, rien à faire d'ici là.
 
 ## 23. Robot Discord : ce que le jet ne compte pas (2027-01-02)
 

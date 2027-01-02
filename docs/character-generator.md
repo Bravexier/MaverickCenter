@@ -214,9 +214,10 @@ bouton (au-dessus quand la place manque), bornée à l'écran, téléphone compr
   page écrit : les mains se lisent dans « Prise », sinon dans le type (« bâtarde », « une ou deux mains », « à deux mains ») ; ni portée, ni type de dégâts
   physiques, ni compétence pris à une arme ordinaire. Champicer et Foudre étincelante gardent de l'arme d'origine le type d'arme, les types de dégâts et le
   dé (et, faute d'écriture sur leur page, compétence, mains, portée), ni son bonus, ni sa composition, ni son amélioration, ni ses AP ignorés, ni son effet ;
-  sans elle, pas de pastille. Un bonus écrit qui ne se lit pas est cité parmi les non comptés. Solidité : la valeur écrite et les crans de l'amélioration ;
-  sans valeur écrite, pas de curseur. Composition : toujours grisée et vide. Choisir une légendaire à la place d'une arme ordinaire ou élémentaire vide
-  l'amélioration ; elle reste réglable sur la légendaire. Une arme que les règles ne proposent plus (forme retirée, tag de famille ou « Dégâts » vidés) reste dans l’emplacement,
+  sans elle, pas de pastille. Un bonus écrit qui ne se lit pas est cité parmi les non comptés. Solidité : la seule valeur écrite ;
+  sans valeur écrite, pas de curseur. Composition : toujours grisée et vide. Pas d'amélioration sur une arme légendaire tant que sa
+  seconde forme n'est pas finalisée (R527) : le champ est caché, choisir une légendaire la vide, une amélioration enregistrée avant ne compte plus et l'import
+  d'un classeur la dit non reprise. Une arme que les règles ne proposent plus (forme retirée, tag de famille ou « Dégâts » vidés) reste dans l’emplacement,
   solidité du moment comprise, jusqu’à un autre choix ; son objet n’est nommé que si une autre de ses formes est encore proposée.
 - **Mise à jour de Décembre, suites** (décisions R253, R255, R257, R259, R260, R267, R269, R270 ; tests `fiche-maj-decembre-suites`, `boxeur-bouclier`, `fiche-acquis`, `fiche-listes-infobulles`).
   **Gemmoïde** (Gémidien) : « +3 dégâts (+2/5 niveau global) » se lit comme R110, 3 + 2 × ⌊niveau global ÷ 5⌋ (+3 au niveau 4, +5 au 5, +11 au 20), sur les dégâts des

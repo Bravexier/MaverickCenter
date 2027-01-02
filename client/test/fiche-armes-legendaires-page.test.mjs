@@ -190,6 +190,22 @@ async function allerRetour(fiche, retoucher = (c) => c) {
 }
 const utile = (a) => Object.fromEntries(Object.entries(a).filter(([k, v]) => v !== null && v !== undefined && ['arme_id', 'materiau_id', 'objet_legendaire_id', 'objet_legendaire_rang', 'arme_origine_id', 'nombre'].includes(k)));
 
+test('classeur (R527) : aucune amélioration écrite pour une arme légendaire ; celle écrite à la main est dite non reprise', async () => {
+  const amelioration = socle.ameliorations.find((a) => a.cible === 'arme' && a.bonus_cran);
+  const fiche = regler(choisir(A.gemmes), 'nombre', 1);
+  const sans = await allerRetour(fiche);
+  const avec = await allerRetour({ ...fiche, armes: [{ ...fiche.armes[0], amelioration_id: amelioration.id }] });
+  assert.deepEqual(avec.cellules, sans.cellules);
+  const retoucher = (cellules) => {
+    const [cle, valeur] = [...Object.entries(cellules)].find(([, v]) => typeof v === 'string' && v.includes('Nombre : 1')) ?? [];
+    assert.ok(cle, 'la case de l’effet n’est pas trouvée');
+    return { ...cellules, [cle]: valeur.replace('Nombre : 1', `Amélioration : niv. ${amelioration.niveau}\nNombre : 1`) };
+  };
+  const r = await allerRetour(fiche, retoucher);
+  assert.equal(r.fiche.armes[0].amelioration_id ?? null, null);
+  assert.ok(r.nonRepris.some((x) => x.includes('pas d’amélioration')), r.nonRepris.join('\n'));
+});
+
 test('classeur : les armes légendaires reviennent avec leur arme d’origine, leur prise ou leur nombre', async () => {
   const cas = [
     regler(choisir(A.origine), 'arme_origine_id', EPEE.id),

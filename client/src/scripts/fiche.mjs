@@ -3461,6 +3461,7 @@ function construireEquipement() {
       return label;
     };
     const composition = selecteur(() => compositionDeLArme(regles, l()).valeur, regles.materiaux_armes.map((m) => option(m.id, m.nom)), poserChamp('materiau_id'), { etiquette: `Arme ${rang} : composition` });
+    const champAmelioration = champ('Amélioration', selecteur(() => l()?.amelioration_id, ameliorations('arme'), poserChamp('amelioration_id'), { etiquette: `Arme ${rang} : amélioration` }));
     // « le tag de la catégorie de l'arme », puis « le fait que ça soit une arme a une ou deux mains, ou mixte » (libellés : R504 ; demandes du propriétaire, 2026-12-26) : les
     // pastilles de sa compétence et de ses mains (pastilleDeLArme, pastilleDesMains), sur leur propre ligne sous l'arme choisie (à côté du rang, une carte
     // étroite les coupait et faisait passer les dés à la ligne) ; rien sans arme
@@ -3580,25 +3581,28 @@ function construireEquipement() {
         etoile.setAttribute('aria-label', texte);
       }
       const materiau = !element && trouver(regles.materiaux_armes, compositionDeLArme(regles, x).valeur)?.nom;
-      const choisis = [materiau, x?.amelioration_id && 'amélioration', x?.effet_en_plus && 'effet en plus'].filter(Boolean);
+      // pas d'amélioration sur une arme légendaire (R527), résolue ou non : le champ est caché
+      const estLegendaire = Boolean(x?.objet_legendaire_id);
+      champAmelioration.hidden = estLegendaire;
+      const choisis = [materiau, !estLegendaire && x?.amelioration_id && 'amélioration', x?.effet_en_plus && 'effet en plus'].filter(Boolean);
       // sans composition possible (arme élémentaire ou légendaire) : le volet ne l'annonce pas
-      const sansComposition = Boolean(element) || Boolean(legendaire);
-      const cleDuResume = JSON.stringify(choisis.length ? choisis : sansComposition ? 'amélioration, effet en plus…' : 'composition, amélioration…');
+      const invite = estLegendaire ? 'effet en plus…' : element ? 'amélioration, effet en plus…' : 'composition, amélioration…';
+      const cleDuResume = JSON.stringify(choisis.length ? choisis : invite);
       if (resume.dataset.cle !== cleDuResume) {
         resume.dataset.cle = cleDuResume;
-        if (!choisis.length) resume.textContent = sansComposition ? 'amélioration, effet en plus…' : 'composition, amélioration…';
-        else resume.textContent = choisis.join(' · ');
+        resume.textContent = choisis.length ? choisis.join(' · ') : invite;
       }
     });
     // à portée de main (demande du propriétaire) : l'arme et ses dés ; composition (grisée pour une arme élémentaire), amélioration et effet en plus
-    // repliés (décision R167 : plus de champ « Élément » ni « Amélioration de l'élément », un seul niveau d'amélioration)
+    // repliés (décision R167 : plus de champ « Élément » ni « Amélioration de l'élément », un seul niveau d'amélioration) ; sur une arme légendaire, pas
+    // d'amélioration (R527 : champ caché)
     return el('div', { class: 'objet' }, el('div', { class: 'objet__tete' }, el('h4', {}, `Arme ${rang}`), el('span', { class: 'objet__degats' }, des, etoile)), patte,
       el('label', { class: 'fiche-champ' }, el('span', { class: 'visuellement-cache' }, 'Arme'), listeDeChoix(choixDArme, { cle: `arme-${rang}` })),
       reglages.element, etiquettes, effetDeLArme, rappels,
       soliditeLigne, effets,
       el('details', { class: 'objet__details' }, el('summary', {}, resume), el('div', { class: 'fiche-champs' },
       champ('Composition', composition),
-      champ('Amélioration', selecteur(() => l()?.amelioration_id, ameliorations('arme'), poserChamp('amelioration_id'), { etiquette: `Arme ${rang} : amélioration` })),
+      champAmelioration,
       el('label', { class: 'fiche-champ' }, el('span', {}, 'Effet en plus'), effet))));
   }));
 

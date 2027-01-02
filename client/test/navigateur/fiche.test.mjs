@@ -1100,8 +1100,16 @@ test('R524 : une arme légendaire à arme d’origine se choisit dans la liste, 
   assert.ok((await volet.textContent()).includes(frappe.element));
   await porter(id);
   await volet.locator('summary').click();
-  await carte.locator('select[aria-label$="amélioration"]').evaluate((s) => { s.value = [...s.options].find((o) => o.value)?.value ?? ''; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  const reglage = carte.locator('.objet__details:not(.objet__effets)');
+  await reglage.locator('summary').click();
+  // pas d'amélioration sur une arme légendaire (R527) : le champ n'est pas montré ; il l'est sur une arme ordinaire
+  const amelioration = carte.locator('select[aria-label$="amélioration"]');
+  assert.equal(await amelioration.isVisible(), false);
+  await reglage.getByLabel('Effet en plus').fill('essai');
   assert.equal(await volet.evaluate((d) => d.open), true);
+  const ordinaire = await page.evaluate(async () => (await (await fetch(document.querySelector('#fiche').dataset.regles)).json()).armes.find((a) => !a.de_monstre).id);
+  await porter(ordinaire);
+  assert.equal(await amelioration.isVisible(), true);
   await porter('');
   assert.deepEqual([await carte.locator('.objet__reglages').isVisible(), await volet.isVisible()], [false, false]);
   assert.deepEqual(erreurs, []);

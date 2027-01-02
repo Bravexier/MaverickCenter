@@ -1336,7 +1336,9 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
     // ce qui va avec l'arme, lu avant elle : ses dégâts départagent deux armes du même nom
     const ligne = { rang, arme_id: null, materiau_id: null, amelioration_id: null, arme_elementaire_id: null, effet_en_plus: null };
     if (composition && !nommee) ligne.materiau_id = unSeul(retrouver(regles.materiaux_armes, composition), `${quoi}, composition`, composition)?.id ?? null;
-    ligne.amelioration_id = amelioration(auto ? texte(cases.amelioration) : lue.amelioration, 'arme', `${quoi}, amélioration`);
+    const ameliorationEcrite = auto ? texte(cases.amelioration) : lue.amelioration;
+    // R527 : une arme légendaire n'a pas d'amélioration ; ce qui y est écrit est dit plus bas, avec la composition
+    if (!legendaire) ligne.amelioration_id = amelioration(ameliorationEcrite, 'arme', `${quoi}, amélioration`);
     // un classeur d'avant la décision R167 : un élément posé sur une arme du catalogue (« Élément : … » de la case de l'effet, AI17 de la fiche auto) et,
     // au modèle ordinateur, l'amélioration de l'élément (« Amélioration de l'élément : niv. N — … ») ; ni l'un ni l'autre n'est repris (R401, plus bas)
     const elementEcrit = auto ? texte(cases.element) : lue.element;
@@ -1351,6 +1353,7 @@ export function ficheDuClasseur(regles, feuille, { nomFichier = '', date = 'JJ/M
         if (!legendaire.origine) perdu(`${quoi} (${legendaire.nom}), arme d’origine : « ${lue.armeOrigine} » sans objet : cette arme n’en demande pas`);
       }
       if (composition) perdu(`${quoi} (${legendaire.nom}), composition : « ${composition} » : une arme légendaire n’a pas de composition`);
+      if (ameliorationEcrite && !['aucune', 'aucun'].includes(cle(ameliorationEcrite))) perdu(`${quoi} (${legendaire.nom}), amélioration : « ${ameliorationEcrite} » : une arme légendaire n’a pas d’amélioration`);
       // la prise ou le nombre, selon ce que ses dégâts demandent ; ce qui ne s'y lit pas est dit
       let nombre = null;
       for (const [cleLue, attendu, lire] of [

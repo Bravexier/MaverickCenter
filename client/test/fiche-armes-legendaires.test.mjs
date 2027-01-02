@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as L from '../src/lib/armes-legendaires.mjs';
 import { RAISONS } from '../src/lib/degats-texte.mjs';
-import { ficheVide } from '../src/lib/fiche-format.mjs';
+import { ficheVide, sansPartiesRetirees } from '../src/lib/fiche-format.mjs';
 import * as M from '../src/lib/fiche-moteur.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
 import { baseDImport, reglesDImport } from './aide-base-d-import.mjs';
@@ -91,7 +91,7 @@ test('lecture de tous les blocs d’armes de la base courante : aucune erreur, c
 
 test('le choix pose les colonnes de la légendaire ; une arme ordinaire les vide et reprend le fer', () => {
   const f = choisir(ESSAIS.fixe);
-  assert.deepEqual(f.armes[0], { rang: 1, arme_id: null, arme_elementaire_id: null, materiau_id: null, objet_legendaire_id: ESSAIS.fixe.objet_id, objet_legendaire_rang: 1, arme_origine_id: null, nombre: null });
+  assert.deepEqual(f.armes[0], { rang: 1, arme_id: null, arme_elementaire_id: null, materiau_id: null, objet_legendaire_id: ESSAIS.fixe.objet_id, objet_legendaire_rang: 1, arme_origine_id: null, nombre: null, amelioration_id: null });
   assert.equal(M.idDArmeDeLaLigne(f.armes[0]), ESSAIS.fixe.id);
   assert.equal(M.materiauDeLaLigne(regles, f.armes[0]), null);
   const g = choisir(EPEE, f);
@@ -164,7 +164,6 @@ test('arme d’origine (R525) : sa nature, jamais son bonus ni son matériau ; s
   assert.equal(g.armes[0].arme_origine_id, HACHE.id);
   assert.deepEqual(degats(g).bonus, [{ nom: 'Libre origine', valeur: 7 }]);
   assert.equal(solidite(g), 4);
-  assert.equal(solidite(regler(g, 'amelioration_id', AMELIORATION.id)), 4 + AMELIORATION.bonus_cran);
   const vide = regler(g, 'arme_origine_id', '');
   assert.deepEqual([vide.armes[0].arme_origine_id, vide.armes[0].materiau_id], [null, null]);
   // sans arme d'origine dans l'entrée, le réglage n'a pas d'effet
@@ -178,9 +177,6 @@ test('R525 : une arme ordinaire avec matériau et amélioration, remplacée par 
     assert.deepEqual([f.armes[0].arme_origine_id, f.armes[0].materiau_id, f.armes[0].amelioration_id], [EPEE.id, null, null]);
     assert.deepEqual(degats(f).bonus, [{ nom: e.nom, valeur: e.degats.fixe }]);
   }
-  // d'une légendaire à une autre, l'amélioration réglée sur elle reste
-  const g = choisir(ESSAIS.fixe, regler(f, 'amelioration_id', AMELIORATION.id));
-  assert.equal(g.armes[0].amelioration_id, AMELIORATION.id);
   assert.equal(choisir(ESSAIS.fixe, choisir(HACHE, ficheVide('Essai'))).armes[0].amelioration_id, null);
 });
 
@@ -196,10 +192,37 @@ test('R525 : l’effet et les AP ignorés de l’arme d’origine ne sont pas ga
   assert.ok(!textes(legendaire).includes(EFFET), 'sous l’arme légendaire, il n’est plus là');
 });
 
-test('sans solidité écrite ni arme d’origine : pas de curseur, l’amélioration n’en crée pas', () => {
-  const f = regler(choisir(ESSAIS.seuil), 'amelioration_id', AMELIORATION.id);
-  assert.equal(solidite(f), null);
-  assert.equal(M.durabiliteDArme(regles, f, 1), null);
+test('R527 : pas d’amélioration sur une arme légendaire, ni au choix ni au réglage', () => {
+  for (const e of [ESSAIS.fixe, ESSAIS.seuil, ESSAIS.origine]) {
+    assert.equal(regler(choisir(e), 'amelioration_id', AMELIORATION.id).armes[0].amelioration_id, null);
+  }
+  // choisir une légendaire vide l'amélioration, quelle que soit l'arme d'avant, légendaire comprise, la même comprise
+  const avec = (f) => ({ ...f, armes: [{ ...f.armes[0], amelioration_id: AMELIORATION.id }] });
+  for (const [avant, e] of [[choisir(EPEE), ESSAIS.fixe], [choisir(ESSAIS.des), ESSAIS.fixe], [choisir(ESSAIS.fixe), ESSAIS.fixe]]) {
+    assert.equal(choisir(e, avec(avant)).armes[0].amelioration_id, null);
+  }
+});
+
+test('R527 : une amélioration déjà enregistrée sur une arme légendaire ne compte plus et ne revient pas', () => {
+  const nue = choisir(ESSAIS.libreOrigine, choisir(HACHE));
+  const enregistree = { ...nue, armes: [{ ...nue.armes[0], amelioration_id: AMELIORATION.id }] };
+  assert.deepEqual(degats(enregistree), degats(nue));
+  assert.equal(solidite(enregistree), solidite(nue));
+  assert.deepEqual(M.durabiliteDArme(regles, enregistree, 1), M.durabiliteDArme(regles, nue, 1));
+  assert.deepEqual(M.passifsDeLaFiche(regles, enregistree), M.passifsDeLaFiche(regles, nue));
+  // convertie à sa lecture (page et service) : la ligne ne la garde pas
+  const convertie = sansPartiesRetirees(enregistree);
+  assert.equal(convertie.armes[0].amelioration_id, null);
+  assert.equal(sansPartiesRetirees(convertie), convertie);
+  // remplacée par une arme ordinaire : le champ revient vide
+  for (const f of [enregistree, convertie]) {
+    assert.equal(choisir(EPEE, f).armes[0].amelioration_id, null);
+    assert.equal(choisir(HACHE, f).armes[0].amelioration_id, null);
+  }
+  // une arme ordinaire garde la sienne
+  const ordinaire = regler(choisir(EPEE), 'amelioration_id', AMELIORATION.id);
+  assert.equal(sansPartiesRetirees(ordinaire), ordinaire);
+  assert.equal(choisir(HACHE, ordinaire).armes[0].amelioration_id, AMELIORATION.id);
 });
 
 test('deux armes : une arme dont le texte parle d’ambidextrie est nommée ; effets de l’équipement, Mode Super à part', () => {
