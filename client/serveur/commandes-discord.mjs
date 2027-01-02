@@ -13,8 +13,8 @@
 import { randomInt } from 'node:crypto';
 import { classesDe, niveauGlobal, trouver } from '../src/lib/fiche-moteur.mjs';
 import {
-  BORNES, avecLaPosture, echapper, estUneFormule, lancerD100, lancerFormule, lignesDeLaFormule, lignesDuJet, lireFormule, posturesProposees, preparerLaFiche,
-  preparerLeJet, proposerCompetences, trouverCompetence,
+  BORNES, avecLaPosture, echapper, estUneFormule, lancerD100, lancerFormule, lignesDeLaFormule, lignesDuJet, lireFormule, lisible, posturesProposees,
+  preparerLaFiche, preparerLeJet, proposerCompetences, refusDuJet, trouverCompetence,
 } from '../src/lib/jet-de-des.mjs';
 import { API_DISCORD, DELAI_DISCORD_MS, niveauDuMembre } from './discord.mjs';
 import { appelantDe, lireFiche } from './fiches.mjs';
@@ -27,9 +27,12 @@ export const ATTENTE_APRES_ECHEC_MS = 5 * 60_000;
 const OPTIONS_PAR_MENU = 25;
 const MENUS_PAR_MESSAGE = 5;
 const CHAMP_MAX = 100;
+/** Drapeaux d'un message : visible de son seul destinataire (EPHEMERAL), ou public sans aperçu de lien (SUPPRESS_EMBEDS : un nom de personnage peut en contenir un). */
 const PRIVE = 64;
+const SANS_APERCU = 4;
 const SANS_MENTION = Object.freeze({ parse: [] });
 const NIVEAUX_MJ = ['mj', 'createur'];
+const OPTION_ECHEC = 'échec-critique';
 
 const coupe = (texte) => {
   const c = [...String(texte)];
@@ -75,6 +78,7 @@ export function creerCommandesDiscord({
   let applique = null; // l'interrupteur tel que Discord le connaît (true, false), ou null : à (re)faire
   let enCours = null;
   let prochainEssai = 0;
+  let panneNotee = null; // la cause du dernier échec d'enregistrement noté : une panne qui dure ne remplit pas le journal
   let decodees = null; // { version, regles }
 
   const ouvert = () => parametres?.valeur(REGLAGE) === true;
@@ -104,6 +108,7 @@ export function creerCommandesDiscord({
           { type: 3, name: 'posture', description: 'La posture, pour ce seul jet',
             choices: [...posturesProposees(r).map((p) => ({ name: coupe(p.nom), value: p.id })), { name: 'Mode Hyper 100 %', value: 'cent' }, { name: 'Aucune', value: 'aucune' }] },
           { type: 4, name: 'critique', description: 'Réussite critique en plus (arme, tenaille, don actif…)', min_value: -BORNES.critique, max_value: BORNES.critique },
+          { type: 4, name: OPTION_ECHEC, description: 'Échec critique en plus ou en moins (don actif, arme, sort…)', min_value: BORNES.echec_min, max_value: BORNES.echec_max },
           { type: 5, name: 'caché', description: 'Résultat visible de vous seul (MJ et Créateur)' },
         ],
       },
@@ -162,6 +167,7 @@ export function creerCommandesDiscord({
       retirees += 1;
     }
     applique = voulu;
+    panneNotee = null;
     if (enregistrees || retirees) journal?.(`commandes Discord : ${enregistrees} enregistrée(s), ${retirees} retirée(s)`);
   }
 
@@ -181,7 +187,9 @@ export function creerCommandesDiscord({
     enCours = accordDe(voulu, r)
       .catch((e) => {
         prochainEssai = horloge() + Math.max(ATTENTE_APRES_ECHEC_MS, e?.attente ?? 0);
-        journal?.(`commandes Discord : enregistrement non fait (${codeDe(e)}), nouvel essai plus tard`);
+        const cause = codeDe(e);
+        if (cause !== panneNotee) journal?.(`commandes Discord : enregistrement non fait (${cause}), nouvel essai toutes les 5 minutes`);
+        panneNotee = cause;
       })
       .finally(() => { enCours = null; });
     return enCours;
@@ -200,7 +208,7 @@ export function creerCommandesDiscord({
     }
   }
   const message = (d, content, { prive = true, components, type = 4 } = {}) => repondre(d, type, {
-    content, allowed_mentions: SANS_MENTION, ...(prive && type === 4 ? { flags: PRIVE } : {}), ...(components ? { components } : {}),
+    content, allowed_mentions: SANS_MENTION, ...(type === 4 ? { flags: prive ? PRIVE : SANS_APERCU } : {}), ...(components ? { components } : {}),
   });
 
   /** Ce que dit d'un personnage le menu de choix : « niveau 3 · Race · Classe ». */
@@ -219,7 +227,7 @@ export function creerCommandesDiscord({
     for (let i = 0; i < montres.length; i += OPTIONS_PAR_MENU) {
       const options = montres.slice(i, i + OPTIONS_PAR_MENU).map((p) => {
         const description = resume(r, db, compte, p.id);
-        return { label: coupe(p.nom.trim() || 'Sans nom'), value: p.id, ...(description ? { description: coupe(description) } : {}), ...(p.id === choisi ? { default: true } : {}) };
+        return { label: coupe(lisible(p.nom) || 'Sans nom'), value: p.id, ...(description ? { description: coupe(description) } : {}), ...(p.id === choisi ? { default: true } : {}) };
       });
       lignes.push({ type: 1, components: [{ type: 3, custom_id: `${PREFIXE}${lignes.length}`, placeholder: 'Votre personnage', options }] });
     }
@@ -268,9 +276,9 @@ export function creerCommandesDiscord({
   const optionsDe = (data) => new Map((data?.options ?? []).map((o) => [o.name, o]));
 
   /** Un entier d'une option, dans ses bornes (0 sans l'option) ; null s'il n'en est pas un. */
-  const entierDe = (o, borne) => {
+  const entierDe = (o, max, min = -max) => {
     if (!o) return 0;
-    return Number.isInteger(o.value) && Math.abs(o.value) <= borne ? o.value : null;
+    return Number.isInteger(o.value) && o.value >= min && o.value <= max ? o.value : null;
   };
 
   async function lancer(d, db, niveau) {
@@ -281,7 +289,7 @@ export function creerCommandesDiscord({
     const publier = (lignes) => message(d, lignes.join('\n'), { prive: cache });
 
     if (estUneFormule(saisie)) {
-      if (['bonus', 'avantage', 'posture', 'critique'].some((n) => options.has(n))) return message(d, 'Avec une formule de dés, seule l’option « caché » a un sens : retirez les autres.');
+      if (['bonus', 'avantage', 'posture', 'critique', OPTION_ECHEC].some((n) => options.has(n))) return message(d, 'Avec une formule de dés, seule l’option « caché » a un sens : retirez les autres.');
       const formule = lireFormule(saisie);
       if (formule.erreur) return message(d, formule.erreur);
       return publier(lignesDeLaFormule(formule, lancerFormule(formule, hasard)));
@@ -296,7 +304,8 @@ export function creerCommandesDiscord({
     if (!trouvee.competence) return message(d, 'Compétence inconnue : choisissez-la dans la liste proposée, ou écrivez une formule comme 2D20+6.');
     const bonus = entierDe(options.get('bonus'), BORNES.bonus);
     const critique = entierDe(options.get('critique'), BORNES.critique);
-    if (bonus === null || critique === null) return message(d, 'Le bonus ou le critique écrit est hors des bornes.');
+    const echec = entierDe(options.get(OPTION_ECHEC), BORNES.echec_max, BORNES.echec_min);
+    if (bonus === null || critique === null || echec === null) return message(d, 'Le bonus ou le critique écrit est hors des bornes.');
     const avantage = options.get('avantage')?.value ?? null;
     if (avantage !== null && avantage !== 'avantage' && avantage !== 'desavantage') return message(d, 'Choisissez « Avantage » ou « Désavantage ».');
 
@@ -308,8 +317,8 @@ export function creerCommandesDiscord({
     if (!enBase) return demanderLeChoix(d, db, siens);
     const posee = avecLaPosture(r, preparerLaFiche(r, enBase), options.get('posture')?.value);
     if (posee.erreur) return message(d, posee.erreur);
-    const jet = preparerLeJet(r, posee.fiche, trouvee.competence.id, { bonus, critique });
-    if (jet.inutilisable) return message(d, `Deux croix en ${jet.caracteristique} : ni la caractéristique ni ses compétences ne sont utilisables, pas de jet de ${jet.nom}.`);
+    const jet = preparerLeJet(r, posee.fiche, trouvee.competence.id, { bonus, critique, echec });
+    if (jet.inutilisable) return message(d, refusDuJet(jet));
     return publier(lignesDuJet(enBase.nom ?? '', jet, lancerD100(hasard, avantage), avantage));
   }
 

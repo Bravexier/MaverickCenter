@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { ficheVide } from '../src/lib/fiche-format.mjs';
 import { competencesDe } from '../src/lib/fiche-moteur.mjs';
-import { preparerLaFiche } from '../src/lib/jet-de-des.mjs';
+import { BORNES, avecLaPosture, lignesDuJet, preparerLaFiche, preparerLeJet } from '../src/lib/jet-de-des.mjs';
 import { ouvrirBaseVivante, preparerBaseVivante } from '../serveur/base-vivante.mjs';
 import { ATTENTE_APRES_ECHEC_MS, creerCommandesDiscord } from '../serveur/commandes-discord.mjs';
 import { enregistrerFiche, lireFiche } from '../serveur/fiches.mjs';
@@ -22,6 +22,9 @@ const JETON = 'jeton-du-bot-secret';
 const JETON_D_INTERACTION = 'jeton-d-interaction-secret';
 const ROLE = { joueur: '300', mj: '301' };
 const REGLAGE = { jeton_du_bot: JETON, serveur: SERVEUR, roles: { [ROLE.joueur]: 'joueur', [ROLE.mj]: 'mj' } };
+/** Les drapeaux d'un message de Discord : privé (EPHEMERAL), ou public sans aperçu de lien (SUPPRESS_EMBEDS : un nom de personnage peut contenir une adresse). */
+const PRIVE = 64;
+const PUBLIC = 4;
 
 const dossier = dossierTemporaire('commandes-discord');
 const db = ouvrirBaseVivante(preparerBaseVivante({ regles: baseDeDepart(join(dossier, 'maverick.db'), { deriver: true }), dossier: join(dossier, 'db') }).chemin);
@@ -151,6 +154,24 @@ test('R526 : après un échec, pas de nouvel essai avant 5 minutes ; ni jeton ni
   for (const secret of [JETON, JETON_D_INTERACTION, 'Nom Secret', 'interactions/']) assert.ok(!journal.includes(secret), secret);
 });
 
+test('R526 : une même panne de l’enregistrement ne se note qu’une fois au journal, jusqu’au prochain succès', async () => {
+  const m = monter();
+  const essayer = async () => { m.etat.maintenant += ATTENTE_APRES_ECHEC_MS + 1; await m.robot.veiller(); };
+  const notes = () => m.journal.filter((l) => l.includes('enregistrement non fait')).length;
+  m.discord.panne = true;
+  await m.robot.pret(APPLICATION);
+  for (let i = 0; i < 3; i += 1) await essayer();
+  assert.equal(m.discord.appels.length, 4, 'les essais continuent, un toutes les 5 minutes');
+  assert.equal(notes(), 1);
+  m.discord.panne = false;
+  await essayer();
+  assert.equal(m.discord.ecritures().length, 2);
+  m.discord.panne = true;
+  m.etat.ouvert = false;
+  await essayer();
+  assert.equal(notes(), 2, 'après un succès, la panne se note de nouveau');
+});
+
 test('R526 : chaque site se tait pour les noms et les menus de l’autre, et pour un autre serveur ; éteintes, la réponse est privée', async () => {
   const m = monter();
   const qui = joueur('Aria');
@@ -160,7 +181,7 @@ test('R526 : chaque site se tait pour les noms et les menus de l’autre, et pou
   assert.equal(m.discord.appels.length, 0);
   m.etat.ouvert = false;
   await m.robot.interaction(roll(qui, { jet: '1d6' }));
-  assert.equal(derniere(m).data.flags, 64);
+  assert.equal(derniere(m).data.flags, PRIVE);
   assert.ok(m.discord.appels[0].entetes.Authorization === undefined, 'la réponse ne porte pas le jeton du bot');
 });
 
@@ -171,19 +192,19 @@ test('R526 : /personnage liste les seuls siens en privé ; le choix remplace le 
   const lui = joueur('Autre');
   await m.robot.interaction(interaction(2, { name: 'personnage' }, { discord: moi.discord }));
   const menu = derniere(m);
-  assert.deepEqual([menu.type, menu.data.flags, menu.data.allowed_mentions], [4, 64, { parse: [] }]);
+  assert.deepEqual([menu.type, menu.data.flags, menu.data.allowed_mentions], [4, PRIVE, { parse: [] }]);
   assert.deepEqual(menu.data.components[0].components[0].options.map((o) => o.value), [moi.fiches[1], moi.fiches[0]]);
   const choisir = (id) => m.robot.interaction(interaction(3, { custom_id: menu.data.components[0].components[0].custom_id, values: [id] }, { discord: moi.discord }));
   const choisi = () => db.prepare('SELECT personnage_id AS id FROM personnage_choisi WHERE utilisateur_id = ?').get(moi.id)?.id ?? null;
   await choisir(lui.fiches[0]);
-  assert.equal(derniere(m).data.flags, 64);
+  assert.equal(derniere(m).data.flags, PRIVE);
   assert.equal(choisi(), null);
   gele = true;
   await choisir(moi.fiches[0]);
   assert.equal(choisi(), null);
-  assert.equal(derniere(m).data.flags, 64);
+  assert.equal(derniere(m).data.flags, PRIVE);
   await m.robot.interaction(roll(moi, { jet: '1d6' }));
-  assert.equal(derniere(m).data.flags, undefined, 'pendant le gel, /roll marche');
+  assert.equal(derniere(m).data.flags, PUBLIC, 'pendant le gel, /roll marche');
   gele = false;
   await choisir(moi.fiches[0]);
   assert.equal(choisi(), moi.fiches[0]);
@@ -192,13 +213,21 @@ test('R526 : /personnage liste les seuls siens en privé ; le choix remplace le 
   assert.equal(derniere(m).data.components[0].components[0].options.find((o) => o.default).value, moi.fiches[0]);
 });
 
+test('R526 : un nom fait de caractères invisibles se lit « Sans nom » dans le menu (Discord refuse un libellé vide)', async () => {
+  const m = monter();
+  const qui = joueur('\u200B\u202E', 'Aria');
+  await m.robot.interaction(interaction(2, { name: 'personnage' }, { discord: qui.discord }));
+  const options = derniere(m).data.components[0].components[0].options;
+  assert.deepEqual(new Map(options.map((o) => [o.value, o.label])), new Map([[qui.fiches[0], 'Sans nom'], [qui.fiches[1], 'Aria']]));
+});
+
 test('R526 : /roll d’une compétence est public, sur trois lignes sous le contexte, avec le score de la fiche ; la fiche n’est pas écrite', async () => {
   const m = monter({ des: [1] });
   const qui = joueur('Aria');
   const avant = lireFiche(db, qui.fiches[0], { utilisateur: qui.id }).version;
   await m.robot.interaction(roll(qui, { jet: COMPETENCE.nom }));
   const r = derniere(m);
-  assert.equal(r.data.flags, undefined);
+  assert.equal(r.data.flags, PUBLIC);
   const [contexte, de, total, resultat] = r.data.content.split('\n');
   const score = competencesDe(regles, preparerLaFiche(regles, { ...ficheVide(''), ...lireFiche(db, qui.fiches[0], { utilisateur: qui.id }) }))
     .find((c) => c.id === COMPETENCE.id).scoreDuMoment;
@@ -207,14 +236,68 @@ test('R526 : /roll d’une compétence est public, sur trois lignes sous le cont
   assert.equal(lireFiche(db, qui.fiches[0], { utilisateur: qui.id }).version, avant);
 });
 
+test('R526 : l’option « échec-critique » élargit l’échec critique du jet ; hors de ses bornes ou avec une formule, une réponse privée et aucun jet', async () => {
+  const m = monter({ des: [91, 91, 76] });
+  const qui = joueur('Aria');
+  await m.robot.pret(APPLICATION);
+  const option = m.discord.commandes.find((c) => c.name === 'roll').options.find((o) => o.name === 'échec-critique');
+  assert.deepEqual([option.type, option.min_value, option.max_value], [4, BORNES.echec_min, BORNES.echec_max]);
+  const resultat = async (options) => { await m.robot.interaction(roll(qui, { jet: COMPETENCE.nom, ...options })); return derniere(m).data; };
+  assert.equal((await resultat({})).content.split('\n')[3], 'Échec');
+  const elargi = (await resultat({ 'échec-critique': 5 })).content.split('\n');
+  assert.equal(elargi[3], 'Échec critique');
+  assert.ok(elargi[0].includes('échec critique de 91 à 100'), elargi[0]);
+  // les sources se cumulent (deux « Amplification sombre », « Tout ou rien », « Défaite annoncée » : +5 chacune) et aucune ne plafonne l'échec critique
+  assert.equal((await resultat({ 'échec-critique': 20 })).content.split('\n')[3], 'Échec critique');
+  for (const options of [{ 'échec-critique': BORNES.echec_min - 1 }, { 'échec-critique': BORNES.echec_max + 1 }, { 'échec-critique': '5' }, { jet: '1d6', 'échec-critique': 5 }]) {
+    const r = await resultat(options);
+    assert.equal(r.flags, PRIVE, JSON.stringify(options));
+    assert.ok(!r.content.includes('Total'), 'aucun jet');
+  }
+});
+
+test('R526 : deux croix sur la caractéristique, un refus que lui seul voit, et aucun dé lancé', async () => {
+  const des = [12];
+  const m = monter({ des });
+  const qui = joueur('Aria');
+  db.prepare('INSERT INTO personnage_caracteristique (personnage_id, caracteristique_id, base, croix) VALUES (?, ?, 1, 2)').run(qui.fiches[0], COMPETENCE.caracteristique_id);
+  await m.robot.interaction(roll(qui, { jet: COMPETENCE.nom }));
+  const { flags, content } = derniere(m).data;
+  assert.equal(flags, PRIVE);
+  assert.ok(content.includes('deux croix') && content.includes(COMPETENCE.nom), content);
+  assert.equal(content.split('\n').length, 1);
+  assert.deepEqual(des, [12], 'aucun dé lancé');
+});
+
+test('R526 : les options d’un jet de compétence (bonus, critique, avantage, posture) entrent dans le jet ; « caché » rend privé celui d’un MJ ; une valeur fausse, aucun jet', async () => {
+  const m = monter({ des: [87, 12, 30, 40, 50] });
+  const qui = joueur('Aria');
+  const [posture] = regles.postures;
+  const fiche = preparerLaFiche(regles, { ...ficheVide(''), ...lireFiche(db, qui.fiches[0], { utilisateur: qui.id }) });
+  const lancer = async (options, o) => { await m.robot.interaction(roll(qui, { jet: COMPETENCE.nom, ...options }, o)); return derniere(m).data; };
+  const attendu = preparerLeJet(regles, avecLaPosture(regles, fiche, posture.id).fiche, COMPETENCE.id, { bonus: 20, critique: 3 });
+  const tout = await lancer({ bonus: 20, critique: 3, avantage: 'avantage', posture: posture.id });
+  assert.equal(tout.content, lignesDuJet('Aria', attendu, { des: [87, 12], garde: 12 }, 'avantage').join('\n'));
+  assert.ok(tout.content.split('\n')[0].includes(` + 20) · critique de 1 à ${attendu.plage} · posture `), tout.content);
+  assert.equal((await lancer({ avantage: 'desavantage' })).content.split('\n')[1], 'Dés : 30, 40 (désavantage)');
+  const cache = await lancer({ 'caché': true }, { roles: [ROLE.mj] });
+  assert.equal(cache.flags, PRIVE);
+  assert.ok(cache.content.includes('\nTotal : 50\n'), cache.content);
+  for (const fausse of [{ bonus: BORNES.bonus + 1 }, { critique: 1.5 }, { avantage: 'autre' }, { posture: 'inconnue' }]) {
+    const r = await lancer(fausse);
+    assert.equal(r.flags, PRIVE, JSON.stringify(fausse));
+    assert.ok(!r.content.includes('Total'), 'aucun jet');
+  }
+});
+
 test('R526 : plusieurs personnages sans choix : la liste, en privé ; sans compte ou sans personnage : une réponse privée', async () => {
   const m = monter();
   await m.robot.interaction(roll(joueur('Un', 'Deux'), { jet: COMPETENCE.nom }));
-  assert.equal(derniere(m).data.flags, 64);
+  assert.equal(derniere(m).data.flags, PRIVE);
   assert.ok(derniere(m).data.components);
   for (const qui of [joueur(), { discord: '123' }]) {
     await m.robot.interaction(roll(qui, { jet: COMPETENCE.nom }));
-    assert.equal(derniere(m).data.flags, 64);
+    assert.equal(derniere(m).data.flags, PRIVE);
     assert.equal(derniere(m).data.components, undefined);
   }
 });
@@ -223,24 +306,24 @@ test('R526 : « caché » est refusé à un joueur et rend privé le jet d’un 
   const m = monter();
   const inconnu = { discord: '123' };
   await m.robot.interaction(roll(inconnu, { jet: '2d20+6', 'caché': true }));
-  assert.equal(derniere(m).data.flags, 64);
+  assert.equal(derniere(m).data.flags, PRIVE);
   assert.ok(!derniere(m).data.content.includes('Total'), 'refusé : aucun jet');
   await m.robot.interaction(roll(inconnu, { jet: '2d20+6', 'caché': true }, { roles: [ROLE.mj] }));
-  assert.equal(derniere(m).data.flags, 64);
+  assert.equal(derniere(m).data.flags, PRIVE);
   assert.equal(derniere(m).data.content, '2D20+6\nDés : 20, 20\nTotal : 46');
   await m.robot.interaction(roll(inconnu, { jet: 'd20' }));
-  assert.equal(derniere(m).data.flags, undefined);
+  assert.equal(derniere(m).data.flags, PUBLIC);
   await m.robot.interaction(roll(inconnu, { jet: 'd20', bonus: 5 }));
-  assert.equal(derniere(m).data.flags, 64);
+  assert.equal(derniere(m).data.flags, PRIVE);
 });
 
 test('R526 : l’essai est servi à partir du niveau MJ', async () => {
   const m = monter({ edition: true });
   const essai = (roles) => m.robot.interaction(interaction(2, { name: 'roll-essai', options: [{ name: 'jet', value: 'd6' }] }, { roles }));
   await essai([ROLE.joueur]);
-  assert.equal(derniere(m).data.flags, 64);
+  assert.equal(derniere(m).data.flags, PRIVE);
   await essai([ROLE.mj]);
-  assert.equal(derniere(m).data.flags, undefined);
+  assert.equal(derniere(m).data.flags, PUBLIC);
 });
 
 test('R526 : l’autocomplétion propose au plus 25 noms, filtrés par la saisie', async () => {

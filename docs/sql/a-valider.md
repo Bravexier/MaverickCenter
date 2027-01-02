@@ -1,7 +1,7 @@
 # Ce qu'il reste à valider sur la base de données
 
 Deux listes : les **choix de forme** du schéma (ce que tu peux relire dans [`apercu.md`](apercu.md)) et les **questions de contenu** que les sources ne tranchent pas.
-Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R525, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
+Les décisions déjà prises sont dans [`../decisions-regles.md`](../decisions-regles.md) (R1 à R526, liste à jour) ; la conception complète est dans [`conception.md`](conception.md) (§2 conventions, §12 points ouverts).
 
 ## 1. Choix de forme du schéma
 
@@ -719,3 +719,13 @@ R524 : les armes légendaires ont leur famille et leur dé, et se choisissent su
 | LE12 | **Hache et Lance du Bourreau déchiré** (posée au propriétaire le 2026-12-31) : dans le document, la Hache a « +10 contre les créatures bonnes » mais son Mode Super double le bonus contre les « chaotiques », et la Lance l'inverse. Échanger les deux phrases de Mode Super ? (a) oui ; (b) non, c'est voulu. | **Décidé** : (a), par une saisie sur le site de dev (2027-01-01, 17 h 29 UTC) : le Mode Super de la Hache double le bonus contre les « bonnes », celui de la Lance contre les « chaotiques ». Ne pas les échanger de nouveau |
 | LE13 | **Soir-matin** : son champ « Tape dans l'élément » est vide, mais ses effets lui donnent Glace et Lumière après l'aube, Feu et Ombre après le crépuscule. Un don qui augmente les dégâts d'une de ces magies : (a) la fiche ne le compte pas et n'en dit rien ; (b) elle le cite « au choix », comme pour une arme écrite « feu ou neutre ». | (a) |
 | LE14 | **Arme légendaire choisie à la place d'une arme ordinaire ou élémentaire** : la composition et l'amélioration de celle-ci restent-elles ? (a) non, ce seraient ses bonus ; (b) oui. | (a), lecture de l'équipe (R525 (6)) ; le texte « effet en plus » reste |
+
+## 23. Robot Discord : ce que le jet ne compte pas (2027-01-02)
+
+R526 : le robot lance les dés avec la fiche, sans calculer ce que la fiche ne calcule pas (R172). Les sources ne disent pas s'il faut aller plus loin.
+
+| # | Question | Ce que fait le robot en attendant |
+| --- | --- | --- |
+| RD1 | **Mode Hyper du Fenrir, de l'Orios et de l'Elfe forestier** : « Chaque test de Perception se fait à 95% et impossible d'imposer de malus dessus » (de même pour la Force et l'Agilité). Un Fenrir à 60 % en Observation, avec une croix (−20) et un malus du MJ (−10) : (a) la fiche et le robot le mettent à 95 % ; (b) il reste à 30 %, et le MJ applique l'effet. Si c'est (a), un score déjà plus haut, 110 % par exemple : (c) descend à 95 % ; (d) reste à 110 %, avec sa réussite critique en plus. | (b) : il juge sur le score ordinaire et écrit l'effet « non compté » au-dessus du jet ; l'option `bonus` ramène le score à 95 % ; à poser au propriétaire (2027-01-02) |
+| RD2 | **Mode Hyper du Fongeoïde** : « Ne peut pas subir de croix, les soigne si il en possède ». Avec deux croix en Force : (a) la fiche et le robot ne comptent plus ses croix, et il lance ; (b) pas de jet tant qu'elles sont cochées sur la fiche. | (b) ; le refus écrit l'effet « non compté » ; à poser au propriétaire (2027-01-02) |
+| RD3 | **L'autre robot du serveur, qui a déjà `/roll`** : aucune source ne le nomme. Sa façon d'écrire les dés au-delà de « 2D20+6 » (garder le meilleur dé, relancer…) : (a) la reprendre, une fois son nom connu ; (b) s'en tenir à l'écriture commune. | (b) : des dés et des nombres, reliés par `+` et `-` ; à poser au propriétaire (2027-01-02) |

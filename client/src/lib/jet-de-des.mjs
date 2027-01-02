@@ -4,24 +4,33 @@
 // de jeu n'est inventée ici : les valeurs viennent du moteur de la fiche (regle_constante), sauf l'échec critique, qu'aucune constante de la base ne porte.
 import { echecCritiqueDuDon } from './critique-texte.mjs';
 import {
-  caracteristiquesCompletes, competencesDe, critiqueDe, modeHyperDe, postureDuMoment, retraitsDeLArmureHorsListe, sourcesDuCritique, trouver,
+  caracteristiquesCompletes, caracteristiquesDe, competencesDe, critiqueDe, modeHyperDe, postureDuMoment, retraitsDeLArmureHorsListe, sourcesDuCritique, trouver,
 } from './fiche-moteur.mjs';
 
 /**
- * Le premier dé d'échec critique. Source : page `guide/reussites-echecs-et-critiques`, l'échec critique va de 96 à 100, et R182 (1) : « même pour un score au-delà
- * de 95 % ». La base n'a pas de constante pour l'échec critique (seulement `critique.*` pour la réussite) : la valeur est écrite ici.
+ * Le premier dé d'échec critique. Source : la page du guide « Réussites / échecs / critiques » (l'échec critique va de 96 à 100) et R182 (1) : « même pour un
+ * score au-delà de 95 % ». La base n'a pas de constante pour l'échec critique (seulement `critique.*` pour la réussite) : la valeur est écrite ici.
  */
 export const ECHEC_CRITIQUE_DEPUIS = 96;
-/** Les bornes d'une formule (conception, §5) et des options de la commande. */
-export const BORNES = Object.freeze({ longueur: 100, des: 100, faces_min: 2, faces_max: 1000, nombre: 10000, bonus: 200, critique: 15 });
+/**
+ * Les bornes d'une formule (conception, §5) et des options de la commande. Celles de l'échec critique sont des limites de saisie, pas une règle (aucune source ne
+ * le plafonne) : `echec_min` laisse toujours un échec critique sur 100 ; `echec_max` passe tous les cumuls connus sans atteindre la réussite critique.
+ */
+export const BORNES = Object.freeze({ longueur: 100, des: 100, faces_min: 2, faces_max: 1000, nombre: 10000, bonus: 200, critique: 15, echec_min: -4, echec_max: 50 });
 
 const VERDICTS = Object.freeze({ echec_critique: 'Échec critique', reussite_critique: 'Réussite critique', reussite: 'Réussite', echec: 'Échec' });
 
 /** Sans accent, sans majuscule, espaces simples : la comparaison des noms tapés. */
 export const normaliser = (texte) => String(texte ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
-/** Un nom montré dans un message Discord : une seule ligne, le Markdown neutralisé (les mentions sont coupées par `allowed_mentions`). */
-export const echapper = (texte) => Array.from(String(texte ?? '').replace(/\s+/g, ' ').trim()).slice(0, 100).join('').replace(/[\\`*_~|<>[\]#]/g, '\\$&').replace(/^-/, '\\-');
+/** Contrôles, espaces sans largeur et marques de sens d'écriture (elles retourneraient le reste de la ligne) ; l'attache des émojis (U+200D) reste. */
+const INVISIBLES = /[\p{Cc}\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069]/gu;
+
+/** Un nom sur une seule ligne, sans caractère caché : '' s'il n'en reste rien. */
+export const lisible = (texte) => String(texte ?? '').replace(/\s+/g, ' ').replace(INVISIBLES, '').trim();
+
+/** Un nom montré dans un message Discord : lisible, 100 caractères au plus, le Markdown neutralisé (les mentions sont coupées par `allowed_mentions`). */
+export const echapper = (texte) => Array.from(lisible(texte)).slice(0, 100).join('').replace(/[\\`*_~|<>[\]#]/g, '\\$&').replace(/^-/, '\\-');
 
 /** Vrai si la saisie contient un dé (« d » suivi d'un nombre) : une formule ; sinon un nom de compétence. */
 export const estUneFormule = (saisie) => /d\s*\d/i.test(String(saisie ?? ''));
@@ -142,24 +151,45 @@ export function avecLaPosture(regles, fiche, choix) {
 }
 
 /**
- * Ce qu'il faut d'une fiche préparée pour juger un jet d'une compétence : { nom, base (score du moment, posture comprise), bonus, score, plage (réussite critique
- * de 1 à plage), echecDepuis, posture (ce qui a été pris, en texte), mentions }, ou { inutilisable, caracteristique } (deux croix). `bonus` : le bonus ou malus du
- * MJ ; `critique` : la réussite critique en plus écrite dans la commande, une source de plus sous le même plafond.
+ * Le nom de l'effet de Mode Hyper de la race quand il touche un jet de cette caractéristique, sinon null. La fiche ne le calcule pas (R172 : « les autres effets
+ * restent affichés ») : le jet le dit « non compté », sans rien en tirer. Lu dans son texte, jamais par son nom : « Chaque test de Perception se fait à 95% », ou
+ * « Ne peut pas subir de croix » quand la caractéristique en porte une.
  */
-export function preparerLeJet(regles, fiche, competenceId, { bonus = 0, critique = 0 } = {}) {
+function effetNonCompte(regles, fiche, caracteristiqueId) {
+  const hyper = modeHyperDe(regles, fiche);
+  if (!hyper?.actif || !hyper.race) return null;
+  const effet = normaliser(hyper.race.effet).replace(/’/g, "'");
+  const carac = caracteristiquesDe(regles, fiche).find((c) => c.id === caracteristiqueId);
+  const nom = normaliser(carac.nom);
+  const touche = effet.includes(`test de ${nom}`) || effet.includes(`test d'${nom}`) || (carac.croixComptees > 0 && effet.includes('subir de croix'));
+  return touche ? hyper.race.nom : null;
+}
+
+/**
+ * Ce qu'il faut d'une fiche préparée pour juger un jet d'une compétence : { nom, base (score du moment, posture comprise), bonus, score, plage (réussite critique
+ * de 1 à plage), echecDepuis, posture (ce qui a été pris, en texte), mentions, nonCompte (effetNonCompte) }, ou { inutilisable, nom, caracteristique, nonCompte }
+ * (deux croix : refusDuJet).
+ * `bonus` : le bonus ou malus du MJ ; `critique` : la réussite critique en plus écrite dans la commande, une source de plus sous le même plafond ; `echec` :
+ * l'échec critique en plus ou en moins écrit dans la commande (« Tout ou rien » : +5, « Lance fétiche » : −2…), ajouté à celui des dons qui jouent tout le temps.
+ */
+export function preparerLeJet(regles, fiche, competenceId, { bonus = 0, critique = 0, echec = 0 } = {}) {
   const c = competencesDe(regles, fiche).find((x) => x.id === competenceId);
   if (!c) return null;
-  if (c.scoreDuMoment === null) return { inutilisable: true, nom: c.nom, caracteristique: trouver(regles.caracteristiques, c.caracteristique_id)?.nom ?? '' };
+  const nonCompte = effetNonCompte(regles, fiche, c.caracteristique_id);
+  if (c.scoreDuMoment === null) return { inutilisable: true, nom: c.nom, caracteristique: trouver(regles.caracteristiques, c.caracteristique_id)?.nom ?? '', nonCompte };
   const posture = postureDuMoment(regles, fiche);
   const sources = sourcesDuCritique(regles, fiche);
   const avec = critique ? { ...sources, accessoires: [...sources.accessoires, { nom: 'commande', valeur: critique }] } : sources;
   const score = c.scoreDuMoment + bonus;
   const lue = critiqueDe(regles, posture, { id: competenceId }, score, avec);
-  const echec = sources.dons.filter((d) => !d.critique.postures).reduce((s, d) => s + echecCritiqueDuDon(d.effet ?? d.texte), 0);
+  const echecDesDons = sources.dons.filter((d) => !d.critique.postures).reduce((s, d) => s + echecCritiqueDuDon(d.effet ?? d.texte), 0);
   let prise = 'sans posture';
   if (posture?.cent) prise = 'Mode Hyper 100 %';
   else if (posture?.posture?.nom) prise = `posture ${posture.posture.nom}`;
-  return { nom: c.nom, base: c.scoreDuMoment, bonus, score, plage: lue.plage, echecDepuis: ECHEC_CRITIQUE_DEPUIS - echec, posture: prise, mentions: lue.mentions };
+  return {
+    nom: c.nom, base: c.scoreDuMoment, bonus, score, plage: lue.plage, echecDepuis: ECHEC_CRITIQUE_DEPUIS - echecDesDons - echec, posture: prise, mentions: lue.mentions,
+    nonCompte,
+  };
 }
 
 /** Le verdict d'un D100 gardé, dans cet ordre : échec critique, réussite critique (le dé seul compte, même au-dessus du score), réussite, échec. */
@@ -177,11 +207,21 @@ export function lancerD100(hasard, avantage = null) {
 
 const signe = (n) => (n < 0 ? `−${-n}` : String(n));
 
+/** L'échec critique dit dans le contexte, seulement quand il ne commence pas à 96 : sans cela, le salon ne comprendrait pas un échec critique sur 94. */
+const echecDit = (depuis = ECHEC_CRITIQUE_DEPUIS) => (depuis === ECHEC_CRITIQUE_DEPUIS ? [] : [`échec critique ${depuis === 100 ? 'à' : `de ${depuis} à`} 100`]);
+
+const nonCompteDit = (nom) => `effet « ${echapper(nom)} » non compté`;
+
+/** Le refus d'un jet dont la caractéristique porte deux croix ; un effet de race qui dirait le contraire (« Ne peut pas subir de croix ») est nommé, sans être compté. */
+export const refusDuJet = ({ nom, caracteristique, nonCompte }) => `Pas de jet « ${echapper(nom)} » : deux croix en ${echapper(caracteristique)}, ni la caractéristique ni `
+  + `ses compétences ne sont utilisables${nonCompte ? ` (${nonCompteDit(nonCompte)})` : ''}.`;
+
 /** Les lignes d'un jet de compétence : le contexte (qui, quoi, avec quoi), les dés, le total, le résultat. `personnage` : son nom, échappé ici. */
 export function lignesDuJet(personnage, jet, { des, garde }, avantage = null) {
   const score = jet.bonus ? `${signe(jet.score)} % (${signe(jet.base)} % ${jet.bonus < 0 ? '−' : '+'} ${Math.abs(jet.bonus)})` : `${signe(jet.score)} %`;
   const mentions = (jet.mentions ?? []).map((m) => `${echapper(m.nom)} +${m.valeur} % avec une arme de contact (non compté)`);
-  const contexte = [echapper(personnage), `${echapper(jet.nom)} ${score}`, `critique de 1 à ${jet.plage}`, echapper(jet.posture), ...mentions].join(' · ');
+  if (jet.nonCompte) mentions.push(nonCompteDit(jet.nonCompte));
+  const contexte = [echapper(personnage) || 'Sans nom', `${echapper(jet.nom)} ${score}`, `critique de 1 à ${jet.plage}`, ...echecDit(jet.echecDepuis), echapper(jet.posture), ...mentions].join(' · ');
   const ligne = avantage ? `Dés : ${des.join(', ')} (${avantage === 'desavantage' ? 'désavantage' : 'avantage'})` : `Dé : ${des[0]}`;
   return [contexte, ligne, `Total : ${garde}`, jugerLeD100(garde, jet)];
 }

@@ -85,7 +85,7 @@ async function demarrer() {
       const corps = await r.json().catch(() => ({}));
       if (!r.ok) return dire(corps.erreur ?? `Le service a refusé le changement (${r.status}).`, true);
       afficher(corps);
-      dire('Enregistré : la production applique ces réglages aussitôt.');
+      dire('Enregistré.');
     } catch {
       dire('Le service ne répond pas.', true);
     }

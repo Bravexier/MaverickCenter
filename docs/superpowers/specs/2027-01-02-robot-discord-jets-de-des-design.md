@@ -37,7 +37,10 @@ Puis, en réponse à une première proposition :
 - Avec un seul personnage, pas besoin de le choisir.
 - Le robot lance ce qu'on lui demande : ni refus, ni avertissement pour une parade ou une esquive en Offensif ou en Focus (la fiche n'en met pas non plus).
 - « Science du critique » (Mage Bleu, « Cette créature a +2 à la réussite critique et à l'échec critique. ») : lu tel quel, l'échec critique va de 94 à 100. La page de la fiche ne change pas (R182 (1), R505).
-- L'autre robot n'est nommé nulle part : on prend la notation commune à tous (`NdX`, `+`, `−`), sans les options propres à chacun (garder les meilleurs dés, relances, dés explosifs).
+- L'échec critique bouge aussi en jeu, par des effets que la fiche ne connaît pas : « Tout ou rien » (Guerrier, +5), « Hache fétiche » (+2) et « Lance fétiche » (−2) des Marcass, les sorts « Défaite annoncée » (+5) et « Amplification sombre » (+5, cumulable deux fois), un objet légendaire (−1). Comme pour la réussite critique, le joueur l'écrit dans la commande (`échec-critique`). Sans cela le robot annoncerait un échec simple là où la règle dit critique.
+- La ligne de contexte dit l'échec critique seulement quand il ne va pas de 96 à 100.
+- En Mode Hyper, l'effet de la race change parfois le jet : « Chaque test de Perception se fait à 95% et impossible d'imposer de malus dessus » (Fenrir ; même phrase pour la Force de l'Orios et l'Agilité de l'Elfe forestier), « Ne peut pas subir de croix » (Fongeoïde). La fiche ne le calcule pas (R172 : « les autres effets restent affichés »), le robot non plus : la ligne de contexte, ou le refus à deux croix, le nomme « non compté », pour que le salon ne prenne pas le verdict pour définitif. Le calculer attend une réponse du propriétaire (RD1 et RD2, `docs/sql/a-valider.md`, §23) ; d'ici là, l'option `bonus` ramène le score à 95.
+- L'autre robot n'est nommé nulle part : on prend la notation commune à tous (`NdX`, `+`, `−`), sans les options propres à chacun (garder les meilleurs dés, relances, dés explosifs) ; question RD3, même registre.
 
 ## 3. Ce que voit le joueur
 
@@ -69,7 +72,7 @@ Total : 23
 
 Avec un avantage : « Dés : 12, 87 (avantage) », « Total : 12 ». Plusieurs groupes : « Dés : 2D6 : 4, 2 · 1D8 : 7 ».
 
-Une ligne de contexte, puis les trois lignes demandées, rien d'autre. Avec un bonus ou un malus : « Magie 90 % (110 % − 20) ». Sans posture : « sans posture ». Texte simple, pas d'« embed » : il s'affiche partout, même chez qui a coupé les aperçus.
+Une ligne de contexte, puis les trois lignes demandées, rien d'autre. Avec un bonus ou un malus : « Magie 90 % (110 % − 20) ». Avec un échec critique élargi ou réduit : « critique de 1 à 7 · échec critique de 94 à 100 ». Avec un effet de race non compté : « effet « Truffe ultime » non compté ». Sans posture : « sans posture ». Texte simple, pas d'« embed » : il s'affiche partout, même chez qui a coupé les aperçus.
 
 ## 4. Les règles du jet
 
@@ -77,7 +80,7 @@ Tout vient des sources et des décisions ; rien n'est inventé. Les valeurs se l
 
 | Cas, dans cet ordre | Résultat en texte | Source |
 | --- | --- | --- |
-| dé de 96 à 100 (94 à 100 avec « Science du critique ») | Échec critique | `guide/reussites-echecs-et-critiques` ; R182 (1) : « même pour un score au-delà de 95 % » |
+| dé de 96 à 100 (94 à 100 avec « Science du critique » ; élargi ou réduit par l'option `échec-critique`) | Échec critique | `guide/reussites-echecs-et-critiques` ; R182 (1) : « même pour un score au-delà de 95 % » |
 | dé dans la plage de critique (1 à N) | Réussite critique | même page : « La réussite critique : de 1 à 5 ». Le dé seul compte, même au-dessus du score : une action « normalement irréalisable […] ne réussira alors que sur une réussite critique » |
 | dé ≤ score du jet | Réussite | `guide/reussir-une-action` |
 | sinon | Échec | `guide/reussir-une-action` |
@@ -85,7 +88,7 @@ Tout vient des sources et des décisions ; rien n'est inventé. Les valeurs se l
 - **Score du jet** = `scoreDuMoment` (posture comprise, `competencesDe`) + le bonus ou malus du MJ écrit dans la commande.
 - **Plage de critique** = `critiqueDe(regles, posture, k, scoreDuJet, sources)` : les paliers 96 et 103 se lisent sur le score du jet ; plafond 1 à 15, plancher 1 à 1 (R180, R203). Le critique en plus écrit dans la commande est une source de plus, **sous le même plafond**.
 - **Avantage / désavantage** (`guide/reussir-une-action`) : deux D100, on garde « le plus avantageux », c'est-à-dire le plus bas (le plus haut pour un désavantage).
-- **Deux croix** : « la caractéristique n'est plus utilisable, ni aucune de ses compétences » : pas de jet, une réponse privée le dit.
+- **Deux croix** : « la caractéristique n'est plus utilisable, ni aucune de ses compétences » : pas de jet, une réponse privée le dit, et nomme l'effet de race non compté s'il y en a un.
 - « Sci du Crit » reste une mention, jamais comptée (R182 (3)) : elle s'ajoute à la ligne de contexte.
 - Le hasard : `crypto.randomInt(1, faces + 1)`, injecté dans les fonctions pour les tests.
 
@@ -106,6 +109,7 @@ Noms sur le **site public** : `/personnage`, `/roll`. Sur le **site de dev** : `
 | `avantage` | choix : Avantage, Désavantage | deux D100 |
 | `posture` | choix : les postures de la base, « Mode Hyper 100 % », « Aucune » | pour ce seul jet |
 | `critique` | entier, −15 à 15 | arme, tenaille, don actif… |
+| `échec-critique` | entier, −4 à 50 | don actif, arme, sort… ; limites de saisie, pas une règle : aucune source ne plafonne l'échec critique ; à −4, seul 100 reste un échec critique (98 à 100 avec « Science du critique »), aucune source ne le supprime |
 | `caché` | booléen | niveau MJ ou Créateur seulement (`guide/reussir-une-action` : les jets des joueurs se font « toujours à découvert ») |
 
 - **`jet`** : s'il contient un dé (`d` suivi d'un nombre), c'est une formule ; sinon une compétence. Comparaison sans accent ni majuscule : nom exact, sinon début de nom s'il n'y en a qu'une (« obs » : Observation) ; « arme » répond en privé « Arme Légère ou Arme Lourde ? ». L'autocomplétion propose au plus 25 noms (limite de Discord, pour 30 compétences), filtrés par ce qui est tapé.
@@ -113,7 +117,7 @@ Noms sur le **site public** : `/personnage`, `/roll`. Sur le **site de dev** : `
 - **Formule** : `[N]dX` et nombres, reliés par `+` ou `-`, espaces et majuscules libres, `d20` = `1d20`. Bornes : 100 dés au total, 2 à 1 000 faces, nombres jusqu'à 10 000, 100 caractères. Avec une formule, seul `caché` a un sens : les autres options reçoivent une réponse privée qui le dit. Une formule ne demande ni compte ni personnage.
 - **Le personnage** : celui choisi ; sans choix, l'unique ; sinon, en privé, la même liste que `/personnage`.
 
-Tout ce qui n'est pas un résultat (erreur, liste, refus) est **privé** (`flags: 64`). Le robot vouvoie, comme le site.
+Tout ce qui n'est pas un résultat (erreur, liste, refus) est **privé** (`flags: 64`). Un résultat public part sans aperçu de lien (`flags: 4`) : un nom de personnage peut contenir une adresse. Le robot vouvoie, comme le site.
 
 ## 6. Éteint par défaut : deux interrupteurs
 
@@ -127,7 +131,7 @@ Dans la page **Paramètres** du site de dev (Créateurs ; fichier commun aux deu
 - L'aide de `commandes_discord` dit qu'un autre robot peut avoir déjà une commande `/roll` : Discord accepte les deux, les joueurs en verraient deux.
 - Coché : le service enregistre ses commandes auprès de Discord en une trentaine de secondes (la veille de la passerelle). Décoché : il les retire.
 - **Jamais de `PUT` de la liste entière** (il effacerait les commandes de l'autre site) : `GET` de la liste de notre application, puis `POST` des définitions absentes ou changées, `DELETE` de nos seuls noms en trop. Les commandes d'un autre robot ne sont pas dans cette liste : elles ne peuvent pas être touchées. La comparaison porte sur nos seuls champs (Discord en renvoie d'autres).
-- L'accord avec Discord se refait à la connexion (`READY`) et quand le réglage change, pas à chaque veille ; après un échec, pas de nouvel essai avant 5 minutes (Discord compte les créations par jour).
+- L'accord avec Discord se refait à la connexion (`READY`) et quand le réglage change, pas à chaque veille ; après un échec, pas de nouvel essai avant 5 minutes (Discord compte les créations par jour). Une même panne ne se note qu'une fois au journal, jusqu'au prochain succès.
 - À l'arrêt du service, rien n'est retiré.
 - Une commande reçue alors que l'interrupteur est éteint : réponse privée « fermées pour l'instant ».
 
@@ -150,7 +154,7 @@ Garde-fous :
 - **Discord attend une réponse en 3 secondes.** Réponse directe (type 4), sans « réflexion » : le calcul prend quelques millisecondes une fois les règles lues. Les règles se lisent à l'ouverture des commandes (environ 1 s), puis se gardent décodées tant que `reglesDeLaBaseVivante(db).version` ne change pas.
 - **Secrets.** Ni le jeton du robot, ni celui d'une interaction (il est dans l'adresse de la réponse) au journal ou aux métriques ; ni nom de personnage, ni texte tapé.
 - **Droits.** Le personnage est relu et son propriétaire revérifié **à chaque jet** ; la lecture passe par `lireFiche(db, id, appelant)`, jamais par `lireLaFiche`.
-- **Pas d'injection.** Le nom du personnage est échappé (Markdown, retours à la ligne) ; une formule est réécrite depuis ce qui a été lu, jamais recopiée ; `allowed_mentions: { parse: [] }` sur chaque message.
+- **Pas d'injection.** Le nom du personnage est échappé (Markdown, retours à la ligne, caractères de contrôle et marques de sens d'écriture ; vide : « Sans nom ») ; une formule est réécrite depuis ce qui a été lu, jamais recopiée ; `allowed_mentions: { parse: [] }` sur chaque message.
 - **Gel d'une mise à jour** : `/roll` marche (lecture) ; `/personnage` répond en privé que le choix n'a pas pu être enregistré.
 
 ## 8. La base

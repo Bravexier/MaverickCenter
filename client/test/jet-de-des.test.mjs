@@ -9,7 +9,7 @@ import { competencesDe } from '../src/lib/fiche-moteur.mjs';
 import { chargerReglesDeFiche } from '../src/lib/fiche-regles.mjs';
 import {
   BORNES, ECHEC_CRITIQUE_DEPUIS, avecLaPosture, echapper, estUneFormule, jugerLeD100, lancerD100, lancerFormule, lignesDeLaFormule, lignesDuJet, lireFormule,
-  preparerLaFiche, preparerLeJet, proposerCompetences, trouverCompetence,
+  preparerLaFiche, preparerLeJet, proposerCompetences, refusDuJet, trouverCompetence,
 } from '../src/lib/jet-de-des.mjs';
 
 /** Un hasard d'essai : rend les valeurs données, dans l'ordre. */
@@ -98,6 +98,13 @@ test('R526 : les lignes d’un jet de compétence, avec bonus, avantage, mention
   assert.ok(lignesDuJet('*'.repeat(3000), jet, { des: [12], garde: 12 }).join('\n').length < 2000);
 });
 
+test('R526 : un nom ne retourne pas la ligne (contrôles et marques de sens d’écriture retirés, attache des émojis gardée) ; vide, il se dit « Sans nom »', () => {
+  const jet = { nom: 'Magie', base: 50, bonus: 0, score: 50, plage: 5, posture: 'sans posture', mentions: [] };
+  assert.equal(echapper('A\u202Eri\u2066a\u200B\u0007'), 'Aria');
+  assert.equal(echapper('👩\u200D🚀 Aria'), '👩\u200D🚀 Aria');
+  for (const nom of ['', '  ', '\u200B\u202E', null]) assert.ok(lignesDuJet(nom, jet, { des: [12], garde: 12 })[0].startsWith('Sans nom · Magie '), JSON.stringify(nom));
+});
+
 const db = ouvrirBase();
 const regles = chargerReglesDeFiche(db);
 const constante = (id) => regles.constantes[id];
@@ -132,8 +139,58 @@ test('R526 : deux croix, pas de jet ; « Science du critique » abaisse l’éch
   const race = regles.races[0];
   const don = { id: 'essai/science', forme: 'unique', nom: 'Science', texte: 'Cette créature a +2 à la réussite critique et à l’échec critique.', critique: { valeur: 2 } };
   const avec = { ...regles, races: [{ ...race, dons: [don] }, ...regles.races.slice(1)] };
-  const jet = preparerLeJet(avec, preparerLaFiche(avec, { ...ficheVide('Essai'), race_id: race.id }), COMPETENCE.id);
+  const fiche2 = preparerLaFiche(avec, { ...ficheVide('Essai'), race_id: race.id });
+  const jet = preparerLeJet(avec, fiche2, COMPETENCE.id);
   assert.equal(jet.echecDepuis, ECHEC_CRITIQUE_DEPUIS - 2);
+  assert.equal(preparerLeJet(avec, fiche2, COMPETENCE.id, { echec: 5 }).echecDepuis, ECHEC_CRITIQUE_DEPUIS - 7, 'le don et la commande se cumulent');
+  const large = preparerLeJet(avec, fiche2, COMPETENCE.id, { echec: BORNES.echec_max, critique: BORNES.critique });
+  assert.ok(large.echecDepuis > large.plage, 'au plus large de la saisie, l’échec critique ne rejoint pas la réussite critique');
+});
+
+test('R526 : l’échec critique écrit dans la commande s’élargit ou se réduit ; aux bornes, 100 reste un échec critique ; la ligne de contexte ne le dit que s’il change', () => {
+  const de = (echec) => preparerLeJet(regles, neuve(), COMPETENCE.id, { echec });
+  const contexte = (jet) => lignesDuJet('Aria', jet, { des: [50], garde: 50 })[0];
+  assert.equal(de(0).echecDepuis, ECHEC_CRITIQUE_DEPUIS);
+  assert.ok(!contexte(de(0)).includes('échec critique'));
+  assert.equal(de(5).echecDepuis, ECHEC_CRITIQUE_DEPUIS - 5);
+  assert.ok(contexte(de(5)).includes(` · échec critique de ${ECHEC_CRITIQUE_DEPUIS - 5} à 100 · `), contexte(de(5)));
+  assert.equal(jugerLeD100(ECHEC_CRITIQUE_DEPUIS - 5, { ...de(5), score: 130 }), 'Échec critique');
+  assert.equal(jugerLeD100(ECHEC_CRITIQUE_DEPUIS, { ...de(-2), score: 130 }), 'Réussite');
+  const reduit = de(BORNES.echec_min);
+  assert.equal(reduit.echecDepuis, 100);
+  assert.equal(jugerLeD100(100, { ...reduit, score: 130 }), 'Échec critique');
+  assert.ok(contexte(reduit).includes(' · échec critique à 100 · '), contexte(reduit));
+});
+
+test('R526, R172 : un effet de Mode Hyper de la race que la fiche ne calcule pas est nommé « non compté » quand il touche le jet, et ne change ni score ni verdict', () => {
+  const race = regles.races[0];
+  const [carac, autre] = regles.caracteristiques;
+  const de = (k) => regles.competences.find((c) => c.caracteristique_id === k.id).id;
+  const avec = (effet) => ({ ...regles, mode_hyper: { ...regles.mode_hyper, races: { [race.id]: { nom: 'Don *ultime*', effet, chiffres: [] } } } });
+  const fiche = preparerLaFiche(regles, { ...ficheVide('Essai'), race_id: race.id, xp: 10 ** 9, mode_hyper: 1 });
+  const jet = (effet, f = fiche, k = carac) => preparerLeJet(avec(effet), f, de(k));
+  const contexte = (j) => lignesDuJet('Aria', j, { des: [50], garde: 50 })[0];
+  const sans = jet('Peut voler.');
+  for (const lien of ['de ', 'd\'', 'd’']) {
+    const effet = `Chaque test ${lien}${carac.nom} se fait à 95% et impossible d'imposer de malus dessus.`;
+    assert.ok(contexte(jet(effet)).endsWith(' · effet « Don \\*ultime\\* » non compté'), contexte(jet(effet)));
+    assert.deepEqual([jet(effet).score, jet(effet).plage, jet(effet).echecDepuis], [sans.score, sans.plage, sans.echecDepuis]);
+    assert.ok(!contexte(jet(effet, fiche, autre)).includes('non compté'), 'une autre caractéristique');
+    assert.ok(!contexte(jet(effet, { ...fiche, mode_hyper: 0 })).includes('non compté'), 'hors Mode Hyper');
+  }
+  assert.ok(!contexte(sans).includes('non compté'));
+  const croix = 'Ne peut pas subir de croix, les soigne si il en possède.';
+  const blessee = { ...fiche, caracteristiques: fiche.caracteristiques.map((c) => ({ ...c, croix: c.caracteristique_id === carac.id ? 1 : 0 })) };
+  assert.ok(contexte(jet(croix, blessee)).includes('non compté'));
+  assert.ok(!contexte(jet(croix, blessee, autre)).includes('non compté'), 'pas de croix sur celle-ci');
+  // deux croix : toujours pas de jet (la fiche ne lève pas ses croix), mais le refus nomme l'effet
+  const brisee = { ...fiche, caracteristiques: fiche.caracteristiques.map((c) => ({ ...c, croix: c.caracteristique_id === carac.id ? 2 : 0 })) };
+  for (const effet of [croix, `Chaque test de ${carac.nom} se fait à 95%.`]) {
+    assert.equal(jet(effet, brisee).inutilisable, true);
+    assert.ok(refusDuJet(jet(effet, brisee)).includes('effet « Don \\*ultime\\* » non compté'), refusDuJet(jet(effet, brisee)));
+  }
+  assert.equal(jet('Peut voler.', brisee).inutilisable, true);
+  assert.ok(!refusDuJet(jet('Peut voler.', brisee)).includes('non compté'));
 });
 
 test('R526 : la posture écrite remplace celle de la fiche et coupe le Mode Hyper 100 % ; le 100 % doit être débloqué', () => {
