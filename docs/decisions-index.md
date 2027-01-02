@@ -2,7 +2,7 @@
 
 Ne lis jamais `docs/decisions-regles.md` en entier : trouve ici le numéro de la décision, puis cherche sa ligne avec Grep (motif `^\| R41 \|`) et ne lis qu'elle.
 
-Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 521 décisions, de R1 à R525, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
+Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas modifier à la main : 522 décisions, de R1 à R526, dans l'ordre du registre. Sujet : début de la colonne « Question » ; la décision se lit dans le registre.
 
 | Réf. | Sujet |
 | --- | --- |
@@ -527,3 +527,4 @@ Fichier fabriqué par `npm run decisions:index` (depuis `client/`), à ne pas mo
 | R523 | Objets légendaires : un onglet à eux dans « Le monde »… |
 | R524 | Armes légendaires : famille, dé d'attaque et choix sur… |
 | R525 | Armes légendaires : leurs propres statistiques ; Champ… |
+| R526 | Robot Discord : choisir son personnage et lancer les d… |

@@ -67,3 +67,11 @@ test('R319 (1) : la page dit le stockage local du niveau choisi par un Créateur
 test('/confidentialite/ construite : la clé du niveau choisi est rendue dans la page', options, () => {
   assert.match(lire('confidentialite'), new RegExp(`<code>${CLE_DU_NIVEAU_VU}</code>`));
 });
+
+test('R526 : la page dit ce que font les commandes du robot, avant même qu’elles soient ouvertes', () => {
+  const source = readFileSync(fileURLToPath(new URL('../src/pages/confidentialite.astro', import.meta.url)), 'utf8');
+  const section = source.match(/<h2 id="commandes-du-robot">[\s\S]*?<\/ul>/)?.[0];
+  assert.ok(section, 'la section des commandes du robot');
+  for (const commande of ['/personnage', '/roll']) assert.ok(section.includes(`<code>${commande}</code>`), commande);
+  assert.ok(!source.includes('(lecture seule)'), 'le robot n’est plus dit en lecture seule');
+});

@@ -529,6 +529,7 @@ export const HORS_RESSOURCE = {
   personnage_action_usage: `Compteurs entamés des actions d’une fiche (usages restants ; une action absente est au maximum ; partie de la fiche, R173) : ${FICHES}.`,
   groupe: `Groupe de jeu (one-shot, campagne) : ${FICHES} ; dépend des comptes, aucun code ne le remplit encore.`,
   groupe_membre: `Membres d’un groupe de jeu et la fiche que chacun y inscrit : ${FICHES}.`,
+  personnage_choisi: `Personnage qu’un compte a choisi pour lancer les dés depuis le robot Discord, propre à chaque site : ${FICHES}.`,
   galerie_image: `Image de la galerie : son auteur, qui l’a mise en ligne, floutage, retrait et suppression (R445) : ${GALERIE}.`,
   galerie_lien: `Liens du tag d’une image de la galerie, dans l’ordre d’affichage : ${GALERIE}.`,
   galerie_fichier: `L’image et la vignette d’une illustration de la galerie : ${GALERIE}.`,

@@ -20,7 +20,8 @@ export const NOM_DU_FICHIER = 'parametres.json';
 export const PLAFOND_DU_FICHIER = 16384;
 
 /**
- * Les réglages connus. `type: 'entier'` : un entier de `min` à `max`. `defaut` : la valeur prudente tant que rien n'est posé. `unite` : pour la page.
+ * Les réglages connus. `type: 'entier'` : un entier de `min` à `max` (`unite` : pour la page) ; `type: 'oui_non'` : un booléen (case à cocher). `defaut` : la valeur
+ * prudente tant que rien n'est posé.
  */
 export const DEFINITIONS = Object.freeze({
   plafond_fiches_par_joueur: Object.freeze({
@@ -58,6 +59,16 @@ export const DEFINITIONS = Object.freeze({
     libelle: 'Images de la galerie par minute et par visiteur',
     aide: 'Nombre maximal d’images et de vignettes de la galerie qu’une adresse peut demander en une minute ; elles ne comptent pas dans les lectures. Au-delà : refus (429) jusqu’à la minute suivante. Les clés de lecture et de dépôt ne sont pas comptées.',
   }),
+  commandes_discord: Object.freeze({
+    type: 'oui_non', defaut: false,
+    libelle: 'Commandes du robot Discord',
+    aide: 'Le robot répond à /personnage et /roll pour tout le serveur Discord (lu par le site public). Décoché : les commandes sont retirées. Attention : un autre robot peut avoir déjà une commande /roll ; Discord accepte les deux, et les joueurs en verraient deux. Pris en compte en une trentaine de secondes.',
+  }),
+  commandes_discord_essai: Object.freeze({
+    type: 'oui_non', defaut: false,
+    libelle: 'Commandes d’essai du robot Discord',
+    aide: 'Le robot répond à /personnage-essai et /roll-essai (lu par le site de dev), visibles des seuls administrateurs du serveur Discord et servies aux MJ et Créateurs. Décoché : les commandes sont retirées. Pris en compte en une trentaine de secondes.',
+  }),
 });
 
 export const NOMS = Object.freeze(Object.keys(DEFINITIONS));
@@ -72,6 +83,10 @@ export function validerValeur(nom, valeur) {
   if (d.type === 'entier') {
     if (typeof valeur !== 'number' || !Number.isInteger(valeur)) throw new Error(`« ${d.libelle} » : un nombre entier est attendu.`);
     if (valeur < d.min || valeur > d.max) throw new Error(`« ${d.libelle} » : une valeur de ${d.min} à ${d.max} est attendue.`);
+    return valeur;
+  }
+  if (d.type === 'oui_non') {
+    if (typeof valeur !== 'boolean') throw new Error(`« ${d.libelle} » : oui ou non est attendu.`);
     return valeur;
   }
   throw new Error(`Type de réglage inconnu : ${d.type}.`);

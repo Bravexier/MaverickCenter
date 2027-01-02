@@ -30,6 +30,7 @@ import { brancherLaLimiteDePortrait } from '../src/lib/portrait.mjs';
 import { creerLimites, MESSAGE as MESSAGE_DE_LIMITE } from './limites.mjs';
 import { COOKIE_SESSION, creerConnexion } from './discord.mjs';
 import { comptesDuServeur, discordIdDe, effacerLeCompte, enregistrerLaConnexion, lireLeCompteDeSession, mettreAJourLeNiveau, reglerLeNiveauParDiscordId, retirerDuServeur } from './utilisateurs.mjs';
+import { creerCommandesDiscord } from './commandes-discord.mjs';
 import { creerPasserelle } from './passerelle-discord.mjs';
 import { CORPS_MAX, traiter } from './api.mjs';
 import { creerJournalDuService, estUneReleve } from './journal-du-service.mjs';
@@ -222,8 +223,18 @@ export async function demarrerService({ regles, dossier, hote = '127.0.0.1', por
   connexion?.lire?.();
   // R357 : la passerelle Discord (serveur/passerelle-discord.mjs) : les rangs donnés ou retirés sur Discord s'écrivent aussitôt dans la base ; démarrée par index.mjs
   // seulement (jamais dans les tests : aucun WebSocket vers Discord), sur les deux sites ; sans jeton de bot, un signal clair au journal
+  // les commandes du robot (serveur/commandes-discord.mjs, R526) : éteintes tant que le réglage de la page Paramètres de ce site n'est pas coché
+  const commandes = avecPasserelle && connexion?.lire ? creerCommandesDiscord({
+    reglage: () => connexion.lire()?.reglage ?? null,
+    base: () => etat.db,
+    parametres,
+    edition: Boolean(edition),
+    gele: () => Boolean(gel.refus('POST', '/api/personnages/', { sansGeste: true })),
+    journal,
+  }) : null;
   const passerelle = avecPasserelle && connexion?.lire ? creerPasserelle({
     reglage: () => connexion.lire()?.reglage ?? null,
+    commandes,
     journal,
     rappels: {
       pret: () => Boolean(etat.db) && !gel.refus('POST', '/api/connexion/discord/retour/', { sansGeste: true }),

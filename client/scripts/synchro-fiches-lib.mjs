@@ -19,8 +19,8 @@ import { COLONNES_DEPLACEES, materiauxDuBouclierDAvant, TABLES_DEPLACEES } from 
 
 export const FORMAT_DE_LA_TRACE = 'maverick-synchro-fiches/1';
 export const FORMAT_DU_RAPPORT = 'maverick-synchro-fiches-rapport/1';
-/** Tables qui citent `personnage` sans en être une partie : hors du périmètre (la synchro n'écrit ni dans les groupes de jeu ni dans la galerie, qui a sa propre copie : R450). */
-export const TABLES_HORS_PERIMETRE = Object.freeze(['galerie_image', 'groupe_membre']);
+/** Tables qui citent `personnage` sans en être une partie : hors du périmètre (la synchro n'écrit ni dans les groupes de jeu, ni dans le personnage choisi pour le robot Discord, propre à chaque site, ni dans la galerie, qui a sa propre copie : R450). */
+export const TABLES_HORS_PERIMETRE = Object.freeze(['galerie_image', 'groupe_membre', 'personnage_choisi']);
 /** Niveau d'un compte créé par la synchro : le moindre ; la connexion Discord du compte le recalcule (R310), et le niveau d'un compte existant n'est jamais touché. */
 export const NIVEAU_D_UN_COMPTE_CREE = 'observateur';
 /** Nombre de sauvegardes de la base du dev gardées avant synchro. */

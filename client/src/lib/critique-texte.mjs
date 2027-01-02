@@ -19,7 +19,7 @@ const espaces = (t) => String(t ?? '').replace(/[ \t]+/g, ' ').trim();
 const POSTURE_EN_TETE = /^\(Posture ([^()]+)\)$/i;
 const CRITIQUE_DU_DON = /^Augmente la réussite critique de \+?(\d+)\s*%\.?$/i;
 /** Décision R505 (« Science du critique ») : tout le texte, et rien d'autre ; le sujet et l'échec critique peuvent manquer. */
-const CRITIQUE_PERMANENT = /^(?:Cette créature a )?\+\s?(\d+)\s*%? à la réussite critique(?: et à l['’]échec critique)?\.?$/i;
+const CRITIQUE_PERMANENT = /^(?:Cette créature a )?\+\s?(\d+)\s*%? à la réussite critique( et à l['’]échec critique)?\.?$/i;
 const CRITIQUE_DE_L_ACCESSOIRE = /^Augmente la réussite critique de \+?(\d+)\s*%, peu importe le jet\.?$/i;
 
 /**
@@ -37,6 +37,16 @@ export function critiqueDuDon(texte) {
   const critique = phrases.map((p) => CRITIQUE_DU_DON.exec(p)).find(Boolean);
   if (!critique) return null;
   return { postures: posture[1].split('/').map((p) => p.trim().toLowerCase()).filter(Boolean), valeur: Number(critique[1]) };
+}
+
+/**
+ * Ce qu'un don qui joue tout le temps ajoute à l'échec critique (« … +2 à la réussite critique et à l'échec critique. », « Science du critique ») : N, ou 0
+ * quand le texte ne parle pas de l'échec. La même lecture que `critiqueDuDon` ; seul le jet du robot Discord s'en sert (R526), la page de la fiche ne montre pas
+ * l'échec critique (R182 (1), R505).
+ */
+export function echecCritiqueDuDon(texte) {
+  const permanent = CRITIQUE_PERMANENT.exec(String(texte ?? '').replace(/\s+/g, ' ').trim());
+  return permanent?.[2] ? Number(permanent[1]) : 0;
 }
 
 /** Le bonus de réussite critique d'un accessoire, « Augmente la réussite critique de N%, peu importe le jet. » : N, ou null. */
