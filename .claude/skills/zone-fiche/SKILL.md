@@ -39,6 +39,8 @@ Autres : format d'une fiche, section 13, retraits R42, base vivante (skills `zon
 - `?nouvelle=joueur` (R322, le + de « Mes personnages ») : le générateur s'ouvre vierge ; le premier Enregistrer fait `POST /api/personnages/?nature=joueur`, puis l'adresse passe à `?id=` et les suivants sont des PUT. `?id=` l'emporte sur `?nouvelle=`. Un 401 ou un 403 garde la saisie. Un classeur importé en « créer » garde le mode joueur (`fiche-copie.mjs#modeDeLaFicheVierge`, `/fiche/?nouvelle=joueur`) : un joueur parti du + ne crée jamais un prétiré par mégarde (demande du propriétaire).
 - Titre de l'onglet : `lib/fiche-copie.mjs#titreDeLaFiche` (« Nouveau personnage » pour `?nouvelle=joueur`, puis le nom enregistré). Le « Retour » d'un prétiré va à `/pretires/` (`data-pretires` sur la racine de `/fiche/`).
 
+- Les préparations de la fiche avant calcul (`scripts/fiche.mjs#rafraichir`) sont recopiées par `lib/jet-de-des.mjs#preparerLaFiche` (robot Discord, R526) : changer l'une oblige à changer l'autre (`test/navigateur/score-du-robot.test.mjs`, hors du check requis `client`).
+
 ## Choix du propriétaire
 
 ### Mise en page

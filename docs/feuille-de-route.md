@@ -221,6 +221,7 @@ La connexion est décidée plus bas (« Authentification : Discord ») ; la déc
   dès le jalon A par un simple webhook de salon appelé à la livraison, sans bot ni comptes.
 - **Notifications ciblées** (après E7, en message privé ou dans le salon d'un groupe) : partie planifiée ou déplacée, rappel la veille, sondage de dates,
   fiche partagée avec soi, inscription dans un groupe, réponse à un ticket ; chacun choisit ce qu'il reçoit.
+- **Commandes de jet** (R526) : `/personnage` et `/roll` sont écrites et **éteintes** (`serveur.md`, « Commandes du robot ») ; rien n'est installé sur Discord tant que le propriétaire n'a pas coché le réglage.
 - **Autres usages** : synchroniser les rôles (E7) et constater qu'un compte a quitté le serveur entre deux connexions pour l'effacer (R312) : **fait**, en avance sur E10, par la relecture de l'appartenance et des rôles par le bot en REST (R314, relecture seule, ni Gateway ni envoi de message ; `serveur.md`, « Connexion par Discord ») ; des commandes (consulter un sort, une fiche, les prochaines parties) ; lire en lecture seule les salons
   du lore pour l'import (option « bot dédié » de [`sources.md`](sources.md), utile à E2, E5 et E6).
 - **Architecture proposée** : le service inscrit chaque événement dans une file (table de notifications de la base vivante : événement, destinataire,

@@ -1,7 +1,7 @@
 ---
 name: zone-service-connexion
-description: "Porte d'accès du site de dev et connexion Discord : niveaux, rôles, non-membre, rangs à la seconde, passerelle, classes de route (acces-routes.mjs), clés, refus. À charger avant de lire, modifier ou relire acces*.mjs, discord.mjs, passerelle-discord.mjs, utilisateurs.mjs ou leurs tests. Service : `zone-service`."
-paths: ["client/serveur/acces.mjs", "client/serveur/acces-routes.mjs", "client/serveur/discord.mjs", "client/serveur/passerelle-discord.mjs", "client/serveur/utilisateurs.mjs", "client/test/serveur-rangs-a-la-seconde.test.mjs", "client/test/serveur-acces*.test.mjs", "client/test/serveur-discord*.test.mjs", "client/test/serveur-connexion*.test.mjs", "client/test/aide-acces-d-essai.mjs", "client/test/aide-discord-simule.mjs"]
+description: "Porte d'accès du site de dev et connexion Discord : niveaux, rôles, non-membre, rangs à la seconde, passerelle, commandes du robot (/roll, /personnage), classes de route, clés. À charger avant de lire, modifier ou relire acces*.mjs, discord.mjs, passerelle-discord.mjs, commandes-discord.mjs, utilisateurs.mjs ou leurs tests. Service : `zone-service`."
+paths: ["client/serveur/acces.mjs", "client/serveur/acces-routes.mjs", "client/serveur/discord.mjs", "client/serveur/passerelle-discord.mjs", "client/serveur/utilisateurs.mjs", "client/serveur/commandes-discord.mjs", "client/serveur/personnage-choisi.mjs", "client/src/lib/jet-de-des.mjs", "client/test/serveur-commandes-discord.test.mjs", "client/test/serveur-personnage-choisi.test.mjs", "client/test/jet-de-des.test.mjs", "client/test/navigateur/score-du-robot.test.mjs", "client/test/serveur-rangs-a-la-seconde.test.mjs", "client/test/serveur-acces*.test.mjs", "client/test/serveur-discord*.test.mjs", "client/test/serveur-connexion*.test.mjs", "client/test/aide-acces-d-essai.mjs", "client/test/aide-discord-simule.mjs"]
 user-invocable: false
 ---
 # Accès au site de dev et connexion Discord (R310, qui retire le mot de passe de R275)
@@ -25,5 +25,12 @@ user-invocable: false
 - La chaîne de requête de `/api/connexion/…` n'entre jamais au journal (`service.mjs#adresseDeJournal`). L'auteur d'un lot (R416) est le compte de la session Créateur (`utilisateurs.mjs#auteurDeLEcriture` ; `edition-journal.mjs#ouvrirLot` pose `auteur_id` et `auteur_nom`) ; une écriture à une clé reste sans auteur. Visible des seuls Créateurs (`auteur_compte`, dans la fiche d'un lot et dans la liste des lots, R434), jamais dans l'extrait, l'historique ni `/api/v1/`.
 - La clé passe par `X-Maverick-Cle` ou `X-Maverick-Key`, seulement ces deux (`ENTETES_CLE`, `serveur-acces.test.mjs`) ; Caddy et nginx effacent `Authorization`. Aucun secret au journal, aux métriques ni à la page Debug.
 
+## Commandes du robot (R526 ; `docs/serveur.md`, « Commandes du robot »)
+- Éteintes par défaut : réglages `commandes_discord` (site public) et `commandes_discord_essai` (site de dev, noms `-essai`, MJ au moins) de la page Paramètres. Éteint, rien ne se crée chez Discord (les siennes qui restent sont retirées). Rien ne s'installe sans la demande du propriétaire : un autre robot a déjà `/roll`.
+- Jamais de `PUT` de la liste (il effacerait les commandes de l'autre site). Les deux sites reçoivent les mêmes événements : chacun ne répond qu'à ses noms et à ses menus.
+- Les rangs d'abord (R357) : rien d'une commande n'arrête la passerelle ; promesses jamais attendues, toujours rattrapées.
+- Au journal, ni jeton, ni nom de personnage, ni texte tapé, ni `e.message` (le jeton d'interaction est dans l'adresse).
+- Le personnage choisi (skill `zone-fiches-base`) ; le score préparé comme sur la page (skill `zone-fiche`).
+
 ## Tests
-- `serveur-acces` (clés, niveau), `serveur-acces-routes` (classement), `serveur-discord` (Discord simulé), `serveur-rangs-a-la-seconde` (niveau en base, version, durée, passerelle), `serveur-connexion` (service HTTP réel), `deploy-discord`. Aides : `test/aide-acces-d-essai.mjs`, `test/aide-discord-simule.mjs`.
+- `serveur-acces` (clés, niveau), `serveur-acces-routes` (classement), `serveur-discord` (Discord simulé), `serveur-rangs-a-la-seconde` (niveau en base, version, durée, passerelle), `serveur-connexion` (service HTTP réel), `deploy-discord`, `serveur-commandes-discord`, `serveur-personnage-choisi`, `jet-de-des`. Aides : `test/aide-acces-d-essai.mjs`, `test/aide-discord-simule.mjs`.
