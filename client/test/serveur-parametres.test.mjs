@@ -201,3 +201,16 @@ test('R363 : la durée maximale de session suit le réglage à chaque requête, 
   p.regler({ duree_max_session_jours: 60 }, 'essai');
   assert.ok(connexion.session(ouverte), 'rallongée : de nouveau valable');
 });
+
+test('R526 : les réglages oui_non des commandes du robot sont à non par défaut et n’acceptent qu’un booléen', (t) => {
+  const { p } = unService(t);
+  for (const nom of ['commandes_discord', 'commandes_discord_essai']) {
+    assert.equal(DEFINITIONS[nom].type, 'oui_non');
+    assert.equal(VALEURS_PAR_DEFAUT[nom], false);
+    assert.equal(validerValeur(nom, true), true);
+    for (const mauvaise of [1, 0, 'true', null, undefined]) assert.throws(() => validerValeur(nom, mauvaise), Error, String(mauvaise));
+    assert.ok(DEFINITIONS[nom].libelle && DEFINITIONS[nom].aide);
+    assert.equal(p.regler({ [nom]: true }, 'essai').reglages.find((r) => r.nom === nom).valeur, true);
+    assert.equal(p.regler({ [nom]: false }, 'essai').reglages.find((r) => r.nom === nom).valeur, false);
+  }
+});

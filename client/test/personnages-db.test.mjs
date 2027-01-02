@@ -31,7 +31,7 @@ const TABLES = [
   'personnage_sort_prepare', 'personnage_portrait', 'personnage_livre_sort',
   'personnage_maitrise_choix', 'personnage_arme', 'personnage_armure_partie', 'personnage_bouclier_materiau', 'personnage_accessoire', 'personnage_objet',
   'personnage_action_usage', 'groupe',
-  'groupe_membre',
+  'groupe_membre', 'personnage_choisi',
 ];
 const INSTANT = '2026-10-09T12:00:00Z';
 const controle = (id) => db.prepare('SELECT regle, detail FROM v_personnage_controle WHERE personnage_id = ? ORDER BY regle, detail').all(id).map((r) => ({ ...r }));

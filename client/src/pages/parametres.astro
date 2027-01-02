@@ -40,7 +40,9 @@ const actif = !site.prod && !portable;
 <style is:global>
   .parametres__champ { margin: 0 0 1.25rem; max-width: 36rem; }
   .parametres__champ label { display: block; font-weight: 600; }
-  .parametres__champ input { width: 8rem; margin: 0.25rem 0; }
+  .parametres__champ input[type='number'] { width: 8rem; margin: 0.25rem 0; }
+  .parametres__champ .parametres__case { display: flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; cursor: pointer; }
+  .parametres__case input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; padding: 0; accent-color: var(--braise); }
   .parametres__aide, .parametres__trace, .parametres__note { color: var(--color-text-muted, inherit); font-size: 0.9em; }
   .parametres__erreur { color: var(--color-danger, #b00020); }
 </style>

@@ -1,5 +1,5 @@
-// Page Paramètres (pages/parametres.astro ; site de dev seulement, Créateurs) : lit GET <base>api/parametres/, construit un champ par réglage (nom, bornes, défaut et
-// aide viennent du service) et envoie POST { valeurs } avec les seuls réglages changés. Aucun module de lib : script de page autonome.
+// Page Paramètres (pages/parametres.astro ; site de dev seulement, Créateurs) : lit GET <base>api/parametres/, construit un champ par réglage (un nombre, ou une case à
+// cocher pour le type `oui_non` ; nom, bornes, défaut et aide viennent du service) et envoie POST { valeurs } avec les seuls réglages changés. Aucun module de lib : script de page autonome.
 const racine = document.querySelector('[data-parametres]');
 if (racine) demarrer();
 
@@ -23,19 +23,31 @@ async function demarrer() {
       bloc.className = 'parametres__champ';
       const label = document.createElement('label');
       label.htmlFor = `parametre-${r.nom}`;
-      label.textContent = r.libelle;
       const saisie = document.createElement('input');
-      saisie.type = 'number';
       saisie.id = `parametre-${r.nom}`;
       saisie.name = r.nom;
-      saisie.min = String(r.min);
-      saisie.max = String(r.max);
-      saisie.step = '1';
-      saisie.value = String(r.valeur);
       const aide = document.createElement('p');
       aide.className = 'parametres__aide';
-      aide.textContent = `${r.aide} (de ${r.min} à ${r.max} ${r.unite ?? ''}, défaut : ${r.defaut})`;
-      bloc.append(label, document.createElement('br'), saisie, aide);
+      aide.id = `parametre-${r.nom}-aide`;
+      saisie.setAttribute('aria-describedby', aide.id);
+      if (r.type === 'oui_non') {
+        // une case à cocher, son libellé à côté : le tout se touche
+        saisie.type = 'checkbox';
+        saisie.checked = r.valeur;
+        label.className = 'parametres__case';
+        label.append(saisie, r.libelle);
+        aide.textContent = `${r.aide} (défaut : ${r.defaut ? 'oui' : 'non'})`;
+        bloc.append(label, aide);
+      } else {
+        label.textContent = r.libelle;
+        saisie.type = 'number';
+        saisie.min = String(r.min);
+        saisie.max = String(r.max);
+        saisie.step = '1';
+        saisie.value = String(r.valeur);
+        aide.textContent = `${r.aide} (de ${r.min} à ${r.max} ${r.unite ?? ''}, défaut : ${r.defaut})`;
+        bloc.append(label, document.createElement('br'), saisie, aide);
+      }
       return bloc;
     }));
     trace.textContent = d.modifie_le ? `Dernier changement : ${d.modifie_le}.` : 'Valeurs par défaut : aucun changement enregistré.';
@@ -61,7 +73,8 @@ async function demarrer() {
     const valeurs = {};
     for (const r of reglages) {
       const saisie = formulaire.elements[r.nom];
-      const n = saisie.value.trim() === '' ? NaN : Number(saisie.value);
+      // oui_non : un booléen JSON, que le service exige ; sinon un nombre
+      const n = r.type === 'oui_non' ? saisie.checked : saisie.value.trim() === '' ? NaN : Number(saisie.value);
       if (n !== r.valeur) valeurs[r.nom] = n;
     }
     if (!Object.keys(valeurs).length) return dire('Rien n’a changé.');

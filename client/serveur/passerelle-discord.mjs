@@ -12,7 +12,9 @@
 //   - une liste de membres incomplète ou vide n'efface aucun compte ;
 //   - à chaque (re)connexion, puis chaque heure, la liste complète des membres est redemandée (resynchronisation : ce qui a changé pendant une coupure, une
 //     mise en sourdine qui a pris fin) ;
-//   - le jeton du bot n'est jamais journalisé.
+//   - le jeton du bot n'est jamais journalisé ;
+//   - les commandes du robot (serveur/commandes-discord.mjs, R526) passent après les rangs : ni leur erreur, ni leur lenteur, ni leur promesse rejetée
+//     n'arrêtent la passerelle.
 import { adresseDAvatar, adresseDeBanniere, instantDeDiscord, niveauDuMembre, nomAffiche } from './discord.mjs';
 
 export const ADRESSE_DE_LA_PASSERELLE = 'wss://gateway.discord.gg/?v=10&encoding=json';
@@ -46,9 +48,10 @@ export function causeDeFermeture(code) {
  *   rappels: { pret?: () => boolean, comptes: () => Array<{ id: string, discord_id: string, niveau: string, cree_le?: string }>, regler: (discordId: string, niveau: string, profil: object|null) => { id: string|null, avant: string|null },
  *     retirer: (discordId: string) => { id: string|null, efface: boolean, bloque: string[] } },
  *   journal?: ((m: string) => void)|null, creerSocket?: (adresse: string) => object, horloge?: () => number,
- *   planifier?: typeof setTimeout, annuler?: typeof clearTimeout, aleatoire?: () => number }} o
+ *   planifier?: typeof setTimeout, annuler?: typeof clearTimeout, aleatoire?: () => number,
+ *   commandes?: { pret: (application: string) => Promise<void>, veiller: () => Promise<void>, interaction: (d: object) => Promise<void> }|null }} o
  */
-export function creerPasserelle({ reglage, rappels, journal = null, creerSocket = (adresse) => new WebSocket(adresse), horloge = () => Date.now(), planifier = setTimeout, annuler = clearTimeout, aleatoire = Math.random }) {
+export function creerPasserelle({ reglage, rappels, journal = null, creerSocket = (adresse) => new WebSocket(adresse), horloge = () => Date.now(), planifier = setTimeout, annuler = clearTimeout, aleatoire = Math.random, commandes = null }) {
   let socket = null;
   let jetonUtilise = null; // le jeton et le serveur de la connexion en cours : un réglage qui change la refait
   let serveurUtilise = null;
@@ -85,6 +88,17 @@ export function creerPasserelle({ reglage, rappels, journal = null, creerSocket 
   // ------------------------------------------------------------------------------------------------------------------------------------------------
 
   const pret = () => (rappels.pret ? rappels.pret() : true);
+
+  /** Un appel aux commandes : jamais attendu, jamais d'erreur qui remonte (le service n'a pas de `unhandledRejection`). */
+  function aPart(faire) {
+    if (!commandes) return;
+    const noterErreur = (e) => journal?.(`passerelle Discord : commande non traitée (${e?.name ?? 'erreur'})`);
+    try {
+      faire(commandes)?.catch?.(noterErreur);
+    } catch (e) {
+      noterErreur(e);
+    }
+  }
 
   function profilDe(r, membre) {
     const u = membre?.user;
@@ -206,6 +220,10 @@ export function creerPasserelle({ reglage, rappels, journal = null, creerSocket 
         echecs = 0;
         changerEtat('connectee');
         noter('connectee', 'connectée (les rangs sont appliqués à la seconde)');
+        aPart((c) => c.pret(d.application?.id));
+        return;
+      case 'INTERACTION_CREATE':
+        if (String(d.guild_id) === String(r.serveur)) aPart((c) => c.interaction(d));
         return;
       case 'GUILD_CREATE':
         if (String(d.id) === String(r.serveur)) demanderLesMembres(r);
@@ -345,6 +363,7 @@ export function creerPasserelle({ reglage, rappels, journal = null, creerSocket 
   /** La veille : le réglage a changé (jeton ou serveur) ? le bot manque ? la liste des membres est vieille ? */
   function veiller() {
     if (!demarree) return;
+    aPart((c) => c.veiller());
     const r = reglage();
     if (socket) {
       if (!r?.jeton_du_bot || r.jeton_du_bot !== jetonUtilise || r.serveur !== serveurUtilise) {

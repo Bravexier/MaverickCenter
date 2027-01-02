@@ -24,7 +24,7 @@
 --     L'export de lignes est du INSERT standard.
 -- ====================================================================================================================
 
-PRAGMA user_version = 207;  -- version du schéma (voir design.md §10 : migrations)
+PRAGMA user_version = 208;  -- version du schéma (voir design.md §10 : migrations)
 
 -- ====================================================================================================================
 -- 0. FAMILLES D'IMPORT
@@ -5289,6 +5289,15 @@ BEGIN
       JOIN groupe_membre b ON b.groupe_id = a.groupe_id AND b.utilisateur_id = personnage_partage.utilisateur_id
       WHERE p.id = personnage_partage.personnage_id);
 END;
+
+-- Personnage avec lequel un compte lance les dés depuis le robot Discord (`/personnage`) : un choix par compte au plus, propre à chaque site (la synchro des
+-- fiches ne le copie pas). Effacer le compte ou la fiche emporte le choix ; que la fiche soit bien celle du compte, le service le vérifie à chaque lecture.
+CREATE TABLE personnage_choisi (
+  utilisateur_id  TEXT    NOT NULL PRIMARY KEY REFERENCES utilisateur(id) ON DELETE CASCADE,
+  personnage_id   TEXT    NOT NULL REFERENCES personnage(id) ON DELETE CASCADE
+) STRICT, WITHOUT ROWID;
+
+CREATE INDEX personnage_choisi_personnage ON personnage_choisi (personnage_id);   -- la cascade à l'effacement d'une fiche
 
 -- Image de la galerie : qui l'a faite, qui l'a mise en ligne, si elle est floutée, retirée ou supprimée ; jamais le fichier. L'identifiant dit l'image, et les
 -- deux sites parlent de la même ligne : portrait:<empreinte> (un prétiré ou le bestiaire la porte, ou l'a portée : une seule ligne, où qu'elle serve),
